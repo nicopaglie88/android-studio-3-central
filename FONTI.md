@@ -1,0 +1,2 @@
+# Fonti ufficiali
+Protocollo 3.0: fonte approvata progetto ChatGPT; copia nel repository. ISTRUZIONI_PROGETTO.txt: copia delle istruzioni 3.0 letta su Drive. AGENTS.md: modello 3.0. README_CONFIGURAZIONE.md e templates/: modelli 3.0, non configurazioni Android validate. Drive: https://drive.google.com/drive/folders/1YZyfcTA7PLcwYwCyoaONjqJwvm7F36fJ (sette file verificati presenti il 2026-12-03). Versioni successive identificate tramite commit Git; evitare modifiche concorrenti. STUDIO_INDEX.md e STUDIO_STATE.md sono registri vivi, non copie immutabili.
