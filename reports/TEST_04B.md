@@ -1,0 +1,11 @@
+# TEST 04B — Collaudo handoff Chat/Work
+- Data: 2026-12-03; incarico nicopaglie88/android-studio-3-central#3.
+- AGENTS.md, protocollo 3.0, PROJECT_STATE.md, STUDIO_STATE.md e Issue #3 recuperati via GitHub.
+- Ruolo: esecutore subordinato alla CHAT MADRE.
+- Branch: test04b/handoff-work; base verificata: 659990d47595c13a2c4f831b52522a1eb056f11c.
+- Accessi GitHub: lettura e permesso push confermati; avvio registrato in Issue.
+- Limite: passaggio a Work non accettato; verifiche svolte tramite Chat/connettore, non L4.
+- Esito: SOSPESO per collaudo L4 non verificato; accettazione riservata alla direzione.
+- Nessun PC, build, automazione, installazione, merge o modifica app.
+- Evidenze finali di commit e rilettura da registrare nella Issue #3.
+- Rientro: RIENTRO nicopaglie88/android-studio-3-central#3
