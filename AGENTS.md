@@ -1,0 +1,15 @@
+# AGENTS.md — Android Autonomous Software Studio 3.0
+
+## Scope and workflow
+Apply to this repository. Read `PROTOCOLLO_OPERATIVO_CENTRALE.md`, `PROJECT_STATE.md`, the assigned GitHub issue (or `SESSION_HANDOFF.md` fallback), and relevant local instructions. Respect repository-specific rules and the authorized task. Do not assume access to ChatGPT conversations. If a necessary file or permission is missing, report it and finish independent work.
+
+- Verify repository, branch, base SHA, working tree and assigned issue before edits. Preserve unrelated changes. Use a task branch and incremental checkpoints; do not force-push, destructively reset, or merge without authorization.
+- Implement the requested scope and acceptance criteria; avoid speculative refactors. Follow existing architecture, design system, Kotlin/Java and Gradle conventions. Inspect actual modules, variants, wrapper, JDK and SDK before choosing commands.
+- Protect secrets, signing keys and personal data. Never print or commit them. No unauthorized spending, publishing, destructive operations, or privileged execution of untrusted code.
+- Prefer existing CI results for the same SHA/configuration. For native Gradle projects, typical checks are `./gradlew :app:lintDebug :app:testDebugUnitTest :app:assembleDebug` (adapt module and variant). Use the existing workflow where possible. Do not assume a build or test ran. Report actual results and tests not run. Android Auto/DHU/device checks are separate from CI.
+- After two equivalent failures, reassess; stop non-progressing loops. Save a checkpoint and report blockers, rather than repeating failed operations. Complete independent work.
+- Update the canonical issue with changes, commit/PR, evidence, artifacts, tests, blockers and next steps; update `PROJECT_STATE.md` at meaningful handoffs. If issue access is unavailable use `SESSION_HANDOFF.md` or return a copyable report. Do not duplicate competing records.
+- Finish with `INCARICO [ID] CONCLUSO/SOSPESO — TORNA ALLA CHAT MADRE`. Leave acceptance verification to the direction unless explicitly assigned. Do not initiate unrelated tasks.
+
+## Repository-specific setup
+The manager must verify and document the actual module(s), Gradle/AGP/JDK, SDK/NDK, build variants, test commands, release policy and required permissions in `ARCHITECTURE.md` before first execution. Do not treat template defaults as verified repository facts. Preserve existing AGENTS.md rules when adopting this template; reconcile instead of overwriting.

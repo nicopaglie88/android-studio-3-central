@@ -1,0 +1,2 @@
+# Stato dello studio
+2026-12-03 — TEST 03. Direzione L1. Repository privato verificato; main iniziale 5ec037e1bfffac80128e2cc1620a4ffbf67c22f3. Inizializzazione su branch test03/inizializzazione, issue #1. Scrittura GitHub e Drive (cartelle) verificata. Nessuna app censita, nessuna build o automazione. Prossima azione: verifica registri, ripristino NORMALE e integrazione autorizzata. La politica canonica è in STUDIO_INDEX.md.

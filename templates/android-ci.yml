@@ -1,0 +1,74 @@
+name: Android CI - debug
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '**/*.kt'
+      - '**/*.java'
+      - '**/*.xml'
+      - '**/*.gradle'
+      - '**/*.gradle.kts'
+      - '**/src/**'
+      - 'gradle/**'
+      - 'gradlew'
+      - 'gradle.properties'
+      - '.github/workflows/android-ci.yml'
+permissions:
+  contents: read
+concurrency:
+  group: android-ci-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  debug:
+    # Opt in to automatic default-branch builds; manual runs remain available.
+    if: github.event_name == 'workflow_dispatch' || (vars.ANDROID_CI_AUTO == 'true' && github.ref_name == github.event.repository.default_branch)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      JDK_VERSION: ${{ vars.ANDROID_CI_JDK || '17' }}
+      MODULE_PATH: ${{ vars.ANDROID_CI_MODULE || 'app' }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Set up Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: ${{ env.JDK_VERSION }}
+          cache: gradle
+      - name: Validate project defaults
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$MODULE_PATH" =~ ^[A-Za-z0-9_-]+(/[A-Za-z0-9_-]+)*$ ]] || { echo 'Invalid module path'; exit 1; }
+          test -f gradlew && test -f gradle/wrapper/gradle-wrapper.properties
+          test -d "$MODULE_PATH"
+          chmod +x gradlew
+          ./gradlew --version
+      - name: Lint, unit tests and debug APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          MODULE=":${MODULE_PATH//\//:}"
+          ./gradlew --no-daemon --continue --stacktrace \
+            "${MODULE}:lintDebug" "${MODULE}:testDebugUnitTest" "${MODULE}:assembleDebug"
+      - name: Upload diagnostics
+        if: always() && !cancelled()
+        uses: actions/upload-artifact@v7
+        with:
+          name: android-reports-${{ github.sha }}-${{ github.run_attempt }}
+          path: |
+            ${{ env.MODULE_PATH }}/build/reports/**
+            ${{ env.MODULE_PATH }}/build/test-results/**
+          if-no-files-found: warn
+          retention-days: 7
+      - name: Upload debug APK
+        if: success()
+        uses: actions/upload-artifact@v7
+        with:
+          name: android-debug-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ env.MODULE_PATH }}/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 7
