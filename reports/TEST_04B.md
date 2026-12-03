@@ -4,8 +4,10 @@
 - Ruolo: esecutore subordinato alla CHAT MADRE.
 - Branch: test04b/handoff-work; base verificata: 659990d47595c13a2c4f831b52522a1eb056f11c.
 - Accessi GitHub: lettura e permesso push confermati; avvio registrato in Issue.
-- Limite: passaggio a Work non accettato; verifiche svolte tramite Chat/connettore, non L4.
-- Esito: SOSPESO per collaudo L4 non verificato; accettazione riservata alla direzione.
+- Prima esecuzione (storico). Limite: passaggio a Work non accettato; verifiche svolte tramite Chat/connettore, non L4.
+- Esito precedente: SOSPESO per collaudo L4 non verificato; accettazione riservata alla direzione.
 - Nessun PC, build, automazione, installazione, merge o modifica app.
-- Evidenze finali di commit e rilettura da registrare nella Issue #3.
+- Ripresa del 3 dicembre 2026 in ChatGPT Work, modalità attestata dal contesto della piattaforma. Recupero autonomo dell’incarico e delle fonti GitHub come esecutore della CHAT MADRE.
+- Checkpoint di ripresa `af124cfef089f80dd0f5b220094b437c0a7c94f8`. I controlli già accettati restano acquisiti.
+- Esito della ripresa: CONCLUSO DA VERIFICARE. Commit e rilettura riportati nella Issue #3. Accettazione riservata alla CHAT MADRE.
 - Rientro: RIENTRO nicopaglie88/android-studio-3-central#3
