@@ -1,2 +1,4 @@
 # Stato dello studio
 2026-12-03 — TEST 03. Direzione L1. Repository privato; PR #2 integrata su main al commit d49a7a704ed8acdefd955bddca91b227cdedbf77. Fonti originali confrontate, 18 documenti permanenti, materiale fittizio escluso. Drive privato; scrittura cartelle e contenuto file verificata. Politica canonica NORMALE in STUDIO_INDEX.md. Nessuna app ancora censita (non equivale a inesistenza); nessuna CI attiva. Prossima azione: inventario applicazioni senza duplicazioni. Backup testuale per commit: https://drive.google.com/drive/folders/1PPOEdF026dTQMvIIjv4O-Hy-5ROtHO9L. Evidenza di verifica backup e accettazione: Issue #1. Recupero: RECOVERY.md.
+
+TEST 04A: 10/10 positivi, esito comunicato dall'utente, registrato in reports/TEST_04A.md. TEST 04B: incarico #3 PRONTO su test04b/handoff-work, SHA base 659990d47595c13a2c4f831b52522a1eb056f11c; Work non avviato. Prossima azione: handoff manuale e verifica al RIENTRO.
