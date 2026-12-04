@@ -83,11 +83,23 @@ jobs:
           apk="$PROJECT/app/build/outputs/apk/debug/app-debug.apk"
           test -s "$apk"
           sha256sum "$apk"
+          if [[ "$PROJECT" = "evoluzione-dev" ]]; then
+            gradle --no-daemon --console=plain -p "$PROJECT" :app:assembleDebugAndroidTest
+            test -s "$PROJECT/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk"
+          fi
       - name: Conserva APK di sviluppo nel repository privato
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: ${{ matrix.id }}-debug
           path: ${{ matrix.id }}/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 2
+      - name: Conserva il pacchetto di test, separato dall’app
+        if: matrix.id == 'evoluzione-dev'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: evoluzione-dev-instrumentation
+          path: evoluzione-dev/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
           if-no-files-found: error
           retention-days: 2
   android-smoke:

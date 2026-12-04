@@ -125,4 +125,18 @@ fi
 if check_road "$2"; then echo 'PASS Road Pilot: launcher, no GPS state, car service registered'; else
  echo '::error::FAIL Road Pilot virtual Android launcher/service test'; result=1
 fi
+if [[ -n "${3:-}" ]]; then
+  test_component='it.evoluzione.app.fitbitcheck.test/androidx.test.runner.AndroidJUnitRunner'
+  adb_cmd install -t "$3" || exit 1
+  report="$tmp/evoluzione-ocr-tests.out"
+  if timeout 160s adb -s "$serial" shell am instrument -w -e class it.evoluzione.app.dev.WorkoutDocumentImportTest "$test_component" >"$report" &&
+     grep -Fq 'OK (2 tests)' "$report"; then
+    cat "$report"
+    echo 'PASS EVOLUZIONE: bundled offline OCR of synthetic photo and raster PDF'
+  else
+    cat "$report"
+    echo '::error::FAIL EVOLUZIONE synthetic OCR instrumentation'
+    result=1
+  fi
+fi
 exit "$result"
