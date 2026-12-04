@@ -15,6 +15,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleRegistry
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import it.roadpilot.car.OfflineMapPreviewScreen
+import it.roadpilot.car.previewStatus
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -68,6 +69,21 @@ class BRouterOnDeviceTest {
             assertEquals(PreviewGate.Status.READY, request.status())
             assertEquals(PreviewGate.Status.PREVIEW, gate.finish(request.request(), route, coverage).status())
             assertEquals(route.size, gate.current().size)
+            val updates = mutableListOf<PreviewCoordinator.Update>()
+            val direct = java.util.concurrent.Executor { it.run() }
+            val coordinator = PreviewCoordinator.withAnnotations(
+                { _, _ -> annotated }, direct, direct, { coverage }, { updates.add(it) }
+            )
+            coordinator.hostChanged(PreviewGate.Host.PARKED)
+            coordinator.select(from, to)
+            val published = updates.last()
+            assertEquals(PreviewGate.Status.PREVIEW, published.status())
+            assertEquals(annotated.hints, published.turns())
+            assertTrue(previewStatus(published.turns().size).contains("Solo anteprima"))
+            coordinator.hostChanged(PreviewGate.Host.UNKNOWN)
+            assertEquals(PreviewGate.Status.PARK_REQUIRED, updates.last().status())
+            assertTrue(updates.last().turns().isEmpty())
+            assertTrue(updates.last().preview().isEmpty())
             renderAgainstSyntheticRaster(route, tmp)
             val actual = File(tmp, "reykjavik.mbtiles")
             registry.context.assets.open("routing_fixture/reykjavik.mbtiles").use { input ->

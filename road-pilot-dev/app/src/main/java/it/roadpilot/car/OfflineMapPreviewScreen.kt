@@ -30,7 +30,7 @@ internal class OfflineMapPreviewScreen(context: CarContext, pack: OfflinePreview
     ) {
         map.accept(it)
         show(when (it.status()) {
-            PreviewGate.Status.PREVIEW -> "Percorso offline calcolato. Solo anteprima, nessuna guida."
+            PreviewGate.Status.PREVIEW -> previewStatus(it.turns().size)
             PreviewGate.Status.MISSING_SEGMENT -> "Zona non coperta dal pacchetto stradale."
             PreviewGate.Status.NO_ROUTE -> "Percorso offline non disponibile."
             PreviewGate.Status.INVALID_ENDPOINTS, PreviewGate.Status.INVALID_GEOMETRY ->
@@ -75,4 +75,10 @@ internal class OfflineMapPreviewScreen(context: CarContext, pack: OfflinePreview
             .setMapController(MapController.Builder().build())
             .build()
     }
+}
+
+internal fun previewStatus(turns: Int): String = when {
+    turns == 1 -> "Percorso offline: 1 manovra. Solo anteprima."
+    turns > 1 -> "Percorso offline: $turns manovre. Solo anteprima."
+    else -> "Percorso offline calcolato. Solo anteprima, nessuna guida."
 }

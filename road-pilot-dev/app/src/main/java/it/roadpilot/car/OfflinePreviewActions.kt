@@ -33,7 +33,7 @@ internal class OfflinePreviewActions(
     private val worker = Executors.newSingleThreadExecutor()
     private val location = ParkedPreviewLocation(context)
     private val engine = BRouterPreviewEngine(root)
-    private val coordinator = PreviewCoordinator(engine, worker, context.mainExecutor, engine::coverage) {
+    private val coordinator = PreviewCoordinator.withAnnotations(engine::detailed, worker, context.mainExecutor, engine::coverage) {
         if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) result(it)
     }
     private val selection = ParkedRouteSelection(coordinator, catalog,
