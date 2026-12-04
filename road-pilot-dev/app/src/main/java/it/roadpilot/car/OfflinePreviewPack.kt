@@ -1,0 +1,86 @@
+package it.roadpilot.car
+
+import android.content.Context
+import it.roadpilot.preview.LocalDestinations
+import it.roadpilot.preview.PreviewGate
+import org.json.JSONObject
+import java.io.File
+import java.security.MessageDigest
+
+/** Load an app-build-pinned public map bundle, never a manifest supplied by a file picker. */
+internal data class OfflinePreviewPack private constructor(
+    val root: File,
+    val raster: File,
+    val minZoom: Int,
+    val maxZoom: Int,
+    val revision: Long,
+    val destination: LocalDestinations.Place
+) {
+    companion object {
+        private val hex = Regex("[a-f0-9]{64}")
+        private val tileName = Regex("[EW][0-9]{1,3}_[NS][0-9]{1,2}\\.rd5")
+
+        /** Performs disk I/O. Call off the main thread. A missing pack is normal for unprovisioned DEV. */
+        fun open(context: Context): OfflinePreviewPack? = runCatching {
+            val root = File(context.noBackupFilesDir, "verified-road-preview").canonicalFile
+            val bytes = context.assets.open("road-preview-manifest.json").use {
+                val window = ByteArray(32_769)
+                var n = 0
+                while (n < window.size) {
+                    val read = it.read(window, n, window.size - n)
+                    if (read < 0) break
+                    require(read > 0)
+                    n += read
+                }
+                require(n in 1 until window.size)
+                String(window, 0, n, Charsets.UTF_8)
+            }
+            val spec = JSONObject(bytes)
+            require(spec.getInt("schema") == 1)
+            val lo = spec.getInt("minZoom")
+            val hi = spec.getInt("maxZoom")
+            require(lo in 0..20 && hi in lo..20)
+            val raster = verified(root, "preview.mbtiles", spec.getString("rasterSha256"), 64_000_000L)
+            verified(root, "profiles/car-fast.brf", spec.getString("profileSha256"), 1_000_000L)
+            verified(root, "profiles/lookups.dat", spec.getString("lookupsSha256"), 8_000_000L)
+            val segments = spec.getJSONObject("segments")
+            val names = segments.keys().asSequence().toSet()
+            require(names.size in 1..4 && names.all { tileName.matches(it) })
+            val found = File(root, "segments").list()?.toSet().orEmpty()
+            require(found == names)
+            var remaining = 240_000_000L
+            for (name in names) {
+                val segment = verified(root, "segments/$name", segments.getString(name), minOf(remaining, 120_000_000L))
+                remaining -= segment.length()
+            }
+            val revision = spec.getLong("catalogRevision")
+            val d = spec.getJSONObject("destination")
+            val point = PreviewGate.Point(d.getDouble("latitude"), d.getDouble("longitude"))
+            require(PreviewGate.segment(point) in names)
+            val destination = LocalDestinations.Place(d.getString("id"), d.getString("label"), point)
+            LocalDestinations(revision, listOf(destination)) // Validates the catalog contract.
+            OfflinePreviewPack(root, raster, lo, hi, revision, destination)
+        }.getOrNull()
+
+        private fun verified(root: File, path: String, hash: String, max: Long): File {
+            require(hex.matches(hash))
+            val file = File(root, path).canonicalFile
+            require(file.path == File(root, path).absolutePath && file.isFile && file.length() in 1..max)
+            val md = MessageDigest.getInstance("SHA-256")
+            file.inputStream().buffered().use { input ->
+                val buffer = ByteArray(32_768)
+                var total = 0L
+                while (true) {
+                    val n = input.read(buffer)
+                    if (n < 0) break
+                    total += n
+                    require(total <= max)
+                    md.update(buffer, 0, n)
+                }
+            }
+            val got = md.digest().joinToString("") { "%02x".format(java.util.Locale.ROOT, it.toInt() and 255) }
+            require(got == hash)
+            return file
+        }
+    }
+}

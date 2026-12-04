@@ -24,6 +24,10 @@ import androidx.car.app.model.Row
 import androidx.car.app.validation.HostValidator
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.util.Locale
 
 /**
@@ -41,6 +45,7 @@ class RoadPilotCarAppService : CarAppService() {
 
 private class RoadPilotCarScreen(carContext: CarContext) : Screen(carContext) {
     private var carInfo: CarInfo? = null
+    private var openingOffline = false
     private var modelText = "In attesa dell'host Android Auto"
     private var fuelText = "In attesa dell'host Android Auto"
     private var rangeText = "In attesa dell'host Android Auto"
@@ -139,6 +144,19 @@ private class RoadPilotCarScreen(carContext: CarContext) : Screen(carContext) {
         )
     }
 
+    private fun openOfflinePreview() {
+        if (openingOffline || !lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) return
+        openingOffline = true
+        lifecycleScope.launch {
+            try {
+                val pack = withContext(Dispatchers.IO) { OfflinePreviewPack.open(carContext.applicationContext) }
+                if (!lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) return@launch
+                if (pack != null) screenManager.push(OfflineMapPreviewScreen(carContext, pack))
+                else androidx.car.app.CarToast.makeText(carContext, "Pacchetto offline verificato non installato", androidx.car.app.CarToast.LENGTH_LONG).show()
+            } finally { openingOffline = false }
+        }
+    }
+
     private fun stopCarInfo() {
         carInfo?.let { info ->
             runCatching { info.removeEnergyLevelListener(energyListener) }
@@ -163,6 +181,8 @@ private class RoadPilotCarScreen(carContext: CarContext) : Screen(carContext) {
             .addRow(Row.Builder().setTitle("Carburante e autonomia · host").addText(fuelText).addText(rangeText).build())
             .addRow(Row.Builder().setTitle("Velocità · host").addText(speedText).build())
             .addRow(Row.Builder().setTitle("Chilometraggio · host").addText(mileageText).build())
+            .addAction(Action.Builder().setTitle("Mappa offline")
+                .setOnClickListener(ParkedOnlyOnClickListener.create { openOfflinePreview() }).build())
             .build()
     )
         .setHeaderAction(Action.APP_ICON)
