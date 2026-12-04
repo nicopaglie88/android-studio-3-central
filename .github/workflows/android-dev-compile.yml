@@ -231,6 +231,7 @@ jobs:
     with:
       build_run_id: ${{ fromJSON(github.run_id) }}
       road_host_fixture: true
+      road_weather_fixture: ${{ contains(github.event.head_commit.message, '[road-weather-qa]') }}
       verona_fixture: ${{ contains(github.event.head_commit.message, '[road-verona-qa]') }}
   report-to-dev-draft:
     if: always() && !cancelled() && github.repository == 'nicopaglie88/android-studio-3-central' && github.event.repository.private

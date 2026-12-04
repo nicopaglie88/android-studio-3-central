@@ -260,4 +260,21 @@ if [[ -n "${7:-}" && "$result" = 0 ]]; then
     result=1
   fi
 fi
+if [[ -n "${9:-}" && "$result" = 0 ]]; then
+  [[ "$serial" = emulator-5554 && -s "$9" ]] || exit 1
+  pkg='it.roadpilot.cloudroutingdev.weathertest'
+  # Only after all offline smoke checks. No location permission, accounts, or actual journeys.
+  adb_cmd shell svc wifi enable
+  sleep 6
+  if launch "$9" "$pkg" 'it.roadpilot.MainActivity' &&
+     ui visible 'Previsioni non disponibili' "$pkg" &&
+     ui tap Firenze "$pkg" &&
+     ui visible 'Fonte: Open-Meteo · Firenze' "$pkg"; then
+    echo 'PASS Road Pilot weather DEV: public Florence forecast displayed after explicit tap'
+  else
+    echo '::error::FAIL Road Pilot weather DEV live forecast canary; inspect app or upstream availability'
+    result=1
+  fi
+  adb_cmd shell svc wifi disable
+fi
 exit "$result"
