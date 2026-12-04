@@ -86,6 +86,17 @@ jobs:
               -o "$assets/segments/W25_N60.rd5"
             test -s "$assets/segments/W25_N60.rd5"
             sha256sum "$assets/segments/W25_N60.rd5"
+            # Independently render public ODbL street geometry; no calls to a tile server.
+            sudo apt-get -o Acquire::Retries=1 -o Acquire::http::Timeout=15 install -y --no-install-recommends osmium-tool python3-pil
+            curl --fail --location --retry 1 --max-time 100 --max-filesize 100000000 \
+              'https://download.geofabrik.de/europe/iceland-latest.osm.pbf' -o "$RUNNER_TEMP/iceland.osm.pbf"
+            digest="$(sha256sum "$RUNNER_TEMP/iceland.osm.pbf" | cut -d' ' -f1)"
+            printf 'OSM public source snapshot: %s\n' "$digest"
+            osmium extract --bbox=-21.99,64.10,-21.87,64.19 "$RUNNER_TEMP/iceland.osm.pbf" -o "$RUNNER_TEMP/region.osm.pbf"
+            osmium tags-filter "$RUNNER_TEMP/region.osm.pbf" w/highway -o "$RUNNER_TEMP/streets.osm.pbf"
+            osmium export "$RUNNER_TEMP/streets.osm.pbf" --geometry-types=linestring -o "$RUNNER_TEMP/streets.geojsonseq"
+            /usr/bin/python3 ci/render-ci-streets.py "$RUNNER_TEMP/streets.geojsonseq" "$assets/reykjavik.mbtiles" "$digest"
+            sha256sum "$assets/reykjavik.mbtiles"
           fi
       - name: Compila solo la variante debug
         shell: bash

@@ -54,6 +54,11 @@ class BRouterOnDeviceTest {
             assertEquals(PreviewGate.Status.PREVIEW, gate.finish(request.request(), route, coverage).status())
             assertEquals(route.size, gate.current().size)
             renderAgainstSyntheticRaster(route, tmp)
+            val actual = File(tmp, "reykjavik.mbtiles")
+            registry.context.assets.open("routing_fixture/reykjavik.mbtiles").use { input ->
+                actual.outputStream().use { output -> input.copyTo(output) }
+            }
+            renderAgainstRealStreets(route, actual)
         } finally {
             tmp.deleteRecursively()
         }
@@ -117,6 +122,29 @@ class BRouterOnDeviceTest {
             val projected = checkNotNull(camera.point(route[route.size / 2]))
             assertEquals(line, raster.getPixel(projected.x().toInt(), projected.y().toInt()))
         } finally { raster.recycle() }
+    }
+
+    private fun renderAgainstRealStreets(route: List<PreviewGate.Point>, pack: File) {
+        val bounds = RectF(12f, 16f, 492f, 336f)
+        val frame = checkNotNull(OfflineMapFrame.prepare(pack, route, bounds, 13, 15))
+        val image = Bitmap.createBitmap(512, 352, Bitmap.Config.ARGB_8888)
+        val trail = Color.rgb(125, 232, 247)
+        try {
+            frame.use {
+                assertEquals("© OpenStreetMap contributors", it.attribution)
+                it.draw(Canvas(image), Paint().apply {
+                    color = trail
+                    style = Paint.Style.STROKE
+                    strokeWidth = 6f
+                })
+            }
+            val pixelColors = IntArray(512 * 352)
+            image.getPixels(pixelColors, 0, 512, 0, 0, 512, 352)
+            assertTrue("No calculated route pixels on the real map", pixelColors.count { it == trail } > 100)
+            val primary = Color.rgb(226, 198, 134)
+            val secondary = Color.rgb(133, 151, 158)
+            assertTrue("No rendered public street pixels", pixelColors.count { it == primary || it == secondary } > 80)
+        } finally { image.recycle() }
     }
 
     @Test
