@@ -7,7 +7,29 @@ export ANDROID_SERIAL=emulator-5554
 export PATH="$sdk/emulator:$sdk/platform-tools:$PATH"
 serial="$ANDROID_SERIAL"
 adb_cmd() { timeout 35s adb -s "$serial" "$@"; }
-cleanup(){ adb_cmd emu kill >/dev/null 2>&1 || true; if [[ -n "${emupid:-}" ]];then kill "$emupid" 2>/dev/null || true;fi; rm -rf "$tmp"; }
+cleanup() {
+  local result=$? attempt
+  trap - EXIT
+  if [[ -n "${emupid:-}" ]]; then
+    timeout 6s adb -s "$serial" emu kill >/dev/null 2>&1 || true
+    for attempt in 1 2 3 4 5; do
+      kill -0 "$emupid" 2>/dev/null || break
+      sleep 1
+    done
+    if kill -0 "$emupid" 2>/dev/null; then
+      kill -TERM "$emupid" 2>/dev/null || true
+      for attempt in 1 2 3; do
+        kill -0 "$emupid" 2>/dev/null || break
+        sleep 1
+      done
+      kill -KILL "$emupid" 2>/dev/null || true
+    fi
+    wait "$emupid" 2>/dev/null || true
+  fi
+  # The hosted runner is disposable. Cleanup must not mask a test exit code.
+  rm -rf -- "$tmp" || printf '%s\n' 'Temporary emulator cleanup left files on the runner' >&2
+  exit "$result"
+}
 trap cleanup EXIT
 export ANDROID_AVD_HOME="$tmp/avd"
 mkdir -p "$ANDROID_AVD_HOME"
