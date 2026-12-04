@@ -1,6 +1,8 @@
 package it.roadpilot.car
 
 import android.os.SystemClock
+import android.os.Handler
+import android.os.Looper
 import androidx.car.app.CarContext
 import androidx.car.app.model.ParkedOnlyOnClickListener
 import androidx.lifecycle.DefaultLifecycleObserver
@@ -12,6 +14,7 @@ import it.roadpilot.preview.ParkedPreviewLocation
 import it.roadpilot.preview.ParkedRouteSelection
 import it.roadpilot.preview.PreviewCoordinator
 import it.roadpilot.preview.PreviewGate
+import it.roadpilot.preview.RoutePositionEvidence
 import java.io.File
 import java.util.concurrent.Executors
 
@@ -33,7 +36,13 @@ internal class OfflinePreviewActions(
     private val worker = Executors.newSingleThreadExecutor()
     private val location = ParkedPreviewLocation(context)
     private val engine = BRouterPreviewEngine(root)
+    private val handler = Handler(Looper.getMainLooper())
+    private var probeId = 0L
+    private var routeShape = emptyList<PreviewGate.Point>()
     private val coordinator = PreviewCoordinator.withAnnotations(engine::detailed, worker, context.mainExecutor, engine::coverage) {
+        probeId++
+        location.cancel()
+        routeShape = if (it.status() == PreviewGate.Status.PREVIEW) it.preview() else emptyList()
         if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) result(it)
     }
     private val selection = ParkedRouteSelection(coordinator, catalog,
@@ -59,6 +68,40 @@ internal class OfflinePreviewActions(
         }
     }
 
+    /** Diagnostic check only, called by the host while parked. No subscription or navigation. */
+    fun checkPath(): ParkedOnlyOnClickListener = ParkedOnlyOnClickListener.create {
+        val shape = routeShape
+        if (!lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) || shape.isEmpty()) return@create
+        if (!location.hasPrecisePermission()) {
+            status("Posizione precisa non autorizzata. Solo anteprima.")
+            return@create
+        }
+        val id = ++probeId
+        val checker = runCatching { RoutePositionEvidence(shape) }.getOrNull() ?: return@create
+        fun stillValid() = id == probeId && lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) && routeShape === shape
+        status("Verifica GPS da fermo. Nessuna guida.")
+        location.requestCurrent first@{ initial ->
+            if (!stillValid()) return@first
+            if (initial == null) {
+                status("GPS non verificato. Solo anteprima.")
+                return@first
+            }
+            checker.observe(initial.asEvidenceFix(), SystemClock.elapsedRealtimeNanos())
+            handler.postDelayed({
+                if (!stillValid()) return@postDelayed
+                location.requestCurrent second@{ later ->
+                    if (!stillValid()) return@second
+                    val evidence = later?.let { checker.observe(it.asEvidenceFix(), SystemClock.elapsedRealtimeNanos()) }
+                    status(if (evidence == null) "GPS non verificato sul percorso. Solo anteprima."
+                        else "Due posizioni GPS coerenti con il percorso. Solo anteprima.")
+                }
+            }, 550L)
+        }
+    }
+
+    private fun ParkedRouteSelection.Position.asEvidenceFix() =
+        RoutePositionEvidence.Fix(point(), elapsedNanos(), accuracyMeters(), false)
+
     fun choose(revision: Long, id: String): ParkedOnlyOnClickListener = ParkedOnlyOnClickListener.create {
         if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
             val current = ready
@@ -78,6 +121,8 @@ internal class OfflinePreviewActions(
     }
 
     override fun onStop(owner: LifecycleOwner) {
+        probeId++
+        handler.removeCallbacksAndMessages(null)
         location.cancel()
         ready = null
         selection.hostChanged(PreviewGate.Host.UNKNOWN)

@@ -21,6 +21,7 @@ import it.roadpilot.preview.PreviewGate
 internal class OfflineMapPreviewScreen(context: CarContext, pack: OfflinePreviewPack) : Screen(context) {
     private var status = "Da fermo, leggi la posizione e scegli la destinazione."
     private var mapAvailable = true
+    private var hasRoute = false
     private val map = OfflinePreviewSurface(
         context.getCarService(AppManager::class.java), pack.raster, pack.minZoom, pack.maxZoom
     )
@@ -29,6 +30,7 @@ internal class OfflineMapPreviewScreen(context: CarContext, pack: OfflinePreview
         status = ::show
     ) {
         map.accept(it)
+        hasRoute = it.status() == PreviewGate.Status.PREVIEW
         show(when (it.status()) {
             PreviewGate.Status.PREVIEW -> previewStatus(it.turns().size)
             PreviewGate.Status.MISSING_SEGMENT -> "Zona non coperta dal pacchetto stradale."
@@ -65,7 +67,9 @@ internal class OfflineMapPreviewScreen(context: CarContext, pack: OfflinePreview
             .addRow(Row.Builder().setTitle(destinationName).addText(status).build())
         if (mapAvailable) {
             actions.addAction(Action.Builder().setTitle("Posizione").setOnClickListener(preview.acquireFix()).build())
-            actions.addAction(Action.Builder().setTitle("Percorso").setOnClickListener(destinationAction).build())
+            if (hasRoute)
+                actions.addAction(Action.Builder().setTitle("Verifica GPS").setOnClickListener(preview.checkPath()).build())
+            else actions.addAction(Action.Builder().setTitle("Percorso").setOnClickListener(destinationAction).build())
         }
         val pane = PaneTemplate.Builder(actions.build())
             .setHeader(Header.Builder().setTitle("Anteprima offline").setStartHeaderAction(Action.BACK).build())

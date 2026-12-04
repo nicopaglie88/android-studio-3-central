@@ -7,20 +7,20 @@ import java.util.List;
  * Evidence of position on one already validated route, not a navigation session.
  * Never returns an instruction, chooses a new route, or infers road direction.
  */
-final class RoutePositionEvidence {
+public final class RoutePositionEvidence {
     private static final long SECOND = 1_000_000_000L;
     private static final double M_PER_DEGREE = 111_195.0;
     private final List<Segment> segments;
     private long newest;
     private Match previous;
 
-    record Fix(PreviewGate.Point point, long elapsedNanos, double accuracyM, boolean mock) {}
-    record Evidence(double alongM, double distanceM) {}
+    public record Fix(PreviewGate.Point point, long elapsedNanos, double accuracyM, boolean mock) {}
+    public record Evidence(double alongM, double distanceM) {}
     private record Segment(PreviewGate.Point from, PreviewGate.Point to, double lngScale, double runM, double lengthM) {}
     private record Projection(double offsetM, double alongM) {}
     private record Match(Projection point, long time, double accuracy) {}
 
-    RoutePositionEvidence(List<PreviewGate.Point> verifiedPath) {
+    public RoutePositionEvidence(List<PreviewGate.Point> verifiedPath) {
         if (verifiedPath == null || verifiedPath.size() < 2 || verifiedPath.size() > 40_000)
             throw new IllegalArgumentException("Invalid route size");
         var valid = new ArrayList<Segment>();
@@ -42,7 +42,7 @@ final class RoutePositionEvidence {
     }
 
     /** Caller uses elapsed realtime, discards evidence on stop, permission loss, or route replacement. */
-    Evidence observe(Fix fix, long nowElapsedNanos) {
+    public Evidence observe(Fix fix, long nowElapsedNanos) {
         if (fix == null || fix.mock || fix.elapsedNanos <= newest || fix.elapsedNanos <= 0 ||
             nowElapsedNanos < fix.elapsedNanos || nowElapsedNanos - fix.elapsedNanos > 5 * SECOND ||
             !Double.isFinite(fix.accuracyM) || fix.accuracyM <= 0 || fix.accuracyM > 20 ||
