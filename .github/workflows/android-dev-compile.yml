@@ -146,6 +146,30 @@ jobs:
           path: ${{ runner.temp }}/RoadPilot-DEV-host-reykjavik.apk
           if-no-files-found: error
           retention-days: 2
+      - name: Compila il collaudo importazione senza incorporare la mappa
+        if: matrix.id == 'road-pilot-dev'
+        shell: bash
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="${JAVA_HOME_21_X64:?}"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          trust="$RUNNER_TEMP/road-fixture-manifest-only"
+          mkdir -p "$trust"
+          unzip -p "$RUNNER_TEMP/road-preview-public-ci.zip" road-preview-manifest.json > "$trust/road-preview-manifest.json"
+          gradle --no-daemon --console=plain -p "$PROJECT" :app:assembleDebug "-ProadPreviewManifestDir=$trust"
+          apk="$PROJECT/app/build/outputs/apk/debug/app-debug.apk"
+          unzip -Z1 "$apk" > "$RUNNER_TEMP/road-manifest-only-entries"
+          grep -Fxq 'assets/road-preview-manifest.json' "$RUNNER_TEMP/road-manifest-only-entries"
+          if grep -q '^assets/road-preview-data/' "$RUNNER_TEMP/road-manifest-only-entries"; then exit 1; fi
+          cp "$apk" "$RUNNER_TEMP/RoadPilot-DEV-importer.apk"
+      - name: Conserva la copia privata di collaudo importazione
+        if: matrix.id == 'road-pilot-dev'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: road-import-ci-only
+          path: ${{ runner.temp }}/RoadPilot-DEV-importer.apk
+          if-no-files-found: error
+          retention-days: 2
   android-smoke:
     needs: compile
     if: github.repository == 'nicopaglie88/android-studio-3-central' && github.event.repository.private

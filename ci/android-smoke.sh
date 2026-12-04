@@ -188,7 +188,29 @@ if [[ -n "${4:-}" ]]; then
     result=1
   fi
 fi
+if [[ -n "${6:-}" && "$result" = 0 ]]; then
+  pkg='it.roadpilot.cloudroutingdev'
+  [[ "$serial" = emulator-5554 ]] || exit 1
+  adb_cmd install -r "$6" || exit 1
+  # The smoke runner has no physical USB device or personal profile.
+  adb_cmd shell am start -W -S -n "$pkg/it.roadpilot.MainActivity"
+  ui tap 'Impostazioni' "$pkg" || exit 1
+  ui visible 'Scegli mappa offline' "$pkg" || exit 1
+  report="$tmp/road-imported-pack.out"
+  if timeout 160s adb -s "$serial" shell am instrument -w -e class it.roadpilot.preview.StandaloneMapImportOnDeviceTest \
+      it.roadpilot.cloudroutingdev.test/androidx.test.runner.AndroidJUnitRunner >"$report" &&
+      grep -Fq 'OK (1 test)' "$report"; then
+    cat "$report"
+    echo 'PASS Road Pilot: trusted manifest alone, visible map selector, and external fixture import'
+  else
+    cat "$report"
+    echo '::error::FAIL Road Pilot external map import'
+    result=1
+  fi
+fi
 if [[ -n "${5:-}" && "$result" = 0 ]]; then
+  # Clear only synthetic app data so this independently verifies bundled provisioning.
+  if [[ -n "${6:-}" ]]; then adb_cmd shell pm clear it.roadpilot.cloudroutingdev | grep -Fxq Success; fi
   # Replaces the disposable emulator copy only. Never run this script on a physical device.
   [[ "$serial" = emulator-5554 ]] || exit 1
   adb_cmd install -r "$5" || exit 1
