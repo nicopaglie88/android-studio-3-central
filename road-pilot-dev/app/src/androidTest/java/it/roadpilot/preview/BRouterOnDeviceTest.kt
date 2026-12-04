@@ -7,7 +7,14 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
 import java.io.ByteArrayOutputStream
+import androidx.car.app.model.PaneTemplate
+import androidx.car.app.navigation.model.MapWithContentTemplate
+import androidx.car.app.testing.TestAppManager
+import androidx.car.app.testing.TestCarContext
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleRegistry
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import it.roadpilot.car.OfflineMapPreviewScreen
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -179,6 +186,30 @@ class BRouterOnDeviceTest {
             val catalog = LocalDestinations(snapshot.revision, listOf(snapshot.destination))
             assertEquals(listOf(snapshot.destination), catalog.find("DESTINAZIÓNE\u00A0DI", 1).places())
             assertEquals("preview.mbtiles", snapshot.raster.name)
+            // The official library's test host is not Android Auto projection or DHU.
+            var hostFailure: Throwable? = null
+            registry.runOnMainSync {
+                hostFailure = runCatching {
+                    val car = TestCarContext.createCarContext(registry.targetContext)
+                    val manager = car.getCarService(TestAppManager::class.java)
+                    val screen = OfflineMapPreviewScreen(car, snapshot)
+                    val lifecycle = screen.lifecycle as LifecycleRegistry
+                    lifecycle.handleLifecycleEvent(Lifecycle.Event.ON_CREATE)
+                    try {
+                        lifecycle.handleLifecycleEvent(Lifecycle.Event.ON_START)
+                        assertNotNull("Preview must register a surface callback", manager.surfaceCallback)
+                        val template = screen.onGetTemplate() as MapWithContentTemplate
+                        val pane = template.contentTemplate as PaneTemplate
+                        assertEquals("Destinazione di prova", pane.pane.rows.single().title.toString())
+                        assertEquals(listOf("Posizione", "Percorso"), pane.pane.actions.map { it.title.toString() })
+                        lifecycle.handleLifecycleEvent(Lifecycle.Event.ON_STOP)
+                        assertNull("The surface callback must be detached on stop", manager.surfaceCallback)
+                    } finally {
+                        lifecycle.handleLifecycleEvent(Lifecycle.Event.ON_DESTROY)
+                    }
+                }.exceptionOrNull()
+            }
+            hostFailure?.let { throw AssertionError("AndroidX test host preview contract failed", it) }
             val extra = File(root, "segments/X")
             extra.writeText("not listed")
             assertNull(OfflinePreviewPack.verify(root) { pinned.inputStream() })

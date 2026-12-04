@@ -22,6 +22,7 @@ android {
 androidComponents.beforeVariants(androidComponents.selector().withBuildType("release")) { it.enable = false }
 dependencies {
     androidTestImplementation("androidx.test:runner:1.7.0")
+    androidTestImplementation("androidx.car.app:app-testing:1.7.0")
     androidTestImplementation("androidx.test.ext:junit:1.3.0")
     implementation(files("libs/brouter-1.7.10-ro.jar"))
     implementation(platform("androidx.compose:compose-bom:2026.11.01"))

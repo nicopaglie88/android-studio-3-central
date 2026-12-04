@@ -152,7 +152,7 @@ if [[ -n "${4:-}" ]]; then
   if timeout 160s adb -s "$serial" shell am instrument -w -e class it.roadpilot.preview.BRouterOnDeviceTest "$test_component" >"$report" &&
      grep -Fq 'OK (3 tests)' "$report"; then
     cat "$report"
-    echo 'PASS Road Pilot: offline route on OSM streets and app-pinned bundle hash verification, absent or changed data rejected'
+    echo 'PASS Road Pilot: OSM offline route, verified bundle, and AndroidX simulated car host template/surface lifecycle'
   else
     cat "$report"
     echo '::error::FAIL Road Pilot public offline routing instrumentation'
