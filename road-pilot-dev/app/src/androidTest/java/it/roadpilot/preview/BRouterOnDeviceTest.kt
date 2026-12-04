@@ -181,6 +181,20 @@ class BRouterOnDeviceTest {
                     .put("latitude", to.lat()).put("longitude", to.lon()))
             val pinned = spec.toString().toByteArray(Charsets.UTF_8)
             val snapshot = OfflinePreviewPack.verifyOrThrow(root) { pinned.inputStream() }
+            val installed = File(root, "installed-packs")
+            val missing = OfflinePreviewPack.provision(installed, pinned) { relative ->
+                if (relative == "preview.mbtiles") throw java.io.FileNotFoundException()
+                File(root, relative).inputStream()
+            }
+            assertNull(missing)
+            assertTrue(installed.list().orEmpty().isEmpty())
+            val staged = checkNotNull(OfflinePreviewPack.provision(installed, pinned) { File(root, it).inputStream() })
+            assertEquals(snapshot.destination, staged.destination)
+            assertTrue(staged.raster.isFile)
+            val reused = checkNotNull(OfflinePreviewPack.provision(installed, pinned) {
+                error("Immutable verified pack must not be recopied")
+            })
+            assertEquals(staged.root, reused.root)
             assertEquals(root.canonicalFile, snapshot.root)
             assertEquals(to, snapshot.destination.point())
             val catalog = LocalDestinations(snapshot.revision, listOf(snapshot.destination))

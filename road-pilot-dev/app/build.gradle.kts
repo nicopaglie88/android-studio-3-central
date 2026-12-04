@@ -13,6 +13,13 @@ android {
         versionName = "0.1.0-cloud-routing-dev"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
+    // Only an explicit local DEV build can package a reviewed host fixture.
+    providers.gradleProperty("roadPreviewAssetsDir").orNull?.let { path ->
+        val approved = file(path).canonicalFile
+        require(File(approved, "road-preview-manifest.json").isFile)
+        require(File(approved, "road-preview-data").isDirectory)
+        sourceSets.getByName("debug").assets.srcDir(approved)
+    }
     buildFeatures { compose = true }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
