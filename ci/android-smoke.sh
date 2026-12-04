@@ -112,6 +112,11 @@ check_ev() {
  ui visible 'Termina Cardio' "$pkg" || return 1
  ui tap 'Termina Cardio' "$pkg" || return 1
  ui visible 'Cardio · Dimagrimento' "$pkg" || return 1
+ ui tap 'Torna allo storico' "$pkg" || return 1
+ ui tap 'Torna ad Allenamenti' "$pkg" || return 1
+ ui tap 'Le mie schede' "$pkg" || return 1
+ ui visible 'Allega foto o screenshot' "$pkg" || return 1
+ ui visible 'Allega un PDF' "$pkg" || return 1
 }
 result=0
 if check_ev "$1"; then echo 'PASS EVOLUZIONE: launcher and synthetic cardio session'; else

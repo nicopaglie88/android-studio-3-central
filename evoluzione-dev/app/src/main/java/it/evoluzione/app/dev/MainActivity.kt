@@ -41,6 +41,33 @@ class MainActivity : ComponentActivity() {
     private var screen = "home"
     private var detailId: String? = null
     private var loading = false
+    private var readingPlan = false
+    private val importer by lazy { WorkoutDocumentImporter(applicationContext) }
+    private val pdfPicker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) recognizePlan(uri, true)
+    }
+    private val imagePicker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) recognizePlan(uri, false)
+    }
+
+    private fun recognizePlan(uri: android.net.Uri, pdf: Boolean) {
+        if (readingPlan || active() != null) return
+        readingPlan = true
+        render()
+        lifecycleScope.launch {
+            try {
+                val days = importer.planDays(uri, pdf)
+                if (!isDestroyed && screen == "plans" && active() == null) confirmDays(days)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                toast("Impossibile leggere la scheda. Prova con una foto nitida o un PDF fino a 10 pagine e 16 MB.")
+            } finally {
+                readingPlan = false
+                if (!isDestroyed && screen == "plans") render()
+            }
+        }
+    }
     private val heart = HealthPermission.getReadPermission(HeartRateRecord::class)
     private val healthRequest = registerForActivityResult(PermissionController.createRequestPermissionResultContract()) { granted ->
         val id = detailId
@@ -260,8 +287,10 @@ class MainActivity : ComponentActivity() {
 
     private fun showPlans(col: LinearLayout) {
         col.line("Le mie schede", 30f, bold = true)
-        col.action("Apri file di testo (.txt)", true) { textPicker.launch(arrayOf("text/plain")) }
-        col.action("Incolla il testo della scheda") {
+        col.action("Allega foto o screenshot", true, enabled = !readingPlan) { imagePicker.launch(arrayOf("image/*")) }
+        col.action("Allega un PDF", enabled = !readingPlan) { pdfPicker.launch(arrayOf("application/pdf")) }
+        col.action("Apri file di testo (.txt)", enabled = !readingPlan) { textPicker.launch(arrayOf("text/plain")) }
+        col.action("Incolla il testo della scheda", enabled = !readingPlan) {
             val input = EditText(this).apply {
                 hint = "Giorno A\nSquat · 3 × 8\n\nGiorno B\nRematore · 3 × 10"
                 minLines = 5; gravity = android.view.Gravity.TOP
@@ -273,13 +302,14 @@ class MainActivity : ComponentActivity() {
                 .setPositiveButton("Rivedi") { _, _ -> confirmImport(input.text.toString()) }
                 .show()
         }
-        col.line("Foto e PDF senza testo selezionabile: il riconoscimento automatico non è ancora attivo.", 14f, dim)
+        col.line(if (readingPlan) "Lettura della scheda…" else "Lettura sul telefono: vengono salvate solo le giornate confermate.", 14f, dim)
         plans().forEach { day -> col.line(day, 19f, gold, true) }
         col.action("Torna ad Allenamenti") { goto("home") }
     }
 
-    private fun confirmImport(value: String) {
-        val days = WorkoutPlanDays.parse(value)
+    private fun confirmImport(value: String) = confirmDays(WorkoutPlanDays.parse(value))
+
+    private fun confirmDays(days: List<String>) {
         if (days.isEmpty()) { toast("Non riesco a riconoscere con sicurezza i nomi delle giornate."); return }
         AlertDialog.Builder(this).setTitle("Giornate riconosciute").setMessage(days.joinToString("\n"))
             .setNegativeButton("Annulla", null).setPositiveButton("Salva") { _, _ ->
