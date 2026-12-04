@@ -1,0 +1,84 @@
+name: Compilazione privata Android DEV
+on:
+  push:
+    branches: [dot/android-dev-build-20261204]
+    paths: ['evoluzione-dev/**','road-pilot-dev/**','.github/workflows/android-dev-compile.yml']
+permissions:
+  contents: read
+concurrency:
+  group: android-dev-dec04
+  cancel-in-progress: true
+jobs:
+  compile:
+    if: github.repository == 'nicopaglie88/android-studio-3-central' && github.event.repository.private
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - id: evoluzione-dev
+            version: '8.11.1'
+            checksum: 'f397b287023acdba1e9f6fc5ea72d22dd63669d59ed4a289a29b1a76eee151c6'
+            platform: '36'
+            app_id: it.evoluzione.app.fitbitcheck
+          - id: road-pilot-dev
+            version: '9.3.1'
+            checksum: 'b266d5ff6b90eada6dc3b20cb090e3731302e553a27c5d3e4df1f0d76beaff06'
+            platform: '37'
+            app_id: it.roadpilot.cloudroutingdev
+    name: Debug / ${{ matrix.id }}
+    env:
+      PROJECT: ${{ matrix.id }}
+      GRADLE_VERSION: ${{ matrix.version }}
+      GRADLE_SHA256: ${{ matrix.checksum }}
+      PLATFORM: ${{ matrix.platform }}
+      EXPECTED_ID: ${{ matrix.app_id }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Verifica toolchain e dipendenze pubbliche
+        shell: bash
+        run: |
+          set -euo pipefail
+          grep -Fq "applicationId = \"$EXPECTED_ID\"" "$PROJECT/app/build.gradle.kts"
+          sdk="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+          if [[ ! -s "$sdk/platforms/android-$PLATFORM/android.jar" ]]; then
+            command -v sdkmanager
+            # Reuse the runner's installed terms. No accepting additional terms.
+            sdkmanager --install "platforms;android-$PLATFORM" < /dev/null
+            test -s "$sdk/platforms/android-$PLATFORM/android.jar"
+          fi
+          curl --fail --location --retry 1 --max-time 120 \
+            "https://services.gradle.org/distributions/gradle-$GRADLE_VERSION-bin.zip" \
+            -o "$RUNNER_TEMP/gradle.zip"
+          printf '%s  %s\n' "$GRADLE_SHA256" "$RUNNER_TEMP/gradle.zip" | sha256sum --check
+          unzip -q "$RUNNER_TEMP/gradle.zip" -d "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/gradle-$GRADLE_VERSION/bin" >> "$GITHUB_PATH"
+          if [[ "$PROJECT" = "road-pilot-dev" ]]; then
+            curl --fail --location --retry 1 --max-time 90 \
+              'https://github.com/abrensch/brouter/releases/download/v1.7.10/brouter-1.7.10.zip' \
+              -o "$RUNNER_TEMP/brouter.zip"
+            printf '%s  %s\n' '023fec3ba997758e8cd7ab9e1bae52e962af3f00b57683e3de86b84ffad01532' "$RUNNER_TEMP/brouter.zip" | sha256sum --check
+            mkdir -p "$PROJECT/app/libs"
+            unzip -p "$RUNNER_TEMP/brouter.zip" '*/brouter-1.7.10-ro.jar' > "$PROJECT/app/libs/brouter-1.7.10-ro.jar"
+            test -s "$PROJECT/app/libs/brouter-1.7.10-ro.jar"
+          fi
+      - name: Compila solo la variante debug
+        shell: bash
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="${JAVA_HOME_21_X64:?}"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          gradle --no-daemon --console=plain -p "$PROJECT" :app:assembleDebug
+          apk="$PROJECT/app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$apk"
+          sha256sum "$apk"
+      - name: Conserva APK di sviluppo nel repository privato
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: ${{ matrix.id }}-debug
+          path: ${{ matrix.id }}/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 2
