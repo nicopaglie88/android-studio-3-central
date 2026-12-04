@@ -2,6 +2,11 @@ plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.plugin.compose")
 }
+val roadLiveWeather = providers.gradleProperty("roadLiveWeatherDev").orNull == "true"
+if (roadLiveWeather) {
+    require(!providers.gradleProperty("roadPreviewAssetsDir").isPresent)
+    require(!providers.gradleProperty("roadPreviewManifestDir").isPresent)
+}
 android {
     namespace = "it.roadpilot"
     compileSdk = 37
@@ -11,6 +16,7 @@ android {
         targetSdk = 36
         versionCode = 12
         versionName = "0.1.0-cloud-routing-dev"
+        buildConfigField("boolean", "ROAD_LIVE_WEATHER_DEV", roadLiveWeather.toString())
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     // A standalone importer APK can carry the trusted manifest without the maps.
@@ -29,7 +35,13 @@ android {
         require(File(approved, "road-preview-data").isDirectory)
         sourceSets.getByName("debug").assets.srcDir(approved)
     }
-    buildFeatures { compose = true }
+    buildTypes.getByName("debug") {
+        if (roadLiveWeather) applicationIdSuffix = ".weathertest"
+    }
+    sourceSets.getByName("debug").manifest.srcFile(
+        if (roadLiveWeather) "src/weatherDev/AndroidManifest.xml" else "src/offlineDev/AndroidManifest.xml"
+    )
+    buildFeatures { compose = true; buildConfig = true }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

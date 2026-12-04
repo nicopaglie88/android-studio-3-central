@@ -194,6 +194,33 @@ jobs:
           path: ${{ runner.temp }}/RoadPilot-DEV-Verona-Qa.apk
           if-no-files-found: error
           retention-days: 1
+      - name: Compila variante meteo separata su richiesta
+        if: matrix.id == 'road-pilot-dev' && contains(github.event.head_commit.message, '[road-weather-qa]')
+        shell: bash
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="${JAVA_HOME_21_X64:?}"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          sdk="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+          aapt="$(find "$sdk/build-tools" -type f -name aapt | sort -V | tail -n 1)"
+          test -x "$aapt"
+          gradle --no-daemon --console=plain -p "$PROJECT" :app:assembleDebug -ProadLiveWeatherDev=true
+          apk="$PROJECT/app/build/outputs/apk/debug/app-debug.apk"
+          "$aapt" dump badging "$apk" > "$RUNNER_TEMP/road-weather-badging.txt"
+          grep -F "package: name='it.roadpilot.cloudroutingdev.weathertest'" "$RUNNER_TEMP/road-weather-badging.txt"
+          "$aapt" dump permissions "$apk" > "$RUNNER_TEMP/road-weather-permissions.txt"
+          grep -F "uses-permission: name='android.permission.INTERNET'" "$RUNNER_TEMP/road-weather-permissions.txt"
+          "$aapt" dump xmltree "$apk" AndroidManifest.xml > "$RUNNER_TEMP/road-weather-manifest.txt"
+          if grep -Fq "it.roadpilot.car.RoadPilotCarAppService" "$RUNNER_TEMP/road-weather-manifest.txt"; then exit 1; fi
+          cp "$apk" "$RUNNER_TEMP/RoadPilot-Meteo-DEV.apk"
+      - name: Conserva APK meteo privato separato
+        if: matrix.id == 'road-pilot-dev' && contains(github.event.head_commit.message, '[road-weather-qa]')
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: road-weather-ci-only
+          path: ${{ runner.temp }}/RoadPilot-Meteo-DEV.apk
+          if-no-files-found: error
+          retention-days: 1
   android-smoke:
     needs: compile
     if: github.repository == 'nicopaglie88/android-studio-3-central' && github.event.repository.private
