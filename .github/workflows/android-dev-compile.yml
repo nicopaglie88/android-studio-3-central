@@ -170,6 +170,30 @@ jobs:
           path: ${{ runner.temp }}/RoadPilot-DEV-importer.apk
           if-no-files-found: error
           retention-days: 2
+      - name: Compila il candidato Verona solo su richiesta di collaudo
+        if: matrix.id == 'road-pilot-dev' && contains(github.event.head_commit.message, '[road-verona-qa]')
+        shell: bash
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="${JAVA_HOME_21_X64:?}"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          trust="$RUNNER_TEMP/road-verona-manifest-only"
+          mkdir -p "$trust"
+          cp ci/verona-qa/road-preview-manifest.json "$trust/road-preview-manifest.json"
+          gradle --no-daemon --console=plain -p "$PROJECT" :app:assembleDebug "-ProadPreviewManifestDir=$trust"
+          apk="$PROJECT/app/build/outputs/apk/debug/app-debug.apk"
+          unzip -Z1 "$apk" > "$RUNNER_TEMP/road-verona-entries"
+          grep -Fxq 'assets/road-preview-manifest.json' "$RUNNER_TEMP/road-verona-entries"
+          if grep -q '^assets/road-preview-data/' "$RUNNER_TEMP/road-verona-entries"; then exit 1; fi
+          cp "$apk" "$RUNNER_TEMP/RoadPilot-DEV-Verona-Qa.apk"
+      - name: Conserva APK Verona di collaudo, non destinato alla guida
+        if: matrix.id == 'road-pilot-dev' && contains(github.event.head_commit.message, '[road-verona-qa]')
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: road-verona-ci-only
+          path: ${{ runner.temp }}/RoadPilot-DEV-Verona-Qa.apk
+          if-no-files-found: error
+          retention-days: 1
   android-smoke:
     needs: compile
     if: github.repository == 'nicopaglie88/android-studio-3-central' && github.event.repository.private
@@ -180,6 +204,7 @@ jobs:
     with:
       build_run_id: ${{ fromJSON(github.run_id) }}
       road_host_fixture: true
+      verona_fixture: ${{ contains(github.event.head_commit.message, '[road-verona-qa]') }}
   report-to-dev-draft:
     if: always() && !cancelled() && github.repository == 'nicopaglie88/android-studio-3-central' && github.event.repository.private
     needs: [compile, android-smoke]

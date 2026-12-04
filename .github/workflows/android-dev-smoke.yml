@@ -8,6 +8,9 @@ on:
       road_host_fixture:
         type: boolean
         default: false
+      verona_fixture:
+        type: boolean
+        default: false
       baseline:
         required: false
         type: boolean
@@ -67,9 +70,21 @@ jobs:
           github-token: ${{ github.token }}
           run-id: ${{ inputs.build_run_id }}
           path: ./private-qa/road-import-fixture
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        if: inputs.verona_fixture
+        with:
+          name: road-verona-ci-only
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.build_run_id }}
+          path: ./private-qa/road-verona
+      - name: Prepara la mappa separata di Verona per questo solo emulatore
+        if: inputs.verona_fixture
+        run: bash ci/verona-qa/make-pack.sh private-qa/road-tests/app-debug-androidTest.apk private-qa/road-verona/map.zip
       - name: Collauda le due copie senza account o dati reali
         run: |
           bash ci/android-smoke.sh private-qa/evoluzione/app-debug.apk private-qa/road/app-debug.apk \
             private-qa/evoluzione-tests/app-debug-androidTest.apk private-qa/road-tests/app-debug-androidTest.apk \
             "${{ inputs.road_host_fixture && 'private-qa/road-host-fixture/RoadPilot-DEV-host-reykjavik.apk' || '' }}" \
-            "${{ inputs.road_host_fixture && 'private-qa/road-import-fixture/RoadPilot-DEV-importer.apk' || '' }}"
+            "${{ inputs.road_host_fixture && 'private-qa/road-import-fixture/RoadPilot-DEV-importer.apk' || '' }}" \
+            "${{ inputs.verona_fixture && 'private-qa/road-verona/RoadPilot-DEV-Verona-Qa.apk' || '' }}" \
+            "${{ inputs.verona_fixture && 'private-qa/road-verona/map.zip' || '' }}"

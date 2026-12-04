@@ -239,4 +239,22 @@ if [[ -n "${5:-}" && "$result" = 0 ]]; then
     result=1
   fi
 fi
+if [[ -n "${7:-}" && "$result" = 0 ]]; then
+  [[ "$serial" = emulator-5554 && -s "${8:-}" ]] || exit 1
+  pkg='it.roadpilot.cloudroutingdev'
+  adb_cmd install -r "$7" || exit 1
+  adb_cmd shell pm clear "$pkg" | grep -Fxq Success
+  timeout 90s adb -s "$serial" exec-in "run-as $pkg sh -c 'mkdir -p cache && cat > cache/public-verona-qa.zip'" <"$8"
+  report="$tmp/road-verona-pack.out"
+  if timeout 160s adb -s "$serial" shell am instrument -w -e class it.roadpilot.preview.VeronaMapOnDeviceTest \
+      it.roadpilot.cloudroutingdev.test/androidx.test.runner.AndroidJUnitRunner >"$report" &&
+      grep -Fq 'OK (1 test)' "$report"; then
+    cat "$report"
+    echo 'PASS Road Pilot: Verona external map imported, offline route and frame rendered'
+  else
+    cat "$report"
+    echo '::error::FAIL Road Pilot Verona offline map on Android'
+    result=1
+  fi
+fi
 exit "$result"
