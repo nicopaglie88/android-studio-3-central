@@ -19,9 +19,16 @@ internal data class OfflinePreviewPack private constructor(
         private val tileName = Regex("[EW][0-9]{1,3}_[NS][0-9]{1,2}\\.rd5")
 
         /** Performs disk I/O. Call off the main thread. A missing pack is normal for unprovisioned DEV. */
-        fun open(context: Context): OfflinePreviewPack? = runCatching {
-            val root = File(context.noBackupFilesDir, "verified-road-preview").canonicalFile
-            val bytes = context.assets.open("road-preview-manifest.json").use {
+        fun open(context: Context): OfflinePreviewPack? =
+            verify(File(context.noBackupFilesDir, "verified-road-preview")) {
+                context.assets.open("road-preview-manifest.json")
+            }
+
+        // Test the production verifier with a separate root/manifest; the runtime
+        // entry point above never accepts an external manifest or directory.
+        internal fun verify(packRoot: File, manifest: () -> java.io.InputStream): OfflinePreviewPack? = runCatching {
+            val root = packRoot.canonicalFile
+            val bytes = manifest().use {
                 val window = ByteArray(32_769)
                 var n = 0
                 while (n < window.size) {

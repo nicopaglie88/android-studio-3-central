@@ -15,6 +15,8 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.json.JSONObject
+import java.security.MessageDigest
 import java.io.File
 
 /**
@@ -145,6 +147,44 @@ class BRouterOnDeviceTest {
             val secondary = Color.rgb(133, 151, 158)
             assertTrue("No rendered public street pixels", pixelColors.count { it == primary || it == secondary } > 80)
         } finally { image.recycle() }
+    }
+
+    @Test
+    fun verifiesPackAndRefusesChangedFilesOrUnlistedSegments() {
+        val registry = InstrumentationRegistry.getInstrumentation()
+        assertNull("Ordinary DEV APK cannot open an unprovisioned route", OfflinePreviewPack.open(registry.targetContext))
+        val root = kotlin.io.path.createTempDirectory(registry.targetContext.cacheDir.toPath(), "road_verify_").toFile()
+        try {
+            val names = listOf("profiles/car-fast.brf", "profiles/lookups.dat", "segments/W25_N60.rd5", "reykjavik.mbtiles")
+            for (relative in names) {
+                val target = File(root, if (relative.endsWith(".mbtiles")) "preview.mbtiles" else relative)
+                target.parentFile?.mkdirs()
+                registry.context.assets.open("routing_fixture/" + relative).use { input ->
+                    target.outputStream().use { input.copyTo(it) }
+                }
+            }
+            fun sha(relative: String): String =
+                MessageDigest.getInstance("SHA-256").digest(File(root, relative).readBytes())
+                    .joinToString("") { "%02x".format(java.util.Locale.ROOT, it.toInt() and 255) }
+            val spec = JSONObject().put("schema", 1).put("minZoom", 13).put("maxZoom", 15)
+                .put("rasterSha256", sha("preview.mbtiles")).put("profileSha256", sha("profiles/car-fast.brf"))
+                .put("lookupsSha256", sha("profiles/lookups.dat")).put("catalogRevision", 1L)
+                .put("segments", JSONObject().put("W25_N60.rd5", sha("segments/W25_N60.rd5")))
+                .put("destination", JSONObject().put("id", "public-ci-destination").put("label", "Destinazione di prova")
+                    .put("latitude", to.lat()).put("longitude", to.lon()))
+            val pinned = spec.toString().toByteArray(Charsets.UTF_8)
+            val snapshot = checkNotNull(OfflinePreviewPack.verify(root) { pinned.inputStream() })
+            assertEquals(root.canonicalFile, snapshot.root)
+            assertEquals(to, snapshot.destination.point())
+            assertEquals("preview.mbtiles", snapshot.raster.name)
+            val extra = File(root, "segments/X")
+            extra.writeText("not listed")
+            assertNull(OfflinePreviewPack.verify(root) { pinned.inputStream() })
+            assertTrue(extra.delete())
+            // Read the same pinned manifest after a file changes. Do not recalculate its hash.
+            File(root, "profiles/car-fast.brf").appendText("\n")
+            assertNull(OfflinePreviewPack.verify(root) { pinned.inputStream() })
+        } finally { root.deleteRecursively() }
     }
 
     @Test
