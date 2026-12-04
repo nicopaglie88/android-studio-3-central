@@ -37,6 +37,12 @@ public final class WorkoutLifecycle {
         }
         return new Active(UUID.randomUUID(), kind, day, goal, nowMs);
     }
+    /** Unplanned Pesi uses the same local time window, but never requires a sheet label. */
+    public static Active startUnplannedWeights(Active current, long nowMs) {
+        if (current != null) throw new IllegalStateException("already_active");
+        if (nowMs < 0) throw new IllegalArgumentException("bad_start");
+        return new Active(UUID.randomUUID(), Kind.PESI, null, null, nowMs);
+    }
     public static Completed finish(Active current, long endMs) {
         if (current == null || endMs <= current.startMs())
             throw new IllegalArgumentException("invalid_finish");

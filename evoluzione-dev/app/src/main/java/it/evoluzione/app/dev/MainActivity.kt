@@ -145,7 +145,8 @@ class MainActivity : ComponentActivity() {
         else -> "Non specificato"
     }
     private fun label(row: JSONObject) = if (row.optString("kind") == "CARDIO")
-        "Cardio · " + goalLabel(row.optString("goal")) else "Pesi · " + row.optString("day")
+        "Cardio · " + goalLabel(row.optString("goal")) else "Pesi · " +
+            row.optString("day").takeUnless { it.isBlank() || it == "null" }.orEmpty().ifEmpty { "Ipertrofia" }
     private fun active(): JSONObject? = json("active")?.let { runCatching { JSONObject(it) }.getOrNull() }
     private fun history() = items("history")
     private fun write(edit: android.content.SharedPreferences.Editor): Boolean {
@@ -201,10 +202,10 @@ class MainActivity : ComponentActivity() {
         val p = card(); col.addView(p)
         val c = card(); col.addView(c)
         p.line("Pesi", 22f, gold, true)
-        c.line("Cardio · separato dalla scheda Pesi", 22f, gold, true)
+        c.line("Cardio", 22f, gold, true)
         if (current == null) {
-            if (plans().isEmpty()) p.action("Importa scheda", true) { goto("plans") }
-            else p.action("Inizia Pesi", true) { selectWeights() }
+            p.line("Obiettivo: ipertrofia", 15f, dim)
+            p.action("Inizia Pesi", true) { start(Kind.PESI, null, null) }
             c.action("Inizia Cardio", true) {
                 val choices = Goal.entries
                 var choice = Goal.DIMAGRIMENTO
@@ -253,10 +254,13 @@ class MainActivity : ComponentActivity() {
 
     private fun start(kind: Kind, day: String?, goal: Goal?) {
         if (active() != null) return
-        val opened = WorkoutLifecycle.start(null, plans().toSet(), kind, day, goal, System.currentTimeMillis())
+        val now = System.currentTimeMillis()
+        val opened = if (kind == Kind.PESI && day == null) WorkoutLifecycle.startUnplannedWeights(null, now)
+            else WorkoutLifecycle.start(null, plans().toSet(), kind, day, goal, now)
         val row = JSONObject().put("id", opened.id().toString()).put("kind", kind.name)
             .put("day", opened.day()).put("goal", opened.goal()?.name).put("start", opened.startMs())
             .put("elapsedStart", android.os.SystemClock.elapsedRealtime())
+        if (kind == Kind.PESI) row.put("strengthGoal", "IPERTROFIA")
         if (write(data.edit().putString("active", row.toString()))) goto("home")
     }
 
@@ -273,7 +277,7 @@ class MainActivity : ComponentActivity() {
             }
             expected
         }
-        if (current.optString("kind") == "CARDIO") {
+        if (current.optString("kind") == "CARDIO" || !current.has("day") || current.isNull("day")) {
             commitEnd(id, end, null)
             return
         }
@@ -291,10 +295,10 @@ class MainActivity : ComponentActivity() {
     private fun commitEnd(id: String, end: Long, day: String?) {
         val row = active() ?: return
         if (row.getString("id") != id || end <= row.getLong("start")) return
-        if (row.optString("kind") == "PESI") {
+        if (row.optString("kind") == "PESI" && row.has("day") && !row.isNull("day")) {
             if (day == null || day !in plans() || row.optLong("pendingEnd") != end) return
             row.put("day", day)
-        }
+        } else if (day != null) return
         row.remove("pendingEnd")
         row.put("end", end)
         val list = listOf(row) + history()
@@ -323,6 +327,9 @@ class MainActivity : ComponentActivity() {
         }
         col.line(if (readingPlan) "Lettura della scheda…" else "Lettura sul telefono: vengono salvate solo le giornate confermate.", 14f, dim)
         plans().forEach { day -> col.line(day, 19f, gold, true) }
+        if (plans().isNotEmpty() && active() == null) {
+            col.action("Inizia Pesi da una scheda") { selectWeights() }
+        }
         col.action("Torna ad Allenamenti") { goto("home") }
     }
 
@@ -360,6 +367,9 @@ class MainActivity : ComponentActivity() {
         val c = card(); col.addView(c)
         c.line(label(row), 24f, bold = true)
         c.line(date(row) + " · " + duration(row), 15f, dim)
+        if (row.optString("kind") == "PESI" && row.has("day") && !row.isNull("day")) {
+            c.line("Obiettivo: ipertrofia", 15f, dim)
+        }
         if (!row.optBoolean("demo")) {
             val m = row.optJSONObject("metrics")
             if (m != null) {
