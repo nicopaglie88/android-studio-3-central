@@ -78,10 +78,7 @@ jobs:
             # Pin the known-good ODbL fixture, not a mutable or intermittent live download.
             assets="$PROJECT/app/src/androidTest/assets/routing_fixture"
             mkdir -p "$assets/profiles" "$assets/segments"
-            timeout 75s gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/15853023309/zip" > "$RUNNER_TEMP/road-fixture-wrapper.zip"
-            printf '%s  %s\n' '5839605ab4d2bdefeac8906edeb16a496ca29749ce3588721f13e2c8ff1b5cde' "$RUNNER_TEMP/road-fixture-wrapper.zip" | sha256sum --check
-            unzip -p "$RUNNER_TEMP/road-fixture-wrapper.zip" road-preview-public-ci.zip > "$RUNNER_TEMP/road-preview-public-ci.zip"
-            printf '%s  %s\n' '9d272bbf526a1535e09c296b38fe9970fe7e40b0b1547597f80751e8f5dd154f' "$RUNNER_TEMP/road-preview-public-ci.zip" | sha256sum --check
+            bash ci/restore-road-qa-fixture.sh "$RUNNER_TEMP/road-preview-public-ci.zip"
             unzip -p "$RUNNER_TEMP/road-preview-public-ci.zip" verified-road-preview/profiles/car-fast.brf > "$assets/profiles/car-fast.brf"
             unzip -p "$RUNNER_TEMP/road-preview-public-ci.zip" verified-road-preview/profiles/lookups.dat > "$assets/profiles/lookups.dat"
             unzip -p "$RUNNER_TEMP/road-preview-public-ci.zip" verified-road-preview/segments/W25_N60.rd5 > "$assets/segments/W25_N60.rd5"
