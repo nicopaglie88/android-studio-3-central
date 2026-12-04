@@ -19,6 +19,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 import androidx.car.app.navigation.model.MapWithContentTemplate
 import androidx.car.app.testing.TestAppManager
 import androidx.car.app.testing.TestCarContext
+import androidx.car.app.testing.TestScreenManager
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleRegistry
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -340,9 +341,14 @@ class BRouterOnDeviceTest {
         registry.runOnMainSync {
             val car = TestCarContext.createCarContext(registry.targetContext)
             screen = OfflineMapPreviewScreen(car, pack)
+            val manager = car.getCarService(TestScreenManager::class.java)
+            manager.push(screen)
+            assertTrue(manager.top === screen)
             lifecycle = screen.lifecycle as LifecycleRegistry
-            lifecycle.handleLifecycleEvent(Lifecycle.Event.ON_CREATE)
-            lifecycle.handleLifecycleEvent(Lifecycle.Event.ON_START)
+            if (!lifecycle.currentState.isAtLeast(Lifecycle.State.CREATED))
+                lifecycle.handleLifecycleEvent(Lifecycle.Event.ON_CREATE)
+            if (!lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED))
+                lifecycle.handleLifecycleEvent(Lifecycle.Event.ON_START)
         }
         try {
             fun content() = (screen.onGetTemplate() as MapWithContentTemplate).contentTemplate
