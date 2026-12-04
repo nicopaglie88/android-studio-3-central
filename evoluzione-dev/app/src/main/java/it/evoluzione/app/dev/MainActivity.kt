@@ -48,6 +48,9 @@ class MainActivity : ComponentActivity() {
     private var permissionSessionId: String? = null
     private var energyPermissionId: String? = null
     private var loadingEnergy = false
+    private val autoEnergyKey = "weight_energy_after_session_opt_in"
+    private val energyAttempts = mutableMapOf<String, Long>()
+    private fun autoEnergyEnabled() = data.getBoolean(autoEnergyKey, false)
     private val autoFitbitKey = "fitbit_after_session_opt_in"
     private fun autoFitbitEnabled() = data.getBoolean(autoFitbitKey, false)
     private val pendingFitbitAttempts = mutableMapOf<String, Long>()
@@ -132,6 +135,7 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.RESUMED) {
                 while (true) {
+                    refreshPendingEnergyFromDetail()
                     refreshPendingFitbit()
                     delay(FitbitRefreshPolicy.INTERVAL_MILLIS)
                 }
@@ -319,6 +323,7 @@ class MainActivity : ComponentActivity() {
         val list = listOf(row) + history()
         if (write(data.edit().remove("active").putString("history", JSONArray(list).toString()))) {
             goto("detail", id)
+            refreshPendingEnergyFromDetail()
             if (autoFitbitEnabled() && !row.optBoolean("demo")) lifecycleScope.launch { refreshPendingFitbit(id) }
         }
     }
@@ -427,6 +432,7 @@ class MainActivity : ComponentActivity() {
 
     private fun showEnergy(c: LinearLayout, row: JSONObject) {
         c.line("Calorie attive stimate", 17f, gold)
+        if (row.optString("kind") == "PESI") energyOptIn(c, row.getString("id"))
         val range = row.optJSONObject("active_energy_estimate")
         if (range != null) {
             c.line("${range.getInt("low")}–${range.getInt("high")} kcal · Solo questa seduta")
@@ -455,9 +461,46 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun calculateEnergy(id: String, requestPermission: Boolean = true) {
+    private fun energyOptIn(c: LinearLayout, id: String) {
+        val enabled = autoEnergyEnabled()
+        c.action(if (enabled) "Disattiva stima automatica Pesi" else "Attiva stima automatica Pesi") {
+            if (enabled) {
+                if (write(data.edit().putBoolean(autoEnergyKey, false))) {
+                    energyAttempts.clear()
+                    render()
+                }
+            } else AlertDialog.Builder(this).setTitle("Calcolare le calorie a fine seduta Pesi?")
+                .setMessage("Con il permesso peso, l’app cerca una pesata Zepp verificabile dopo la seduta e con il riepilogo aperto. Non legge in background e non modifica il bilancio giornaliero.")
+                .setNegativeButton("No", null)
+                .setPositiveButton("Attiva") { _, _ ->
+                    if (write(data.edit().putBoolean(autoEnergyKey, true))) {
+                        render()
+                        calculateEnergy(id)
+                    }
+                }.show()
+        }
+    }
+
+    private fun refreshPendingEnergyFromDetail() {
+        if (!autoEnergyEnabled() || loadingEnergy || energyPermissionId != null || screen != "detail" ||
+            !lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return
+        val id = detailId ?: return
+        val row = history().firstOrNull { it.optString("id") == id } ?: return
+        val now = System.currentTimeMillis()
+        val monotonic = android.os.SystemClock.elapsedRealtime()
+        energyAttempts.keys.retainAll(setOf(id))
+        if (WorkoutEnergyAutofillPolicy.eligible(row.optString("kind"), row.optBoolean("demo"),
+                row.has("active_energy_estimate"), row.optLong("start"), row.optLong("end"), now,
+                monotonic, energyAttempts[id])) {
+            energyAttempts[id] = monotonic
+            calculateEnergy(id, requestPermission = false, automatic = true)
+        }
+    }
+
+    private fun calculateEnergy(id: String, requestPermission: Boolean = true, automatic: Boolean = false) {
         if (loadingEnergy || energyPermissionId != null || screen != "detail" || detailId != id) return
         val row = history().firstOrNull { it.optString("id") == id && !it.optBoolean("demo") } ?: return
+        if (row.has("active_energy_estimate") || (automatic && (!autoEnergyEnabled() || row.optString("kind") != "PESI"))) return
         val activity = when (row.optString("kind")) {
             "PESI" -> WorkoutEnergyEstimate.Activity.WEIGHTS_GENERAL_TO_VIGOROUS
             "CARDIO" -> WorkoutEnergyEstimate.Activity.LEVEL_MODERATE_TO_BRISK_WALK
@@ -467,16 +510,16 @@ class MainActivity : ComponentActivity() {
         val end = Instant.ofEpochMilli(row.getLong("end"))
         if (end.toEpochMilli() - start.toEpochMilli() !in 60_000L..28_800_000L) return
         loadingEnergy = true
-        render()
+        if (!automatic) render()
         lifecycleScope.launch {
             try {
                 if (HealthConnectClient.getSdkStatus(this@MainActivity) != HealthConnectClient.SDK_AVAILABLE) {
-                    toast("Health Connect non disponibile per leggere la pesata.")
+                    if (!automatic) toast("Health Connect non disponibile per leggere la pesata.")
                     return@launch
                 }
                 val client = HealthConnectClient.getOrCreate(this@MainActivity)
                 val granted = client.permissionController.getGrantedPermissions()
-                if (screen != "detail" || detailId != id ||
+                if (screen != "detail" || detailId != id || (automatic && !autoEnergyEnabled()) ||
                     !lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return@launch
                 if (weightPermission !in granted) {
                     if (requestPermission) {
@@ -487,11 +530,11 @@ class MainActivity : ComponentActivity() {
                     return@launch
                 }
                 val weighIns = ZeppScaleWeightReader.weighIns(client, start)
-                if (screen != "detail" || detailId != id ||
+                if (screen != "detail" || detailId != id || (automatic && !autoEnergyEnabled()) ||
                     !lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return@launch
                 val range = WorkoutEnergyEstimate.estimate(activity, start, end, weighIns)
                 if (range == null) {
-                    toast("Nessuna pesata Zepp verificabile nei 30 giorni precedenti. Nessuna stima mostrata.")
+                    if (!automatic) toast("Nessuna pesata Zepp verificabile nei 30 giorni precedenti. Nessuna stima mostrata.")
                     return@launch
                 }
                 val latest = history()
@@ -501,7 +544,7 @@ class MainActivity : ComponentActivity() {
                     .put("measured_at", range.weightMeasuredAt().toEpochMilli()))
                 write(data.edit().putString("history", JSONArray(latest).toString()))
             } catch (e: CancellationException) { throw e }
-              catch (_: Exception) { toast("Impossibile verificare la pesata Zepp. Nessuna stima calcolata.") }
+              catch (_: Exception) { if (!automatic) toast("Impossibile verificare la pesata Zepp. Nessuna stima calcolata.") }
               finally {
                   loadingEnergy = false
                   if (!isDestroyed && screen == "detail" && detailId == id) render()
@@ -599,7 +642,7 @@ class HealthPrivacyActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(TextView(this).apply {
-            text = "EVOLUZIONE DEV\n\nI permessi sono facoltativi. L’app legge solo il battito Fitbit nella seduta selezionata quando premi Aggiorna da Health Connect, oppure, se hai attivato la lettura automatica e concesso il permesso, a fine seduta, al rientro nell’app e periodicamente mentre è aperta, solo per le sedute recenti senza misure. Non legge in background. Se richiedi una stima delle calorie e concedi anche il permesso peso, l’app legge la pesata Zepp verificabile più recente entro i 30 giorni prima della seduta. Salva solo il riepilogo stimato e la data della pesata. Il riepilogo resta sul dispositivo. L’app non scrive in Health Connect, non invia dati e non accede alla versione stabile."
+            text = "EVOLUZIONE DEV\n\nI permessi sono facoltativi. L’app legge solo il battito Fitbit nella seduta selezionata quando premi Aggiorna da Health Connect, oppure, se hai attivato la lettura automatica e concesso il permesso, a fine seduta, al rientro nell’app e periodicamente mentre è aperta, solo per le sedute recenti senza misure. Non legge in background. Se richiedi una stima delle calorie (o l’hai attivata per Pesi con il riepilogo aperto) e concedi anche il permesso peso, l’app legge la pesata Zepp verificabile più recente entro i 30 giorni prima della seduta. Salva solo il riepilogo stimato e la data della pesata. Il riepilogo resta sul dispositivo. L’app non scrive in Health Connect, non invia dati e non accede alla versione stabile."
             textSize = 18f
             val p = (32 * resources.displayMetrics.density).toInt(); setPadding(p, p, p, p)
         })
