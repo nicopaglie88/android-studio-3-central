@@ -7,6 +7,7 @@ import java.io.InputStream
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.security.MessageDigest
+import java.util.zip.ZipFile
 
 /** Load an app-build-pinned public map bundle, never a manifest supplied by a file picker. */
 internal data class OfflinePreviewPack private constructor(
@@ -18,6 +19,9 @@ internal data class OfflinePreviewPack private constructor(
     val destination: LocalDestinations.Place
 ) {
     companion object {
+        private const val SINGLE_ROUTE_SEGMENT_CAP = 205_000_000L
+        private const val SEGMENTS_TOTAL_CAP = 240_000_000L
+        private const val PACK_TOTAL_CAP = 313_000_000L
         private val hex = Regex("[a-f0-9]{64}")
         private val tileName = Regex("[EW][0-9]{1,3}_[NS][0-9]{1,2}\\.rd5")
 
@@ -31,9 +35,38 @@ internal data class OfflinePreviewPack private constructor(
         }.getOrNull()
 
         /**
-         * Stage only allowlisted bytes from the same signed APK as its manifest,
-         * never downloads or file-picker data. Publish an immutable version dir
-         * only after every checksum and the destination have been validated.
+         * Verify a separately supplied public offline map against the trust manifest
+         * bundled in this signed APK. The archive cannot supply or override trust.
+         * Call off the main thread, with a staged local file. No network here.
+         */
+        internal fun importArchive(context: Context, archive: File): OfflinePreviewPack? = runCatching {
+            val trusted = readManifest { context.assets.open("road-preview-manifest.json") }
+            provisionArchive(File(context.noBackupFilesDir, "road-preview-packs"), trusted, archive)
+        }.getOrNull()
+
+        internal fun provisionArchive(base: File, trusted: ByteArray, archive: File): OfflinePreviewPack? = runCatching {
+            val sealed = readManifest { trusted.inputStream() }
+            val spec = JSONObject(String(sealed, Charsets.UTF_8))
+            require(spec.getInt("schema") == 1)
+            val segments = spec.getJSONObject("segments").keys().asSequence().toSet()
+            require(segments.size in 1..4 && segments.all { tileName.matches(it) })
+            val required = setOf("preview.mbtiles", "profiles/car-fast.brf", "profiles/lookups.dat") +
+                segments.map { "segments/$it" }
+            require(archive.isFile && archive.length() in 1..PACK_TOTAL_CAP)
+            ZipFile(archive).use { zip ->
+                require(zip.size() == required.size)
+                val entries = zip.entries().asSequence().toList()
+                require(entries.all { !it.isDirectory && it.size in 1..PACK_TOTAL_CAP })
+                require(entries.map { it.name }.toSet() == required)
+                // Never extract names directly. provision() writes only signed,
+                // bounded, expected names to a fresh app-private staging directory.
+                provision(base, sealed) { name -> zip.getInputStream(requireNotNull(zip.getEntry(name))) }
+            }
+        }.getOrNull()
+
+        /**
+         * Stage only allowlisted bytes pinned by the manifest from the signed app.
+         * Publish an immutable version dir only after each checksum has matched.
          */
         @Synchronized
         internal fun provision(base: File, manifest: ByteArray, source: (String) -> InputStream): OfflinePreviewPack? =
@@ -48,7 +81,7 @@ internal data class OfflinePreviewPack private constructor(
                     "profiles/car-fast.brf" to 1_000_000L,
                     "profiles/lookups.dat" to 8_000_000L
                 )
-                for (name in names) limits["segments/$name"] = 120_000_000L
+                for (name in names) limits["segments/$name"] = SINGLE_ROUTE_SEGMENT_CAP
                 require(base.isDirectory || base.mkdirs())
                 val parent = base.canonicalFile
                 val version = hexDigest(MessageDigest.getInstance("SHA-256").digest(sealed))
@@ -58,6 +91,7 @@ internal data class OfflinePreviewPack private constructor(
                 val stage = Files.createTempDirectory(parent.toPath(), "stage_").toFile()
                 try {
                     var total = 0L
+                    var segmentBytes = 0L
                     for ((relative, limit) in limits) {
                         val target = File(stage, relative)
                         require(target.parentFile?.let { it.isDirectory || it.mkdirs() } == true)
@@ -71,7 +105,8 @@ internal data class OfflinePreviewPack private constructor(
                                     require(n > 0)
                                     count += n
                                     total += n
-                                    require(count <= limit && total <= 313_000_000L)
+                                    if (relative.startsWith("segments/")) segmentBytes += n
+                                    require(count <= limit && total <= PACK_TOTAL_CAP && segmentBytes <= SEGMENTS_TOTAL_CAP)
                                     output.write(buffer, 0, n)
                                 }
                             }
@@ -106,9 +141,9 @@ internal data class OfflinePreviewPack private constructor(
             require(names.size in 1..4 && names.all { tileName.matches(it) }) { "invalid segment manifest entries" }
             val found = File(root, "segments").list()?.toSet().orEmpty()
             require(found == names) { "segment directory and manifest do not match" }
-            var remaining = 240_000_000L
+            var remaining = SEGMENTS_TOTAL_CAP
             for (name in names) {
-                val segment = verified(root, "segments/$name", segments.getString(name), minOf(remaining, 120_000_000L))
+                val segment = verified(root, "segments/$name", segments.getString(name), minOf(remaining, SINGLE_ROUTE_SEGMENT_CAP))
                 remaining -= segment.length()
             }
             val revision = spec.getLong("catalogRevision")

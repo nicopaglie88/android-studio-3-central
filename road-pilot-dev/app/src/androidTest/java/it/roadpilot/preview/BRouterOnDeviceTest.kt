@@ -26,6 +26,8 @@ import org.junit.runner.RunWith
 import org.json.JSONArray
 import org.json.JSONObject
 import java.security.MessageDigest
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 import java.io.File
 
 /**
@@ -217,6 +219,30 @@ class BRouterOnDeviceTest {
                 error("Immutable verified pack must not be recopied")
             })
             assertEquals(staged.root, reused.root)
+            val archiveNames = listOf("preview.mbtiles", "profiles/car-fast.brf", "profiles/lookups.dat", "segments/W25_N60.rd5")
+            fun archive(name: String, badName: String? = null, badDigest: Boolean = false): File =
+                File(root, name).also { out ->
+                    ZipOutputStream(out.outputStream()).use { zip ->
+                        for (path in archiveNames) {
+                            zip.putNextEntry(ZipEntry(if (badName != null && path == "preview.mbtiles") badName else path))
+                            if (badDigest && path == "preview.mbtiles") zip.write(byteArrayOf(1, 2, 3))
+                            else File(root, path).inputStream().use { it.copyTo(zip) }
+                            zip.closeEntry()
+                        }
+                    }
+                }
+            val externalRoot = File(root, "independent-import")
+            assertNull(OfflinePreviewPack.provisionArchive(externalRoot, pinned,
+                archive("invalid-name.zip", "../preview.mbtiles")))
+            assertNull(OfflinePreviewPack.provisionArchive(externalRoot, pinned,
+                archive("manifest-instead-of-raster.zip", "road-preview-manifest.json")))
+            assertNull(OfflinePreviewPack.provisionArchive(externalRoot, pinned,
+                archive("invalid-digest.zip", badDigest = true)))
+            assertTrue(externalRoot.list().orEmpty().isEmpty())
+            val splitPack = checkNotNull(OfflinePreviewPack.provisionArchive(externalRoot, pinned, archive("valid-split.zip")))
+            assertEquals(snapshot.destination, splitPack.destination)
+            assertEquals(sha("preview.mbtiles"), MessageDigest.getInstance("SHA-256")
+                .digest(splitPack.raster.readBytes()).joinToString("") { "%02x".format(java.util.Locale.ROOT, it.toInt() and 255) })
             assertEquals(root.canonicalFile, snapshot.root)
             assertEquals(to, snapshot.destination.point())
             val catalog = LocalDestinations(snapshot.revision, listOf(snapshot.destination))
