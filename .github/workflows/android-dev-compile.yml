@@ -121,6 +121,34 @@ jobs:
           path: ${{ matrix.id }}/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
           if-no-files-found: error
           retention-days: 2
+      - name: Compila copia privata con mappa Reykjavík per l’host di prova
+        if: matrix.id == 'road-pilot-dev'
+        shell: bash
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="${JAVA_HOME_21_X64:?}"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          mapdir="$RUNNER_TEMP/road-fixture-assets"
+          mkdir -p "$mapdir/road-preview-data/profiles" "$mapdir/road-preview-data/segments"
+          bundle="$RUNNER_TEMP/road-preview-public-ci.zip"
+          unzip -p "$bundle" road-preview-manifest.json > "$mapdir/road-preview-manifest.json"
+          for entry in preview.mbtiles profiles/car-fast.brf profiles/lookups.dat segments/W25_N60.rd5; do
+            unzip -p "$bundle" "verified-road-preview/$entry" > "$mapdir/road-preview-data/$entry"
+            test -s "$mapdir/road-preview-data/$entry"
+          done
+          gradle --no-daemon --console=plain -p "$PROJECT" :app:assembleDebug "-ProadPreviewAssetsDir=$mapdir"
+          apk="$PROJECT/app/build/outputs/apk/debug/app-debug.apk"
+          unzip -l "$apk" assets/road-preview-manifest.json assets/road-preview-data/preview.mbtiles
+          cp "$apk" "$RUNNER_TEMP/RoadPilot-DEV-host-reykjavik.apk"
+          sha256sum "$RUNNER_TEMP/RoadPilot-DEV-host-reykjavik.apk"
+      - name: Conserva APK dell’host di prova separato
+        if: matrix.id == 'road-pilot-dev'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: road-host-ci-only
+          path: ${{ runner.temp }}/RoadPilot-DEV-host-reykjavik.apk
+          if-no-files-found: error
+          retention-days: 2
   android-smoke:
     needs: compile
     if: github.repository == 'nicopaglie88/android-studio-3-central' && github.event.repository.private
@@ -130,6 +158,7 @@ jobs:
     uses: ./.github/workflows/android-dev-smoke.yml
     with:
       build_run_id: ${{ fromJSON(github.run_id) }}
+      road_host_fixture: true
   report-to-dev-draft:
     if: always() && !cancelled() && github.repository == 'nicopaglie88/android-studio-3-central' && github.event.repository.private
     needs: [compile, android-smoke]

@@ -159,4 +159,20 @@ if [[ -n "${4:-}" ]]; then
     result=1
   fi
 fi
+if [[ -n "${5:-}" && "$result" = 0 ]]; then
+  # Replaces the disposable emulator copy only. Never run this script on a physical device.
+  [[ "$serial" = emulator-5554 ]] || exit 1
+  adb_cmd install -r "$5" || exit 1
+  report="$tmp/road-runtime-pack.out"
+  if timeout 160s adb -s "$serial" shell am instrument -w -e class it.roadpilot.preview.BundledMapOnDeviceTest \
+      it.roadpilot.cloudroutingdev.test/androidx.test.runner.AndroidJUnitRunner >"$report" &&
+      grep -Fq 'OK (1 test)' "$report"; then
+    cat "$report"
+    echo 'PASS Road Pilot: separately built fixture APK opens its packaged map without network or device GPS'
+  else
+    cat "$report"
+    echo '::error::FAIL Road Pilot packaged map on the experimental host APK'
+    result=1
+  fi
+fi
 exit "$result"
