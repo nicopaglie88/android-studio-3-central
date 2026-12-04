@@ -51,7 +51,11 @@ jobs:
             fi
             test -x "$sdkmanager_bin" || { echo "::error::Android SDK manager absent"; exit 1; }
             # Reuse the runner's installed terms. No accepting additional terms.
-            "$sdkmanager_bin" --sdk_root="$sdk" --install "platforms;android-$PLATFORM" < /dev/null
+            if [[ "$PLATFORM" == '37' ]]; then
+              "$sdkmanager_bin" --sdk_root="$sdk" --channel=3 --install "platforms;android-$PLATFORM" < /dev/null
+            else
+              "$sdkmanager_bin" --sdk_root="$sdk" --install "platforms;android-$PLATFORM" < /dev/null
+            fi
             test -s "$sdk/platforms/android-$PLATFORM/android.jar"
           fi
           curl --fail --location --retry 1 --max-time 120 \
