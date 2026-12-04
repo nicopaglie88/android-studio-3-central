@@ -129,13 +129,27 @@ if [[ -n "${3:-}" ]]; then
   test_component='it.evoluzione.app.fitbitcheck.test/androidx.test.runner.AndroidJUnitRunner'
   adb_cmd install -t "$3" || exit 1
   report="$tmp/evoluzione-ocr-tests.out"
-  if timeout 160s adb -s "$serial" shell am instrument -w -e class it.evoluzione.app.dev.WorkoutDocumentImportTest "$test_component" >"$report" &&
-     grep -Fq 'OK (2 tests)' "$report"; then
+  if timeout 160s adb -s "$serial" shell am instrument -w -e class it.evoluzione.app.dev.WorkoutDocumentImportTest,it.evoluzione.app.dev.FitbitWindowOnDeviceTest "$test_component" >"$report" &&
+     grep -Fq 'OK (4 tests)' "$report"; then
     cat "$report"
     echo 'PASS EVOLUZIONE: bundled offline OCR of synthetic photo and raster PDF'
   else
     cat "$report"
     echo '::error::FAIL EVOLUZIONE synthetic OCR instrumentation'
+    result=1
+  fi
+fi
+if [[ -n "${4:-}" ]]; then
+  test_component='it.roadpilot.cloudroutingdev.test/androidx.test.runner.AndroidJUnitRunner'
+  adb_cmd install -t "$4" || exit 1
+  report="$tmp/road-brouter-tests.out"
+  if timeout 160s adb -s "$serial" shell am instrument -w -e class it.roadpilot.preview.BRouterOnDeviceTest "$test_component" >"$report" &&
+     grep -Fq 'OK (2 tests)' "$report"; then
+    cat "$report"
+    echo 'PASS Road Pilot: public offline route and unavailable region tested on Android'
+  else
+    cat "$report"
+    echo '::error::FAIL Road Pilot public offline routing instrumentation'
     result=1
   fi
 fi

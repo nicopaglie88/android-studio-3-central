@@ -1,0 +1,43 @@
+package it.evoluzione.app.dev
+
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.time.Instant
+
+/**
+ * Exercises the exact aggregation used by the production-style Android reader.
+ * Deliberately does not initialize Health Connect or mint records for any real account.
+ */
+@RunWith(AndroidJUnit4::class)
+class FitbitWindowOnDeviceTest {
+    private val start = Instant.parse("2026-01-01T10:00:00Z")
+    private val end = start.plusSeconds(60)
+    @Test
+    fun ignoresOtherSourcesAndSamplesOutsideTheWindow() {
+        val readings = FitbitWorkoutSamples(start, end)
+        readings.add("synthetic.other.source", start.plusSeconds(10), 195)
+        readings.add(FitbitWorkoutSamples.ORIGIN, start.minusMillis(1), 180)
+        readings.add(FitbitWorkoutSamples.ORIGIN, end, 185)
+        readings.add(FitbitWorkoutSamples.ORIGIN, start, 91)
+        readings.add(FitbitWorkoutSamples.ORIGIN, end.minusMillis(1), 129)
+        readings.add(FitbitWorkoutSamples.ORIGIN, start, 91)
+        val summary = readings.finish()
+        assertEquals(2, summary.sampleCount())
+        assertTrue(summary.meanBpm() == 110L)
+        assertTrue(summary.maxBpm() == 129L)
+    }
+    @Test
+    fun doesNotInventValuesOnMissingOrConflictingData() {
+        val readings = FitbitWorkoutSamples(start, end)
+        assertNull(readings.finish().meanBpm())
+        readings.add(FitbitWorkoutSamples.ORIGIN, start, 100)
+        readings.add(FitbitWorkoutSamples.ORIGIN, start, 150)
+        assertTrue(readings.finish().conflictingSamples())
+        assertNull(readings.finish().meanBpm())
+        assertNull(readings.finish().maxBpm())
+    }
+}

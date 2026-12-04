@@ -72,6 +72,20 @@ jobs:
             mkdir -p "$PROJECT/app/libs"
             unzip -p "$RUNNER_TEMP/brouter.zip" '*/brouter-1.7.10-ro.jar' > "$PROJECT/app/libs/brouter-1.7.10-ro.jar"
             test -s "$PROJECT/app/libs/brouter-1.7.10-ro.jar"
+            # Public OpenStreetMap routing fixture only, no location is sent.
+            assets="$PROJECT/app/src/androidTest/assets/routing_fixture"
+            mkdir -p "$assets/profiles" "$assets/segments"
+            for file in car-fast.brf lookups.dat; do
+              mapfile -t matches < <(unzip -Z1 "$RUNNER_TEMP/brouter.zip" | grep -E "(^|/)profiles2/$file$")
+              [[ "${#matches[@]}" -eq 1 ]]
+              unzip -p "$RUNNER_TEMP/brouter.zip" "${matches[0]}" >"$assets/profiles/$file"
+              test -s "$assets/profiles/$file"
+            done
+            curl --fail --location --retry 1 --max-time 60 --max-filesize 8000000 \
+              'https://brouter.de/brouter/segments4/W25_N60.rd5' \
+              -o "$assets/segments/W25_N60.rd5"
+            test -s "$assets/segments/W25_N60.rd5"
+            sha256sum "$assets/segments/W25_N60.rd5"
           fi
       - name: Compila solo la variante debug
         shell: bash
@@ -83,10 +97,8 @@ jobs:
           apk="$PROJECT/app/build/outputs/apk/debug/app-debug.apk"
           test -s "$apk"
           sha256sum "$apk"
-          if [[ "$PROJECT" = "evoluzione-dev" ]]; then
-            gradle --no-daemon --console=plain -p "$PROJECT" :app:assembleDebugAndroidTest
-            test -s "$PROJECT/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk"
-          fi
+          gradle --no-daemon --console=plain -p "$PROJECT" :app:assembleDebugAndroidTest
+          test -s "$PROJECT/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk"
       - name: Conserva APK di sviluppo nel repository privato
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
@@ -95,11 +107,10 @@ jobs:
           if-no-files-found: error
           retention-days: 2
       - name: Conserva il pacchetto di test, separato dall’app
-        if: matrix.id == 'evoluzione-dev'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: evoluzione-dev-instrumentation
-          path: evoluzione-dev/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+          name: ${{ matrix.id }}-instrumentation
+          path: ${{ matrix.id }}/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
           if-no-files-found: error
           retention-days: 2
   android-smoke:

@@ -44,5 +44,11 @@ jobs:
           github-token: ${{ github.token }}
           run-id: ${{ inputs.build_run_id }}
           path: ./private-qa/evoluzione-tests
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: road-pilot-dev-instrumentation
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.build_run_id }}
+          path: ./private-qa/road-tests
       - name: Collauda le due copie senza account o dati reali
-        run: bash ci/android-smoke.sh private-qa/evoluzione/app-debug.apk private-qa/road/app-debug.apk private-qa/evoluzione-tests/app-debug-androidTest.apk
+        run: bash ci/android-smoke.sh private-qa/evoluzione/app-debug.apk private-qa/road/app-debug.apk private-qa/evoluzione-tests/app-debug-androidTest.apk private-qa/road-tests/app-debug-androidTest.apk

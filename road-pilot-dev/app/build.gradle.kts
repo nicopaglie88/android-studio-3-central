@@ -11,6 +11,7 @@ android {
         targetSdk = 36
         versionCode = 12
         versionName = "0.1.0-cloud-routing-dev"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     buildFeatures { compose = true }
     compileOptions {
@@ -20,6 +21,8 @@ android {
 }
 androidComponents.beforeVariants(androidComponents.selector().withBuildType("release")) { it.enable = false }
 dependencies {
+    androidTestImplementation("androidx.test:runner:1.7.0")
+    androidTestImplementation("androidx.test.ext:junit:1.3.0")
     implementation(files("libs/brouter-1.7.10-ro.jar"))
     implementation(platform("androidx.compose:compose-bom:2026.11.01"))
     implementation("androidx.activity:activity-compose:1.12.2")
