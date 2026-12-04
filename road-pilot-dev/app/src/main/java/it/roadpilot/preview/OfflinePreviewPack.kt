@@ -60,7 +60,7 @@ internal data class OfflinePreviewPack private constructor(
                 require(entries.map { it.name }.toSet() == required)
                 // Never extract names directly. provision() writes only signed,
                 // bounded, expected names to a fresh app-private staging directory.
-                provision(base, sealed) { name -> zip.getInputStream(requireNotNull(zip.getEntry(name))) }
+                provision(base, sealed, verifyIncoming = true) { name -> zip.getInputStream(requireNotNull(zip.getEntry(name))) }
             }
         }.getOrNull()
 
@@ -69,7 +69,12 @@ internal data class OfflinePreviewPack private constructor(
          * Publish an immutable version dir only after each checksum has matched.
          */
         @Synchronized
-        internal fun provision(base: File, manifest: ByteArray, source: (String) -> InputStream): OfflinePreviewPack? =
+        internal fun provision(
+            base: File,
+            manifest: ByteArray,
+            verifyIncoming: Boolean = false,
+            source: (String) -> InputStream
+        ): OfflinePreviewPack? =
             runCatching {
                 val sealed = readManifest { manifest.inputStream() }
                 val spec = JSONObject(String(sealed, Charsets.UTF_8))
@@ -87,7 +92,7 @@ internal data class OfflinePreviewPack private constructor(
                 val version = hexDigest(MessageDigest.getInstance("SHA-256").digest(sealed))
                 val published = File(parent, version)
                 val trusted = { sealed.inputStream() }
-                if (published.exists()) return@runCatching verify(published, trusted)
+                if (!verifyIncoming && published.exists()) return@runCatching verify(published, trusted)
                 val stage = Files.createTempDirectory(parent.toPath(), "stage_").toFile()
                 try {
                     var total = 0L
@@ -113,6 +118,9 @@ internal data class OfflinePreviewPack private constructor(
                         }
                     }
                     val checked = verifyOrThrow(stage, trusted)
+                    // An explicit import validates the selected bytes even when
+                    // the very same map version was already provisioned earlier.
+                    if (published.exists()) return@runCatching verify(published, trusted)
                     Files.move(stage.toPath(), published.toPath(), StandardCopyOption.ATOMIC_MOVE)
                     OfflinePreviewPack(published, File(published, checked.raster.name), checked.minZoom,
                         checked.maxZoom, checked.revision, checked.destination)

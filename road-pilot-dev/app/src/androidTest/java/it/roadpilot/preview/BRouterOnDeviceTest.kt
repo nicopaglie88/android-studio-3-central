@@ -240,6 +240,13 @@ class BRouterOnDeviceTest {
                 archive("invalid-digest.zip", badDigest = true)))
             assertTrue(externalRoot.list().orEmpty().isEmpty())
             val splitPack = checkNotNull(OfflinePreviewPack.provisionArchive(externalRoot, pinned, archive("valid-split.zip")))
+            assertNull("A cached pack must not make a modified archive pass",
+                OfflinePreviewPack.provisionArchive(externalRoot, pinned,
+                    archive("invalid-after-install.zip", badDigest = true)))
+            val repeat = checkNotNull(OfflinePreviewPack.provisionArchive(externalRoot, pinned,
+                File(root, "valid-split.zip")))
+            assertEquals(splitPack.root, repeat.root)
+            assertEquals(listOf(splitPack.root.name), externalRoot.list()?.toList())
             assertEquals(snapshot.destination, splitPack.destination)
             assertEquals(sha("preview.mbtiles"), MessageDigest.getInstance("SHA-256")
                 .digest(splitPack.raster.readBytes()).joinToString("") { "%02x".format(java.util.Locale.ROOT, it.toInt() and 255) })
