@@ -22,6 +22,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.json.JSONArray
 import org.json.JSONObject
 import java.security.MessageDigest
 import java.io.File
@@ -52,10 +53,15 @@ class BRouterOnDeviceTest {
             val engine = BRouterPreviewEngine(tmp)
             val coverage = engine.coverage()
             assertEquals(setOf("W25_N60.rd5"), coverage)
-            val route = engine.compute(from, to)
-            assertNotNull("No offline route returned", route)
-            checkNotNull(route)
+            val annotated = checkNotNull(engine.detailed(from, to)) { "No offline route returned" }
+            val route = annotated.geometry
             assertTrue(route.size in 20..2000)
+            assertTrue("Real fixture route did not contain usable BRouter hints", annotated.hints.isNotEmpty())
+            assertTrue(annotated.hints.any { it.turn in setOf(RoadRoutePreview.Turn.LEFT, RoadRoutePreview.Turn.RIGHT,
+                RoadRoutePreview.Turn.SLIGHT_LEFT, RoadRoutePreview.Turn.SLIGHT_RIGHT,
+                RoadRoutePreview.Turn.SHARP_LEFT, RoadRoutePreview.Turn.SHARP_RIGHT,
+                RoadRoutePreview.Turn.ROUNDABOUT, RoadRoutePreview.Turn.EXIT_LEFT, RoadRoutePreview.Turn.EXIT_RIGHT) })
+            assertTrue(annotated.hints.zipWithNext().all { (a,b) -> a.routeIndex < b.routeIndex })
             val gate = PreviewGate()
             gate.updateHost(PreviewGate.Host.PARKED)
             val request = gate.begin(from, to, coverage)
@@ -232,6 +238,18 @@ class BRouterOnDeviceTest {
             File(root, "profiles/car-fast.brf").appendText("\n")
             assertNull(OfflinePreviewPack.verify(root) { pinned.inputStream() })
         } finally { root.deleteRecursively() }
+    }
+
+    @Test
+    fun rejectsInvalidOrAmbiguousHintsWithoutCreatingTurns() {
+        val safe = RoadRoutePreview.readHints(JSONArray("[[1,5,0],[2,999,0],[4,14,-3],[7,100,0]]"), 8)
+        assertEquals(listOf(RoadRoutePreview.Hint(1, RoadRoutePreview.Turn.RIGHT),
+            RoadRoutePreview.Hint(4, RoadRoutePreview.Turn.ROUNDABOUT, 3)), safe)
+        assertTrue(RoadRoutePreview.readHints(JSONArray("[[9,5,0]]"), 8).isEmpty())
+        assertTrue(RoadRoutePreview.readHints(JSONArray("[[1,2,0],[1,5,0]]"), 8).isEmpty())
+        assertTrue(RoadRoutePreview.readHints(JSONArray("[[4,5,0],[2,2,0]]"), 8).isEmpty())
+        assertTrue(RoadRoutePreview.readHints(JSONArray("[[1,13,0]]"), 8).isEmpty())
+        assertTrue(RoadRoutePreview.readHints(JSONArray("[[1.2,2,0]]"), 8).isEmpty())
     }
 
     @Test

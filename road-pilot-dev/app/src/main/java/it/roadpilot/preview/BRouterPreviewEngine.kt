@@ -10,7 +10,7 @@ import java.io.File
 /**
  * In-process offline engine for the isolated DEV preview.
  * Config is provisioned offline in app-private storage, never downloaded from the car screen.
- * This intentionally publishes geometry only, not manoeuvres or guidance.
+ * Route shape and validated turn hints come from one engine result. No live guidance here.
  */
 internal class BRouterPreviewEngine(private val root: File) : PreviewCoordinator.OfflineRouter {
     private val segments = File(root, "segments")
@@ -24,12 +24,20 @@ internal class BRouterPreviewEngine(private val root: File) : PreviewCoordinator
             ?.filter { it.isFile && it.length() > 0 && tile.matches(it.name) }
             ?.map { it.name }?.toSet().orEmpty()
 
-    override fun compute(from: PreviewGate.Point, to: PreviewGate.Point): List<PreviewGate.Point>? {
+    override fun compute(from: PreviewGate.Point, to: PreviewGate.Point): List<PreviewGate.Point>? =
+        detailed(from, to)?.geometry
+
+    internal fun detailed(from: PreviewGate.Point, to: PreviewGate.Point): RoadRoutePreview? {
         val installed = coverage()
         val fromTile = PreviewGate.segment(from) ?: return null
         val toTile = PreviewGate.segment(to) ?: return null
         if (fromTile !in installed || toTile !in installed) return null
-        val context = RoutingContext().apply { localFunction = profile.absolutePath }
+        val context = RoutingContext().apply {
+            localFunction = profile.absolutePath
+            // Pinned car-fast uses auto mode. Explicit mode 2 retains exit hints
+            // without adding redundant string geometry to the JSON.
+            turnInstructionMode = 2
+        }
         val collector = RoutingParamCollector()
         val waypoints = collector.readPositions(
             doubleArrayOf(from.lon(), to.lon()), doubleArrayOf(from.lat(), to.lat())
@@ -44,14 +52,17 @@ internal class BRouterPreviewEngine(private val root: File) : PreviewCoordinator
         val features = JSONObject(json).getJSONArray("features")
         val featuresWithRoute = (0 until features.length()).map { features.getJSONObject(it) }
             .filter { it.optJSONObject("geometry")?.optString("type") == "LineString" }
-        val coordinates = featuresWithRoute.singleOrNull()?.getJSONObject("geometry")?.getJSONArray("coordinates") ?: return null
+        val routeFeature = featuresWithRoute.singleOrNull() ?: return null
+        val coordinates = routeFeature.getJSONObject("geometry").getJSONArray("coordinates")
         if (coordinates.length() !in 2..40_000) return null
-        return (0 until coordinates.length()).map { i ->
+        val geometry = (0 until coordinates.length()).map { i ->
             val p = coordinates.getJSONArray(i)
             val lon = (p.get(0) as? Number)?.toDouble() ?: return null
             val lat = (p.get(1) as? Number)?.toDouble() ?: return null
             PreviewGate.Point(lat, lon).also { if (PreviewGate.segment(it) == null) return null }
         }
+        val hints = routeFeature.optJSONObject("properties")?.optJSONArray("voicehints")
+        return RoadRoutePreview(geometry, RoadRoutePreview.readHints(hints, geometry.size))
     }
 
     private companion object {
