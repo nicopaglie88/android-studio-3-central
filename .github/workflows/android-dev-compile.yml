@@ -87,6 +87,8 @@ jobs:
             test -s "$assets/segments/W25_N60.rd5"
             sha256sum "$assets/segments/W25_N60.rd5"
             # Independently render public ODbL street geometry; no calls to a tile server.
+            # The runner image ships package indexes that can reference removed versions.
+            timeout 90s sudo apt-get -o Acquire::Retries=1 -o Acquire::http::Timeout=15 -o Acquire::https::Timeout=15 update
             sudo apt-get -o Acquire::Retries=1 -o Acquire::http::Timeout=15 install -y --no-install-recommends osmium-tool python3-pil
             curl --fail --location --retry 1 --max-time 100 --max-filesize 100000000 \
               'https://download.geofabrik.de/europe/iceland-latest.osm.pbf' -o "$RUNNER_TEMP/iceland.osm.pbf"
