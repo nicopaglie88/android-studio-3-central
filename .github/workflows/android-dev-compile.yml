@@ -58,7 +58,7 @@ jobs:
             "$sdkmanager_bin" --sdk_root="$sdk" --install "platforms;android-$PLATFORM" < /dev/null
             test -s "$sdk/platforms/android-$PLATFORM/android.jar"
           fi
-          curl --fail --location --retry 1 --max-time 120 \
+          curl --fail --location --retry 2 --retry-all-errors --retry-max-time 75 --connect-timeout 12 --max-time 55 \
             "https://services.gradle.org/distributions/gradle-$GRADLE_VERSION-bin.zip" \
             -o "$RUNNER_TEMP/gradle.zip"
           printf '%s  %s\n' "$GRADLE_SHA256" "$RUNNER_TEMP/gradle.zip" | sha256sum --check
@@ -90,7 +90,7 @@ jobs:
             # The runner image ships package indexes that can reference removed versions.
             timeout 90s sudo apt-get -o Acquire::Retries=1 -o Acquire::http::Timeout=15 -o Acquire::https::Timeout=15 update
             sudo apt-get -o Acquire::Retries=1 -o Acquire::http::Timeout=15 install -y --no-install-recommends osmium-tool python3-pil
-            curl --fail --location --retry 1 --max-time 100 --max-filesize 100000000 \
+            curl --fail --location --retry 2 --retry-all-errors --retry-max-time 100 --connect-timeout 12 --max-time 55 --max-filesize 100000000 \
               'https://download.geofabrik.de/europe/iceland-latest.osm.pbf' -o "$RUNNER_TEMP/iceland.osm.pbf"
             digest="$(sha256sum "$RUNNER_TEMP/iceland.osm.pbf" | cut -d' ' -f1)"
             printf 'OSM public source snapshot: %s\n' "$digest"
