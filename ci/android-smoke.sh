@@ -22,6 +22,10 @@ test -r /dev/kvm && test -w /dev/kvm
 "$manager" --sdk_root="$sdk" --install 'emulator' 'platform-tools' "$image" </dev/null
 avdtool="$(dirname "$manager")/avdmanager"
 printf 'no\n' | "$avdtool" create avd --name ci_api36 --package "$image" --force
+cfg="$ANDROID_AVD_HOME/ci_api36.avd/config.ini"
+test -f "$cfg"
+sed -i '/^disk.dataPartition.size[[:space:]]*=/d' "$cfg"
+printf '\ndisk.dataPartition.size=2G\n' >> "$cfg"
 emulator -accel-check
 emulator -avd ci_api36 -port 5554 -accel on -no-window -no-audio -no-snapshot   -no-boot-anim -no-metrics -gpu swiftshader_indirect >"$tmp/emulator.log" 2>&1 &
 emupid=$!
