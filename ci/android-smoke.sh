@@ -1,0 +1,95 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+tmp="$(mktemp -d)"
+sdk="${ANDROID_SDK_ROOT:-${ANDROID_HOME:?}}"
+export ANDROID_SERIAL=emulator-5554
+export PATH="$sdk/emulator:$sdk/platform-tools:$PATH"
+serial="$ANDROID_SERIAL"
+adb_cmd() { timeout 35s adb -s "$serial" "$@"; }
+cleanup(){ adb_cmd emu kill >/dev/null 2>&1 || true; if [[ -n "${emupid:-}" ]];then kill "$emupid" 2>/dev/null || true;fi; rm -rf "$tmp"; }
+trap cleanup EXIT
+export ANDROID_AVD_HOME="$tmp/avd"
+mkdir -p "$ANDROID_AVD_HOME"
+image='system-images;android-36;google_apis;x86_64'
+manager="$(command -v sdkmanager || true)"
+if [[ -z "$manager" ]]; then manager="$(find "$sdk/cmdline-tools" -type f -path '*/bin/sdkmanager' -print | sort -V | tail -n 1)"; fi
+test -x "$manager"
+test -c /dev/kvm || { echo "::error::This runner does not expose /dev/kvm"; exit 1; }
+if [[ ! -r /dev/kvm || ! -w /dev/kvm ]]; then sudo chown "$(id -u):$(id -g)" /dev/kvm; fi
+test -r /dev/kvm && test -w /dev/kvm
+# No interactive licence acceptance: runner must have approved SDK entitlements.
+"$manager" --sdk_root="$sdk" --install 'emulator' 'platform-tools' "$image" </dev/null
+avdtool="$(dirname "$manager")/avdmanager"
+printf 'no\n' | "$avdtool" create avd --name ci_api36 --package "$image" --force
+emulator -accel-check
+emulator -avd ci_api36 -port 5554 -accel on -no-window -no-audio -no-snapshot   -no-boot-anim -no-metrics -gpu swiftshader_indirect >"$tmp/emulator.log" 2>&1 &
+emupid=$!
+deadline=$((SECONDS + 260))
+while [[ "$SECONDS" -lt "$deadline" ]]; do
+  kill -0 "$emupid" 2>/dev/null || { tail -30 "$tmp/emulator.log"; exit 1; }
+  result="$(timeout 5s adb -s "$serial" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)"
+  if [[ "$result" = 1 ]]; then break; fi
+  sleep 4
+done
+[[ "${result:-}" = 1 ]] || { echo "::error::Virtual Android did not boot"; tail -30 "$tmp/emulator.log"; exit 1; }
+adb_cmd shell input keyevent 82
+adb_cmd shell settings put global window_animation_scale 0
+adb_cmd shell settings put global transition_animation_scale 0
+adb_cmd shell settings put global animator_duration_scale 0
+adb_cmd shell svc wifi disable
+adb_cmd shell svc data disable
+
+ui() {
+  local mode="$1" label="$2" pkg="$3" attempt positions
+  for attempt in 1 2 3 4; do
+    if adb_cmd shell uiautomator dump /sdcard/dot-ui.xml >/dev/null 2>&1 &&
+       adb_cmd pull /sdcard/dot-ui.xml "$tmp/ui.xml" >/dev/null 2>&1; then
+      if positions="$(python "$GITHUB_WORKSPACE/ci/visible-node.py" "$tmp/ui.xml" "$pkg" "$mode" "$label")"; then
+        if [[ "$mode" = tap ]]; then
+           read -r px py <<<"$positions"; adb_cmd shell input tap "$px" "$py" || return 1
+        fi
+        printf 'Verified onscreen: %s\n' "$label"
+        return 0
+      fi
+    fi
+    sleep 2
+  done
+  printf 'Missing visible element in %s: %s\n' "$pkg" "$label" >&2
+  return 1
+}
+
+launch() {
+ local apk="$1" pkg="$2" component="$3" startlog
+ adb_cmd install "$apk" || return 1
+ startlog="$(adb_cmd shell am start -W -n "$pkg/$component")" || return 1
+ grep -Fq 'Status: ok' <<<"$startlog" || { printf '%s\n' "$startlog"; return 1; }
+ adb_cmd shell pidof "$pkg" | grep -Eq '[0-9]+' || return 1
+}
+check_road() {
+ local pkg='it.roadpilot.cloudroutingdev'
+ launch "$1" "$pkg" 'it.roadpilot.MainActivity' || return 1
+ ui visible ROADPILOT "$pkg" || return 1
+ ui visible 'Attiva posizione' "$pkg" || return 1
+ adb_cmd shell cmd package query-services --brief -a androidx.car.app.CarAppService -c androidx.car.app.category.NAVIGATION -p "$pkg" |
+   grep -F 'it.roadpilot.car.RoadPilotCarAppService' || return 1
+}
+check_ev() {
+ local pkg='it.evoluzione.app.fitbitcheck'
+ launch "$1" "$pkg" 'it.evoluzione.app.dev.MainActivity' || return 1
+ ui visible Allenamenti "$pkg" || return 1
+ ui tap 'Inizia Cardio' "$pkg" || return 1
+ ui visible Dimagrimento "$pkg" || return 1
+ ui tap Inizia "$pkg" || return 1
+ ui visible 'Termina Cardio' "$pkg" || return 1
+ ui tap 'Termina Cardio' "$pkg" || return 1
+ ui visible 'Cardio · Dimagrimento' "$pkg" || return 1
+}
+result=0
+if check_ev "$1"; then echo 'PASS EVOLUZIONE: launcher and synthetic cardio session'; else
+ echo '::error::FAIL EVOLUZIONE virtual Android workout smoke test'; result=1
+fi
+if check_road "$2"; then echo 'PASS Road Pilot: launcher, no GPS state, car service registered'; else
+ echo '::error::FAIL Road Pilot virtual Android launcher/service test'; result=1
+fi
+exit "$result"

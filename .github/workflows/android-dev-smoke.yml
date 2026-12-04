@@ -1,0 +1,45 @@
+name: Collaudo Linux Android virtuale
+on:
+  push:
+    branches: [dot/android-dev-build-20261204]
+    paths: ['.github/workflows/android-dev-smoke.yml','ci/android-smoke.sh','ci/visible-node.py']
+  workflow_call:
+    inputs:
+      build_run_id:
+        required: true
+        type: number
+      baseline:
+        required: false
+        type: boolean
+        default: false
+permissions:
+  contents: read
+  actions: read
+jobs:
+  emulator:
+    if: github.repository == 'nicopaglie88/android-studio-3-central' && github.event.repository.private
+    runs-on: ubuntu-24.04
+    timeout-minutes: 16
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: evoluzione-dev-debug
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.build_run_id || 47327817017 }}
+          path: ./private-qa/evoluzione
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: road-pilot-dev-debug
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.build_run_id || 47327817017 }}
+          path: ./private-qa/road
+      - name: Verifica le impronte del primo collaudo
+        if: github.event_name == 'push' || inputs.baseline
+        run: |
+          echo 'fb7d2d5999ffe10f38a348124e644e77a231241c3684699a9d1e6fdb7c0b237e  private-qa/evoluzione/app-debug.apk' | sha256sum --check
+          echo '0f5915265b7f20e88f9f98eb4e2d78ae1309a9b2d66302388f88d1059cd4ecc8  private-qa/road/app-debug.apk' | sha256sum --check
+      - name: Collauda le due copie senza account o dati reali
+        run: bash ci/android-smoke.sh private-qa/evoluzione/app-debug.apk private-qa/road/app-debug.apk
