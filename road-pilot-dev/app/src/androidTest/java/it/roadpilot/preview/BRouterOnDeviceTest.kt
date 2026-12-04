@@ -7,7 +7,15 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
 import java.io.ByteArrayOutputStream
+import androidx.car.app.OnDoneCallback
+import androidx.car.app.model.ListTemplate
+import androidx.car.app.model.OnClickDelegate
 import androidx.car.app.model.PaneTemplate
+import androidx.car.app.model.Row
+import androidx.car.app.serialization.Bundleable
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import androidx.car.app.navigation.model.MapWithContentTemplate
 import androidx.car.app.testing.TestAppManager
 import androidx.car.app.testing.TestCarContext
@@ -212,7 +220,8 @@ class BRouterOnDeviceTest {
                 .put("previewBounds", JSONArray(listOf(-22.1, 64.0, -21.7, 64.3)))
                 .put("alternatives", JSONArray().put(alternatePlace))
             fun verifyCatalog() = OfflinePreviewPack.verify(root) { expanded.toString().byteInputStream() }
-            assertEquals("public-ci-second", checkNotNull(verifyCatalog()).alternatives.single().id())
+            val expandedSnapshot = checkNotNull(verifyCatalog())
+            assertEquals("public-ci-second", expandedSnapshot.alternatives.single().id())
             alternatePlace.put("id", snapshot.destination.id())
             assertNull("Duplicate destination id", verifyCatalog())
             alternatePlace.put("id", "public-ci-second").put("longitude", -20.5)
@@ -291,6 +300,7 @@ class BRouterOnDeviceTest {
                 }.exceptionOrNull()
             }
             hostFailure?.let { throw AssertionError("AndroidX test host preview contract failed", it) }
+            verifyDestinationSelector(expandedSnapshot)
             val extra = File(root, "segments/X")
             extra.writeText("not listed")
             assertNull(OfflinePreviewPack.verify(root) { pinned.inputStream() })
@@ -323,4 +333,56 @@ class BRouterOnDeviceTest {
             empty.deleteRecursively()
         }
     }
+    private fun verifyDestinationSelector(pack: OfflinePreviewPack) {
+        val registry = InstrumentationRegistry.getInstrumentation()
+        lateinit var screen: OfflineMapPreviewScreen
+        lateinit var lifecycle: LifecycleRegistry
+        registry.runOnMainSync {
+            val car = TestCarContext.createCarContext(registry.targetContext)
+            screen = OfflineMapPreviewScreen(car, pack)
+            lifecycle = screen.lifecycle as LifecycleRegistry
+            lifecycle.handleLifecycleEvent(Lifecycle.Event.ON_CREATE)
+            lifecycle.handleLifecycleEvent(Lifecycle.Event.ON_START)
+        }
+        try {
+            fun content() = (screen.onGetTemplate() as MapWithContentTemplate).contentTemplate
+            fun dispatchViewClick(delegate: () -> OnClickDelegate?) {
+                val delivered = CountDownLatch(1)
+                val success = AtomicBoolean(false)
+                registry.runOnMainSync {
+                    checkNotNull(delegate()).sendClick(object : OnDoneCallback {
+                        override fun onSuccess(response: Bundleable?) {
+                            success.set(true)
+                            delivered.countDown()
+                        }
+                        override fun onFailure(response: Bundleable) {
+                            delivered.countDown()
+                        }
+                    })
+                }
+                assertTrue("Fake AndroidX host callback failed", delivered.await(5, TimeUnit.SECONDS) && success.get())
+            }
+            dispatchViewClick {
+                (content() as PaneTemplate).pane.actions.single { it.title.toString() == "Percorso" }.onClickDelegate
+            }
+            dispatchViewClick {
+                val rows = checkNotNull((content() as ListTemplate).singleList).items.map { it as Row }
+                assertEquals(listOf("Destinazione di prova", "Altra destinazione di prova", "Torna all’anteprima"),
+                    rows.map { it.title.toString() })
+                rows[1].onClickDelegate
+            }
+            registry.runOnMainSync {
+                val panel = (content() as PaneTemplate).pane
+                assertEquals("Altra destinazione di prova", panel.rows.single().title.toString())
+                assertTrue(panel.rows.single().texts.first().toString().contains("posizione da fermo"))
+                assertEquals(listOf("Posizione", "Percorso"), panel.actions.map { it.title.toString() })
+            }
+        } finally {
+            registry.runOnMainSync {
+                lifecycle.handleLifecycleEvent(Lifecycle.Event.ON_STOP)
+                lifecycle.handleLifecycleEvent(Lifecycle.Event.ON_DESTROY)
+            }
+        }
+    }
+
 }
