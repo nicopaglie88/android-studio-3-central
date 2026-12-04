@@ -51,7 +51,22 @@ public final class LocalDestinations {
         return entries.stream().map(Entry::place).filter(p->Objects.equals(id,p.id())).findFirst().orElse(null);
     }
     private static String normalize(String s) {
-        return Normalizer.normalize(s, Normalizer.Form.NFKD).replaceAll("\\p{M}+", "")
-            .toLowerCase(Locale.ROOT).replaceAll("(?U)\\s+", " ").trim();
+        // Android ICU rejects Java's inline Unicode-character-class flag (?U).
+        String clean = Normalizer.normalize(s, Normalizer.Form.NFKD).replaceAll("\\p{M}+", "")
+            .toLowerCase(Locale.ROOT);
+        StringBuilder out = new StringBuilder(clean.length());
+        boolean pendingSpace = false;
+        for (int i = 0; i < clean.length();) {
+            int cp = clean.codePointAt(i);
+            i += Character.charCount(cp);
+            if (Character.isWhitespace(cp) || Character.isSpaceChar(cp) || cp == 0x85) {
+                pendingSpace = out.length() > 0;
+            } else {
+                if (pendingSpace) out.append(' ');
+                out.appendCodePoint(cp);
+                pendingSpace = false;
+            }
+        }
+        return out.toString();
     }
 }

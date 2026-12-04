@@ -176,6 +176,8 @@ class BRouterOnDeviceTest {
             val snapshot = OfflinePreviewPack.verifyOrThrow(root) { pinned.inputStream() }
             assertEquals(root.canonicalFile, snapshot.root)
             assertEquals(to, snapshot.destination.point())
+            val catalog = LocalDestinations(snapshot.revision, listOf(snapshot.destination))
+            assertEquals(listOf(snapshot.destination), catalog.find("DESTINAZIÓNE\u00A0DI", 1).places())
             assertEquals("preview.mbtiles", snapshot.raster.name)
             val extra = File(root, "segments/X")
             extra.writeText("not listed")
