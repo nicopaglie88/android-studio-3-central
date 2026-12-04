@@ -11,7 +11,7 @@ cleanup(){ adb_cmd emu kill >/dev/null 2>&1 || true; if [[ -n "${emupid:-}" ]];t
 trap cleanup EXIT
 export ANDROID_AVD_HOME="$tmp/avd"
 mkdir -p "$ANDROID_AVD_HOME"
-image='system-images;android-36;google_apis;x86_64'
+image='system-images;android-35;default;x86_64'
 manager="$(command -v sdkmanager || true)"
 if [[ -z "$manager" ]]; then manager="$(find "$sdk/cmdline-tools" -type f -path '*/bin/sdkmanager' -print | sort -V | tail -n 1)"; fi
 test -x "$manager"
@@ -21,8 +21,8 @@ test -r /dev/kvm && test -w /dev/kvm
 # No interactive licence acceptance: runner must have approved SDK entitlements.
 "$manager" --sdk_root="$sdk" --install 'emulator' 'platform-tools' "$image" </dev/null
 avdtool="$(dirname "$manager")/avdmanager"
-printf 'no\n' | "$avdtool" create avd --name ci_api36 --package "$image" --force
-cfg="$ANDROID_AVD_HOME/ci_api36.avd/config.ini"
+printf 'no\n' | "$avdtool" create avd --name ci_api35 --package "$image" --force
+cfg="$ANDROID_AVD_HOME/ci_api35.avd/config.ini"
 test -f "$cfg"
 sed -i '/^disk.dataPartition.size[[:space:]]*=/d' "$cfg"
 printf '\ndisk.dataPartition.size=2G\n' >> "$cfg"
@@ -35,7 +35,7 @@ if [[ "${GITHUB_ACTIONS:-}" == true && "${RUNNER_ENVIRONMENT:-}" == github-hoste
 fi
 df -Ph "$tmp"
 emulator -accel-check
-emulator -avd ci_api36 -port 5554 -accel on -no-window -no-audio -no-snapshot   -no-boot-anim -no-metrics -gpu swiftshader_indirect >"$tmp/emulator.log" 2>&1 &
+emulator -avd ci_api35 -port 5554 -cores 2 -memory 2560 -accel on -no-window -no-audio -no-snapshot   -no-boot-anim -no-metrics -gpu swiftshader_indirect >"$tmp/emulator.log" 2>&1 &
 emupid=$!
 deadline=$((SECONDS + 260))
 while [[ "$SECONDS" -lt "$deadline" ]]; do
@@ -48,7 +48,11 @@ done
 adb_cmd shell input keyevent KEYCODE_WAKEUP
 adb_cmd shell wm dismiss-keyguard
 adb_cmd shell input keyevent 82
-sleep 3
+sleep 10
+if adb_cmd shell dumpsys window | grep -Eq "mCurrentFocus=.*Application Not Responding"; then
+  echo "::error::Infrastructure: Android System UI is unresponsive before either app launches"
+  exit 2
+fi
 adb_cmd shell settings put global window_animation_scale 0
 adb_cmd shell settings put global transition_animation_scale 0
 adb_cmd shell settings put global animator_duration_scale 0
