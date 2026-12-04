@@ -7,7 +7,7 @@ permissions:
   contents: read
 concurrency:
   group: android-dev-dec04
-  cancel-in-progress: true
+  cancel-in-progress: false
 jobs:
   compile:
     if: github.repository == 'nicopaglie88/android-studio-3-central' && github.event.repository.private
@@ -45,9 +45,13 @@ jobs:
           grep -Fq "applicationId = \"$EXPECTED_ID\"" "$PROJECT/app/build.gradle.kts"
           sdk="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
           if [[ ! -s "$sdk/platforms/android-$PLATFORM/android.jar" ]]; then
-            command -v sdkmanager
+            sdkmanager_bin="$(command -v sdkmanager || true)"
+            if [[ -z "$sdkmanager_bin" ]]; then
+              sdkmanager_bin="$(find "$sdk/cmdline-tools" -type f -path '*/bin/sdkmanager' -print | sort -V | tail -n 1)"
+            fi
+            test -x "$sdkmanager_bin" || { echo "::error::Android SDK manager absent"; exit 1; }
             # Reuse the runner's installed terms. No accepting additional terms.
-            sdkmanager --install "platforms;android-$PLATFORM" < /dev/null
+            "$sdkmanager_bin" --sdk_root="$sdk" --install "platforms;android-$PLATFORM" < /dev/null
             test -s "$sdk/platforms/android-$PLATFORM/android.jar"
           fi
           curl --fail --location --retry 1 --max-time 120 \
