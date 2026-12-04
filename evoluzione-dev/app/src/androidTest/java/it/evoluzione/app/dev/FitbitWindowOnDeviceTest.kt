@@ -56,4 +56,26 @@ class FitbitWindowOnDeviceTest {
         assertEquals(300_000L, FitbitRefreshPolicy.INTERVAL_MILLIS)
     }
 
+    @Test
+    fun onlyObservedIntervalsCanCountTowardALocalTarget() {
+        val series = java.util.TreeMap<Instant, Long>()
+        val target = WorkoutHeartEvidence.Target(100, 130, 40_000L)
+        series[start] = 110
+        series[start.plusSeconds(10)] = 110
+        series[start.plusSeconds(20)] = 112
+        series[start.plusSeconds(55)] = 119
+        val sparse = WorkoutHeartEvidence.estimate(start, end, series, target)
+        assertEquals(20_000L, sparse.observedMs())
+        assertEquals(33, sparse.coveragePercent())
+        assertEquals(WorkoutHeartEvidence.Match.INSUFFICIENT, sparse.classify(target))
+        series[start.plusSeconds(30)] = 120
+        series[start.plusSeconds(40)] = 140
+        series[start.plusSeconds(50)] = 126
+        val dense = WorkoutHeartEvidence.estimate(start, end, series, target)
+        assertEquals(55_000L, dense.observedMs())
+        assertEquals(35_000L, dense.inZoneMs())
+        assertEquals(WorkoutHeartEvidence.Match.IN_LINE, dense.classify(target))
+        assertEquals(WorkoutHeartEvidence.Match.INSUFFICIENT, dense.classify(null))
+    }
+
 }

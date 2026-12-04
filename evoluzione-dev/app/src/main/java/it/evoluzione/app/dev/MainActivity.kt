@@ -370,7 +370,12 @@ class MainActivity : ComponentActivity() {
                     if (autoFitbitEnabled()) "Misure Fitbit non ancora disponibili. Aggiornamento automatico con l’app aperta."
                     else "Nessuna misura Fitbit verificata nell’intervallo. Riprova dopo la sincronizzazione.", 15f, dim
                 )
-                else c.line(m.optInt("count").toString() + " campioni Fitbit nella seduta. Non sono un voto all’allenamento.", 15f, dim)
+                else {
+                    c.line(m.optInt("count").toString() + " campioni Fitbit nella seduta.", 15f, dim)
+                    if (m.has("coveragePct")) c.line("Copertura stimata del battito: " + m.optInt("coveragePct") + "% della seduta.", 15f, dim)
+                    if (row.optString("kind") == "PESI") c.line("Il battito descrive la risposta cardiovascolare, non lo stimolo muscolare.", 14f, dim)
+                    else c.line("Il battito non misura i grassi consumati.", 14f, dim)
+                }
             } else c.line("I dati Health Connect non sono stati letti per questa seduta.", 15f, dim)
             if (row.getLong("end") > row.getLong("start")) {
                 c.action(if (loading) "Lettura in corso…" else "Aggiorna da Health Connect", enabled = !loading) { requestOrLoad(row.getString("id")) }
@@ -458,6 +463,7 @@ class MainActivity : ComponentActivity() {
             if (automatic && !mayReadAutomatically()) return false
             val m = JSONObject().put("source", "fitbit").put("count", result.sampleCount())
                 .put("conflict", result.conflictingSamples())
+                .put("observedMs", result.observedMillis()).put("coveragePct", result.coveragePercent())
             result.meanBpm()?.let { m.put("avg", it) }
             result.maxBpm()?.let { m.put("max", it) }
             val latest = history()

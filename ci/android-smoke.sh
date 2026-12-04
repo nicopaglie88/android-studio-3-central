@@ -136,9 +136,9 @@ if [[ -n "${3:-}" ]]; then
   adb_cmd install -t "$3" || exit 1
   report="$tmp/evoluzione-ocr-tests.out"
   if timeout 160s adb -s "$serial" shell am instrument -w -e class it.evoluzione.app.dev.WorkoutDocumentImportTest,it.evoluzione.app.dev.FitbitWindowOnDeviceTest "$test_component" >"$report" &&
-     grep -Fq 'OK (5 tests)' "$report"; then
+     grep -Fq 'OK (6 tests)' "$report"; then
     cat "$report"
-    echo 'PASS EVOLUZIONE: offline OCR, Fitbit sample window and delayed foreground retry policy'
+    echo 'PASS EVOLUZIONE: OCR, Fitbit window, measured coverage and foreground retries'
   else
     cat "$report"
     echo '::error::FAIL EVOLUZIONE synthetic OCR instrumentation'
