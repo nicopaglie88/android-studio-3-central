@@ -173,7 +173,7 @@ class BRouterOnDeviceTest {
                 .put("destination", JSONObject().put("id", "public-ci-destination").put("label", "Destinazione di prova")
                     .put("latitude", to.lat()).put("longitude", to.lon()))
             val pinned = spec.toString().toByteArray(Charsets.UTF_8)
-            val snapshot = checkNotNull(OfflinePreviewPack.verify(root) { pinned.inputStream() })
+            val snapshot = OfflinePreviewPack.verifyOrThrow(root) { pinned.inputStream() }
             assertEquals(root.canonicalFile, snapshot.root)
             assertEquals(to, snapshot.destination.point())
             assertEquals("preview.mbtiles", snapshot.raster.name)

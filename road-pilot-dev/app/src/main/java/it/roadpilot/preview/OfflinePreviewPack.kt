@@ -26,7 +26,10 @@ internal data class OfflinePreviewPack private constructor(
 
         // Test the production verifier with a separate root/manifest; the runtime
         // entry point above never accepts an external manifest or directory.
-        internal fun verify(packRoot: File, manifest: () -> java.io.InputStream): OfflinePreviewPack? = runCatching {
+        internal fun verify(packRoot: File, manifest: () -> java.io.InputStream): OfflinePreviewPack? =
+            runCatching { verifyOrThrow(packRoot, manifest) }.getOrNull()
+
+        internal fun verifyOrThrow(packRoot: File, manifest: () -> java.io.InputStream): OfflinePreviewPack {
             val root = packRoot.canonicalFile
             val bytes = manifest().use {
                 val window = ByteArray(32_769)
@@ -37,22 +40,22 @@ internal data class OfflinePreviewPack private constructor(
                     require(read > 0)
                     n += read
                 }
-                require(n in 1 until window.size)
+                require(n in 1 until window.size) { "invalid manifest length" }
                 String(window, 0, n, Charsets.UTF_8)
             }
             val spec = JSONObject(bytes)
-            require(spec.getInt("schema") == 1)
+            require(spec.getInt("schema") == 1) { "invalid manifest schema" }
             val lo = spec.getInt("minZoom")
             val hi = spec.getInt("maxZoom")
-            require(lo in 0..20 && hi in lo..20)
+            require(lo in 0..20 && hi in lo..20) { "invalid zoom range" }
             val raster = verified(root, "preview.mbtiles", spec.getString("rasterSha256"), 64_000_000L)
             verified(root, "profiles/car-fast.brf", spec.getString("profileSha256"), 1_000_000L)
             verified(root, "profiles/lookups.dat", spec.getString("lookupsSha256"), 8_000_000L)
             val segments = spec.getJSONObject("segments")
             val names = segments.keys().asSequence().toSet()
-            require(names.size in 1..4 && names.all { tileName.matches(it) })
+            require(names.size in 1..4 && names.all { tileName.matches(it) }) { "invalid segment manifest entries" }
             val found = File(root, "segments").list()?.toSet().orEmpty()
-            require(found == names)
+            require(found == names) { "segment directory and manifest do not match" }
             var remaining = 240_000_000L
             for (name in names) {
                 val segment = verified(root, "segments/$name", segments.getString(name), minOf(remaining, 120_000_000L))
@@ -61,16 +64,17 @@ internal data class OfflinePreviewPack private constructor(
             val revision = spec.getLong("catalogRevision")
             val d = spec.getJSONObject("destination")
             val point = PreviewGate.Point(d.getDouble("latitude"), d.getDouble("longitude"))
-            require(PreviewGate.segment(point) in names)
+            require(PreviewGate.segment(point) in names) { "destination has no declared segment" }
             val destination = LocalDestinations.Place(d.getString("id"), d.getString("label"), point)
             LocalDestinations(revision, listOf(destination)) // Validates the catalog contract.
-            OfflinePreviewPack(root, raster, lo, hi, revision, destination)
-        }.getOrNull()
+            return OfflinePreviewPack(root, raster, lo, hi, revision, destination)
+        }
 
         private fun verified(root: File, path: String, hash: String, max: Long): File {
             require(hex.matches(hash))
             val file = File(root, path).canonicalFile
-            require(file.path == File(root, path).absolutePath && file.isFile && file.length() in 1..max)
+            require(file.path == File(root, path).absolutePath) { "noncanonical bundle component" }
+            require(file.isFile && file.length() in 1..max) { "missing or oversized bundle component: ${file.name}" }
             val md = MessageDigest.getInstance("SHA-256")
             file.inputStream().buffered().use { input ->
                 val buffer = ByteArray(32_768)
@@ -84,7 +88,7 @@ internal data class OfflinePreviewPack private constructor(
                 }
             }
             val got = md.digest().joinToString("") { "%02x".format(java.util.Locale.ROOT, it.toInt() and 255) }
-            require(got == hash)
+            require(got == hash) { "bundle component hash mismatch: ${file.name}" }
             return file
         }
     }
