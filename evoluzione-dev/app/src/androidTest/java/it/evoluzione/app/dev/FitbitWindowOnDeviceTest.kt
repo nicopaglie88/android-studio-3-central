@@ -40,4 +40,20 @@ class FitbitWindowOnDeviceTest {
         assertNull(readings.finish().meanBpm())
         assertNull(readings.finish().maxBpm())
     }
+    @Test
+    fun retriesRecentUnresolvedSessionsWhenReturningFromSync() {
+        val now = 100_000_000L
+        val monotonic = 480_000L
+        val recent = FitbitRefreshPolicy.Session("pending", now - 60_000L, false, false)
+        val rows = listOf(recent, recent.copy(id = "newer", end = now - 2_000L),
+            recent.copy(id = "resolved", resolved = true), recent.copy(id = "demo", demo = true),
+            recent.copy(id = "old", end = now - 86_400_001L), recent.copy(id = "future", end = now + 1))
+        assertEquals(listOf("pending", "newer"), FitbitRefreshPolicy.pending(rows, "pending", now, monotonic, emptyMap()))
+        assertEquals(listOf("newer"), FitbitRefreshPolicy.pending(rows, "pending", now, monotonic,
+            mapOf("pending" to monotonic - 29_999L)))
+        assertEquals(listOf("pending", "newer"), FitbitRefreshPolicy.pending(rows, "pending", now, monotonic,
+            mapOf("pending" to monotonic - 30_000L)))
+        assertEquals(300_000L, FitbitRefreshPolicy.INTERVAL_MILLIS)
+    }
+
 }
