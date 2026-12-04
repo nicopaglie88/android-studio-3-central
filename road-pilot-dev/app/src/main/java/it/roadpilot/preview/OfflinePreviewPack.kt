@@ -1,8 +1,6 @@
-package it.roadpilot.car
+package it.roadpilot.preview
 
 import android.content.Context
-import it.roadpilot.preview.LocalDestinations
-import it.roadpilot.preview.PreviewGate
 import org.json.JSONObject
 import java.io.File
 import java.security.MessageDigest

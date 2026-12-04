@@ -1,5 +1,6 @@
 package it.roadpilot.car
 
+import it.roadpilot.preview.OfflinePreviewPack
 import androidx.car.app.AppManager
 import androidx.car.app.CarContext
 import androidx.car.app.Screen
