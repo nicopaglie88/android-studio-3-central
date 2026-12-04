@@ -2,14 +2,18 @@ name: Compilazione privata Android DEV
 on:
   push:
     branches: [dot/android-dev-build-20261204]
-    paths: ['evoluzione-dev/**','road-pilot-dev/**','.github/workflows/android-dev-compile.yml']
+    paths: ['evoluzione-dev/**','road-pilot-dev/**','.github/workflows/android-dev-compile.yml','.github/workflows/android-dev-smoke.yml','ci/**']
 permissions:
   contents: read
+  actions: read
+  pull-requests: write
 concurrency:
   group: android-dev-dec04
   cancel-in-progress: false
 jobs:
   compile:
+    permissions:
+      contents: read
     if: github.repository == 'nicopaglie88/android-studio-3-central' && github.event.repository.private
     runs-on: ubuntu-24.04
     timeout-minutes: 18
@@ -86,3 +90,29 @@ jobs:
           path: ${{ matrix.id }}/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 2
+  android-smoke:
+    needs: compile
+    if: github.repository == 'nicopaglie88/android-studio-3-central' && github.event.repository.private
+    permissions:
+      contents: read
+      actions: read
+    uses: ./.github/workflows/android-dev-smoke.yml
+    with:
+      build_run_id: ${{ fromJSON(github.run_id) }}
+  report-to-dev-draft:
+    if: always() && !cancelled() && github.repository == 'nicopaglie88/android-studio-3-central' && github.event.repository.private
+    needs: [compile, android-smoke]
+    permissions:
+      pull-requests: write
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Record this completed test sequence on private draft 6
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_RUN_ID" =~ ^[0-9]+$ && "$GITHUB_SHA" =~ ^[a-f0-9]{40}$ ]]
+          gh api --method POST "repos/$GITHUB_REPOSITORY/issues/6/comments" \
+            -f body="DOT_ANDROID_CI_COMPLETE run=$GITHUB_RUN_ID sha=$GITHUB_SHA" \
+            --jq '{id,created_at}'

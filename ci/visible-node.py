@@ -8,7 +8,7 @@ if mode not in {"visible", "tap"}:
     raise SystemExit(2)
 matches = []
 for node in ET.parse(path).iter('node'):
-    if node.get("package") != package or node.get("text") != label:
+    if node.get("package") != package or (node.get("text") or "").strip().casefold() != label.strip().casefold():
         continue
     rect = re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", node.get("bounds", ""))
     if not rect or node.get("enabled") != "true":
