@@ -40,6 +40,9 @@ class MainActivity : ComponentActivity() {
     private val data by lazy { getSharedPreferences("allenamenti_next_dev", MODE_PRIVATE) }
     private var screen = "home"
     private var detailId: String? = null
+    private var permissionSessionId: String? = null
+    private val autoFitbitKey = "fitbit_after_session_opt_in"
+    private fun autoFitbitEnabled() = data.getBoolean(autoFitbitKey, false)
     private var loading = false
     private var readingPlan = false
     private val importer by lazy { WorkoutDocumentImporter(applicationContext) }
@@ -70,8 +73,9 @@ class MainActivity : ComponentActivity() {
     }
     private val heart = HealthPermission.getReadPermission(HeartRateRecord::class)
     private val healthRequest = registerForActivityResult(PermissionController.createRequestPermissionResultContract()) { granted ->
-        val id = detailId
-        if (id != null && heart in granted) loadMetrics(id)
+        val id = permissionSessionId ?: return@registerForActivityResult
+        permissionSessionId = null
+        if (heart in granted) loadMetrics(id)
         else toast("Nessuna autorizzazione concessa. Lo storico resta disponibile.")
     }
     private val textPicker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -105,11 +109,13 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         screen = savedInstanceState?.getString("screen") ?: "home"
         detailId = savedInstanceState?.getString("detail")
+        permissionSessionId = savedInstanceState?.getString("health_permission_session")
         render()
     }
     override fun onSaveInstanceState(outState: Bundle) {
         outState.putString("screen", screen)
         outState.putString("detail", detailId)
+        outState.putString("health_permission_session", permissionSessionId)
         super.onSaveInstanceState(outState)
     }
     private fun px(v: Int) = (v * resources.displayMetrics.density + 0.5f).toInt()
@@ -282,6 +288,7 @@ class MainActivity : ComponentActivity() {
         val list = listOf(row) + history()
         if (write(data.edit().remove("active").putString("history", JSONArray(list).toString()))) {
             goto("detail", id)
+            if (autoFitbitEnabled() && !row.optBoolean("demo")) requestOrLoad(id, automatic = true)
         }
     }
 
@@ -352,25 +359,44 @@ class MainActivity : ComponentActivity() {
             } else c.line("I dati Health Connect non sono stati letti per questa seduta.", 15f, dim)
             if (row.getLong("end") > row.getLong("start")) {
                 c.action(if (loading) "Lettura in corso…" else "Aggiorna da Health Connect", enabled = !loading) { requestOrLoad(row.getString("id")) }
+                val automatic = autoFitbitEnabled()
+                c.line(if (automatic) "Lettura Fitbit a fine seduta: attiva" else "Lettura Fitbit a fine seduta: disattivata", 14f, dim)
+                c.action(if (automatic) "Disattiva lettura automatica" else "Attiva lettura automatica") {
+                    if (automatic) {
+                        if (write(data.edit().putBoolean(autoFitbitKey, false))) render()
+                    } else AlertDialog.Builder(this).setTitle("Leggere Fitbit a fine seduta?")
+                        .setMessage("Solo con permesso Health Connect, l’app legge il battito tra inizio e fine. I risultati restano sul telefono. Puoi disattivare l’opzione qui.")
+                        .setNegativeButton("No", null)
+                        .setPositiveButton("Attiva") { _, _ ->
+                            if (write(data.edit().putBoolean(autoFitbitKey, true))) render()
+                        }.show()
+                }
             }
         } else c.line("Seduta di esempio: nessuna lettura sanitaria.", 14f, dim)
         col.action("Torna allo storico") { goto("history") }
     }
 
-    private fun requestOrLoad(id: String) {
+    private fun requestOrLoad(id: String, automatic: Boolean = false) {
+        if (loading || permissionSessionId != null) return
         lifecycleScope.launch {
             try {
                 if (HealthConnectClient.getSdkStatus(this@MainActivity) != HealthConnectClient.SDK_AVAILABLE) {
-                    toast("Health Connect non disponibile su questo dispositivo."); return@launch
+                    if (!automatic) toast("Health Connect non disponibile su questo dispositivo.")
+                    return@launch
                 }
                 val allowed = HealthConnectClient.getOrCreate(this@MainActivity).permissionController.getGrantedPermissions()
-                if (heart in allowed) loadMetrics(id)
-                else healthRequest.launch(setOf(heart))
+                if (automatic && !autoFitbitEnabled()) return@launch
+                if (heart in allowed) loadMetrics(id, automatic)
+                else if (!automatic && detailId == id && permissionSessionId == null) {
+                    permissionSessionId = id
+                    try { healthRequest.launch(setOf(heart)) }
+                    catch (e: RuntimeException) { permissionSessionId = null; throw e }
+                }
             } catch (e: CancellationException) { throw e }
-              catch (_: Exception) { toast("Non posso aprire i permessi di Health Connect.") }
+              catch (_: Exception) { if (!automatic) toast("Non posso aprire i permessi di Health Connect.") }
         }
     }
-    private fun loadMetrics(id: String) {
+    private fun loadMetrics(id: String, automatic: Boolean = false) {
         if (loading) return
         val row = history().firstOrNull { it.optString("id") == id && !it.optBoolean("demo") } ?: return
         val start = row.getLong("start"); val end = row.getLong("end")
@@ -380,8 +406,9 @@ class MainActivity : ComponentActivity() {
             try {
                 val client = HealthConnectClient.getOrCreate(this@MainActivity)
                 val allowed = client.permissionController.getGrantedPermissions()
+                if (automatic && !autoFitbitEnabled()) return@launch
                 if (heart !in allowed) {
-                    toast("Permesso battito non concesso.")
+                    if (!automatic) toast("Permesso battito non concesso.")
                     return@launch
                 }
                 val result = FitbitWorkoutReader.heartRate(client, Instant.ofEpochMilli(start), Instant.ofEpochMilli(end))
@@ -392,7 +419,7 @@ class MainActivity : ComponentActivity() {
                 val latest = history().map { if (it.optString("id") == id) it.put("metrics", m) else it }
                 write(data.edit().putString("history", JSONArray(latest).toString()))
             } catch (e: CancellationException) { throw e }
-              catch (_: Exception) { toast("Dati Health Connect non disponibili. Verifica i permessi e riprova.") }
+              catch (_: Exception) { if (!automatic) toast("Dati Health Connect non disponibili. Verifica i permessi e riprova.") }
             finally { loading = false; if (!isDestroyed) render() }
         }
     }
@@ -402,7 +429,7 @@ class HealthPrivacyActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(TextView(this).apply {
-            text = "EVOLUZIONE DEV\n\nI permessi sono facoltativi. Solo quando premi Aggiorna da Health Connect, l’app legge solo il battito Fitbit nell’intervallo della seduta selezionata. Il riepilogo resta sul dispositivo. L’app non scrive in Health Connect, non invia dati e non accede alla versione stabile."
+            text = "EVOLUZIONE DEV\n\nI permessi sono facoltativi. L’app legge solo il battito Fitbit nella seduta selezionata quando premi Aggiorna da Health Connect, oppure alla fine della seduta se hai attivato la lettura automatica e concesso il permesso. Non legge in background. Il riepilogo resta sul dispositivo. L’app non scrive in Health Connect, non invia dati e non accede alla versione stabile."
             textSize = 18f
             val p = (32 * resources.displayMetrics.density).toInt(); setPadding(p, p, p, p)
         })

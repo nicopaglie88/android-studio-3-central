@@ -112,6 +112,12 @@ check_ev() {
  ui visible 'Termina Cardio' "$pkg" || return 1
  ui tap 'Termina Cardio' "$pkg" || return 1
  ui visible 'Cardio · Dimagrimento' "$pkg" || return 1
+ ui visible 'Lettura Fitbit a fine seduta: disattivata' "$pkg" || return 1
+ ui tap 'Attiva lettura automatica' "$pkg" || return 1
+ ui tap 'Attiva' "$pkg" || return 1
+ ui visible 'Lettura Fitbit a fine seduta: attiva' "$pkg" || return 1
+ ui tap 'Disattiva lettura automatica' "$pkg" || return 1
+ ui visible 'Lettura Fitbit a fine seduta: disattivata' "$pkg" || return 1
  ui tap 'Torna allo storico' "$pkg" || return 1
  ui tap 'Torna ad Allenamenti' "$pkg" || return 1
  ui tap 'Le mie schede' "$pkg" || return 1
@@ -119,7 +125,7 @@ check_ev() {
  ui visible 'Allega un PDF' "$pkg" || return 1
 }
 result=0
-if check_ev "$1"; then echo 'PASS EVOLUZIONE: launcher and synthetic cardio session'; else
+if check_ev "$1"; then echo 'PASS EVOLUZIONE: synthetic cardio session and reversible local Fitbit opt-in'; else
  echo '::error::FAIL EVOLUZIONE virtual Android workout smoke test'; result=1
 fi
 if check_road "$2"; then echo 'PASS Road Pilot: launcher, no GPS state, car service registered'; else
