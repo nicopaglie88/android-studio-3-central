@@ -21,9 +21,13 @@ internal data class OfflinePreviewPack private constructor(
     companion object {
         private const val SINGLE_ROUTE_SEGMENT_CAP = 205_000_000L
         private const val SEGMENTS_TOTAL_CAP = 240_000_000L
-        private const val PACK_TOTAL_CAP = 313_000_000L
+        internal const val PACK_TOTAL_CAP = 313_000_000L
         private val hex = Regex("[a-f0-9]{64}")
         private val tileName = Regex("[EW][0-9]{1,3}_[NS][0-9]{1,2}\\.rd5")
+
+        internal fun hasBundledManifest(context: Context): Boolean = runCatching {
+            readManifest { context.assets.open("road-preview-manifest.json") }
+        }.isSuccess
 
         /** Performs disk I/O. Call off the main thread. A missing pack is normal for unprovisioned DEV. */
         fun open(context: Context): OfflinePreviewPack? = runCatching {

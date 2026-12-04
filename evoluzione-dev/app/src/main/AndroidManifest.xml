@@ -4,7 +4,7 @@
     <uses-permission android:name="android.permission.health.READ_WEIGHT"/>
     <uses-permission android:name="android.permission.INTERNET" tools:node="remove"/>
     <queries><package android:name="com.google.android.apps.healthdata"/></queries>
-    <application android:allowBackup="false" android:label="EVOLUZIONE DEV" android:icon="@drawable/ic_lab" android:theme="@android:style/Theme.Material.NoActionBar">
+    <application android:allowBackup="false" android:label="EVOLUZIONE Test Zepp" android:icon="@drawable/ic_lab" android:theme="@android:style/Theme.Material.NoActionBar">
         <activity android:name=".MainActivity" android:exported="true">
             <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
         </activity>

@@ -103,7 +103,7 @@ check_road() {
    grep -F 'it.roadpilot.car.RoadPilotCarAppService' || return 1
 }
 check_ev() {
- local pkg='it.evoluzione.app.fitbitcheck'
+ local pkg='it.evoluzione.app.zeppcheck'
  launch "$1" "$pkg" 'it.evoluzione.app.dev.MainActivity' || return 1
  ui visible Allenamenti "$pkg" || return 1
  ui tap 'Inizia Cardio' "$pkg" || return 1
@@ -139,7 +139,7 @@ if check_road "$2"; then echo 'PASS Road Pilot: launcher, no GPS state, car serv
  echo '::error::FAIL Road Pilot virtual Android launcher/service test'; result=1
 fi
 if [[ -n "${3:-}" ]]; then
-  test_component='it.evoluzione.app.fitbitcheck.test/androidx.test.runner.AndroidJUnitRunner'
+  test_component='it.evoluzione.app.zeppcheck.test/androidx.test.runner.AndroidJUnitRunner'
   adb_cmd install -t "$3" || exit 1
   report="$tmp/evoluzione-ocr-tests.out"
   if timeout 160s adb -s "$serial" shell am instrument -w -e class it.evoluzione.app.dev.WorkoutDocumentImportTest,it.evoluzione.app.dev.FitbitWindowOnDeviceTest,it.evoluzione.app.dev.WorkoutEnergyEstimateTest,it.evoluzione.app.dev.ZeppScaleWeightReaderTest,it.evoluzione.app.dev.WorkoutEnergyAutofillPolicyTest "$test_component" >"$report" &&

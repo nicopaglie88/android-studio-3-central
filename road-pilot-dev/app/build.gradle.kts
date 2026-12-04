@@ -13,6 +13,15 @@ android {
         versionName = "0.1.0-cloud-routing-dev"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
+    // A standalone importer APK can carry the trusted manifest without the maps.
+    providers.gradleProperty("roadPreviewManifestDir").orNull?.let { path ->
+        require(!providers.gradleProperty("roadPreviewAssetsDir").isPresent)
+        val approved = file(path).canonicalFile
+        val manifest = File(approved, "road-preview-manifest.json")
+        require(approved.list()?.toSet() == setOf(manifest.name))
+        require(manifest.isFile && manifest.length() in 1L..32_768L)
+        sourceSets.getByName("debug").assets.srcDir(approved)
+    }
     // Only an explicit local DEV build can package a reviewed host fixture.
     providers.gradleProperty("roadPreviewAssetsDir").orNull?.let { path ->
         val approved = file(path).canonicalFile

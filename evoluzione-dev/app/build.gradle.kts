@@ -6,10 +6,10 @@ android {
     namespace = "it.evoluzione.app.dev"
     compileSdk = 36
     defaultConfig {
-        applicationId = "it.evoluzione.app.fitbitcheck"
+        applicationId = "it.evoluzione.app.zeppcheck"
         minSdk = 30
         targetSdk = 36
-        versionCode = 50001
+        versionCode = 50002
         versionName = "5.0.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
