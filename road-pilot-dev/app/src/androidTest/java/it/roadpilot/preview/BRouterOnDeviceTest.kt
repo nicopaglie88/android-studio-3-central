@@ -205,6 +205,18 @@ class BRouterOnDeviceTest {
                     .put("latitude", to.lat()).put("longitude", to.lon()))
             val pinned = spec.toString().toByteArray(Charsets.UTF_8)
             val snapshot = OfflinePreviewPack.verifyOrThrow(root) { pinned.inputStream() }
+            assertTrue(snapshot.alternatives.isEmpty())
+            val extra = JSONObject().put("id", "public-ci-second").put("label", "Altra destinazione di prova")
+                .put("latitude", from.lat()).put("longitude", from.lon())
+            val expanded = JSONObject(spec.toString())
+                .put("previewBounds", JSONArray(listOf(-22.1, 64.0, -21.7, 64.3)))
+                .put("alternatives", JSONArray().put(extra))
+            fun verifyCatalog() = OfflinePreviewPack.verify(root) { expanded.toString().byteInputStream() }
+            assertEquals("public-ci-second", checkNotNull(verifyCatalog()).alternatives.single().id())
+            extra.put("id", snapshot.destination.id())
+            assertNull("Duplicate destination id", verifyCatalog())
+            extra.put("id", "public-ci-second").put("longitude", -20.5)
+            assertNull("Destination outside the mapped area", verifyCatalog())
             val installed = File(root, "installed-packs")
             val missing = OfflinePreviewPack.provision(installed, pinned) { relative ->
                 if (relative == "preview.mbtiles") throw java.io.FileNotFoundException()

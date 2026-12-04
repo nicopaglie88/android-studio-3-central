@@ -16,7 +16,8 @@ internal data class OfflinePreviewPack private constructor(
     val minZoom: Int,
     val maxZoom: Int,
     val revision: Long,
-    val destination: LocalDestinations.Place
+    val destination: LocalDestinations.Place,
+    val alternatives: List<LocalDestinations.Place>
 ) {
     companion object {
         private const val SINGLE_ROUTE_SEGMENT_CAP = 205_000_000L
@@ -127,7 +128,7 @@ internal data class OfflinePreviewPack private constructor(
                     if (published.exists()) return@runCatching verify(published, trusted)
                     Files.move(stage.toPath(), published.toPath(), StandardCopyOption.ATOMIC_MOVE)
                     OfflinePreviewPack(published, File(published, checked.raster.name), checked.minZoom,
-                        checked.maxZoom, checked.revision, checked.destination)
+                        checked.maxZoom, checked.revision, checked.destination, checked.alternatives)
                 } finally {
                     if (stage.exists()) stage.deleteRecursively()
                 }
@@ -159,12 +160,32 @@ internal data class OfflinePreviewPack private constructor(
                 remaining -= segment.length()
             }
             val revision = spec.getLong("catalogRevision")
-            val d = spec.getJSONObject("destination")
-            val point = PreviewGate.Point(d.getDouble("latitude"), d.getDouble("longitude"))
-            require(PreviewGate.segment(point) in names) { "destination has no declared segment" }
-            val destination = LocalDestinations.Place(d.getString("id"), d.getString("label"), point)
-            LocalDestinations(revision, listOf(destination)) // Validates the catalog contract.
-            return OfflinePreviewPack(root, raster, lo, hi, revision, destination)
+            fun place(d: JSONObject): LocalDestinations.Place {
+                val point = PreviewGate.Point(d.getDouble("latitude"), d.getDouble("longitude"))
+                require(PreviewGate.segment(point) in names) { "destination has no declared segment" }
+                return LocalDestinations.Place(d.getString("id"), d.getString("label"), point)
+            }
+            val destination = place(spec.getJSONObject("destination"))
+            val alternatives = if (spec.has("alternatives")) {
+                val extra = spec.getJSONArray("alternatives")
+                require(extra.length() in 1..2)
+                val bounds = spec.getJSONArray("previewBounds")
+                require(bounds.length() == 4)
+                val west = bounds.getDouble(0)
+                val south = bounds.getDouble(1)
+                val east = bounds.getDouble(2)
+                val north = bounds.getDouble(3)
+                require(west in -180.0..180.0 && east in -180.0..180.0 &&
+                    south in -85.0..85.0 && north in -85.0..85.0 &&
+                    east > west && north > south && east - west <= 1.0 && north - south <= 1.0)
+                List(extra.length()) { place(extra.getJSONObject(it)) }.also { options ->
+                    require((listOf(destination) + options).all {
+                        it.point().lon() in west..east && it.point().lat() in south..north
+                    })
+                }
+            } else emptyList()
+            LocalDestinations(revision, listOf(destination) + alternatives)
+            return OfflinePreviewPack(root, raster, lo, hi, revision, destination, alternatives)
         }
 
         private fun readManifest(open: () -> InputStream): ByteArray = open().use { input ->
