@@ -99,7 +99,17 @@ jobs:
             osmium export "$RUNNER_TEMP/streets.osm.pbf" --geometry-types=linestring -o "$RUNNER_TEMP/streets.geojsonseq"
             /usr/bin/python3 ci/render-ci-streets.py "$RUNNER_TEMP/streets.geojsonseq" "$assets/reykjavik.mbtiles" "$digest"
             sha256sum "$assets/reykjavik.mbtiles"
+            # Keep the optional host bundle separate from the ordinary APK artifacts.
+            python3 ci/make-road-preview-bundle.py "$assets" "$RUNNER_TEMP/road-preview-public-ci.zip"
           fi
+      - name: Conserva il pacchetto mappa di prova separatamente
+        if: matrix.id == 'road-pilot-dev'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: road-preview-public-ci
+          path: ${{ runner.temp }}/road-preview-public-ci.zip
+          if-no-files-found: error
+          retention-days: 2
       - name: Compila solo la variante debug
         shell: bash
         run: |
