@@ -25,7 +25,7 @@ jobs:
           - id: road-pilot-dev
             version: '9.3.1'
             checksum: 'b266d5ff6b90eada6dc3b20cb090e3731302e553a27c5d3e4df1f0d76beaff06'
-            platform: '37'
+            platform: '37.0'
             app_id: it.roadpilot.cloudroutingdev
     name: Debug / ${{ matrix.id }}
     env:
@@ -51,11 +51,7 @@ jobs:
             fi
             test -x "$sdkmanager_bin" || { echo "::error::Android SDK manager absent"; exit 1; }
             # Reuse the runner's installed terms. No accepting additional terms.
-            if [[ "$PLATFORM" == '37' ]]; then
-              "$sdkmanager_bin" --sdk_root="$sdk" --channel=3 --install "platforms;android-$PLATFORM" < /dev/null
-            else
-              "$sdkmanager_bin" --sdk_root="$sdk" --install "platforms;android-$PLATFORM" < /dev/null
-            fi
+            "$sdkmanager_bin" --sdk_root="$sdk" --install "platforms;android-$PLATFORM" < /dev/null
             test -s "$sdk/platforms/android-$PLATFORM/android.jar"
           fi
           curl --fail --location --retry 1 --max-time 120 \
