@@ -36,13 +36,18 @@ import java.util.Locale
  * This is a safe setup/status screen, not yet a certified turn-by-turn navigation experience.
  */
 class RoadPilotCarAppService : CarAppService() {
-    override fun createHostValidator(): HostValidator =
-        HostValidator.ALLOW_ALL_HOSTS_VALIDATOR // Debug/prototype only; replace before release.
+    override fun createHostValidator(): HostValidator = roadPilotHostValidator(this)
 
     override fun onCreateSession(): Session = object : Session() {
         override fun onCreateScreen(intent: Intent): Screen = RoadPilotCarScreen(carContext)
     }
 }
+
+// Check the AndroidX package/signature allowlist, even in the private QA APK.
+internal fun roadPilotHostValidator(context: android.content.Context): HostValidator =
+    HostValidator.Builder(context)
+        .addAllowedHosts(androidx.car.app.R.array.hosts_allowlist_sample)
+        .build()
 
 private class RoadPilotCarScreen(carContext: CarContext) : Screen(carContext) {
     private var carInfo: CarInfo? = null
