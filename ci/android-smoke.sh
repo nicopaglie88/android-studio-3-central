@@ -121,6 +121,9 @@ check_road() {
  launch "$1" "$pkg" 'it.roadpilot.MainActivity' || return 1
  ui visible ROADPILOT "$pkg" || return 1
  ui visible 'Attiva posizione' "$pkg" || return 1
+ ui visible 'Previsioni non disponibili' "$pkg" || return 1
+ ui tap 'Mostra esempio meteo' "$pkg" || return 1
+ ui visible 'DATI DIMOSTRATIVI · non usare per decidere il viaggio' "$pkg" || return 1
  adb_cmd shell cmd package query-services --brief -a androidx.car.app.CarAppService -c androidx.car.app.category.NAVIGATION -p "$pkg" |
    grep -F 'it.roadpilot.car.RoadPilotCarAppService' || return 1
 }
@@ -179,10 +182,10 @@ if [[ -n "${4:-}" ]]; then
   test_component='it.roadpilot.cloudroutingdev.test/androidx.test.runner.AndroidJUnitRunner'
   adb_cmd install -t "$4" || exit 1
   report="$tmp/road-brouter-tests.out"
-  if timeout 160s adb -s "$serial" shell am instrument -w -e class it.roadpilot.preview.BRouterOnDeviceTest,it.roadpilot.preview.RoutePositionEvidenceTest,it.roadpilot.car.RoadPilotHostValidatorTest "$test_component" >"$report" &&
-     grep -Fq 'OK (9 tests)' "$report"; then
+  if timeout 160s adb -s "$serial" shell am instrument -w -e class it.roadpilot.preview.BRouterOnDeviceTest,it.roadpilot.preview.RoutePositionEvidenceTest,it.roadpilot.car.RoadPilotHostValidatorTest,it.roadpilot.ui.WeatherOutlookTest "$test_component" >"$report" &&
+     grep -Fq 'OK (13 tests)' "$report"; then
     cat "$report"
-    echo 'PASS Road Pilot: OSM route, validated atomic offline pack install, and AndroidX simulated car host'
+    echo 'PASS Road Pilot: OSM route, validated atomic offline pack install, AndroidX simulated car host, and forecast display rules'
   else
     cat "$report"
     echo '::error::FAIL Road Pilot public offline routing instrumentation'

@@ -83,6 +83,7 @@ fun RoadPilotApp() {
                 }
             }
             if (selected == "Impostazioni") item { OfflineMapImportCard() }
+            if (selected == "Cockpit") item { WeatherOutlookCard() }
             item { CockpitCard(gps, requestLocationPermission) }
             item { VehicleCompatibilityCard() }
             item {
