@@ -124,6 +124,7 @@ check_ev() {
  ui visible 'Pesi · Ipertrofia' "$pkg" || return 1
  ui tap 'Termina Pesi' "$pkg" || return 1
  ui visible 'Pesi · Ipertrofia' "$pkg" || return 1
+ ui visible 'Calorie attive stimate' "$pkg" || return 1
  ui tap 'Torna allo storico' "$pkg" || return 1
  ui tap 'Torna ad Allenamenti' "$pkg" || return 1
  ui tap 'Le mie schede' "$pkg" || return 1
@@ -141,8 +142,8 @@ if [[ -n "${3:-}" ]]; then
   test_component='it.evoluzione.app.fitbitcheck.test/androidx.test.runner.AndroidJUnitRunner'
   adb_cmd install -t "$3" || exit 1
   report="$tmp/evoluzione-ocr-tests.out"
-  if timeout 160s adb -s "$serial" shell am instrument -w -e class it.evoluzione.app.dev.WorkoutDocumentImportTest,it.evoluzione.app.dev.FitbitWindowOnDeviceTest,it.evoluzione.app.dev.WorkoutEnergyEstimateTest "$test_component" >"$report" &&
-     grep -Fq 'OK (8 tests)' "$report"; then
+  if timeout 160s adb -s "$serial" shell am instrument -w -e class it.evoluzione.app.dev.WorkoutDocumentImportTest,it.evoluzione.app.dev.FitbitWindowOnDeviceTest,it.evoluzione.app.dev.WorkoutEnergyEstimateTest,it.evoluzione.app.dev.ZeppScaleWeightReaderTest "$test_component" >"$report" &&
+     grep -Fq 'OK (10 tests)' "$report"; then
     cat "$report"
     echo 'PASS EVOLUZIONE: OCR, Fitbit window, measured coverage and foreground retries'
   else

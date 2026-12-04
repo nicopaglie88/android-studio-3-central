@@ -16,12 +16,14 @@ import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.PermissionController
 import androidx.health.connect.client.permission.HealthPermission
 import androidx.health.connect.client.records.HeartRateRecord
+import androidx.health.connect.client.records.WeightRecord
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -44,6 +46,8 @@ class MainActivity : ComponentActivity() {
     private var screen = "home"
     private var detailId: String? = null
     private var permissionSessionId: String? = null
+    private var energyPermissionId: String? = null
+    private var loadingEnergy = false
     private val autoFitbitKey = "fitbit_after_session_opt_in"
     private fun autoFitbitEnabled() = data.getBoolean(autoFitbitKey, false)
     private val pendingFitbitAttempts = mutableMapOf<String, Long>()
@@ -82,6 +86,15 @@ class MainActivity : ComponentActivity() {
         if (heart in granted) loadMetrics(id)
         else toast("Nessuna autorizzazione concessa. Lo storico resta disponibile.")
     }
+    private val weightPermission = HealthPermission.getReadPermission(WeightRecord::class)
+    private val energyRequest = registerForActivityResult(PermissionController.createRequestPermissionResultContract()) { granted ->
+        val id = energyPermissionId ?: return@registerForActivityResult
+        energyPermissionId = null
+        if (weightPermission in granted) lifecycleScope.launch {
+            lifecycle.currentStateFlow.first { it.isAtLeast(Lifecycle.State.RESUMED) }
+            calculateEnergy(id, requestPermission = false)
+        } else toast("Permesso peso non concesso. Nessuna stima calcolata.")
+    }
     private val textPicker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) lifecycleScope.launch {
             try {
@@ -114,6 +127,7 @@ class MainActivity : ComponentActivity() {
         screen = savedInstanceState?.getString("screen") ?: "home"
         detailId = savedInstanceState?.getString("detail")
         permissionSessionId = savedInstanceState?.getString("health_permission_session")
+        energyPermissionId = savedInstanceState?.getString("energy_permission_session")
         render()
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.RESUMED) {
@@ -128,6 +142,7 @@ class MainActivity : ComponentActivity() {
         outState.putString("screen", screen)
         outState.putString("detail", detailId)
         outState.putString("health_permission_session", permissionSessionId)
+        outState.putString("energy_permission_session", energyPermissionId)
         super.onSaveInstanceState(outState)
     }
     private fun px(v: Int) = (v * resources.displayMetrics.density + 0.5f).toInt()
@@ -371,6 +386,7 @@ class MainActivity : ComponentActivity() {
             c.line("Obiettivo: ipertrofia", 15f, dim)
         }
         if (!row.optBoolean("demo")) {
+            showEnergy(c, row)
             val m = row.optJSONObject("metrics")
             if (m != null) {
                 if (m.has("avg") && m.optString("source") == "fitbit") c.line("Battito medio Fitbit · " + m.getLong("avg") + " bpm", 17f, gold)
@@ -407,6 +423,90 @@ class MainActivity : ComponentActivity() {
             }
         } else c.line("Seduta di esempio: nessuna lettura sanitaria.", 14f, dim)
         col.action("Torna allo storico") { goto("history") }
+    }
+
+    private fun showEnergy(c: LinearLayout, row: JSONObject) {
+        c.line("Calorie attive stimate", 17f, gold)
+        val range = row.optJSONObject("active_energy_estimate")
+        if (range != null) {
+            c.line("${range.getInt("low")}–${range.getInt("high")} kcal · Solo questa seduta")
+            c.line("Ultima pesata Zepp verificata: " +
+                DateFormat.getDateInstance(DateFormat.SHORT).format(Date(range.getLong("measured_at"))), 14f, dim)
+            c.line("Stima basata su durata e attività. Non cambia il bilancio giornaliero.", 14f, dim)
+            return
+        }
+        if (row.getLong("end") - row.getLong("start") < 60_000L) {
+            c.line("Stima non disponibile per sedute sotto un minuto.", 14f, dim)
+            return
+        }
+        val id = row.getString("id")
+        c.line("Serve una pesata Zepp verificabile e già sincronizzata prima della seduta.", 14f, dim)
+        if (row.optString("kind") == "CARDIO") {
+            c.action(if (loadingEnergy) "Lettura della pesata…" else "Stima se hai fatto camminata moderata o sostenuta",
+                enabled = !loadingEnergy && energyPermissionId == null) {
+                AlertDialog.Builder(this).setTitle("Camminata su piano?")
+                    .setMessage("Questa stima è solo per una seduta di camminata su piano a passo moderato o sostenuto. Non vale per corsa, bici o attività miste.")
+                    .setNegativeButton("No", null)
+                    .setPositiveButton("Sì, calcola") { _, _ -> calculateEnergy(id) }.show()
+            }
+        } else if (row.optString("kind") == "PESI") {
+            c.action(if (loadingEnergy) "Lettura della pesata…" else "Stima per questa seduta Pesi",
+                enabled = !loadingEnergy && energyPermissionId == null) { calculateEnergy(id) }
+        }
+    }
+
+    private fun calculateEnergy(id: String, requestPermission: Boolean = true) {
+        if (loadingEnergy || energyPermissionId != null || screen != "detail" || detailId != id) return
+        val row = history().firstOrNull { it.optString("id") == id && !it.optBoolean("demo") } ?: return
+        val activity = when (row.optString("kind")) {
+            "PESI" -> WorkoutEnergyEstimate.Activity.WEIGHTS_GENERAL_TO_VIGOROUS
+            "CARDIO" -> WorkoutEnergyEstimate.Activity.LEVEL_MODERATE_TO_BRISK_WALK
+            else -> return
+        }
+        val start = Instant.ofEpochMilli(row.getLong("start"))
+        val end = Instant.ofEpochMilli(row.getLong("end"))
+        if (end.toEpochMilli() - start.toEpochMilli() !in 60_000L..28_800_000L) return
+        loadingEnergy = true
+        render()
+        lifecycleScope.launch {
+            try {
+                if (HealthConnectClient.getSdkStatus(this@MainActivity) != HealthConnectClient.SDK_AVAILABLE) {
+                    toast("Health Connect non disponibile per leggere la pesata.")
+                    return@launch
+                }
+                val client = HealthConnectClient.getOrCreate(this@MainActivity)
+                val granted = client.permissionController.getGrantedPermissions()
+                if (screen != "detail" || detailId != id ||
+                    !lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return@launch
+                if (weightPermission !in granted) {
+                    if (requestPermission) {
+                        energyPermissionId = id
+                        try { energyRequest.launch(setOf(weightPermission)) }
+                        catch (e: Exception) { energyPermissionId = null; throw e }
+                    }
+                    return@launch
+                }
+                val weighIns = ZeppScaleWeightReader.weighIns(client, start)
+                if (screen != "detail" || detailId != id ||
+                    !lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return@launch
+                val range = WorkoutEnergyEstimate.estimate(activity, start, end, weighIns)
+                if (range == null) {
+                    toast("Nessuna pesata Zepp verificabile nei 30 giorni precedenti. Nessuna stima mostrata.")
+                    return@launch
+                }
+                val latest = history()
+                val found = latest.firstOrNull { it.optString("id") == id } ?: return@launch
+                found.put("active_energy_estimate", JSONObject()
+                    .put("low", range.lowerKcal()).put("high", range.upperKcal())
+                    .put("measured_at", range.weightMeasuredAt().toEpochMilli()))
+                write(data.edit().putString("history", JSONArray(latest).toString()))
+            } catch (e: CancellationException) { throw e }
+              catch (_: Exception) { toast("Impossibile verificare la pesata Zepp. Nessuna stima calcolata.") }
+              finally {
+                  loadingEnergy = false
+                  if (!isDestroyed && screen == "detail" && detailId == id) render()
+              }
+        }
     }
 
     private fun mayReadAutomatically() =
@@ -499,7 +599,7 @@ class HealthPrivacyActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(TextView(this).apply {
-            text = "EVOLUZIONE DEV\n\nI permessi sono facoltativi. L’app legge solo il battito Fitbit nella seduta selezionata quando premi Aggiorna da Health Connect, oppure, se hai attivato la lettura automatica e concesso il permesso, a fine seduta, al rientro nell’app e periodicamente mentre è aperta, solo per le sedute recenti senza misure. Non legge in background. Il riepilogo resta sul dispositivo. L’app non scrive in Health Connect, non invia dati e non accede alla versione stabile."
+            text = "EVOLUZIONE DEV\n\nI permessi sono facoltativi. L’app legge solo il battito Fitbit nella seduta selezionata quando premi Aggiorna da Health Connect, oppure, se hai attivato la lettura automatica e concesso il permesso, a fine seduta, al rientro nell’app e periodicamente mentre è aperta, solo per le sedute recenti senza misure. Non legge in background. Se richiedi una stima delle calorie e concedi anche il permesso peso, l’app legge la pesata Zepp verificabile più recente entro i 30 giorni prima della seduta. Salva solo il riepilogo stimato e la data della pesata. Il riepilogo resta sul dispositivo. L’app non scrive in Health Connect, non invia dati e non accede alla versione stabile."
             textSize = 18f
             val p = (32 * resources.displayMetrics.density).toInt(); setPadding(p, p, p, p)
         })
