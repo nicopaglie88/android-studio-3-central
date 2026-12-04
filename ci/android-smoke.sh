@@ -147,6 +147,7 @@ check_ev() {
  ui tap 'Termina Pesi' "$pkg" || return 1
  ui visible 'Pesi · Ipertrofia' "$pkg" || return 1
  ui visible 'Calorie attive stimate' "$pkg" || return 1
+ ui visible 'Battito Fitbit non ancora letto per questa seduta.' "$pkg" || return 1
  ui tap 'Torna allo storico' "$pkg" || return 1
  ui tap 'Torna ad Allenamenti' "$pkg" || return 1
  ui tap 'Le mie schede' "$pkg" || return 1
@@ -195,7 +196,19 @@ if [[ -n "${6:-}" && "$result" = 0 ]]; then
   # The smoke runner has no physical USB device or personal profile.
   adb_cmd shell am start -W -S -n "$pkg/it.roadpilot.MainActivity"
   ui tap 'Impostazioni' "$pkg" || exit 1
+  ui tap 'Scegli mappa offline' "$pkg" || exit 1
+  picker_seen=0
+  for attempt in 1 2 3 4 5; do
+    if adb_cmd shell dumpsys window | grep -Ei 'mCurrentFocus=.*(documentsui.*(Pick|Files)Activity|android.*ResolverActivity)'; then
+      picker_seen=1
+      break
+    fi
+    sleep 1
+  done
+  [[ "$picker_seen" = 1 ]] || { echo '::error::Android ZIP picker did not open'; exit 1; }
+  adb_cmd shell input keyevent KEYCODE_BACK
   ui visible 'Scegli mappa offline' "$pkg" || exit 1
+  echo 'PASS Road Pilot: opens and cancels the real Android file picker'
   report="$tmp/road-imported-pack.out"
   if timeout 160s adb -s "$serial" shell am instrument -w -e class it.roadpilot.preview.StandaloneMapImportOnDeviceTest \
       it.roadpilot.cloudroutingdev.test/androidx.test.runner.AndroidJUnitRunner >"$report" &&

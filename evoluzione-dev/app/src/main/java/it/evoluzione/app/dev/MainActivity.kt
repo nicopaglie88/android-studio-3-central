@@ -407,9 +407,9 @@ class MainActivity : ComponentActivity() {
                     if (row.optString("kind") == "PESI") c.line("Il battito descrive la risposta cardiovascolare, non lo stimolo muscolare.", 14f, dim)
                     else c.line("Il battito non misura i grassi consumati.", 14f, dim)
                 }
-            } else c.line("I dati Health Connect non sono stati letti per questa seduta.", 15f, dim)
+            } else c.line("Battito Fitbit non ancora letto per questa seduta.", 15f, dim)
             if (row.getLong("end") > row.getLong("start")) {
-                c.action(if (loading) "Lettura in corso…" else "Aggiorna da Health Connect", enabled = !loading) { requestOrLoad(row.getString("id")) }
+                c.action(if (loading) "Lettura in corso…" else "Leggi battito Fitbit", enabled = !loading) { requestOrLoad(row.getString("id")) }
                 val automatic = autoFitbitEnabled()
                 c.line(if (automatic) "Lettura Fitbit a fine seduta: attiva" else "Lettura Fitbit a fine seduta: disattivata", 14f, dim)
                 c.action(if (automatic) "Disattiva lettura automatica" else "Attiva lettura automatica") {
@@ -470,7 +470,7 @@ class MainActivity : ComponentActivity() {
                     render()
                 }
             } else AlertDialog.Builder(this).setTitle("Calcolare le calorie a fine seduta Pesi?")
-                .setMessage("Con il permesso peso, l’app cerca una pesata Zepp verificabile dopo la seduta e con il riepilogo aperto. Non legge in background e non modifica il bilancio giornaliero.")
+                .setMessage("A seduta conclusa, con il riepilogo aperto, l’app cerca in Health Connect una pesata Zepp registrata prima dell’inizio. Serve solo il permesso Peso. La stima non cambia il bilancio giornaliero.")
                 .setNegativeButton("No", null)
                 .setPositiveButton("Attiva") { _, _ ->
                     if (write(data.edit().putBoolean(autoEnergyKey, true))) {
@@ -642,7 +642,7 @@ class HealthPrivacyActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(TextView(this).apply {
-            text = "EVOLUZIONE DEV\n\nI permessi sono facoltativi. L’app legge solo il battito Fitbit nella seduta selezionata quando premi Aggiorna da Health Connect, oppure, se hai attivato la lettura automatica e concesso il permesso, a fine seduta, al rientro nell’app e periodicamente mentre è aperta, solo per le sedute recenti senza misure. Non legge in background. Se richiedi una stima delle calorie (o l’hai attivata per Pesi con il riepilogo aperto) e concedi anche il permesso peso, l’app legge il peso più recente registrato da Zepp nei 30 giorni precedenti la seduta. Salva solo il riepilogo stimato e la data della pesata. Il riepilogo resta sul dispositivo. L’app non scrive in Health Connect, non invia dati e non accede alla versione stabile."
+            text = "EVOLUZIONE DEV\n\nI permessi sono facoltativi. L’app legge solo il battito Fitbit nella seduta selezionata quando premi Leggi battito Fitbit, oppure, se hai attivato la lettura automatica e concesso il permesso, a fine seduta, al rientro nell’app e periodicamente mentre è aperta, solo per le sedute recenti senza misure. Non legge in background. Se richiedi una stima delle calorie (o l’hai attivata per Pesi con il riepilogo aperto) e concedi anche il permesso peso, l’app legge il peso più recente registrato da Zepp nei 30 giorni precedenti la seduta. Salva solo il riepilogo stimato e la data della pesata. Il riepilogo resta sul dispositivo. L’app non scrive in Health Connect, non invia dati e non accede alla versione stabile."
             textSize = 18f
             val p = (32 * resources.displayMetrics.density).toInt(); setPadding(p, p, p, p)
         })
