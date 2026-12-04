@@ -26,6 +26,14 @@ cfg="$ANDROID_AVD_HOME/ci_api36.avd/config.ini"
 test -f "$cfg"
 sed -i '/^disk.dataPartition.size[[:space:]]*=/d' "$cfg"
 printf '\ndisk.dataPartition.size=2G\n' >> "$cfg"
+# The two-core Ubuntu image includes tools not used in this disposable job.
+if [[ "${GITHUB_ACTIONS:-}" == true && "${RUNNER_ENVIRONMENT:-}" == github-hosted ]]; then
+  available="$(df -Pm "$tmp" | awk 'NR==2 {print $4}')"
+  if (( available < 9000 )) && [[ -d /usr/share/dotnet && ! -L /usr/share/dotnet ]]; then
+    sudo rm -rf -- /usr/share/dotnet
+  fi
+fi
+df -Ph "$tmp"
 emulator -accel-check
 emulator -avd ci_api36 -port 5554 -accel on -no-window -no-audio -no-snapshot   -no-boot-anim -no-metrics -gpu swiftshader_indirect >"$tmp/emulator.log" 2>&1 &
 emupid=$!
