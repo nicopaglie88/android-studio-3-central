@@ -436,7 +436,7 @@ class MainActivity : ComponentActivity() {
         val range = row.optJSONObject("active_energy_estimate")
         if (range != null) {
             c.line("${range.getInt("low")}–${range.getInt("high")} kcal · Solo questa seduta")
-            c.line("Ultima pesata Zepp verificata: " +
+            c.line("Peso registrato da Zepp: " +
                 DateFormat.getDateInstance(DateFormat.SHORT).format(Date(range.getLong("measured_at"))), 14f, dim)
             c.line("Stima basata su durata e attività. Non cambia il bilancio giornaliero.", 14f, dim)
             return
@@ -446,7 +446,7 @@ class MainActivity : ComponentActivity() {
             return
         }
         val id = row.getString("id")
-        c.line("Serve una pesata Zepp verificabile e già sincronizzata prima della seduta.", 14f, dim)
+        c.line("Serve un peso registrato da Zepp prima della seduta.", 14f, dim)
         if (row.optString("kind") == "CARDIO") {
             c.action(if (loadingEnergy) "Lettura della pesata…" else "Stima se hai fatto camminata moderata o sostenuta",
                 enabled = !loadingEnergy && energyPermissionId == null) {
@@ -534,7 +534,7 @@ class MainActivity : ComponentActivity() {
                     !lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return@launch
                 val range = WorkoutEnergyEstimate.estimate(activity, start, end, weighIns)
                 if (range == null) {
-                    if (!automatic) toast("Nessuna pesata Zepp verificabile nei 30 giorni precedenti. Nessuna stima mostrata.")
+                    if (!automatic) toast("Nessun peso Zepp valido nei 30 giorni precedenti. Nessuna stima mostrata.")
                     return@launch
                 }
                 val latest = history()
@@ -642,7 +642,7 @@ class HealthPrivacyActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(TextView(this).apply {
-            text = "EVOLUZIONE DEV\n\nI permessi sono facoltativi. L’app legge solo il battito Fitbit nella seduta selezionata quando premi Aggiorna da Health Connect, oppure, se hai attivato la lettura automatica e concesso il permesso, a fine seduta, al rientro nell’app e periodicamente mentre è aperta, solo per le sedute recenti senza misure. Non legge in background. Se richiedi una stima delle calorie (o l’hai attivata per Pesi con il riepilogo aperto) e concedi anche il permesso peso, l’app legge la pesata Zepp verificabile più recente entro i 30 giorni prima della seduta. Salva solo il riepilogo stimato e la data della pesata. Il riepilogo resta sul dispositivo. L’app non scrive in Health Connect, non invia dati e non accede alla versione stabile."
+            text = "EVOLUZIONE DEV\n\nI permessi sono facoltativi. L’app legge solo il battito Fitbit nella seduta selezionata quando premi Aggiorna da Health Connect, oppure, se hai attivato la lettura automatica e concesso il permesso, a fine seduta, al rientro nell’app e periodicamente mentre è aperta, solo per le sedute recenti senza misure. Non legge in background. Se richiedi una stima delle calorie (o l’hai attivata per Pesi con il riepilogo aperto) e concedi anche il permesso peso, l’app legge il peso più recente registrato da Zepp nei 30 giorni precedenti la seduta. Salva solo il riepilogo stimato e la data della pesata. Il riepilogo resta sul dispositivo. L’app non scrive in Health Connect, non invia dati e non accede alla versione stabile."
             textSize = 18f
             val p = (32 * resources.displayMetrics.density).toInt(); setPadding(p, p, p, p)
         })

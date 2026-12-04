@@ -6,7 +6,7 @@ import java.util.Collection;
 
 /**
  * An isolated active-energy ESTIMATE for the manually timed session, not a daily total.
- * Adapter supplies provenance verified against the user's selected impedance source.
+ * Adapter supplies provenance verified against the user's selected Zepp weight source.
  * Do not use the estimated band where the activity kind, effort category or weight is unknown.
  */
 final class WorkoutEnergyEstimate {
@@ -24,7 +24,7 @@ final class WorkoutEnergyEstimate {
             this.upperMet = upperMet;
         }
     }
-    record WeighIn(Instant time, double kilograms, boolean verifiedImpedanceSource) {}
+    record WeighIn(Instant time, double kilograms, boolean verifiedZeppSource) {}
     record ActiveRange(int lowerKcal, int upperKcal, Instant weightMeasuredAt) {}
 
     static ActiveRange estimate(Activity activity, Instant start, Instant end, Collection<WeighIn> measurements) {
@@ -35,7 +35,7 @@ final class WorkoutEnergyEstimate {
         WeighIn newest = null;
         boolean conflict = false;
         for (WeighIn m : measurements) {
-            if (m == null || !m.verifiedImpedanceSource || m.time == null || m.time.isAfter(start)
+            if (m == null || !m.verifiedZeppSource || m.time == null || m.time.isAfter(start)
                     || !Double.isFinite(m.kilograms) || m.kilograms < 20 || m.kilograms > 400
                     || Duration.between(m.time, start).getSeconds() > MAX_WEIGHT_AGE_SECONDS) continue;
             if (newest == null || m.time.isAfter(newest.time)) {

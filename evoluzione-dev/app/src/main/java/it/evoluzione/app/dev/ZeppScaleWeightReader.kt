@@ -10,15 +10,18 @@ import androidx.health.connect.client.time.TimeRangeFilter
 import java.time.Instant
 import java.time.temporal.ChronoUnit
 
-/** Foreground, locally authorized reading. Only timestamped Zepp device scale records, never daily averages. */
+/** Foreground, locally authorized reading. Only timestamped weight records from Zepp, never daily averages. */
 internal object ZeppScaleWeightReader {
     private const val ZEPP = "com.huami.watch.hmwatchmanager"
 
     internal fun verifiedOrigin(origin: String, device: Int?, method: Int): Boolean =
-        origin == ZEPP && device == Device.TYPE_SCALE &&
+        origin == ZEPP && (device == null || device == Device.TYPE_UNKNOWN || device == Device.TYPE_SCALE) &&
             (method == Metadata.RECORDING_METHOD_AUTOMATICALLY_RECORDED ||
-                method == Metadata.RECORDING_METHOD_ACTIVELY_RECORDED)
+                method == Metadata.RECORDING_METHOD_ACTIVELY_RECORDED ||
+                method == Metadata.RECORDING_METHOD_UNKNOWN)
 
+    // Health Connect confirms the writing app even when Zepp omits hardware metadata.
+    // Never equate UNKNOWN with a verified scale measurement. Explicit manual entries are excluded.
     suspend fun weighIns(client: HealthConnectClient, before: Instant): List<WorkoutEnergyEstimate.WeighIn> {
         val window = TimeRangeFilter.between(before.minus(30, ChronoUnit.DAYS), before.plusMillis(1))
         val values = mutableListOf<WorkoutEnergyEstimate.WeighIn>()
