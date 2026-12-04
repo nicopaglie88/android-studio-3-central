@@ -180,7 +180,7 @@ if [[ -n "${4:-}" ]]; then
   adb_cmd install -t "$4" || exit 1
   report="$tmp/road-brouter-tests.out"
   if timeout 160s adb -s "$serial" shell am instrument -w -e class it.roadpilot.preview.BRouterOnDeviceTest,it.roadpilot.preview.RoutePositionEvidenceTest,it.roadpilot.car.RoadPilotHostValidatorTest "$test_component" >"$report" &&
-     grep -Fq 'OK (8 tests)' "$report"; then
+     grep -Fq 'OK (9 tests)' "$report"; then
     cat "$report"
     echo 'PASS Road Pilot: OSM route, validated atomic offline pack install, and AndroidX simulated car host'
   else

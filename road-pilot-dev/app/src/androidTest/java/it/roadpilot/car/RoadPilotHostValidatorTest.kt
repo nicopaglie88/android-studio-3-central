@@ -11,6 +11,17 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class RoadPilotHostValidatorTest {
     @Test
+    fun offlineDevPackageDoesNotRequestInternet() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        @Suppress("DEPRECATION")
+        val info = context.packageManager.getPackageInfo(context.packageName,
+            android.content.pm.PackageManager.GET_PERMISSIONS)
+        assertFalse(info.requestedPermissions.orEmpty().contains(android.Manifest.permission.INTERNET))
+        assertEquals(android.content.pm.PackageManager.PERMISSION_DENIED,
+            context.checkSelfPermission(android.Manifest.permission.INTERNET))
+    }
+
+    @Test
     fun rejectsAnUnknownHostWithoutOpeningTheService() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val validator = roadPilotHostValidator(context)
