@@ -45,7 +45,10 @@ while [[ "$SECONDS" -lt "$deadline" ]]; do
   sleep 4
 done
 [[ "${result:-}" = 1 ]] || { echo "::error::Virtual Android did not boot"; tail -30 "$tmp/emulator.log"; exit 1; }
+adb_cmd shell input keyevent KEYCODE_WAKEUP
+adb_cmd shell wm dismiss-keyguard
 adb_cmd shell input keyevent 82
+sleep 3
 adb_cmd shell settings put global window_animation_scale 0
 adb_cmd shell settings put global transition_animation_scale 0
 adb_cmd shell settings put global animator_duration_scale 0
@@ -68,13 +71,22 @@ ui() {
     sleep 2
   done
   printf 'Missing visible element in %s: %s\n' "$pkg" "$label" >&2
+  adb_cmd shell dumpsys window | grep -E 'mCurrentFocus|mFocusedApp' | head -5 >&2 || true
+  if [[ -s "$tmp/ui.xml" ]]; then
+    python -c 'import sys,xml.etree.ElementTree as ET; ns=list(ET.parse(sys.argv[1]).iter("node")); print("Packages in synthetic AVD:",sorted({n.get("package","") for n in ns})); print("Expected app controls:",[(n.get("resource-id"), n.get("text")) for n in ns if n.get("package")==sys.argv[2] and (n.get("text") or n.get("resource-id"))][:24])' "$tmp/ui.xml" "$pkg" >&2 || true
+  fi
+  adb_cmd logcat -d -b crash -t 25 >&2 || true
   return 1
 }
 
 launch() {
  local apk="$1" pkg="$2" component="$3" startlog
  adb_cmd install "$apk" || return 1
- startlog="$(adb_cmd shell am start -W -n "$pkg/$component")" || return 1
+ rm -f "$tmp/ui.xml"
+ adb_cmd shell input keyevent KEYCODE_WAKEUP || return 1
+ adb_cmd shell wm dismiss-keyguard || return 1
+ startlog="$(adb_cmd shell am start -W -S -n "$pkg/$component")" || return 1
+ printf '%s\n' "$startlog"
  grep -Fq 'Status: ok' <<<"$startlog" || { printf '%s\n' "$startlog"; return 1; }
  adb_cmd shell pidof "$pkg" | grep -Eq '[0-9]+' || return 1
 }
