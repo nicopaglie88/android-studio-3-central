@@ -1,5 +1,12 @@
 package it.roadpilot.preview
 
+import android.database.sqlite.SQLiteDatabase
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.RectF
+import java.io.ByteArrayOutputStream
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
@@ -46,9 +53,70 @@ class BRouterOnDeviceTest {
             assertEquals(PreviewGate.Status.READY, request.status())
             assertEquals(PreviewGate.Status.PREVIEW, gate.finish(request.request(), route, coverage).status())
             assertEquals(route.size, gate.current().size)
+            renderAgainstSyntheticRaster(route, tmp)
         } finally {
             tmp.deleteRecursively()
         }
+    }
+
+    /**
+     * Exercise the production SQLite and Canvas path with real route geometry.
+     * Solid raster tiles are deliberate test fixtures, not a real street map.
+     */
+    private fun renderAgainstSyntheticRaster(route: List<PreviewGate.Point>, root: File) {
+        val bounds = RectF(12f, 16f, 492f, 336f)
+        val camera = checkNotNull(OfflineMapCamera.fit(route, 12.0, 16.0, 492.0, 336.0, 24.0, 10, 16))
+        val tiles = camera.tiles()
+        assertTrue(tiles.size in 2..32)
+        val file = File(root, "preview-fixture.mbtiles")
+        val background = Color.rgb(32, 90, 41)
+        val line = Color.rgb(125, 232, 247)
+        val image = Bitmap.createBitmap(256, 256, Bitmap.Config.ARGB_8888)
+        val blob = try {
+            image.eraseColor(background)
+            ByteArrayOutputStream().use {
+                assertTrue(image.compress(Bitmap.CompressFormat.PNG, 100, it))
+                it.toByteArray()
+            }
+        } finally { image.recycle() }
+        val drop = tiles.first()
+        fun populate(includeFirst: Boolean) {
+            SQLiteDatabase.openOrCreateDatabase(file, null).use { db ->
+                if (!includeFirst) {
+                    db.execSQL("CREATE TABLE metadata(name TEXT, value TEXT)")
+                    db.execSQL("CREATE TABLE tiles(zoom_level INTEGER, tile_column INTEGER, tile_row INTEGER, tile_data BLOB)")
+                    db.execSQL("INSERT INTO metadata VALUES('format','png'),('attribution','Synthetic CI fixture, no street imagery')")
+                }
+                val entries = if (includeFirst) listOf(drop) else tiles.drop(1)
+                for (tile in entries) {
+                    // Independent MBTiles TMS row, deliberately not the app address helper.
+                    val tms = (1 shl tile.zoom()) - 1 - tile.y()
+                    db.execSQL("INSERT INTO tiles VALUES(?,?,?,?)", arrayOf<Any>(tile.zoom(), tile.x(), tms, blob))
+                }
+            }
+        }
+        populate(false)
+        assertNull("Partial coverage must not be presented as a map", OfflineMapFrame.prepare(file, route, bounds, 10, 16))
+        populate(true)
+        val raster = Bitmap.createBitmap(512, 352, Bitmap.Config.ARGB_8888)
+        try {
+            raster.eraseColor(Color.BLACK)
+            checkNotNull(OfflineMapFrame.prepare(file, route, bounds, 10, 16)).use { frame ->
+                assertEquals("Synthetic CI fixture, no street imagery", frame.attribution)
+                frame.draw(Canvas(raster), Paint().apply {
+                    color = line
+                    style = Paint.Style.STROKE
+                    strokeWidth = 8f
+                    strokeCap = Paint.Cap.ROUND
+                    strokeJoin = Paint.Join.ROUND
+                })
+            }
+            assertEquals(Color.BLACK, raster.getPixel(7, 10))
+            // Padding keeps route pixels clear of the inner corner.
+            assertEquals(background, raster.getPixel(18, 22))
+            val projected = checkNotNull(camera.point(route[route.size / 2]))
+            assertEquals(line, raster.getPixel(projected.x().toInt(), projected.y().toInt()))
+        } finally { raster.recycle() }
     }
 
     @Test
