@@ -1,3 +1,7 @@
+# Stato dello studio — STUDIO-3.0-H24-r1
+2026-12-05: riallineamento documentale, non avvio. Censimento in STUDIO_INDEX.md; #8 e #9 fonti operative. EVOLUZIONE in pausa, MG3 attivo in D1 all'ultima lettura; Evo 2.0/Road Pilot sospesi secondo mandato. MG3 0.3 LAB build riportata, 0.4 sorgenti/test Kotlin riportati; non dichiarare APK 0.4 o proiezione reale. Registro esecutori può avere stati storici: rileggere ID, claim e checkpoint prima di assegnare. Estensione H24/1 in verifica separata: commento sintetico #7442727640, nessun incarico app. Nessuna CI centrale installata sul main verificato. Nessuna modifica app o automazione in questo riallineamento.
+
+## Storico non corrente (preservato)
 # Stato dello studio
 2026-12-03 — TEST 03. Direzione L1. Repository privato; PR #2 integrata su main al commit d49a7a704ed8acdefd955bddca91b227cdedbf77. Fonti originali confrontate, 18 documenti permanenti, materiale fittizio escluso. Drive privato; scrittura cartelle e contenuto file verificata. Politica canonica NORMALE in STUDIO_INDEX.md. Nessuna app ancora censita (non equivale a inesistenza); nessuna CI attiva. Prossima azione: inventario applicazioni senza duplicazioni. Backup testuale per commit: https://drive.google.com/drive/folders/1PPOEdF026dTQMvIIjv4O-Hy-5ROtHO9L. Evidenza di verifica backup e accettazione: Issue #1. Recupero: RECOVERY.md.
 

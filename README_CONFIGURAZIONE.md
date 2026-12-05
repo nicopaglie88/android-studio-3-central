@@ -1,10 +1,10 @@
-# Avvio — Android Autonomous Software Studio 3.0
+# Avvio — Android Autonomous Software Studio 3.0 / STUDIO-3.0-H24-r1
 
 ## 1. Progetto ChatGPT
-Sostituisci integralmente le istruzioni 2.0 con `ISTRUZIONI_PROGETTO.txt`. Sostituisci la fonte precedente con `PROTOCOLLO_OPERATIVO_CENTRALE.md`; non lasciare versioni concorrenti. Apri una Chat normale, chiamala CHAT MADRE — Project Manager e scrivi `CHAT MADRE` (oppure `RIPRISTINA DIREZIONE` per un progetto già avviato). Non attivare Work durante l'inizializzazione.
+Applica `ISTRUZIONI_PROGETTO.txt` corrente e `FONTI.md`, `PROTOCOLLO_OPERATIVO_CENTRALE.md`, `H24_INTERFACCIA.md`. Allegati snapshot: verifica main e revisione. Conserva storico fuori dalle fonti attive. Apri una Chat normale, chiamala CHAT MADRE — Project Manager e scrivi `CHAT MADRE` (oppure `RIPRISTINA DIREZIONE` per un progetto già avviato). Non attivare Work durante l'inizializzazione.
 
 ## 2. Repository
-La Chat madre deve prima verificare accessi, app esistenti e strutture. Per ogni repository pertinente integra `AGENTS.md` nella radice, preservando eventuali istruzioni già esistenti, e copia la versione approvata del protocollo nella radice. Adatta i modelli in `modelli/` solo dove mancano registri equivalenti. STUDIO_INDEX.md va in un registro centrale condiviso, PROJECT_STATE.md nel repo dell'app. Usa GitHub Issues per incarichi. Non caricare segreti.
+La Chat madre deve prima verificare accessi, app esistenti e strutture. Per ogni repository pertinente integra `AGENTS.md` nella radice, preservando eventuali istruzioni già esistenti, e copia la versione approvata del protocollo nella radice. Adatta i modelli in `templates/` solo dove mancano registri equivalenti. STUDIO_INDEX.md va in un registro centrale condiviso, PROJECT_STATE.md nel repo dell'app. Usa GitHub Issues per incarichi. Non caricare segreti.
 
 ## 3. CI Android (GitHub.com)
 Il modello è per progetto nativo Gradle con wrapper alla radice, modulo `app`, variante `debug`, JDK 17 e runner Ubuntu ospitato da GitHub. Non è universale: verifica AGP/Gradle/JDK/SDK, modulo, flavor, posizione wrapper e output APK; installa SDK/NDK mancanti in modo controllato. Per Flutter/React Native o monorepo adatta build e percorsi. Conserva workflow esistenti e verifica le action; per produzione pinna a SHA completi verificati e applica le policy del repo. Copia `.github/workflows/android-ci.yml` solo dopo review. Il workflow deve essere presente sulla branch predefinita per l'avvio manuale da Actions.
@@ -15,10 +15,10 @@ Il modello è per progetto nativo Gradle con wrapper alla radice, modulo `app`, 
 - Debug APK firmato con chiave debug del runner: potrebbe non aggiornare una installazione firmata con una chiave diversa. Non disinstallare senza verificare backup dati. Firma release e pubblicazione richiedono configurazione separata e consenso. Non include test UI/emulatore o Android Auto fisico. Non considera automaticamente superati test mancanti.
 
 ## 4. Uso quotidiano
-Chat madre: richieste ordinarie. Quando ricevi `PASSA A WORK/CODEX`, apri la modalità indicata e incolla il comando con repo e ID. Dopo il rapporto, torna alla Chat madre e scrivi `RIENTRO` con lo stesso ID. `RISPARMIO` riduce il ricorso a modalità avanzate; `NORMALE` ripristina la politica ordinaria.
+Chat madre: richieste ordinarie. Quando ricevi `PASSA A WORK/CODEX`, apri la modalità indicata e incolla il comando con repo e ID. Dopo il rapporto usa H24_INTERFACCIA.md nei progetti H24; Eufemio legge e decide nel registro. RIENTRO resta fallback manuale quando la riattivazione non è supportata. `RISPARMIO` riduce il ricorso a modalità avanzate; `NORMALE` ripristina la politica ordinaria.
 
 ## 5. Stato della consegna
-Questo pacchetto contiene modelli e istruzioni, non una CI installata. Nessun repository è stato modificato e nessuna build Android è stata eseguita. La prima esecuzione reale deve verificare prerequisiti e risultati. I nomi e percorsi possono essere adattati senza cambiare la funzione del protocollo; non sostituire dati esistenti alla cieca.
+Questo pacchetto contiene modelli e istruzioni, non una CI installata. Riallineamento documentale: non prova build, test o collegamento H24/1 completo. La prima esecuzione reale deve verificare prerequisiti e risultati. I nomi e percorsi possono essere adattati senza cambiare la funzione del protocollo; non sostituire dati esistenti alla cieca.
 
 Riferimenti tecnici ufficiali:
 - https://docs.github.com/en/actions/tutorials/build-and-test-code/java-with-gradle
@@ -26,3 +26,6 @@ Riferimenti tecnici ufficiali:
 - https://github.com/actions/setup-java
 - https://github.com/actions/upload-artifact
 - https://developers.openai.com/cookbook/examples/codex/iterating-development-workflows-with-codex
+
+## 6. Sincronizzazione
+Leggi FONTI.md e revisione GitHub. Aggiorna copie Drive e fonti ChatGPT dopo ogni revisione; verifica contenuto/versione. Chat locali richiedono checkout/istruzioni esplicite. Per H24 controlla issue autorizzata, policy e decisioni correnti.

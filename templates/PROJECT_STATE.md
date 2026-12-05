@@ -9,3 +9,7 @@
 - Test fisici ancora necessari: da determinare
 
 Aggiornare a passaggi significativi; riferire le evidenze canoniche, non duplicare il backlog. Non confondere stato dichiarato e verificato.
+
+- ID H24 / issue canonica / rev specifica: da verificare
+- Ultima consegna H24/1, riscontro, policy, stato avvio/ref reale: da verificare
+- Base snapshot/hash se pertinente
