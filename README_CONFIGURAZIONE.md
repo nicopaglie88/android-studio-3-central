@@ -1,4 +1,4 @@
-# Avvio — Android Autonomous Software Studio 3.0 / STUDIO-3.0-H24-r1
+# Avvio — Android Autonomous Software Studio 3.0 / STUDIO-3.0-H24-r2
 
 ## 1. Progetto ChatGPT
 Applica `ISTRUZIONI_PROGETTO.txt` corrente e `FONTI.md`, `PROTOCOLLO_OPERATIVO_CENTRALE.md`, `H24_INTERFACCIA.md`. Allegati snapshot: verifica main e revisione. Conserva storico fuori dalle fonti attive. Apri una Chat normale, chiamala CHAT MADRE — Project Manager e scrivi `CHAT MADRE` (oppure `RIPRISTINA DIREZIONE` per un progetto già avviato). Non attivare Work durante l'inizializzazione.
@@ -29,3 +29,6 @@ Riferimenti tecnici ufficiali:
 
 ## 6. Sincronizzazione
 Leggi FONTI.md e revisione GitHub. Aggiorna copie Drive e fonti ChatGPT dopo ogni revisione; verifica contenuto/versione. Chat locali richiedono checkout/istruzioni esplicite. Per H24 controlla issue autorizzata, policy e decisioni correnti.
+
+## Norma condivisa H24-U1
+H24_UNIVERSALE.md è obbligatorio. Collega ogni progetto autorizzato mediante registro e adapter esistente; non clonare timer, prompt o motori. Aggiorna fonti, istruzioni e procedure di ripristino in modo verificato; le copie storiche non prevalgono.

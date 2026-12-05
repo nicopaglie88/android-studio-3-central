@@ -1,5 +1,7 @@
 # H24/1 — Interfaccia Studio / Eufemio
-STUDIO-3.0-H24-r1, 2026-12-05. Regola dei progetti H24 autorizzati; non autorizza nuovi costi, avvii o riattivazioni.
+STUDIO-3.0-H24-r2, 2026-12-05. Regola dei progetti H24 autorizzati; non autorizza nuovi costi, avvii o riattivazioni.
+## Universalità
+H24-U1 (H24_UNIVERSALE.md) è obbligatorio per l'intero ciclo. Fonte, progetto, identità, policy, checkpoint e capacità provengono dal registro autorizzato; niente costanti di progetto o obbligo di build/Git per lavori non software. Nuovo progetto con adapter supportato = onboarding, non nuovo codice. Dopo PROSEGUI/CORREGGI, registra l'effettivo dispatch e il ritorno, o il blocco concreto; nessun falso avvio. Il collaudo è multiprogetto isolato, non attiva progetti reali.
 ## Consegna
 A fine turno operativo significativo, salva checkpoint e scrivi una sola consegna nel registro privato dell'app (STUDIO_INDEX.md). Prima controlla policy, incarico, revisioni e esecutori. Formato:
 ```

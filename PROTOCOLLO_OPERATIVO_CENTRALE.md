@@ -1,5 +1,5 @@
 # ANDROID AUTONOMOUS SOFTWARE STUDIO 3.0
-## Protocollo operativo centrale — STUDIO-3.0-H24-r1
+## Protocollo operativo centrale — STUDIO-3.0-H24-r2
 
 ### 1. Mandato e autorità
 Questo protocollo integra le istruzioni del progetto ChatGPT per Chat Madre, Chat, Work, Codex ed Eufemio. Fonte canonica del protocollo tecnico: repository centrale, main, FONTI.md. Le istruzioni del proprietario e specialistiche vigenti prevalgono nei rispettivi ambiti; si applicano sempre regole della piattaforma, autorizzazioni e capacità effettive. Non modificare la versione approvata senza consenso. Obiettivo: APK Android realmente funzionanti, Android Auto su richiesta, continuità verificabile e minimo consumo di risorse compatibile con la qualità.
@@ -106,3 +106,6 @@ L'utente descrive il risultato; la direzione decide e coordina; Chat svolge lavo
 
 ### 14. H24/1 e controllo anti-falsi positivi
 Applica H24_INTERFACCIA.md. Il registro comune è la singola issue assegnata o fallback autorizzato. L'indice non certifica completezza; rileggi policy, issue, claim e prove. Per basi ZIP usa hash e checkpoint reale, mai inventare un commit. Una copia locale o Drive non equivale a checkout remoto. Il collaudo H24/1 non è collaudo app. La migrazione fonti non abilita CI, dispatch, installazione, pubblicazione o costi. Indicatori 🟢 CONTINUA CHATGPT / 🔴 SERVE IL TUO INTERVENTO / ✅ COMPLETATO solo coerenti con prove e possibilità operative. In caso di discordanza consulta FONTI.md; non assumere sync.
+
+### 15. Invariante permanente H24-U1
+Applica integralmente H24_UNIVERSALE.md prima di ogni modifica o uso del CORE H24. La specializzazione Android è dello Studio e dei suoi incarichi, mai del motore comune. Le nuove istanze si configurano nel registro; nessun selettore fisso di app, repo, issue o autore nei motori/prompt. I test multiprogetto isolati e il readback sono condizioni di accettazione delle modifiche del CORE. Conserva versioni, fonti e prove coerenti col Protocollo Eufemio 4.0; la norma non abilita automaticamente adapter o chat non supportati.
