@@ -16,6 +16,8 @@ import androidx.car.app.validation.HostValidator
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.lifecycleScope
+import it.roadpilot.ui.DpcNationalStatus
+import it.roadpilot.ui.loadDpcNationalDev
 import it.roadpilot.ui.ForecastPeriod
 import it.roadpilot.ui.WeatherDevCity
 import it.roadpilot.ui.loadWeatherDev
@@ -29,7 +31,8 @@ class RoadWeatherCarAppService : CarAppService() {
 
     override fun onCreateSession(): Session = object : Session() {
         private val requestGate = WeatherRequestGate()
-        override fun onCreateScreen(intent: Intent): Screen = WeatherCitySelection(carContext, requestGate)
+        private val nationalGate = WeatherRequestGate()
+        override fun onCreateScreen(intent: Intent): Screen = WeatherCitySelection(carContext, requestGate, nationalGate)
     }
 }
 
@@ -44,11 +47,14 @@ private class WeatherRequestGate {
     }
 }
 
-private class WeatherCitySelection(context: CarContext, private val gate: WeatherRequestGate) : Screen(context) {
+private class WeatherCitySelection(context: CarContext, private val gate: WeatherRequestGate,
+    private val nationalGate: WeatherRequestGate) : Screen(context) {
     override fun onGetTemplate(): ListTemplate = weatherCityTemplate(onHistorical = {
         screenManager.push(object : Screen(carContext) {
             override fun onGetTemplate() = roadDpcHistoryPane(historicalDpcQa)
         })
+    }, onNational = {
+        screenManager.push(NationalCitySelection(carContext, nationalGate))
     }) { city ->
         screenManager.push(WeatherOnlyScreen(carContext, city, gate))
     }
@@ -56,6 +62,7 @@ private class WeatherCitySelection(context: CarContext, private val gate: Weathe
 
 internal fun weatherCityTemplate(
     onHistorical: (() -> Unit)? = null,
+    onNational: (() -> Unit)? = null,
     select: (WeatherDevCity) -> Unit
 ): ListTemplate {
     val list = ItemList.Builder()
@@ -69,6 +76,11 @@ internal fun weatherCityTemplate(
         list.addItem(Row.Builder().setTitle("Bollettino storico (test)")
             .addText("Protezione Civile · senza dati in diretta")
             .setOnClickListener(ParkedOnlyOnClickListener.create { onHistorical() }).build())
+    }
+    if (onNational != null) {
+        list.addItem(Row.Builder().setTitle("Bollettino nazionale")
+            .addText("Protezione Civile · verifica da fermo")
+            .setOnClickListener(ParkedOnlyOnClickListener.create { onNational() }).build())
     }
     return ListTemplate.Builder().setSingleList(list.build())
         .setHeader(Header.Builder().setTitle("Meteo: scegli la città da fermo")
@@ -102,4 +114,53 @@ private class WeatherOnlyScreen(context: CarContext, private val city: WeatherDe
     }
 
     override fun onGetTemplate() = roadWeatherPane(carContext, city.label, Instant.now(), periods)
+}
+
+
+private class NationalCitySelection(context: CarContext, private val gate: WeatherRequestGate) : Screen(context) {
+    override fun onGetTemplate(): ListTemplate = nationalCityTemplate { city ->
+        screenManager.push(NationalBulletinScreen(carContext, city, gate))
+    }
+}
+
+internal fun nationalCityTemplate(select: (WeatherDevCity) -> Unit): ListTemplate {
+    val items = ItemList.Builder()
+    WeatherDevCity.entries.forEach { city ->
+        items.addItem(Row.Builder().setTitle(city.label).addText("Bollettino nazionale per il comune")
+            .setOnClickListener(ParkedOnlyOnClickListener.create { select(city) }).build())
+    }
+    return ListTemplate.Builder().setSingleList(items.build())
+        .setHeader(Header.Builder().setTitle("Bollettino · scegli da fermo")
+            .setStartHeaderAction(Action.BACK).build()).build()
+}
+
+private class NationalBulletinScreen(context: CarContext, private val city: WeatherDevCity,
+    private val gate: WeatherRequestGate) : Screen(context) {
+    private var attempted = false
+    private var pending = true
+    private var status: DpcNationalStatus = DpcNationalStatus.Missing
+
+    init {
+        lifecycle.addObserver(object : DefaultLifecycleObserver {
+            override fun onStart(owner: LifecycleOwner) {
+                if (attempted) {
+                    invalidate()
+                    return
+                }
+                attempted = true
+                if (!gate.allow()) {
+                    pending = false
+                    invalidate()
+                    return
+                }
+                lifecycleScope.launch {
+                    status = loadDpcNationalDev(city, Instant.now())
+                    pending = false
+                    invalidate()
+                }
+            }
+        })
+    }
+
+    override fun onGetTemplate() = roadDpcNationalPane(city.label, Instant.now(), status, pending)
 }
