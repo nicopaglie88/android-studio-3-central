@@ -65,4 +65,47 @@ class RoadWeatherPaneTest {
         assertNull(failure.get())
         assertEquals(WeatherDevCity.VERONA, selected.get())
     }
+
+    @Test fun historicalYellowNeverLooksLikeACurrentNotice() {
+        val template = roadDpcHistoryPane(historicalDpcQa)
+        val rows = template.pane.rows
+        assertEquals(3, rows.size)
+        assertEquals("Dati storici del 02/12/2026", rows[0].title?.toCharSequence()?.toString())
+        assertTrue(rows[0].texts.map { it.toCharSequence().toString() }
+            .contains("Protezione Civile · non attuale"))
+        assertEquals("Temporali · Allerta gialla", rows[1].title?.toCharSequence()?.toString())
+        assertTrue(rows.all { it.onClickDelegate == null })
+    }
+    @Test fun historicalPanelKeepsThreeRisksDistinct() {
+        val rows = roadDpcHistoryPane(historicalDpcQa).pane.rows
+        assertEquals("Idrogeologico · Allerta gialla", rows[1].texts.single().toCharSequence().toString())
+        assertEquals("Idraulico · Nessuna allerta", rows[2].title?.toCharSequence()?.toString())
+    }
+    @Test fun missingBulletinDoesNotImplyNoAlert() {
+        val rows = roadDpcHistoryPane(null).pane.rows
+        assertEquals(listOf("Bollettino non disponibile"), rows.map { it.title?.toCharSequence()?.toString() })
+        assertFalse(rows.single().texts.any { it.toCharSequence().toString().contains("allerta", true) })
+    }
+    @Test fun historicalPanelUsesSeparateParkedOnlyHostCallback() {
+        val delivered = CountDownLatch(1)
+        val selected = AtomicReference<String?>()
+        val failure = AtomicReference<Bundleable?>()
+        val template = weatherCityTemplate(onHistorical = { selected.set("storico") }) { city ->
+            selected.set(city.label)
+        }
+        val rows = checkNotNull(template.singleList).items.map { it as Row }
+        assertEquals(listOf("Firenze", "Verona", "Bollettino storico (test)"),
+            rows.map { it.title?.toCharSequence()?.toString() })
+        assertTrue(rows.all { it.onClickDelegate?.isParkedOnly() == true })
+        assertNull(selected.get())
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            checkNotNull(rows[2].onClickDelegate).sendClick(object : OnDoneCallback {
+                override fun onSuccess(response: Bundleable?) { delivered.countDown() }
+                override fun onFailure(response: Bundleable) { failure.set(response); delivered.countDown() }
+            })
+        }
+        assertTrue(delivered.await(5, TimeUnit.SECONDS))
+        assertNull(failure.get())
+        assertEquals("storico", selected.get())
+    }
 }

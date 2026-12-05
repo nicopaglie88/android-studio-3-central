@@ -45,18 +45,30 @@ private class WeatherRequestGate {
 }
 
 private class WeatherCitySelection(context: CarContext, private val gate: WeatherRequestGate) : Screen(context) {
-    override fun onGetTemplate(): ListTemplate = weatherCityTemplate { city ->
+    override fun onGetTemplate(): ListTemplate = weatherCityTemplate(onHistorical = {
+        screenManager.push(object : Screen(carContext) {
+            override fun onGetTemplate() = roadDpcHistoryPane(historicalDpcQa)
+        })
+    }) { city ->
         screenManager.push(WeatherOnlyScreen(carContext, city, gate))
     }
 }
 
-internal fun weatherCityTemplate(select: (WeatherDevCity) -> Unit): ListTemplate {
+internal fun weatherCityTemplate(
+    onHistorical: (() -> Unit)? = null,
+    select: (WeatherDevCity) -> Unit
+): ListTemplate {
     val list = ItemList.Builder()
     WeatherDevCity.entries.forEach { city ->
         list.addItem(Row.Builder().setTitle(city.label).addText("Open-Meteo, centro città")
             .setOnClickListener(ParkedOnlyOnClickListener.create {
                 select(city)
             }).build())
+    }
+    if (onHistorical != null) {
+        list.addItem(Row.Builder().setTitle("Bollettino storico (test)")
+            .addText("Protezione Civile · senza dati in diretta")
+            .setOnClickListener(ParkedOnlyOnClickListener.create { onHistorical() }).build())
     }
     return ListTemplate.Builder().setSingleList(list.build())
         .setHeader(Header.Builder().setTitle("Meteo: scegli la città da fermo")
