@@ -45,19 +45,23 @@ private class WeatherRequestGate {
 }
 
 private class WeatherCitySelection(context: CarContext, private val gate: WeatherRequestGate) : Screen(context) {
-    override fun onGetTemplate(): ListTemplate {
-        val list = ItemList.Builder()
-        WeatherDevCity.entries.forEach { city ->
-            list.addItem(Row.Builder().setTitle(city.label).addText("Open-Meteo, centro città")
-                .setOnClickListener(ParkedOnlyOnClickListener.create {
-                    screenManager.push(WeatherOnlyScreen(carContext, city, gate))
-                }).build())
-        }
-        return ListTemplate.Builder().setSingleList(list.build())
-            .setHeader(Header.Builder().setTitle("Meteo: scegli la città da fermo")
-                .setStartHeaderAction(Action.APP_ICON).build())
-            .build()
+    override fun onGetTemplate(): ListTemplate = weatherCityTemplate { city ->
+        screenManager.push(WeatherOnlyScreen(carContext, city, gate))
     }
+}
+
+internal fun weatherCityTemplate(select: (WeatherDevCity) -> Unit): ListTemplate {
+    val list = ItemList.Builder()
+    WeatherDevCity.entries.forEach { city ->
+        list.addItem(Row.Builder().setTitle(city.label).addText("Open-Meteo, centro città")
+            .setOnClickListener(ParkedOnlyOnClickListener.create {
+                select(city)
+            }).build())
+    }
+    return ListTemplate.Builder().setSingleList(list.build())
+        .setHeader(Header.Builder().setTitle("Meteo: scegli la città da fermo")
+            .setStartHeaderAction(Action.APP_ICON).build())
+        .build()
 }
 
 private class WeatherOnlyScreen(context: CarContext, private val city: WeatherDevCity,

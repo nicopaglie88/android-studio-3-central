@@ -1,13 +1,20 @@
 package it.roadpilot.car
 
+import androidx.car.app.OnDoneCallback
+import androidx.car.app.model.Row
+import androidx.car.app.serialization.Bundleable
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import it.roadpilot.ui.ForecastPeriod
+import it.roadpilot.ui.WeatherDevCity
 import it.roadpilot.ui.WeatherSky
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.time.Instant
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
 
 @RunWith(AndroidJUnit4::class)
 class RoadWeatherPaneTest {
@@ -38,5 +45,24 @@ class RoadWeatherPaneTest {
         assertEquals(1, rows.size)
         assertEquals("19:00 – 21:00", rows[0].title?.toCharSequence()?.toString())
         assertNull(rows[0].image)
+    }
+    @Test fun noCityIsReadUntilTheParkedOnlyHostCallback() {
+        val delivered = CountDownLatch(1)
+        val selected = AtomicReference<WeatherDevCity?>()
+        val failure = AtomicReference<Bundleable?>()
+        val template = weatherCityTemplate { city -> selected.set(city) }
+        val rows = checkNotNull(template.singleList).items.map { it as Row }
+        assertEquals(listOf("Firenze", "Verona"), rows.map { it.title?.toCharSequence()?.toString() })
+        assertTrue(rows.all { it.onClickDelegate?.isParkedOnly() == true })
+        assertNull(selected.get())
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            checkNotNull(rows[1].onClickDelegate).sendClick(object : OnDoneCallback {
+                override fun onSuccess(response: Bundleable?) { delivered.countDown() }
+                override fun onFailure(response: Bundleable) { failure.set(response); delivered.countDown() }
+            })
+        }
+        assertTrue(delivered.await(5, TimeUnit.SECONDS))
+        assertNull(failure.get())
+        assertEquals(WeatherDevCity.VERONA, selected.get())
     }
 }

@@ -183,7 +183,7 @@ if [[ -n "${4:-}" ]]; then
   adb_cmd install -t "$4" || exit 1
   report="$tmp/road-brouter-tests.out"
   if timeout 160s adb -s "$serial" shell am instrument -w -e class it.roadpilot.preview.BRouterOnDeviceTest,it.roadpilot.preview.RoutePositionEvidenceTest,it.roadpilot.car.RoadPilotHostValidatorTest,it.roadpilot.ui.WeatherOutlookTest,it.roadpilot.ui.OpenMeteoForecastTest,it.roadpilot.car.RoadWeatherPaneTest "$test_component" >"$report" &&
-     grep -Fq 'OK (21 tests)' "$report"; then
+     grep -Fq 'OK (22 tests)' "$report"; then
     cat "$report"
     echo 'PASS Road Pilot: OSM route, validated atomic offline pack install, AndroidX simulated car host, and forecast display rules'
   else
@@ -276,5 +276,19 @@ if [[ -n "${9:-}" && "$result" = 0 ]]; then
     result=1
   fi
   adb_cmd shell svc wifi disable
+fi
+if [[ -n "${10:-}" && "$result" = 0 ]]; then
+  [[ "$serial" = emulator-5554 && -s "${10}" ]] || exit 1
+  pkg='it.roadpilot.cloudroutingdev.weathercarqa'
+  adb_cmd install "${10}" || exit 1
+  if adb_cmd shell cmd package query-services --brief -a androidx.car.app.CarAppService -c androidx.car.app.category.WEATHER -p "$pkg" |
+       grep -F 'it.roadpilot.car.RoadWeatherCarAppService' &&
+     ! adb_cmd shell cmd package query-services --brief -a androidx.car.app.CarAppService -c androidx.car.app.category.NAVIGATION -p "$pkg" |
+       grep -F "$pkg/"; then
+    echo 'PASS Road Pilot WEATHER QA: runtime advertises only the weather projection service'
+  else
+    echo '::error::FAIL Road Pilot WEATHER QA package resolution'
+    result=1
+  fi
 fi
 exit "$result"
