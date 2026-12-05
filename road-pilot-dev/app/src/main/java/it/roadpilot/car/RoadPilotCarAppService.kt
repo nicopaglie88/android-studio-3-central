@@ -3,6 +3,7 @@ package it.roadpilot.car
 import it.roadpilot.preview.OfflinePreviewPack
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.os.SystemClock
 import androidx.car.app.CarAppService
 import androidx.car.app.CarContext
 import androidx.car.app.OnRequestPermissionsListener
@@ -27,9 +28,10 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.util.Locale
 
 /**
  * Android Auto entry point. Vehicle information is shown only when the connected host returns it.
@@ -50,46 +52,35 @@ internal fun roadPilotHostValidator(context: android.content.Context): HostValid
         .build()
 
 private class RoadPilotCarScreen(carContext: CarContext) : Screen(carContext) {
-    private var carInfo: CarInfo? = null
     private var openingOffline = false
-    private var modelText = "In attesa dell'host Android Auto"
-    private var fuelText = "In attesa dell'host Android Auto"
-    private var rangeText = "In attesa dell'host Android Auto"
-    private var speedText = "In attesa dell'host Android Auto"
-    private var mileageText = "In attesa dell'host Android Auto"
+    private var modelText = WAITING_HOST
+    private val sessionGate = VehicleSessionGate()
+    private val cleanups = mutableListOf<() -> Unit>()
+    private val readings = mutableMapOf<VehicleField, VehicleHostValue>()
+    private val fallback = mutableMapOf<VehicleField, String>()
+    private var expiryJob: Job? = null
 
-    private val modelListener = OnCarDataAvailableListener<Model> { data ->
-        modelText = listOf(
-            labeledValue("Marca", data.manufacturer),
-            labeledValue("Modello", data.name),
-            labeledValue("Anno", data.year)
-        ).joinToString(" · ")
-        invalidate()
+    private fun take(field: VehicleField, value: CarValue<Float>) {
+        readings[field] = VehicleHostValue(field, value.status, value.value, SystemClock.elapsedRealtime())
     }
 
-    private val energyListener = OnCarDataAvailableListener<EnergyLevel> { data ->
-        fuelText = labeledValue("Carburante", data.fuelPercent) { "${it.toInt()}%" }
-        rangeText = labeledValue("Autonomia stimata", data.rangeRemainingMeters) {
-            String.format(Locale.ITALY, "%.1f km", it / 1000f)
+    private fun scheduleNextExpiry() {
+        expiryJob?.cancel()
+        expiryJob = null
+        val now = SystemClock.elapsedRealtime()
+        val delayMs = readings.values.mapNotNull { it.expiresAt() }.filter { it > now }.minOrNull()?.minus(now)
+        if (delayMs != null) {
+            expiryJob = lifecycleScope.launch {
+                delay(delayMs)
+                expiryJob = null
+                invalidate()
+                scheduleNextExpiry()
+            }
         }
-        invalidate()
     }
 
-    private val speedListener = OnCarDataAvailableListener<Speed> { data ->
-        speedText = labeledValue("Velocità veicolo", data.rawSpeedMetersPerSecond) {
-            String.format(Locale.ITALY, "%.0f km/h", it * 3.6f)
-        }
-        invalidate()
-    }
-
-    private val mileageListener = OnCarDataAvailableListener<Mileage> { data ->
-        // In Car App Library 1.7 this accessor is unfortunately named "Meters",
-        // but the official API documents that the returned odometer value is in kilometers.
-        mileageText = labeledValue("Odometro", data.odometerMeters) {
-            String.format(Locale.ITALY, "%.1f km", it)
-        }
-        invalidate()
-    }
+    private fun reading(field: VehicleField): String = readings[field]?.display(SystemClock.elapsedRealtime())
+        ?: fallback[field] ?: WAITING_HOST
 
     init {
         lifecycle.addObserver(LifecycleEventObserver { _, event ->
@@ -102,26 +93,60 @@ private class RoadPilotCarScreen(carContext: CarContext) : Screen(carContext) {
     }
 
     private fun startCarInfo() {
+        if (!lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) return
+        stopCarInfo()
+        val ticket = sessionGate.open()
         try {
-            val info = carContext.getCarService(CarHardwareManager::class.java).carInfo
-            carInfo = info
+            val info: CarInfo = carContext.getCarService(CarHardwareManager::class.java).carInfo
             val executor = carContext.mainExecutor
+            val modelListener = OnCarDataAvailableListener<Model> { data ->
+                if (!sessionGate.accepts(ticket)) return@OnCarDataAvailableListener
+                modelText = listOf(
+                    labeledValue("Marca", data.manufacturer),
+                    labeledValue("Modello", data.name),
+                    labeledValue("Anno", data.year)
+                ).joinToString(" · ")
+                invalidate()
+            }
             info.fetchModel(executor, modelListener)
             if (hasPermission(CAR_FUEL_PERMISSION)) {
-                info.addEnergyLevelListener(executor, energyListener)
+                val listener = OnCarDataAvailableListener<EnergyLevel> { data ->
+                    if (!sessionGate.accepts(ticket)) return@OnCarDataAvailableListener
+                    take(VehicleField.FUEL, data.fuelPercent)
+                    take(VehicleField.RANGE, data.rangeRemainingMeters)
+                    scheduleNextExpiry()
+                    invalidate()
+                }
+                info.addEnergyLevelListener(executor, listener)
+                cleanups.add { info.removeEnergyLevelListener(listener) }
             } else {
-                fuelText = "Permesso non concesso: usa «Autorizza dati»"
-                rangeText = "Permesso non concesso: usa «Autorizza dati»"
+                fallback[VehicleField.FUEL] = PERMISSION_HOST
+                fallback[VehicleField.RANGE] = PERMISSION_HOST
             }
             if (hasPermission(CAR_SPEED_PERMISSION)) {
-                info.addSpeedListener(executor, speedListener)
+                val listener = OnCarDataAvailableListener<Speed> { data ->
+                    if (!sessionGate.accepts(ticket)) return@OnCarDataAvailableListener
+                    take(VehicleField.SPEED, data.rawSpeedMetersPerSecond)
+                    scheduleNextExpiry()
+                    invalidate()
+                }
+                info.addSpeedListener(executor, listener)
+                cleanups.add { info.removeSpeedListener(listener) }
             } else {
-                speedText = "Permesso non concesso: usa «Autorizza dati»"
+                fallback[VehicleField.SPEED] = PERMISSION_HOST
             }
             if (hasPermission(CAR_MILEAGE_PERMISSION)) {
-                info.addMileageListener(executor, mileageListener)
+                val listener = OnCarDataAvailableListener<Mileage> { data ->
+                    if (!sessionGate.accepts(ticket)) return@OnCarDataAvailableListener
+                    // Car App Library 1.7 returns kilometres despite the accessor name.
+                    take(VehicleField.ODOMETER, data.odometerMeters)
+                    scheduleNextExpiry()
+                    invalidate()
+                }
+                info.addMileageListener(executor, listener)
+                cleanups.add { info.removeMileageListener(listener) }
             } else {
-                mileageText = "Permesso non concesso: usa «Autorizza dati»"
+                fallback[VehicleField.ODOMETER] = PERMISSION_HOST
             }
             invalidate()
         } catch (_: SecurityException) {
@@ -164,29 +189,29 @@ private class RoadPilotCarScreen(carContext: CarContext) : Screen(carContext) {
     }
 
     private fun stopCarInfo() {
-        carInfo?.let { info ->
-            runCatching { info.removeEnergyLevelListener(energyListener) }
-            runCatching { info.removeSpeedListener(speedListener) }
-            runCatching { info.removeMileageListener(mileageListener) }
-        }
-        carInfo = null
+        sessionGate.close()
+        expiryJob?.cancel()
+        expiryJob = null
+        cleanups.forEach { action -> runCatching { action() } }
+        cleanups.clear()
+        readings.clear()
+        fallback.clear()
+        modelText = WAITING_HOST
     }
 
     private fun setUnavailable(message: String) {
+        stopCarInfo()
         modelText = message
-        fuelText = message
-        rangeText = message
-        speedText = message
-        mileageText = message
+        VehicleField.entries.forEach { fallback[it] = message }
         invalidate()
     }
 
     override fun onGetTemplate() = PaneTemplate.Builder(
         Pane.Builder()
             .addRow(Row.Builder().setTitle("Veicolo · host Android Auto").addText(modelText).build())
-            .addRow(Row.Builder().setTitle("Carburante e autonomia · host").addText(fuelText).addText(rangeText).build())
-            .addRow(Row.Builder().setTitle("Velocità · host").addText(speedText).build())
-            .addRow(Row.Builder().setTitle("Chilometraggio · host").addText(mileageText).build())
+            .addRow(Row.Builder().setTitle("Carburante e autonomia · host").addText(reading(VehicleField.FUEL)).addText(reading(VehicleField.RANGE)).build())
+            .addRow(Row.Builder().setTitle("Velocità · host").addText(reading(VehicleField.SPEED)).build())
+            .addRow(Row.Builder().setTitle("Chilometraggio · host").addText(reading(VehicleField.ODOMETER)).build())
             .addAction(Action.Builder().setTitle("Mappa offline")
                 .setOnClickListener(ParkedOnlyOnClickListener.create { openOfflinePreview() }).build())
             .build()
@@ -207,6 +232,8 @@ private class RoadPilotCarScreen(carContext: CarContext) : Screen(carContext) {
         .build()
 
     private companion object {
+        const val WAITING_HOST = "In attesa dell'host Android Auto"
+        const val PERMISSION_HOST = "Permesso non concesso: usa «Autorizza dati»"
         const val CAR_FUEL_PERMISSION = "com.google.android.gms.permission.CAR_FUEL"
         const val CAR_SPEED_PERMISSION = "com.google.android.gms.permission.CAR_SPEED"
         const val CAR_MILEAGE_PERMISSION = "com.google.android.gms.permission.CAR_MILEAGE"

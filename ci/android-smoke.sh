@@ -182,10 +182,10 @@ if [[ -n "${4:-}" ]]; then
   test_component='it.roadpilot.cloudroutingdev.test/androidx.test.runner.AndroidJUnitRunner'
   adb_cmd install -t "$4" || exit 1
   report="$tmp/road-brouter-tests.out"
-  if timeout 160s adb -s "$serial" shell am instrument -w -e class it.roadpilot.preview.BRouterOnDeviceTest,it.roadpilot.preview.RoutePositionEvidenceTest,it.roadpilot.car.RoadPilotHostValidatorTest,it.roadpilot.ui.WeatherOutlookTest,it.roadpilot.ui.OpenMeteoForecastTest,it.roadpilot.car.RoadWeatherPaneTest,it.roadpilot.ui.DpcBulletinDevTest "$test_component" >"$report" &&
-     grep -Fq 'OK (34 tests)' "$report"; then
+  if timeout 160s adb -s "$serial" shell am instrument -w -e class it.roadpilot.preview.BRouterOnDeviceTest,it.roadpilot.preview.RoutePositionEvidenceTest,it.roadpilot.car.RoadPilotHostValidatorTest,it.roadpilot.ui.WeatherOutlookTest,it.roadpilot.ui.OpenMeteoForecastTest,it.roadpilot.car.RoadWeatherPaneTest,it.roadpilot.ui.DpcBulletinDevTest,it.roadpilot.car.VehicleHostValueTest "$test_component" >"$report" &&
+     grep -Fq 'OK (39 tests)' "$report"; then
     cat "$report"
-    echo 'PASS Road Pilot: OSM route, validated atomic offline pack install, AndroidX simulated car host, forecast display rules, and historical and national bulletin checks'
+    echo 'PASS Road Pilot: OSM route, validated atomic offline pack install, AndroidX simulated car host, forecast display rules, and bulletin checks, and vehicle field validation'
   else
     cat "$report"
     echo '::error::FAIL Road Pilot public offline routing instrumentation'
