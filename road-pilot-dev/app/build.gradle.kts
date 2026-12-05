@@ -2,7 +2,8 @@ plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.plugin.compose")
 }
-val roadLiveWeather = providers.gradleProperty("roadLiveWeatherDev").orNull == "true"
+val roadCarWeather = providers.gradleProperty("roadWeatherCarDev").orNull == "true"
+val roadLiveWeather = roadCarWeather || providers.gradleProperty("roadLiveWeatherDev").orNull == "true"
 if (roadLiveWeather) {
     require(!providers.gradleProperty("roadPreviewAssetsDir").isPresent)
     require(!providers.gradleProperty("roadPreviewManifestDir").isPresent)
@@ -36,10 +37,14 @@ android {
         sourceSets.getByName("debug").assets.srcDir(approved)
     }
     buildTypes.getByName("debug") {
-        if (roadLiveWeather) applicationIdSuffix = ".weathertest"
+        if (roadLiveWeather) applicationIdSuffix = if (roadCarWeather) ".weathercarqa" else ".weathertest"
     }
     sourceSets.getByName("debug").manifest.srcFile(
-        if (roadLiveWeather) "src/weatherDev/AndroidManifest.xml" else "src/offlineDev/AndroidManifest.xml"
+        when {
+            roadCarWeather -> "src/weatherCarDev/AndroidManifest.xml"
+            roadLiveWeather -> "src/weatherDev/AndroidManifest.xml"
+            else -> "src/offlineDev/AndroidManifest.xml"
+        }
     )
     buildFeatures { compose = true; buildConfig = true }
     compileOptions {

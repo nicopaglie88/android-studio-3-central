@@ -221,6 +221,33 @@ jobs:
           path: ${{ runner.temp }}/RoadPilot-Meteo-DEV.apk
           if-no-files-found: error
           retention-days: 1
+      - name: Compila variante meteo auto privata su richiesta
+        if: matrix.id == 'road-pilot-dev' && contains(github.event.head_commit.message, '[road-weather-car-qa]')
+        shell: bash
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="${JAVA_HOME_21_X64:?}"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          sdk="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+          aapt="$(find "$sdk/build-tools" -type f -name aapt | sort -V | tail -n 1)"
+          test -x "$aapt"
+          gradle --no-daemon --console=plain -p "$PROJECT" :app:assembleDebug -ProadWeatherCarDev=true
+          apk="$PROJECT/app/build/outputs/apk/debug/app-debug.apk"
+          "$aapt" dump badging "$apk" > "$RUNNER_TEMP/road-weather-car-badging.txt"
+          grep -F "package: name='it.roadpilot.cloudroutingdev.weathercarqa'" "$RUNNER_TEMP/road-weather-car-badging.txt"
+          "$aapt" dump xmltree "$apk" AndroidManifest.xml > "$RUNNER_TEMP/road-weather-car-manifest.txt"
+          grep -F 'androidx.car.app.category.WEATHER' "$RUNNER_TEMP/road-weather-car-manifest.txt"
+          grep -F 'it.roadpilot.car.RoadWeatherCarAppService' "$RUNNER_TEMP/road-weather-car-manifest.txt"
+          if grep -Eq 'androidx.car.app.category.NAVIGATION|ACCESS_(COARSE|FINE)_LOCATION|permission.CAR_(FUEL|SPEED|MILEAGE)' "$RUNNER_TEMP/road-weather-car-manifest.txt"; then exit 1; fi
+          cp "$apk" "$RUNNER_TEMP/RoadPilot-Meteo-Auto-QA.apk"
+      - name: Conserva APK meteo auto privato separato
+        if: matrix.id == 'road-pilot-dev' && contains(github.event.head_commit.message, '[road-weather-car-qa]')
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: road-weather-car-ci-only
+          path: ${{ runner.temp }}/RoadPilot-Meteo-Auto-QA.apk
+          if-no-files-found: error
+          retention-days: 1
   android-smoke:
     needs: compile
     if: github.repository == 'nicopaglie88/android-studio-3-central' && github.event.repository.private
