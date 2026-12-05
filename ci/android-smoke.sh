@@ -291,4 +291,21 @@ if [[ -n "${10:-}" && "$result" = 0 ]]; then
     result=1
   fi
 fi
+if [[ -n "${11:-}" && "$result" = 0 ]]; then
+  [[ "$serial" = emulator-5554 && -s "${10:-}" && -s "${11}" ]] || exit 1
+  pkg='it.roadpilot.cloudroutingdev.weathercarqa'
+  adb_cmd install -t "${11}" || exit 1
+  report="$tmp/road-dpc-live-test.out"
+  adb_cmd shell svc wifi enable
+  sleep 8
+  if timeout 100s adb -s "$serial" shell am instrument -w -e class it.roadpilot.car.RoadDpcLiveQaTest "$pkg.test/androidx.test.runner.AndroidJUnitRunner" >"$report" &&
+     grep -Fq 'OK (1 test)' "$report"; then
+    echo 'PASS Road Pilot WEATHER QA: live DPC national bulletin fetched and displayed for the public fixed city'
+  else
+    cat "$report"
+    echo '::error::FAIL Road Pilot WEATHER QA DPC canary; no public warning inferred'
+    result=1
+  fi
+  adb_cmd shell svc wifi disable
+fi
 exit "$result"

@@ -17,6 +17,9 @@ on:
       road_weather_car_fixture:
         type: boolean
         default: false
+      road_dpc_live_fixture:
+        type: boolean
+        default: false
       baseline:
         required: false
         type: boolean
@@ -100,6 +103,13 @@ jobs:
           github-token: ${{ github.token }}
           run-id: ${{ inputs.build_run_id }}
           path: ./private-qa/road-weather-car
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        if: inputs.road_weather_car_fixture && inputs.road_dpc_live_fixture
+        with:
+          name: road-weather-car-dpc-test-ci-only
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.build_run_id }}
+          path: ./private-qa/road-weather-car-tests
       - name: Collauda le copie senza account o dati personali
         run: |
           bash ci/android-smoke.sh private-qa/evoluzione/app-debug.apk private-qa/road/app-debug.apk \
@@ -109,4 +119,5 @@ jobs:
             "${{ inputs.verona_fixture && 'private-qa/road-verona/RoadPilot-DEV-Verona-Qa.apk' || '' }}" \
             "${{ inputs.verona_fixture && 'private-qa/road-verona/map.zip' || '' }}" \
             "${{ inputs.road_weather_fixture && 'private-qa/road-weather/RoadPilot-Meteo-DEV.apk' || '' }}" \
-            "${{ inputs.road_weather_car_fixture && 'private-qa/road-weather-car/RoadPilot-Meteo-Auto-QA.apk' || '' }}"
+            "${{ inputs.road_weather_car_fixture && 'private-qa/road-weather-car/RoadPilot-Meteo-Auto-QA.apk' || '' }}" \
+            "${{ inputs.road_weather_car_fixture && inputs.road_dpc_live_fixture && 'private-qa/road-weather-car-tests/RoadPilot-Meteo-Auto-QA-Test.apk' || '' }}"

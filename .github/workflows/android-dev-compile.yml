@@ -248,6 +248,22 @@ jobs:
           path: ${{ runner.temp }}/RoadPilot-Meteo-Auto-QA.apk
           if-no-files-found: error
           retention-days: 1
+      - name: Compila il collaudo DPC con lo stesso pacchetto della QA meteo
+        if: matrix.id == 'road-pilot-dev' && contains(github.event.head_commit.message, '[road-weather-car-qa]') && contains(github.event.head_commit.message, '[road-dpc-live-qa]')
+        run: |
+          set -euo pipefail
+          gradle --no-daemon --console=plain -p "$PROJECT" :app:assembleDebugAndroidTest -ProadWeatherCarDev=true
+          apk="$PROJECT/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk"
+          test -s "$apk"
+          cp "$apk" "$RUNNER_TEMP/RoadPilot-Meteo-Auto-QA-Test.apk"
+      - name: Conserva il collaudo DPC privato
+        if: matrix.id == 'road-pilot-dev' && contains(github.event.head_commit.message, '[road-weather-car-qa]') && contains(github.event.head_commit.message, '[road-dpc-live-qa]')
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: road-weather-car-dpc-test-ci-only
+          path: ${{ runner.temp }}/RoadPilot-Meteo-Auto-QA-Test.apk
+          if-no-files-found: error
+          retention-days: 1
   android-smoke:
     needs: compile
     if: github.repository == 'nicopaglie88/android-studio-3-central' && github.event.repository.private
@@ -259,6 +275,7 @@ jobs:
       build_run_id: ${{ fromJSON(github.run_id) }}
       road_host_fixture: true
       road_weather_car_fixture: ${{ contains(github.event.head_commit.message, '[road-weather-car-qa]') }}
+      road_dpc_live_fixture: ${{ contains(github.event.head_commit.message, '[road-weather-car-qa]') && contains(github.event.head_commit.message, '[road-dpc-live-qa]') }}
       road_weather_fixture: ${{ contains(github.event.head_commit.message, '[road-weather-qa]') }}
       verona_fixture: ${{ contains(github.event.head_commit.message, '[road-verona-qa]') }}
   report-to-dev-draft:
