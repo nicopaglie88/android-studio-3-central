@@ -182,8 +182,8 @@ if [[ -n "${4:-}" ]]; then
   test_component='it.roadpilot.cloudroutingdev.test/androidx.test.runner.AndroidJUnitRunner'
   adb_cmd install -t "$4" || exit 1
   report="$tmp/road-brouter-tests.out"
-  if timeout 160s adb -s "$serial" shell am instrument -w -e class it.roadpilot.preview.BRouterOnDeviceTest,it.roadpilot.preview.RoutePositionEvidenceTest,it.roadpilot.car.RoadPilotHostValidatorTest,it.roadpilot.ui.WeatherOutlookTest,it.roadpilot.ui.OpenMeteoForecastTest "$test_component" >"$report" &&
-     grep -Fq 'OK (18 tests)' "$report"; then
+  if timeout 160s adb -s "$serial" shell am instrument -w -e class it.roadpilot.preview.BRouterOnDeviceTest,it.roadpilot.preview.RoutePositionEvidenceTest,it.roadpilot.car.RoadPilotHostValidatorTest,it.roadpilot.ui.WeatherOutlookTest,it.roadpilot.ui.OpenMeteoForecastTest,it.roadpilot.car.RoadWeatherPaneTest "$test_component" >"$report" &&
+     grep -Fq 'OK (21 tests)' "$report"; then
     cat "$report"
     echo 'PASS Road Pilot: OSM route, validated atomic offline pack install, AndroidX simulated car host, and forecast display rules'
   else
