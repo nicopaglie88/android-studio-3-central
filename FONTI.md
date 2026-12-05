@@ -10,3 +10,5 @@
 - Archivio Studio [Drive](https://drive.google.com/drive/folders/1YZyfcTA7PLcwYwCyoaONjqJwvm7F36fJ): copie/backup, non fonte concorrente. Allegati ChatGPT statici: verificare versione dal repo centrale. Se main inaccessibile usare ultima copia con SHA verificato, dichiarando stato non corrente; se necessario fermare attività dipendenti.
 - Storico prima del riallineamento: commit 7562ce29492fc691ae37b565047e65355ee9b05c.
 Ogni modifica operativa aggiorna prima i file canonici, poi sincronizza copie e istruzioni del progetto; verifica SHA/versione e registra esito. Non dichiarare allineata copia non riletta. Per lavori locali configurare esplicitamente checkout e fonti: la UI ChatGPT indica che le fonti/istruzioni del progetto si applicano alle chat cloud.
+
+- H24_AUDIT_V1.md: procedura di audit H24, classificazione revisioni e separazione delle evidenze; vista D1 di sola lettura, non autorizza dispatch. Ripristino della vista e collaudo descritti nel documento.
