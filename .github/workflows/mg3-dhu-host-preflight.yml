@@ -39,7 +39,15 @@ jobs:
             echo "Official DHU package not available from this runner"
             exit 3
           fi
-          timeout 110s "$sm" --sdk_root="$sdk" "extras;google;auto" "emulator" "platform-tools" </dev/null
+          # Reuse the runner's installed toolchain without requesting an SDK update.
+          test -x "$sdk/emulator/emulator" || { echo "SDK_EMULATOR=missing"; exit 3; }
+          test -x "$sdk/platform-tools/adb" || { echo "SDK_ADB=missing"; exit 3; }
+          timeout 12s "$sdk/emulator/emulator" -version >"$RUNNER_TEMP/emulator-version.txt" 2>&1
+          sed -n '1,3p' "$RUNNER_TEMP/emulator-version.txt"
+          echo "SDK_EMULATOR=preinstalled SDK_ADB=preinstalled"
+          if [[ ! -x "$sdk/extras/google/auto/desktop-head-unit" ]]; then
+            timeout 110s "$sm" --sdk_root="$sdk" --install "extras;google;auto" </dev/null
+          fi
           test -x "$sdk/extras/google/auto/desktop-head-unit"
           echo "DHU binary installed from Android SDK"
           "$sdk/platform-tools/adb" version
@@ -56,7 +64,14 @@ jobs:
           done
           test -n "$sm"
           image="system-images;android-35;google_apis_playstore;x86_64"
-          timeout 125s "$sm" --sdk_root="$sdk" "$image" </dev/null
+          image_dir="$sdk/system-images/android-35/google_apis_playstore/x86_64"
+          if [[ -s "$image_dir/system.img" && -s "$image_dir/package.xml" ]]; then
+            echo "SDK_API35_IMAGE=preinstalled"
+          else
+            timeout 125s "$sm" --sdk_root="$sdk" --install "$image" </dev/null
+            echo "SDK_API35_IMAGE=downloaded"
+          fi
+          test -s "$image_dir/system.img" && test -s "$image_dir/package.xml"
           avdmanager="$(dirname "$sm")/avdmanager"
           unset ANDROID_SDK_HOME
           export HOME="$RUNNER_TEMP/mg3-avd-home"
