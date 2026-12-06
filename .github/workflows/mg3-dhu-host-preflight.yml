@@ -12,7 +12,7 @@ concurrency:
 jobs:
   verify-host:
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 6
     steps:
       - name: Check official Android prerequisites without APK or credentials
         shell: bash
@@ -45,3 +45,40 @@ jobs:
           "$sdk/platform-tools/adb" version
           "$sdk/emulator/emulator" -accel-check
           echo "Host prerequisites available; no Android Auto handshake or MG3 test attempted"
+      - name: Boot isolated Google Play phone AVD and check Android Auto host package
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdk="${ANDROID_SDK_ROOT:-${ANDROID_HOME:?}}"
+          sm=""
+          for path in "$sdk"/cmdline-tools/*/bin/sdkmanager; do
+            if test -x "$path"; then sm="$path"; break; fi
+          done
+          test -n "$sm"
+          image="system-images;android-35;google_apis_playstore;x86_64"
+          timeout 125s "$sm" --sdk_root="$sdk" "$image" </dev/null
+          avdmanager="$(dirname "$sm")/avdmanager"
+          printf 'no\n' | "$avdmanager" create avd --name mg3-ci-api35 --package "$image"
+          export ANDROID_AVD_HOME="${ANDROID_AVD_HOME:-$HOME/.android/avd}"
+          adb="$sdk/platform-tools/adb"
+          serial=emulator-5554
+          "$sdk/emulator/emulator" -avd mg3-ci-api35 -port 5554 -accel on -gpu swiftshader -no-window -no-snapshot -no-boot-anim -no-audio >"$RUNNER_TEMP/emulator.log" 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          for i in {1..42}; do
+            if ! kill -0 "$pid" 2>/dev/null; then tail -20 "$RUNNER_TEMP/emulator.log"; exit 4; fi
+            if [[ "$(timeout 3s "$adb" -s "$serial" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)" == 1 ]]; then break; fi
+            sleep 2
+          done
+          [[ "$(timeout 3s "$adb" -s "$serial" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)" == 1 ]]
+          echo "API 35 phone AVD booted; no personal account and no APK"
+          if ! timeout 5s "$adb" -s "$serial" shell pm path com.google.android.projection.gearhead | grep -q '^package:'; then
+            echo "Android Auto package not preinstalled; official Play setup would be required"
+            exit 5
+          fi
+          echo "Official Android Auto package present in AVD"
+          if ldd "$sdk/extras/google/auto/desktop-head-unit" | grep 'not found'; then
+            echo "DHU system libraries missing on this runner image"
+            exit 6
+          fi
+          echo "DHU dynamic libraries available; handshake NOT_RUN, MG3 APK NOT_UPLOADED"
