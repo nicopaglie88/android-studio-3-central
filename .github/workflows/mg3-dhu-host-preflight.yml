@@ -40,11 +40,31 @@ jobs:
             exit 3
           fi
           # Reuse the runner's installed toolchain without requesting an SDK update.
-          test -x "$sdk/emulator/emulator" || { echo "SDK_EMULATOR=missing"; exit 3; }
+          if [[ ! -x "$sdk/emulator/emulator" ]]; then
+            # Google SDK repository2-1.xml stable emulator 37.3.10, Linux x86_64.
+            # Validate the official pinned size and checksum before extraction or execution.
+            stage="$(mktemp -d "$RUNNER_TEMP/mg3-emulator.XXXXXXXX")"
+            trap 'rm -rf -- "$stage"' EXIT
+            url="https://dl.google.com/android/repository/emulator-linux_x64-16970787.zip"
+            curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' \
+              --connect-timeout 12 --max-time 150 --retry 1 --retry-max-time 165 \
+              "$url" --output "$stage/emulator.zip"
+            bytes="$(stat -c '%s' "$stage/emulator.zip")"
+            echo "SDK_EMULATOR_ARCHIVE_BYTES=$bytes expected=350068887"
+            [[ "$bytes" == 350068887 ]] || { echo "SDK_EMULATOR_ARCHIVE=size_mismatch"; exit 3; }
+            printf '5f7314368fc6c05c937f6991bb4106214dc389e7  %s\n' "$stage/emulator.zip" | sha1sum --check
+            unzip -q "$stage/emulator.zip" -d "$stage"
+            test -x "$stage/emulator/emulator"
+            if [[ -e "$sdk/emulator" ]]; then mv "$sdk/emulator" "$stage/previous"; fi
+            mv "$stage/emulator" "$sdk/emulator"
+            echo "SDK_EMULATOR=official_archive_37.3.10_verified"
+          else
+            echo "SDK_EMULATOR=preinstalled"
+          fi
           test -x "$sdk/platform-tools/adb" || { echo "SDK_ADB=missing"; exit 3; }
           timeout 12s "$sdk/emulator/emulator" -version >"$RUNNER_TEMP/emulator-version.txt" 2>&1
           sed -n '1,3p' "$RUNNER_TEMP/emulator-version.txt"
-          echo "SDK_EMULATOR=preinstalled SDK_ADB=preinstalled"
+          echo "SDK_ADB=preinstalled"
           if [[ ! -x "$sdk/extras/google/auto/desktop-head-unit" ]]; then
             timeout 110s "$sm" --sdk_root="$sdk" --install "extras;google;auto" </dev/null
           fi
