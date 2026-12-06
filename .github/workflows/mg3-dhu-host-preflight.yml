@@ -23,19 +23,25 @@ jobs:
           test -c /dev/kvm
           echo "KVM device present"
           if ! test -r /dev/kvm || ! test -w /dev/kvm; then
-            sudo setfacl -m "u:$(id -un):rw" /dev/kvm
+            sudo chown "$(id -u):$(id -g)" /dev/kvm
           fi
-          command -v sdkmanager
-          command -v adb
-          adb version
-          test -x "$sdk/emulator/emulator"
-          "$sdk/emulator/emulator" -accel-check
-          timeout 75s sdkmanager --list --channel=0 > "$RUNNER_TEMP/sdk-list.txt"
+          test -r /dev/kvm && test -w /dev/kvm
+          echo "KVM accessible to runner user"
+          sm=""
+          for path in "$sdk"/cmdline-tools/*/bin/sdkmanager; do
+            if test -x "$path"; then sm="$path"; break; fi
+          done
+          if test -z "$sm"; then echo "SDK manager binary absent"; exit 2; fi
+          echo "SDK manager located"
+          timeout 75s "$sm" --sdk_root="$sdk" --list --channel=0 > "$RUNNER_TEMP/sdk-list.txt"
           grep -E 'extras;google;auto|system-images;android-(34|35|36);google_apis_playstore;x86_64' "$RUNNER_TEMP/sdk-list.txt" || true
           if ! grep -Fq 'extras;google;auto' "$RUNNER_TEMP/sdk-list.txt"; then
             echo "Official DHU package not available from this runner"
             exit 3
           fi
-          timeout 100s sdkmanager "extras;google;auto" </dev/null
+          timeout 110s "$sm" --sdk_root="$sdk" "extras;google;auto" "emulator" "platform-tools" </dev/null
           test -x "$sdk/extras/google/auto/desktop-head-unit"
-          echo "DHU binary installed from Android SDK; no Android Auto handshake or MG3 test attempted"
+          echo "DHU binary installed from Android SDK"
+          "$sdk/platform-tools/adb" version
+          "$sdk/emulator/emulator" -accel-check
+          echo "Host prerequisites available; no Android Auto handshake or MG3 test attempted"
