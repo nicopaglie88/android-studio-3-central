@@ -1,0 +1,41 @@
+name: MG3 cloud host preflight
+on:
+  push:
+    branches:
+      - dot/mg3-dhu-host-20261206
+    paths:
+      - .github/workflows/mg3-dhu-host-preflight.yml
+permissions: {}
+concurrency:
+  group: mg3-dhu-host-preflight
+  cancel-in-progress: false
+jobs:
+  verify-host:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Check official Android prerequisites without APK or credentials
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdk="${ANDROID_SDK_ROOT:-${ANDROID_HOME:?}}"
+          echo "Runner: ${RUNNER_OS} ${RUNNER_ARCH}"
+          test -c /dev/kvm
+          echo "KVM device present"
+          if ! test -r /dev/kvm || ! test -w /dev/kvm; then
+            sudo setfacl -m "u:$(id -un):rw" /dev/kvm
+          fi
+          command -v sdkmanager
+          command -v adb
+          adb version
+          test -x "$sdk/emulator/emulator"
+          "$sdk/emulator/emulator" -accel-check
+          timeout 75s sdkmanager --list --channel=0 > "$RUNNER_TEMP/sdk-list.txt"
+          grep -E 'extras;google;auto|system-images;android-(34|35|36);google_apis_playstore;x86_64' "$RUNNER_TEMP/sdk-list.txt" || true
+          if ! grep -Fq 'extras;google;auto' "$RUNNER_TEMP/sdk-list.txt"; then
+            echo "Official DHU package not available from this runner"
+            exit 3
+          fi
+          timeout 100s sdkmanager "extras;google;auto" </dev/null
+          test -x "$sdk/extras/google/auto/desktop-head-unit"
+          echo "DHU binary installed from Android SDK; no Android Auto handshake or MG3 test attempted"
