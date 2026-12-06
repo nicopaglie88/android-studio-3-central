@@ -58,8 +58,14 @@ jobs:
           image="system-images;android-35;google_apis_playstore;x86_64"
           timeout 125s "$sm" --sdk_root="$sdk" "$image" </dev/null
           avdmanager="$(dirname "$sm")/avdmanager"
-          printf 'no\n' | "$avdmanager" create avd --name mg3-ci-api35 --package "$image"
-          export ANDROID_AVD_HOME="${ANDROID_AVD_HOME:-$HOME/.android/avd}"
+          unset ANDROID_SDK_HOME
+          export ANDROID_USER_HOME="$RUNNER_TEMP/mg3-android-user"
+          export ANDROID_EMULATOR_HOME="$ANDROID_USER_HOME"
+          export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          printf 'no\n' | "$avdmanager" create avd --name mg3-ci-api35 --package "$image" --path "$ANDROID_AVD_HOME/mg3-ci-api35.avd"
+          test -f "$ANDROID_AVD_HOME/mg3-ci-api35.ini"
+          "$sdk/emulator/emulator" -list-avds | grep -Fx mg3-ci-api35
           adb="$sdk/platform-tools/adb"
           serial=emulator-5554
           "$sdk/emulator/emulator" -avd mg3-ci-api35 -port 5554 -accel on -gpu swiftshader -no-window -no-snapshot -no-boot-anim -no-audio >"$RUNNER_TEMP/emulator.log" 2>&1 &
