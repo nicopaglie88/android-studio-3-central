@@ -62,8 +62,25 @@ jobs:
             echo "SDK_EMULATOR=preinstalled"
           fi
           test -x "$sdk/platform-tools/adb" || { echo "SDK_ADB=missing"; exit 3; }
-          timeout 12s "$sdk/emulator/emulator" -version >"$RUNNER_TEMP/emulator-version.txt" 2>&1
+          # Record the launcher's own error before downloading a system image.
+          # The internal QEMU binary expects bundled paths set by the launcher.
+          vr=0
+          timeout 15s "$sdk/emulator/emulator" -version >"$RUNNER_TEMP/emulator-version.txt" 2>&1 || vr=$?
+          if (( vr != 0 )); then
+            echo "SDK_EMULATOR_VERSION_EXIT=$vr"
+            sed -n '1,30p' "$RUNNER_TEMP/emulator-version.txt"
+            test -r "$sdk/emulator/source.properties" && grep -E '^Pkg.Revision' "$sdk/emulator/source.properties" || true
+            for b in "$sdk/emulator/emulator" "$sdk/emulator/qemu/linux-x86_64/qemu-system-x86_64"; do
+              [[ -x "$b" ]] || continue
+              echo "SDK_ELF_DIAG=$(basename "$b")"
+              file "$b"
+              ldd "$b" 2>&1 | grep -E 'not found|not a dynamic' || true
+            done
+            echo "SDK_PREFLIGHT=blocked_before_avd"
+            exit "$vr"
+          fi
           sed -n '1,3p' "$RUNNER_TEMP/emulator-version.txt"
+          echo "SDK_PREFLIGHT_EMULATOR=pass"
           echo "SDK_ADB=preinstalled"
           if [[ ! -x "$sdk/extras/google/auto/desktop-head-unit" ]]; then
             timeout 110s "$sm" --sdk_root="$sdk" --install "extras;google;auto" </dev/null
