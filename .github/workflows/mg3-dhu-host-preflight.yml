@@ -102,10 +102,15 @@ jobs:
             exit 5
           fi
           echo "Official Android Auto package present in AVD"
-          if ! sudo DEBIAN_FRONTEND=noninteractive timeout 40s apt-get install -y --no-install-recommends libc++1 libc++abi1; then
-            sudo timeout 60s apt-get update -qq
-            sudo DEBIAN_FRONTEND=noninteractive timeout 60s apt-get install -y --no-install-recommends libc++1 libc++abi1
-          fi
+          libs="$RUNNER_TEMP/mg3-dhu-libs"
+          mkdir -p "$libs/debs" "$libs/sysroot"
+          (
+            cd "$libs/debs"
+            timeout 45s apt-get download libc++1-18 libc++abi1-18 libunwind-18
+            for pkg in ./*.deb; do dpkg-deb -x "$pkg" "$libs/sysroot"; done
+          )
+          export LD_LIBRARY_PATH="$libs/sysroot/usr/lib/llvm-18/lib:$libs/sysroot/usr/lib/x86_64-linux-gnu${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+          echo "Ubuntu libraries extracted to isolated job directory without system hooks"
           dhu="$sdk/extras/google/auto/desktop-head-unit"
           if ldd "$dhu" | grep 'not found'; then
             echo "DHU system libraries still missing"
