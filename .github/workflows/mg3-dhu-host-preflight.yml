@@ -62,6 +62,12 @@ jobs:
             echo "SDK_EMULATOR=preinstalled"
           fi
           test -x "$sdk/platform-tools/adb" || { echo "SDK_ADB=missing"; exit 3; }
+          # Install the missing host library on this ephemeral Ubuntu runner only.
+          if ! grep -Fq 'libpulse.so.0 ' <<< "$(ldconfig -p)"; then
+            timeout 65s sudo apt-get install -y --no-install-recommends libpulse0
+          fi
+          grep -Fq 'libpulse.so.0 ' <<< "$(ldconfig -p)" || { echo 'SDK_HOST_LIBPULSE=missing'; exit 3; }
+          echo 'SDK_HOST_LIBPULSE=available'
           # Record the launcher's own error before downloading a system image.
           # The internal QEMU binary expects bundled paths set by the launcher.
           vr=0
