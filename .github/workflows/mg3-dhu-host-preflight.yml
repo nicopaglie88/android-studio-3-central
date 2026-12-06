@@ -120,6 +120,50 @@ jobs:
           cd "$(dirname "$dhu")"
           timeout 8s "$dhu" --version
           test "$("$adb" -s "$serial" shell getprop ro.kernel.qemu | tr -d '\r')" = 1
+          # Inspect only the visible official preferences screen; never operate its controls.
+          aa=com.google.android.projection.gearhead
+          device() { timeout 10s "$adb" -s "$serial" shell "$@"; }
+          prefs=( -a android.intent.action.APPLICATION_PREFERENCES -p "$aa" )
+          component="$(device cmd package resolve-activity --brief "${prefs[@]}" | tr -d '\r' | tail -1)" || component=
+          echo "AA_SERVER_NOTIFICATION=unverified DHU_HANDSHAKE=unverified"
+          if [[ "$component" == "$aa/"* ]]; then
+            echo "AA_PREFERENCES_ENTRY=$component"
+            if device am start -W "${prefs[@]}" >/dev/null &&
+               device uiautomator dump /data/local/tmp/mg9-observe.xml >/dev/null &&
+               device cat /data/local/tmp/mg9-observe.xml >"$RUNNER_TEMP/mg9-ui.xml"; then
+              python3 - "$RUNNER_TEMP/mg9-ui.xml" "$aa" <<'PY'
+          import sys
+          import xml.etree.ElementTree as ET
+
+          nodes = [n for n in ET.parse(sys.argv[1]).iter("node")
+                   if n.get("package") == sys.argv[2]]
+          labels = {n.get(k) for n in nodes for k in ("text", "content-desc")}
+          for key, label in (("OVERFLOW", "More options"), ("START", "Start head unit server"),
+                             ("STOP", "Stop head unit server")):
+              print(f"AA_UI_{key}={'visible' if label in labels else 'unobserved'}")
+          PY
+            else
+              echo "AA_UI=unavailable"
+            fi
+          else
+            echo "AA_PREFERENCES_ENTRY=unresolved AA_UI=unobserved"
+          fi
+          listener=unknown
+          if sockets="$(device ss -ltn)" && grep -Eq '^State|^LISTEN|Local Address' <<<"$sockets"; then
+            if awk '$1=="LISTEN" && $4 ~ /:5277$/ {found=1} END {exit !found}' <<<"$sockets"; then
+              listener=observed
+              echo "AVD_LISTENER_5277=observed"
+            else
+              listener=unobserved
+              echo "AVD_LISTENER_5277=unobserved"
+            fi
+          else
+            echo "AVD_LISTENER_5277=unknown"
+          fi
+          if [[ "$listener" != observed ]]; then
+            echo "DHU_PROBE=skipped AVD_LISTENER=$listener SESSION=unproven"
+            exit 8
+          fi
           "$adb" -s "$serial" forward tcp:5277 tcp:5277
           rc=0
           command -v xvfb-run
@@ -127,7 +171,8 @@ jobs:
           "$adb" -s "$serial" forward --remove tcp:5277
           tail -60 "$RUNNER_TEMP/dhu-connect.log"
           echo "DHU process exit=$rc; no MG3 APK uploaded; inspect protocol logs for confirmation"
-          if grep -Eqi 'Failed to initialize SdlApp|SDL_CreateWindowRenderer failed|Connection refused|failed to connect|ReadFrame.*fail' "$RUNNER_TEMP/dhu-connect.log"; then exit 8; fi
-          if (( rc != 0 )); then exit 8; fi
-          echo "Projection result requires protocol evidence; exit status alone is not a pass"
-
+          if grep -Fiq 'Failed to read from transport - disconnect' "$RUNNER_TEMP/dhu-connect.log"; then
+            echo "DHU_TRANSPORT=disconnect_observed"
+          fi
+          echo "DHU_HANDSHAKE=unverified SESSION=unproven"
+          exit 8
