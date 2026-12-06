@@ -122,9 +122,12 @@ jobs:
           test "$("$adb" -s "$serial" shell getprop ro.kernel.qemu | tr -d '\r')" = 1
           "$adb" -s "$serial" forward tcp:5277 tcp:5277
           rc=0
-          timeout 24s "$dhu" --headless --adb=5277 < <(sleep 26) >"$RUNNER_TEMP/dhu-connect.log" 2>&1 || rc=$?
+          command -v xvfb-run
+          timeout 24s xvfb-run -a -s '-screen 0 1280x720x24' env SDL_RENDER_DRIVER=software SDL_AUDIODRIVER=dummy "$dhu" --adb=5277 --config=config/default_720p.ini < <(sleep 26) >"$RUNNER_TEMP/dhu-connect.log" 2>&1 || rc=$?
           "$adb" -s "$serial" forward --remove tcp:5277
           tail -60 "$RUNNER_TEMP/dhu-connect.log"
           echo "DHU process exit=$rc; no MG3 APK uploaded; inspect protocol logs for confirmation"
+          if grep -Eqi 'Failed to initialize SdlApp|SDL_CreateWindowRenderer failed|Connection refused|failed to connect|ReadFrame.*fail' "$RUNNER_TEMP/dhu-connect.log"; then exit 8; fi
           if (( rc != 0 )); then exit 8; fi
+          echo "Projection result requires protocol evidence; exit status alone is not a pass"
 
