@@ -13,3 +13,4 @@ Ogni modifica operativa aggiorna prima i file canonici, poi sincronizza copie e 
 
 - H24_AUDIT_V1.md: procedura di audit H24, classificazione revisioni e separazione delle evidenze; vista D1 di sola lettura, non autorizza dispatch. Ripristino della vista e collaudo descritti nel documento.
 - Applicazione audit V1 (6 dicembre): istruzioni del controllo periodico e del ricevitore Gmail aggiornate e rilette, senza rischedulare o sostituire i filtri. La vista non sostituisce le guardie live. Registrazione, ricevuta, nuovo turno da inattivo, avvio e ritorno restano evidenze distinte. La corsia Gmail per le consegne resta in test: non riarmare la prova consumata e non promuovere senza turno nativo indipendente, avvio reale autorizzato e ritorno verificato.
+- H24_COLLAUDO.md: registro di ammissibilità, prove e blocchi end-to-end del CORE; non è il registro dei progetti né un trigger.
