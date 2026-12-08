@@ -14,16 +14,46 @@ CREATE TABLE h24_v6_allow (
  repo_id INTEGER NOT NULL CHECK(repo_id>0), workflow_id INTEGER NOT NULL CHECK(workflow_id>0),
  repo_full TEXT NOT NULL, branch TEXT NOT NULL, head TEXT NOT NULL CHECK(length(head)=40),
  proof_digest TEXT NOT NULL CHECK(length(proof_digest)=64),
- operation TEXT NOT NULL CHECK(operation='commit-offline'),
+ operation TEXT NOT NULL CHECK(operation IN ('commit-offline','sync-diagnosis','update-offline')),
+ read_scope TEXT CHECK(read_scope IN ('ev104-sync-fixtures','ev104-update-fixtures')),
+ CHECK((operation='commit-offline' AND read_scope IS NULL) OR
+   (project_id='EVOLUZIONE' AND ((operation='sync-diagnosis' AND step_id='EVO2-104-SYNC-DIAG-OFFLINE' AND read_scope IS 'ev104-sync-fixtures') OR
+    (operation='update-offline' AND step_id='EVO2-104-UPDATE-COMPONENT-OFFLINE' AND read_scope IS 'ev104-update-fixtures')))),
  PRIMARY KEY(project_id,step_id,plan_revision),
  FOREIGN KEY(project_id,step_id,plan_revision) REFERENCES h24_ready_step_v1(project_id,step_id,plan_revision)
 );
+CREATE TABLE h24_v6_read_overlap (
+ project_id TEXT PRIMARY KEY REFERENCES h24_project_policy(project_id),
+ cap INTEGER NOT NULL CHECK(cap BETWEEN 1 AND 2)
+);
+ALTER TABLE h24_step_dispatch_v1 ADD COLUMN v6_read_scope TEXT
+ CHECK(v6_read_scope IN ('ev104-sync-fixtures','ev104-update-fixtures'));
+DROP INDEX h24_step_dispatch_writer_v1;
+CREATE UNIQUE INDEX h24_v6_read_scope_once
+ ON h24_step_dispatch_v1(project_id,v6_read_scope)
+ WHERE v6_read_scope IS NOT NULL AND state IN ('reserved','running','uncertain');
+CREATE INDEX h24_v6_open_project ON h24_step_dispatch_v1(project_id,state);
+CREATE TRIGGER h24_v6_claim_scope BEFORE INSERT ON h24_step_dispatch_v1 BEGIN
+ SELECT CASE WHEN NEW.v6_read_scope IS NOT NULL AND NOT EXISTS (
+   SELECT 1 FROM h24_v6_authorized a WHERE a.project_id=NEW.project_id AND a.step_id=NEW.step_id
+   AND a.plan_revision=NEW.plan_revision AND a.request_key=NEW.request_key AND a.decision_id=NEW.decision_id
+   AND a.policy_revision=NEW.policy_revision AND a.read_scope IS NEW.v6_read_scope AND NEW.origin='scheduled'
+ ) THEN RAISE(ABORT,'H24_UNAPPROVED_READ_SCOPE') END;
+ SELECT CASE WHEN EXISTS (
+   SELECT 1 FROM h24_step_dispatch_v1 s WHERE s.project_id=NEW.project_id AND s.state IN ('reserved','running','uncertain')
+   AND (NEW.v6_read_scope IS NULL OR s.v6_read_scope IS NULL OR s.v6_read_scope=NEW.v6_read_scope)
+ ) OR (SELECT count(*) FROM h24_step_dispatch_v1 s WHERE s.project_id=NEW.project_id AND s.state IN ('reserved','running','uncertain')) >=
+   coalesce((SELECT cap FROM h24_v6_read_overlap WHERE project_id=NEW.project_id),1)
+ THEN RAISE(ABORT,'H24_SCOPE_BUSY') END;
+END;
+CREATE TRIGGER h24_v6_claim_scope_immutable BEFORE UPDATE OF v6_read_scope ON h24_step_dispatch_v1
+ WHEN NEW.v6_read_scope IS NOT OLD.v6_read_scope BEGIN SELECT RAISE(ABORT,'H24_SCOPE_IMMUTABLE'); END;
 CREATE TABLE h24_v6_execution (
  claim_ref TEXT PRIMARY KEY REFERENCES h24_step_dispatch_v1(claim_ref),
  correlation TEXT NOT NULL UNIQUE CHECK(length(correlation)=64),
  submission_ref TEXT UNIQUE, sent_at INTEGER, provider_entered_at INTEGER,
  repo_id INTEGER NOT NULL, workflow_id INTEGER NOT NULL, repo_full TEXT NOT NULL,
- branch TEXT NOT NULL, head TEXT NOT NULL, proof_digest TEXT NOT NULL,
+ branch TEXT NOT NULL, head TEXT NOT NULL, proof_digest TEXT NOT NULL, operation TEXT NOT NULL,
  native_run INTEGER, observed_at INTEGER, completed_at INTEGER,
  completed_digest TEXT, next_project TEXT, next_step TEXT, next_revision INTEGER,
  UNIQUE (repo_id,native_run),
@@ -44,6 +74,7 @@ FROM h24_v6_allow a
 WHERE r.mode='active' AND r.enabled=1 AND r.read_handoff=1 AND r.exec_modes='isolated_cloud'
  AND r.source_ref=q.source_ref AND r.mandate_ref=q.mandate_ref AND r.spec_ref=q.spec_ref
  AND h.source_ref=q.source_ref AND h.project_id=q.project_id AND h.status='decided' AND h.outcome='PROSEGUI' AND h.conflict=0
+ AND h.task=q.step_id AND h.revision=q.plan_revision
  AND q.state='candidate'
  AND NOT EXISTS(SELECT 1 FROM h24_handoff_request newer WHERE newer.project_id=h.project_id AND newer.task=h.task AND newer.revision>h.revision)
  AND NOT EXISTS(SELECT 1 FROM h24_ready_step_v1 newer WHERE newer.project_id=q.project_id AND newer.step_id=q.step_id AND newer.plan_revision>q.plan_revision);
@@ -51,4 +82,7 @@ CREATE VIEW h24_v6_eligible AS
 SELECT a.* FROM h24_v6_authorized a JOIN h24_ready_queue_v1 q USING(project_id,step_id,plan_revision)
 WHERE q.queue_status='CANDIDATE_PRECHECK'
 AND NOT EXISTS(SELECT 1 FROM h24_step_dispatch_v1 s WHERE s.project_id=a.project_id
- AND ((s.step_id=a.step_id AND s.plan_revision=a.plan_revision) OR s.state IN('reserved','running','uncertain')));
+ AND ((s.step_id=a.step_id AND s.plan_revision=a.plan_revision) OR
+ (s.state IN ('reserved','running','uncertain') AND (a.read_scope IS NULL OR s.v6_read_scope IS NULL OR s.v6_read_scope=a.read_scope))))
+AND (SELECT count(*) FROM h24_step_dispatch_v1 s WHERE s.project_id=a.project_id
+ AND s.state IN ('reserved','running','uncertain')) < coalesce((SELECT cap FROM h24_v6_read_overlap WHERE project_id=a.project_id),1);

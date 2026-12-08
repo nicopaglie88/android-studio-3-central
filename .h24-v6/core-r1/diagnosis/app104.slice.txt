@@ -1,0 +1,79 @@
+$("refreshBtn").addEventListener("click",()=>load().then(()=>toast("Dati aggiornati.")).catch(e=>status(e.message,true)));$("vDate").value=localDate();
+let healthSyncInProgress=false;
+async function runHealthSync({silent=false}={}){
+ if(healthSyncInProgress)return {busy:true};
+ if(silent&&lastHealthSyncAt&&Date.now()-lastHealthSyncAt<300000)return {skipped:true,throttled:true};
+ if(!window.EvoluzioneHealth){const err=new Error('Health Connect richiede l’app EVOLUZIONE installata su Android.');hcPill('Solo browser');hcMessage(err.message,true);if(silent)status(err.message,true);throw err;}
+ healthSyncInProgress=true;
+ const b=$('hcReadBtn'),indicator=$('hcPullIndicator');
+ if(b){b.disabled=true;b.textContent='Sincronizzazione…'}
+ if(indicator){indicator.classList.add('refreshing');indicator.textContent='Lettura Health Connect in corso...';indicator.style.transform='translate(-50%,8px) scale(1)'}
+ if(!silent)hcMessage('Lettura Health Connect in corso…');
+ try{
+  const to=new Date(),from=new Date();from.setDate(from.getDate()-6);
+  const iso=d=>{const x=new Date(d.getTime()-d.getTimezoneOffset()*60000);return x.toISOString().slice(0,10)};
+  const r=await hcCall('sync',iso(from),iso(to));
+  if(!r.ok){
+   if(r.needsPermissions)throw new Error('Permessi Health Connect mancanti. Apri Impostazioni → Health Connect → Autorizza accesso e concedi i permessi richiesti.');
+   throw new Error(r.error||'Lettura Health Connect non riuscita.');
+  }
+  const result=await hcImportRecords(r.records||[]);
+  lastHealthSyncAt=Date.now();
+  await load();
+  const todayIso=iso(new Date());const todayPayload=(r.records||[]).find(x=>x.date===todayIso);
+  const proofIds=new Map();
+  for(const item of todayPayload?.values||[]){
+   const param=params.find(p=>p.code===item.code);
+   const measured=evidenceTime(item.measuredAt);
+   if(param&&measured&&Array.isArray(item.sources)&&item.sources.length===1&&/^com\.fitbit\.fitbitmobile$/i.test(item.sources[0]))proofIds.set(param.id,measured);
+  }
+  const fitbitToday=fitbitTodayCount(vals.filter(row=>proofIds.has(row.parameter_id)&&proofIds.get(row.parameter_id)===evidenceTime(row.measured_at)&&row.record_date===todayIso));
+  setSyncCardState("health",fitbitToday?"updated":"stale",null,fitbitToday?"Fitbit: "+fitbitToday+" dati di oggi":"Fitbit non verificato");
+  const diagnostics=todayPayload?.diagnostics||{};const summary={giorni_letti:r.daysRead??r.count,valori_letti:r.valuesRead??(r.records||[]).reduce((n,d)=>n+(d.values||[]).length,0),nuovi:result.inserted,aggiornati:result.updated,invariati:result.unchanged,protetti:result.skipped,codici_senza_parametro:result.unmapped,diagnostica_fonti:diagnostics.metricSources??{},diagnostica_calorie_attive:{record_HC:diagnostics.activeCaloriesRecordCount??'non disponibile',valore_aggregato_kcal:diagnostics.activeCaloriesAggregateKcal??'non disponibile',app_sorgenti:diagnostics.activeCaloriesSources??[]},diagnostica_calorie_totali:{record_HC:diagnostics.totalCaloriesRecordCount??'non disponibile',valore_aggregato_kcal:diagnostics.totalCaloriesAggregateKcal??'non disponibile',app_sorgenti:diagnostics.totalCaloriesSources??[]}};
+  $('hcResults').textContent=JSON.stringify(summary,null,2);$('hcResults').classList.remove('hidden');
+  hcPill(fitbitToday?'Dati Fitbit odierni verificati':'Lettura riuscita; Fitbit non verificato',!!fitbitToday);
+  const message='Health Connect: '+result.inserted+' nuovi, '+result.updated+' aggiornati, '+result.unchanged+' invariati. '+result.skipped+' valori manuali o da screenshot protetti.';
+  hcMessage(message,false);
+  const downloaded=Number(result.inserted||0)+Number(result.updated||0)+Number(result.unchanged||0)+Number(result.skipped||0);if(!silent)toast(downloaded>0?"Aggiornamento Health Connect riuscito: "+downloaded+" valori letti, "+(Number(result.inserted||0)+Number(result.updated||0))+" nuovi o aggiornati.":"Nessun dato scaricato da Health Connect.",downloaded>0?"success":"error");
+  return {...result,fitbitToday};
+ }catch(e){
+  console.error('Health Connect sync failed',e);
+  hcPill('Errore sincronizzazione');hcMessage((e&&e.message)||String(e),true);setSyncCardState('health','error',Date.now());
+  if(silent)status('Health Connect non aggiornato: '+((e&&e.message)||String(e)),true);else toast('Health Connect: '+((e&&e.message)||String(e)),'error');
+  throw e;
+ }finally{
+  healthSyncInProgress=false;
+  if(b){b.disabled=false;b.textContent='Sincronizza ultimi 7 giorni'}
+  if(indicator){indicator.classList.remove('refreshing','pulling');indicator.textContent='↓ Rilascia per aggiornare Health Connect'}
+ }
+}
+async function runZeppRefresh({silent=false,auto=false}={}){
+ if(zeppCheckInProgress)return {busy:true};
+ zeppCheckInProgress=true;const card=$("zeppSyncCard"),b=$("zeppCheckBtn");
+ setSyncCardState("zepp","busy",Date.now());
+ if(card)card.disabled=true;if(b){b.disabled=true;b.textContent="Sincronizzazione…";}
+ try{
+  const {data,error}=await sb.functions.invoke("zepp-bia-refresh",{body:{action:auto?"auto":"sync"}});
+  if(error)throw error;
+  if(!data||data.ok!==true)throw new Error(data?.message||data?.error||"Sincronizzazione Zepp non riuscita.");
+  zeppLastSyncOk=true;zeppLastSyncAt=Date.now();
+  await load();zeppRenderStatus();
+  const imported=Number(data.upserted??data.result?.upserted??data.imported??data.result?.imported??0);
+  const {bia,weight}=zeppEvidence();
+  const hasTodayMeasurement=bia||!!weight;
+  if(!silent){
+   if(imported>0)toast("Aggiornamento Zepp completato: "+imported+" valori importati.","success");
+   else if(hasTodayMeasurement)toast("Pesata odierna già presente da Zepp / Health Connect. Nessun nuovo parametro BIA.","success");
+   else toast("Nessun dato scaricato da Zepp. Ultima BIA "+(zeppLatestRecordDate()||"non disponibile")+".","error");
+  }
+  return {...data,measurementToday:hasTodayMeasurement};
+ }catch(e){
+  zeppLastSyncOk=false;zeppLastSyncAt=Date.now();setSyncCardState("zepp","error",Date.now());
+  const m=$("zeppMessage");if(m){m.textContent="Sincronizzazione Zepp non riuscita: "+(e.message||String(e));m.className="message error";}
+  if(!silent)toast("ZEPP: "+(e.message||String(e)),"error");
+  throw e;
+ }finally{
+  zeppCheckInProgress=false;if(card)card.disabled=false;
+  if(b){b.disabled=false;b.textContent="Sincronizza Zepp ora";}
+ }
+}$("zeppCheckBtn")?.addEventListener("click",()=>runZeppRefresh({silent:false,auto:false}).catch(()=>{}));

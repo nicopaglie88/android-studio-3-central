@@ -1,0 +1,18 @@
+{
+  "scope": "private version-only candidate; not a deployable complete config",
+  "core": {
+    "service": "eufemio-core-h24",
+    "live_version_observed": "845e859e-d681-40e2-9063-dd57d37cf10f",
+    "services_add": [{"binding":"V6_PROJECT_EXECUTOR","service":"eufemio-h24-v6-executor","entrypoint":"V6ProjectExecutor"}],
+    "required_readback": {"H24_V6_EXEC_ENABLED":"0","cron":"*/5 * * * *","workers_dev":false,"preview_urls":false}
+  },
+  "executor": {
+    "service": "eufemio-h24-v6-executor",
+    "live_version_observed": "bd2ff5ad-a42e-48fd-b1bc-5f287659b40e",
+    "d1_add": [{"binding":"DB","database_id":"a39a74a0-b474-458a-8bba-5b7267f3aec4"}],
+    "secret_preexisting_name": "H24_V6_GITHUB_EXEC_TOKEN",
+    "required_readback": {"H24_V6_EXEC_APPROVED_REPOS":"1482330695:nicopaglie88/android-studio-3-central","cron":[],"workers_dev":false,"preview_urls":false}
+  },
+  "preserve": "V6_R7_TEST_PILOT/TEST_DB visible on script settings are not production version bindings; record/preserve differences and do not repoint TEST bindings.",
+  "flags_start_disabled": ["H24_V6_EXEC_ENABLED","D1 runtime.armed","H24_V6_EXEC_ARMED"]
+}

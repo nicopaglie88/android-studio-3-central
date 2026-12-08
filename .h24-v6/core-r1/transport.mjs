@@ -3,11 +3,12 @@ const hex=(s,n)=>typeof s==='string'&&s.length===n&&/^[0-9a-f]+$/.test(s);
 const allowed=a=>a&&/^[A-Za-z0-9][A-Za-z0-9-]{0,38}\/[A-Za-z0-9][A-Za-z0-9_.-]{0,99}$/.test(a.repo_full)&&int(a.repo_id)&&int(a.workflow_id)&&
  /^h24-v6\/[A-Za-z0-9][A-Za-z0-9._-]{0,70}$/.test(a.branch)&&hex(a.head,40)&&hex(a.proof_digest,64);
 const sha=async x=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(x)))].map(a=>a.toString(16).padStart(2,'0')).join('');
-export const digest=a=>sha(JSON.stringify(['H24-V6-R1',a.project_id,a.step_id,a.plan_revision,a.policy_revision,a.request_key,a.decision_id,a.repo_id,a.workflow_id,a.branch,a.head,a.proof_digest]));
+export const digest=a=>sha(JSON.stringify(['H24-V6-R1',a.project_id,a.step_id,a.plan_revision,a.policy_revision,a.request_key,a.decision_id,a.repo_id,a.workflow_id,a.branch,a.head,a.proof_digest,a.operation,a.read_scope??null]));
 const mime='application/vnd.github+json';
 const epoch=x=>Number.isFinite(Date.parse(x))?Math.floor(Date.parse(x)/1000):null;
-const proofStep='Verify the offline update contract',guardStep='Require exact authorization';
-export const manifestFingerprint=(head,workflow)=>sha(JSON.stringify(['github-workflow-verified-commit-v1',head,workflow,guardStep,proofStep]));
+const proofStep=op=>op==='sync-diagnosis'?'Diagnose Zepp and Fitbit build 104':'Verify the offline update contract',guardStep='Require exact authorization';
+const operations=new Set(['commit-offline','sync-diagnosis','update-offline']);
+export const manifestFingerprint=(head,workflow,op='commit-offline')=>sha(JSON.stringify(['github-workflow-verified-commit-v2',head,workflow,op,guardStep,proofStep(op)]));
 export function matches(a,c,run){
  return allowed(a)&&hex(c,64)&&int(run?.id)&&run.repository?.id===a.repo_id&&run.workflow_id===a.workflow_id&&run.head_sha===a.head&&run.head_branch===a.branch&&
  run.event==='workflow_dispatch'&&run.display_title==='H24-V6 '+c&&run.run_attempt===1;
@@ -17,7 +18,7 @@ export function verifiedCommit(a,c,run,proof,now){
  const startedAt=epoch(run.run_started_at),finishedAt=epoch(run.updated_at);
  if(!int(startedAt)||!int(finishedAt)||finishedAt<startedAt||finishedAt>now||!proof?.authenticated||
   proof.runId!==run.id||proof.commit!==a.head||proof.digest!==a.proof_digest||proof.correlation!==c)return null;
- return {kind:'commit',id:run.id,repoId:a.repo_id,workflowId:a.workflow_id,head:a.head,digest:a.proof_digest,correlation:c,startedAt,finishedAt};
+ return {kind:'commit',id:run.id,repoId:a.repo_id,repoFull:a.repo_full,workflowId:a.workflow_id,head:a.head,digest:a.proof_digest,correlation:c,startedAt,finishedAt};
 }
 export function makeGitHub({token,origin='https://api.github.com',fetch=globalThis.fetch}){
  if(origin!=='https://api.github.com'||typeof token!=='string'||!token.trim()||/[\x00-\x1f\x7f]/.test(token.trim()))throw Error('provider_config');
@@ -40,8 +41,8 @@ export function makeGitHub({token,origin='https://api.github.com',fetch=globalTh
     w.data.path==='.github/workflows/h24-v6-project-executor.yml'&&w.data.state==='active';
   },
   async dispatch(a,c){
-   if(!allowed(a)||!hex(c,64))return null;
-   const r=await api(a,'/actions/workflows/'+a.workflow_id+'/dispatches','POST',{ref:a.branch,inputs:{project:a.project_id,step:a.step_id,correlation:c,expected_head:a.head}});
+   if(!allowed(a)||!operations.has(a.operation)||!hex(c,64))return null;
+   const r=await api(a,'/actions/workflows/'+a.workflow_id+'/dispatches','POST',{ref:a.branch,inputs:{project:a.project_id,step:a.step_id,correlation:c,expected_head:a.head,...(a.operation==='commit-offline'?{}:{revision:String(a.plan_revision)})}});
    return int(r?.data?.workflow_run_id)?r.data.workflow_run_id:null; // 204 and any timeout require readback; never resend.
   },
   async findExact(a,c){
@@ -67,8 +68,8 @@ export function makeGitHub({token,origin='https://api.github.com',fetch=globalTh
    const jobs=r?.data?.jobs;
    if(!Array.isArray(jobs)||r.data.total_count!==1||jobs.length!==1)return null;
    const j=jobs[0], ok=name=>j.steps?.filter(q=>q.name===name&&q.conclusion==='success').length===1;
-   if(j.run_id!==run.id||j.head_sha!==a.head||j.name!=='verify-source-checkpoint'||j.conclusion!=='success'||!ok(guardStep)||!ok(proofStep))return null;
-   return {authenticated:true,runId:run.id,commit:j.head_sha,correlation:c,digest:await manifestFingerprint(j.head_sha,a.workflow_id)};
+   if(j.run_id!==run.id||j.head_sha!==a.head||j.name!=='verify-source-checkpoint'||j.conclusion!=='success'||!ok(guardStep)||!operations.has(a.operation)||!ok(proofStep(a.operation)))return null;
+   return {authenticated:true,runId:run.id,commit:j.head_sha,correlation:c,digest:await manifestFingerprint(j.head_sha,a.workflow_id,a.operation)};
   }
  };
 }

@@ -11,6 +11,10 @@ on:
         description: Approved H24 step
         type: string
         required: true
+      revision:
+        description: Exact approved plan revision
+        type: string
+        required: true
       correlation:
         description: Immutable claim digest
         type: string
@@ -21,9 +25,6 @@ on:
         required: true
 permissions:
   contents: read
-concurrency:
-  group: h24-v6-project-single-writer
-  cancel-in-progress: false
 jobs:
   verify-source-checkpoint:
     runs-on: ubuntu-latest
@@ -31,6 +32,9 @@ jobs:
     env:
       PROJECT: ${{ inputs.project }}
       STEP: ${{ inputs.step }}
+      REVISION: ${{ inputs.revision }}
+      APPROVED_TUPLE_1: ${{ vars.H24_V6_EXEC_APPROVED_TUPLE_1 }}
+      APPROVED_TUPLE_2: ${{ vars.H24_V6_EXEC_APPROVED_TUPLE_2 }}
       CORRELATION: ${{ inputs.correlation }}
       EXPECTED_HEAD: ${{ inputs.expected_head }}
       APPROVED_REF: ${{ vars.H24_V6_EXEC_APPROVED_REF }}
@@ -43,17 +47,30 @@ jobs:
           set -euo pipefail
           [[ "$ARMED" == yes && "$GITHUB_REPOSITORY" == nicopaglie88/android-studio-3-central ]]
           [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && "$GITHUB_RUN_ATTEMPT" == 1 ]]
-          [[ "$PROJECT:$STEP" == EVOLUZIONE:EVO2-104-UPDATE-CHANNEL-QA ]]
-          [[ "$APPROVED_REF" == refs/heads/h24-v6/candidato-esecutore && "$GITHUB_REF" == "$APPROVED_REF" ]]
+          [[ "$REVISION" =~ ^[1-9][0-9]{0,8}$ ]]
+          tuple="$PROJECT:$STEP:$REVISION"
+          [[ "$tuple" == "$APPROVED_TUPLE_1" || "$tuple" == "$APPROVED_TUPLE_2" ]]
+          case "$PROJECT:$STEP" in
+            EVOLUZIONE:EVO2-104-SYNC-DIAG-OFFLINE|EVOLUZIONE:EVO2-104-UPDATE-COMPONENT-OFFLINE) ;;
+            *) exit 1 ;;
+          esac
+          [[ "$APPROVED_REF" == refs/heads/h24-v6/core-queue-r1-candidato && "$GITHUB_REF" == "$APPROVED_REF" ]]
           [[ "$CORRELATION" =~ ^[0-9a-f]{64}$ && "$EXPECTED_HEAD" =~ ^[0-9a-f]{40}$ ]]
           [[ "$APPROVED_SHA" == "$EXPECTED_HEAD" && "$GITHUB_SHA" == "$EXPECTED_HEAD" ]]
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
           ref: ${{ github.sha }}
-      - name: Verify the offline update contract
+      - name: Diagnose Zepp and Fitbit build 104
+        if: inputs.step == 'EVO2-104-SYNC-DIAG-OFFLINE'
         shell: bash
         run: |
           set -euo pipefail
-          bash .h24-v6/executor/verify-update.sh
-          printf 'V6_COMPONENT_OK run_id=%s head=%s correlation=%s scope=EV_UPDATE_OFFLINE\n' "$GITHUB_RUN_ID" "$GITHUB_SHA" "$CORRELATION"
+          TZ=Europe/Rome node .h24-v6/core-r1/diagnosis/run.mjs | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Verify the offline update contract
+        if: inputs.step == 'EVO2-104-UPDATE-COMPONENT-OFFLINE' 
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash .h24-v6/core-r1/reserve/verify-update.sh
+          printf 'V6_COMPONENT_OK run_id=%s head=%s correlation=%s scope=EV_UPDATE_COMPONENT_OFFLINE\n' "$GITHUB_RUN_ID" "$GITHUB_SHA" "$CORRELATION"

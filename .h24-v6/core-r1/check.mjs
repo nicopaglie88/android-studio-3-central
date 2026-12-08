@@ -21,11 +21,11 @@ const addProject=(id,mode='active',exec='isolated_cloud')=>{
  q("INSERT INTO project_registry VALUES(?)",id);q('INSERT INTO h24_project_policy VALUES(?,?,1,0)',id,mode);
  q('INSERT INTO h24_supervision_routes VALUES(?,1,?,1,?,1,?,?,?,1)',id,mode,exec,id+'/source','owner','spec');
 };
-const add=(id,step,priority=10)=>{
+const add=(id,step,priority=10,op='commit-offline',scope=null)=>{
  const req=id+'/'+step, decision=100+Number(x.prepare('SELECT count(*) n FROM h24_handoff_request').get().n);
  q("INSERT INTO h24_handoff_request VALUES(?,?,?,?,1,?,'decided','PROSEGUI',0)",req,id+'/source',id,step,decision);
  q("INSERT INTO h24_ready_step_v1 VALUES(?,?,1,1,1,?,?,?,'commit',?,'expected','gate',?,'candidate',NULL,NULL,0)",id,step,id+'/source','owner','spec',hash,priority);
- q("INSERT INTO h24_v6_allow VALUES(?,?,1,1,1,?,?,?,?,?,?,?,?,?)",id,step,req,decision,repo,wf,'repo-owner/repo-name','h24-v6/candidato-esecutore',hash,proof,'commit-offline');
+ q("INSERT INTO h24_v6_allow VALUES(?,?,1,1,1,?,?,?,?,?,?,?,?,?,?)",id,step,req,decision,repo,wf,'repo-owner/repo-name','h24-v6/candidato-esecutore',hash,proof,op,scope);
 };
 for(const id of ['P1','P2','PAUSE','MANUAL'])addProject(id,id==='PAUSE'?'paused':'active',id==='MANUAL'?'manual_only':'isolated_cloud');
 add('P1','A');add('P1','B',20);add('P1','C',30);add('P2','A');add('PAUSE','A');add('MANUAL','A');
@@ -59,6 +59,7 @@ assert.equal((await ld.completed('claim-1')).next_step,'B');
 const pB=(await ready()).find(e=>e.step_id==='B'),dB=await digest(pB);
 assert.ok(await ld.reserve(pB,'claim-B',dB,now));assert.ok(await ld.begin('claim-B','serial-B',now));
 assert.ok(await ld.enterProvider('claim-B',dB,now));assert.ok(await ld.noteRun('claim-B',13,now));await finish(pB,dB,13,'claim-B');
+assert.equal(x.prepare("SELECT cause_ref FROM h24_step_dispatch_v1 WHERE claim_ref='claim-B'").get().cause_ref,'completion:claim-1');
 const pC=(await ready()).find(e=>e.step_id==='C');assert.ok(pC);assert.equal((await ld.completed('claim-B')).next_step,'C');
 const dC=await digest(pC);assert.ok(await ld.reserve(pC,'claim-C',dC,now));assert.ok(await ld.begin('claim-C','serial-C',now));
 assert.ok(await ld.enterProvider('claim-C',dC,now));assert.ok(await ld.noteRun('claim-C',14,now));await finish(pC,dC,14,'claim-C');
@@ -81,4 +82,34 @@ const recoveredRun=makeGitHub({token:'fixture-no-real-token',fetch:async()=>new 
 assert.equal((await recoveredRun.findExact(p1,d1)).id,11);
 const duplicateRun=makeGitHub({token:'fixture-no-real-token',fetch:async()=>new Response(JSON.stringify({total_count:2,workflow_runs:[observed(11,d1),observed(12,d1)]}),{status:200})});
 assert.equal(await duplicateRun.findExact(p1,d1),null);
-console.log('PASS isolated: three linked completions, per-project exclusion, parallel projects, uncertain recovery, pause/manual, stale quota, foreign repo denial.');
+
+// An explicit pilot may allow two independent, read-only scopes on the same project.
+addProject('EVOLUZIONE');
+add('EVOLUZIONE','EVO2-104-SYNC-DIAG-OFFLINE',1,'sync-diagnosis','ev104-sync-fixtures');
+add('EVOLUZIONE','EVO2-104-UPDATE-COMPONENT-OFFLINE',2,'update-offline','ev104-update-fixtures');
+add('EVOLUZIONE','WRITE',3);
+q("UPDATE h24_v6_runtime SET budget_checked_at=?,budget_valid_until=?,parallel_cap=5 WHERE id=1",now-1,now+600);
+const par=()=>ready().then(v=>v.filter(a=>a.project_id==='EVOLUZIONE'));
+const [sync,update,write]=await par();
+assert.ok(await ld.reserve(sync,'par-sync',await digest(sync),now));
+assert.equal(await ld.reserve(update,'par-default-denied',await digest(update),now),false);
+q("INSERT INTO h24_v6_read_overlap VALUES('EVOLUZIONE',2)");
+assert.ok(await ld.reserve(update,'par-update',await digest(update),now),'independent same-project read scopes must overlap');
+assert.equal(await ld.reserve(sync,'par-duplicate',await digest(sync),now),false);
+assert.equal(await ld.reserve(write,'par-writer',await digest(write),now),false);
+assert.ok(await ld.begin('par-sync','par-1',now));
+q("UPDATE h24_project_policy SET mode='paused' WHERE project_id='EVOLUZIONE'");
+assert.equal(await ld.enterProvider('par-sync',await digest(sync),now),null);
+q("UPDATE h24_project_policy SET mode='active' WHERE project_id='EVOLUZIONE'");
+q("UPDATE h24_handoff_request SET task='SOME-OTHER-STEP' WHERE request_key=?",sync.request_key);
+assert.equal(await ld.enterProvider('par-sync',await digest(sync),now),null);
+assert.throws(()=>x.exec("UPDATE h24_step_dispatch_v1 SET v6_read_scope=NULL WHERE claim_ref='par-sync'"),/H24_SCOPE_IMMUTABLE/);
+
+const idx=()=>!!x.prepare("SELECT name FROM sqlite_schema WHERE name='h24_step_dispatch_writer_v1'").get();
+const undo=()=>{x.exec('BEGIN');try{x.exec(schema('rollback.sql'));x.exec('COMMIT')}catch(e){x.exec('ROLLBACK');throw e}};
+assert.throws(undo,/CHECK/); assert.equal(idx(),false);
+q("UPDATE h24_v6_runtime SET armed=0 WHERE id=1");assert.throws(undo,/CHECK/);assert.equal(idx(),false);
+x.exec("UPDATE h24_step_dispatch_v1 SET state='blocked',reason='fixture_reconciled' WHERE state IN ('uncertain','reserved','running')");
+undo();assert.ok(idx());
+assert.equal(x.prepare("SELECT native_run FROM h24_v6_execution WHERE claim_ref='claim-1'").get().native_run,11);
+console.log('PASS isolated: sequential handoffs, independent same-project reads when explicitly allowed, writer and duplicate denied, uncertain recovery, pause/manual, stale quota, foreign repo denial, rollback refused while armed/open and restored with history.');

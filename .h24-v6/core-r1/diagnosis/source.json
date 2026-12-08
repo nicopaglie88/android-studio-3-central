@@ -1,0 +1,23 @@
+{
+  "archive_sha256": "d5c5cb6ff1a48145b54f0e9a61454b7b4c00a464081d1a53a07e8dd0d4c7a710",
+  "file_sha256": "7cc1564e53110b87b4379ccfd61a72c22279471ea4c5c60bf4d67a056b3c12cb",
+  "slice_sha256": "5da8c97ce3d71cd134bfdb2b36681486609d8202683989899c931809cacc69a4",
+  "path": "pwa/app.js",
+  "ranges": [
+    [
+      586,
+      586
+    ],
+    [
+      670,
+      717
+    ],
+    [
+      1097,
+      1126
+    ]
+  ],
+  "package": "it.evoluzione.app.evo2",
+  "version_code": 104,
+  "pwa": "0.11.32"
+}
