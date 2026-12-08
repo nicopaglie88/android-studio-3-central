@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "lane": "H24-U2-CLOUD",
+  "runtime": "dot_cloud_python_linux",
+  "status": "candidate_disabled",
+  "owner": "CORE_H24",
+  "code": "https://github.com/nicopaglie88/android-studio-3-central/blob/3d6595b56fe4405afb0e319cd809cad2d1c2554f/.h24-v6/core-r1/runner-u2/h24u2.py",
+  "sha256": "ed7dc714fca144073da99c6b1712d2c404bb7877bb3fbfb97e4d8b4ec78ae70e",
+  "mandate": "Sentinel_0956825ea06881919f117d02bbc95c15",
+  "operation": "pack_declared_source",
+  "network": "not_used_by_code",
+  "production_dispatch": false,
+  "scheduled_trigger": false,
+  "scope": "isolated inputs with exact hashes; private results only",
+  "activation_requirements": [
+    "Nico requests controlled trial",
+    "CORE selects one genuine independent permitted assignment",
+    "Bind launch to current policy, exact revision, unique claim, process ID and proof; preserve one writer per project",
+    "No public route, new cost or new timer",
+    "Verify parallelism and reconciliation before counting as a second operational lane"
+  ],
+  "rollback": "do not issue U2 claims; reconcile any in flight; keep U1 intact"
+}
