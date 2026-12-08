@@ -59,7 +59,7 @@ try {
  foreach($p in @($Target,$Policy,$SealDest,$Backup,$Proof)){if(Test-Path -LiteralPath $p){throw 'Persistent installation path already occupied'}}
  if((NoLink $Seal).Length -gt 8192 -or (NoLink $PolicySource).Length -gt 1024){throw 'Invalid CORE package limits'}
  $params=Get-Content -LiteralPath $PolicySource -Raw -Encoding UTF8|ConvertFrom-Json
- if($params.stage -cne 'link-only' -or $params.enabled -ne $true -or $params.origin -cnotmatch '^https://[a-z0-9][a-z0-9.-]{2,180}$'){throw 'Expected authenticated link-only gateway'}
+ if($params.stage -cne 'link-only' -or $params.enabled -ne $true -or $params.origin -cne 'https://h24-v6-nicola-link.nicopaglie.workers.dev'){throw 'Expected authenticated link-only gateway'}
  Add-Type -AssemblyName System.Security
  $plain=[Security.Cryptography.ProtectedData]::Unprotect([IO.File]::ReadAllBytes($Seal),$null,[Security.Cryptography.DataProtectionScope]::LocalMachine)
  try{
