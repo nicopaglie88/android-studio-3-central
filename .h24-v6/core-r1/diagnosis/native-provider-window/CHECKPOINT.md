@@ -20,3 +20,6 @@ Mandato Nico del 9 dicembre, ore 00:50:32 CET. Scadenza 05:50:32 CET (04:50:32Z)
 3. Legare prime consegne vere EV alla revisione corrente solo dopo verifica di fonte esatta, decisione, checkpoint, dipendenze, criteri e capacità. Non ripetere MG3 80–83 o i lavori verificati; nessuna build prima del Revisore. Fare collaudo con 4 nuovi lavori reali, 3 passaggi, zero duplicati/interventi, Windows e cloud indipendente dimostrati sul percorso effettivo.
 
 Fonti ufficiali: https://learn.chatgpt.com/docs/cli/reference · https://learn.chatgpt.com/docs/third-party/linear · https://docs.github.com/en/rest/actions/workflows · https://docs.github.com/en/actions/concepts/billing-and-usage
+
+## Riscontro nativo successivo
+Vedi [RISCONTRI-NATIVI.md](RISCONTRI-NATIVI.md) per Cloudflare D1 TEST e quota/trasporto Codex su PC Nicola; questi riscontri aggiornano il preflight iniziale.
