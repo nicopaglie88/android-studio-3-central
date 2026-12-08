@@ -1,0 +1,71 @@
+--- a/app-dashboard/src/main/kotlin/it/mg3dashboard/app/LiveWeatherClient.kt
++++ b/app-dashboard/src/main/kotlin/it/mg3dashboard/app/LiveWeatherClient.kt
+@@ -59,6 +59,19 @@
+         val h = o.getJSONObject("hourly")
+         val t = h.getJSONArray("time"); val temp = h.getJSONArray("temperature_2m"); val code = h.getJSONArray("weather_code"); val rain = h.getJSONArray("precipitation_probability")
+         check(t.length() in 1..72 && listOf(temp,code,rain).all { it.length() == t.length() })
+-        return LiveWeatherData(city, fetchedSec, current, (0 until t.length()).map { i -> WeatherPoint(epoch(t.opt(i)),number(temp.opt(i)),integer(code.opt(i)),integer(rain.opt(i))) })
++        fun option(field: String, unit: String, i: Int, cap: Double): Double? {
++            val values = h.optJSONArray(field)?.takeIf { it.length() == t.length() } ?: return null
++            return number(values.opt(i))?.takeIf { hu.optString(field) == unit && it in 0.0..cap }
++        }
++        return LiveWeatherData(city, fetchedSec, current, (0 until t.length()).map { i ->
++            val details = HourlyWeatherDetails(
++                windKmh = option("wind_speed_10m", "km/h", i, 500.0),
++                windDirectionDeg = option("wind_direction_10m", "°", i, 360.0),
++                gustKmh = option("wind_gusts_10m", "km/h", i, 500.0),
++                visibilityMeters = option("visibility", "m", i, 1000000.0),
++                previousHourRainMm = option("rain", "mm", i, 1000.0)
++            ).takeUnless { it == HourlyWeatherDetails() }
++            WeatherPoint(epoch(t.opt(i)), number(temp.opt(i)), integer(code.opt(i)), integer(rain.opt(i)), details)
++        })
+     }
+ }
+--- a/core/src/main/kotlin/it/mg3dashboard/core/LiveWeather.kt
++++ b/core/src/main/kotlin/it/mg3dashboard/core/LiveWeather.kt
+@@ -14,10 +14,14 @@
+ }
+ object WeatherRequest {
+     fun url(city: WeatherTarget): String = "https://api.open-meteo.com/v1/forecast?latitude=${city.lat}&longitude=${city.lon}" +
+-        "&current=temperature_2m,weather_code&hourly=temperature_2m,precipitation_probability,weather_code" +
++        "&current=temperature_2m,weather_code&hourly=temperature_2m,precipitation_probability,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m,visibility,rain" +
+         "&temperature_unit=celsius&timeformat=unixtime&timezone=GMT&forecast_days=2"
+ }
+-data class WeatherPoint(val atSec: Long, val tempC: Double?, val code: Int?, val rainPct: Int? = null)
++/** Hourly model estimates, not live road measurements. Rain is the modelled preceding-hour liquid amount. */
++data class HourlyWeatherDetails(val windKmh: Double? = null, val windDirectionDeg: Double? = null,
++    val gustKmh: Double? = null, val visibilityMeters: Double? = null, val previousHourRainMm: Double? = null)
++data class WeatherPoint(val atSec: Long, val tempC: Double?, val code: Int?, val rainPct: Int? = null,
++    val details: HourlyWeatherDetails? = null)
+ data class LiveWeatherData(val city: WeatherTarget, val fetchedSec: Long, val current: WeatherPoint?, val hourly: List<WeatherPoint>)
+ enum class WeatherIcon { SUN, CLOUD, FOG, RAIN, ICE, SNOW, THUNDER }
+ data class LiveWeatherRow(val label: String, val status: Validity, val value: String, val icon: WeatherIcon? = null, val atSec: Long? = null)
+--- /dev/null
++++ b/app-dashboard/src/test/kotlin/it/mg3dashboard/app/Mg3WeatherProviderFieldsCandidateTest.kt
+@@ -0,0 +1,26 @@
++package it.mg3dashboard.app
++import it.mg3dashboard.core.WeatherCity
++import org.junit.Assert.*
++import org.junit.Test
++import org.junit.runner.RunWith
++import org.robolectric.RobolectricTestRunner
++import org.robolectric.annotation.Config
++@RunWith(RobolectricTestRunner::class)
++@Config(sdk = [34])
++class Mg3WeatherProviderFieldsCandidateTest {
++ private fun payload(fields:Boolean)= """{"utc_offset_seconds":0,
++  "current_units":{"temperature_2m":"°C"},"hourly_units":{"temperature_2m":"°C","precipitation_probability":"%","wind_speed_10m":"km/h","wind_direction_10m":"°","wind_gusts_10m":"m/s","visibility":"m","rain":"mm"},
++  "hourly":{"time":[1800003600,1800007200],"temperature_2m":[5,7],"weather_code":[61,3],"precipitation_probability":[40,20]${if(fields) ""","wind_speed_10m":[12,15],"wind_direction_10m":[270,361],"wind_gusts_10m":[10,20],"visibility":[1000],"rain":[1.2,null]""" else ""}}}"""
++ @Test fun optionalFieldsNeverInventOrMisalignValues(){
++  val old=LiveWeatherClient.decode(WeatherCity.ROMA,payload(false),1800000300)
++  assertNull(old.hourly[0].details)
++  val data=LiveWeatherClient.decode(WeatherCity.ROMA,payload(true),1800000300)
++  val first=data.hourly[0].details!!
++  assertEquals(12.0,first.windKmh!!,0.0)
++  assertEquals(270.0,first.windDirectionDeg!!,0.0)
++  assertEquals(1.2,first.previousHourRainMm!!,0.0)
++  assertNull(first.gustKmh);assertNull(first.visibilityMeters)
++  assertNull(data.hourly[1].details!!.windDirectionDeg)
++  assertNull(data.hourly[1].details!!.previousHourRainMm)
++ }
++}
