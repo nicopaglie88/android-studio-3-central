@@ -1,0 +1,13 @@
+{
+ "activation": "none: proposal only; no seed is applied by schema migration",
+ "projects": [
+  {"id":"EVOLUZIONE","mode":"isolated","tasks":[
+    {"id":"EVO2-104-SYNC-DIAG-OFFLINE","rev":1,"capability":"sync-diagnosis","priority":3,"reserve":false,"requires":["exact R2 source","PROSEGUI 1","workflow ref and SHA","Actions quota and hard zero"],"produces":"causally linked synthetic diagnosis JSON","rights":"private git read; no real data, APIs or devices","dependencies":[],"quota":"Actions, Cloudflare Workers/D1","state":"candidate"},
+    {"id":"EVO2-104-UPDATE-COMPONENT-OFFLINE","rev":1,"capability":"update-offline","priority":20,"reserve":true,"requires":["PROSEGUI 1","workflow ref and SHA","Actions quota and hard zero"],"produces":"offline JVM component report","rights":"read only","dependencies":[],"quota":"Actions, Cloudflare Workers/D1","state":"candidate"},
+    {"id":"EVO2-104-SYNC-ROOT-CAUSE","rev":3,"capability":"android-device-acceptance","state":"blocked","resume_when":"authorized Android/WebView environment and permitted synthetic dataset; device evidence required for acceptance, not covered here","quota":"device"}]},
+  {"id":"CONTROLLO_H24","mode":"manual_only","state":"blocked","resume_when":"separate exact mandate and supported capability; live registry read showed isolated_cloud, not authorization to override this denial"},
+  {"id":"MG3_DASHBOARD","mode":"paused","state":"blocked","resume_when":"Nico lifts pause; then verify policy, route and authenticated approved executor"}
+ ],
+ "work":"not enabled; unknown current short and weekly budget blocks it",
+ "gmail":"TEST","slack":"suspended","r7":"no reuse for real work; do not repoint TEST"
+}

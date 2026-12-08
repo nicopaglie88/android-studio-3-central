@@ -1,0 +1,9 @@
+{
+  "name": "h24-v6-executor-isolated-candidate",
+  "main": "./worker-executor.mjs",
+  "compatibility_date": "2026-03-10",
+  "workers_dev": false,
+  "preview_urls": false,
+  "vars": {"H24_V6_EXEC_APPROVED_REPOS":""},
+  "d1_databases": [{"binding":"DB","database_name":"h24-v6-local-fixture","database_id":"a5be340a-2927-43ef-9d6c-223802bd8351"}]
+}

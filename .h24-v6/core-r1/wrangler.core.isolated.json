@@ -1,0 +1,10 @@
+{
+  "name": "h24-v6-core-isolated-candidate",
+  "main": "./isolated-core.mjs",
+  "compatibility_date": "2026-03-10",
+  "workers_dev": false,
+  "preview_urls": false,
+  "vars": {"H24_V6_OBSERVE_ENABLED":"0","H24_V6_EXEC_ENABLED":"0","H24_V6_HINT_ENABLED":"0"},
+  "d1_databases": [{"binding":"DB","database_name":"h24-v6-local-fixture","database_id":"a5be340a-2927-43ef-9d6c-223802bd8351"}],
+  "services": [{"binding":"V6_PROJECT_EXECUTOR","service":"h24-v6-executor-isolated-candidate","entrypoint":"V6ProjectExecutor"}]
+}

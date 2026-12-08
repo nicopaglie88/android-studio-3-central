@@ -7,6 +7,19 @@ CREATE TABLE h24_v6_runtime (
  starts_per_hour INTEGER NOT NULL CHECK(starts_per_hour BETWEEN 1 AND 10),
  CHECK(budget_valid_until>budget_checked_at AND budget_valid_until<=budget_checked_at+900)
 );
+-- Capability evidence is separate from task authorization. No seed rows on installation.
+CREATE TABLE h24_v6_project_gate (
+ project_id TEXT PRIMARY KEY REFERENCES h24_project_policy(project_id),
+ mode TEXT NOT NULL CHECK(mode IN ('isolated','manual_only','paused'))
+);
+CREATE TABLE h24_v6_capability (
+ project_id TEXT NOT NULL REFERENCES h24_project_policy(project_id), operation TEXT NOT NULL,
+ adapter TEXT NOT NULL, capability_state TEXT NOT NULL CHECK(capability_state IN ('candidate','available','blocked')),
+ output_kind TEXT NOT NULL, prerequisites TEXT NOT NULL, rights TEXT NOT NULL,
+ quota_kind TEXT NOT NULL CHECK(quota_kind IN ('actions','workers','work','device','none')),
+ resume_when TEXT NOT NULL,
+ PRIMARY KEY(project_id,operation)
+);
 CREATE TABLE h24_v6_allow (
  project_id TEXT NOT NULL, step_id TEXT NOT NULL, plan_revision INTEGER NOT NULL,
  policy_revision INTEGER NOT NULL,onboarding_revision INTEGER NOT NULL,
@@ -55,7 +68,7 @@ CREATE TABLE h24_v6_execution (
  repo_id INTEGER NOT NULL, workflow_id INTEGER NOT NULL, repo_full TEXT NOT NULL,
  branch TEXT NOT NULL, head TEXT NOT NULL, proof_digest TEXT NOT NULL, operation TEXT NOT NULL,
  native_run INTEGER, observed_at INTEGER, completed_at INTEGER,
- completed_digest TEXT, next_project TEXT, next_step TEXT, next_revision INTEGER,
+ completed_digest TEXT, product_sha256 TEXT, product_json TEXT, next_project TEXT, next_step TEXT, next_revision INTEGER,
  UNIQUE (repo_id,native_run),
  CHECK((submission_ref IS NULL)=(sent_at IS NULL)),
  CHECK(provider_entered_at IS NULL OR (sent_at IS NOT NULL AND provider_entered_at>=sent_at)),
@@ -67,11 +80,13 @@ CREATE INDEX h24_v6_submission_times ON h24_v6_execution(sent_at);
 CREATE VIEW h24_v6_authorized AS
 SELECT a.*, q.priority
 FROM h24_v6_allow a
+ JOIN h24_v6_project_gate pg ON pg.project_id=a.project_id AND pg.mode='isolated'
+ JOIN h24_v6_capability cap ON cap.project_id=a.project_id AND cap.operation=a.operation
  JOIN h24_ready_step_v1 q USING(project_id,step_id,plan_revision,policy_revision,onboarding_revision)
  JOIN h24_project_policy p ON p.project_id=a.project_id AND p.mode='active' AND p.policy_revision=a.policy_revision
  JOIN h24_supervision_routes r ON r.project_id=a.project_id AND r.policy_revision=a.policy_revision AND r.onboarding_revision=a.onboarding_revision
  JOIN h24_handoff_request h ON h.request_key=a.request_key AND h.decision_id=a.decision_id
-WHERE r.mode='active' AND r.enabled=1 AND r.read_handoff=1 AND r.exec_modes='isolated_cloud'
+WHERE cap.capability_state='available' AND cap.adapter='github-private-v1' AND cap.quota_kind='actions' AND r.mode='active' AND r.enabled=1 AND r.read_handoff=1 AND r.exec_modes='isolated_cloud'
  AND r.source_ref=q.source_ref AND r.mandate_ref=q.mandate_ref AND r.spec_ref=q.spec_ref
  AND h.source_ref=q.source_ref AND h.project_id=q.project_id AND h.status='decided' AND h.outcome='PROSEGUI' AND h.conflict=0
  AND h.task=q.step_id AND h.revision=q.plan_revision
@@ -86,3 +101,19 @@ AND NOT EXISTS(SELECT 1 FROM h24_step_dispatch_v1 s WHERE s.project_id=a.project
  (s.state IN ('reserved','running','uncertain') AND (a.read_scope IS NULL OR s.v6_read_scope IS NULL OR s.v6_read_scope=a.read_scope))))
 AND (SELECT count(*) FROM h24_step_dispatch_v1 s WHERE s.project_id=a.project_id
  AND s.state IN ('reserved','running','uncertain')) < coalesce((SELECT cap FROM h24_v6_read_overlap WHERE project_id=a.project_id),1);
+
+CREATE TABLE h24_v6_quarantine (
+ claim_ref TEXT PRIMARY KEY REFERENCES h24_v6_execution(claim_ref),
+ run_id INTEGER NOT NULL, concluded TEXT NOT NULL, disposition TEXT NOT NULL,
+ observed_at INTEGER NOT NULL, started_at INTEGER NOT NULL, finished_at INTEGER NOT NULL,
+ product_sha256 TEXT, product_json TEXT,
+ CHECK(finished_at>=started_at AND observed_at>=finished_at),
+ CHECK(disposition IN ('authorization_changed','proof_rejected'))
+);
+CREATE TRIGGER h24_v6_quarantine_receipt AFTER INSERT ON h24_v6_quarantine BEGIN
+ UPDATE h24_step_dispatch_v1 SET state='blocked',reason='terminal_'||NEW.disposition,
+   started_at=NEW.started_at,finished_at=NEW.finished_at,exec_ref='github-run:'||NEW.run_id
+ WHERE claim_ref=NEW.claim_ref AND state IN ('uncertain','running')
+ AND EXISTS(SELECT 1 FROM h24_v6_execution WHERE claim_ref=NEW.claim_ref AND native_run=NEW.run_id AND provider_entered_at IS NOT NULL);
+ SELECT CASE WHEN changes()<>1 THEN RAISE(ABORT,'H24_UNPROVEN_TERMINAL') END;
+END;

@@ -1,3 +1,4 @@
+import {inspectProduct} from './product.mjs';
 const int=n=>Number.isSafeInteger(n)&&n>0;
 const hex=(s,n)=>typeof s==='string'&&s.length===n&&/^[0-9a-f]+$/.test(s);
 const allowed=a=>a&&/^[A-Za-z0-9][A-Za-z0-9-]{0,38}\/[A-Za-z0-9][A-Za-z0-9_.-]{0,99}$/.test(a.repo_full)&&int(a.repo_id)&&int(a.workflow_id)&&
@@ -17,8 +18,9 @@ export function verifiedCommit(a,c,run,proof,now){
  if(!matches(a,c,run)||run.status!=='completed'||run.conclusion!=='success')return null;
  const startedAt=epoch(run.run_started_at),finishedAt=epoch(run.updated_at);
  if(!int(startedAt)||!int(finishedAt)||finishedAt<startedAt||finishedAt>now||!proof?.authenticated||
+  (a.operation!=='commit-offline'&&(!hex(proof.productHash,64)||typeof proof.productBytes!=='string'))||
   proof.runId!==run.id||proof.commit!==a.head||proof.digest!==a.proof_digest||proof.correlation!==c)return null;
- return {kind:'commit',id:run.id,repoId:a.repo_id,repoFull:a.repo_full,workflowId:a.workflow_id,head:a.head,digest:a.proof_digest,correlation:c,startedAt,finishedAt};
+ return {kind:'commit',id:run.id,repoId:a.repo_id,repoFull:a.repo_full,workflowId:a.workflow_id,head:a.head,digest:a.proof_digest,correlation:c,startedAt,finishedAt,productHash:proof.productHash,productBytes:proof.productBytes};
 }
 export function makeGitHub({token,origin='https://api.github.com',fetch=globalThis.fetch}){
  if(origin!=='https://api.github.com'||typeof token!=='string'||!token.trim()||/[\x00-\x1f\x7f]/.test(token.trim()))throw Error('provider_config');
@@ -32,6 +34,26 @@ export function makeGitHub({token,origin='https://api.github.com',fetch=globalTh
    if(r.status!==200)return {status:r.status};
    const v=await r.json();return {status:200,data:v};
   }catch{return null;}finally{clearTimeout(timer);}
+ };
+ const log=async(a,job)=>{
+  if(!allowed(a)||!int(job))return null;
+  const abort=AbortSignal.timeout(7500), path='/actions/jobs/'+job+'/logs';
+  try {
+   let res=await fetch(origin+'/repos/'+a.repo_full+path,{redirect:'manual',signal:abort,
+    headers:{Authorization:'Bearer '+token.trim(),Accept:mime,'User-Agent':'H24-V6','X-GitHub-Api-Version':'2026-03-10'}});
+   if(res.status===302){
+    const u=new URL(res.headers.get('location')??'');
+    if(u.protocol!=='https:'||u.port||u.username||u.password||u.hash||
+      !(/\.blob\.core\.windows\.net$/.test(u.hostname)||/\.actions\.githubusercontent\.com$/.test(u.hostname)))return null;
+    // Signed one-hop URL only; never forward auth, cookies, or any secret.
+    res=await fetch(u.href,{redirect:'error',signal:abort,credentials:'omit'});
+   }
+   if(res.status!==200||!res.body)return null;
+   const r=res.body.getReader(), d=new TextDecoder('utf-8',{fatal:true});let total=0,out='';
+   while(true){const {value,done}=await r.read();if(done)break;total+=value.byteLength;
+    if(total>262144){await r.cancel();return {invalid:true};}out+=d.decode(value,{stream:true});}
+   return {text:out+d.decode()};
+  }catch{return null;}
  };
  return {
   async preflight(a){
@@ -66,10 +88,18 @@ export function makeGitHub({token,origin='https://api.github.com',fetch=globalTh
    if(!matches(a,c,run)||run.status!=='completed'||run.conclusion!=='success')return null;
    const r=await api(a,'/actions/runs/'+run.id+'/jobs?filter=latest&per_page=20');
    const jobs=r?.data?.jobs;
-   if(!Array.isArray(jobs)||r.data.total_count!==1||jobs.length!==1)return null;
+   if(!Array.isArray(jobs))return null;
+   if(r.data.total_count!==1||jobs.length!==1)return {invalid:true};
    const j=jobs[0], ok=name=>j.steps?.filter(q=>q.name===name&&q.conclusion==='success').length===1;
-   if(j.run_id!==run.id||j.head_sha!==a.head||j.name!=='verify-source-checkpoint'||j.conclusion!=='success'||!ok(guardStep)||!operations.has(a.operation)||!ok(proofStep(a.operation)))return null;
-   return {authenticated:true,runId:run.id,commit:j.head_sha,correlation:c,digest:await manifestFingerprint(j.head_sha,a.workflow_id,a.operation)};
+   if(j.run_id!==run.id||j.head_sha!==a.head||j.name!=='verify-source-checkpoint'||j.conclusion!=='success'||!ok(guardStep)||!operations.has(a.operation)||!ok(proofStep(a.operation)))return {invalid:true};
+   const fingerprint=await manifestFingerprint(j.head_sha,a.workflow_id,a.operation);
+   if(fingerprint!==a.proof_digest)return {invalid:true};
+   let product={};
+   if(a.operation!=='commit-offline'){
+    const contents=await log(a,j.id); if(!contents||contents.invalid)return contents;
+    product=await inspectProduct(contents.text,a,c,run);if(product.invalid)return product;
+   }
+   return {authenticated:true,runId:run.id,commit:j.head_sha,correlation:c,digest:fingerprint,...product};
   }
  };
 }

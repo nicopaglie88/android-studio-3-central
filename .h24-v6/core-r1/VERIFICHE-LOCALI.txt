@@ -1,0 +1,11 @@
+PASS isolated: sequential handoffs, independent same-project reads when explicitly allowed, writer and duplicate denied, uncertain recovery, pause/manual, stale quota, foreign repo denial, rollback refused while armed/open and restored with history.
+PASS SIGKILL resume before entry, new fenced lease, one send
+PASS SIGKILL resume after entry, native reconciliation, no resend
+PASS product: native job/readback mocked, report bytes, run/revision, merit, duplicates and no credential forwarding
+PASS completion hint: canonical readback, duplicate ignored, successor only, stop preserves readback, latency recorded
+PASS isolated manifests, same fixture binding, no routes or triggers, switches off
+PASS exact EV104 archive/hash and report byte-for-byte; branch workflow YAML dispatch-only
+Evo2UpdateRules.java: OK
+UpdatePipelineFixture.java: OK
+verify-update.sh: OK
+PASS: 6 offline release-to-consent fixtures; no APK, network or installation.

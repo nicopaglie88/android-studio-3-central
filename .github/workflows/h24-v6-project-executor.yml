@@ -66,11 +66,13 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          TZ=Europe/Rome node .h24-v6/core-r1/diagnosis/run.mjs | tee -a "$GITHUB_STEP_SUMMARY"
+          TZ=Europe/Rome node .h24-v6/core-r1/diagnosis/run.mjs | tee "$RUNNER_TEMP/h24-diagnosis.json" >> "$GITHUB_STEP_SUMMARY"
+          node .h24-v6/core-r1/emit-product.mjs sync-diagnosis "$RUNNER_TEMP/h24-diagnosis.json"
       - name: Verify the offline update contract
         if: inputs.step == 'EVO2-104-UPDATE-COMPONENT-OFFLINE' 
         shell: bash
         run: |
           set -euo pipefail
-          bash .h24-v6/core-r1/reserve/verify-update.sh
+          bash .h24-v6/core-r1/reserve/verify-update.sh | tee "$RUNNER_TEMP/h24-update.txt"
+          node .h24-v6/core-r1/emit-product.mjs update-offline "$RUNNER_TEMP/h24-update.txt"
           printf 'V6_COMPONENT_OK run_id=%s head=%s correlation=%s scope=EV_UPDATE_COMPONENT_OFFLINE\n' "$GITHUB_RUN_ID" "$GITHUB_SHA" "$CORRELATION"

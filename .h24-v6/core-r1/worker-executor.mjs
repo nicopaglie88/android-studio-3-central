@@ -13,8 +13,8 @@ export class V6ProjectExecutor extends WorkerEntrypoint {
  #gh(){return makeGitHub({token:this.env.H24_V6_GITHUB_EXEC_TOKEN});}
  #db(){return makeLedger(this.env.DB);}
  async preflight(a){return safeRepo(this.env,a)&&await this.#gh().preflight(a);}
- async dispatch(_a,k,c){
-  const q=await this.#db().enterProvider(c,k,now());
+ async dispatch(_a,k,c,lease){
+  const q=await this.#db().enterProvider(c,k,now(),lease);
   if(!safeRepo(this.env,q))return null;
   return this.#gh().dispatch(q,k);
  }
