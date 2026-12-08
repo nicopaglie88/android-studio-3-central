@@ -1,0 +1,125 @@
+{
+  "attempt": "staffetta-build104-adapter-acceptance-20261208",
+  "build": {
+    "code": 104,
+    "evidence": [
+      {
+        "file": "android/app/build.gradle.kts",
+        "line": 15
+      },
+      {
+        "file": "android/app/build.gradle.kts",
+        "line": 19
+      },
+      {
+        "file": "android/app/build.gradle.kts",
+        "line": 20
+      }
+    ],
+    "package": "it.evoluzione.app.evo2",
+    "version": "0.1.2"
+  },
+  "findings": [
+    {
+      "cases": [
+        {
+          "both_sources_with_new_data": false,
+          "case": "niente di nuovo",
+          "global_freshness_qa_model": true
+        },
+        {
+          "both_sources_with_new_data": false,
+          "case": "Health Connect rinviato",
+          "global_freshness_qa_model": true
+        },
+        {
+          "both_sources_with_new_data": false,
+          "case": "Zepp nuovo, Health Connect vuoto",
+          "global_freshness_qa_model": true
+        },
+        {
+          "both_sources_with_new_data": false,
+          "case": "Health Connect nuovo, Zepp vuoto",
+          "global_freshness_qa_model": true
+        },
+        {
+          "both_sources_with_new_data": true,
+          "case": "entrambe le fonti con nuovi dati",
+          "global_freshness_qa_model": true
+        }
+      ],
+      "classification": "source_condition_reproduced_with_synthetic_model",
+      "evidence": [
+        {
+          "file": "android/app/src/qa/assets/pwa/app.js",
+          "line": 1121
+        },
+        {
+          "file": "android/app/src/qa/assets/pwa/app.js",
+          "line": 1122
+        },
+        {
+          "file": "android/app/src/qa/assets/pwa/app.js",
+          "line": 669
+        }
+      ],
+      "id": "qa-global-toast",
+      "summary": "Nel WebView offline il messaggio globale dipende dal successo delle chiamate, non dal fatto che i dati siano nuovi."
+    },
+    {
+      "classification": "source_observation",
+      "evidence": [
+        {
+          "file": "android/app/src/main/java/it/evoluzione/app/MainActivity.kt",
+          "line": 193
+        },
+        {
+          "file": "android/app/src/main/java/it/evoluzione/app/MainActivity.kt",
+          "line": 195
+        },
+        {
+          "file": "android/app/src/main/java/it/evoluzione/app/MainActivity.kt",
+          "line": 294
+        },
+        {
+          "file": "android/app/src/main/java/it/evoluzione/app/HealthReader.kt",
+          "line": 43
+        }
+      ],
+      "id": "native-resume-hook",
+      "summary": "Il callback nativo onResume pubblica il riepilogo Allenamenti; non invoca direttamente HealthReader. Il bridge sync restituisce il conteggio dei valori e gli aggregati possono indicare la fonte."
+    },
+    {
+      "classification": "requires_android_or_deployed_asset_evidence",
+      "evidence": [
+        {
+          "file": "android/app/src/main/java/it/evoluzione/app/MainActivity.kt",
+          "line": 189
+        }
+      ],
+      "id": "qa-vs-live-webview",
+      "same_qa_and_pwa_bytes": false,
+      "summary": "Android live carica un URL, il laboratorio carica l’asset locale. Il ramo del toast riprodotto nell’asset QA non prova quale JavaScript fosse in esecuzione sul telefono."
+    }
+  ],
+  "not_claimed": [
+    "correction",
+    "real_account_test",
+    "android_emulator_test",
+    "new_apk",
+    "H24_live_dispatch"
+  ],
+  "project": "EVOLUZIONE",
+  "revision": 3,
+  "schema": "staffetta.ev104.sync-diagnosis.v1",
+  "scope": "exact_source_offline_diagnosis_not_device_acceptance",
+  "source_files": {
+    "android/app/build.gradle.kts": "bc6bae506e8eb1df2c3be100b49123bb4f8c2ea068b2acfdcfdfbe3c03914f8c",
+    "android/app/src/main/java/it/evoluzione/app/HealthReader.kt": "8e9edd5f6b0cc56b5ba2ad44f911480d0f84b26bc92a2e17de44f7265d40be0a",
+    "android/app/src/main/java/it/evoluzione/app/MainActivity.kt": "7994166bd301a1c15f29bad60994c8575b5a99b0a5ba3044503714e23878e904",
+    "android/app/src/qa/assets/pwa/app.js": "45e557e8d2a372654a5bd585e10509257a82073f5424b8ba16a7a99f3cf26b78",
+    "pwa/app.js": "7cc1564e53110b87b4379ccfd61a72c22279471ea4c5c60bf4d67a056b3c12cb"
+  },
+  "source_sha256": "d5c5cb6ff1a48145b54f0e9a61454b7b4c00a464081d1a53a07e8dd0d4c7a710",
+  "task": "EVO2-104-SYNC-ROOT-CAUSE"
+}
