@@ -1,0 +1,59 @@
+name: H24 V6 project executor
+run-name: H24-V6 ${{ inputs.correlation }}
+on:
+  workflow_dispatch:
+    inputs:
+      project:
+        description: Approved H24 project
+        type: string
+        required: true
+      step:
+        description: Approved H24 step
+        type: string
+        required: true
+      correlation:
+        description: Immutable claim digest
+        type: string
+        required: true
+      expected_head:
+        description: Approved commit SHA
+        type: string
+        required: true
+permissions:
+  contents: read
+concurrency:
+  group: h24-v6-project-single-writer
+  cancel-in-progress: false
+jobs:
+  verify-source-checkpoint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      PROJECT: ${{ inputs.project }}
+      STEP: ${{ inputs.step }}
+      CORRELATION: ${{ inputs.correlation }}
+      EXPECTED_HEAD: ${{ inputs.expected_head }}
+      APPROVED_REF: ${{ vars.H24_V6_EXEC_APPROVED_REF }}
+      APPROVED_SHA: ${{ vars.H24_V6_EXEC_APPROVED_SHA }}
+      ARMED: ${{ vars.H24_V6_EXEC_ARMED }}
+    steps:
+      - name: Require exact authorization
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$ARMED" == yes && "$GITHUB_REPOSITORY" == nicopaglie88/android-studio-3-central ]]
+          [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && "$GITHUB_RUN_ATTEMPT" == 1 ]]
+          [[ "$PROJECT:$STEP" == EVOLUZIONE:EVO2-104-UPDATE-CHANNEL-QA ]]
+          [[ "$APPROVED_REF" == refs/heads/h24-v6/candidato-esecutore && "$GITHUB_REF" == "$APPROVED_REF" ]]
+          [[ "$CORRELATION" =~ ^[0-9a-f]{64}$ && "$EXPECTED_HEAD" =~ ^[0-9a-f]{40}$ ]]
+          [[ "$APPROVED_SHA" == "$EXPECTED_HEAD" && "$GITHUB_SHA" == "$EXPECTED_HEAD" ]]
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+      - name: Verify the offline update contract
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash .h24-v6/executor/verify-update.sh
+          printf 'V6_COMPONENT_OK run_id=%s head=%s correlation=%s scope=EV_UPDATE_OFFLINE\n' "$GITHUB_RUN_ID" "$GITHUB_SHA" "$CORRELATION"
