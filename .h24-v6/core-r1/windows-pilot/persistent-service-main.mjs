@@ -1,5 +1,5 @@
 import {execFileSync} from 'node:child_process';
-import {readFileSync,existsSync} from 'node:fs';
+import {readFileSync,existsSync,writeFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {makePersistentPrivateLink} from './cloud-persistent/windows-pilot/persistent-private-link.mjs';
@@ -23,7 +23,13 @@ try{
    let privateKey;
    try{privateKey=await crypto.subtle.importKey('pkcs8',pkcs8,'Ed25519',false,['sign']);}finally{pkcs8.fill(0);delete cfg.pkcs8;}
    const transport=makePersistentPrivateLink({expectedOrigin:settings.origin,settings:cfg,privateKey});
-   await maintainLinkOnly({transport,signal:ctl.signal});
+   const proof=fileURLToPath(new URL('../data/persistent-link-first-proof.json',import.meta.url));
+   let recorded=false;
+   await maintainLinkOnly({transport,signal:ctl.signal,onState(state){
+    if(state==='connected'&&!recorded){
+     try{writeFileSync(proof,JSON.stringify({state:'CORE_AUTHENTICATED',pid:process.pid,utc:new Date().toISOString()}),{flag:'wx',encoding:'utf8'});recorded=true;}catch{}
+    }
+   }});
   }
  }
 }catch{ /* Any bootstrap error leaves network access closed. */ }
