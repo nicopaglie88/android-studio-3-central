@@ -1,0 +1,18 @@
+✔ gates scope/time/quota before an external call (0.981861ms)
+✔ require fenced D1 entry, submit one attempt with trusted text (0.966258ms)
+✔ timeout or malformed receipt is uncertain, not retryable (0.359474ms)
+✔ deduplicate/deny ambiguous provider recovery and reject proof mismatch (0.22159ms)
+✔ verified completion only from artifact bound to exact receipt and revision (0.234528ms)
+✔ reject mismatched receipt URL and run with provider text alone (0.177353ms)
+✔ unauthentic transport is ignored before reading private state (0.811957ms)
+✔ commit precedes notification; duplicate completion cannot notify twice (0.521175ms)
+✔ queue outage preserves committed outbox for existing recovery (0.372614ms)
+✔ pause preserves previous verified proof but creates no successor (0.187739ms)
+ℹ tests 10
+ℹ suites 0
+ℹ pass 10
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 161.597026
