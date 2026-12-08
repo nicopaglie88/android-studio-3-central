@@ -1,0 +1,115 @@
+import {matches} from './transport.mjs';
+const time=x=>Number.isSafeInteger(x)&&x>0;
+const id=x=>typeof x==='string'&&/^[a-zA-Z0-9._:-]{1,120}$/.test(x);
+const hex=(s,n)=>typeof s==='string'&&s.length===n&&/^[0-9a-f]+$/.test(s);
+const runtime=`SELECT * FROM h24_v6_runtime c WHERE c.id=1 AND c.armed=1 AND c.zero_spend=1
+ AND c.budget_checked_at<=? AND c.budget_valid_until>?`;
+const matched=`a.request_key=s.request_key AND a.decision_id=s.decision_id AND a.policy_revision=s.policy_revision
+ AND a.repo_id=e.repo_id AND a.workflow_id=e.workflow_id AND a.repo_full=e.repo_full AND a.branch=e.branch AND a.head=e.head AND a.proof_digest=e.proof_digest`;
+const join=`FROM h24_step_dispatch_v1 s JOIN h24_v6_execution e USING(claim_ref)`;
+const guard=`EXISTS(SELECT 1 FROM h24_v6_authorized a WHERE a.project_id=s.project_id AND a.step_id=s.step_id
+ AND a.plan_revision=s.plan_revision AND ${matched})`;
+export function makeLedger(db){
+ if(!db?.prepare||!db?.batch)throw Error('missing D1');
+ const st=(q,...p)=>db.prepare(q).bind(...p);
+ const first=(q,...p)=>st(q,...p).first();
+ const rows=async(q,...p)=>(await st(q,...p).all()).results??[];
+ const can=async(c,now)=>!!await first(`SELECT 1 ${join} WHERE s.claim_ref=? AND s.state IN ('reserved','uncertain') AND ${guard} AND EXISTS(${runtime})`,c,now,now);
+ return {
+  async eligible(now){return time(now)?await rows(`SELECT a.* FROM h24_v6_eligible a WHERE EXISTS(${runtime}) ORDER BY priority,project_id,step_id LIMIT 20`,now,now):[]},
+  async open(){return rows(`SELECT s.project_id,s.step_id,s.plan_revision,s.policy_revision,s.state,s.claim_ref,s.reserved_at,e.* ${join}
+     WHERE s.state IN('reserved','uncertain','running') ORDER BY s.reserved_at LIMIT 6`)},
+  async reserve(a,c,k,now){
+   if(!id(c)||!hex(k,64)||!time(now))return false;
+   try {
+    const z=await db.batch([
+     st(`INSERT INTO h24_step_dispatch_v1(project_id,step_id,plan_revision,request_key,decision_id,policy_revision,origin,cause_ref,claim_ref,state,reserved_at)
+     SELECT a.project_id,a.step_id,a.plan_revision,a.request_key,a.decision_id,a.policy_revision,'scheduled',?,?, 'reserved',?
+     FROM h24_v6_eligible a JOIN (${runtime}) ctl ON 1=1 WHERE a.project_id=? AND a.step_id=? AND a.plan_revision=?
+     AND a.policy_revision=? AND a.request_key=? AND a.decision_id=? AND a.repo_id=? AND a.workflow_id=? AND a.repo_full=?
+     AND a.branch=? AND a.head=? AND a.proof_digest=?
+     AND (SELECT count(*) FROM h24_step_dispatch_v1 s JOIN h24_v6_execution e USING(claim_ref) WHERE s.state IN('reserved','uncertain','running')) < ctl.parallel_cap
+     AND (SELECT count(*) FROM h24_v6_execution e WHERE e.sent_at>?-3600) < ctl.starts_per_hour
+     ON CONFLICT DO NOTHING RETURNING claim_ref`,
+     'existing-core-tick:'+now,c,now,now,now,a.project_id,a.step_id,a.plan_revision,a.policy_revision,a.request_key,a.decision_id,a.repo_id,a.workflow_id,a.repo_full,a.branch,a.head,a.proof_digest,now),
+     st(`INSERT INTO h24_v6_execution(claim_ref,correlation,repo_id,workflow_id,repo_full,branch,head,proof_digest)
+        SELECT claim_ref,?,?,?,?,?,?,? FROM h24_step_dispatch_v1 WHERE claim_ref=? AND state='reserved'
+        AND NOT EXISTS(SELECT 1 FROM h24_v6_execution WHERE claim_ref=?) RETURNING claim_ref`,k,a.repo_id,a.workflow_id,a.repo_full,a.branch,a.head,a.proof_digest,c,c)
+    ]);return z.every(q=>q.results?.[0]?.claim_ref===c);
+   }catch{return false;}
+  },
+  authorizable:can,
+  async begin(c,barrier,now){
+   if(!id(c)||!id(barrier)||!time(now))return false;
+   try{
+    const z=await db.batch([
+     st(`UPDATE h24_v6_execution SET submission_ref=?,sent_at=? WHERE claim_ref=? AND submission_ref IS NULL AND EXISTS(
+      SELECT 1 ${join} JOIN (${runtime}) ctl ON 1=1 WHERE s.claim_ref=? AND s.state='reserved' AND ${guard}
+      AND (SELECT count(*) FROM h24_v6_execution WHERE sent_at>?-3600)<ctl.starts_per_hour) RETURNING claim_ref`,barrier,now,c,now,now,c,now),
+     st(`UPDATE h24_step_dispatch_v1 SET state='uncertain',reason='submission_barrier_entered' WHERE claim_ref=? AND state='reserved'
+       AND EXISTS(SELECT 1 FROM h24_v6_execution WHERE claim_ref=? AND submission_ref=?) RETURNING claim_ref`,c,c,barrier)
+    ]);return z.every(q=>q.results?.[0]?.claim_ref===c);
+   }catch{return false;}
+  },
+  async enterProvider(c,k,now){
+   if(!id(c)||!hex(k,64)||!time(now))return null;
+   // This is the at-most-once fence on the executor side of the private Worker binding.
+   const won=await first(`UPDATE h24_v6_execution SET provider_entered_at=? WHERE claim_ref=? AND correlation=? AND provider_entered_at IS NULL
+    AND sent_at<=? AND sent_at>=?-35 AND EXISTS(SELECT 1 ${join} WHERE s.claim_ref=? AND s.state='uncertain'
+    AND ${guard} AND EXISTS(${runtime})) RETURNING claim_ref`,now,c,k,now,now,c,now,now);
+   return won?this.claimForRead(c,k):null;
+  },
+  async claimForRead(c,k){
+   if(!id(c)||!hex(k,64))return null;
+   return first(`SELECT s.project_id,s.step_id,s.plan_revision,s.policy_revision,s.state,s.claim_ref,s.reserved_at,e.* ${join}
+     WHERE s.claim_ref=? AND e.correlation=? AND e.provider_entered_at IS NOT NULL
+     AND s.state IN('uncertain','running')`,c,k);
+  },
+  async noteRun(c,runId,now){
+   if(!id(c)||!time(runId)||!time(now))return false;
+   try{
+    await first(`UPDATE h24_v6_execution SET native_run=?,observed_at=? WHERE claim_ref=? AND native_run IS NULL AND provider_entered_at IS NOT NULL
+       AND EXISTS(SELECT 1 FROM h24_step_dispatch_v1 WHERE claim_ref=? AND state IN('uncertain','running')) RETURNING claim_ref`,runId,now,c,c);
+    return !!await first('SELECT 1 FROM h24_v6_execution WHERE claim_ref=? AND native_run=?',c,runId);
+   }catch{return false;}
+  },
+  async findRun(c){return (await first('SELECT native_run FROM h24_v6_execution WHERE claim_ref=?',c))?.native_run??null},
+  async markStarted(a,run,now){
+   const t=Math.floor(Date.parse(run?.run_started_at)/1000);
+   if(!matches(a,a.correlation,run)||a.native_run!==run.id||!time(t)||t>now||t<a.sent_at-2)return false;
+   try{return !!await first(`UPDATE h24_step_dispatch_v1 SET state='running',exec_ref=?,started_at=?,reason=NULL WHERE claim_ref=? AND state='uncertain'
+     AND EXISTS(SELECT 1 ${join} WHERE s.claim_ref=? AND e.native_run=? AND ${guard}) RETURNING claim_ref`,
+     'github-run:'+run.id,t,a.claim_ref,a.claim_ref,run.id);}catch{return false;}
+  },
+  async closeFailure(a,run,now){
+   const t=Math.floor(Date.parse(run?.updated_at)/1000);
+   if(!matches(a,a.correlation,run)||a.native_run!==run.id||run.status!=='completed'||
+      !['failure','cancelled','timed_out','action_required','startup_failure','stale','skipped','neutral'].includes(run.conclusion)||!time(t)||t>now||t<a.sent_at-2)return false;
+   try{return !!await first(`UPDATE h24_step_dispatch_v1 SET state='failed',finished_at=?,reason=? WHERE claim_ref=? AND state IN('uncertain','running')
+     AND EXISTS(SELECT 1 ${join} WHERE s.claim_ref=? AND e.native_run=? AND ${guard}) RETURNING claim_ref`,
+     t,'github_'+run.conclusion,a.claim_ref,a.claim_ref,run.id);}catch{return false;}
+  },
+  async completed(c){return first('SELECT * FROM h24_v6_execution WHERE claim_ref=? AND completed_at IS NOT NULL',c)},
+  async close(c,r,now){
+   if(!id(c)||!time(now)||r?.kind!=='commit'||!time(r.id)||!time(r.startedAt)||!time(r.finishedAt)||r.finishedAt<r.startedAt||r.finishedAt>now||!hex(r.head,40)||!hex(r.digest,64)||!hex(r.correlation,64))return false;
+   const proof='github:'+r.repoId+'/actions/runs/'+r.id+'#commit='+r.head+';sha256='+r.digest;
+   // R1 result and next internally consistent candidate are written atomically. No cascade past pause or policy revision.
+   try{
+    const z=await db.batch([
+     st(`UPDATE h24_step_dispatch_v1 SET state='completed',exec_ref=?,started_at=?,finished_at=?,proof_ref=?,reason=NULL WHERE claim_ref=? AND state IN ('uncertain','running') AND EXISTS(
+      SELECT 1 ${join} WHERE s.claim_ref=? AND e.native_run=? AND e.repo_id=? AND e.workflow_id=? AND e.head=? AND e.proof_digest=? AND e.correlation=? AND e.sent_at<=?+2 AND ${guard}) RETURNING claim_ref`,
+     'github-run:'+r.id,r.startedAt,r.finishedAt,proof,c,c,r.id,r.repoId,r.workflowId,r.head,r.digest,r.correlation,r.startedAt),
+     st(`UPDATE h24_ready_step_v1 AS q SET state='verified',proof_ref=?,reason=NULL,updated_at=?
+     WHERE q.state='candidate' AND EXISTS(SELECT 1 FROM h24_step_dispatch_v1 s WHERE s.claim_ref=? AND s.state='completed' AND s.proof_ref=? AND s.project_id=q.project_id
+     AND s.step_id=q.step_id AND s.plan_revision=q.plan_revision AND s.policy_revision=q.policy_revision)
+     AND EXISTS(SELECT 1 FROM h24_v6_execution e WHERE e.claim_ref=? AND e.completed_at IS NULL) RETURNING step_id`,proof,now,c,proof,c),
+     st(`WITH n AS(SELECT a.project_id,a.step_id,a.plan_revision FROM h24_v6_eligible a
+       JOIN h24_step_dispatch_v1 s ON s.claim_ref=? AND s.project_id=a.project_id WHERE EXISTS(${runtime}) ORDER BY a.priority,a.step_id LIMIT 1)
+      UPDATE h24_v6_execution SET completed_at=?,completed_digest=?, (next_project,next_step,next_revision)=(SELECT project_id,step_id,plan_revision FROM n)
+      WHERE claim_ref=? AND completed_at IS NULL AND EXISTS(SELECT 1 FROM h24_step_dispatch_v1 s JOIN h24_ready_step_v1 q USING(project_id,step_id,plan_revision)
+      WHERE s.claim_ref=? AND s.state='completed' AND s.proof_ref=? AND q.state='verified' AND q.proof_ref=?) RETURNING claim_ref`,c,now,now,now,r.digest,c,c,proof,proof)
+    ]);return z.every(q=>q.results?.length===1);
+   }catch{return false;}
+  }
+ };
+}
