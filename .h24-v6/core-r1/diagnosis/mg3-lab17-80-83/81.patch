@@ -1,0 +1,159 @@
+--- a/app-dashboard/src/main/kotlin/it/mg3dashboard/app/WeatherCarService.kt
++++ b/app-dashboard/src/main/kotlin/it/mg3dashboard/app/WeatherCarService.kt
+@@ -35,9 +35,19 @@
+         .addAllowedHosts(androidx.car.app.R.array.hosts_allowlist_sample)
+         .build()
+ 
+-    override fun onCreateSession(): Session = object : Session() {
+-        override fun onCreateScreen(intent: Intent): Screen = WeatherCarScreen(carContext)
+-    }
++    override fun onCreateSession(): Session = WeatherCarSession()
++}
++
++private class WeatherCarSession : Session() {
++    private val controller by lazy { CarWeatherSessionController(carContext) }
++    init {
++        lifecycle.addObserver(object : DefaultLifecycleObserver {
++            override fun onStart(owner: LifecycleOwner) { controller.start() }
++            override fun onStop(owner: LifecycleOwner) { controller.stop() }
++            override fun onDestroy(owner: LifecycleOwner) { controller.stop() }
++        })
++    }
++    override fun onCreateScreen(intent: Intent): Screen = WeatherCarScreen(carContext, controller)
+ }
+ 
+ internal data class CarWeatherSnapshot(val city: WeatherTarget?, val rows: List<LiveWeatherRow>, val manual: Boolean = false)
+@@ -97,51 +107,63 @@
+     }
+ }
+ 
+-private class WeatherCarScreen(context: CarContext) : Screen(context) {
++private data class SessionWeatherState(val snapshot: CarWeatherSnapshot, val status: String?, val offerPermission: Boolean)
++
++private class CarWeatherSessionController(private val context: CarContext) {
+     private val handler = Handler(Looper.getMainLooper())
+-    private var last: State? = null
+-    private var detailOpen = false
+-    private data class State(val snapshot: CarWeatherSnapshot, val status: String?, val offerPermission: Boolean)
+-    private val automatic = ProjectedWeather(context) { refreshTemplate() }
+-    private val accessObserver: () -> Unit = {
+-        automatic.accessChanged()
+-        refreshTemplate()
+-    }
+-
+-    private fun state(): State {
+-        val local = automatic.snapshot()
+-        val manual = CarWeatherView.snapshot(
+-            DashboardWeather.state, System.currentTimeMillis() / 1000L, SystemClock.elapsedRealtime()
+-        ).copy(manual = true)
+-        return State(CarWeatherView.preferred(local, manual), automatic.status(), !automatic.hasPermission())
+-    }
+-
+-    private fun refreshTemplate() { if (state() != last) invalidate() }
++    private var active = false
++    private val observers = mutableSetOf<() -> Unit>()
++    private fun changed() { observers.toList().forEach { it() } }
++    private val automatic = ProjectedWeather(context) { changed() }
++    private val accessObserver: () -> Unit = { automatic.accessChanged(); changed() }
+     private val tick = object : Runnable {
+         override fun run() {
++            if (!active) return
+             if (WeatherLocationSessionService.active && !automatic.hasPermission())
+-                WeatherLocationSessionService.stopFromPhone(carContext)
++                WeatherLocationSessionService.stopFromPhone(context)
+             automatic.tick()
+-            refreshTemplate()
+-            handler.postDelayed(this, 5000L)
+-        }
+-    }
+-
++            changed()
++            if (active) handler.postDelayed(this, 5000L)
++        }
++    }
++    fun start() {
++        if (active) return
++        active = true
++        WeatherLocationSessionService.observeAccess(accessObserver)
++        WeatherLocationSessionService.projectionVisible(true)
++        automatic.start()
++        handler.post(tick)
++    }
++    fun stop() {
++        if (!active) return
++        active = false
++        handler.removeCallbacks(tick)
++        WeatherLocationSessionService.removeAccessObserver(accessObserver)
++        automatic.stop()
++        WeatherLocationSessionService.projectionVisible(false)
++        changed()
++    }
++    fun observe(listener: () -> Unit) { observers.add(listener) }
++    fun remove(listener: () -> Unit) { observers.remove(listener) }
++    fun permissionChanged() { if (active) { automatic.accessChanged(); automatic.tick(); changed() } }
++    fun state(): SessionWeatherState {
++        val manual = CarWeatherView.snapshot(DashboardWeather.state, System.currentTimeMillis() / 1000L,
++            SystemClock.elapsedRealtime()).copy(manual = true)
++        return SessionWeatherState(CarWeatherView.preferred(if (active) automatic.snapshot() else null, manual),
++            automatic.status(), !automatic.hasPermission())
++    }
++}
++
++private class WeatherCarScreen(context: CarContext, private val controller: CarWeatherSessionController) : Screen(context) {
++    private var last: SessionWeatherState? = null
++    private var detailOpen = false
++    private fun state() = controller.state()
++    private val listener: () -> Unit = { if (state() != last) invalidate() }
+     init {
+         lifecycle.addObserver(object : DefaultLifecycleObserver {
+-            override fun onStart(owner: LifecycleOwner) {
+-                WeatherLocationSessionService.observeAccess(accessObserver)
+-                WeatherLocationSessionService.projectionVisible(true)
+-                automatic.start()
+-                handler.removeCallbacks(tick)
+-                handler.post(tick)
+-            }
+-            override fun onStop(owner: LifecycleOwner) {
+-                handler.removeCallbacks(tick)
+-                WeatherLocationSessionService.removeAccessObserver(accessObserver)
+-                automatic.stop()
+-                WeatherLocationSessionService.projectionVisible(false)
+-            }
++            override fun onStart(owner: LifecycleOwner) { controller.observe(listener) }
++            override fun onStop(owner: LifecycleOwner) { controller.remove(listener) }
++            override fun onDestroy(owner: LifecycleOwner) { controller.remove(listener) }
+         })
+     }
+ 
+@@ -153,8 +175,7 @@
+             .setOnClickListener(ParkedOnlyOnClickListener.create {
+                 carContext.requestPermissions(listOf(Manifest.permission.ACCESS_COARSE_LOCATION),
+                     androidx.core.content.ContextCompat.getMainExecutor(carContext)) { _, _ ->
+-                    automatic.tick()
+-                    refreshTemplate()
++                    controller.permissionChanged()
+                 }
+             }).build() else null
+         val rowLimit = runCatching {
+@@ -166,7 +187,20 @@
+                 if (current.city == city && current.rows.getOrNull(index)?.status == Validity.AVAILABLE) {
+                     detailOpen = true
+                     val screen = object : Screen(carContext) {
+-                        override fun onGetTemplate(): Template = CarWeatherView.detail(state().snapshot, city, index)
++                        private var lastSnapshot: CarWeatherSnapshot? = null
++                        private val update: () -> Unit = { if (controller.state().snapshot != lastSnapshot) invalidate() }
++                        init {
++                            lifecycle.addObserver(object : DefaultLifecycleObserver {
++                                override fun onStart(owner: LifecycleOwner) { controller.observe(update) }
++                                override fun onStop(owner: LifecycleOwner) { controller.remove(update) }
++                                override fun onDestroy(owner: LifecycleOwner) { controller.remove(update) }
++                            })
++                        }
++                        override fun onGetTemplate(): Template {
++                            val snapshot = controller.state().snapshot
++                            lastSnapshot = snapshot
++                            return CarWeatherView.detail(snapshot, city, index)
++                        }
+                     }
+                     screen.lifecycle.addObserver(object : DefaultLifecycleObserver {
+                         override fun onDestroy(owner: LifecycleOwner) { detailOpen = false }
