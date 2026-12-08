@@ -1,0 +1,10 @@
+# Collegamento CORE di produzione, disarmato
+
+Autorizzazione specifica di Nico Sentinel_4bbee49c04d08191be2d2eff9ed75de2. Aggiunto solo un collegamento privato di stato dal CORE al worker esecutore. Entrambi rispondono in RPC: il CORE rilegge la D1 reale e attesta tre pause/zero claim; l'esecutore conferma il nonce e risponde esplicitamente «disabled» a dispatch. Non invia chiamate esterne, non acquisisce claim e non tocca la coda dei progetti. Nessuna route o preview nuova. Quota Free, nessun servizio nuovo.
+
+- CORE versione `8d718471-12d5-4fb7-b097-a7150f146b6a` al 100%, executor versione `eeeb74fb-88c7-4f9d-bf54-71972a237bb0` al 100%. Moduli originali preservati, con aggiunte isolate; segreti ereditati dai rispettivi baseline esatti, mai letti o stampati. Cron preesistente `*/5 * * * *`, invariato.
+- Rientro provato prima del rilascio definitivo: CORE `845e859e-d681-40e2-9063-dd57d37cf10f`, executor `bd2ff5ad-a42e-48fd-b1bc-5f287659b40e` entrambi riletti al 100% dopo ripristino. Deploy di rollback CORE `e39b7a10-2092-4dd6-a545-2194cf855c21`, esecutore `e3a10872-7ff3-4b1f-afeb-940aa0a61a1e`.
+- Verifica nativa: consegna Queue `e918d283677bc3e98d5fadc2b7824cc9` → ingresso privato CORE → stato e rifiuto dispatch dell'esecutore, atteso/disarmato → ricevuta verificata nel solo D1 TEST. Harness rimosso; Worker di prova tornato a `892e0045-acb9-4f4d-a606-10c2bbc6280c`. Nessuna azione sui progetti, zero claim aperti. EVOLUZIONE, CONTROLLO_H24 e MG3 Dashboard ancora in pausa con policy originali.
+- I [quattro lavori MG3](https://github.com/nicopaglie88/android-studio-3-central/blob/51e4137300423449e433e9af11d5a99cda19149f/.h24-v6/core-r1/diagnosis/mg3-lab17-80-83/README.md) restano prova reale solo sul candidato privato. Il collegamento in produzione non abilita automaticamente l'elaborazione dei prossimi incarichi delle Chat Madri. Nessun replay; non accendere globalmente.
+
+Documentazione del provider: [versioni Workers](https://developers.cloudflare.com/api/workers/versions/methods/create/) e [ripristino](https://developers.cloudflare.com/workers/versions-and-deployments/rollbacks/).
