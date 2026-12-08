@@ -1,0 +1,8 @@
+{
+  "dependencies": {
+    "jose": "6.1.3"
+  },
+  "devDependencies": {
+    "miniflare": "4.20260730.0"
+  }
+}
