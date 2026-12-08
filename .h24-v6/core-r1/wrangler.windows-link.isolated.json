@@ -1,0 +1,9 @@
+{
+  "name":"h24-v6-windows-link-isolated-candidate",
+  "main":"./persistent-windows-gateway.mjs",
+  "compatibility_date":"2026-03-10",
+  "workers_dev":false,
+  "preview_urls":false,
+  "vars":{"H24_WINDOWS_LINK_MODE":"off"},
+  "services":[{"binding":"H24_CORE_LINK","service":"h24-v6-core-isolated-candidate","entrypoint":"H24WindowsPrivateLink"}]
+}
