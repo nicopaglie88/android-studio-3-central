@@ -1,0 +1,133 @@
+--- a/app-dashboard/src/main/kotlin/it/mg3dashboard/app/WeatherCarService.kt
++++ b/app-dashboard/src/main/kotlin/it/mg3dashboard/app/WeatherCarService.kt
+@@ -12,6 +12,12 @@
+ import androidx.car.app.Screen
+ import androidx.car.app.Session
+ import androidx.car.app.model.Action
++import androidx.car.app.model.ActionStrip
++import androidx.car.app.model.ListTemplate
++import androidx.car.app.model.ItemList
++import androidx.car.app.model.PaneTemplate
++import androidx.car.app.model.Pane
++import androidx.car.app.model.Row
+ import androidx.car.app.model.ParkedOnlyOnClickListener
+ import androidx.car.app.model.MessageTemplate
+ import androidx.car.app.model.Template
+@@ -45,6 +51,39 @@
+     fun preferred(local: CarWeatherSnapshot?, manual: CarWeatherSnapshot): CarWeatherSnapshot =
+         local?.takeIf { it.rows.any { row -> row.status == Validity.AVAILABLE } } ?: manual
+ 
++    fun interactive(snapshot: CarWeatherSnapshot, status: String?, grant: Action?, rowLimit: Int,
++                    open: (WeatherTarget, Int) -> Unit): ListTemplate {
++        val list = ItemList.Builder()
++        val city = snapshot.city
++        val rows = snapshot.rows.take(rowLimit.coerceIn(1, 4))
++        if (city == null || rows.isEmpty()) {
++            list.addItem(Row.Builder().setTitle("Meteo").addText(status ?: "Meteo non disponibile").build())
++        } else {
++            rows.forEachIndexed { index, model ->
++                val row = Row.Builder().setTitle(model.label).addText(model.value)
++                if (model.status == Validity.AVAILABLE) {
++                    row.setBrowsable(true).setOnClickListener { open(city, index) }
++                }
++                list.addItem(row.build())
++            }
++        }
++        return ListTemplate.Builder().setTitle("Meteo MG3").setSingleList(list.build())
++            .apply { grant?.let { setActionStrip(ActionStrip.Builder().addAction(it).build()) } }.build()
++    }
++
++    fun detail(snapshot: CarWeatherSnapshot, target: WeatherTarget, index: Int): PaneTemplate {
++        val slot = snapshot.rows.getOrNull(index)?.takeIf {
++            snapshot.city == target && it.status == Validity.AVAILABLE
++        }
++        val value = slot?.value ?: "Meteo non disponibile"
++        val title = when (index) { 0 -> "Adesso"; 1 -> "Prossima ora"; else -> "Tra tre ore" }
++        return PaneTemplate.Builder(Pane.Builder().addRow(Row.Builder().setTitle(title).addText(value)
++            .apply { slot?.atSec?.let { addText("Open-Meteo · " + it.mg3Time()) } }.build()).build())
++            .setTitle("Dettaglio meteo").setHeaderAction(Action.BACK).build()
++    }
++
++    private fun Long.mg3Time() = it.mg3dashboard.core.LiveWeather.localTime(this)
++
+     fun template(context: Context, snapshot: CarWeatherSnapshot, status: String? = null, grant: Action? = null,
+                  rowLimit: Int = 3): Template {
+         val city = snapshot.city
+@@ -61,6 +100,7 @@
+ private class WeatherCarScreen(context: CarContext) : Screen(context) {
+     private val handler = Handler(Looper.getMainLooper())
+     private var last: State? = null
++    private var detailOpen = false
+     private data class State(val snapshot: CarWeatherSnapshot, val status: String?, val offerPermission: Boolean)
+     private val automatic = ProjectedWeather(context) { refreshTemplate() }
+     private val accessObserver: () -> Unit = {
+@@ -118,8 +158,23 @@
+                 }
+             }).build() else null
+         val rowLimit = runCatching {
+-            carContext.getCarService(ConstraintManager::class.java).getContentLimit(ConstraintManager.CONTENT_LIMIT_TYPE_PANE)
++            carContext.getCarService(ConstraintManager::class.java).getContentLimit(ConstraintManager.CONTENT_LIMIT_TYPE_LIST)
+         }.getOrDefault(2)
+-        return CarWeatherView.template(carContext, value.snapshot, value.status, grant, rowLimit)
++        return CarWeatherView.interactive(value.snapshot, value.status, grant, rowLimit) { city, index ->
++            if (!detailOpen) {
++                val current = state().snapshot
++                if (current.city == city && current.rows.getOrNull(index)?.status == Validity.AVAILABLE) {
++                    detailOpen = true
++                    val screen = object : Screen(carContext) {
++                        override fun onGetTemplate(): Template = CarWeatherView.detail(state().snapshot, city, index)
++                    }
++                    screen.lifecycle.addObserver(object : DefaultLifecycleObserver {
++                        override fun onDestroy(owner: LifecycleOwner) { detailOpen = false }
++                    })
++                    try { screenManager.push(screen) }
++                    catch (e: RuntimeException) { detailOpen = false; throw e }
++                }
++            }
++        }
+     }
+ }
+--- /dev/null
++++ b/app-dashboard/src/test/kotlin/it/mg3dashboard/app/Mg3WeatherDetailsCandidateTest.kt
+@@ -0,0 +1,41 @@
++package it.mg3dashboard.app
++
++import androidx.car.app.model.ListTemplate
++import androidx.car.app.model.PaneTemplate
++import androidx.car.app.model.Row
++import it.mg3dashboard.core.LiveWeatherRow
++import it.mg3dashboard.core.Validity
++import it.mg3dashboard.core.WeatherCity
++import org.junit.Assert.*
++import org.junit.Test
++import org.junit.runner.RunWith
++import org.robolectric.RobolectricTestRunner
++import org.robolectric.annotation.Config
++
++@RunWith(RobolectricTestRunner::class)
++@Config(sdk = [34])
++class Mg3WeatherDetailsCandidateTest {
++    private val sample = CarWeatherSnapshot(WeatherCity.ROMA, listOf(
++        LiveWeatherRow("Adesso", Validity.AVAILABLE, "8 °C"),
++        LiveWeatherRow("+1h", Validity.STALE, "Non disponibile"),
++        LiveWeatherRow("+3h", Validity.AVAILABLE, "11 °C")
++    ))
++
++    @Test fun listKeepsStableSlotsAndNoClickForUnavailableData() {
++        val template = CarWeatherView.interactive(sample, "in attesa", null, 2) { _,_ -> }
++        assertTrue(template is ListTemplate)
++        val rows = template.singleList!!.items.map { it as Row }
++        assertEquals(2, rows.size)
++        assertTrue(rows[0].isBrowsable)
++        assertNotNull(rows[0].onClickDelegate)
++        assertFalse(rows[1].isBrowsable)
++        assertNull(rows[1].onClickDelegate)
++    }
++
++    @Test fun detailDoesNotLeakOldCityOrValue() {
++        val pane = CarWeatherView.detail(sample, WeatherCity.MILANO, 0)
++        assertTrue(pane is PaneTemplate)
++        assertTrue(pane.pane.rows.single().texts[0].toString().contains("non disponibile"))
++        assertNull(pane.pane.rows.single().onClickDelegate)
++    }
++}
