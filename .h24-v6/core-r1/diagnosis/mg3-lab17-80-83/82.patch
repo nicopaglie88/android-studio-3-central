@@ -1,0 +1,45 @@
+--- a/app-dashboard/src/main/kotlin/it/mg3dashboard/app/ProjectedWeather.kt
++++ b/app-dashboard/src/main/kotlin/it/mg3dashboard/app/ProjectedWeather.kt
+@@ -164,7 +164,9 @@
+         val sameArea = area == approx
+         area = approx
+         if (!sameArea || failure != Failure.WEATHER_REQUEST) failure = null
+-        if (snapshot() == null && !reads.inFlight) {
++        val retained = forecast?.takeIf { it.city == approx }
++        val now = nowSec()
++        if (shouldFetchProjectedWeather(snapshot() != null, retained?.fetchedSec, now) && !reads.inFlight) {
+             if (refreshWindow.retryAt(elapsed) != null) {
+                 nextFix = refreshWindow.alignFixDeadline(elapsed, nextFix)
+             } else {
+@@ -172,7 +174,9 @@
+                 refreshWindow.markAttempt(elapsed)
+                 reads.submit({ fetch(approx) }) { result ->
+                     if (accessStillAllowed() && generation == id && area == approx) {
+-                        forecast = result
++                        // A failed refresh must not replace a still-current snapshot; TTL still hides it.
++                        if (result != null && LiveWeather.rows(result, approx, nowSec()).any { it.status == Validity.AVAILABLE })
++                            forecast = result
+                         failure = if (result == null || snapshot() == null) Failure.WEATHER_REQUEST else null
+                         changed()
+                     }
+@@ -203,3 +207,6 @@
+ /** Coarse-only, stable provider order; never use GPS-only or passive fixes. */
+ internal fun weatherLocationProviders(enabled: List<String>): List<String> =
+     listOf(LocationManager.FUSED_PROVIDER, LocationManager.NETWORK_PROVIDER).filter { it in enabled }
++
++internal fun shouldFetchProjectedWeather(hasUsableSnapshot: Boolean, fetchedSec: Long?, nowSec: Long): Boolean =
++    !hasUsableSnapshot || fetchedSec == null || fetchedSec !in 0..nowSec || nowSec - fetchedSec >= 900L
+--- /dev/null
++++ b/app-dashboard/src/test/kotlin/it/mg3dashboard/app/ProjectedWeatherCadenceCandidateTest.kt
+@@ -0,0 +1,11 @@
++package it.mg3dashboard.app
++import org.junit.Assert.*
++import org.junit.Test
++class ProjectedWeatherCadenceCandidateTest {
++ @Test fun reheatsBeforeTtlAndDoesNotTreatInvalidTimeAsFresh() {
++  assertFalse(shouldFetchProjectedWeather(true, 1000, 1899))
++  assertTrue(shouldFetchProjectedWeather(true, 1000, 1900))
++  assertTrue(shouldFetchProjectedWeather(false, 1000, 1001))
++  assertTrue(shouldFetchProjectedWeather(true, 2000, 1900))
++ }
++}
