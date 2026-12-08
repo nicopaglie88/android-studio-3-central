@@ -2,7 +2,7 @@
 param([switch]$PreviewOnly)
 $ErrorActionPreference='Stop'
 $Installer=Join-Path $PSScriptRoot 'Install-StableH24.ps1'
-$Expected='8C069FA4DB76DF10366661D2FDFA1CBFAD2A9D45AF2B98C19D18F5D09AD3B50F'
+$Expected='A5DE82205265EE93898DEEBD7E4A649470E1AC7E0F9026AB32BEE161FBD9DDCD'
 if((Get-FileHash -LiteralPath $Installer).Hash -ine $Expected){throw 'Pacchetto non verificato'}
 & $Installer
 if($PreviewOnly){return}
