@@ -1,0 +1,12 @@
+# CORE H24 V6 · ingresso privato stabile
+10:37 UTC, 8 dicembre 2026. Candidato integrato sul ramo privato, non attivo in Cloudflare o nel servizio Windows. Nessun costo, cron o avvio di progetto introdotto.
+
+## Esito effettivo
+- 7 test locali su vera verifica della firma Access RSA, identità Ed25519, scadenza, audience, rifiuto di replay, revoca, redirect, accesso disabilitato e recupero; test separato in workerd con due Worker, service binding verso H24WindowsPrivateLink e D1 locale: PASS. Il default fetch del CORE risponde 404, e la prova non usa la coda.
+- Su PC Nicola: 5 test Node PASS più verifica sintattica del bootstrap, PID 6624; il servizio preesistente è Running/Automatic. Nessuna installazione di questo incremento.
+- Contratto link-only: 204 è solo collegamento autenticato. Non può essere verificato come esecuzione. Una risposta che offre lavoro arresta il loop di aggancio. Non spedisce risultati né crea claim. Il codice non abilita automaticamente il dispatch nemmeno dopo la prima connessione.
+
+## Promozione a collegamento stabile, senza lavori automatici
+- Verificare backup/ripristino esatto del servizio e della versione CORE. Assemblare la versione CORE completa senza sostituire default fetch o il cron esistente. App Access vincolata al solo token della macchina e policy audience esatta; nessun sottodominio/preview di aggiramento. Cloudflare documenta la [verifica Access](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/authorization-cookie/validating-json/) e [rinnovo](https://developers.cloudflare.com/cloudflare-one/access-controls/service-credentials/service-tokens/#renew-service-tokens).
+- Caricare il binario/JS approvato una volta con amministratore, mantenere il servizio con identità non amministrativa. Il file protetto DPAPI per PC e la policy in bin hanno origini identiche; l'accesso negato non fa ripartire gli incarichi. Dimostrare revoca, arresto, riavvio a porte esterne chiuse e nuova prova privata senza sessione desktop. Rischi: un riavvio breve del solo servizio Windows; se la verifica non passa, ripristino immediato del precedente entrypoint e gateway spento.
+- Per passare da collegamento a lavori reali occorrono separatamente catalogo operativo, fonte indipendente degli artefatti, run/revisioni correlati e autorizzazioni per ogni progetto. Preservare MG3 in pausa e CONTROLLO_H24 fuori da dispatch automatico. Tenere interruttori spenti finché mandato e criteri non sono dimostrati.
