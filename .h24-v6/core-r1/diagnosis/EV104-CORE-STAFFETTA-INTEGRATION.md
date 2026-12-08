@@ -1,0 +1,6 @@
+# EVOLUZIONE · collegamento CORE–Staffetta
+La verifica ha usato il lotto R2 della build 104, SHA-256 `d5c5cb6ff1a48145b54f0e9a61454b7b4c00a464081d1a53a07e8dd0d4c7a710`. La coda e la decisione PROSEGUI erano espressamente isolate e non attestano un avvio reale in produzione.
+
+Esito: consegna in attesa respinta; pausa rispettata; un solo claim `staffetta-ev104:1ee40031c22b3a7264eb393b`; processo reale nel banco con ID `isolated-process:6:1ee40031c22b3a7264eb393b`; rapporto di 4218 byte, verificato da un secondo processo e accettato nel registro con SHA-256 `9c8f50c28c102e18a362cf9a15fb24e4a14788ac178ec46c7be7e2118a6cec60`; doppia presa rifiutata. Nessun servizio, dato o dispositivo reale usato.
+
+La prova copre l'assegnazione dal registro H24 copiato, l'avvio condizionato e il rientro verificato. Non è il collegamento al servizio Windows installato: quello è ancora **link-only**. Prima del live serve un trasporto di incarichi per l'esecutore e un ritorno privato dei byte verificabile dal CORE. Su PC Nicola il Python rilevato è sotto il profilo interattivo, non un runtime protetto da usare nel servizio; non allargare ACL e non usare quel percorso per il servizio. Non cambiare la produzione o avviare altre corsie finché i gate specifici non passano.
