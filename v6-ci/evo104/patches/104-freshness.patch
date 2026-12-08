@@ -1,0 +1,24 @@
+--- a/source-freshness.mjs
++++ b/source-freshness.mjs
+@@ -42,15 +42,17 @@
+ export function todayZepp(rows,biaIds,weightId,now=Date.now()){
+  const isToday=x=>measurementDay(x.measured_at,now)===rome(now);
+  const bia=rows.some(x=>x.source==='zepp_scale'&&biaIds.has(x.parameter_id)&&isToday(x));
+- const weight=rows.find(x=>weightId!=null&&x.parameter_id===weightId&&isToday(x)&&(x.source==='zepp_scale'||(x.source==='health_connect'&&/^Health Connect - weight_kg \| fonti: com\.huami\.watch\.hmwatchmanager$/i.test(x.source_reference||''))));
++ const weight=rows.filter(x=>weightId!=null&&x.parameter_id===weightId&&isToday(x)&&(x.source==='zepp_scale'||(x.source==='health_connect'&&/^Health Connect - weight_kg \| fonti: com\.huami\.watch\.hmwatchmanager$/i.test(x.source_reference||''))))
++  .sort((a,b)=>stamp(b.measured_at)-stamp(a.measured_at)||(a.source===b.source?0:a.source==='zepp_scale'?-1:1))[0];
+  return {bia,weight:weight??null};
+ }
+ export function foregroundRefresh(run,{now=Date.now,minMs=300000}={}){
+- let pending=null,lastStart=-Infinity;
++ let pending=null,lastStart=-Infinity,lastDay=null;
+  return ({quiet=false}={})=>{
+   if(pending)return pending;
+-  if(now()-lastStart<minMs)return Promise.resolve({throttled:true});
+-  lastStart=now();
++  const startedAt=now(),day=rome(startedAt);
++  if(day===lastDay&&startedAt>=lastStart&&startedAt-lastStart<minMs)return Promise.resolve({throttled:true});
++  lastStart=startedAt;lastDay=day;
+   pending=Promise.resolve().then(()=>run({quiet})).finally(()=>{pending=null;});
+   return pending;
+  };

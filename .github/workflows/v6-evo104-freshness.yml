@@ -1,0 +1,22 @@
+name: V6 Evoluzione 104 patch verification
+run-name: V6-EVO104-FRESHNESS-01 ${{ github.sha }}
+on:
+  push:
+    branches: ['dot/v6-evo104-freshness-01']
+    paths: ['v6-ci/evo104/**', '.github/workflows/v6-evo104-freshness.yml']
+permissions:
+  contents: read
+concurrency:
+  group: v6-evo104-single-writer
+  cancel-in-progress: false
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: bash v6-ci/evo104/verify.sh
+      - name: Record native correlation
+        run: printf 'correlation=V6-EVO104-FRESHNESS-01\nrun_id=%s\nhead=%s\n' "$GITHUB_RUN_ID" "$GITHUB_SHA"
