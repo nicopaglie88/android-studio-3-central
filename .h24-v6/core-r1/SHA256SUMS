@@ -33,3 +33,5 @@ b2af5a287fd19d95ad470d8d782e2dd4c6369f1053c51e6c0eda9a0c281cee98  ./schema-extra
 4c15526fea40ad74a512263cfcfd40635a8272b548f9cdd6d379c87de7c87025  ../../.github/workflows/h24-v6-project-executor.yml
 acb3ac3432890fefe4fc92baddd41e14ad8c9a47a4c2a69e1741a2f51cc9a035  ./wrangler.core.isolated.json
 b567fccf3de6151b3d2602baba78591864d7f7ab1556f27ddbd22a6f62dc2422  ./wrangler.executor.isolated.json
+f90a6917fbf75370d6b609b7a84eb0227fb44a3345d9981e769d7d1acf58087d  ./workerd-isolation-check.mjs
+674dd341ae29026be89bd67ad1160f61c1ecf8fa60e50efe25983251b9e46d4b  ./ATTIVAZIONE-CONTROLLATA.md
