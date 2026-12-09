@@ -1,0 +1,22 @@
+{
+  "processesWorked": 1,
+  "lostAcknowledgements": 1,
+  "digest": "979a67df5b18586b6f5adb90c17749fb662e988f973eaf617e7caef67ced9810",
+  "durableState": "completed",
+  "firstCalls": [
+    "reconcile",
+    "receive",
+    "authorize",
+    "enter",
+    "authorize",
+    "close"
+  ],
+  "readbackCalls": [
+    "reconcile",
+    "receive"
+  ],
+  "publishableService": false,
+  "windowsOSReboot": false,
+  "ProbeTempCount": 0,
+  "Node": "v24.23.0"
+}
