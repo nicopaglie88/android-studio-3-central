@@ -1,0 +1,28 @@
+# PC Nicola: continuità del servizio, candidato isolato
+
+Verifica in sola lettura del servizio R7 già presente. Hash client osservato A1A28CF3BF1980AFFC911618D97E5B119D8A0274726B9028A70E097909CB48EE, wrapper EXE 9C9C5484E5DCCBAF209D06A675608A64A39EDF923D386C629A8FEB157346B26C. Il wrapper sorgente apre un solo processo in OnStart e attende al massimo 45 secondi, senza riaprire in seguito; il client consuma una sola lease TEST e il provisioning cifrato scade entro 30 minuti. Il servizio può quindi risultare Running senza ricevere altri lavori. Non è lecito rendere permanente il vecchio provisioning togliendone la scadenza.
+
+Il supervisore candidato affida riconciliazione e claim allo stesso ledger autorevole; dopo riavvio può prendere un lavoro solo dopo lettura autenticata idle. Il confine di esecuzione richiede esatta lease, autorizzazione, policy, budget e fence registrati; ricontrollo prima della ricetta locale, mai comandi arrivati in coda. Risultato utile solo se il broker attesta lo stesso ID, fence, SHA e riferimento. Su timeout, stop o risultato incerto, nessun reinvio cieco. `wait` sarà un'attesa limitata del trasporto o backoff interno del servizio, non un nuovo timer per i progetti.
+
+10 test eseguiti da Node su PC Nicola, senza file o impostazioni cambiati, rete, installazione o servizio nuovo. I port del broker sono fixture; non costituiscono un avvio dal CORE né un riavvio Windows. Prima di armarlo occorrono adapter broker stampati a schema R1, approvazione/configurazione separata e ruotabile per account servizio, arresto verificato e ricette locali ristrette. Non cambiare servizio, chiavi o progetto stabile in base al solo esito di questi test.
+
+```text
+✔ distinct turns rediscover idle and process a new lease without recycling the supervisor (1.8948ms)
+✔ unknown after crash is reconciliation only, never takes the next job (0.5573ms)
+✔ lost lease reply is uncertain; a non-authoritative idle never permits a new receive (0.341ms)
+✔ paused, stale or mismatched authorization never crosses the effect boundary (0.5005ms)
+✔ pause during barrier and lost enter reply never invoke the recipe (1.3823ms)
+✔ only an exact verified close returns verified (0.7189ms)
+✔ supervisor survives an empty queue, processes a later job, then stops without a new receive (0.3904ms)
+✔ stopped broker or cancellation never acquires work (0.1218ms)
+✔ broker control data cannot pass arbitrary fields into local recipes (0.2732ms)
+✔ a different artifact locator cannot acknowledge a result (0.3264ms)
+ℹ tests 10
+ℹ suites 0
+ℹ pass 10
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 14.3178
+```
