@@ -7,7 +7,7 @@ const cfg={scope:'TEST',accountId:'1'.repeat(32),workflowName:'h24-pinned-lab',w
 const reply={success:true,result:{versionId:a.version,status:'queued',trigger:{source:'binding'},params:JSON.stringify({nonce:a.nonce,recipeSha:a.recipeSha})}};
 function fx(over={},config=cfg){
  const calls=[];
- const p={pin:async x=>x.version===a.version,read:async path=>{calls.push(['read',path]);return reply},bind:{create:async x=>{calls.push(['create',x]);return {id:x.id}}},...over};
+ const p={pin:async x=>x.version===a.version,lastGate:async()=>true,read:async path=>{calls.push(['read',path]);return reply},bind:{create:async x=>{calls.push(['create',x]);return {id:x.id}}},...over};
  return {port:make(config,p),calls};
 }
 const tests=[
@@ -38,5 +38,7 @@ const tests=[
 ];
 tests.push(['a missing deployment attestation prevents submit',async()=>{
  const x=fx({pin:async()=>false});eq(await x.port.submit(a),null);eq(x.calls.length,0);
+}]);tests.push(['pause during deployment read prevents the provider call',async()=>{
+ const x=fx({lastGate:async()=>false});eq(await x.port.submit(a),null);eq(x.calls.length,0);
 }]);
 for(const [name,fn] of tests)test(name,fn);

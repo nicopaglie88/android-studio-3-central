@@ -6,7 +6,7 @@ const statuses=new Set(['queued','running','waiting','waitingForPause','paused',
 // PIN verifies the currently served script/version outside the Workflow result.
 export function makeBoundWorkflowProvider(c,p) {
  if(c?.scope!=='TEST'||!digest(c.accountId,32)||!validName(c.workflowName)||c.workerScript!==c.workflowName||
-  !validId(c.workflowId)||!validId(c.version)||typeof p?.read!=='function'||typeof p?.pin!=='function'||
+  !validId(c.workflowId)||!validId(c.version)||typeof p?.read!=='function'||typeof p?.pin!=='function'||typeof p?.lastGate!=='function'||
   typeof p?.bind?.create!=='function')throw Error('test_provider_configuration_missing');
  const base='/accounts/'+c.accountId+'/workflows/'+c.workflowName+'/instances/';
  const admitted=x=>x?.workflowId===c.workflowId&&x.version===c.version&&validId(x.instanceId)&&digest(x.nonce,32)&&digest(x.recipeSha,64);
@@ -30,6 +30,7 @@ export function makeBoundWorkflowProvider(c,p) {
    const a=identity(x);
    try{
     if(await p.pin(Object.freeze({workflowName:c.workflowName,workerScript:c.workerScript,workflowId:a.workflowId,version:a.version}))!==true)return null;
+    if(await p.lastGate(a)!==true)return null;
     const r=await p.bind.create({id:a.instanceId,params:{nonce:a.nonce,recipeSha:a.recipeSha}});
     if(r?.id!==a.instanceId)return null;
    }catch{return null;} // Any ambiguity leaves the prior fence in reconcile; this never calls create again.
