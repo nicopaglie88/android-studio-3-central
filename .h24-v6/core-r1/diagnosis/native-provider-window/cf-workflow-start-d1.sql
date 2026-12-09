@@ -5,7 +5,7 @@ CREATE TABLE h24_v6_workflow_intent_test(
  nonce TEXT NOT NULL UNIQUE CHECK(length(nonce)=32 AND nonce NOT GLOB '*[^a-f0-9]*'),
  recipe_sha TEXT NOT NULL CHECK(length(recipe_sha)=64 AND recipe_sha NOT GLOB '*[^a-f0-9]*'),
  request_digest TEXT NOT NULL, checkpoint_ref TEXT NOT NULL, quota_ref TEXT NOT NULL CHECK(length(trim(quota_ref))>0),
- quota_until INTEGER NOT NULL, start_before INTEGER NOT NULL, zero_cost INTEGER NOT NULL CHECK(zero_cost IN(0,1)),
+ quota_until INTEGER NOT NULL, start_before INTEGER NOT NULL, return_before INTEGER NOT NULL CHECK(return_before>start_before), zero_cost INTEGER NOT NULL CHECK(zero_cost IN(0,1)),
  stage TEXT NOT NULL DEFAULT 'reserved' CHECK(stage IN ('reserved','entered','submitted')),
  entered_at INTEGER, receipt_at INTEGER, provider_status TEXT,
  watch_state TEXT CHECK(watch_state IN ('pending','acknowledged')),
@@ -40,7 +40,7 @@ BEGIN
  OR NEW.workflow_version IS NOT OLD.workflow_version OR NEW.instance_id IS NOT OLD.instance_id
  OR NEW.nonce IS NOT OLD.nonce OR NEW.recipe_sha IS NOT OLD.recipe_sha OR NEW.request_digest IS NOT OLD.request_digest
  OR NEW.checkpoint_ref IS NOT OLD.checkpoint_ref OR NEW.quota_ref IS NOT OLD.quota_ref OR NEW.quota_until IS NOT OLD.quota_until
- OR NEW.start_before IS NOT OLD.start_before OR NEW.zero_cost IS NOT OLD.zero_cost
+ OR NEW.start_before IS NOT OLD.start_before OR NEW.return_before IS NOT OLD.return_before OR NEW.zero_cost IS NOT OLD.zero_cost
  OR (OLD.entered_at IS NOT NULL AND NEW.entered_at IS NOT OLD.entered_at)
  OR (OLD.receipt_at IS NOT NULL AND NEW.receipt_at IS NOT OLD.receipt_at)
  OR (OLD.provider_status IS NOT NULL AND NEW.provider_status IS NOT OLD.provider_status)
