@@ -1,0 +1,7 @@
+# Persistenza atomica del ritorno Workers AI, candidata TEST
+
+Il writer mantiene una sola riga di prova per claim e una sola correlazione provider. Nello stesso INSERT SQLite, il trigger associa receipt e prova, verifica che esista attestazione nativa dell'inizio e, se presente, chiude il dispatch R1. Il segnale compare solo se la proiezione R1 ha già verificato lo stesso risultato, senza pausa o piano successivo. Niente secondo elenco di job, niente endpoint o dispatch qui. La marcatura pending non significa avvio, e manca il collegamento al consumatore R1 comune.
+
+Senza timestamp nativo d'inizio, persiste riferimento/digest ma non compila `started_at` con orari inventati: dispatch resta incerto, segnale soppresso. Il laboratorio Workers AI ha provato terminale e ricezione automatica, non start timestamp. L'eventuale conciliazione tardiva deve leggere una prova nativa distinta, mantenere la prima evidenza e applicare le guardie R1 prima di aprire il segnale. Non usare il timestamp di ricezione, submit o lease come inizio effettivo.
+
+Sei verifiche su SQLite effettivo di Node 24 su PC Nicola, 6/6 PASS, proiezione R1 in fixture locale. Verificati persistenza, replay, conflitto, pausa, nuova revisione, rollback e assenza di attestazione. Nessuna tabella aggiunta in D1, nessun worker distribuito e nessun provider avviato. Da provare su D1 isolato con proiezione nativa e adapter effettivi. Non promuovere o rilanciare soltanto perché la fixture è verde.
