@@ -1,0 +1,114 @@
+{
+  "start": {
+    "trigger": {
+      "source": "api"
+    },
+    "versionId": "431a4e32-ac6c-4000-8040-772f189e4bc1",
+    "queued": "2026-12-09T04:03:51.365Z",
+    "start": "2026-12-09T04:03:53.864Z",
+    "end": "2026-12-09T04:03:55.576Z",
+    "success": true,
+    "error": null,
+    "output": {
+      "requestId": "35ab109b-e304-402a-96c5-7497fc9036e3",
+      "workerReleaseId": "e46a2998-f887-4b1a-ad00-c236e13e74fe",
+      "nonce": "${LAB_NONCE_REDACTED}",
+      "recipeSha": "5d022873ffa1fe93f8d476fac27d18ed6526fd6aa02f0e8bbfd9ba033dd7246c",
+      "oneBatch": true,
+      "cap": 100
+    },
+    "rollback": null,
+    "status": "complete",
+    "step_count": 1,
+    "steps": [
+      {
+        "name": "one clock-audit batch-1",
+        "start": "2026-12-09T04:03:53.942Z",
+        "end": "2026-12-09T04:03:55.562Z",
+        "attempts": [
+          {
+            "start": "2026-12-09T04:03:53.942Z",
+            "end": "2026-12-09T04:03:55.562Z",
+            "success": true,
+            "error": null
+          }
+        ],
+        "config": {
+          "retries": {
+            "limit": 0,
+            "delay": "1 second",
+            "backoff": "exponential"
+          },
+          "timeout": "55 seconds"
+        },
+        "output": "{\"requestId\":\"35ab109b-e304-402a-96c5-7497fc9036e3\",\"workerReleaseId\":\"e46a2998-f887-4b1a-ad00-c236e13e74fe\",\"nonce\":\"${LAB_NONCE_REDACTED}\",\"recipeSha\":\"5d022873ffa1fe93f8d476fac27d18ed6526fd6aa02f0e8bbfd9ba033dd7246c\",\"oneBatch\":true,\"cap\":100}",
+        "success": true,
+        "type": "step"
+      }
+    ]
+  },
+  "terminal": [
+    {
+      "stage": "batch_accepted",
+      "value": "{\"requestId\":\"35ab109b-e304-402a-96c5-7497fc9036e3\",\"acceptedAtMs\":1796789035468,\"status\":\"queued\"}",
+      "at_ms": 1796789035525
+    },
+    {
+      "stage": "wrapper_start_verified",
+      "value": "{\"nativeRef\":\"workers-ai-batch:35ab109b-e304-402a-96c5-7497fc9036e3\",\"start\":1796789033,\"modelStartMs\":null,\"events\":[[\"workflow_started\",2,1796789033864],[\"attempt_started\",5,1796789033942],[\"attempt_completed\",6,1796789035562],[\"workflow_completed\",8,1796789035576]]}",
+      "at_ms": 1796789068045
+    },
+    {
+      "stage": "batch_terminal_unverified",
+      "value": "{\"requestId\":\"35ab109b-e304-402a-96c5-7497fc9036e3\",\"nativeQueueMsg\":\"f066e559c65fe3b98f8f40172ab15293\",\"eventAt\":\"2026-12-09T04:04:09.415Z\"}",
+      "at_ms": 1796789068506
+    }
+  ],
+  "successor": null,
+  "r1Proof": [],
+  "nextGate": [],
+  "artifact": {
+    "index": 0,
+    "external_reference": "r40-clock-audit-fixed",
+    "success": true,
+    "model": "@cf/meta/llama-4-scout-17b-16e-instruct",
+    "response": {
+      "modelStartUtc": null,
+      "providerState": "queued",
+      "wrapperStartUtc": "2026-12-09T03:08:32.037Z"
+    },
+    "choice": "{\"wrapperStartUtc\": \"2026-12-09T03:08:32.037Z\", \"modelStartUtc\": null, \"providerState\": \"queued\"}",
+    "choiceSha256": "6e41e6ad9c5e98a54fdeacc6bcf6faedf54c7c205f6b2524f814be621862d69e",
+    "tools": [],
+    "usage": {
+      "prompt_tokens": 107,
+      "completion_tokens": 37,
+      "total_tokens": 144,
+      "prompt_tokens_details": {
+        "cached_tokens": 0
+      },
+      "neurons": 5.4854546
+    }
+  },
+  "disarm": {
+    "disabled": true,
+    "consumers": [],
+    "finalClaims": [
+      {
+        "claim_ref": "r40-clock-claim",
+        "state": "running",
+        "exec_ref": "workers-ai-batch:35ab109b-e304-402a-96c5-7497fc9036e3",
+        "started_at": 1796789033,
+        "finished_at": null
+      }
+    ]
+  },
+  "removed": [
+    true,
+    true,
+    true,
+    true,
+    true,
+    true
+  ]
+}

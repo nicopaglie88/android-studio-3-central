@@ -1,0 +1,33 @@
+✔ accepted proof closes R1 and writes durable outbox in one transaction (16.626211ms)
+✔ pause and newer decision admit historical completion only (8.299776ms)
+✔ wrong fence rolls back both proof and signal; expired event is not adopted (26.893688ms)
+✔ authentic terminal failure is recorded as failed, never verified and never signals (3.54507ms)
+✔ native start must exist and point to this receipt; never invent it from a terminal event (4.875524ms)
+✔ policy stop after close suppresses recovery view without losing the durable signal (2.939703ms)
+✔ canonical verified bytes only after native lookup and acceptance (7.728679ms)
+✔ foreign event, outside time or absent durable native ID causes no external lookup (0.470237ms)
+✔ a provider still running can only ask for reconciled readback (0.258563ms)
+✔ mere event, foreign item, extra item and bad merited review create no proof (6.819619ms)
+✔ terminal failure requires native failure; it cannot start a successor (0.449517ms)
+✔ atomic CAS is final for duplicate, conflict and lost response (2.111583ms)
+✔ native Llama Batch results/index variant correlates both equal body representations (1.056057ms)
+✔ a provider-specific envelope does not bypass mismatch, tools, foreign model or merit (1.25982ms)
+✔ real R40 flat structured mirror qualifies only when both representations and independent merit agree (1.488129ms)
+✔ structured mirrors with mismatches, duplicated keys, nested payloads, or tools fail closed (1.046253ms)
+✔ archived native workflow and accepted receipt attest only wrapper start, never AI token start (2.18377ms)
+✔ queued provider receipt alone and workflows initiated outside the pinned graph are not evidence (0.900416ms)
+✔ no fabricated or ambiguous start from time, attempt or evidence divergence (0.854548ms)
+✔ conditionally records real wrapper chronology from an exact, pinned accepted receipt then adopts terminal through the existing CAS (18.698347ms)
+✔ wrong fence or uncertain cause cannot adopt this start (7.939351ms)
+✔ event or queued receipt alone can never pin a start (4.045052ms)
+✔ private Workflow stream attests wrapper start without claiming queue or model start (2.611655ms)
+✔ a pinned ledger refuses wrong nonce, release or divergent completed attempt (0.61995ms)
+✔ clock-audit artifact rejects synthetic inference timestamps, extras, and bad state (0.477459ms)
+ℹ tests 25
+ℹ suites 0
+ℹ pass 25
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 222.793122

@@ -20,6 +20,30 @@ function getText(r){
 const own=(x,k)=>Object.hasOwn(x,k);
 const llamaScout='@cf/meta/llama-4-scout-17b-16e-instruct';
 const emptyTools=x=>x==null||(Array.isArray(x)&&x.length===0);
+// Strictly parse the small flat structured mirror observed on the pinned model.
+// JSON.parse alone collapses duplicate keys, which could hide contradictory evidence.
+function mirrorAgrees(obj,text){
+ if(!record(obj)||typeof text!=='string'||text.length>4096)return false;
+ const raw=text.trim().replace(/^\x60{3}(?:json)?\s*/i,'').replace(/\s*\x60{3}$/,'').trim();
+ if(raw[0]!=='{'||raw.at(-1)!=='}')return false;
+ const field=/\s*("(?:\\.|[^"\\])*")\s*:\s*("(?:\\.|[^"\\])*"|true|false|null|-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?)\s*/gy;
+ const ls=new Map();let at=1;
+ try{
+  for(;;){
+   field.lastIndex=at;const m=field.exec(raw);if(!m)return false;
+   const k=JSON.parse(m[1]),v=JSON.parse(m[2]);
+   if(typeof k!=='string'||!/^[A-Za-z][A-Za-z0-9_]{0,40}$/.test(k)||ls.has(k)||ls.size>=16||
+      (typeof v==='number'&&!Number.isFinite(v)))return false;
+   ls.set(k,v);
+   at=field.lastIndex;
+   if(at===raw.length-1)break;
+   if(raw[at]!==',')return false;at++;
+  }
+ }catch{return false;}
+ const keys=Object.keys(obj);
+ return keys.length===ls.size&&keys.every(k=>ls.has(k)&&Object.is(ls.get(k),obj[k]));
+}
+
 function identifiedArtifact(r,receipt){
  if(own(r,'responses')===own(r,'results'))return null;
  const variant=own(r,'results'),rows=variant?r.results:r.responses;
@@ -30,11 +54,13 @@ function identifiedArtifact(r,receipt){
  if(receipt.model!==llamaScout||row.index!==0||own(row,'id'))return null;
  const result=row.result;
  if(!record(result)||result.model!==receipt.model||!emptyTools(result.tool_calls)||result.function_call!=null||
-    typeof result.response!=='string'||!Array.isArray(result.choices)||result.choices.length!==1)return null;
+    !Array.isArray(result.choices)||result.choices.length!==1)return null;
  const c=result.choices[0],m=c?.message;
  if(c?.index!==0||!record(m)||m.role!=='assistant'||m.function_call!=null||!emptyTools(m.tool_calls)||
-    m.refusal!=null||m.audio!=null||m.content!==result.response)return null;
- return result.response;
+    m.refusal!=null||m.audio!=null||typeof m.content!=='string')return null;
+ const reflected=result.response;
+ if(typeof reflected==='string'?m.content!==reflected:!mirrorAgrees(reflected,m.content))return null;
+ return m.content;
 }
 
 // This verification port deliberately owns neither submission, a provider token, nor scheduling.

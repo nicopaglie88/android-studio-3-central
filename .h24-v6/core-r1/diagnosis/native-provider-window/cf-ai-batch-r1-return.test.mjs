@@ -69,3 +69,21 @@ test('a provider-specific envelope does not bypass mismatch, tools, foreign mode
  }
  assert.equal((await receiveAiBatchReturn(llamaArgs(),ports({lookup:async()=>combined(),verify:async()=>false,commit:()=>assert.fail('write')}))).state,'unverified');
 });
+const observedAudit={"object":{"modelStartUtc":null,"providerState":"queued","wrapperStartUtc":"2026-12-09T03:08:32.037Z"},"choice":"{\"wrapperStartUtc\": \"2026-12-09T03:08:32.037Z\", \"modelStartUtc\": null, \"providerState\": \"queued\"}","sha256":"6e41e6ad9c5e98a54fdeacc6bcf6faedf54c7c205f6b2524f814be621862d69e"};
+test('real R40 flat structured mirror qualifies only when both representations and independent merit agree',async()=>{
+ const b=combined(observedAudit.choice);b.results[0].result.response=observedAudit.object;
+ let verified=0;
+ const x=await receiveAiBatchReturn(llamaArgs(),ports({lookup:async()=>b,verify:async p=>{verified++;assert.equal(p.sha256,observedAudit.sha256);assert.deepEqual(JSON.parse(p.artifact),observedAudit.object);return true;},commit:async()=> 'recorded'}));
+ assert.equal(x.state,'recorded_success');assert.equal(verified,1);
+});
+test('structured mirrors with mismatches, duplicated keys, nested payloads, or tools fail closed',async()=>{
+ for(const fix of [
+  b=>b.results[0].result.choices[0].message.content='{"providerState":"running","wrapperStartUtc":"2026-12-09T03:08:32.037Z","modelStartUtc":null}',
+  b=>b.results[0].result.choices[0].message.content='{"providerState":"running","wrapperStartUtc":"2026-12-09T03:08:32.037Z","modelStartUtc":null,"providerState":"queued"}',
+  b=>b.results[0].result.response={wrapperStartUtc:{},providerState:'queued',modelStartUtc:null},
+  b=>b.results[0].result.tool_calls=[{name:'not_allowed'}]
+ ]) {
+  const b=combined(observedAudit.choice);b.results[0].result.response=observedAudit.object;fix(b);
+  assert.equal((await receiveAiBatchReturn(llamaArgs(),ports({lookup:async()=>b,commit:()=>assert.fail('write')}))).state,'unverified');
+ }
+});

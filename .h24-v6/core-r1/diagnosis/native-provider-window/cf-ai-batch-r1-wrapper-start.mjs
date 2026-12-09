@@ -20,13 +20,17 @@ export function inspectBatchWrapperStart(a){
  if(step?.name!==e.step||step.success!==true||step.type!=='step'||step.config?.retries?.limit!==0||
  !Array.isArray(step.attempts)||step.attempts.length!==1||step.attempts[0]?.success!==true||
  step.attempts[0].error!=null||step.attempts[0].start!==step.start||step.attempts[0].end!==step.end)return invalid();
- const t=[w.queued,w.start,step.start,step.end,w.end].map(x=>Date.parse(x));
- if(t.some(x=>!finite(x))||t.some((x,i)=>i>0&&x<t[i-1])||r.recordedAtMs<t[2]||r.recordedAtMs>t[3])return invalid();
- if(typeof step.output!=='string'||step.output.length>2500)return invalid();
- let stepData;try{stepData=JSON.parse(step.output);}catch{return invalid();}
+ const t=[w.start,step.start,step.end,w.end].map(x=>Date.parse(x));
+ const binding=v.readSource==='pinned_workflow_binding'&&w.queued===null;
+ const queued=Date.parse(w.queued);
+ if((!binding&&(!finite(queued)||queued>t[0]))||t.some(x=>!finite(x))||t.some((x,i)=>i>0&&x<t[i-1])||
+ r.recordedAtMs<t[1]||r.recordedAtMs>t[2])return invalid();
+ let stepData;
+ if(binding&&step.output===null){stepData=w.output;}
+ else {if(typeof step.output!=='string'||step.output.length>2500)return invalid();try{stepData=JSON.parse(step.output);}catch{return invalid();}}
  const same=x=>object(x)&&Object.keys(x).length===envelopeKeys.length&&envelopeKeys.every(k=>Object.hasOwn(x,k))&&
  x.requestId===r.requestId&&x.release===e.release&&x.oneBatch===true&&finite(x.cap)&&x.cap<=512;
  if(!same(stepData)||!same(w.output)||stepData.cap!==w.output.cap)return invalid();
- return {state:'wrapper_started',nativeRef:'workers-ai-batch:'+r.requestId,executorStartMs:t[2],providerAcceptedMs:r.recordedAtMs,
+ return {state:'wrapper_started',nativeRef:'workers-ai-batch:'+r.requestId,executorStartMs:t[1],providerAcceptedMs:r.recordedAtMs,
    providerQueueStatus:r.status,modelStartMs:null,wrapperRelease:e.release,workflowInstanceId:e.instanceId};
 }
