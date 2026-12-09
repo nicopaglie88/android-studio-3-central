@@ -1,0 +1,88 @@
+{
+  "configuration": {
+    "scope": "TEST",
+    "enabled": true,
+    "safetyMarker": "h24-e2e-r33-marker",
+    "queue": "h24-r1-e2e-r33-relay",
+    "workflowName": "h24-r1-e2e-r33-exec",
+    "workerScript": "h24-r1-e2e-r33-exec",
+    "workflowId": "2d2633af-1d1b-4e49-b829-19c26421c1ad",
+    "version": "c2031cc3-5ba0-4a55-b71b-05cc7cff970f",
+    "workerReleaseId": "3428e486-2ecb-404a-87be-4b9a39f23d3e"
+  },
+  "provider": {
+    "id": "h24-e2e-r33-1",
+    "status": "errored",
+    "trigger": {
+      "source": "binding"
+    },
+    "versionId": "c2031cc3-5ba0-4a55-b71b-05cc7cff970f",
+    "start": "2026-12-09T02:36:28.000Z",
+    "end": "2026-12-09T02:36:28.880Z",
+    "success": false,
+    "error": {
+      "message": "test_model_no_bounded_response",
+      "name": "Error"
+    },
+    "steps": [
+      {
+        "name": "run scoped recipe-1",
+        "start": "2026-12-09T02:36:28.058Z",
+        "end": "2026-12-09T02:36:28.855Z",
+        "success": false,
+        "attempts": [
+          {
+            "start": "2026-12-09T02:36:28.058Z",
+            "end": "2026-12-09T02:36:28.855Z",
+            "success": false,
+            "error": {
+              "name": "Error",
+              "message": "test_model_no_bounded_response"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "intent": [
+    {
+      "step_id": "release-gate-review",
+      "state": "uncertain",
+      "reason": "workflow_provider_entered",
+      "claim_ref": "h24-r33-first",
+      "stage": "submitted",
+      "watch_state": "pending",
+      "instance_id": "h24-e2e-r33-1",
+      "signal": null,
+      "digest": null,
+      "started_ms": null,
+      "finished_ms": null,
+      "terminal_ms": null
+    }
+  ],
+  "budget": [
+    {
+      "claim_ref": "h24-r33-first",
+      "cap_tokens": 280,
+      "entered_at": 1796783788
+    }
+  ],
+  "trace": [
+    {
+      "event": "native-accepted:h24-e2e-r33-1",
+      "detail": "{\"status\":\"queued\",\"release\":\"3428e486-2ecb-404a-87be-4b9a39f23d3e\",\"graphPin\":\"c2031cc3-5ba0-4a55-b71b-05cc7cff970f\"}"
+    },
+    {
+      "event": "relay:start:h24-r33-first",
+      "detail": "{\"state\":\"watch_requested\"}"
+    },
+    {
+      "event": "events:h24-e2e-r33-1",
+      "detail": "[{\"type\":\"workflow_started\",\"id\":2,\"ts\":1796783788000,\"name\":null,\"attempt\":null,\"hasParams\":true,\"error\":null},{\"type\":\"attempt_started\",\"id\":5,\"ts\":1796783788058,\"name\":\"run scoped recipe-1\",\"attempt\":1,\"hasParams\":false,\"error\":null},{\"type\":\"attempt_errored\",\"id\":6,\"ts\":1796783788855,\"name\":\"run scoped recipe-1\",\"attempt\":1,\"hasParams\":false,\"error\":\"test_model_no_bounded_response\"},{\"type\":\"workflow_errored\",\"id\":8,\"ts\":1796783788880,\"name\":null,\"attempt\":null,\"hasParams\":false,\"error\":\"test_model_no_bounded_response\"}]"
+    },
+    {
+      "event": "relay:watch:h24-r33-first",
+      "detail": "{\"state\":\"terminal_failure\"}"
+    }
+  ]
+}

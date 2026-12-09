@@ -1,0 +1,7 @@
+# Profilo AI nativo: confini rispettati, prodotto non verificato
+
+Un solo incarico tecnico isolato e anonimo: revisione delle condizioni per passare dal collaudo deterministico al rilascio. Il Workflow è stato avviato nativamente dal binding, ha confermato il pin e ha aperto una sola prenotazione AI: modello @cf/meta/llama-3.3-70b-instruct-fp8-fast, tetto 280 token di output, nessun child retry o fallback a pagamento. L'unico tentativo ha restituito l'errore `test_model_no_bounded_response` dopo il confine: dal risultato non era ricavabile la risposta testuale entro il contratto. Nessun artefatto accettato, nessuna prova D1, nessun successore; il watcher ha rilevato l'errore terminale autentico. Non indica che l'AI abbia prodotto una revisione né distingue un formato diverso da una lunghezza fuori limite. Nessun secondo invio.
+
+La corsia deterministica r32 è verificata separatamente e non viene invalidata. Non contare questo r33 tra i risultati completati né come prova AI della catena; il profilo resta chiuso finché l'adapter di formato e la capacità sono effettivamente verificati. La precedente prova AI asincrona con risultato resta valida nel suo solo perimetro. Il limite Workers AI Free è governato dal servizio, nessun upgrade o acquisto.
+
+[Forma e limiti del modello](https://developers.cloudflare.com/workers-ai/models/llama-3.3-70b-instruct-fp8-fast/) · [Errori e limite Free](https://developers.cloudflare.com/workers-ai/platform/errors/)
