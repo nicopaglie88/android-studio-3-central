@@ -1,0 +1,11 @@
+# R45 · Broker Windows, compatibilità del registro R1 in TEST
+
+Il vecchio broker R7 confondeva lease e momento di start e la corsia storica Windows è disarmata. Nel candidato R45 l'autorizzazione è un pin di un incarico R1 già esistente, non una seconda coda. La prenotazione produce solo reserved; una transazione distinta ricontrolla lease, runner, fence, pausa, decisione e revisione prima della barriera. L'entrata produce uncertain. Un riferimento native attestato separatamente dal processo è indispensabile per running. Il risultato deve avere il digest atteso, l'identità giusta e il riferimento nativo esatto. Il duplicato identico è inerte; il risultato diverso non può sostituirlo. Pausa e revisione nuova fermano nuove azioni; un esito storico già avviato può restare archiviato, senza rendere pronto il successore.
+
+La scadenza libera solo una prenotazione che non ha mai attraversato la barriera, marcandola blocked con motivo. Non genera una nuova prenotazione. Un effetto già entrato o un avvio incerto resta da riconciliare in sola lettura: non viene liberato e non parte per la seconda volta. Il recupero si inserisce nel controllo già esistente, non installa un nuovo timer.
+
+## Verifiche
+
+Sei test Node/SQLite locali. D1 TEST in UE con schema reale di R1: sei scenari di avvio e chiusura (zero orari di avvio al solo reserve; pausa, mismatch fence, revisione nuova e identità diversa respinti; risultato differente rifiutato, prova storica chiusa sotto pausa senza ready). Altri due scenari D1 di scadenza reale: expired prima dell'effetto è bloccato una sola volta, dopo enter resta uncertain per readback, nessun replay. Tutti gli “avvii” in questo collaudo sono righe fixture, non processi; nessun servizio, rete nuova, risveglio, o job Windows è stato eseguito. Database dedicato eliminato e riletto 404. Le istanze storiche e la produzione non sono state modificate.
+
+Da completare: associare questi pin alla route autorizzata del broker Windows reale, identity minima e ruotabile e prova indipendente del processo presso il servizio SCM approvato. Le porte R44 sono loopback; non distribuiscono credenziali reali o servizi esposti. Il risultato D1 sviluppa il collegamento al registro, non prova avvio al boot o catena produttiva. Rollback: non portare i file nella configurazione; nessuna modifica di sistema da ripristinare.

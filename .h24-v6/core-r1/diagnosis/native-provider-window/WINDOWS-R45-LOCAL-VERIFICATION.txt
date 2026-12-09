@@ -1,0 +1,14 @@
+✔ a reservation never claims execution, a competing lease cannot obtain a second writer (5.850254ms)
+✔ pause, expired scope and wrong fence prevent crossing the explicit effect barrier (7.481478ms)
+✔ entered remains uncertain until independent native start; wrong digest rolls back (4.517363ms)
+✔ historical completion survives pause without publishing an available step (3.451629ms)
+✔ recover only an expired lease provably stopped before effect, without a new dispatch (3.437529ms)
+✔ an expired entered lease remains fenced for reconciliation instead of replay (2.804548ms)
+ℹ tests 6
+ℹ suites 0
+ℹ pass 6
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 142.5315

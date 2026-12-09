@@ -1,0 +1,213 @@
+{
+  "scope": "D1 EU temporary fixture, nothing executed",
+  "resources": {
+    "id": "d06bbf4f-b6c8-4230-b875-14f4bd3d62ef",
+    "name": "h24-r1-windows-lease-20261209-lab",
+    "previousCount": 3
+  },
+  "lifecycle": {
+    "preStart": [
+      {
+        "n": 0
+      }
+    ],
+    "results": [
+      {
+        "case": "normal",
+        "enter": {
+          "ok": true,
+          "change": 2
+        },
+        "begun": {
+          "ok": true,
+          "change": 2
+        },
+        "bad": {
+          "ok": false,
+          "code": "R45_CLOSE_UNPROVEN"
+        },
+        "good": {
+          "ok": true,
+          "change": 3
+        },
+        "repeat": {
+          "ok": true,
+          "change": 0
+        },
+        "discordant": {
+          "ok": false,
+          "code": "R45_CONFLICTING_RESULT"
+        }
+      },
+      {
+        "case": "paused",
+        "enter": {
+          "ok": false,
+          "code": "R45_ENTER_NOT_ELIGIBLE"
+        }
+      },
+      {
+        "case": "historical",
+        "enter": {
+          "ok": true,
+          "change": 2
+        },
+        "begun": {
+          "ok": true,
+          "change": 2
+        },
+        "bad": {
+          "ok": false,
+          "code": "R45_CLOSE_UNPROVEN"
+        },
+        "good": {
+          "ok": true,
+          "change": 2
+        },
+        "repeat": {
+          "ok": true,
+          "change": 0
+        },
+        "discordant": {
+          "ok": false,
+          "code": "R45_CONFLICTING_RESULT"
+        }
+      },
+      {
+        "case": "wrongfence",
+        "enter": {
+          "ok": false,
+          "code": "R45_ENTER_NOT_ELIGIBLE"
+        }
+      },
+      {
+        "case": "stale",
+        "enter": {
+          "ok": false,
+          "code": "R45_ENTER_NOT_ELIGIBLE"
+        }
+      },
+      {
+        "case": "otherwriter",
+        "enter": {
+          "ok": true,
+          "change": 2
+        },
+        "begun": {
+          "ok": false,
+          "code": "R45_START_UNPROVEN"
+        }
+      }
+    ],
+    "dispatch": [
+      {
+        "project_id": "p_historical",
+        "state": "completed",
+        "started_at": 1796790702,
+        "exec_ref": "windows-process:fixture-historical"
+      },
+      {
+        "project_id": "p_normal",
+        "state": "completed",
+        "started_at": 1796790700,
+        "exec_ref": "windows-process:fixture-normal"
+      },
+      {
+        "project_id": "p_otherwriter",
+        "state": "uncertain",
+        "started_at": null,
+        "exec_ref": null
+      },
+      {
+        "project_id": "p_paused",
+        "state": "reserved",
+        "started_at": null,
+        "exec_ref": null
+      },
+      {
+        "project_id": "p_stale",
+        "state": "reserved",
+        "started_at": null,
+        "exec_ref": null
+      },
+      {
+        "project_id": "p_wrongfence",
+        "state": "reserved",
+        "started_at": null,
+        "exec_ref": null
+      }
+    ],
+    "ready": [
+      {
+        "project_id": "p_historical",
+        "state": "candidate"
+      },
+      {
+        "project_id": "p_normal",
+        "state": "verified"
+      },
+      {
+        "project_id": "p_otherwriter",
+        "state": "candidate"
+      },
+      {
+        "project_id": "p_paused",
+        "state": "candidate"
+      },
+      {
+        "project_id": "p_stale",
+        "state": "candidate"
+      },
+      {
+        "project_id": "p_wrongfence",
+        "state": "candidate"
+      }
+    ],
+    "proof": [
+      {
+        "claim_ref": "c_historical",
+        "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      {
+        "claim_ref": "c_normal",
+        "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+    ]
+  },
+  "expiry": {
+    "released": {
+      "state": "released_before_effect",
+      "claimRef": "c_exp_unused"
+    },
+    "repeat": {
+      "state": "no_action"
+    },
+    "entered": {
+      "state": "reconcile_only"
+    },
+    "reconcile": {
+      "state": "entered_or_running_need_readback",
+      "claimRef": "c_exp_entered",
+      "nativeRef": null
+    },
+    "rows": [
+      {
+        "claim_ref": "c_exp_entered",
+        "state": "uncertain",
+        "reason": "windows_provider_entered",
+        "exec_ref": null
+      },
+      {
+        "claim_ref": "c_exp_unused",
+        "state": "blocked",
+        "reason": "windows_reservation_expired_before_effect",
+        "exec_ref": null
+      }
+    ],
+    "count": 8
+  },
+  "cleanup": {
+    "removed": true,
+    "readback": 404
+  }
+}
