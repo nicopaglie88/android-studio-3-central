@@ -22,3 +22,9 @@ test('no raw source or generic job support',()=>{
  assert.throws(()=>compile({...a,recipe:'android-build'},'m'.repeat(32)));
  assert.throws(()=>compile({...a,facts:{...a.facts,text:'some raw doc'}},'m'.repeat(32)));
 });
+test('requests JSON schema with exact fields and keeps provider drift rejected',()=>{
+ const x=compile(a,'m'.repeat(32)).requests[0];
+ assert.equal(x.response_format.type,'json_schema');
+ assert.equal(x.response_format.json_schema.additionalProperties,false);
+ assert.equal(verify(a,'Here is JSON: {"stableOnly":16,"kitOnly":5,"changedCommon":3,"originGate":"manual_review"}'),null);
+});
