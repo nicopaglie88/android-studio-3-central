@@ -1,0 +1,75 @@
+{
+  "isolation": {
+    "script": "h24-r1-ai-shape-20261209-lab",
+    "workflowId": "3994cae6-a60e-4b67-b728-15acd5c482fa",
+    "graphVersion": "e8d4a742-f737-4878-9fa9-b3d2ba7e13c5",
+    "db": "3c5e9f50-8977-4e58-ac65-d40a3791ed8b",
+    "instanceId": "h24-r34-ai-shape-20261209-01",
+    "publicEntrypoint": false
+  },
+  "plan": {
+    "name": "Workers Free",
+    "usedBefore": 106.51,
+    "cap": 10000,
+    "reset": "UTC midnight",
+    "modelTokensMax": 24
+  },
+  "native": {
+    "trigger": {
+      "source": "api"
+    },
+    "versionId": "e8d4a742-f737-4878-9fa9-b3d2ba7e13c5",
+    "queued": "2026-12-09T03:03:21.540Z",
+    "start": "2026-12-09T03:03:23.989Z",
+    "end": "2026-12-09T03:03:24.505Z",
+    "success": true,
+    "error": null,
+    "output": {
+      "id": "h24-r34-ai-shape-20261209-01",
+      "release": "4d17f279-0462-4746-b22f-2054dd73cb75",
+      "cap": 24,
+      "shape": {
+        "kind": "outer_unknown",
+        "checked": false
+      },
+      "actualModelCalls": 1
+    },
+    "rollback": null,
+    "status": "complete",
+    "step_count": 1,
+    "steps": [
+      {
+        "name": "observe bounded model return-1",
+        "start": "2026-12-09T03:03:24.052Z",
+        "end": "2026-12-09T03:03:24.471Z",
+        "attempts": [
+          {
+            "start": "2026-12-09T03:03:24.052Z",
+            "end": "2026-12-09T03:03:24.471Z",
+            "success": true,
+            "error": null
+          }
+        ],
+        "config": {
+          "retries": {
+            "limit": 0,
+            "delay": "1 second",
+            "backoff": "exponential"
+          },
+          "timeout": "45 seconds"
+        },
+        "output": "{\"id\":\"h24-r34-ai-shape-20261209-01\",\"release\":\"4d17f279-0462-4746-b22f-2054dd73cb75\",\"cap\":24,\"shape\":{\"kind\":\"outer_unknown\",\"checked\":false},\"actualModelCalls\":1}",
+        "success": true,
+        "type": "step"
+      }
+    ]
+  },
+  "ledger": {
+    "k": "h24-r34-ai-shape-20261209-01",
+    "release": "4d17f279-0462-4746-b22f-2054dd73cb75",
+    "cap": 24,
+    "entered_at": 1796785404,
+    "completed_at": 1796785404,
+    "shape": "{\"kind\":\"outer_unknown\",\"checked\":false}"
+  }
+}
