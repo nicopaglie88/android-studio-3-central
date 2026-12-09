@@ -1,0 +1,7 @@
+# Next route after outbound metadata read failed
+
+Use a private service binding to attest immutable worker release on the executor using CF_VERSION_METADATA, plus the native Workflow binding replay for attempt and true terminal evidence. The checked-in reducer accepts only authenticated stream events and emits Worker release ID and interval; it deliberately does not invent the Workflow graph version. Link those two independently at the static deployment review, record exactly which release executed, refuse to change executor during a run. In a definitive operational test verify provider graph independently of the model and prove policy/merit/unique claims. Never treat a claimed tag or a callback payload as platform attestation.
+
+Six data/negative checks passed in JS fixtures of the official schema. Actual private RPC release attestation and attempt payload still need a native trial. The reusable DDL and seed are isolated TEST only and prior IDs are placeholders superseded by cleanup. The failed HTTP metadata path did not launch any provider instance. Token revoked; consumer removed; relay, queue, workflow, executor and dedicated D1 all verified gone. Production was unchanged. Keep one route and no new timer.
+
+[Version metadata](https://developers.cloudflare.com/workers/runtime-apis/bindings/version-metadata/) · [Workflow event fields](https://developers.cloudflare.com/workflows/build/subscribe-to-instance-events/)
