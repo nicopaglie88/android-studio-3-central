@@ -1,0 +1,7 @@
+# Workflow: binding privato per avviare, identità letta separatamente
+
+Nuovo port TEST. Il binding privato è l'unico scrittore; invia solo instance ID, nonce e digest della ricetta, non comandi o prompt ricevuti dalla coda. Verifica prima un deployment attivo fissato. Poi associa una ricevuta soltanto rileggendo workflow/versione/istanza/params esatti da API autenticata; una versione diversa non è un risultato. In caso di timeout o 404 non ripete create. Il solo `status()` del binding non basta per attestare la versione. Gli eventi nativi possono attestare i tempi dei tentativi, non forniscono versionId nelle loro forme pubbliche.
+
+Controllati sette casi nel harness JS; provider simulato. Ancora da collegare i port di identità e lettura al servizio reale. La API di lettura degli esiti supporta il ruolo Individual Workers Metadata Read-Only; l'API di creazione richiede ruoli più ampi e qui è sostituita dal binding. Provisioning soltanto sul Worker esatto, credenziale con scadenza, nessun accesso account-wide o valore nel repository. Nessun token creato in questo passaggio. Nessun rollout, dispatch o costo.
+
+[Ruoli Workers](https://developers.cloudflare.com/workers/authorization/workers/) · [API verifica istanza](https://developers.cloudflare.com/api/resources/workflows/subresources/instances/methods/get/) · [Schema eventi](https://developers.cloudflare.com/workflows/build/subscribe-to-instance-events/)
