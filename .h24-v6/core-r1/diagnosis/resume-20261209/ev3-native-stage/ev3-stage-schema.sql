@@ -1,0 +1,5 @@
+CREATE TABLE gate(id INTEGER PRIMARY KEY CHECK(id=1),request_key TEXT NOT NULL,decision_id INTEGER NOT NULL,source_sha TEXT NOT NULL,artifact_sha TEXT NOT NULL,release_id TEXT NOT NULL,subscription_id TEXT NOT NULL,account_id TEXT NOT NULL,queue_name TEXT NOT NULL,nonce TEXT NOT NULL UNIQUE,instance_id TEXT NOT NULL UNIQUE,opened_after INTEGER NOT NULL,deadline INTEGER NOT NULL,quota_checked_at INTEGER NOT NULL,quota_headroom INTEGER NOT NULL,armed INTEGER NOT NULL CHECK(armed IN (0,1)));
+CREATE TABLE effect(id INTEGER PRIMARY KEY CHECK(id=1),at_ms INTEGER NOT NULL);
+CREATE TABLE receipt(id INTEGER PRIMARY KEY CHECK(id=1),provider_ref TEXT NOT NULL UNIQUE,provider_status TEXT NOT NULL,accepted_at INTEGER NOT NULL);
+CREATE TABLE terminal(id INTEGER PRIMARY KEY CHECK(id=1),provider_ref TEXT NOT NULL UNIQUE,event_at TEXT NOT NULL,queue_msg TEXT NOT NULL UNIQUE,kind TEXT NOT NULL,artifact TEXT,artifact_sha TEXT,product TEXT NOT NULL,recorded_at INTEGER NOT NULL);
+CREATE TABLE unresolved(code TEXT PRIMARY KEY,at_ms INTEGER NOT NULL);
