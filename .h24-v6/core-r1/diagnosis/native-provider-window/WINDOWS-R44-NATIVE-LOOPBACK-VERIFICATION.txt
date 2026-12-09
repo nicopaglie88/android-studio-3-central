@@ -1,0 +1,13 @@
+✔ real Windows loopback sockets attest six operations and one local allowlisted effect (63.9108ms)
+✔ wrong HMAC and scope do not allow any lease or local effect (7.0738ms)
+✔ lost reply is bounded and not retried; caller may later reconcile (216.4261ms)
+✔ validly signed but uncorrelated reply cannot be applied to a different operation (10.2644ms)
+✔ lost terminal response records a real transport uncertainty; a fresh supervisor does not duplicate the effect (255.6255ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 561.0936
