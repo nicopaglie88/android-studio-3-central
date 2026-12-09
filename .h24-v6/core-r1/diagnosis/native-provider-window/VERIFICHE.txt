@@ -1,25 +1,36 @@
-✔ gates scope/time/quota before an external call (1.230041ms)
-✔ require fenced D1 entry, submit one attempt with trusted text (1.097792ms)
-✔ timeout or malformed receipt is uncertain, not retryable (0.549567ms)
-✔ deduplicate/deny ambiguous provider recovery and reject proof mismatch (0.334359ms)
-✔ verified completion only from artifact bound to exact receipt and revision (0.317074ms)
-✔ reject mismatched receipt URL and run with provider text alone (0.283807ms)
-✔ unauthentic transport is ignored before reading private state (1.304227ms)
-✔ commit precedes notification; duplicate completion cannot notify twice (1.25011ms)
-✔ queue outage preserves committed outbox for existing recovery (0.437006ms)
-✔ pause preserves previous verified proof but creates no successor (0.273141ms)
-✔ no production binding and no proof-length or time fabrication (1.820757ms)
-✔ persist only exact verification, then read associated outbox (1.665936ms)
-✔ replay with diverging verified digest conflicts without overwriting proof or notifying (7.123771ms)
-✔ missing or invalid proof metadata is unverified before closure (1.401056ms)
-✔ recover a persisted entered attempt only from exact authenticated provider correlation (1.940028ms)
-✔ ambiguous lookup, unentered claim and receipt conflict never close or notify (1.595334ms)
-✔ outbox-notification failure is repairable after committed closure, never by resubmitting (3.209496ms)
-ℹ tests 17
+✔ gates scope/time/quota before an external call (1.940971ms)
+✔ require fenced D1 entry, submit one attempt with trusted text (1.617723ms)
+✔ timeout or malformed receipt is uncertain, not retryable (0.801716ms)
+✔ deduplicate/deny ambiguous provider recovery and reject proof mismatch (0.528121ms)
+✔ verified completion only from artifact bound to exact receipt and revision (0.469394ms)
+✔ reject mismatched receipt URL and run with provider text alone (0.508893ms)
+✔ unauthentic transport is ignored before reading private state (1.140508ms)
+✔ commit precedes notification; duplicate completion cannot notify twice (1.100618ms)
+✔ queue outage preserves committed outbox for existing recovery (0.394884ms)
+✔ pause preserves previous verified proof but creates no successor (0.276609ms)
+✔ no production binding and no proof-length or time fabrication (2.035512ms)
+✔ persist only exact verification, then read associated outbox (2.286943ms)
+✔ replay with diverging verified digest conflicts without overwriting proof or notifying (8.065952ms)
+✔ missing or invalid proof metadata is unverified before closure (1.680997ms)
+✔ recover a persisted entered attempt only from exact authenticated provider correlation (3.206503ms)
+✔ ambiguous lookup, unentered claim and receipt conflict never close or notify (2.23751ms)
+✔ outbox-notification failure is repairable after committed closure, never by resubmitting (4.946868ms)
+✔ closure without the existing R1 verified projection must not release a successor (1.753614ms)
+✔ historical result for an older ready revision must not release a successor (1.231842ms)
+✔ one committed durable successor on duplicate callbacks; separate calls cannot resubmit (8.876732ms)
+✔ pause after completion must not acknowledge or reserve the outbox (1.591825ms)
+✔ manual-only after completion must not acknowledge or reserve the outbox (1.366621ms)
+✔ decision superseded must not acknowledge or reserve the outbox (1.378109ms)
+✔ dependency still unresolved must not acknowledge or reserve the outbox (1.374824ms)
+✔ another writer entered must not acknowledge or reserve the outbox (1.139927ms)
+✔ no verified predecessor must not acknowledge or reserve the outbox (1.530284ms)
+✔ expiry and malformed quota never modify the ledger (3.827152ms)
+✔ failed outbox ack rolls back the successor entry (1.43249ms)
+ℹ tests 28
 ℹ suites 0
-ℹ pass 17
+ℹ pass 28
 ℹ fail 0
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 0
-ℹ duration_ms 177.924375
+ℹ duration_ms 175.498148

@@ -11,17 +11,21 @@ const run={id,url,environmentId:'E',status:'completed',correlation:claim.nonce,s
 const proof={id,base:claim.base,nonce:claim.nonce,project:'P',task:'T',revision:7,verified:true,sha256:'d'.repeat(64),ref:'git-private:artifact'};
 const event={kind:'provider-terminal-v1',nonce:claim.nonce,nativeId:id};
 
-function setup(t,{receipt=true}={}){
+function setup(t,{receipt=true,r1Projection=true}={}){
  const db=new DatabaseSync(':memory:');t.after(()=>db.close());
  db.exec(`
  PRAGMA foreign_keys=ON;
  CREATE TABLE h24_project_policy(project_id TEXT PRIMARY KEY,mode TEXT,policy_revision INT);
  CREATE TABLE h24_v6_project_gate(project_id TEXT PRIMARY KEY,mode TEXT);
  CREATE TABLE h24_step_dispatch_v1(claim_ref TEXT PRIMARY KEY,project_id TEXT,step_id TEXT,plan_revision INT,policy_revision INT,state TEXT,started_at INT,finished_at INT,exec_ref TEXT UNIQUE,proof_ref TEXT,reason TEXT);
+
+ CREATE TABLE h24_ready_step_v1(project_id TEXT,step_id TEXT,plan_revision INT,policy_revision INT,state TEXT,proof_ref TEXT,updated_at INT, PRIMARY KEY(project_id,step_id,plan_revision));
+ INSERT INTO h24_ready_step_v1 VALUES('P','T',7,9,'candidate',NULL,NULL);
  INSERT INTO h24_project_policy VALUES('P','active',9);
  INSERT INTO h24_v6_project_gate VALUES('P','isolated');
  INSERT INTO h24_step_dispatch_v1 VALUES('C','P','T',7,9,'uncertain',NULL,NULL,NULL,NULL,'entered');
  `);
+ if(r1Projection)db.exec(readFileSync(new URL('./r1-projection-fixture.sql',import.meta.url),'utf8'));
  db.exec(readFileSync(new URL('./closure-candidate.sql',import.meta.url),'utf8'));
  const bind={prepare(sql){return {bind(...args){return {first:async()=>db.prepare(sql).get(...args)}}}}};
  const receipts=()=>db.prepare('SELECT native_id FROM h24_v6_codex_receipt_candidate WHERE claim_ref=?').get('C');
@@ -79,5 +83,19 @@ test('outbox-notification failure is repairable after committed closure, never b
  assert.equal((await onTerminal(event,deps)).state,'duplicate');
  assert.equal(state(),'completed');
  assert.equal(db.prepare("SELECT count(*) n FROM h24_v6_codex_outbox_candidate WHERE state='pending'").get().n,1);
+ assert.deepEqual(keys,[]);
+});
+
+test('closure without the existing R1 verified projection must not release a successor',async t=>{
+ const {deps,state,keys}=setup(t,{r1Projection:false});
+ assert.equal((await onTerminal(event,deps)).state,'verified');
+ assert.equal(state(),'completed');
+ assert.deepEqual(keys,[]);
+});
+test('historical result for an older ready revision must not release a successor',async t=>{
+ const {deps,db,state,keys}=setup(t);
+ db.exec("INSERT INTO h24_ready_step_v1 VALUES('P','T',8,9,'candidate',NULL,NULL)");
+ assert.equal((await onTerminal(event,deps)).state,'verified');
+ assert.equal(state(),'completed');
  assert.deepEqual(keys,[]);
 });

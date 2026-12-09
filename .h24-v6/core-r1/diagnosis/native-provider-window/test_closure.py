@@ -9,10 +9,13 @@ class Closure(unittest.TestCase):
   CREATE TABLE h24_project_policy(project_id TEXT PRIMARY KEY,mode TEXT,policy_revision INT);
   CREATE TABLE h24_v6_project_gate(project_id TEXT PRIMARY KEY,mode TEXT);
   CREATE TABLE h24_step_dispatch_v1(claim_ref TEXT PRIMARY KEY,project_id TEXT,step_id TEXT,plan_revision INT,policy_revision INT,state TEXT,started_at INT,finished_at INT,exec_ref TEXT UNIQUE,proof_ref TEXT,reason TEXT);
+  CREATE TABLE h24_ready_step_v1(project_id TEXT,step_id TEXT,plan_revision INT,policy_revision INT,state TEXT,proof_ref TEXT,updated_at INT, PRIMARY KEY(project_id,step_id,plan_revision));
+  INSERT INTO h24_ready_step_v1 VALUES('P','T',7,9,'candidate',NULL,NULL);
   INSERT INTO h24_project_policy VALUES('P','active',9);
   INSERT INTO h24_v6_project_gate VALUES('P','isolated');
   INSERT INTO h24_step_dispatch_v1 VALUES('C','P','T',7,9,'uncertain',NULL,NULL,NULL,NULL,'guard');
   ''')
+  self.d.executescript((DIR/'r1-projection-fixture.sql').read_text())
   self.d.executescript((DIR/'closure-candidate.sql').read_text())
   self.d.execute('INSERT INTO h24_v6_codex_receipt_candidate VALUES(?,?,?,?,?,?)',('C','a'*32,'task_'+'b'*32,'c'*40,10,11))
  def finish(self,body=None):

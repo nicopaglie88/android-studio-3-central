@@ -32,5 +32,12 @@ BEGIN
  SELECT s.claim_ref,s.project_id,s.policy_revision FROM h24_step_dispatch_v1 s
  JOIN h24_project_policy p ON p.project_id=s.project_id AND p.mode='active' AND p.policy_revision=s.policy_revision
  JOIN h24_v6_project_gate g ON g.project_id=s.project_id AND g.mode='isolated'
- WHERE s.claim_ref=NEW.claim_ref;
+ -- Keep R1 as the sole writer of the ready-step projection; without it, fail closed
+ -- for the next job, not for the historical result. No second availability registry.
+ JOIN h24_ready_step_v1 v ON v.project_id=s.project_id AND v.step_id=s.step_id
+   AND v.plan_revision=s.plan_revision AND v.policy_revision=s.policy_revision
+   AND v.state='verified' AND v.proof_ref=NEW.proof_ref
+ WHERE s.claim_ref=NEW.claim_ref
+ AND NOT EXISTS(SELECT 1 FROM h24_ready_step_v1 n WHERE n.project_id=v.project_id
+                AND n.step_id=v.step_id AND n.plan_revision>v.plan_revision);
 END;
