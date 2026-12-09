@@ -1,0 +1,28 @@
+✔ standard envelope verifies only expected result without copying content (2.044468ms)
+✔ unknown contents retained only as boolean and lengths (0.341798ms)
+✔ choices shape and refusal on tools (0.288148ms)
+✔ JSON Response only; no streaming content exposed (6.376795ms)
+✔ shape failure never accepts text, tools or empty unknown (0.312775ms)
+✔ first immutable proof, duplicate converges; discrepant proof conflicts (7.254319ms)
+✔ stale fence, project and wrong route never write (2.394638ms)
+✔ an accepted provider failure cannot become a success (1.518296ms)
+✔ normalizer -> merit -> two racing receipts -> one SQLite proof (3.790002ms)
+✔ canonical verified bytes only after native lookup and acceptance (8.893956ms)
+✔ foreign event, outside time or absent durable native ID causes no external lookup (0.573963ms)
+✔ a provider still running can only ask for reconciled readback (0.271323ms)
+✔ mere event, foreign item, extra item and bad merited review create no proof (3.989618ms)
+✔ terminal failure requires native failure; it cannot start a successor (0.454616ms)
+✔ atomic CAS is final for duplicate, conflict and lost response (1.649971ms)
+ℹ tests 15
+ℹ suites 0
+ℹ pass 15
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 127.598439
+1de154d7aeb65733c3b58cb1b20718beb51353a9afcbed339c90c8e30328132b  cf-ai-batch-r1-proof-d1.mjs
+caa9020e5687cb8b3097b6d64b0e24b86b6aa2d5c6520ece4bafa926df6d7145  cf-ai-batch-r1-proof-d1.test.mjs
+c16d14b287d63d7c407aeebafd26571065e2ce947bce60c9d821f03716bd3745  cf-ai-batch-r1-proof-test.sql
+6d38241e0e2e56b1741b2257efca837b2ad7d5ab70571481f49cadc09bfe950b  cf-ai-batch-r1-return.mjs
+a812d37f73818733b0ffe9e2dcb9bd5e72bc5820a1ca07a02850f760ee50a932  cf-ai-batch-r1-return.test.mjs

@@ -1,0 +1,45 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {webcrypto} from 'node:crypto';
+import {receiveAiBatchReturn} from './cf-ai-batch-r1-return.mjs';
+globalThis.crypto??=webcrypto;
+const stamp=Date.parse('2026-12-09T01:00Z'), request='8fedc862-84a7-40fa-95b3-651a9a9d67e4';
+const params={scope:'TEST',queue:'private-test',account:'account',subscription:'subscription',receipt:{model:'@cf/test/text',requestId:request,externalRef:'private-test-42',claimRef:'claim42',projectId:'pTest',stepId:'step1',fence:2,policyRevision:3,openedAt:stamp-2000,expiresAt:stamp+2000}};
+const e={type:'cf.workersAi.model.batch.succeeded',metadata:{eventSchemaVersion:1,accountId:'account',eventSubscriptionId:'subscription',eventTimestamp:new Date(stamp).toISOString()},source:{type:'workersAi.model',modelName:'@cf/test/text'},payload:{requestId:'req-'+request}};
+const result=(s='valid private result')=>({responses:[{id:0,success:true,external_reference:'private-test-42',result:{response:s}}]});
+const args=(patch={})=>({...params,event:e,queueName:'private-test',now:stamp,...patch});
+const ports=(patch={})=>({lookup:async()=>result(),verify:async()=>true,commit:async()=> 'recorded',...patch});
+test('canonical verified bytes only after native lookup and acceptance',async()=>{
+ const actions=[];const out=await receiveAiBatchReturn(args(),ports({
+  lookup:async(q)=>{actions.push('read');assert.deepEqual(q,{model:params.receipt.model,request_id:request});return result();},
+  verify:async(p)=>{actions.push('verify');assert.equal(p.artifact,'valid private result');return true;},
+  commit:async(p)=>{actions.push('commit');assert.equal(p.receipt.fence,2);assert.equal(p.sha256,'427f48f15916a024cd21092bb51ed46d2333d260da9445b477744100a9c07cb3');return 'recorded';}
+ }));assert.deepEqual(actions,['read','verify','commit']);assert.equal(out.state,'recorded_success');assert.equal('dispatch' in out,false);
+});
+test('foreign event, outside time or absent durable native ID causes no external lookup',async()=>{
+ for(const a of [args({scope:'LIVE'}),args({queueName:'elsewhere'}),args({receipt:{...params.receipt,requestId:null}}),args({now:stamp+5000}),args({event:{...e,metadata:{...e.metadata,eventTimestamp:new Date(stamp-10000).toISOString()}}})]){
+  const o=await receiveAiBatchReturn(a,ports({lookup:()=>assert.fail('read')}));assert.equal(o.state,'ignored');
+ }
+});
+test('a provider still running can only ask for reconciled readback',async()=>{
+ const o=await receiveAiBatchReturn(args(),ports({lookup:async()=>({status:'running'}),commit:()=>assert.fail('commit')}));
+ assert.equal(o.state,'pending_readback');
+});
+test('mere event, foreign item, extra item and bad merited review create no proof',async()=>{
+ for(const r of [{status:'completed'}, {responses:[{...result().responses[0],external_reference:'other'}]}, {responses:[...result().responses,...result().responses]}, {responses:[{...result().responses[0],result:{response:'valid',tool_calls:[{}]}}]}]){
+  assert.equal((await receiveAiBatchReturn(args(),ports({lookup:async()=>r,commit:()=>assert.fail('commit')}))).state,'unverified');
+ }
+ assert.equal((await receiveAiBatchReturn(args(),ports({verify:async()=>false,commit:()=>assert.fail('commit')}))).state,'unverified');
+});
+test('terminal failure requires native failure; it cannot start a successor',async()=>{
+ const a=args({event:{...e,type:'cf.workersAi.model.batch.failed'}});
+ assert.equal((await receiveAiBatchReturn(a,ports({commit:()=>assert.fail('commit')}))).state,'unverified');
+ const o=await receiveAiBatchReturn(a,ports({lookup:async()=>({status:'failed',request_id:request}),verify:()=>assert.fail('verify'),commit:async(p)=>{assert.equal(p.kind,'failure');assert.equal(p.sha256,null);return 'recorded';}}));
+ assert.equal(o.state,'recorded_failure');assert.equal('dispatch' in o,false);
+});
+test('atomic CAS is final for duplicate, conflict and lost response',async()=>{
+ for(const [w,state] of [['duplicate','duplicate'],['conflict','conflict'],['stale','reconcile']]){
+  assert.equal((await receiveAiBatchReturn(args(),ports({commit:async()=>w}))).state,state);
+ }
+ assert.equal((await receiveAiBatchReturn(args(),ports({commit:async()=>{throw new Error('IO');}}))).state,'reconcile');
+});
