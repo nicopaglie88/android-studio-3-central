@@ -1,0 +1,17 @@
+# R43 · Candidato al servizio Windows, collaudo senza installare nulla
+
+Il runner installato che risultava attivo resta quello già analizzato, con driver one-shot e provisioning di prova temporaneo. Questo incremento non ha eseguito operazioni su SCM. Il candidato usa un figlio Node con durata indipendente dal timeout storico dell'OnStart e resta in attesa della sua uscita. Verifica nome, directory e digest di runtime e script unico prima di aprire il processo, evita percorsi con reparse points, conserva i due file aperti in sola lettura e non eredita Node options, credenziali o flag dall'ambiente. Il codice non accetta comandi dal canale di controllo. Un solo segnale esatto viene accettato; la chiusura del canale ferma il lavoro e l'arresto normale libera il pipe. Se il processo non si ferma entro il limite, il candidato isola il problema al proprio figlio e la riconciliazione rimane obbligatoria sul broker.
+
+## Eseguito sul PC Nicola
+
+- Host di processo compilato caricato in memoria e verificato con Node Windows 24.23.0, runtime non amministrativo. Il figlio reale ha risposto READY e quindi al comando di arresto; il file prova era non scrivibile durante il pin. Digest invalido, path fuori dall'area e Node options estranee sono stati respinti o isolati. La prima integrazione aveva lasciato il pipe aperto; chiudere il descriptor appartenente al figlio ha risolto e l'arresto cooperativo è stato poi verificato. Nessun programma utente riavviato.
+- Tre test Node sul canale/broker simulato: stop esatto e spezzato in chunk, EOF e righe troppo grandi, stop arrivato dopo la lease senza oltrepassare la barriera d'effetto. I port di rete restano fixture; il collaudo non conta come incarico operativo.
+- La classe ServiceBase finale è stata compilata con csc Windows: 11.776 byte, SHA-256 `FBEFADBE7B1C0E2DA0C2F54C1F7F62DDEBBB4276603990064149EC77DAB77302` del binario temporaneo di quel build, **mai eseguito come servizio né installato**. Oggetti rimossi e zero directory-prova residue al controllo. Il readback ufficiale SCM ritorna 1060 per il nome candidato; per i tre servizi esistenti la query esatta ritorna successo. Non inferire spegnimento o prove service restart da questi risultati.
+
+## Gate rimasti
+
+1. Il pacchetto da installare deve avere un singolo script JavaScript autosufficiente, con il canale di stop e il supervisore collegati al broker R1 autorizzato; altrimenti serve un manifest e un pin per tutte le dipendenze. Directory e configurazione di avvio devono essere protette da scrittori non amministrativi. Il test non configura tali ACL.
+2. Verificare credenziale ruotabile a privilegio minimo per l'identità di servizio, senza riutilizzare il provisioning TEST temporaneo e senza passare segreti in argomenti o variabili d'ambiente. Fermare una lease non autorizza replay: il broker deve rileggere il fence. Nessuna credenziale creata o configurata da questo commit.
+3. Per provare avvio e recupero SCM occorre il canale amministrativo ufficiale che non è stato accettato per il precedente servizio TEST. Non aggirare il blocco né sostituire i servizi installati. Il candidato non configura i retry di SCM: il ritorno dopo un crash deve essere abilitato e verificato in un collaudo isolato, mai con riavvio del PC senza cooperazione pertinente. **Non dichiarare il servizio permanente pronto.**
+
+Rollback: non installare questi file. Il repository privato conserva sorgenti e prove; sul PC non ci sono installazioni, timer o cambiamenti da ripristinare per questo incremento.

@@ -1,0 +1,15 @@
+{
+  "preflight": {
+    "Platform": 2,
+    "NodeExe": "C:\\Program Files\\nodejs\\node.exe",
+    "NodeVersion": "v24.23.0",
+    "NodeReparse": false,
+    "CompilerPresent": true,
+    "RuntimeAdmin": false
+  },
+  "child": "ready,locked,cooperative,hash-rejected,path-rejected | cleanup-verified",
+  "nodeTests": "✔ cooperative stop only accepts exact bounded line even across chunks (1.4928ms)\n✔ EOF stops process after lost service pipe and oversize is not interpreted (1.5479ms)\n✔ a SERVICE_STOP arriving after lease receipt prevents crossing the Work boundary (0.6052ms)\nℹ tests 3\nℹ suites 0\nℹ pass 3\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 8.9988",
+  "compile": "{\"Compiled\":true,\"BinaryBytes\":11776,\"BinaryHash\":\"FBEFADBE7B1C0E2DA0C2F54C1F7F62DDEBBB4276603990064149EC77DAB77302\",\"Executed\":false,\"Installed\":false}\r\ncleanup-verified",
+  "scm": "{\"Name\":\"EufemioV6RunnerSvc\",\"Code\":0,\"State\":\"\"}\r\n{\"Name\":\"EufemioV6RunnerPilotSvc\",\"Code\":0,\"State\":\"\"}\r\n{\"Name\":\"EufemioH24R6Canary\",\"Code\":0,\"State\":\"\"}\r\n{\"Name\":\"EufemioH24R43Candidate\",\"Code\":1060,\"State\":\"[SC] EnumQueryServicesStatus:OpenService OPERAZIONI NON RIUSCITE 1060:\"}",
+  "scope": "no service installation, no system restart, no secrets"
+}
