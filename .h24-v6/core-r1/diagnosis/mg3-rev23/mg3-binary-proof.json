@@ -1,0 +1,230 @@
+{
+  "artifact": "https://repo.maven.apache.org/maven2/io/github/rallista/valhalla-mobile/0.6.4/valhalla-mobile-0.6.4.aar",
+  "size": 10061612,
+  "sha256": "5c3118b51ff4b17655d6239a5e3f2ebdb0c36c0da3ba34a771bd7078f247dd00",
+  "maven_checksums": [
+    "sha256",
+    "sha1"
+  ],
+  "pom": {
+    "groupId": "io.github.rallista",
+    "artifactId": "valhalla-mobile",
+    "version": "0.6.4",
+    "packaging": "aar"
+  },
+  "scm": {
+    "tag": null,
+    "url": "https://github.com/Rallista/valhalla-mobile",
+    "connection": "scm:git:https://github.com/Rallista/valhalla-mobile.git"
+  },
+  "deps": [
+    {
+      "groupId": "org.jetbrains.kotlin",
+      "artifactId": "kotlin-stdlib",
+      "version": "2.2.10",
+      "scope": "compile"
+    },
+    {
+      "groupId": "androidx.core",
+      "artifactId": "core-ktx",
+      "version": "1.13.1",
+      "scope": "runtime"
+    },
+    {
+      "groupId": "com.squareup.moshi",
+      "artifactId": "moshi-kotlin",
+      "version": "1.15.1",
+      "scope": "runtime"
+    },
+    {
+      "groupId": "com.squareup.moshi",
+      "artifactId": "moshi-adapters",
+      "version": "1.15.1",
+      "scope": "runtime"
+    },
+    {
+      "groupId": "io.github.rallista",
+      "artifactId": "valhalla-models",
+      "version": "0.6.0",
+      "scope": "runtime"
+    },
+    {
+      "groupId": "io.github.rallista",
+      "artifactId": "valhalla-models-config",
+      "version": "0.6.0",
+      "scope": "runtime"
+    },
+    {
+      "groupId": "com.stadiamaps",
+      "artifactId": "osrm-openapi",
+      "version": "0.0.10",
+      "scope": "runtime"
+    }
+  ],
+  "producer": {
+    "gradle": {
+      "version": "9.1.0"
+    }
+  },
+  "variants": [
+    {
+      "name": "releaseVariantReleaseApiPublication",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.libraryelements": "aar",
+        "org.gradle.usage": "java-api"
+      },
+      "files": [
+        {
+          "name": "valhalla-mobile-0.6.4.aar",
+          "url": "valhalla-mobile-0.6.4.aar",
+          "size": 10061612,
+          "sha512": "d9015b83cbd3ea1a336f9e047f43aff3eb9649540da12d8102844d97d4eb54729606b824ee0daa17381770855305e190c847ddaffccb5e9675c70060b4abc265",
+          "sha256": "5c3118b51ff4b17655d6239a5e3f2ebdb0c36c0da3ba34a771bd7078f247dd00",
+          "sha1": "350946e51b25283a83df782d5986de3df01df6cb",
+          "md5": "5eaf87d29d6fbcfa237e6d8792f916c5"
+        }
+      ]
+    },
+    {
+      "name": "releaseVariantReleaseRuntimePublication",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.libraryelements": "aar",
+        "org.gradle.usage": "java-runtime"
+      },
+      "files": [
+        {
+          "name": "valhalla-mobile-0.6.4.aar",
+          "url": "valhalla-mobile-0.6.4.aar",
+          "size": 10061612,
+          "sha512": "d9015b83cbd3ea1a336f9e047f43aff3eb9649540da12d8102844d97d4eb54729606b824ee0daa17381770855305e190c847ddaffccb5e9675c70060b4abc265",
+          "sha256": "5c3118b51ff4b17655d6239a5e3f2ebdb0c36c0da3ba34a771bd7078f247dd00",
+          "sha1": "350946e51b25283a83df782d5986de3df01df6cb",
+          "md5": "5eaf87d29d6fbcfa237e6d8792f916c5"
+        }
+      ]
+    },
+    {
+      "name": "releaseVariantReleaseSourcePublication",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "sources",
+        "org.gradle.usage": "java-runtime"
+      },
+      "files": [
+        {
+          "name": "valhalla-mobile-0.6.4-sources.jar",
+          "url": "valhalla-mobile-0.6.4-sources.jar",
+          "size": 17383,
+          "sha512": "2241fd480555080beb752eb58a4af40f5fe6a1ef5ea087d1f4cf17ee77abcd18956698a033577fdcd0b742097e7688b97ef901961d298eb002de16e28d4f71b9",
+          "sha256": "8596b606c4a7c8d2497c0fcc30921ac48289913cd1658f13bd56c407d07fe095",
+          "sha1": "de7c921a852f4cb1e22dadb705a5614ef970ee4e",
+          "md5": "ae60708a9f0f168f066fe15bc174fae6"
+        }
+      ]
+    },
+    {
+      "name": "releaseVariantReleaseJavaDocPublication",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "javadoc",
+        "org.gradle.usage": "java-runtime"
+      },
+      "files": [
+        {
+          "name": "valhalla-mobile-0.6.4-javadoc.jar",
+          "url": "valhalla-mobile-0.6.4-javadoc.jar",
+          "size": 338680,
+          "sha512": "292ec86e5217c1d5f2e88b3d37e8bdd95d9245d012cd3cec3a1e51360e5b17cf3f9b3cc0e2b65c515d1287a7afb3090a5383a6c9fabd4eafaf61e38c0c1f94e8",
+          "sha256": "206b14020a82c73daa1d1fd431b7407a2c67d2c93312179d5b8afd0815d1afec",
+          "sha1": "6fd8e87ce366943a969841cd07f62f71a61f6995",
+          "md5": "6676e98186218f453fefdacec66b496c"
+        }
+      ]
+    }
+  ],
+  "native": [
+    {
+      "path": "jni/arm64-v8a/libvalhalla-wrapper.so",
+      "bytes": 7521264,
+      "stored_bytes": 2446862,
+      "load_align": [
+        16384,
+        16384,
+        16384
+      ],
+      "needed": [
+        "liblog.so",
+        "libz.so",
+        "libm.so",
+        "libdl.so",
+        "libc.so"
+      ]
+    },
+    {
+      "path": "jni/armeabi-v7a/libvalhalla-wrapper.so",
+      "bytes": 6017176,
+      "stored_bytes": 2287621,
+      "load_align": [
+        4096,
+        4096,
+        4096
+      ],
+      "needed": [
+        "liblog.so",
+        "libz.so",
+        "libm.so",
+        "libdl.so",
+        "libc.so"
+      ]
+    },
+    {
+      "path": "jni/x86/libvalhalla-wrapper.so",
+      "bytes": 8290784,
+      "stored_bytes": 2706781,
+      "load_align": [
+        4096,
+        4096,
+        4096
+      ],
+      "needed": [
+        "liblog.so",
+        "libz.so",
+        "libm.so",
+        "libdl.so",
+        "libc.so"
+      ]
+    },
+    {
+      "path": "jni/x86_64/libvalhalla-wrapper.so",
+      "bytes": 7907088,
+      "stored_bytes": 2578260,
+      "load_align": [
+        16384,
+        16384,
+        16384
+      ],
+      "needed": [
+        "liblog.so",
+        "libz.so",
+        "libm.so",
+        "libdl.so",
+        "libc.so"
+      ]
+    }
+  ],
+  "aar_meta": "aarFormatVersion=1.0\naarMetadataVersion=1.0\nminCompileSdk=36\nminCompileSdkExtension=0\nminAndroidGradlePluginVersion=1.0.0\ncoreLibraryDesugaringEnabled=false\n",
+  "class": [
+    {
+      "name": "com/valhalla/valhalla/Valhalla.class",
+      "class_major": 65,
+      "kotlin_metadata": []
+    }
+  ],
+  "manifest": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<manifest xmlns:android=\"http://schemas.android.com/apk/res/android\"\n    package=\"com.valhalla.valhalla\" >\n\n    <uses-sdk android:minSdkVersion=\"24\" />\n\n</manifest>"
+}
