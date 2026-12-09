@@ -1,0 +1,7 @@
+# Workflow: prenotazione atomica del successore nel solo R1 TEST
+
+Il ricevitore passa soltanto la chiave del predecessore. La policy R1 autorizza una singola relazione mediante proiezione fidata: prima prova/digest, revisione, requisiti, fonte, decisione, checkpoint, destinatario, quota e versione. Non costruisce nuovi lavori dalla risposta del modello. Una transazione crea la prenotazione R1 e l'unico intento provider e, solo se entrambi esistono, conferma il segnale del predecessore. Ancora necessario il passaggio a fence/submit già definito. Se mancano trigger, intento o prerequisiti, niente avvio.
+
+Verifica nativa reale della transazione su D1 TEST con dati fittizi, namespace temporaneo wf3o_: il tentativo con ricetta invalida lascia il segnale pending e 0 prenotazioni; correzione nel catalogo autorizzato produce una prenotazione reserved, un intento reserved, segnale acknowledged; consegna ripetuta produce 0 righe. Smontaggio letto zero. La prima fixture mancava dell'indice univoco R1; corretta con l'invariante reale e il rollback è stato poi accertato sul vincolo dell'intento, non sul primo errore. Non è un'esecuzione di progetto o la prova di un salvataggio/dispatch reale.
+
+Un solo CORE, una sola coda ready R1. Il relay effettivo è ancora da montare con binding privato/verifica versione, prova di merito e senza nuovo timer. Non installare il codice su produzione sulla sola base del test.
