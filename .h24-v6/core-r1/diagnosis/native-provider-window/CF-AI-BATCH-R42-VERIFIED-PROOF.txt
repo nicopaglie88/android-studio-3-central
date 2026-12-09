@@ -1,0 +1,9 @@
+{
+  "jobs": 2,
+  "automaticTransitions": 1,
+  "fixtureProductionJobs": 0,
+  "relativeTerminalToNextStepMs": 19855,
+  "producerDigest": "538739f7d4ff5ca502dccee800c77b38fb331ac02d33bf0841b8d35d43ce0192",
+  "readerDigest": "72e140430cd7ed95c60ba3535af836a1e46a894c333b4c3c3e54181caf1a5eb9"
+}
+994d1a328e52796119843296f456fe8253880f71180b969f7e63089512640441  cf-ai-batch-r42-native-proof.json

@@ -1,0 +1,226 @@
+{
+  "provision": {
+    "submitWorkflow": "0279bf92-b988-4427-af9a-1cba075a36e0",
+    "submitGraph": "fcd3b5a8-8893-45ba-a260-ae353de478a2",
+    "readerWorkflow": "55d96e26-a6b9-4dea-b662-41ae95fd82f4",
+    "readerGraph": "5001f69f-53b6-40fa-9913-c94fc4d2ce8c",
+    "release": "736a192d-3ea7-48bb-a6a6-9f7cbbfb5270",
+    "scope": "isolated-technical-r1-staging",
+    "operatorAction": "one manual initial seed, no manual successor"
+  },
+  "readback": [
+    {
+      "trigger": {
+        "source": "api"
+      },
+      "versionId": "fcd3b5a8-8893-45ba-a260-ae353de478a2",
+      "queued": "2026-12-09T04:08:05.000Z",
+      "start": "2026-12-09T04:08:07.477Z",
+      "end": "2026-12-09T04:08:09.206Z",
+      "success": true,
+      "error": null,
+      "output": {
+        "requestId": "b90f18ae-1c76-473e-a805-76ac63391c3d",
+        "workerReleaseId": "736a192d-3ea7-48bb-a6a6-9f7cbbfb5270",
+        "nonce": "${LAB_NONCE_REDACTED}",
+        "recipeSha": "802ead979407caebc783da8123f7412af79c3fffca57e58c1bb57747060dfc50",
+        "oneBatch": true,
+        "cap": 100
+      },
+      "rollback": null,
+      "status": "complete",
+      "step_count": 1,
+      "steps": [
+        {
+          "name": "one terminal-audit batch-1",
+          "start": "2026-12-09T04:08:07.582Z",
+          "end": "2026-12-09T04:08:09.174Z",
+          "attempts": [
+            {
+              "start": "2026-12-09T04:08:07.582Z",
+              "end": "2026-12-09T04:08:09.174Z",
+              "success": true,
+              "error": null
+            }
+          ],
+          "config": {
+            "retries": {
+              "limit": 0,
+              "delay": "1 second",
+              "backoff": "exponential"
+            },
+            "timeout": "55 seconds"
+          },
+          "output": "{\"requestId\":\"b90f18ae-1c76-473e-a805-76ac63391c3d\",\"workerReleaseId\":\"736a192d-3ea7-48bb-a6a6-9f7cbbfb5270\",\"nonce\":\"${LAB_NONCE_REDACTED}\",\"recipeSha\":\"802ead979407caebc783da8123f7412af79c3fffca57e58c1bb57747060dfc50\",\"oneBatch\":true,\"cap\":100}",
+          "success": true,
+          "type": "step"
+        }
+      ]
+    },
+    {
+      "trigger": {
+        "source": "binding"
+      },
+      "versionId": "5001f69f-53b6-40fa-9913-c94fc4d2ce8c",
+      "queued": "2026-12-09T04:08:45.214Z",
+      "start": "2026-12-09T04:08:47.636Z",
+      "end": "2026-12-09T04:08:47.957Z",
+      "success": true,
+      "error": null,
+      "output": {
+        "archivedEventLagMs": 13947,
+        "predecessorDigest": "538739f7d4ff5ca502dccee800c77b38fb331ac02d33bf0841b8d35d43ce0192",
+        "wrapperStartOnly": 1796789287,
+        "modelStartMs": null,
+        "providerReceiptState": "queued",
+        "terminalNativeEventMs": 1796789307866,
+        "proved": true,
+        "workerReleaseId": "736a192d-3ea7-48bb-a6a6-9f7cbbfb5270",
+        "productSha256": "72e140430cd7ed95c60ba3535af836a1e46a894c333b4c3c3e54181caf1a5eb9"
+      },
+      "rollback": null,
+      "status": "complete",
+      "step_count": 1,
+      "steps": [
+        {
+          "name": "audit terminal proof from durable ledger-1",
+          "start": "2026-12-09T04:08:47.721Z",
+          "end": "2026-12-09T04:08:47.924Z",
+          "attempts": [
+            {
+              "start": "2026-12-09T04:08:47.721Z",
+              "end": "2026-12-09T04:08:47.924Z",
+              "success": true,
+              "error": null
+            }
+          ],
+          "config": {
+            "retries": {
+              "limit": 0,
+              "delay": "1 second",
+              "backoff": "exponential"
+            },
+            "timeout": "25 seconds"
+          },
+          "output": "{\"archivedEventLagMs\":13947,\"predecessorDigest\":\"538739f7d4ff5ca502dccee800c77b38fb331ac02d33bf0841b8d35d43ce0192\",\"wrapperStartOnly\":1796789287,\"modelStartMs\":null,\"providerReceiptState\":\"queued\",\"terminalNativeEventMs\":1796789307866,\"proved\":true,\"workerReleaseId\":\"736a192d-3ea7-48bb-a6a6-9f7cbbfb5270\",\"productSha256\":\"72e140430cd7ed95c60ba3535af836a1e46a894c333b4c3c3e54181caf1a5eb9\"}",
+          "success": true,
+          "type": "step"
+        }
+      ]
+    },
+    [
+      {
+        "stage": "batch_accepted",
+        "value": "{\"requestId\":\"b90f18ae-1c76-473e-a805-76ac63391c3d\",\"acceptedAtMs\":1796789289039,\"status\":\"queued\"}",
+        "at_ms": 1796789289122
+      },
+      {
+        "stage": "wrapper_start_verified",
+        "value": "{\"nativeRef\":\"workers-ai-batch:b90f18ae-1c76-473e-a805-76ac63391c3d\",\"start\":1796789287,\"modelStartMs\":null,\"events\":[[\"workflow_started\",2,1796789287477],[\"attempt_started\",5,1796789287582],[\"attempt_completed\",6,1796789289174],[\"workflow_completed\",8,1796789289206]]}",
+        "at_ms": 1796789324280
+      },
+      {
+        "stage": "batch_terminal_recorded_success",
+        "value": "{\"requestId\":\"b90f18ae-1c76-473e-a805-76ac63391c3d\",\"nativeQueueMsg\":\"8b4d8d5a947d49d1e42bbf50f107b8b0\",\"eventAt\":\"2026-12-09T04:08:27.866Z\"}",
+        "at_ms": 1796789324782
+      },
+      {
+        "stage": "successor_binding_accepted",
+        "value": "{\"id\":\"r42-d1-audit-review-02\",\"digest\":\"538739f7d4ff5ca502dccee800c77b38fb331ac02d33bf0841b8d35d43ce0192\"}",
+        "at_ms": 1796789325320
+      }
+    ],
+    [
+      {
+        "kind": "success",
+        "sha256": "538739f7d4ff5ca502dccee800c77b38fb331ac02d33bf0841b8d35d43ce0192",
+        "event_at": "2026-12-09T04:08:27.866Z",
+        "artifact": "```json\n{\n  \"acceptanceUtc\": \"2026-12-09T04:03:55.468Z\",\n  \"terminalEventUtc\": \"2026-12-09T04:04:09.415Z\",\n  \"terminalSource\": \"provider_event\"\n}\n```"
+      }
+    ],
+    [
+      {
+        "native_id": "r42-d1-audit-review-02",
+        "predecessor_ref": "r42-terminal-claim",
+        "sha256": "538739f7d4ff5ca502dccee800c77b38fb331ac02d33bf0841b8d35d43ce0192",
+        "native_event_ms": 1796789307866
+      }
+    ],
+    [
+      {
+        "claim_ref": "r42-reader-claim",
+        "state": "completed",
+        "origin": "native_callback",
+        "cause_ref": "r42-terminal-claim",
+        "exec_ref": "cloudflare-workflow:r42-d1-audit-review-02",
+        "started_at": 1796789327,
+        "finished_at": 1796789327,
+        "proof_ref": "r42-reader:72e140430cd7ed95c60ba3535af836a1e46a894c333b4c3c3e54181caf1a5eb9"
+      },
+      {
+        "claim_ref": "r42-terminal-claim",
+        "state": "completed",
+        "origin": "manual",
+        "cause_ref": "authorized-isolated-diagnostic-20261209",
+        "exec_ref": "workers-ai-batch:b90f18ae-1c76-473e-a805-76ac63391c3d",
+        "started_at": 1796789287,
+        "finished_at": 1796789307,
+        "proof_ref": "ai-batch-test:b90f18ae-1c76-473e-a805-76ac63391c3d/538739f7d4ff5ca502dccee800c77b38fb331ac02d33bf0841b8d35d43ce0192"
+      }
+    ],
+    [
+      {
+        "claim_ref": "r42-terminal-claim",
+        "signal": "acknowledged"
+      }
+    ],
+    [
+      {
+        "native_id": "r42-d1-audit-review-02",
+        "predecessor_sha": "538739f7d4ff5ca502dccee800c77b38fb331ac02d33bf0841b8d35d43ce0192",
+        "product": "{\"archivedEventLagMs\":13947,\"predecessorDigest\":\"538739f7d4ff5ca502dccee800c77b38fb331ac02d33bf0841b8d35d43ce0192\",\"wrapperStartOnly\":1796789287,\"modelStartMs\":null,\"providerReceiptState\":\"queued\",\"terminalNativeEventMs\":1796789307866,\"proved\":true,\"workerReleaseId\":\"736a192d-3ea7-48bb-a6a6-9f7cbbfb5270\"}",
+        "product_sha": "72e140430cd7ed95c60ba3535af836a1e46a894c333b4c3c3e54181caf1a5eb9",
+        "work_start": 1796789327,
+        "work_end": 1796789327
+      }
+    ],
+    [
+      {
+        "n": 1
+      }
+    ],
+    [
+      {
+        "claim_ref": "r42-terminal-claim",
+        "request_id": "b90f18ae-1c76-473e-a805-76ac63391c3d",
+        "accepted_ms": 1796789289039,
+        "status": "queued",
+        "release": "736a192d-3ea7-48bb-a6a6-9f7cbbfb5270"
+      }
+    ]
+  ],
+  "usage": {
+    "index": 0,
+    "external_reference": "r42-terminal-audit-fixed",
+    "rowSuccess": true,
+    "choiceSha256": "538739f7d4ff5ca502dccee800c77b38fb331ac02d33bf0841b8d35d43ce0192",
+    "structuredMirror": false,
+    "usage": {
+      "prompt_tokens": 131,
+      "completion_tokens": 62,
+      "total_tokens": 193,
+      "prompt_tokens_details": {
+        "cached_tokens": 0
+      },
+      "neurons": 8.006364
+    }
+  },
+  "allTempResources404": [
+    true,
+    true,
+    true,
+    true,
+    true,
+    true
+  ]
+}
