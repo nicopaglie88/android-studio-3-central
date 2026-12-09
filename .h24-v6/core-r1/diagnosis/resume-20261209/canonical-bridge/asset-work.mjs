@@ -11,8 +11,11 @@ function facts(a) {
 export function compile(a, providerNonce) {
   const x=facts(a);
   if (typeof providerNonce!=='string'||!/^[A-Za-z0-9_-]{20,72}$/.test(providerNonce)) throw Error('provider_nonce');
-  const content='Return only JSON keys stableOnly, kitOnly, changedCommon, originGate. The first three are integer counts: '  +'stable minus common, kit minus common, common minus identical. originGate is always "manual_review"; never approve an origin. '  +keys.map(k=>k+'='+x[k]).join('; ')+'.';
-  return {requests:[{external_reference:providerNonce,messages:[{role:'user',content}],max_tokens:100,stream:false,temperature:0}]};
+  const content='Output the schema object only, without commentary, Markdown or an explanation. The first three are integer counts: '  +'stable minus common, kit minus common, common minus identical. originGate is always "manual_review"; never approve an origin. '  +keys.map(k=>k+'='+x[k]).join('; ')+'.';
+  return {requests:[{external_reference:providerNonce,messages:[{role:'user',content}],max_tokens:100,stream:false,temperature:0,response_format:{type:'json_schema',json_schema:{
+      type:'object',additionalProperties:false,required:['stableOnly','kitOnly','changedCommon','originGate'],
+      properties:{stableOnly:{type:'integer'},kitOnly:{type:'integer'},changedCommon:{type:'integer'},originGate:{type:'string',enum:['manual_review']}}
+    }}}]};
 }
 export function verify(a, choice) {
   const x=facts(a);
