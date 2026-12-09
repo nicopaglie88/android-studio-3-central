@@ -1,0 +1,7 @@
+# Ripresa H24 — riserva dopo ACK
+
+Sul candidato 002e314, la prenotazione poteva restare orfana se l’ACK era committato ma la risposta al consumer veniva persa. Il consumer rilegge solo il claim già creato per l’outbox e verifica decisione, policy, budget e stato riservato. L’ingresso atomico resta obbligatorio per qualunque invio; nessun reinvio per stati uncertain/running/completed/blocked. Il preflight del catalogo deve ammettere una rilettura di ACK per lo stesso claim quando ancora idoneo; il consumer non la forza.
+
+Verifica locale su fixture: 4 test Node e 23 SQLite (chiusura, ingresso, consumo e ripresa). Due test Node fallivano senza modifica. Nessun avvio, deploy, rilancio o costo da questo incremento. Nessuna prova del fornitore e nessun nuovo incarico di progetto.
+
+In produzione D1: EVOLUZIONE attiva rev5, MG3 attivo rev6, CONTROLLO_H24 attivo nel registro rev4 ma route manual_only; nessun claim riservato/running/uncertain. Le richieste PENDING_REVIEW non autorizzano avvii. Due esiti del Batch AI TEST rifiutati, vedi 9a45306662abe906d6bffe22209554be0d81beaa. Non rilanciarli o abbassare i controlli. Dati calcolabili per via deterministica; la corsia AI resta non completata. Prossimo gate: preflight del catalogo reale, integrazione D1 TEST e nuova consegna ammissibile con provider idoneo e risultato verificabile. Nessun passaggio in produzione finché non risultano quattro incarichi veri e tre avvii da risultato.
