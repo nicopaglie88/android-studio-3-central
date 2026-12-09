@@ -28,6 +28,11 @@ BEGIN
    AND EXISTS(SELECT 1 FROM h24_v6_codex_receipt_candidate r WHERE r.claim_ref=NEW.claim_ref
      AND r.nonce=NEW.nonce AND r.native_id=NEW.native_id AND r.base_sha=NEW.base_sha AND r.entered_at<=NEW.started_at);
  SELECT CASE WHEN changes()<>1 THEN RAISE(ABORT,'H24_UNPROVEN_CODEX_COMPLETION') END;
+ UPDATE h24_ready_step_v1 SET state='verified',proof_ref=NEW.proof_ref,reason=NULL,updated_at=unixepoch()
+ WHERE state='candidate' AND (project_id,step_id,plan_revision,policy_revision)=(
+   SELECT project_id,step_id,plan_revision,policy_revision FROM h24_step_dispatch_v1 WHERE claim_ref=NEW.claim_ref
+ );
+ SELECT CASE WHEN changes()<>1 THEN RAISE(ABORT,'H24_CODEX_READY_STEP_DRIFT') END;
  INSERT INTO h24_v6_codex_outbox_candidate(claim_ref,project_id,policy_revision)
  SELECT s.claim_ref,s.project_id,s.policy_revision FROM h24_step_dispatch_v1 s
  JOIN h24_project_policy p ON p.project_id=s.project_id AND p.mode='active' AND p.policy_revision=s.policy_revision

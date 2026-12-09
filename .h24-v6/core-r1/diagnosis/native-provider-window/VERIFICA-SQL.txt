@@ -1,15 +1,24 @@
 test_bad_native_id_rolls_back (test_closure.Closure.test_bad_native_id_rolls_back) ... ok
+test_exact_ready_prerequisite_moves_to_verified (test_closure.Closure.test_exact_ready_prerequisite_moves_to_verified) ... ok
 test_manual_policy_forbids_successor (test_closure.Closure.test_manual_policy_forbids_successor) ... ok
+test_no_close_if_ready_source_drifted (test_closure.Closure.test_no_close_if_ready_source_drifted) ... ok
 test_outbox_failure_rolls_back_claim_and_proof (test_closure.Closure.test_outbox_failure_rolls_back_claim_and_proof) ... ok
 test_pause_keeps_proof_no_successor (test_closure.Closure.test_pause_keeps_proof_no_successor) ... ok
 test_single_successor (test_closure.Closure.test_single_successor) ... ok
 test_expired_mandate_fences_start (test_entry.TestEntry.test_expired_mandate_fences_start) ... ok
+test_no_entry_after_cancelled_decision (test_entry.TestEntry.test_no_entry_after_cancelled_decision) ... ok
+test_no_entry_after_route_revision_changed (test_entry.TestEntry.test_no_entry_after_route_revision_changed) ... ok
 test_no_entry_on_stale_authority (test_entry.TestEntry.test_no_entry_on_stale_authority) ... ok
 test_no_entry_when_expired (test_entry.TestEntry.test_no_entry_when_expired) ... ok
 test_no_retry_after_transport_lost (test_entry.TestEntry.test_no_retry_after_transport_lost) ... ok
 test_pause_fences_new_start (test_entry.TestEntry.test_pause_fences_new_start) ... ok
+test_claim_collision_keeps_outbox_unacked (test_consumer.Consumer.test_claim_collision_keeps_outbox_unacked) ... ok
+test_expiry_holds (test_consumer.Consumer.test_expiry_holds) ... ok
+test_missing_current_decision (test_consumer.Consumer.test_missing_current_decision) ... ok
+test_pause_between_commit_and_consume (test_consumer.Consumer.test_pause_between_commit_and_consume) ... ok
+test_take_ack_once (test_consumer.Consumer.test_take_ack_once) ... ok
 
 ----------------------------------------------------------------------
-Ran 10 tests in 0.007s
+Ran 19 tests in 0.016s
 
 OK

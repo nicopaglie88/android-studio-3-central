@@ -9,6 +9,8 @@ class Closure(unittest.TestCase):
   CREATE TABLE h24_project_policy(project_id TEXT PRIMARY KEY,mode TEXT,policy_revision INT);
   CREATE TABLE h24_v6_project_gate(project_id TEXT PRIMARY KEY,mode TEXT);
   CREATE TABLE h24_step_dispatch_v1(claim_ref TEXT PRIMARY KEY,project_id TEXT,step_id TEXT,plan_revision INT,policy_revision INT,state TEXT,started_at INT,finished_at INT,exec_ref TEXT UNIQUE,proof_ref TEXT,reason TEXT);
+  CREATE TABLE h24_ready_step_v1(project_id TEXT,step_id TEXT,plan_revision INT,policy_revision INT,state TEXT,proof_ref TEXT,reason TEXT,updated_at INT, PRIMARY KEY(project_id,step_id,plan_revision));
+  INSERT INTO h24_ready_step_v1 VALUES('P','T',7,9,'candidate',NULL,NULL,0);
   INSERT INTO h24_project_policy VALUES('P','active',9);
   INSERT INTO h24_v6_project_gate VALUES('P','isolated');
   INSERT INTO h24_step_dispatch_v1 VALUES('C','P','T',7,9,'uncertain',NULL,NULL,NULL,NULL,'guard');
@@ -21,6 +23,13 @@ class Closure(unittest.TestCase):
  def state(self): return self.d.execute("SELECT state FROM h24_step_dispatch_v1 WHERE claim_ref='C'").fetchone()[0]
  def test_single_successor(self):
   self.assertEqual(self.finish(),[('C',)]);self.assertEqual(self.state(),'completed');self.assertEqual(self.outbox(),[('C',)]);self.assertEqual(self.finish(),[]);self.assertEqual(self.outbox(),[('C',)])
+ def test_exact_ready_prerequisite_moves_to_verified(self):
+  self.finish()
+  self.assertEqual(self.d.execute('SELECT state,proof_ref FROM h24_ready_step_v1').fetchone(),('verified','verified-artifact'))
+ def test_no_close_if_ready_source_drifted(self):
+  self.d.execute("UPDATE h24_ready_step_v1 SET policy_revision=10")
+  with self.assertRaises(sqlite3.IntegrityError): self.finish()
+  self.assertEqual(self.state(),'uncertain');self.assertEqual(self.outbox(),[])
  def test_pause_keeps_proof_no_successor(self):
   self.d.execute("UPDATE h24_project_policy SET mode='paused',policy_revision=10");self.finish();self.assertEqual(self.state(),'completed');self.assertEqual(self.outbox(),[])
  def test_manual_policy_forbids_successor(self):

@@ -26,3 +26,5 @@ Vedi [RISCONTRI-NATIVI.md](RISCONTRI-NATIVI.md) per Cloudflare D1 TEST e quota/t
 
 ## Punto di ripresa più recente
 Il [riscontro nativo](RISCONTRI-NATIVI.md) include una revisione Codex CLI reale su Windows e le relative correzioni. Restano da collegare il consumer privato reale al provider, la riconciliazione dopo arresto su Windows, l’esecutore cloud indipendente e quattro incarichi nuovi in coda canonica.
+
+Il consumer TEST atomico e la rivalidazione finale della decisione e della route sono nel candidato (36 test locali). Prossimo passo: prova nativa della catena aggiornata, poi collegamento a un provider effettivo con esito autorevole.
