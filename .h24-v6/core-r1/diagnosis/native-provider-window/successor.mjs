@@ -24,7 +24,12 @@ export function makeTestSuccessor({scope,db}){
     JOIN h24_v6_project_gate g ON g.project_id=o.project_id AND g.mode='isolated'
     JOIN h24_ready_queue_v1 q ON q.project_id=o.project_id AND q.policy_revision=o.policy_revision
          AND q.queue_status='CANDIDATE_PRECHECK'
+    JOIN h24_v6_codex_successor_authorization_candidate z ON z.predecessor_ref=o.claim_ref
+         AND z.project_id=q.project_id AND z.step_id=q.step_id AND z.plan_revision=q.plan_revision
+         AND z.policy_revision=q.policy_revision AND z.source_ref=q.source_ref
+         AND z.checkpoint_ref=q.checkpoint_ref AND (z.valid_until-unixepoch()) BETWEEN 1 AND 120
     JOIN h24_handoff_request h ON h.project_id=q.project_id AND h.source_ref=q.source_ref
+         AND h.request_key=z.request_key AND h.decision_id=z.decision_id AND h.digest=z.request_digest
          AND h.status='decided' AND h.outcome='PROSEGUI' AND h.conflict=0
     WHERE o.claim_ref=? AND o.state='pending' AND q.project_id=? AND q.step_id=? AND q.plan_revision=?
       AND q.policy_revision=? AND q.source_ref=? AND h.request_key=? AND h.decision_id=? AND q.checkpoint_ref=?
