@@ -1,0 +1,415 @@
+{
+  "configuration": {
+    "scope": "TEST",
+    "enabled": true,
+    "safetyMarker": "h24-e2e-r32-marker",
+    "queue": "h24-r1-e2e-r32-relay",
+    "workflowName": "h24-r1-e2e-r32-exec",
+    "workerScript": "h24-r1-e2e-r32-exec",
+    "workflowId": "4da96866-dfca-4227-bd95-c497285229d8",
+    "version": "cfe3e270-c53e-4b5b-b536-6a69c290258b",
+    "workerReleaseId": "112c2b16-f9df-410b-8476-c8f91bacc36a"
+  },
+  "providerReceipts": [
+    {
+      "id": "h24-e2e-r32-1",
+      "status": "complete",
+      "trigger": {
+        "source": "binding"
+      },
+      "versionId": "cfe3e270-c53e-4b5b-b536-6a69c290258b",
+      "queued": "2026-12-09T02:31:51.445Z",
+      "start": "2026-12-09T02:31:53.958Z",
+      "end": "2026-12-09T02:31:54.150Z",
+      "success": true,
+      "output": {
+        "workerReleaseId": "112c2b16-f9df-410b-8476-c8f91bacc36a",
+        "nonce": "50df8217304b63f72e08dca6f6e33f6d",
+        "recipeSha": "50df8217304b63f72e08dca6f6e33f6da4420b971273f186b0018bc2c04fea7f",
+        "recipe": "ledger-overlap",
+        "data": {
+          "open_count": 0,
+          "collision_count": 0
+        },
+        "mutations": 0
+      },
+      "steps": [
+        {
+          "name": "run scoped recipe-1",
+          "start": "2026-12-09T02:31:54.032Z",
+          "end": "2026-12-09T02:31:54.133Z",
+          "success": true,
+          "attempts": [
+            {
+              "start": "2026-12-09T02:31:54.032Z",
+              "end": "2026-12-09T02:31:54.133Z",
+              "success": true,
+              "error": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "h24-e2e-r32-2",
+      "status": "complete",
+      "trigger": {
+        "source": "binding"
+      },
+      "versionId": "cfe3e270-c53e-4b5b-b536-6a69c290258b",
+      "queued": "2026-12-09T02:31:54.909Z",
+      "start": "2026-12-09T02:31:55.049Z",
+      "end": "2026-12-09T02:31:55.291Z",
+      "success": true,
+      "output": {
+        "workerReleaseId": "112c2b16-f9df-410b-8476-c8f91bacc36a",
+        "nonce": "76c68f9aba8acc014d44b62211a07dbe",
+        "recipeSha": "76c68f9aba8acc014d44b62211a07dbe87be366103cdcb27060dd060dbd9b61e",
+        "recipe": "guards-sha",
+        "data": {
+          "guards": 2,
+          "definition_sha": "6c6ec2a5aeda73d3354d93503efee62db78d3027ed3777c466387eb680fc56fe"
+        },
+        "mutations": 0
+      },
+      "steps": [
+        {
+          "name": "run scoped recipe-1",
+          "start": "2026-12-09T02:31:55.166Z",
+          "end": "2026-12-09T02:31:55.255Z",
+          "success": true,
+          "attempts": [
+            {
+              "start": "2026-12-09T02:31:55.166Z",
+              "end": "2026-12-09T02:31:55.255Z",
+              "success": true,
+              "error": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "h24-e2e-r32-3",
+      "status": "complete",
+      "trigger": {
+        "source": "binding"
+      },
+      "versionId": "cfe3e270-c53e-4b5b-b536-6a69c290258b",
+      "queued": "2026-12-09T02:31:56.424Z",
+      "start": "2026-12-09T02:31:56.577Z",
+      "end": "2026-12-09T02:31:56.846Z",
+      "success": true,
+      "output": {
+        "workerReleaseId": "112c2b16-f9df-410b-8476-c8f91bacc36a",
+        "nonce": "e3fd6b9d4d6dd3adfce20ef0bdd5ce0d",
+        "recipeSha": "e3fd6b9d4d6dd3adfce20ef0bdd5ce0d6452e4d466b2cb6dba20eb839dd8056e",
+        "recipe": "proof-isolation",
+        "data": {
+          "archived_receipts": 1,
+          "candidate_tables": 0
+        },
+        "mutations": 0
+      },
+      "steps": [
+        {
+          "name": "run scoped recipe-1",
+          "start": "2026-12-09T02:31:56.712Z",
+          "end": "2026-12-09T02:31:56.813Z",
+          "success": true,
+          "attempts": [
+            {
+              "start": "2026-12-09T02:31:56.712Z",
+              "end": "2026-12-09T02:31:56.813Z",
+              "success": true,
+              "error": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "h24-e2e-r32-4",
+      "status": "complete",
+      "trigger": {
+        "source": "binding"
+      },
+      "versionId": "cfe3e270-c53e-4b5b-b536-6a69c290258b",
+      "queued": "2026-12-09T02:31:58.153Z",
+      "start": "2026-12-09T02:31:58.260Z",
+      "end": "2026-12-09T02:31:58.484Z",
+      "success": true,
+      "output": {
+        "workerReleaseId": "112c2b16-f9df-410b-8476-c8f91bacc36a",
+        "nonce": "106de3d0f8cc9828943aed65a569f383",
+        "recipeSha": "106de3d0f8cc9828943aed65a569f383cf8da849a6a714c8e9de2268bf8f55ad",
+        "recipe": "nonterminal-writer-recovery",
+        "data": {
+          "open_windows": 0,
+          "expired_leases": 0
+        },
+        "mutations": 0
+      },
+      "steps": [
+        {
+          "name": "run scoped recipe-1",
+          "start": "2026-12-09T02:31:58.352Z",
+          "end": "2026-12-09T02:31:58.452Z",
+          "success": true,
+          "attempts": [
+            {
+              "start": "2026-12-09T02:31:58.352Z",
+              "end": "2026-12-09T02:31:58.452Z",
+              "success": true,
+              "error": null
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "ledger": {
+    "workflows": [
+      {
+        "id": "h24-e2e-r32-4",
+        "version_id": "cfe3e270-c53e-4b5b-b536-6a69c290258b",
+        "workflow_id": "4da96866-dfca-4227-bd95-c497285229d8",
+        "status": "complete",
+        "created_on": "2026-12-09T02:31:58.224Z",
+        "modified_on": "2026-12-09T02:31:58.524Z",
+        "started_on": "2026-12-09T02:31:58.000Z",
+        "ended_on": "2026-12-09T02:31:58.000Z",
+        "trigger_source": "binding"
+      },
+      {
+        "id": "h24-e2e-r32-3",
+        "version_id": "cfe3e270-c53e-4b5b-b536-6a69c290258b",
+        "workflow_id": "4da96866-dfca-4227-bd95-c497285229d8",
+        "status": "complete",
+        "created_on": "2026-12-09T02:31:56.517Z",
+        "modified_on": "2026-12-09T02:31:56.907Z",
+        "started_on": "2026-12-09T02:31:56.000Z",
+        "ended_on": "2026-12-09T02:31:56.000Z",
+        "trigger_source": "binding"
+      },
+      {
+        "id": "h24-e2e-r32-2",
+        "version_id": "cfe3e270-c53e-4b5b-b536-6a69c290258b",
+        "workflow_id": "4da96866-dfca-4227-bd95-c497285229d8",
+        "status": "complete",
+        "created_on": "2026-12-09T02:31:54.992Z",
+        "modified_on": "2026-12-09T02:31:55.350Z",
+        "started_on": "2026-12-09T02:31:55.000Z",
+        "ended_on": "2026-12-09T02:31:55.000Z",
+        "trigger_source": "binding"
+      },
+      {
+        "id": "h24-e2e-r32-1",
+        "version_id": "cfe3e270-c53e-4b5b-b536-6a69c290258b",
+        "workflow_id": "4da96866-dfca-4227-bd95-c497285229d8",
+        "status": "complete",
+        "created_on": "2026-12-09T02:31:51.960Z",
+        "modified_on": "2026-12-09T02:31:54.190Z",
+        "started_on": "2026-12-09T02:31:53.000Z",
+        "ended_on": "2026-12-09T02:31:54.000Z",
+        "trigger_source": "binding"
+      }
+    ],
+    "proofs": [
+      {
+        "step_id": "ledger-overlap",
+        "state": "completed",
+        "reason": null,
+        "origin": "manual",
+        "claim_ref": "h24-r32-first",
+        "cause_ref": "direct-test-seed",
+        "stage": "submitted",
+        "watch_state": "acknowledged",
+        "instance_id": "h24-e2e-r32-1",
+        "signal": "acknowledged",
+        "digest": "f784abd5fa84a344df5efb330f1581498eafd91f6199a7438e658daba31c168a",
+        "started_ms": 1796783514032,
+        "finished_ms": 1796783514133,
+        "terminal_ms": 1796783514150
+      },
+      {
+        "step_id": "guards-sha",
+        "state": "completed",
+        "reason": null,
+        "origin": "native_callback",
+        "claim_ref": "wfs_655f9ac4158c4b71bf22dcf57d6602e5",
+        "cause_ref": "h24-r32-first",
+        "stage": "submitted",
+        "watch_state": "acknowledged",
+        "instance_id": "h24-e2e-r32-2",
+        "signal": "acknowledged",
+        "digest": "708f0c96341fe6167c4690f281feaeaf0c458960e873927545ea7068aeeed166",
+        "started_ms": 1796783515166,
+        "finished_ms": 1796783515255,
+        "terminal_ms": 1796783515291
+      },
+      {
+        "step_id": "proof-isolation",
+        "state": "completed",
+        "reason": null,
+        "origin": "native_callback",
+        "claim_ref": "wfs_e7494f7ffbb040328c61e46cb04f95d5",
+        "cause_ref": "wfs_655f9ac4158c4b71bf22dcf57d6602e5",
+        "stage": "submitted",
+        "watch_state": "acknowledged",
+        "instance_id": "h24-e2e-r32-3",
+        "signal": "acknowledged",
+        "digest": "99b37e59fc2312fddadb3b576dd3f38b90e4734f323bfe82d95e9d1304ed3886",
+        "started_ms": 1796783516712,
+        "finished_ms": 1796783516813,
+        "terminal_ms": 1796783516846
+      },
+      {
+        "step_id": "nonterminal-writer-recovery",
+        "state": "completed",
+        "reason": null,
+        "origin": "native_callback",
+        "claim_ref": "wfs_fdfc31caab9a465fa1a4c679afffc8ae",
+        "cause_ref": "wfs_e7494f7ffbb040328c61e46cb04f95d5",
+        "stage": "submitted",
+        "watch_state": "acknowledged",
+        "instance_id": "h24-e2e-r32-4",
+        "signal": "pending",
+        "digest": "b4cbed4aea25f77a514d32b6cff61e70dbdc6ded2e80ccd8e6d1587f79cc1003",
+        "started_ms": 1796783518352,
+        "finished_ms": 1796783518452,
+        "terminal_ms": 1796783518484
+      }
+    ],
+    "traces": [
+      {
+        "event": "native-accepted:h24-e2e-r32-1",
+        "detail": "{\"status\":\"queued\",\"release\":\"112c2b16-f9df-410b-8476-c8f91bacc36a\",\"graphPin\":\"cfe3e270-c53e-4b5b-b536-6a69c290258b\"}"
+      },
+      {
+        "event": "relay:start:h24-r32-first",
+        "detail": "{\"state\":\"watch_requested\"}"
+      },
+      {
+        "event": "events:h24-e2e-r32-1",
+        "detail": "[{\"type\":\"workflow_started\",\"id\":2,\"ts\":1796783513958,\"name\":null,\"attempt\":null,\"hasParams\":true,\"error\":null},{\"type\":\"attempt_started\",\"id\":5,\"ts\":1796783514032,\"name\":\"run scoped recipe-1\",\"attempt\":1,\"hasParams\":false,\"error\":null},{\"type\":\"attempt_completed\",\"id\":6,\"ts\":1796783514133,\"name\":\"run scoped recipe-1\",\"attempt\":1,\"hasParams\":false,\"error\":null},{\"type\":\"workflow_completed\",\"id\":8,\"ts\":1796783514150,\"name\":null,\"attempt\":null,\"hasParams\":false,\"error\":null}]"
+      },
+      {
+        "event": "relay:watch:h24-r32-first",
+        "detail": "{\"state\":\"next_requested\"}"
+      },
+      {
+        "event": "events:h24-e2e-r32-2",
+        "detail": "[{\"type\":\"workflow_started\",\"id\":2,\"ts\":1796783515049,\"name\":null,\"attempt\":null,\"hasParams\":true,\"error\":null},{\"type\":\"attempt_started\",\"id\":5,\"ts\":1796783515166,\"name\":\"run scoped recipe-1\",\"attempt\":1,\"hasParams\":false,\"error\":null},{\"type\":\"attempt_completed\",\"id\":6,\"ts\":1796783515255,\"name\":\"run scoped recipe-1\",\"attempt\":1,\"hasParams\":false,\"error\":null},{\"type\":\"workflow_completed\",\"id\":8,\"ts\":1796783515291,\"name\":null,\"attempt\":null,\"hasParams\":false,\"error\":null}]"
+      },
+      {
+        "event": "native-accepted:h24-e2e-r32-2",
+        "detail": "{\"status\":\"queued\",\"release\":\"112c2b16-f9df-410b-8476-c8f91bacc36a\",\"graphPin\":\"cfe3e270-c53e-4b5b-b536-6a69c290258b\"}"
+      },
+      {
+        "event": "relay:start:wfs_655f9ac4158c4b71bf22dcf57d6602e5",
+        "detail": "{\"state\":\"watch_requested\"}"
+      },
+      {
+        "event": "relay:watch:wfs_655f9ac4158c4b71bf22dcf57d6602e5",
+        "detail": "{\"state\":\"next_requested\"}"
+      },
+      {
+        "event": "native-accepted:h24-e2e-r32-3",
+        "detail": "{\"status\":\"queued\",\"release\":\"112c2b16-f9df-410b-8476-c8f91bacc36a\",\"graphPin\":\"cfe3e270-c53e-4b5b-b536-6a69c290258b\"}"
+      },
+      {
+        "event": "relay:start:wfs_e7494f7ffbb040328c61e46cb04f95d5",
+        "detail": "{\"state\":\"watch_requested\"}"
+      },
+      {
+        "event": "events:h24-e2e-r32-3",
+        "detail": "[{\"type\":\"workflow_started\",\"id\":2,\"ts\":1796783516577,\"name\":null,\"attempt\":null,\"hasParams\":true,\"error\":null},{\"type\":\"attempt_started\",\"id\":5,\"ts\":1796783516712,\"name\":\"run scoped recipe-1\",\"attempt\":1,\"hasParams\":false,\"error\":null},{\"type\":\"attempt_completed\",\"id\":6,\"ts\":1796783516813,\"name\":\"run scoped recipe-1\",\"attempt\":1,\"hasParams\":false,\"error\":null},{\"type\":\"workflow_completed\",\"id\":8,\"ts\":1796783516846,\"name\":null,\"attempt\":null,\"hasParams\":false,\"error\":null}]"
+      },
+      {
+        "event": "relay:watch:wfs_e7494f7ffbb040328c61e46cb04f95d5",
+        "detail": "{\"state\":\"next_requested\"}"
+      },
+      {
+        "event": "events:h24-e2e-r32-4",
+        "detail": "[{\"type\":\"workflow_started\",\"id\":2,\"ts\":1796783518260,\"name\":null,\"attempt\":null,\"hasParams\":true,\"error\":null},{\"type\":\"attempt_started\",\"id\":5,\"ts\":1796783518352,\"name\":\"run scoped recipe-1\",\"attempt\":1,\"hasParams\":false,\"error\":null},{\"type\":\"attempt_completed\",\"id\":6,\"ts\":1796783518452,\"name\":\"run scoped recipe-1\",\"attempt\":1,\"hasParams\":false,\"error\":null},{\"type\":\"workflow_completed\",\"id\":8,\"ts\":1796783518484,\"name\":null,\"attempt\":null,\"hasParams\":false,\"error\":null}]"
+      },
+      {
+        "event": "native-accepted:h24-e2e-r32-4",
+        "detail": "{\"status\":\"queued\",\"release\":\"112c2b16-f9df-410b-8476-c8f91bacc36a\",\"graphPin\":\"cfe3e270-c53e-4b5b-b536-6a69c290258b\"}"
+      },
+      {
+        "event": "relay:start:wfs_fdfc31caab9a465fa1a4c679afffc8ae",
+        "detail": "{\"state\":\"watch_requested\"}"
+      },
+      {
+        "event": "relay:watch:wfs_fdfc31caab9a465fa1a4c679afffc8ae",
+        "detail": "{\"state\":\"no_successor\"}"
+      }
+    ],
+    "artifacts": [
+      {
+        "digest": "f784abd5fa84a344df5efb330f1581498eafd91f6199a7438e658daba31c168a",
+        "claim_ref": "h24-r32-first",
+        "body": "{\"workerReleaseId\":\"112c2b16-f9df-410b-8476-c8f91bacc36a\",\"nonce\":\"50df8217304b63f72e08dca6f6e33f6d\",\"recipeSha\":\"50df8217304b63f72e08dca6f6e33f6da4420b971273f186b0018bc2c04fea7f\",\"recipe\":\"ledger-overlap\",\"data\":{\"open_count\":0,\"collision_count\":0},\"mutations\":0}"
+      },
+      {
+        "digest": "708f0c96341fe6167c4690f281feaeaf0c458960e873927545ea7068aeeed166",
+        "claim_ref": "wfs_655f9ac4158c4b71bf22dcf57d6602e5",
+        "body": "{\"workerReleaseId\":\"112c2b16-f9df-410b-8476-c8f91bacc36a\",\"nonce\":\"76c68f9aba8acc014d44b62211a07dbe\",\"recipeSha\":\"76c68f9aba8acc014d44b62211a07dbe87be366103cdcb27060dd060dbd9b61e\",\"recipe\":\"guards-sha\",\"data\":{\"guards\":2,\"definition_sha\":\"6c6ec2a5aeda73d3354d93503efee62db78d3027ed3777c466387eb680fc56fe\"},\"mutations\":0}"
+      },
+      {
+        "digest": "99b37e59fc2312fddadb3b576dd3f38b90e4734f323bfe82d95e9d1304ed3886",
+        "claim_ref": "wfs_e7494f7ffbb040328c61e46cb04f95d5",
+        "body": "{\"workerReleaseId\":\"112c2b16-f9df-410b-8476-c8f91bacc36a\",\"nonce\":\"e3fd6b9d4d6dd3adfce20ef0bdd5ce0d\",\"recipeSha\":\"e3fd6b9d4d6dd3adfce20ef0bdd5ce0d6452e4d466b2cb6dba20eb839dd8056e\",\"recipe\":\"proof-isolation\",\"data\":{\"archived_receipts\":1,\"candidate_tables\":0},\"mutations\":0}"
+      },
+      {
+        "digest": "b4cbed4aea25f77a514d32b6cff61e70dbdc6ded2e80ccd8e6d1587f79cc1003",
+        "claim_ref": "wfs_fdfc31caab9a465fa1a4c679afffc8ae",
+        "body": "{\"workerReleaseId\":\"112c2b16-f9df-410b-8476-c8f91bacc36a\",\"nonce\":\"106de3d0f8cc9828943aed65a569f383\",\"recipeSha\":\"106de3d0f8cc9828943aed65a569f383cf8da849a6a714c8e9de2268bf8f55ad\",\"recipe\":\"nonterminal-writer-recovery\",\"data\":{\"open_windows\":0,\"expired_leases\":0},\"mutations\":0}"
+      }
+    ]
+  },
+  "readbackChecks": [
+    {
+      "id": "h24-e2e-r32-1",
+      "digest": true,
+      "body": true,
+      "version": true,
+      "timing": true,
+      "oneAttempt": true,
+      "chain": true,
+      "nextLagMs": null
+    },
+    {
+      "id": "h24-e2e-r32-2",
+      "digest": true,
+      "body": true,
+      "version": true,
+      "timing": true,
+      "oneAttempt": true,
+      "chain": true,
+      "nextLagMs": 1016
+    },
+    {
+      "id": "h24-e2e-r32-3",
+      "digest": true,
+      "body": true,
+      "version": true,
+      "timing": true,
+      "oneAttempt": true,
+      "chain": true,
+      "nextLagMs": 1421
+    },
+    {
+      "id": "h24-e2e-r32-4",
+      "digest": true,
+      "body": true,
+      "version": true,
+      "timing": true,
+      "oneAttempt": true,
+      "chain": true,
+      "nextLagMs": 1506
+    }
+  ]
+}
