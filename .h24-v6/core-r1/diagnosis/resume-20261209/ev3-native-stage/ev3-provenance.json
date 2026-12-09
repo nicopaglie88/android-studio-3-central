@@ -1,0 +1,217 @@
+{
+  "source_basis": "verified archive kit105 and historical deployment snapshot 0.11.32, no backend access",
+  "request": "EVOLUZIONE/EVO2-104-LIVE-ASSET-ISOLATION/3",
+  "files": [
+    {
+      "path": "BASE-SHA256.txt",
+      "state": "build_note_not_bundle",
+      "html_ref": false,
+      "module_ref": false,
+      "evo_sha256": "81d13d1153d079258829c81837632f674b0b0a50e618506cf95c92059c40584a",
+      "historical_sha256": null
+    },
+    {
+      "path": "app-js.patch",
+      "state": "build_note_not_bundle",
+      "html_ref": false,
+      "module_ref": false,
+      "evo_sha256": "0d168dde039195cda83d57aea88c22a236466d0a32c2ded8f330f170f3eff4e8",
+      "historical_sha256": null
+    },
+    {
+      "path": "app-version.json",
+      "state": "historic_only_not_automatic_import",
+      "html_ref": false,
+      "module_ref": false,
+      "evo_sha256": null,
+      "historical_sha256": "fc3af4a6d89aefc773e3ed33b5e16a36c91bdcb89bb1c0f1ff6cf44ce0f55ef5"
+    },
+    {
+      "path": "app.js",
+      "state": "keep_evo_version_review_delta",
+      "html_ref": true,
+      "module_ref": false,
+      "evo_sha256": "96789c4863bc75bdfd93c7e5cdf127413fd0507b6c296492eb7bbdb13d89737b",
+      "historical_sha256": "582a7cbdf267c773034150cbf5fa4e97965ba80a7a62870ccd23eb147f3b0a67"
+    },
+    {
+      "path": "evoluzione-app-icon-192-safe.png",
+      "state": "required_missing_review_provenance",
+      "html_ref": true,
+      "module_ref": false,
+      "evo_sha256": null,
+      "historical_sha256": "e8e38f3e798051a67e1cef89ec466490b623105b1b92fdfe83a8c969a242c39e"
+    },
+    {
+      "path": "evoluzione-app-icon-192.png",
+      "state": "required_missing_review_provenance",
+      "html_ref": true,
+      "module_ref": false,
+      "evo_sha256": null,
+      "historical_sha256": "146312cd14fb925f85cf0a06d4869366f52fa1d4c0ba795027f57edbb81647db"
+    },
+    {
+      "path": "food-chat-project-workflow.txt",
+      "state": "historic_only_not_automatic_import",
+      "html_ref": false,
+      "module_ref": false,
+      "evo_sha256": null,
+      "historical_sha256": "11ceba79898c63336fc79bfbd7b01b8c03fdd333bb4b2d806a09f49302a629d3"
+    },
+    {
+      "path": "google-health-logo.svg",
+      "state": "required_missing_review_provenance",
+      "html_ref": true,
+      "module_ref": false,
+      "evo_sha256": null,
+      "historical_sha256": "b0168e17192bcb8116c08619980f48f13ac0c6c90145cf9393d8edd49b8e52d3"
+    },
+    {
+      "path": "health_connect_logo.png",
+      "state": "historic_only_not_automatic_import",
+      "html_ref": false,
+      "module_ref": false,
+      "evo_sha256": null,
+      "historical_sha256": "f0a04c920d6871fe132d6d333bc7627b985ad8ec3242df0f4f54a1a13b9f000e"
+    },
+    {
+      "path": "icon-01125.svg",
+      "state": "historic_only_not_automatic_import",
+      "html_ref": false,
+      "module_ref": false,
+      "evo_sha256": null,
+      "historical_sha256": "1d5c1a1bd228abade01a01adb0856b1bc0bc54d5e316232b648f3373cd7d411f"
+    },
+    {
+      "path": "icon.svg",
+      "state": "historic_only_not_automatic_import",
+      "html_ref": false,
+      "module_ref": false,
+      "evo_sha256": null,
+      "historical_sha256": "1d5c1a1bd228abade01a01adb0856b1bc0bc54d5e316232b648f3373cd7d411f"
+    },
+    {
+      "path": "index.html",
+      "state": "keep_evo_version_review_delta",
+      "html_ref": false,
+      "module_ref": false,
+      "evo_sha256": "43e7ec91333321dcd34c5237a666464c9c13eed2b71e736812332831efd77cef",
+      "historical_sha256": "95a07104492cb276920065b53a7ace794b68a30477c23ea97d635d237471a66f"
+    },
+    {
+      "path": "index.html.patch",
+      "state": "build_note_not_bundle",
+      "html_ref": false,
+      "module_ref": false,
+      "evo_sha256": "8029255138fb931188abc84348402147c34ffc14ce21042a50772ccb4d1d0cd3",
+      "historical_sha256": null
+    },
+    {
+      "path": "manifest.webmanifest",
+      "state": "required_missing_review_provenance",
+      "html_ref": true,
+      "module_ref": false,
+      "evo_sha256": null,
+      "historical_sha256": "26d266851bf9da43a9085982eb726d190dcfd5f1f418f29671810d2eed05aa58"
+    },
+    {
+      "path": "pwa-version-info.js",
+      "state": "historic_only_not_automatic_import",
+      "html_ref": false,
+      "module_ref": false,
+      "evo_sha256": null,
+      "historical_sha256": "a985f59a64ce7db93e1a9f3839ae03aa0bd15b746ce90d66f74d873345573626"
+    },
+    {
+      "path": "source-freshness.mjs",
+      "state": "evo_only_review",
+      "html_ref": false,
+      "module_ref": true,
+      "evo_sha256": "25b422f77bf6f92e10715ff25db04dec110ece5510bbdb359f66aad18389bc83",
+      "historical_sha256": null
+    },
+    {
+      "path": "styles-01128.css",
+      "state": "historic_only_not_automatic_import",
+      "html_ref": false,
+      "module_ref": false,
+      "evo_sha256": null,
+      "historical_sha256": "54944c6ea747a409149ed516aea371dd3180f3689cde36d50c149fa2fad23169"
+    },
+    {
+      "path": "styles-01129.css",
+      "state": "historic_only_not_automatic_import",
+      "html_ref": false,
+      "module_ref": false,
+      "evo_sha256": null,
+      "historical_sha256": "54944c6ea747a409149ed516aea371dd3180f3689cde36d50c149fa2fad23169"
+    },
+    {
+      "path": "styles-01130.css",
+      "state": "historic_only_not_automatic_import",
+      "html_ref": false,
+      "module_ref": false,
+      "evo_sha256": null,
+      "historical_sha256": "6138498e63304d302e6c46f5b8dc895f7e6bcec385f49763b4225c5f47e61011"
+    },
+    {
+      "path": "styles-01131.css",
+      "state": "historic_only_not_automatic_import",
+      "html_ref": false,
+      "module_ref": false,
+      "evo_sha256": null,
+      "historical_sha256": "6138498e63304d302e6c46f5b8dc895f7e6bcec385f49763b4225c5f47e61011"
+    },
+    {
+      "path": "styles-01132.css",
+      "state": "required_missing_review_provenance",
+      "html_ref": true,
+      "module_ref": false,
+      "evo_sha256": null,
+      "historical_sha256": "f09684f60c4e237f8ac21333db54af3040bb2efc55bae065652fdedf14de7b1c"
+    },
+    {
+      "path": "styles.css",
+      "state": "historic_only_not_automatic_import",
+      "html_ref": false,
+      "module_ref": false,
+      "evo_sha256": null,
+      "historical_sha256": "54944c6ea747a409149ed516aea371dd3180f3689cde36d50c149fa2fad23169"
+    },
+    {
+      "path": "sw.js",
+      "state": "keep_evo_version_review_delta",
+      "html_ref": false,
+      "module_ref": false,
+      "evo_sha256": "4fe0382fa0e3860a842ce98f7b589f074e1cd865a353700087d8ac4ac223398b",
+      "historical_sha256": "9afa13ccf1b900152e071220339324db362e67df5dfe1dfd5d4744c9a5474743"
+    },
+    {
+      "path": "sw.js.patch",
+      "state": "build_note_not_bundle",
+      "html_ref": false,
+      "module_ref": false,
+      "evo_sha256": "274dc7c6988863094ccd044bd8ced9b0a4b56943cc3faec097811131ea9ab818",
+      "historical_sha256": null
+    }
+  ],
+  "origin_gate": {
+    "release": "hold",
+    "markers": {
+      "password": true,
+      "reset": true,
+      "passkey": true,
+      "redirect": true,
+      "serviceWorker": true,
+      "cdn": true
+    },
+    "html_remote_reference_count": 1,
+    "conditions": [
+      "explicit login/session separation",
+      "authorized reset callback",
+      "passkey RP ID and origin compatibility",
+      "no unverified CORS or bridge",
+      "no legacy SW or update reuse"
+    ]
+  }
+}
