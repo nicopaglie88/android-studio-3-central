@@ -1,0 +1,22 @@
+[
+  {
+    "key": "ledger-overlap",
+    "p": "Count actual overlapping open dispatch writers in the isolated Win Pilot database. Report open count and projects with >1 writer without exposing project names.",
+    "sha": "50df8217304b63f72e08dca6f6e33f6da4420b971273f186b0018bc2c04fea7f"
+  },
+  {
+    "key": "guards-sha",
+    "p": "Read the actual Win Pilot TEST claim/transition guard definitions and record SHA-256 of their ordered UTF-8 bytes for immutable baseline comparison.",
+    "sha": "76c68f9aba8acc014d44b62211a07dbe87be366103cdcb27060dd060dbd9b61e"
+  },
+  {
+    "key": "proof-isolation",
+    "p": "Verify that the Win Pilot database still has only its historical AI proof and does not contain new Workflow TEST intent/proof tables. Count metadata only.",
+    "sha": "e3fd6b9d4d6dd3adfce20ef0bdd5ce0d6452e4d466b2cb6dba20eb839dd8056e"
+  },
+  {
+    "key": "nonterminal-writer-recovery",
+    "p": "Audit unresolved Windows broker states and lease expirations in the authorized canonical TEST database, without renewing any lease.",
+    "sha": "106de3d0f8cc9828943aed65a569f383cf8da849a6a714c8e9de2268bf8f55ad"
+  }
+]
