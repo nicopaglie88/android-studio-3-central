@@ -1,0 +1,34 @@
+{
+  "commit": "fd60210cd08718d0ccd154bf74d869ffbc965e96",
+  "esito": "Revisione statica del testo fornito. Commit atteso non verificato e test non eseguiti. Il trigger SQL separa la chiusura storica dall’ammissione del successore. I test allegati coprono la chiusura in pausa e in modalità manuale, il replay identico, il rifiuto di un ID nativo errato al primo inserimento e il rollback se fallisce la scrittura dell’outbox.",
+  "findings": [
+    {
+      "file": "d1-close.mjs, closure-candidate.sql",
+      "funzione": "makeTestCloser / h24_v6_codex_close_candidate",
+      "difetto": "Dopo la prima chiusura, ON CONFLICT(claim_ref) DO NOTHING salta il trigger. Una richiesta con lo stesso claim_ref e un digest o un ID nativo diverso può quindi essere classificata come duplicate.",
+      "invariante": "Solo il replay della stessa chiusura verificata deve risultare duplicato.",
+      "correzione": "Sul conflitto, rileggere la prova persistita e confrontare correlazione e contenuto immutabile. Restituire uno stato di conflitto se divergono.",
+      "copertura": "test_single_successor copre il replay identico. test_bad_native_id_rolls_back copre un ID errato prima della chiusura. Manca il replay divergente dopo la chiusura."
+    },
+    {
+      "file": "adapter.mjs, completion.mjs",
+      "funzione": "start / onTerminal",
+      "difetto": "Se il provider accetta il task e il processo si arresta prima della persistenza della ricevuta, onTerminal restituisce unknown_receipt. Questo percorso non usa la riconciliazione per nonce. La tenuta del blocco contro un secondo avvio dipende dal comportamento D1 di enter e del recovery, assente dal testo.",
+      "invariante": "Dopo un ingresso consumato, un esito remoto ignoto deve mantenere il claim non rilanciabile finché resta possibile che il task esista.",
+      "correzione": "Mantenere durevole lo stato di ingresso incerto e recuperare la ricevuta solo da una lettura autenticata con correlazione esatta e univoca. In assenza di tale riscontro, mantenere il claim in quarantena senza reinvio.",
+      "copertura": "Nessun test allegato copre il crash tra accettazione remota e persistenza della ricevuta, né verifica il blocco del reinvio dopo il riavvio."
+    },
+    {
+      "file": "adapter.mjs, completion.mjs, d1-close.mjs",
+      "funzione": "reconcile / onTerminal / makeTestCloser",
+      "difetto": "reconcile può restituire verified senza proofRef o timestamp validi. Il closer rifiuta questi risultati e onTerminal converte il rifiuto in retry_readback, anche quando il payload resta invariato.",
+      "invariante": "Una prova consegnata al closer come verified deve soddisfare i requisiti della chiusura. Un payload incompleto deve produrre un esito diagnostico distinto.",
+      "correzione": "Validare riferimento e timestamp prima di restituire verified e propagare la causa del rifiuto senza classificarla come errore di rilettura.",
+      "copertura": "I test JavaScript sostituiscono il closer con uno stub e usano una fixture priva di proofRef e timestamp. I test SQLite inseriscono direttamente prove complete. Manca la verifica del percorso integrato."
+    }
+  ],
+  "work_remaining": [
+    "Verificare nel CORE D1 la persistenza del blocco di ingresso dopo un crash e il controllo della policy al consumo di un intento già accodato se la pausa interviene dopo il commit.",
+    "Aggiungere ed eseguire le verifiche di regressione indicate nei findings."
+  ]
+}

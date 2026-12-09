@@ -1,5 +1,15 @@
-.....
+test_bad_native_id_rolls_back (test_closure.Closure.test_bad_native_id_rolls_back) ... ok
+test_manual_policy_forbids_successor (test_closure.Closure.test_manual_policy_forbids_successor) ... ok
+test_outbox_failure_rolls_back_claim_and_proof (test_closure.Closure.test_outbox_failure_rolls_back_claim_and_proof) ... ok
+test_pause_keeps_proof_no_successor (test_closure.Closure.test_pause_keeps_proof_no_successor) ... ok
+test_single_successor (test_closure.Closure.test_single_successor) ... ok
+test_expired_mandate_fences_start (test_entry.TestEntry.test_expired_mandate_fences_start) ... ok
+test_no_entry_on_stale_authority (test_entry.TestEntry.test_no_entry_on_stale_authority) ... ok
+test_no_entry_when_expired (test_entry.TestEntry.test_no_entry_when_expired) ... ok
+test_no_retry_after_transport_lost (test_entry.TestEntry.test_no_retry_after_transport_lost) ... ok
+test_pause_fences_new_start (test_entry.TestEntry.test_pause_fences_new_start) ... ok
+
 ----------------------------------------------------------------------
-Ran 5 tests in 0.004s
+Ran 10 tests in 0.007s
 
 OK

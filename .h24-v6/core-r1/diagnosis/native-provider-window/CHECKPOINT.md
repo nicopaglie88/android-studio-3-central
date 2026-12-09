@@ -23,3 +23,6 @@ Fonti ufficiali: https://learn.chatgpt.com/docs/cli/reference · https://learn.c
 
 ## Riscontro nativo successivo
 Vedi [RISCONTRI-NATIVI.md](RISCONTRI-NATIVI.md) per Cloudflare D1 TEST e quota/trasporto Codex su PC Nicola; questi riscontri aggiornano il preflight iniziale.
+
+## Punto di ripresa più recente
+Il [riscontro nativo](RISCONTRI-NATIVI.md) include una revisione Codex CLI reale su Windows e le relative correzioni. Restano da collegare il consumer privato reale al provider, la riconciliazione dopo arresto su Windows, l’esecutore cloud indipendente e quattro incarichi nuovi in coda canonica.

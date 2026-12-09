@@ -1,20 +1,25 @@
-✔ gates scope/time/quota before an external call (1.110309ms)
-✔ require fenced D1 entry, submit one attempt with trusted text (0.892686ms)
-✔ timeout or malformed receipt is uncertain, not retryable (0.400445ms)
-✔ deduplicate/deny ambiguous provider recovery and reject proof mismatch (0.218845ms)
-✔ verified completion only from artifact bound to exact receipt and revision (0.249301ms)
-✔ reject mismatched receipt URL and run with provider text alone (0.176142ms)
-✔ unauthentic transport is ignored before reading private state (0.827469ms)
-✔ commit precedes notification; duplicate completion cannot notify twice (0.616707ms)
-✔ queue outage preserves committed outbox for existing recovery (0.271543ms)
-✔ pause preserves previous verified proof but creates no successor (0.178875ms)
-✔ no production binding and no proof-length or time fabrication (1.213092ms)
-✔ persist only exact verification, then read associated outbox (1.390937ms)
-ℹ tests 12
+✔ gates scope/time/quota before an external call (1.578007ms)
+✔ require fenced D1 entry, submit one attempt with trusted text (1.41461ms)
+✔ timeout or malformed receipt is uncertain, not retryable (0.549816ms)
+✔ deduplicate/deny ambiguous provider recovery and reject proof mismatch (0.760589ms)
+✔ verified completion only from artifact bound to exact receipt and revision (0.530188ms)
+✔ reject mismatched receipt URL and run with provider text alone (0.52458ms)
+✔ provider acceptance without durable receipt stays uncertain (0.313827ms)
+✔ expired committed entry cannot submit at restart (0.221319ms)
+✔ unauthentic transport is ignored before reading private state (1.641907ms)
+✔ commit precedes notification; duplicate completion cannot notify twice (1.152585ms)
+✔ queue outage preserves committed outbox for existing recovery (0.907964ms)
+✔ pause preserves previous verified proof but creates no successor (0.442997ms)
+✔ lost receipt recovers only a unique authenticated native match (0.830366ms)
+✔ verified native status without artifact reference cannot trigger close (0.677824ms)
+✔ no production binding and no proof-length or time fabrication (1.981991ms)
+✔ persist only exact verification, then read associated outbox (1.900026ms)
+✔ closed claim is not a harmless duplicate when artifact bytes differ (0.664986ms)
+ℹ tests 17
 ℹ suites 0
-ℹ pass 12
+ℹ pass 17
 ℹ fail 0
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 0
-ℹ duration_ms 134.458114
+ℹ duration_ms 201.333354
