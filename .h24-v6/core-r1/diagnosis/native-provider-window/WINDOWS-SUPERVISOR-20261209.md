@@ -26,3 +26,9 @@ Il supervisore candidato affida riconciliazione e claim allo stesso ledger autor
 ℹ todo 0
 ℹ duration_ms 14.3178
 ```
+
+## Guardie R1 aggiuntive, provate sul PC
+
+Quattro regressioni riprodotte sulla base d6051d7 e corrette: lease non autorevole, decisione discordante, cancellazione intervenuta alla barriera, campi del risultato non ammessi oltre il confine del broker. Ora fonte, chiave richiesta e decisione sono correlate prima e dopo l'ingresso; lo stop evita nuove chiamate dopo l'ingresso e il ritorno espone soltanto riferimento e digest. Lo stato incerto resta da riconciliare: non si ripete la ricetta.
+
+Node su PC Nicola: 14/14 PASS dopo 4 FAIL attesi sulla base. Nessuna modifica al servizio Windows o al broker. Il client storico usa `/next` e `/result` e non ha un endpoint R1 di ingresso distinto: collegarlo a questa interfaccia sarebbe un falso collaudo.
