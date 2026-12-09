@@ -1,0 +1,259 @@
+--- a/android/app/src/main/assets/evo2-layout.js
++++ b/android/app/src/main/assets/evo2-layout.js
+@@ -55,7 +55,7 @@
+       nav.classList.add("evo2-nav");
+     }
+   }
+-  if (location.host === "evoluzione-pwa.vercel.app") {
++  if (window.top === window && location.origin === "https://evoluzione-pwa.vercel.app") {
+     const panel=document.getElementById("versionPanel");
+     panel?.classList.add("evo2-update-panel");
+     const status=document.getElementById("updateStatus");
+@@ -64,26 +64,31 @@
+       current:"Aggiornata", available:"Aggiornamento disponibile", prepared:"Richiede conferma",
+       verifying:"Verifica APK", downloading:"Scaricamento", handed_off:"Conferma Android", error:"Errore"};
+     const renderUpdate = value => {
+-      if (!value || !Object.hasOwn(labels, value.state) || typeof value.message !== "string") return;
++      if (!value || !Object.prototype.hasOwnProperty.call(labels, value.state) || typeof value.message !== "string") return;
++      document.getElementById("versionPanel")?.classList.add("evo2-update-panel");
+       const replayed = value.replayed === true;
+       const recorded = Number.isSafeInteger(value.recordedAt) && value.recordedAt > 0 ? new Date(value.recordedAt) : null;
+       const when = recorded && Number.isFinite(recorded.getTime()) ? ` (${recorded.toLocaleString("it-IT")})` : "";
+-      if (status) status.textContent = replayed ? `Ultimo esito${when}: ${value.message}` : value.message;
++      const currentStatus = document.getElementById("updateStatus");
++      if (currentStatus) currentStatus.textContent = replayed ? `Ultimo esito${when}: ${value.message}` : value.message;
+       const available = document.getElementById("availableVersion");
+       if (available) available.textContent = typeof value.version === "string" && /^\d{1,6}\.\d{1,6}\.\d{1,6}$/.test(value.version) &&
+         Number.isSafeInteger(value.code) && value.code > 0 ? `${value.version} (${value.code})` : "Non verificata";
+       const pill = document.getElementById("versionStatusPill");
+       if (pill) {
+-        pill.textContent = replayed && value.state === "current" ? "Ultimo controllo" : labels[value.state];
+-        pill.className = "pill" + (value.state === "current" && !replayed ? " health-ok-pill" : value.state === "available" ? " update-warning" : "");
++        pill.textContent = replayed ? "Ultimo esito: " + labels[value.state] : labels[value.state];
++        pill.className = "pill" + (value.state === "current" && !replayed ? " health-ok-pill" : value.state === "available" && !replayed ? " update-warning" : "");
+       }
+     };
+     renderUpdate({state:"idle",message:"Controlla solo gli aggiornamenti di Evo 2.0."});
+     window.addEventListener("evo:apk-update-status", event => renderUpdate(event.detail));
+     document.addEventListener("click", event => {
+-      if (!(event.target instanceof Element) || !event.target.closest("#versionPanel #checkUpdateBtn")) return;
++      if (!(event.target instanceof Element)) return;
++      const control = event.target.closest("#versionPanel #checkUpdateBtn,#versionPanel #downloadUpdateBtn,#versionPanel #applyUpdateBtn");
++      if (!control) return;
+       event.preventDefault();
+       event.stopImmediatePropagation();
++      if (control.id !== "checkUpdateBtn") return;
+       if (typeof window.EvoluzioneWorkout?.postMessage !== "function") {
+         renderUpdate({state:"error",message:"Ponte aggiornamenti Android non disponibile."});
+         return;
+--- a/android/app/src/main/java/it/evoluzione/app/Evo2Updates.kt
++++ b/android/app/src/main/java/it/evoluzione/app/Evo2Updates.kt
+@@ -24,6 +24,7 @@
+     private const val CHANNEL = "evo2"
+     private const val MANIFEST_LIMIT = 16_384L
+     private var running = false
++    private var runningEpoch: Long? = null
+     private var dialog: AlertDialog? = null
+     private var dialogOwner: MainActivity? = null
+     private var prepared: Prepared? = null
+@@ -31,10 +32,11 @@
+     private data class Prepared(val release: Release, val file: File)
+ 
+     private fun status(activity: MainActivity, state: String, message: String, release: Release? = null) {
+-        activity.postEvo2UpdateStatus(state, message, release?.version, release?.code)
+-    }
+-
+-    private fun canInteract(activity: MainActivity) = !activity.isFinishing && !activity.isDestroyed &&
++        activity.postEvo2UpdateStatus(state, message, release?.version, release?.code,
++            historical = runningEpoch?.let { it != activity.updateInteractionEpoch } == true)
++    }
++
++    private fun canInteract(activity: MainActivity) = activity.isUpdatePageReady() &&
+         activity.lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)
+ 
+     // No dialog or installer launch is retained across an Activity pause.
+@@ -56,6 +58,7 @@
+             }
+             prepared = null
+         }
++        val requestEpoch = activity.updateInteractionEpoch
+         status(activity, "checking", "Controllo aggiornamenti Evo 2.0…")
+         run(activity, "Controllo aggiornamenti Evo 2.0…") {
+             val release = withContext(Dispatchers.IO) { readRelease(activity.packageName) }
+@@ -79,8 +82,10 @@
+                 }
+                 else -> {
+                     status(activity, "available", "Nuova versione disponibile; APK ancora da scaricare e verificare.", release)
+-                    show(activity, "Evo 2.0 " + release.version, "È disponibile una nuova versione. Scarica e verifica l’APK prima di installarla.", "Scarica") {
+-                        download(activity, release)
++                    if (canInteract(activity) && activity.updateInteractionEpoch == requestEpoch) {
++                        show(activity, "Evo 2.0 " + release.version, "È disponibile una nuova versione. Scarica e verifica l’APK prima di installarla.", "Scarica") {
++                            download(activity, release)
++                        }
+                     }
+                 }
+             }
+@@ -126,13 +131,19 @@
+     }
+ 
+     private fun download(activity: MainActivity, release: Release) {
++        if (!canInteract(activity) || running) return
++        val requestEpoch = activity.updateInteractionEpoch
+         status(activity, "downloading", "Scaricamento e verifica in corso…", release)
+         run(activity, "Scarico e verifico Evo 2.0 " + release.version + "…") {
+             val file = withContext(Dispatchers.IO) { downloadVerified(activity, release) }
+             prepared?.file?.delete()
+             val candidate = Prepared(release, file)
+             prepared = candidate
+-            offerInstall(activity, candidate)
++            if (canInteract(activity) && activity.updateInteractionEpoch == requestEpoch) {
++                offerInstall(activity, candidate)
++            } else {
++                status(activity, "prepared", "APK da ricontrollare. Tocca Controlla aggiornamenti per una nuova conferma.", release)
++            }
+         }
+     }
+ 
+@@ -223,6 +234,7 @@
+     private fun run(activity: MainActivity, message: String, block: suspend () -> Unit) {
+         if (running || !canInteract(activity)) return
+         running = true
++        runningEpoch = activity.updateInteractionEpoch
+         toast(activity, message)
+         activity.lifecycleScope.launch {
+             try { block() }
+@@ -231,16 +243,17 @@
+                 status(activity, "error", "Aggiornamento non completato: rete, file o firma non verificati.")
+                 toast(activity, "Aggiornamento non completato: rete, file o firma non verificati.")
+             }
+-            finally { running = false }
++            finally { runningEpoch = null; running = false }
+         }
+     }
+ 
+     private fun show(activity: MainActivity, title: String, message: String, positive: String, action: () -> Unit) {
+         if (!canInteract(activity)) return
+         dialogOwner?.let { dismissFor(it) }
++        val offeredEpoch = activity.updateInteractionEpoch
+         val next = AlertDialog.Builder(activity).setTitle(title).setMessage(message)
+             .setNegativeButton("Annulla", null).setPositiveButton(positive) { _, _ ->
+-                if (canInteract(activity)) action()
++                if (canInteract(activity) && activity.updateInteractionEpoch == offeredEpoch) action()
+             }.create()
+         dialog = next
+         dialogOwner = activity
+@@ -254,6 +267,8 @@
+     }
+ 
+     private fun toast(activity: MainActivity, text: String) {
+-        if (canInteract(activity)) Toast.makeText(activity, text, Toast.LENGTH_LONG).show()
++        if (canInteract(activity) && runningEpoch?.let { it != activity.updateInteractionEpoch } != true) {
++            Toast.makeText(activity, text, Toast.LENGTH_LONG).show()
++        }
+     }
+ }
+--- a/android/app/src/main/java/it/evoluzione/app/MainActivity.kt
++++ b/android/app/src/main/java/it/evoluzione/app/MainActivity.kt
+@@ -38,6 +38,8 @@
+ class MainActivity : ComponentActivity() {
+     private lateinit var web: WebView
+     private var lastEvo2UpdateStatus: JSONObject? = null
++    private var updatePageReady = false
++    private var updatePageGeneration = 0L
+     internal var updateInteractionEpoch: Long = 0
+         private set
+     private var pendingPermissionCallback: String? = null
+@@ -136,13 +138,26 @@
+             }
+         ).build()
+         web.webViewClient = object : WebViewClient() {
++            override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
++                updatePageReady = false
++                updatePageGeneration++
++                updateInteractionEpoch++
++                Evo2Updates.dismissFor(this@MainActivity)
++                super.onPageStarted(view, url, favicon)
++            }
+             override fun onPageFinished(view: WebView, url: String) {
+                 super.onPageFinished(view, url)
+-                if (Uri.parse(url).let { it.scheme == "https" && it.host == allowedHost && it.port in listOf(-1,443) }) {
++                if (view.url == url && isLocal(Uri.parse(url))) {
++                    val pageEpoch = updatePageGeneration
+                     val script = assets.open("allenamenti-home.js").bufferedReader(Charsets.UTF_8).use { it.readText() }
+                     val layout = assets.open("evo2-layout.js").bufferedReader(Charsets.UTF_8).use { it.readText() }
+-                    view.evaluateJavascript(script + "\n;\n" + layout) {
+-                        if (view.url == url) {
++                    val origin = JSONObject.quote("https://$allowedHost")
++                    val expectedUrl = JSONObject.quote(url)
++                    view.evaluateJavascript("(function(){if(window.top!==window||location.origin!==" + origin +
++                        "||location.href!==" + expectedUrl + ")return false;\n" + script + "\n;\n" + layout +
++                        "\n;return !!document.getElementById('evo2-native-layout');})()") { mounted ->
++                        if (view.url == url && updatePageGeneration == pageEpoch && mounted == "true") {
++                            updatePageReady = true
+                             postWorkoutSummary(view)
+                             replayEvo2UpdateStatus()
+                         }
+@@ -181,6 +196,27 @@
+                 startActivity(Intent(this, it.evoluzione.app.dev.WorkoutActivity::class.java))
+             }
+         }
++        // Block taps on legacy update controls before the native panel mounts where
++        // document-start injection is supported. This does not isolate a shared origin.
++        if (!BuildConfig.OFFLINE_QA && WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
++            val updateGuard = """
++                (function(){
++                  if(window.top!==window||location.origin!==${JSONObject.quote("https://$allowedHost")})return;
++                  window.addEventListener('click',function(e){
++                    if(!(e.target instanceof Element))return;
++                    const control=e.target.closest('#versionPanel #checkUpdateBtn,#versionPanel #downloadUpdateBtn,#versionPanel #applyUpdateBtn');
++                    if(!control)return;
++                    if(control.id==='checkUpdateBtn'&&document.getElementById('evo2-native-layout'))return;
++                    e.preventDefault();e.stopImmediatePropagation();
++                    const status=document.getElementById('updateStatus');
++                    if(status)status.textContent='Attendi il pannello nativo Evo 2.0 e usa Controlla aggiornamenti.';
++                    const pill=document.getElementById('versionStatusPill');
++                    if(pill){pill.textContent='Da verificare';pill.className='pill';}
++                  },true);
++                })();
++            """.trimIndent()
++            WebViewCompat.addDocumentStartJavaScript(web, updateGuard, setOf("https://$allowedHost"))
++        }
+         if (BuildConfig.OFFLINE_QA) setContentView(web) else {
+             val root = android.widget.LinearLayout(this).apply {
+                 orientation = android.widget.LinearLayout.VERTICAL
+@@ -202,7 +238,7 @@
+         super.onResume()
+         if (::web.isInitialized) {
+             postWorkoutSummary(web)
+-            replayEvo2UpdateStatus()
++            web.post { replayEvo2UpdateStatus() }
+         }
+     }
+     override fun onPause() {
+@@ -217,18 +253,20 @@
+     }
+     // Update metadata is local to this Activity; replay it after page reload or resume.
+     // No health payload or authentication token is retained by this mechanism.
+-    internal fun postEvo2UpdateStatus(state: String, message: String, version: String?, code: Int?) {
++    internal fun postEvo2UpdateStatus(state: String, message: String, version: String?, code: Int?, historical: Boolean = false) {
+         if (BuildConfig.OFFLINE_QA || isDestroyed || isFinishing) return
+         lastEvo2UpdateStatus = JSONObject().put("state", state).put("message", message)
+             .put("version", version ?: JSONObject.NULL).put("code", code ?: JSONObject.NULL)
+             .put("recordedAt", System.currentTimeMillis())
+-        replayEvo2UpdateStatus(replayed = false)
+-    }
++        replayEvo2UpdateStatus(replayed = historical)
++    }
++
++    internal fun isUpdatePageReady(): Boolean = !BuildConfig.OFFLINE_QA && ::web.isInitialized &&
++        updatePageReady && !isDestroyed && !isFinishing &&
++        web.url?.let { isLocal(Uri.parse(it)) } == true
+ 
+     private fun replayEvo2UpdateStatus(replayed: Boolean = true) {
+-        if (BuildConfig.OFFLINE_QA || !::web.isInitialized || isDestroyed || isFinishing) return
+-        val uri = Uri.parse(web.url ?: return)
+-        if (!isLocal(uri)) return
++        if (!isUpdatePageReady() || !lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) return
+         val stored = lastEvo2UpdateStatus ?: return
+         val payload = JSONObject(stored.toString()).put("replayed", replayed)
+         val expectedOrigin = JSONObject.quote("https://$allowedHost")
