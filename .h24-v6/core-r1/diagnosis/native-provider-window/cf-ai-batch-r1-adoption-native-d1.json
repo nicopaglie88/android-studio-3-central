@@ -1,0 +1,153 @@
+{
+  "readOnlyProdDDL": "CREATE TABLE h24_step_dispatch_v1 (\n project_id TEXT NOT NULL, step_id TEXT NOT NULL, plan_revision INTEGER NOT NULL,\n request_key TEXT NOT NULL REFERENCES h24_handoff_request(request_key), decision_id INTEGER NOT NULL,\n policy_revision INTEGER NOT NULL, origin TEXT NOT NULL CHECK(origin IN ('manual','scheduled','native_callback')),\n cause_ref TEXT NOT NULL CHECK(length(trim(cause_ref))>0), claim_ref TEXT NOT NULL UNIQUE,\n state TEXT NOT NULL CHECK(state IN ('reserved','running','uncertain','completed','failed','blocked')),\n reserved_at INTEGER NOT NULL DEFAULT (unixepoch()), started_at INTEGER, finished_at INTEGER, exec_ref TEXT UNIQUE, proof_ref TEXT, reason TEXT,\n PRIMARY KEY(project_id,step_id,plan_revision),\n FOREIGN KEY(project_id,step_id,plan_revision) REFERENCES h24_ready_step_v1(project_id,step_id,plan_revision),\n CHECK((state NOT IN ('running','completed')) OR (started_at IS NOT NULL AND length(trim(coalesce(exec_ref,'')))>0)),\n CHECK(state<>'completed' OR (finished_at IS NOT NULL AND length(trim(coalesce(proof_ref,'')))>0)),\n CHECK(state NOT IN ('blocked','failed','uncertain') OR length(trim(coalesce(reason,'')))>0)\n)",
+  "physicalDb": {
+    "firstRemoved": true,
+    "id": "216adbed-15e6-4fd3-8db8-a46254d875b7",
+    "name": "h24-r1-batch-adoption-20261209-exact-test"
+  },
+  "cases": {
+    "results": [
+      [
+        "normal",
+        "recorded",
+        "duplicate",
+        "conflict"
+      ],
+      [
+        "paused",
+        "recorded"
+      ],
+      [
+        "wrongfence",
+        "rollback_correct"
+      ],
+      [
+        "failure",
+        "recorded"
+      ],
+      [
+        "superseded",
+        "recorded"
+      ],
+      [
+        "otherwriter",
+        "rollback_correct"
+      ],
+      [
+        "missing",
+        "rollback_correct"
+      ]
+    ],
+    "dispatch": [
+      {
+        "claim_ref": "c_failure",
+        "state": "failed",
+        "exec_ref": "workers-ai-batch:batch-native-failure-20261209",
+        "started_at": 1796787155,
+        "finished_at": 1796787166,
+        "reason": "workers_ai_batch_terminal_failed"
+      },
+      {
+        "claim_ref": "c_missing",
+        "state": "uncertain",
+        "exec_ref": null,
+        "started_at": null,
+        "finished_at": null,
+        "reason": "fixture_uncertain"
+      },
+      {
+        "claim_ref": "c_normal",
+        "state": "completed",
+        "exec_ref": "workers-ai-batch:batch-native-normal-20261209",
+        "started_at": 1796787155,
+        "finished_at": 1796787164,
+        "reason": null
+      },
+      {
+        "claim_ref": "c_otherwriter",
+        "state": "running",
+        "exec_ref": "workers-ai-batch:wrong-reference",
+        "started_at": 1796787155,
+        "finished_at": null,
+        "reason": null
+      },
+      {
+        "claim_ref": "c_paused",
+        "state": "completed",
+        "exec_ref": "workers-ai-batch:batch-native-paused-20261209",
+        "started_at": 1796787155,
+        "finished_at": 1796787166,
+        "reason": null
+      },
+      {
+        "claim_ref": "c_superseded",
+        "state": "completed",
+        "exec_ref": "workers-ai-batch:batch-native-superseded-20261209",
+        "started_at": 1796787155,
+        "finished_at": 1796787167,
+        "reason": null
+      },
+      {
+        "claim_ref": "c_wrongfence",
+        "state": "running",
+        "exec_ref": "workers-ai-batch:batch-native-wrongfence-20261209",
+        "started_at": 1796787155,
+        "finished_at": null,
+        "reason": null
+      }
+    ],
+    "proof": [
+      {
+        "claim_ref": "c_failure",
+        "kind": "failure",
+        "sha256": null
+      },
+      {
+        "claim_ref": "c_normal",
+        "kind": "success",
+        "sha256": "528c9f4708e1e170c24df6ed1b607dacfe3a62e88240dd5407f02246ed348f94"
+      },
+      {
+        "claim_ref": "c_paused",
+        "kind": "success",
+        "sha256": "528c9f4708e1e170c24df6ed1b607dacfe3a62e88240dd5407f02246ed348f94"
+      },
+      {
+        "claim_ref": "c_superseded",
+        "kind": "success",
+        "sha256": "528c9f4708e1e170c24df6ed1b607dacfe3a62e88240dd5407f02246ed348f94"
+      }
+    ],
+    "outbox": [
+      {
+        "claim_ref": "c_normal",
+        "signal": "pending"
+      }
+    ],
+    "pending": [
+      {
+        "claim_ref": "c_normal"
+      }
+    ]
+  },
+  "secondRead": {
+    "before": [
+      {
+        "durable": 1,
+        "dispatchable": 1,
+        "callback_only": 0
+      }
+    ],
+    "after": [
+      {
+        "durable": 1,
+        "dispatchable": 0,
+        "callback_only": 0
+      }
+    ]
+  },
+  "cleanup": {
+    "removed": true,
+    "readback": 404
+  }
+}

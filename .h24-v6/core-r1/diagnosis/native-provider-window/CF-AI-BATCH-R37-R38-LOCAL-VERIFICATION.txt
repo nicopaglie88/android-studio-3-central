@@ -1,0 +1,17 @@
+✔ accepted proof closes R1 and writes durable outbox in one transaction (15.184617ms)
+✔ pause and newer decision admit historical completion only (5.499591ms)
+✔ wrong fence rolls back both proof and signal; expired event is not adopted (4.90098ms)
+✔ authentic terminal failure is recorded as failed, never verified and never signals (2.123099ms)
+✔ native start must exist and point to this receipt; never invent it from a terminal event (3.89947ms)
+✔ policy stop after close suppresses recovery view without losing the durable signal (2.340762ms)
+✔ archived native workflow and accepted receipt attest only wrapper start, never AI token start (2.079373ms)
+✔ queued provider receipt alone and workflows initiated outside the pinned graph are not evidence (0.767722ms)
+✔ no fabricated or ambiguous start from time, attempt or evidence divergence (0.736656ms)
+ℹ tests 9
+ℹ suites 0
+ℹ pass 9
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 175.558204
