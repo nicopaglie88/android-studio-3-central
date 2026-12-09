@@ -1,0 +1,9 @@
+# R39 — Registrazione del wrapper Batch su claim già entrato, solo TEST
+
+Precondizioni: claim R1 già entrato ed incerto per il provider Batch; permesso/mandato verificato dal componente che ha aperto il claim; ricevuta nativa immutabile con request_id e pin ottenuti dallo stesso registro; readback indipendente dell'istanza e dello step nativo. Il costruttore rifiuta scope LIVE. Non assegnare una nuova lease da qui: questo file non possiede un submit, un timer, una coda o un callback. La sola ricezione queued non è un avvio.
+
+La scrittura atomica confronta claim, progetto, passo, revisione, decisione, fence, grafo, release, nome dello step, identità dell'esecutore e finestra. Non sovrascrive un altro avvio. Il timestamp registrato riguarda il wrapper nell'intervallo in cui l'effetto già ammesso può iniziare, mai la partenza dell'inferenza, che resta ignota. Una risposta persa alla scrittura consente un readback da questo percorso e non un nuovo dispatch. Termini e pause non cambiano: il ritorno terminale R37 distingue storico e nuovo segnale in base alle guardie correnti.
+
+La suite usa il readback del wrapper R35, una traslazione controllata dei tempi per le fixture e SQLite con i vincoli del DDL canonico. 12 test locali combinati comprendono: avvio nativo già accettato, duplicato, chiusura verificata con segnale persistente, fence/cause incoerenti e assenza di prova di avvio. Non fa partire un job: la parte R37 è inoltre stata verificata su D1 TEST e rimossa. Non è stato registrato alcun avvio retroattivo del vero R35 e non è stata rilanciata nessuna inferenza.
+
+Prossimo residuo: collegare il lettore nativo e la scrittura alla stessa release effettiva del wrapper, poi provare in isolamento un incarico nuovo di merito e il dispatcher comune. Non riprodurre le ricette precedenti; nessun rollout autorizzato da questo commit.
