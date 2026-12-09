@@ -1,0 +1,27 @@
+{
+  "request": "MG3_DASHBOARD/MG9-QA-COMPANION-09/24",
+  "archive_sha256": "5c3118b51ff4b17655d6239a5e3f2ebdb0c36c0da3ba34a771bd7078f247dd00",
+  "observed": {
+    "com/valhalla/valhalla/Valhalla.class": {
+      "class_major": 65,
+      "mv": [
+        2,
+        2,
+        0
+      ],
+      "kind": 1,
+      "flags": 48
+    },
+    "com/valhalla/valhalla/Valhalla$Companion.class": {
+      "class_major": 65,
+      "mv": [
+        2,
+        2,
+        0
+      ],
+      "kind": 1,
+      "flags": 48
+    }
+  },
+  "mode": "read_class_metadata_only_no_compile"
+}
