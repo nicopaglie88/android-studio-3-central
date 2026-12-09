@@ -5,8 +5,8 @@ const n='3'.repeat(32), id='task_'+'4'.repeat(32), url='https://chatgpt.com/code
 const c={project:'EVOLUZIONE',task:'EV-104-PRIVATE',revision:1,policyRevision:5,environment:'env_exact',base,branch:'h24-v6/isolated',nonce:n};
 const e={kind:'provider-terminal-v1',nonce:n,nativeId:id};
 const read=async()=>({claim:c,receipt:{id,url}});
-const lookup=async()=>[{id,url,status:'completed',environmentId:c.environment}];
-const proofCheck=async()=>({verified:true,base,sha256,nonce:n,project:c.project,task:c.task,revision:1,id});
+const lookup=async()=>[{id,url,status:'completed',startedAt:110,finishedAt:120,environmentId:c.environment}];
+const proofCheck=async()=>({verified:true,base,sha256,nonce:n,project:c.project,task:c.task,revision:1,id,ref:'git-private:artifact'});
 test('unauthentic transport is ignored before reading private state',async()=>{const r=await onTerminal(e,{authenticate:async()=>false,read:async()=>{throw Error('must not read')}});assert.equal(r.state,'rejected');});
 test('commit precedes notification; duplicate completion cannot notify twice',async()=>{let won=false,published=0;const deps={authenticate:async()=>true,read,lookup,proofCheck,closeAndOutbox:async (claim,receipt,p)=>{assert.equal(p.sha256,sha256);if(won)return {state:'duplicate'};won=true;return {state:'committed',outbox:'job-5'};}, notify:async(key)=>{assert.equal(won,true);assert.equal(key,'job-5');published++;}};assert.equal((await onTerminal(e,deps)).state,'verified');assert.equal((await onTerminal(e,deps)).state,'duplicate');assert.equal(published,1)});
 test('queue outage preserves committed outbox for existing recovery',async()=>{const r=await onTerminal(e,{authenticate:async()=>true,read,lookup,proofCheck,closeAndOutbox:async()=>({state:'committed',outbox:'job-5'}),notify:async()=>{throw Error('queue down')}});assert.equal(r.state,'verified_pending_recovery');assert.equal(r.outbox,'job-5');});

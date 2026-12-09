@@ -12,4 +12,29 @@ export async function start(c,{policy,enter,submit}){const gate=await policy(c);
 // lookup must use a supported, authenticated provider read. If listing has no exact
 // correlation field, the caller must use an already persisted native ID or quarantine.
 // No assumptions based on matching titles, timestamps alone, or silence.
-export async function reconcile(c,{lookup,proofCheck},savedReceipt=null){let hits;try{hits=await lookup(c,savedReceipt);}catch{return result('uncertain','lookup_unavailable');}if(!Array.isArray(hits)||hits.length!==1)return result('uncertain','no_unique_native_match');const r=hits[0];if(!receipt(r)||r.environmentId!==c.environment||(savedReceipt?(!receipt(savedReceipt)||r.id!==savedReceipt.id||r.url!==savedReceipt.url):r.correlation!==c.nonce))return result('uncertain','receipt_scope_mismatch');if(r.status==='failed'||r.status==='cancelled')return {...result('native_failure',r.status),id:r.id,url:r.url};if(r.status!=='completed')return {...result('pending','native_not_completed'),id:r.id,url:r.url};let p;try{p=await proofCheck(c,r);}catch{return result('unverified','proof_unavailable');}if(p?.verified!==true||p.base!==c.base||p.nonce!==c.nonce||p.project!==c.project||p.task!==c.task||p.revision!==c.revision||p.id!==r.id||!DIGEST.test(p.sha256))return result('unverified','proof_scope_or_content');const timeOk=Number.isSafeInteger(r.startedAt)&&Number.isSafeInteger(r.finishedAt)&&r.startedAt>0&&r.finishedAt>=r.startedAt;return {state:'verified',id:r.id,url:r.url,sha256:p.sha256,...(timeOk?{startedAt:r.startedAt,finishedAt:r.finishedAt}:{}),...(typeof p.ref==='string'?{proofRef:p.ref}:{})};}
+export async function readNative(c,lookup,savedReceipt=null){
+ let hits;
+ try{hits=await lookup(c,savedReceipt);}catch{return result('uncertain','lookup_unavailable');}
+ if(!Array.isArray(hits)||hits.length!==1)return result('uncertain','no_unique_native_match');
+ const r=hits[0];
+ if(!receipt(r)||r.environmentId!==c.environment||
+  (savedReceipt?(!receipt(savedReceipt)||r.id!==savedReceipt.id||r.url!==savedReceipt.url):r.correlation!==c.nonce))
+  return result('uncertain','receipt_scope_mismatch');
+ return {state:'matched',run:r};
+}
+
+export async function reconcile(c,{lookup,proofCheck},savedReceipt=null){
+ const match=await readNative(c,lookup,savedReceipt);
+ if(match.state!=='matched')return match;
+ const r=match.run;
+ if(r.status==='failed'||r.status==='cancelled')return {...result('native_failure',r.status),id:r.id,url:r.url};
+ if(r.status!=='completed')return {...result('pending','native_not_completed'),id:r.id,url:r.url};
+ let p;try{p=await proofCheck(c,r);}catch{return result('unverified','proof_unavailable');}
+ if(p?.verified!==true||p.base!==c.base||p.nonce!==c.nonce||p.project!==c.project||p.task!==c.task||
+  p.revision!==c.revision||p.id!==r.id||typeof p.sha256!=='string'||!DIGEST.test(p.sha256))
+  return result('unverified','proof_scope_or_content');
+ if(!Number.isSafeInteger(r.startedAt)||!Number.isSafeInteger(r.finishedAt)||r.startedAt<1||r.finishedAt<r.startedAt||
+  typeof p.ref!=='string'||!p.ref.trim()||p.ref.length>2048)
+  return result('unverified','proof_metadata_incomplete');
+ return {state:'verified',id:r.id,url:r.url,sha256:p.sha256,startedAt:r.startedAt,finishedAt:r.finishedAt,proofRef:p.ref};
+}

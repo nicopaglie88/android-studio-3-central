@@ -1,20 +1,25 @@
-✔ gates scope/time/quota before an external call (1.110309ms)
-✔ require fenced D1 entry, submit one attempt with trusted text (0.892686ms)
-✔ timeout or malformed receipt is uncertain, not retryable (0.400445ms)
-✔ deduplicate/deny ambiguous provider recovery and reject proof mismatch (0.218845ms)
-✔ verified completion only from artifact bound to exact receipt and revision (0.249301ms)
-✔ reject mismatched receipt URL and run with provider text alone (0.176142ms)
-✔ unauthentic transport is ignored before reading private state (0.827469ms)
-✔ commit precedes notification; duplicate completion cannot notify twice (0.616707ms)
-✔ queue outage preserves committed outbox for existing recovery (0.271543ms)
-✔ pause preserves previous verified proof but creates no successor (0.178875ms)
-✔ no production binding and no proof-length or time fabrication (1.213092ms)
-✔ persist only exact verification, then read associated outbox (1.390937ms)
-ℹ tests 12
+✔ gates scope/time/quota before an external call (1.230041ms)
+✔ require fenced D1 entry, submit one attempt with trusted text (1.097792ms)
+✔ timeout or malformed receipt is uncertain, not retryable (0.549567ms)
+✔ deduplicate/deny ambiguous provider recovery and reject proof mismatch (0.334359ms)
+✔ verified completion only from artifact bound to exact receipt and revision (0.317074ms)
+✔ reject mismatched receipt URL and run with provider text alone (0.283807ms)
+✔ unauthentic transport is ignored before reading private state (1.304227ms)
+✔ commit precedes notification; duplicate completion cannot notify twice (1.25011ms)
+✔ queue outage preserves committed outbox for existing recovery (0.437006ms)
+✔ pause preserves previous verified proof but creates no successor (0.273141ms)
+✔ no production binding and no proof-length or time fabrication (1.820757ms)
+✔ persist only exact verification, then read associated outbox (1.665936ms)
+✔ replay with diverging verified digest conflicts without overwriting proof or notifying (7.123771ms)
+✔ missing or invalid proof metadata is unverified before closure (1.401056ms)
+✔ recover a persisted entered attempt only from exact authenticated provider correlation (1.940028ms)
+✔ ambiguous lookup, unentered claim and receipt conflict never close or notify (1.595334ms)
+✔ outbox-notification failure is repairable after committed closure, never by resubmitting (3.209496ms)
+ℹ tests 17
 ℹ suites 0
-ℹ pass 12
+ℹ pass 17
 ℹ fail 0
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 0
-ℹ duration_ms 134.458114
+ℹ duration_ms 177.924375
