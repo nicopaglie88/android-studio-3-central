@@ -1,0 +1,19 @@
+--- a/android/app/src/main/assets/evo2-layout.js
++++ b/android/app/src/main/assets/evo2-layout.js
+@@ -58,13 +58,13 @@
+   if (location.host === "evoluzione-pwa.vercel.app") {
+     const panel=document.getElementById("versionPanel");
+     panel?.classList.add("evo2-update-panel");
+-    const status=document.getElementById("updateStatus");
+-    if(status) status.textContent="Controlla solo gli aggiornamenti di Evo 2.0.";
+     const labels = {idle:"Da verificare", checking:"Verifica", unpublished:"Non pubblicato", older:"Catalogo precedente",
+       current:"Aggiornata", available:"Aggiornamento disponibile", prepared:"Richiede conferma",
+       verifying:"Verifica APK", downloading:"Scaricamento", handed_off:"Conferma Android", error:"Errore"};
+     const renderUpdate = value => {
+-      if (!value || !Object.hasOwn(labels, value.state) || typeof value.message !== "string") return;
++      if (!value || !Object.prototype.hasOwnProperty.call(labels, value.state) || typeof value.message !== "string") return;
++      document.getElementById("versionPanel")?.classList.add("evo2-update-panel");
++      const status = document.getElementById("updateStatus");
+       const replayed = value.replayed === true;
+       const recorded = Number.isSafeInteger(value.recordedAt) && value.recordedAt > 0 ? new Date(value.recordedAt) : null;
+       const when = recorded && Number.isFinite(recorded.getTime()) ? ` (${recorded.toLocaleString("it-IT")})` : "";
