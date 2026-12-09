@@ -1,0 +1,9 @@
+# Replay terminale da Workflow nativo via Queue privata → D1 TEST
+
+Una nuova istanza EU, con un solo artefatto distribuito senza aggiornamenti durante la prova, ha verificato sul database Win Pilot TEST la presenza delle quattro guardie di claim/transizione/quarantena. Provider readback: versione 32ee4350-227c-40aa-b3b2-cdf9cdd6c0d3 uguale al provisioning; inizio 2026-12-09T01:40:21.703Z, fine 2026-12-09T01:40:21.862Z, step una volta, zero scritture nel database sorgente.
+
+Dopo il terminale è stato inviato **un solo messaggio di richiesta di lettura**, non una consegna fittizia o una seconda esecuzione. Il consumer privato riceve dal binding `instance.subscribe()` il vero `workflow_completed` in replay; confronta il contenuto con lo status letto dal binding, ne ricalcola il digest e lo salva nella D1 TEST. Readback D1: tipo workflow_completed, SHA-256 edde5db1753a3b8858a22b29e0eb7a1635bf3704e70c13ba98c3ba4f0e74644e, una riga, stesso ID istanza. Questo dimostra che un watcher arrivato dopo la fine può recuperare l'evento mentre è trattenuto. Il Queue non riceve dal modello un ordine o una decisione.
+
+Worker e anteprime non pubblici, Queue EU, nessun timer, route, inferenza o deploy produttivo. Il watcher è partito da un messaggio di laboratorio autorizzato; non prova ancora l'aggancio a un claim CORE reale, la partenza automatica dello step successivo o il risveglio di una chat. La prova va conservata prima del teardown degli oggetti temporanei. Integrazione prevista: l’outbox del claim emette una sola richiesta di ascolto al binding, con versione, budget, lease e hash fissati; il consumer verifica il merito e usa la stessa transazione R1. Il controllo esistente resta recupero dei soli esiti incerti. Per incarichi AI il modello/capacità e la sua eventuale ripetizione restano da verificare separatamente.
+
+[Documentazione ufficiale di subscribe e replay](https://developers.cloudflare.com/workflows/build/subscribe-to-instance-events/).

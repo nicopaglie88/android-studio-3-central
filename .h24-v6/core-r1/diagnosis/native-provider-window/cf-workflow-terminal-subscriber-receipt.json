@@ -1,0 +1,76 @@
+{
+  "name": "h24-r1-subscriber-20261209-lab",
+  "workflow": {
+    "id": "8edafc30-e357-4e90-b670-f310064d5598",
+    "name": "h24-r1-subscriber-20261209-lab",
+    "script_name": "h24-r1-subscriber-20261209-lab",
+    "class_name": "CheckR1",
+    "created_on": "2026-12-09T01:40:05.782Z",
+    "modified_on": "2026-12-09T01:40:05.782Z",
+    "version_id": "32ee4350-227c-40aa-b3b2-cdf9cdd6c0d3",
+    "jurisdiction": "eu"
+  },
+  "subdomain": {
+    "enabled": false,
+    "previews_enabled": false
+  },
+  "instanceId": "h24-r1-subscriber-audit-20261209-01",
+  "watchEnqueue": {
+    "sent": true,
+    "result": {
+      "metadata": {
+        "metrics": {
+          "backlog_count": 1,
+          "backlog_bytes": 89,
+          "oldest_message_timestamp_ms": 0
+        }
+      }
+    }
+  },
+  "native": {
+    "status": "complete",
+    "trigger": {
+      "source": "api"
+    },
+    "versionId": "32ee4350-227c-40aa-b3b2-cdf9cdd6c0d3",
+    "queued": "2026-12-09T01:40:18.686Z",
+    "start": "2026-12-09T01:40:21.703Z",
+    "end": "2026-12-09T01:40:21.862Z",
+    "success": true,
+    "output": {
+      "nonce": "r1-wf-terminal-20261209-v1",
+      "topology": [
+        "h24_step_transition_guard_v1",
+        "h24_v6_claim_scope",
+        "h24_v6_claim_scope_immutable",
+        "h24_v6_quarantine_receipt"
+      ],
+      "mutations": 0
+    },
+    "error": null,
+    "steps": [
+      {
+        "name": "audit native R1 claim safety inventory-1",
+        "start": "2026-12-09T01:40:21.763Z",
+        "end": "2026-12-09T01:40:21.840Z",
+        "success": true,
+        "attempts": [
+          {
+            "start": "2026-12-09T01:40:21.763Z",
+            "end": "2026-12-09T01:40:21.840Z",
+            "success": true,
+            "error": null
+          }
+        ]
+      }
+    ]
+  },
+  "d1Proof": {
+    "instance_id": "h24-r1-subscriber-audit-20261209-01",
+    "queue_msg": "c43e46aff987fc8eede6540a350e30dd",
+    "terminal_type": "workflow_completed",
+    "observed_at": 1796780442,
+    "output_sha256": "edde5db1753a3b8858a22b29e0eb7a1635bf3704e70c13ba98c3ba4f0e74644e",
+    "proof": "{\"nonce\":\"r1-wf-terminal-20261209-v1\",\"topology\":[\"h24_step_transition_guard_v1\",\"h24_v6_claim_scope\",\"h24_v6_claim_scope_immutable\",\"h24_v6_quarantine_receipt\"],\"mutations\":0}"
+  }
+}
