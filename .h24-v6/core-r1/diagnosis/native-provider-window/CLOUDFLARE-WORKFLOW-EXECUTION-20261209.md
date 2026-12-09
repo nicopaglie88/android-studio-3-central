@@ -1,0 +1,11 @@
+# Avvio e fine attestati da Cloudflare Workflows · laboratorio privato
+
+Il provider ha eseguito in regione EU un singolo audit tecnico read-only: rilettura e verifica del digest del ritorno AI archiviato, conferma che il database Win Pilot TEST ha la proiezione R1 di base e non le tabelle del candidato AI. La risposta nativa ha restituito prova, timestamp dell'istanza e gli orari dello step effettivo, nessuna mutazione. Il codice non accetta altri incarichi, non ha handler HTTP, non espone workers.dev o anteprime e non usa inferenze, segreti o dati di progetto.
+
+Istanza finale -03: coda 2026-12-09T01:38:01.457Z, inizio 2026-12-09T01:38:01.970Z, fine 2026-12-09T01:38:02.191Z; inizio dello step 2026-12-09T01:38:02.055Z, fine 2026-12-09T01:38:02.159Z, tentativi 1, stato complete. Digest del precedente risultato AI verificato sul contenuto già archiviato. Il task è partito via chiamata al provider, non da CORE. Non equivale a completamento automatico applicativo, esecutore AI autonomo, nuovo turno di Eufemio o PC spento fisicamente.
+
+Precedenti tentativi riconciliati prima di ogni correzione: -01 respinto prima dello step perché REST ha consegnato params come stringa JSON; -02 ha attestato uno step ma la guardia ha trovato la tabella dispatch già presente nel DB TEST, secondo riscontro diretto. -03 ha usato il perimetro TEST reale e preservato i dati. Errore API iniziale di provisioning con opzioni extra riconciliato con 404, provisioning minimo EU riuscito.
+
+Criticità reale: la versione riportata dall'istanza (e4cbcbc0-0f9c-42be-afe2-75ffe05a1aeb) non coincide con quella esposta al provisioning del terzo sorgente (c714e00e-6a94-409a-9f96-4b4f9e468d0d); l'output corrisponde al sorgente fissato per -03, ma la discrepanza resta. Non usare aggiornamenti in corsa per un collaudo produttivo: deploy pin di versione/code digest, readback autenticato dello stesso run e artefatto immutabile. Il workflow è un backend deterministico. Per un eventuale profilo AI, verificare separatamente budget, policy dati e chiusura del modello. Per consegne ogni azione successiva correla solo ID e prova; nessun avvio artificiale.
+
+Fonte [API Workflows](https://developers.cloudflare.com/api/resources/workflows/subresources/instances/methods/get/) e [parametri](https://developers.cloudflare.com/workflows/build/events-and-parameters/).

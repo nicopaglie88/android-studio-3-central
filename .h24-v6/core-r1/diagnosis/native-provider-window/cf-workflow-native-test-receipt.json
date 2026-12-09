@@ -1,0 +1,131 @@
+{
+  "workflow": "h24-r1-native-20261209-lab",
+  "workflowId": "37247a21-be8e-4afa-8e57-01c7d1ecaa29",
+  "jurisdiction": "eu",
+  "workerPublic": false,
+  "instanceId": "h24-r1-native-ledger-20261209-03",
+  "versionAdvertisedDuringDeployment": "c714e00e-6a94-409a-9f96-4b4f9e468d0d",
+  "native": {
+    "status": "complete",
+    "trigger": {
+      "source": "api"
+    },
+    "versionId": "e4cbcbc0-0f9c-42be-afe2-75ffe05a1aeb",
+    "queued": "2026-12-09T01:38:01.457Z",
+    "start": "2026-12-09T01:38:01.970Z",
+    "end": "2026-12-09T01:38:02.191Z",
+    "success": true,
+    "output": {
+      "job": "r1-persisted-receipt-audit-20261209-v1",
+      "receiptSha256": "49c9b2d203e3ebddec05447cda1a03626ba7c2c5efdafd0c0483aa4ab028cb9d",
+      "receiptedAt": 1796777084,
+      "receiptStatus": "recorded",
+      "r1DispatchPresent": true,
+      "candidateAiLedgerPresent": false,
+      "mutations": 0
+    },
+    "error": null,
+    "steps": [
+      {
+        "name": "audit recovered proof and R1 isolation-1",
+        "start": "2026-12-09T01:38:02.055Z",
+        "end": "2026-12-09T01:38:02.159Z",
+        "success": true,
+        "attempts": [
+          {
+            "start": "2026-12-09T01:38:02.055Z",
+            "end": "2026-12-09T01:38:02.159Z",
+            "success": true,
+            "error": null
+          }
+        ]
+      }
+    ]
+  },
+  "earlierAttempts": [
+    {
+      "status": "errored",
+      "trigger": {
+        "source": "api"
+      },
+      "versionId": "d1ba9185-8a9b-4dc0-91b1-95d5edaaa1c1",
+      "queued": "2026-12-09T01:36:52.445Z",
+      "start": "2026-12-09T01:36:55.529Z",
+      "end": "2026-12-09T01:36:55.623Z",
+      "success": false,
+      "error": {
+        "message": "test_scope_closed",
+        "name": "Error"
+      },
+      "steps": []
+    },
+    {
+      "status": "errored",
+      "trigger": {
+        "source": "api"
+      },
+      "versionId": "d1ba9185-8a9b-4dc0-91b1-95d5edaaa1c1",
+      "queued": "2026-12-09T01:37:30.678Z",
+      "start": "2026-12-09T01:37:30.811Z",
+      "end": "2026-12-09T01:37:31.024Z",
+      "success": false,
+      "error": {
+        "message": "lab_not_isolated",
+        "name": "Error"
+      },
+      "steps": [
+        {
+          "name": "audit recovered proof and R1 isolation-1",
+          "start": "2026-12-09T01:37:30.897Z",
+          "end": "2026-12-09T01:37:31.005Z",
+          "success": false,
+          "attempts": [
+            {
+              "start": "2026-12-09T01:37:30.897Z",
+              "end": "2026-12-09T01:37:31.005Z",
+              "success": false,
+              "error": {
+                "name": "Error",
+                "message": "lab_not_isolated"
+              }
+            }
+          ]
+        }
+      ],
+      "versions": [
+        {
+          "created_on": "2026-12-09T01:37:09.996Z",
+          "modified_on": "2026-12-09T01:37:12.300Z",
+          "id": "e4cbcbc0-0f9c-42be-afe2-75ffe05a1aeb",
+          "workflow_id": "37247a21-be8e-4afa-8e57-01c7d1ecaa29",
+          "class_name": "H24R1Audit",
+          "has_dag": true,
+          "language": "javascript",
+          "limits": {
+            "steps": 1024
+          },
+          "default_retention": {
+            "success_retention": 259200000,
+            "error_retention": 259200000
+          }
+        },
+        {
+          "created_on": "2026-12-09T01:36:37.870Z",
+          "modified_on": "2026-12-09T01:36:40.046Z",
+          "id": "d1ba9185-8a9b-4dc0-91b1-95d5edaaa1c1",
+          "workflow_id": "37247a21-be8e-4afa-8e57-01c7d1ecaa29",
+          "class_name": "H24R1Audit",
+          "has_dag": true,
+          "language": "javascript",
+          "limits": {
+            "steps": 1024
+          },
+          "default_retention": {
+            "success_retention": 259200000,
+            "error_retention": 259200000
+          }
+        }
+      ]
+    }
+  ]
+}
