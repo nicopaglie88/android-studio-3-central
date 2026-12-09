@@ -1,0 +1,25 @@
+✔ standard envelope verifies only expected result without copying content (2.071559ms)
+✔ unknown contents retained only as boolean and lengths (0.402328ms)
+✔ choices shape and refusal on tools (0.312946ms)
+✔ JSON Response only; no streaming content exposed (7.888633ms)
+✔ shape failure never accepts text, tools or empty unknown (0.378352ms)
+✔ first immutable proof, duplicate converges; discrepant proof conflicts (11.317871ms)
+✔ stale fence, project and wrong route never write (3.552349ms)
+✔ an accepted provider failure cannot become a success (2.281992ms)
+✔ normalizer -> merit -> two racing receipts -> one SQLite proof (4.538315ms)
+✔ canonical verified bytes only after native lookup and acceptance (6.349737ms)
+✔ foreign event, outside time or absent durable native ID causes no external lookup (0.443349ms)
+✔ a provider still running can only ask for reconciled readback (0.226326ms)
+✔ mere event, foreign item, extra item and bad merited review create no proof (3.847518ms)
+✔ terminal failure requires native failure; it cannot start a successor (0.581564ms)
+✔ atomic CAS is final for duplicate, conflict and lost response (1.654429ms)
+✔ native Llama Batch results/index variant correlates both equal body representations (1.48053ms)
+✔ a provider-specific envelope does not bypass mismatch, tools, foreign model or merit (1.700166ms)
+ℹ tests 17
+ℹ suites 0
+ℹ pass 17
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 183.421574

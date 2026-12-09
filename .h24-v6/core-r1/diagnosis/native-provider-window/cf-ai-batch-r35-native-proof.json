@@ -1,0 +1,168 @@
+{
+  "isolation": {
+    "model": "@cf/meta/llama-4-scout-17b-16e-instruct",
+    "queueID": "1064c480e7854f77aef7324f72fbc379",
+    "subId": "9e5966ee77a94193b746aa8c02dfdbbc",
+    "db": "460f3a0d-b921-475c-92a8-d445523ea81d",
+    "submitWorkflowId": "3e841971-9d2f-4ffc-8d19-1509856aeb9e",
+    "readerWorkflowId": "58ae9a8d-bf18-4af0-91c5-17b98032c219",
+    "release": "018f11c2-690c-4ff5-95b4-90e98c717ede",
+    "scope": "isolated-test"
+  },
+  "submitRun": {
+    "trigger": {
+      "source": "api"
+    },
+    "versionId": "194c33e4-217a-42a0-8944-c0f910860a30",
+    "queued": "2026-12-09T03:08:29.582Z",
+    "start": "2026-12-09T03:08:31.975Z",
+    "end": "2026-12-09T03:08:33.463Z",
+    "success": true,
+    "error": null,
+    "output": {
+      "requestId": "2c20c54c-df52-442f-af67-992dbb6fb855",
+      "release": "018f11c2-690c-4ff5-95b4-90e98c717ede",
+      "oneBatch": true,
+      "cap": 98
+    },
+    "rollback": null,
+    "status": "complete",
+    "step_count": 1,
+    "steps": [
+      {
+        "name": "submit distinct batch once-1",
+        "start": "2026-12-09T03:08:32.037Z",
+        "end": "2026-12-09T03:08:33.450Z",
+        "attempts": [
+          {
+            "start": "2026-12-09T03:08:32.037Z",
+            "end": "2026-12-09T03:08:33.450Z",
+            "success": true,
+            "error": null
+          }
+        ],
+        "config": {
+          "retries": {
+            "limit": 0,
+            "delay": "1 second",
+            "backoff": "exponential"
+          },
+          "timeout": "55 seconds"
+        },
+        "output": "{\"requestId\":\"2c20c54c-df52-442f-af67-992dbb6fb855\",\"release\":\"018f11c2-690c-4ff5-95b4-90e98c717ede\",\"oneBatch\":true,\"cap\":98}",
+        "success": true,
+        "type": "step"
+      }
+    ]
+  },
+  "terminal": [
+    {
+      "stage": "accepted",
+      "value": "{\"requestId\":\"2c20c54c-df52-442f-af67-992dbb6fb855\",\"workerRelease\":\"018f11c2-690c-4ff5-95b4-90e98c717ede\",\"status\":\"queued\"}",
+      "at_ms": 1796785713430
+    },
+    {
+      "stage": "batch_terminal_unverified",
+      "value": "{\"requestId\":\"2c20c54c-df52-442f-af67-992dbb6fb855\",\"eventId\":\"b2c6a45bc02c1cde8950fac4d3137d9e\",\"eventAt\":\"2026-12-09T03:08:54.713Z\",\"kind\":\"cf.workersAi.model.batch.succeeded\"}",
+      "at_ms": 1796785754566
+    }
+  ],
+  "proofRows": [],
+  "nextGate": [],
+  "nativeSuccessor": null,
+  "nativeReadbackStructure": {
+    "outerKeys": [
+      "results",
+      "usage"
+    ],
+    "count": 1,
+    "rowKeys": [
+      "index",
+      "external_reference",
+      "result",
+      "success"
+    ],
+    "index": 0,
+    "success": true,
+    "externalRef": "h24-r35-cas-check-20261209",
+    "resultKeys": [
+      "choices",
+      "created",
+      "ec_transfer_params",
+      "id",
+      "kv_transfer_params",
+      "metrics",
+      "model",
+      "object",
+      "prompt_logprobs",
+      "prompt_text",
+      "prompt_token_ids",
+      "response",
+      "service_tier",
+      "tool_calls",
+      "usage"
+    ],
+    "resultType": "object",
+    "contentLength": 119,
+    "match": [
+      [
+        "lost",
+        false
+      ],
+      [
+        "repeat",
+        true
+      ],
+      [
+        "foreign",
+        false
+      ],
+      [
+        "paused",
+        false
+      ]
+    ],
+    "parsedKeys": [
+      "lost",
+      "repeat",
+      "foreign",
+      "paused"
+    ],
+    "usage": {
+      "prompt_tokens": 118,
+      "completion_tokens": 45,
+      "total_tokens": 163,
+      "prompt_tokens_details": {
+        "cached_tokens": 0
+      },
+      "neurons": 6.3736362
+    }
+  },
+  "nativeDuplicateRepresentationCheck": {
+    "model": "@cf/meta/llama-4-scout-17b-16e-instruct",
+    "knownChoiceKeys": [
+      "finish_reason",
+      "index",
+      "logprobs",
+      "message",
+      "routed_experts",
+      "stop_reason",
+      "token_ids"
+    ],
+    "knownMessageKeys": [
+      "annotations",
+      "audio",
+      "content",
+      "function_call",
+      "reasoning",
+      "refusal",
+      "role"
+    ],
+    "toolsAreEmpty": true,
+    "choiceToolsAreEmpty": true,
+    "choiceSize": 1,
+    "representationsEqual": true,
+    "choiceContentLength": 119
+  },
+  "cleanupAll404": true
+}

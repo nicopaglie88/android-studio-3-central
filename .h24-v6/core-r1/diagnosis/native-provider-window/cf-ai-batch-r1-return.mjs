@@ -17,6 +17,26 @@ function getText(r){
  return typeof choice.message.content==='string'?choice.message.content:null;
 }
 
+const own=(x,k)=>Object.hasOwn(x,k);
+const llamaScout='@cf/meta/llama-4-scout-17b-16e-instruct';
+const emptyTools=x=>x==null||(Array.isArray(x)&&x.length===0);
+function identifiedArtifact(r,receipt){
+ if(own(r,'responses')===own(r,'results'))return null;
+ const variant=own(r,'results'),rows=variant?r.results:r.responses;
+ if(!Array.isArray(rows)||rows.length!==1)return null;
+ const row=rows[0];
+ if(row?.success!==true||row.external_reference!==receipt.externalRef)return null;
+ if(!variant)return row.id===0?getText(row.result):null;
+ if(receipt.model!==llamaScout||row.index!==0||own(row,'id'))return null;
+ const result=row.result;
+ if(!record(result)||result.model!==receipt.model||!emptyTools(result.tool_calls)||result.function_call!=null||
+    typeof result.response!=='string'||!Array.isArray(result.choices)||result.choices.length!==1)return null;
+ const c=result.choices[0],m=c?.message;
+ if(c?.index!==0||!record(m)||m.role!=='assistant'||m.function_call!=null||!emptyTools(m.tool_calls)||
+    m.refusal!=null||m.audio!=null||m.content!==result.response)return null;
+ return result.response;
+}
+
 // This verification port deliberately owns neither submission, a provider token, nor scheduling.
 // pass only a receipt loaded from the private durable registry, not one constructed from the event.
 export async function receiveAiBatchReturn(a,{lookup,verify,commit}={}){
@@ -35,20 +55,18 @@ export async function receiveAiBatchReturn(a,{lookup,verify,commit}={}){
  let raw;
  try{raw=await lookup({model:receipt.model,request_id:receipt.requestId});}catch{return state('reconcile');}
  // A REST envelope may have result; the binding often returns the object directly.
- const r=record(raw?.result)&&!Object.hasOwn(raw,'responses')?raw.result:raw;
+ const r=record(raw?.result)&&!['responses','results'].some(k=>own(raw,k))?raw.result:raw;
  if(!record(r)||(r.request_id!==undefined&&r.request_id!==receipt.requestId)||(r.model!==undefined&&r.model!==receipt.model))return state('unverified');
  if(['queued','running'].includes(r.status))return state('pending_readback');
  if(view.type===BAD){
-  if(r.status!=='failed'||r.responses?.some?.(row=>row?.success===true))return state('unverified');
+  if(r.status!=='failed'||[r.responses,r.results].some(rs=>Array.isArray(rs)&&rs.some(row=>row?.success===true)))return state('unverified');
  }else{
-  if(r.status==='failed'||!Array.isArray(r.responses)||r.responses.length!==1)return state('unverified');
+  if(r.status==='failed')return state('unverified');
  }
  let proof;
  if(view.type===BAD){ proof={receipt,...view,kind:'failure',artifact:null,sha256:null}; }
  else {
-  const row=r.responses[0];
-  if(row?.id!==0||row.success!==true||row.external_reference!==receipt.externalRef)return state('unverified');
-  const artifact=getText(row.result);
+  const artifact=identifiedArtifact(r,receipt);
   if(!artifact||artifact.length>12000||!artifact.trim())return state('unverified');
   const bytes=encode.encode(artifact);
   if(bytes.byteLength>12000)return state('unverified');

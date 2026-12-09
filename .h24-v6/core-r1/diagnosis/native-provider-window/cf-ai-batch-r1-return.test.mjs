@@ -43,3 +43,29 @@ test('atomic CAS is final for duplicate, conflict and lost response',async()=>{
  }
  assert.equal((await receiveAiBatchReturn(args(),ports({commit:async()=>{throw new Error('IO');}}))).state,'reconcile');
 });
+
+const llama='@cf/meta/llama-4-scout-17b-16e-instruct';
+const combined=(selected='valid private result')=>({results:[{index:0,success:true,external_reference:'private-test-42',result:{
+ model:llama,response:selected,choices:[{index:0,message:{role:'assistant',content:selected,function_call:null,refusal:null}}],
+ tool_calls:[],prompt_text:'not persisted',prompt_token_ids:[99],usage:{total_tokens:5}
+}}],usage:{neurons:1}});
+const llamaArgs=()=>args({receipt:{...params.receipt,model:llama},event:{...e,source:{type:'workersAi.model',modelName:llama}}});
+test('native Llama Batch results/index variant correlates both equal body representations',async()=>{
+ const x=await receiveAiBatchReturn(llamaArgs(),ports({lookup:async()=>({result:combined()}),commit:async p=>{
+   assert.equal(p.artifact,'valid private result');assert.doesNotMatch(JSON.stringify(p),/not persisted|prompt_token_ids|tool_calls/);return 'recorded';}}));
+ assert.equal(x.state,'recorded_success');
+});
+test('a provider-specific envelope does not bypass mismatch, tools, foreign model or merit',async()=>{
+ for(const fix of [
+  b=>b.responses=[],
+  b=>b.results[0].index=1,
+  b=>b.results[0].result.model='@cf/other/model',
+  b=>b.results[0].result.choices[0].message.content='different',
+  b=>b.results[0].result.choices[0].message.function_call={name:'not_allowed'},
+  b=>b.results[0].result.tool_calls=[{name:'not_allowed'}]
+ ]) {
+  const b=combined();fix(b);
+  assert.equal((await receiveAiBatchReturn(llamaArgs(),ports({lookup:async()=>b,commit:()=>assert.fail('write')}))).state,'unverified');
+ }
+ assert.equal((await receiveAiBatchReturn(llamaArgs(),ports({lookup:async()=>combined(),verify:async()=>false,commit:()=>assert.fail('write')}))).state,'unverified');
+});
