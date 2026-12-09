@@ -1,0 +1,73 @@
+{
+  "result": {
+    "exact": "HTTP 404",
+    "instances": 0,
+    "nativeCount": 0,
+    "ledger": [
+      {
+        "step_id": "ledger-overlap",
+        "state": "uncertain",
+        "reason": "workflow_provider_entered",
+        "stage": "entered",
+        "watch_state": null,
+        "instance_id": "h24-e2e-r31-1",
+        "signal": null,
+        "digest": null
+      }
+    ],
+    "counts": [
+      {
+        "artifacts": 0,
+        "proofs": 0,
+        "edges": 3
+      }
+    ]
+  },
+  "metadataWorkerDiagnostic": [
+    [
+      "pin-read-2",
+      [
+        {
+          "status": 0,
+          "kind": "TypeError",
+          "subrequest": false,
+          "fetch": true,
+          "tls": false,
+          "security": false,
+          "host": false,
+          "network": false
+        },
+        {
+          "status": 0,
+          "kind": "TypeError",
+          "subrequest": false,
+          "fetch": true,
+          "tls": false,
+          "security": false,
+          "host": false,
+          "network": false
+        },
+        {
+          "status": 0,
+          "kind": "TypeError",
+          "subrequest": false,
+          "fetch": true,
+          "tls": false,
+          "security": false,
+          "host": false,
+          "network": false
+        },
+        {
+          "status": 0,
+          "kind": "TypeError",
+          "subrequest": false,
+          "fetch": true,
+          "tls": false,
+          "security": false,
+          "host": false,
+          "network": false
+        }
+      ]
+    ]
+  ]
+}
