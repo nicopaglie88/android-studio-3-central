@@ -1,0 +1,231 @@
+name: EVO B3 Period only observation
+on:
+  push:
+    branches: [lab/evo-b3-20261216-r068]
+    paths: [.github/workflows/evo-b3-period-adb-r071.yml]
+permissions:
+  contents: read
+concurrency:
+  group: evo-b3-period-adb-r071-single
+  cancel-in-progress: false
+jobs:
+  b3:
+    if: github.run_attempt == 1 && github.ref == 'refs/heads/lab/evo-b3-20261216-r068'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - name: Provision the official Android 35 emulator
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -c /dev/kvm
+          sdk=$(find "$ANDROID_HOME/cmdline-tools" -type f -path '*/bin/sdkmanager' | sort -V | tail -n 1)
+          test -x "$sdk"
+          "$sdk" --sdk_root="$ANDROID_HOME" --install emulator 'system-images;android-35;google_apis;x86_64' </dev/null
+          test -x "$ANDROID_HOME/emulator/emulator"
+          if ! test -r /dev/kvm || ! test -w /dev/kvm; then
+            sudo chown "$(id -u)" /dev/kvm
+          fi
+          "$ANDROID_HOME/emulator/emulator" -accel-check
+          echo B3_OFFICIAL_EMULATOR_READY
+      - name: Fetch and verify the two frozen LAB APKs
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test -c /dev/kvm
+          install -d -m 700 "$RUNNER_TEMP/evo-b3"
+          python3 - "$RUNNER_TEMP/evo-b3" <<'PY'
+          import hashlib, os, re, sys, urllib.error, urllib.request, zipfile
+          from pathlib import Path
+          root = Path(sys.argv[1])
+          repo=os.environ["GITHUB_REPOSITORY"]
+          sha=os.environ["GITHUB_SHA"]
+          assert repo=="nicopaglie88/android-studio-3-central" and re.fullmatch(r"[a-f0-9]{40}",sha)
+          request=urllib.request.Request(
+              f"https://api.github.com/repos/{repo}/contents/EVO-B3-R3-LAB-INPUTS.zip?ref={sha}",
+              headers={"Accept":"application/vnd.github.raw+json",
+                       "Authorization":"Bearer "+os.environ.pop("GH_TOKEN"),
+                       "X-GitHub-Api-Version":"2022-11-28",
+                       "User-Agent":"EVO-B3-Private-LAB"})
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self, *args, **kwargs):
+                  return None
+          try:
+              with urllib.request.build_opener(NoRedirect()).open(request, timeout=65) as res:
+                  data = res.read(18530775)
+          except Exception as e:
+              print("B3 private input unavailable:",type(e).__name__)
+              sys.exit(2)
+          assert len(data) == 18530774
+          assert hashlib.sha256(data).hexdigest() == "edfcd054b41b27b8f8dc2e7e4dde6ca5007e624f5e3227f8783612d1e92b3711"
+          path = root / "input.zip"
+          path.write_bytes(data)
+          expected = {
+              "app.apk":"745be9f7e84c46ef04719bb6e1ee83662f314cce25c1f13b041edc90756d7ad2",
+              "runner.apk":"c24b97ff1d35cd528dfc3978a7daff8bcd3dc3ee958f7a1638b9e8cf2331be4d"
+          }
+          with zipfile.ZipFile(path) as z:
+              assert sorted(z.namelist()) == sorted(expected)
+              app=z.read("app.apk")
+              assert hashlib.sha256(app).hexdigest()==expected["app.apk"]
+              (root/"app.apk").write_bytes(app)
+          path.unlink()
+          expected_runner="888738baf0c1df6a61375679083bed016cb55703d7c9eb119539178734ce9a11"
+          assert re.fullmatch(r"[a-f0-9]{40,64}",expected_runner) and len(expected_runner)==64
+          runner_req=urllib.request.Request(
+              f"https://api.github.com/repos/{repo}/contents/EVO-B3-R071-Runner-LAB-signed.apk?ref={sha}",
+              headers=dict(request.header_items()))
+          try:
+              with urllib.request.build_opener(NoRedirect()).open(runner_req,timeout=30) as res:
+                  runner=res.read(1000001)
+          except Exception as e:
+              print("B3 signed probe input unavailable:",type(e).__name__)
+              sys.exit(2)
+          assert len(runner)<1000001 and hashlib.sha256(runner).hexdigest()==expected_runner
+          (root/"runner.apk").write_bytes(runner)
+          print("B3 app and newly signed probe SHA-256 verified")
+          PY
+      - name: Run B3 once on the fresh isolated emulator
+        shell: bash
+        run: |
+          set -euo pipefail
+          p="$RUNNER_TEMP/evo-b3"
+          export ANDROID_AVD_HOME="$p/avd"
+          install -d -m 700 "$ANDROID_AVD_HOME"
+          avd=$(find "$ANDROID_HOME/cmdline-tools" -type f -path '*/bin/avdmanager' | sort -V | tail -n 1)
+          test -x "$avd"
+          export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+          serial=emulator-5566
+          ad() { adb -s "$serial" "$@"; }
+          cert=b3bd9443e7c4eab442e22787381ed863196e76d78842dbd1fa658619f97224c0
+          signer=$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)
+          test -x "$signer"
+          for apk in "$p/app.apk" "$p/runner.apk"; do
+            "$signer" verify --verbose --print-certs "$apk" > "$p/cert.txt"
+            test "$(grep -c 'certificate SHA-256 digest:' "$p/cert.txt")" -eq 1
+            grep -q "certificate SHA-256 digest: $cert" "$p/cert.txt"
+          done
+          image='system-images;android-35;google_apis;x86_64'
+          printf 'no\n' | "$avd" create avd --name evo_b3_clean --package "$image"
+          emulator -avd evo_b3_clean -port 5566 -no-snapshot -wipe-data -no-window -no-audio -no-boot-anim -gpu swiftshader -memory 2048 >"$p/boot.log" 2>&1 &
+          ep=$!
+          trap 'ad emu kill >/dev/null 2>&1 || true; if kill -0 "$ep" 2>/dev/null; then kill "$ep" 2>/dev/null || true; fi; rm -f -- "$p/app.apk" "$p/runner.apk" "$p/cert.txt"' EXIT
+          timeout 220s adb -s "$serial" wait-for-device
+          for i in $(seq 1 60); do
+            [ "$(ad shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && break
+            sleep 3
+          done
+          test "$(ad shell getprop sys.boot_completed | tr -d '\r')" = 1
+          test "$(ad shell getprop ro.build.version.sdk | tr -d '\r')" = 35
+          test "$(ad shell getprop ro.product.cpu.abi | tr -d '\r')" = x86_64
+          test "$(ad shell getprop ro.kernel.qemu | tr -d '\r')" = 1
+          ad shell input keyevent 82
+          ad shell cmd connectivity airplane-mode enable
+          ad shell svc wifi disable
+          test "$(ad shell settings get global airplane_mode_on | tr -d '\r')" = 1
+          offline=0
+          for i in $(seq 1 16); do
+            net=$(ad shell dumpsys connectivity | tr -d '\r')
+            if grep -Eq '^ *Active default network: none *$' <<<"$net"; then offline=1; break; fi
+            sleep 1
+          done
+          test "$offline" = 1 || { echo B3_OFFLINE_PREFLIGHT_UNVERIFIED; exit 21; }
+          echo B3_EMULATOR_AIRPLANE_NO_DEFAULT_NETWORK
+          app=it.eufemio.evo30.integratedlab
+          runner=it.eufemio.evo30.guided
+          for pkg in "$app" "$runner"; do
+            found=$(ad shell pm path "$pkg" 2>/dev/null | tr -d '\r' || true)
+            test -z "$found"
+          done
+          ad install "$p/app.apk"
+          ad install -t "$p/runner.apk"
+          component="$runner/.Guided"
+          registration=$(ad shell pm list instrumentation "$app" | tr -d '\r')
+          test "$registration" = "instrumentation:$runner/$runner.Guided (target=$app)" || test "$registration" = "instrumentation:$runner/.Guided (target=$app)"
+          for pair in "$app:app.apk" "$runner:runner.apk"; do
+            pkg=${pair%%:*}
+            file=${pair#*:}
+            apk=$(ad shell pm path "$pkg" | tr -d '\r')
+            [[ "$apk" =~ ^package:/data/app/[^[:space:]]+/base\.apk$ ]]
+            actual=$(ad shell sha256sum "${apk#package:}" | awk '{print $1}')
+            test "$actual" = "$(sha256sum "$p/$file" | awk '{print $1}')"
+          done
+          echo PERIOD_UIAUTOMATOR_START_ONCE
+          python3 - "$serial" "$app" <<'PY'
+          import re, subprocess as sp, sys, time, xml.etree.ElementTree as ET
+          VALUES={"28 day":"DAY_28_VALUE","selected 28 belongs to week ending 29":"WEEK_RANGE","observed coverage ceiling":"COVERAGE","29 day":"DAY_29_VALUE"}
+          NODES={"evo.fixture.day.2026-03-28":"DAY_28_CHIP","evo.period.week":"WEEK_CHIP","evo.fixture.day.2026-03-29":"DAY_29_CHIP"}
+          STATES={"not visible":"NOT_VISIBLE","visible, observed disabled":"DISABLED","visible, no enabled click action":"NO_CLICK"}
+          MAP={"missing semantic node: "+k:"PERIOD_"+v for k,v in VALUES.items()}
+          for tag,code in NODES.items():
+           MAP["action rejected: "+tag]="PERIOD_"+code+"_REJECTED"
+           for state,suffix in STATES.items():
+            MAP[f"click readiness timeout: {tag} ({state})"]=f"PERIOD_{code}_{suffix}"
+          def classify_period(case,status,detail):
+           return MAP.get(detail.removeprefix("FAIL: "), "UNCLASSIFIED") if case=="period" and status=="FAIL" else None
+          serial, app = sys.argv[1:]
+          assert re.fullmatch(r'emulator-[0-9]+', serial)
+          def adb(*a):
+           return sp.check_output(['adb','-s',serial,*a],stderr=sp.DEVNULL,timeout=12).decode()
+          def read():
+           adb('shell','uiautomator','dump','/data/local/tmp/evo-period-window.xml')
+           return ET.fromstring(adb('exec-out','cat','/data/local/tmp/evo-period-window.xml'))
+          def candidates(tree,tag=None,value=None):
+           for n in tree.iter('node'):
+            if n.get('package')!=app:continue
+            if tag and n.get('resource-id') not in (tag,app+':id/'+tag):continue
+            if value is not None and value not in (n.get('text'),n.get('content-desc')):continue
+            yield n
+          def wait(code,tag=None,value=None,scroll=False):
+           end=time.monotonic()+12
+           for i in range(5):
+            tree=read()
+            hits=list(candidates(tree,tag,value))
+            if len(hits)==1:
+             print('PERIOD_STEP '+code+' PASS',flush=True)
+             return tree,hits[0]
+            if len(hits)>1:raise RuntimeError(code+'_AMBIGUOUS')
+            if scroll and i<3 and any(candidates(tree,'evo.lab.nav')):
+             rows=[n for n in candidates(tree) if n.get('scrollable')=='true']
+             if rows:
+              a,b,c,d=bounds(rows[0]); x=(a+c)//2
+              adb('shell','input','swipe',str(x),str((b+3*d)//4),str((3*b+d)//4),'300')
+            if time.monotonic()>=end:break
+           raise RuntimeError(code+'_ABSENT')
+          def bounds(n):
+           m=re.fullmatch(r'\[(\d+),(\d+)\]\[(\d+),(\d+)\]',n.get('bounds',''))
+           if not m:raise RuntimeError('BOUNDS_INVALID')
+           a,b,c,d=map(int,m.groups())
+           if a>=c or b>=d:raise RuntimeError('BOUNDS_EMPTY')
+           return a,b,c,d
+          def tap(code,tag):
+           n=wait(code,tag=tag)
+           if n.get('enabled')!='true':raise RuntimeError(code+'_DISABLED')
+           if n.get('clickable')!='true':raise RuntimeError(code+'_NOT_CLICKABLE')
+           a,b,c,d=bounds(n)
+           adb('shell','input','tap',str((a+c)//2),str((b+d)//2))
+          try:
+           adb('shell','am','start','-W','-n',app+'/it.eufemio.evo30.layoutlab.LayoutActivity')
+           wait('LEGACY_PRESENT',value='Vista legacy interattiva (LAB, dati sintetici)')
+           tap('RENDERER_CHIP','evo.lab.renderer')
+           wait('COMPOSE_NAV',tag='evo.lab.nav')
+           tap('DAY_28_CHIP','evo.fixture.day.2026-03-28')
+           wait('DAY_28_VALUE','evo.period.effective','2026-03-28')
+           tap('WEEK_CHIP','evo.period.week')
+           wait('WEEK_RANGE','evo.period.effective','2026-03-23 – 2026-03-29')
+           wait('COVERAGE','evo.period.coverage','Copertura fino al 2026-03-29; i dati mancanti restano N/D.',True)
+           tap('DAY_29_CHIP','evo.fixture.day.2026-03-29')
+           wait('DAY_29_VALUE','evo.period.effective','2026-03-29')
+           print('PERIOD_UIAUTOMATOR_PASS')
+          except Exception as e:
+           names='LEGACY_PRESENT RENDERER_CHIP COMPOSE_NAV DAY_28_CHIP DAY_28_VALUE WEEK_CHIP WEEK_RANGE COVERAGE DAY_29_CHIP DAY_29_VALUE'.split()
+           allow={n+'_'+t for n in names for t in ('AMBIGUOUS','ABSENT','DISABLED','NOT_CLICKABLE')}|{'BOUNDS_INVALID','BOUNDS_EMPTY'}
+           code=str(e) if type(e) is RuntimeError and str(e) in allow else (classify_period('period','FAIL',str(e)) if type(e) is RuntimeError else 'UNCLASSIFIED')
+           print('PERIOD_UIAUTOMATOR_FAIL '+code,flush=True)
+           sys.exit(1)
+          finally:
+           try:adb('shell','rm','-f','/data/local/tmp/evo-period-window.xml')
+           except Exception:pass
+          PY
