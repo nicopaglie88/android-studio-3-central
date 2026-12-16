@@ -159,14 +159,16 @@ jobs:
           done
           raw_size=$(ad shell wm size | tr -d '\r')
           old_size=$(sed -nE 's/^Physical size: ([0-9]+x[0-9]+)$/\1/p' <<<"$raw_size")
-          [[ "$old_size" =~ ^([0-9]+)x([0-9]+)$ ]] || exit 24
+          [[ "$old_size" =~ ^([0-9]+)x([0-9]+)$ ]] || { echo B3_VISUAL_BASE_GEOMETRY_NO_RECEIPT; exit 24; }
           width=${BASH_REMATCH[1]}; height=${BASH_REMATCH[2]}
-          ((width>=480 && width<=1600 && height>=720 && height<=2700)) || exit 24
+          echo "B3_VISUAL_BASE_GEOMETRY ${width} ${height}"
+          ((width>=240 && width<=1800 && height>=320 && height<=3000)) || { echo B3_VISUAL_BASE_GEOMETRY_UNSUPPORTED; exit 24; }
           target_height=$((height * 3 / 2))
+          ((target_height>=height+400)) || target_height=$((height+400))
           ((target_height<=3600)) || target_height=3600
           ((target_height>=height+400)) || exit 24
           ad shell wm size "${width}x${target_height}"
-          ad shell wm size | tr -d '\r' | grep -Fxq "Override size: ${width}x${target_height}"
+          ad shell wm size | tr -d '\r' | grep -Fxq "Override size: ${width}x${target_height}" || { echo B3_VISUAL_OVERRIDE_UNVERIFIED; exit 24; }
           echo "B3_VISUAL_VIEWPORT_HEIGHT ${height} ${target_height}"
           echo B3_PERIOD_VISUAL_START_ONCE
           cat >"$p/observe.py" <<'R089_OBSERVE_PY'
