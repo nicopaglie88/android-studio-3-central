@@ -120,9 +120,19 @@ jobs:
           test "$(ad shell getprop sys.boot_completed | tr -d '\r')" = 1
           test "$(ad shell getprop ro.build.version.sdk | tr -d '\r')" = 35
           test "$(ad shell getprop ro.product.cpu.abi | tr -d '\r')" = x86_64
+          test "$(ad shell getprop ro.kernel.qemu | tr -d '\r')" = 1
           ad shell input keyevent 82
+          ad shell cmd connectivity airplane-mode enable
           ad shell svc wifi disable
-          ad shell svc data disable
+          test "$(ad shell settings get global airplane_mode_on | tr -d '\r')" = 1
+          offline=0
+          for i in $(seq 1 16); do
+            net=$(ad shell dumpsys connectivity | tr -d '\r')
+            if grep -Eq '^ *Active default network: none *$' <<<"$net"; then offline=1; break; fi
+            sleep 1
+          done
+          test "$offline" = 1 || { echo B3_OFFLINE_PREFLIGHT_UNVERIFIED; exit 21; }
+          echo B3_EMULATOR_AIRPLANE_NO_DEFAULT_NETWORK
           app=it.eufemio.evo30.integratedlab
           runner=it.eufemio.evo30.guided
           for pkg in "$app" "$runner"; do
