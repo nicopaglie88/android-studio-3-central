@@ -1,0 +1,256 @@
+name: EVO B3 R088 scoped Period and gated residual
+on:
+  push:
+    branches: [lab/evo-b3-20261216-r068]
+    paths: [.github/workflows/evo-b3-period-gate-r088.yml]
+permissions:
+  contents: read
+concurrency:
+  group: evo-b3-period-gate-r088-single
+  cancel-in-progress: false
+jobs:
+  b3:
+    if: github.run_attempt == 1 && github.ref == 'refs/heads/lab/evo-b3-20261216-r068'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - name: Provision the official Android 35 emulator
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -c /dev/kvm
+          sdk=$(find "$ANDROID_HOME/cmdline-tools" -type f -path '*/bin/sdkmanager' | sort -V | tail -n 1)
+          test -x "$sdk"
+          "$sdk" --sdk_root="$ANDROID_HOME" --install emulator 'system-images;android-35;google_apis;x86_64' </dev/null
+          test -x "$ANDROID_HOME/emulator/emulator"
+          if ! test -r /dev/kvm || ! test -w /dev/kvm; then
+            sudo chown "$(id -u)" /dev/kvm
+          fi
+          "$ANDROID_HOME/emulator/emulator" -accel-check
+          echo B3_OFFICIAL_EMULATOR_READY
+      - name: Fetch and verify the two frozen LAB APKs
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test -c /dev/kvm
+          install -d -m 700 "$RUNNER_TEMP/evo-b3"
+          python3 - "$RUNNER_TEMP/evo-b3" <<'PY'
+          import hashlib, os, re, sys, urllib.error, urllib.request, zipfile
+          from pathlib import Path
+          root = Path(sys.argv[1])
+          repo=os.environ["GITHUB_REPOSITORY"]
+          sha=os.environ["GITHUB_SHA"]
+          assert repo=="nicopaglie88/android-studio-3-central" and re.fullmatch(r"[a-f0-9]{40}",sha)
+          request=urllib.request.Request(
+              f"https://api.github.com/repos/{repo}/contents/EVO-B3-R3-LAB-INPUTS.zip?ref={sha}",
+              headers={"Accept":"application/vnd.github.raw+json",
+                       "Authorization":"Bearer "+os.environ.pop("GH_TOKEN"),
+                       "X-GitHub-Api-Version":"2022-11-28",
+                       "User-Agent":"EVO-B3-Private-LAB"})
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self, *args, **kwargs):
+                  return None
+          try:
+              with urllib.request.build_opener(NoRedirect()).open(request, timeout=65) as res:
+                  data = res.read(18530775)
+          except Exception as e:
+              print("B3 private input unavailable:",type(e).__name__)
+              sys.exit(2)
+          assert len(data) == 18530774
+          assert hashlib.sha256(data).hexdigest() == "edfcd054b41b27b8f8dc2e7e4dde6ca5007e624f5e3227f8783612d1e92b3711"
+          path = root / "input.zip"
+          path.write_bytes(data)
+          expected = {
+              "app.apk":"745be9f7e84c46ef04719bb6e1ee83662f314cce25c1f13b041edc90756d7ad2",
+              "runner.apk":"c24b97ff1d35cd528dfc3978a7daff8bcd3dc3ee958f7a1638b9e8cf2331be4d"
+          }
+          with zipfile.ZipFile(path) as z:
+              assert sorted(z.namelist()) == sorted(expected)
+              app=z.read("app.apk")
+              assert hashlib.sha256(app).hexdigest()==expected["app.apk"]
+              (root/"app.apk").write_bytes(app)
+          path.unlink()
+          expected_runner="2d97b4d9a5d12ca2384e3d8e78a53d1228c304d70aa6168130afdabee507bd5d"
+          assert re.fullmatch(r"[a-f0-9]{40,64}",expected_runner) and len(expected_runner)==64
+          runner_req=urllib.request.Request(
+              f"https://api.github.com/repos/{repo}/contents/EVO-B3-R088-PeriodGate-Scoped-Runner-signed.apk?ref={sha}",
+              headers=dict(request.header_items()))
+          try:
+              with urllib.request.build_opener(NoRedirect()).open(runner_req,timeout=30) as res:
+                  runner=res.read(1000001)
+          except Exception as e:
+              print("B3 signed probe input unavailable:",type(e).__name__)
+              sys.exit(2)
+          assert len(runner)<1000001 and hashlib.sha256(runner).hexdigest()==expected_runner
+          (root/"runner.apk").write_bytes(runner)
+          print("B3 app and newly signed probe SHA-256 verified")
+          PY
+      - name: Run B3 once on the fresh isolated emulator
+        shell: bash
+        run: |
+          set -euo pipefail
+          p="$RUNNER_TEMP/evo-b3"
+          export ANDROID_AVD_HOME="$p/avd"
+          install -d -m 700 "$ANDROID_AVD_HOME"
+          avd=$(find "$ANDROID_HOME/cmdline-tools" -type f -path '*/bin/avdmanager' | sort -V | tail -n 1)
+          test -x "$avd"
+          export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+          serial=emulator-5566
+          ad() { adb -s "$serial" "$@"; }
+          cert=b3bd9443e7c4eab442e22787381ed863196e76d78842dbd1fa658619f97224c0
+          signer=$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)
+          test -x "$signer"
+          for apk in "$p/app.apk" "$p/runner.apk"; do
+            "$signer" verify --verbose --print-certs "$apk" > "$p/cert.txt"
+            test "$(grep -c 'certificate SHA-256 digest:' "$p/cert.txt")" -eq 1
+            grep -q "certificate SHA-256 digest: $cert" "$p/cert.txt"
+          done
+          image='system-images;android-35;google_apis;x86_64'
+          printf 'no\n' | "$avd" create avd --name evo_b3_clean --package "$image"
+          emulator -avd evo_b3_clean -port 5566 -no-snapshot -wipe-data -no-window -no-audio -no-boot-anim -gpu swiftshader -memory 2048 >"$p/boot.log" 2>&1 &
+          ep=$!
+          trap 'ad emu kill >/dev/null 2>&1 || true; if kill -0 "$ep" 2>/dev/null; then kill "$ep" 2>/dev/null || true; fi; rm -f -- "$p/app.apk" "$p/runner.apk" "$p/cert.txt"' EXIT
+          timeout 220s adb -s "$serial" wait-for-device
+          for i in $(seq 1 60); do
+            [ "$(ad shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && break
+            sleep 3
+          done
+          test "$(ad shell getprop sys.boot_completed | tr -d '\r')" = 1
+          test "$(ad shell getprop ro.build.version.sdk | tr -d '\r')" = 35
+          test "$(ad shell getprop ro.product.cpu.abi | tr -d '\r')" = x86_64
+          test "$(ad shell getprop ro.kernel.qemu | tr -d '\r')" = 1
+          ad shell input keyevent 82
+          ad shell cmd connectivity airplane-mode enable
+          ad shell svc wifi disable
+          test "$(ad shell settings get global airplane_mode_on | tr -d '\r')" = 1
+          offline=0
+          for i in $(seq 1 16); do
+            net=$(ad shell dumpsys connectivity | tr -d '\r')
+            if grep -Eq '^ *Active default network: none *$' <<<"$net"; then offline=1; break; fi
+            sleep 1
+          done
+          test "$offline" = 1 || { echo B3_OFFLINE_PREFLIGHT_UNVERIFIED; exit 21; }
+          echo B3_EMULATOR_AIRPLANE_NO_DEFAULT_NETWORK
+          app=it.eufemio.evo30.integratedlab
+          runner=it.eufemio.evo30.guided
+          for pkg in "$app" "$runner"; do
+            found=$(ad shell pm path "$pkg" 2>/dev/null | tr -d '\r' || true)
+            test -z "$found"
+          done
+          ad install "$p/app.apk"
+          ad install -t "$p/runner.apk"
+          component="$runner/.Guided"
+          registration=$(ad shell pm list instrumentation "$app" | tr -d '\r')
+          test "$registration" = "instrumentation:$runner/$runner.Guided (target=$app)" || test "$registration" = "instrumentation:$runner/.Guided (target=$app)"
+          for pair in "$app:app.apk" "$runner:runner.apk"; do
+            pkg=${pair%%:*}
+            file=${pair#*:}
+            apk=$(ad shell pm path "$pkg" | tr -d '\r')
+            [[ "$apk" =~ ^package:/data/app/[^[:space:]]+/base\.apk$ ]]
+            actual=$(ad shell sha256sum "${apk#package:}" | awk '{print $1}')
+            test "$actual" = "$(sha256sum "$p/$file" | awk '{print $1}')"
+          done
+          echo B3_PERIOD_GATE_START_ONCE
+          run_rc=0
+          timeout 240s adb -s "$serial" shell am instrument -w -e freshSyntheticDevice YES -e periodOnly YES -e fullAfterPeriodGate YES "$component" >"$p/b3.log" 2>&1 || run_rc=$?
+          python3 - "$p/b3.log" "$run_rc" <<'PY'
+          import json,re,sys
+          from pathlib import Path
+          report=Path(sys.argv[1]).read_text(errors="replace").splitlines()
+          prefix="INSTRUMENTATION_RESULT: evo_assertions_json="
+          items=[r.split(prefix,1)[1] for r in report if r.startswith(prefix)]
+          codes=[r for r in report if re.fullmatch(r"INSTRUMENTATION_CODE: -?\d+",r)]
+          if len(items)!=1 or len(codes)!=1:
+              print("B3_NO_COMPLETE_RECEIPT", "exit",int(sys.argv[2]), "code_count",len(codes))
+              if any("INSTRUMENTATION_FAILED" in line for line in report): print("B3_INSTRUMENTATION_FAILED")
+              sys.exit(1)
+          envelope=json.loads(items[0])
+          assert envelope.get("schema")=="evo.lab.assertions/v1"
+          cases=envelope["assertions"]
+          assert isinstance(cases,dict) and cases
+          allowed=set("""preflight renderer_boot renderer legacy_semantic compose_nav_diag entered_residual period period_28_week_includes_29
+              workout workout_route workout_parser workout_parser_off workout_parser_cancel
+              workout_parser_commit workout_history_frozen workout_coach_shared coach steps
+              steps_explicit_tap_and_off steps_provider_zero_nd_and_quota diary diary_boundary
+              diary_cancel_store diary_confirm_and_replay_ui_receipts diary_export_week
+              diary_amount_exact_and_week_export_bytes diary_second_slot_exact
+              diary_death_after_commit_before_ack diary_corrupt_preserved diary_legacy_golden
+              diary_durable_reopen export renderer_off""".split())
+          assert set(cases)<=allowed
+          reason_map={
+              "mismatched click target: evo.period.week":"WEEK_MISMATCHED_CLICK_TARGET",
+              "mismatched click target: evo.fixture.day.2026-03-29":"DAY29_MISMATCHED_CLICK_TARGET",
+              "mismatched click target: evo.fixture.day.2026-03-28":"DAY28_MISMATCHED_CLICK_TARGET",
+              "NO_ACTIVE_ROOT":"LEGACY_NO_ACTIVE_ROOT",
+              "OTHER_ACTIVE_PACKAGE":"LEGACY_OTHER_ACTIVE_PACKAGE",
+              "TARGET_NO_VISIBLE_LABEL":"LEGACY_TARGET_NO_VISIBLE_LABEL",
+              "action rejected: evo.lab.renderer":"COMPOSE_TOGGLE_ACTION_REJECTED",
+              "click readiness timeout: evo.lab.renderer (visible, observed disabled)":"COMPOSE_TOGGLE_DISABLED",
+              "click readiness timeout: evo.lab.renderer (visible, no enabled click action)":"COMPOSE_TOGGLE_NO_ACTION",
+              "click readiness timeout: evo.lab.renderer (not visible)":"COMPOSE_TOGGLE_NOT_VISIBLE",
+              "action rejected: evo.period.week":"WEEK_ACTION_REJECTED",
+              "click readiness timeout: evo.period.week (visible, observed disabled)":"WEEK_DISABLED",
+              "click readiness timeout: evo.period.week (visible, no enabled click action)":"WEEK_NO_ACTION",
+              "click readiness timeout: evo.period.week (not visible)":"WEEK_NOT_VISIBLE",
+              "action rejected: evo.fixture.day.2026-03-29":"DAY29_ACTION_REJECTED",
+              "click readiness timeout: evo.fixture.day.2026-03-29 (visible, observed disabled)":"DAY29_DISABLED",
+              "click readiness timeout: evo.fixture.day.2026-03-29 (visible, no enabled click action)":"DAY29_NO_ACTION",
+              "click readiness timeout: evo.fixture.day.2026-03-29 (not visible)":"DAY29_NOT_VISIBLE",
+              "action rejected: evo.fixture.day.2026-03-28":"DAY28_ACTION_REJECTED",
+              "click readiness timeout: evo.fixture.day.2026-03-28 (visible, observed disabled)":"DAY28_DISABLED",
+              "click readiness timeout: evo.fixture.day.2026-03-28 (visible, no enabled click action)":"DAY28_NO_ACTION",
+              "click readiness timeout: evo.fixture.day.2026-03-28 (not visible)":"DAY28_NOT_VISIBLE",
+              "missing semantic node: evo.fixture.day.2026-03-28":"DAY28_CONTROL_MISSING",
+              "no accessible click: evo.fixture.day.2026-03-28":"DAY28_CONTROL_NOT_CLICKABLE",
+              "missing semantic node: evo.fixture.day.2026-03-29":"DAY29_CONTROL_MISSING",
+              "no accessible click: evo.fixture.day.2026-03-29":"DAY29_CONTROL_NOT_CLICKABLE",
+              "missing semantic node: evo.period.week":"WEEK_CONTROL_MISSING",
+              "no accessible click: evo.period.week":"WEEK_CONTROL_NOT_CLICKABLE",
+              "missing semantic node: 28 day":"DAY28_NOT_OBSERVED",
+              "missing semantic node: selected 28 belongs to week ending 29":"WEEK_RANGE_NOT_OBSERVED",
+              "missing semantic node: observed coverage ceiling":"COVERAGE_29_NOT_OBSERVED",
+              "missing semantic node: 29 day":"DAY29_NOT_OBSERVED",
+              "missing semantic node: Vista legacy interattiva (LAB, dati sintetici)":"LEGACY_VIEW_MISSING",
+              "missing semantic node: evo.lab.renderer":"COMPOSE_TOGGLE_MISSING",
+              "no accessible click: evo.lab.renderer":"COMPOSE_TOGGLE_NOT_CLICKABLE",
+              "missing semantic node: navigation":"COMPOSE_NAV_MISSING",
+              "missing semantic node: evo.nav.more":"COACH_MORE_MISSING",
+              "no accessible click: evo.nav.more":"COACH_MORE_NOT_CLICKABLE",
+              "missing semantic node: evo.route.coach":"COACH_ENTRY_MISSING",
+              "no accessible click: evo.route.coach":"COACH_ENTRY_NOT_CLICKABLE",
+              "missing semantic node: evo.coach.history.fixture":"COACH_FIXTURE_MISSING",
+              "no accessible click: evo.coach.history.fixture":"COACH_FIXTURE_NOT_CLICKABLE",
+              "missing semantic node: coach isolated scenario":"COACH_RESULT_MISSING"
+          }
+          for boot in ("wrong_document","controls_missing","module_not_mounted","off",
+                       "controls_inconsistent","snapshot_pending","snapshot_mismatch","view_unavailable",
+                       "no_callback","callback_timeout","invalid_callback",
+                       "ui_dispatch_timeout","ui_probe_timeout","webview_callback_timeout","ui_probe_error"):
+              reason_map["legacy boot not ready: "+boot]="LEGACY_BOOT_"+boot.upper()
+          counts={x:0 for x in ("PASS","FAIL","N/D")}
+          for name, result in sorted(cases.items()):
+              status=result["status"]
+              assert status in counts
+              counts[status]+=1
+              detail=result.get("detail","")
+              why=reason_map.get(detail.removeprefix("FAIL: "),"UNCLASSIFIED") if status=="FAIL" else "NONE"
+              print(f"B3_ASSERT {name} {status} {why}")
+          print(codes[0])
+          print("B3_COUNTS",counts)
+          def status(name): return cases.get(name,{}).get("status")
+          period_keys={"renderer_boot","legacy_semantic","compose_nav_diag","period","period_28_week_includes_29"}
+          if not all(status(k)=="PASS" for k in period_keys):
+              assert status("entered_residual")!="PASS"
+              print("B3_RESIDUAL_NOT_ENTERED")
+              sys.exit(1)
+          print("B3_PERIOD_GATE_PASS")
+          if status("entered_residual")!="PASS": sys.exit(1)
+          print("B3_RESIDUAL_ENTERED")
+          blocked=sum(1 for n,r in cases.items() if n not in period_keys|{"renderer","entered_residual"} and r["status"]=="N/D")
+          print("B3_RESIDUAL_ND_COUNT", blocked)
+          if sys.argv[2]!="0" or counts["FAIL"] or codes[0]!="INSTRUMENTATION_CODE: 1": sys.exit(1)
+          assert report.count("INSTRUMENTATION_RESULT: summary=PARTIAL: automated assertions only; N/D gates must not be promoted")==1
+          print("B3_RESIDUAL_AUTOMATED_COMPLETE_NOT_MANUAL" if blocked else "B3_RESIDUAL_REPORTED_ALL_PASS")
+          PY
