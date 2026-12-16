@@ -14,6 +14,20 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 18
     steps:
+      - name: Provision the official Android 35 emulator
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -c /dev/kvm
+          sdk=$(find "$ANDROID_HOME/cmdline-tools" -type f -path '*/bin/sdkmanager' | sort -V | tail -n 1)
+          test -x "$sdk"
+          "$sdk" --sdk_root="$ANDROID_HOME" --install emulator 'system-images;android-35;google_apis;x86_64' </dev/null
+          test -x "$ANDROID_HOME/emulator/emulator"
+          if ! test -r /dev/kvm || ! test -w /dev/kvm; then
+            sudo chown "$(id -u)" /dev/kvm
+          fi
+          "$ANDROID_HOME/emulator/emulator" -accel-check
+          echo B3_OFFICIAL_EMULATOR_READY
       - name: Fetch and verify the two frozen LAB APKs
         shell: bash
         env:
@@ -61,13 +75,11 @@ jobs:
           p="$RUNNER_TEMP/evo-b3"
           export ANDROID_AVD_HOME="$p/avd"
           install -d -m 700 "$ANDROID_AVD_HOME"
-          export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+          avd=$(find "$ANDROID_HOME/cmdline-tools" -type f -path '*/bin/avdmanager' | sort -V | tail -n 1)
+          test -x "$avd"
+          export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
           serial=emulator-5566
           ad() { adb -s "$serial" "$@"; }
-          if ! test -r /dev/kvm || ! test -w /dev/kvm; then
-            sudo chown "$(id -u)" /dev/kvm
-          fi
-          emulator -accel-check
           cert=b3bd9443e7c4eab442e22787381ed863196e76d78842dbd1fa658619f97224c0
           signer=$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)
           test -x "$signer"
@@ -77,9 +89,8 @@ jobs:
             grep -q "certificate SHA-256 digest: $cert" "$p/cert.txt"
           done
           image='system-images;android-35;google_apis;x86_64'
-          sdkmanager --install "$image" </dev/null >/dev/null
-          printf 'no\n' | avdmanager create avd --name evo_b3_clean --package "$image"
-          emulator -avd evo_b3_clean -port 5566 -no-snapshot -wipe-data -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -memory 2048 >"$p/boot.log" 2>&1 &
+          printf 'no\n' | "$avd" create avd --name evo_b3_clean --package "$image"
+          emulator -avd evo_b3_clean -port 5566 -no-snapshot -wipe-data -no-window -no-audio -no-boot-anim -gpu swiftshader -memory 2048 >"$p/boot.log" 2>&1 &
           ep=$!
           trap 'ad emu kill >/dev/null 2>&1 || true; if kill -0 "$ep" 2>/dev/null; then kill "$ep" 2>/dev/null || true; fi; rm -f -- "$p/app.apk" "$p/runner.apk" "$p/cert.txt"' EXIT
           timeout 220s adb -s "$serial" wait-for-device
@@ -102,7 +113,7 @@ jobs:
           ad install "$p/app.apk"
           ad install -t "$p/runner.apk"
           component="$runner/.Guided"
-          registration=$(ad shell pm list instrumentation | tr -d '\r')
+          registration=$(ad shell pm list instrumentation "$app" | tr -d '\r')
           test "$registration" = "instrumentation:$runner/$runner.Guided (target=$app)" || test "$registration" = "instrumentation:$runner/.Guided (target=$app)"
           for pair in "$app:app.apk" "$runner:runner.apk"; do
             pkg=${pair%%:*}
