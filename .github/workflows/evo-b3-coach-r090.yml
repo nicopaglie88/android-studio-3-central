@@ -165,9 +165,41 @@ jobs:
           ad shell wm size "${width}x${target_height}"
           ad shell wm size | tr -d '\r' | grep -Fxq "Override size: ${width}x${target_height}" || { echo B3_VISUAL_OVERRIDE_UNVERIFIED; exit 24; }
           echo "B3_VISUAL_VIEWPORT_HEIGHT ${height} ${target_height}"
+          focus_kind(){
+            local line
+            line=$(ad shell dumpsys window | tr -d '\r' | grep -m1 'mCurrentFocus=Window{' || true)
+            case "$line" in
+              *it.eufemio.evo30.integratedlab/*) printf 'TARGET\n';;
+              *com.android.systemui/*|*com.android.permissioncontroller/*|*com.google.android.permissioncontroller/*) printf 'SYSTEM_UI\n';;
+              *com.android.launcher*|*com.google.android.apps.nexuslauncher*) printf 'LAUNCHER\n';;
+              '') printf 'NO_WINDOW\n';;
+              *) printf 'OTHER_WINDOW\n';;
+            esac
+          }
+          target_activity='it.eufemio.evo30.integratedlab/it.eufemio.evo30.layoutlab.LayoutActivity'
+          startup=$(timeout 20s adb -s "$serial" shell am start -W -n "$target_activity" | tr -d '\r')
+          grep -Fxq 'Status: ok' <<<"$startup" || { echo B3_COACH_FOREGROUND_START_UNVERIFIED; exit 25; }
+          stable=0
+          for i in $(seq 1 12); do
+            f=$(focus_kind)
+            if [[ "$f" == TARGET ]]; then stable=$((stable+1)); else stable=0; fi
+            if ((stable>=3)); then break; fi
+            sleep 1
+          done
+          if ((stable<3)); then echo "B3_COACH_FOCUS_PREFLIGHT_FAIL $f"; exit 25; fi
+          echo B3_COACH_FOCUS_PREFLIGHT_PASS
           echo B3_COACH_START_ONCE
           run_rc=0
-          timeout 160s adb -s "$serial" shell am instrument -w -e freshSyntheticDevice YES -e coachOnly YES -e fullAfterCoach YES "$component" >"$p/b3.log" 2>&1 || run_rc=$?
+          timeout 160s adb -s "$serial" shell am instrument -w -e freshSyntheticDevice YES -e coachOnly YES -e fullAfterCoach YES "$component" >"$p/b3.log" 2>&1 &
+          trial=$!
+          prev=''
+          for i in $(seq 1 22); do
+            if ! kill -0 "$trial" 2>/dev/null; then break; fi
+            f=$(focus_kind)
+            if [[ "$f" != "$prev" ]]; then echo "B3_COACH_FOCUS_DURING $i $f"; prev="$f"; fi
+            sleep 2
+          done
+          wait "$trial" || run_rc=$?
           python3 - "$p/b3.log" "$run_rc" <<'PY'
           import json,re,sys
           from pathlib import Path
