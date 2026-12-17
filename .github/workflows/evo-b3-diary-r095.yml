@@ -1,0 +1,271 @@
+name: EVO B3 R095 diary proof
+on:
+  push:
+    branches: [lab/evo-b3-20261216-r068]
+    paths: [.github/workflows/evo-b3-diary-r095.yml]
+permissions:
+  contents: read
+concurrency:
+  group: evo-b3-diary-r095-single
+  cancel-in-progress: false
+jobs:
+  b3:
+    if: github.run_attempt == 1 && github.ref == 'refs/heads/lab/evo-b3-20261216-r068'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - name: Provision the official Android 35 emulator
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -c /dev/kvm
+          sdk=$(find "$ANDROID_HOME/cmdline-tools" -type f -path '*/bin/sdkmanager' | sort -V | tail -n 1)
+          test -x "$sdk"
+          "$sdk" --sdk_root="$ANDROID_HOME" --install emulator 'system-images;android-35;google_apis;x86_64' </dev/null
+          test -x "$ANDROID_HOME/emulator/emulator"
+          if ! test -r /dev/kvm || ! test -w /dev/kvm; then
+            sudo chown "$(id -u)" /dev/kvm
+          fi
+          "$ANDROID_HOME/emulator/emulator" -accel-check
+          echo B3_OFFICIAL_EMULATOR_READY
+      - name: Fetch and verify the two frozen LAB APKs
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test -c /dev/kvm
+          install -d -m 700 "$RUNNER_TEMP/evo-b3"
+          python3 - "$RUNNER_TEMP/evo-b3" <<'PY'
+          import hashlib, os, re, sys, urllib.error, urllib.request, zipfile
+          from pathlib import Path
+          root = Path(sys.argv[1])
+          repo=os.environ["GITHUB_REPOSITORY"]
+          sha=os.environ["GITHUB_SHA"]
+          assert repo=="nicopaglie88/android-studio-3-central" and re.fullmatch(r"[a-f0-9]{40}",sha)
+          request=urllib.request.Request(
+              f"https://api.github.com/repos/{repo}/contents/EVO-B3-R3-LAB-INPUTS.zip?ref={sha}",
+              headers={"Accept":"application/vnd.github.raw+json",
+                       "Authorization":"Bearer "+os.environ.pop("GH_TOKEN"),
+                       "X-GitHub-Api-Version":"2022-11-28",
+                       "User-Agent":"EVO-B3-Private-LAB"})
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self, *args, **kwargs):
+                  return None
+          try:
+              with urllib.request.build_opener(NoRedirect()).open(request, timeout=65) as res:
+                  data = res.read(18530775)
+          except Exception as e:
+              print("B3 private input unavailable:",type(e).__name__)
+              sys.exit(2)
+          assert len(data) == 18530774
+          assert hashlib.sha256(data).hexdigest() == "edfcd054b41b27b8f8dc2e7e4dde6ca5007e624f5e3227f8783612d1e92b3711"
+          path = root / "input.zip"
+          path.write_bytes(data)
+          expected = {
+              "app.apk":"745be9f7e84c46ef04719bb6e1ee83662f314cce25c1f13b041edc90756d7ad2",
+              "runner.apk":"c24b97ff1d35cd528dfc3978a7daff8bcd3dc3ee958f7a1638b9e8cf2331be4d"
+          }
+          with zipfile.ZipFile(path) as z:
+              assert sorted(z.namelist()) == sorted(expected)
+              app=z.read("app.apk")
+              assert hashlib.sha256(app).hexdigest()==expected["app.apk"]
+              (root/"app.apk").write_bytes(app)
+          path.unlink()
+          expected_runner="444489d52ece9306b50faae250532b82c3413df8208d3030f5a5f175d26d4001"
+          assert re.fullmatch(r"[a-f0-9]{40,64}",expected_runner) and len(expected_runner)==64
+          runner_req=urllib.request.Request(
+              f"https://api.github.com/repos/{repo}/contents/EVO-B3-R095-Diary-Runner-signed.apk?ref={sha}",
+              headers=dict(request.header_items()))
+          try:
+              with urllib.request.build_opener(NoRedirect()).open(runner_req,timeout=30) as res:
+                  runner=res.read(1000001)
+          except Exception as e:
+              print("B3 signed probe input unavailable:",type(e).__name__)
+              sys.exit(2)
+          assert len(runner)<1000001 and hashlib.sha256(runner).hexdigest()==expected_runner
+          (root/"runner.apk").write_bytes(runner)
+          print("B3 app and newly signed probe SHA-256 verified")
+          PY
+      - name: Run two Diary phases on one fresh isolated emulator
+        shell: bash
+        run: |
+          set -euo pipefail
+          p="$RUNNER_TEMP/evo-b3"
+          export ANDROID_AVD_HOME="$p/avd"
+          install -d -m 700 "$ANDROID_AVD_HOME"
+          avd=$(find "$ANDROID_HOME/cmdline-tools" -type f -path '*/bin/avdmanager' | sort -V | tail -n 1)
+          test -x "$avd"
+          export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+          serial=emulator-5566
+          ad() { adb -s "$serial" "$@"; }
+          cert=b3bd9443e7c4eab442e22787381ed863196e76d78842dbd1fa658619f97224c0
+          signer=$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)
+          test -x "$signer"
+          for apk in "$p/app.apk" "$p/runner.apk"; do
+            "$signer" verify --verbose --print-certs "$apk" > "$p/cert.txt"
+            test "$(grep -c 'certificate SHA-256 digest:' "$p/cert.txt")" -eq 1
+            grep -q "certificate SHA-256 digest: $cert" "$p/cert.txt"
+          done
+          image='system-images;android-35;google_apis;x86_64'
+          printf 'no\n' | "$avd" create avd --name evo_b3_clean --package "$image"
+          emulator -avd evo_b3_clean -port 5566 -no-snapshot -wipe-data -no-window -no-audio -no-boot-anim -gpu swiftshader -memory 2048 >"$p/boot.log" 2>&1 &
+          ep=$!
+          trap 'ad emu kill >/dev/null 2>&1 || true; if kill -0 "$ep" 2>/dev/null; then kill "$ep" 2>/dev/null || true; fi; rm -f -- "$p/app.apk" "$p/runner.apk" "$p/cert.txt"' EXIT
+          timeout 220s adb -s "$serial" wait-for-device
+          for i in $(seq 1 60); do
+            [ "$(ad shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && break
+            sleep 3
+          done
+          test "$(ad shell getprop sys.boot_completed | tr -d '\r')" = 1
+          test "$(ad shell getprop ro.build.version.sdk | tr -d '\r')" = 35
+          test "$(ad shell getprop ro.product.cpu.abi | tr -d '\r')" = x86_64
+          test "$(ad shell getprop ro.kernel.qemu | tr -d '\r')" = 1
+          ad shell input keyevent 82
+          ad shell cmd connectivity airplane-mode enable
+          ad shell svc wifi disable
+          test "$(ad shell settings get global airplane_mode_on | tr -d '\r')" = 1
+          offline=0
+          for i in $(seq 1 16); do
+            net=$(ad shell dumpsys connectivity | tr -d '\r')
+            if grep -Eq '^ *Active default network: none *$' <<<"$net"; then offline=1; break; fi
+            sleep 1
+          done
+          test "$offline" = 1 || { echo B3_OFFLINE_PREFLIGHT_UNVERIFIED; exit 21; }
+          echo B3_EMULATOR_AIRPLANE_NO_DEFAULT_NETWORK
+          app=it.eufemio.evo30.integratedlab
+          runner=it.eufemio.evo30.guided
+          for pkg in "$app" "$runner"; do
+            found=$(ad shell pm path "$pkg" 2>/dev/null | tr -d '\r' || true)
+            test -z "$found"
+          done
+          ad install "$p/app.apk"
+          ad install -t "$p/runner.apk"
+          component="$runner/.Guided"
+          registration=$(ad shell pm list instrumentation "$app" | tr -d '\r')
+          test "$registration" = "instrumentation:$runner/$runner.Guided (target=$app)" || test "$registration" = "instrumentation:$runner/.Guided (target=$app)"
+          for pair in "$app:app.apk" "$runner:runner.apk"; do
+            pkg=${pair%%:*}
+            file=${pair#*:}
+            apk=$(ad shell pm path "$pkg" | tr -d '\r')
+            [[ "$apk" =~ ^package:/data/app/[^[:space:]]+/base\.apk$ ]]
+            actual=$(ad shell sha256sum "${apk#package:}" | awk '{print $1}')
+            test "$actual" = "$(sha256sum "$p/$file" | awk '{print $1}')"
+          done
+          raw_size=$(ad shell wm size | tr -d '\r')
+          old_size=$(sed -nE 's/^Physical size: ([0-9]+x[0-9]+)$/\1/p' <<<"$raw_size")
+          [[ "$old_size" =~ ^([0-9]+)x([0-9]+)$ ]] || { echo B3_VISUAL_BASE_GEOMETRY_NO_RECEIPT; exit 24; }
+          width=${BASH_REMATCH[1]}; height=${BASH_REMATCH[2]}
+          echo "B3_VISUAL_BASE_GEOMETRY ${width} ${height}"
+          ((width>=240 && width<=1800 && height>=320 && height<=3000)) || { echo B3_VISUAL_BASE_GEOMETRY_UNSUPPORTED; exit 24; }
+          target_height=$((height * 3 / 2))
+          ((target_height>=height+400)) || target_height=$((height+400))
+          ((target_height<=3600)) || target_height=3600
+          ((target_height>=height+400)) || exit 24
+          ad shell wm size "${width}x${target_height}"
+          ad shell wm size | tr -d '\r' | grep -Fxq "Override size: ${width}x${target_height}" || { echo B3_VISUAL_OVERRIDE_UNVERIFIED; exit 24; }
+          echo "B3_VISUAL_VIEWPORT_HEIGHT ${height} ${target_height}"
+          focus_kind(){
+            local line
+            line=$(ad shell dumpsys window | tr -d '\r' | grep -m1 'mCurrentFocus=Window{' || true)
+            case "$line" in
+              *"Application Not Responding:"*|*"App not responding"*) printf 'SYSTEM_ANR\n';;
+              *"Application Error:"*|*"Application Stopped:"*) printf 'SYSTEM_ERROR\n';;
+              *"Splash Screen it.eufemio.evo30.integratedlab"*|*"Starting it.eufemio.evo30.integratedlab"*) printf 'TARGET_SPLASH\n';;
+              *it.eufemio.evo30.integratedlab/*|*" it.eufemio.evo30.integratedlab}") printf 'TARGET\n';;
+              *com.android.systemui/*|*com.android.permissioncontroller/*|*com.google.android.permissioncontroller/*) printf 'SYSTEM_UI\n';;
+              *com.android.launcher*|*com.google.android.apps.nexuslauncher*) printf 'LAUNCHER\n';;
+              '') printf 'NO_WINDOW\n';;
+              *PopupWindow*) printf 'POPUP_WINDOW\n';;
+              *) printf 'OTHER_WINDOW\n';;
+            esac
+          }
+          target_activity='it.eufemio.evo30.integratedlab/it.eufemio.evo30.layoutlab.LayoutActivity'
+          startup=$(timeout 20s adb -s "$serial" shell am start -W -n "$target_activity" | tr -d '\r')
+          grep -Fxq 'Status: ok' <<<"$startup" || { echo B3_COACH_FOREGROUND_START_UNVERIFIED; exit 25; }
+          stable=0
+          prev=''
+          for i in $(seq 1 30); do
+            f=$(focus_kind)
+            if [[ "$f" != "$prev" ]]; then echo "B3_COACH_FOCUS_PREFLIGHT_STATE $i $f"; prev="$f"; fi
+            if [[ "$f" == SYSTEM_ANR || "$f" == SYSTEM_ERROR ]]; then echo "B3_COACH_FOCUS_PREFLIGHT_FAIL $f"; exit 25; fi
+            if [[ "$f" == TARGET ]]; then stable=$((stable+1)); else stable=0; fi
+            if ((stable>=3)); then break; fi
+            sleep 1
+          done
+          if ((stable<3)); then echo "B3_COACH_FOCUS_PREFLIGHT_FAIL $f"; exit 25; fi
+          echo B3_COACH_FOCUS_PREFLIGHT_PASS
+          echo B3_DIARY_PHASE_A_START
+          timeout 150s adb -s "$serial" shell am instrument -w -r -e freshSyntheticDevice YES -e diaryPhase A "$component" >"$p/diary-a.log" 2>&1 &
+          trial=$!
+          for i in $(seq 1 70); do
+            if grep -Fq 'INSTRUMENTATION_STATUS: evo_phase_a_guard=CANCEL_BYTES_UNCHANGED_COMMIT_VERIFIED' "$p/diary-a.log"; then break; fi
+            if ! kill -0 "$trial" 2>/dev/null; then break; fi
+            sleep 1
+          done
+          if ! grep -Fxq 'INSTRUMENTATION_STATUS: evo_phase_a_guard=CANCEL_BYTES_UNCHANGED_COMMIT_VERIFIED' "$p/diary-a.log"; then
+            grep -q '^INSTRUMENTATION_CODE:' "$p/diary-a.log" && echo B3_DIARY_PHASE_A_INSTRUMENTATION_FINISHED
+            python3 - "$p/diary-a.log" <<'PY'
+          import json,sys
+          p="INSTRUMENTATION_RESULT: evo_assertions_json="
+          allowed={"diary_proof_preflight","diary_cancel_store","diary_commit_fixture","preflight"}
+          for l in open(sys.argv[1]):
+              if l.startswith(p):
+                  for k,v in json.loads(l[len(p):])["assertions"].items():
+                      if k in allowed and v.get("status") in ("FAIL","PASS","N/D"):
+                          d=v.get("detail","").removeprefix("FAIL: ")
+                          reason=d if d in {"DB_PATH","DB_NOT_FRESH","DB_SIDECAR_PRESENT","DB_INVALID_FILE","DB_SCHEMA","DB_REVISION_OR_RECORD","DB_READ_CHANGED_BYTES","DB_CANCEL_CHANGED_BYTES","missing semantic node: commit UI receipt","missing semantic node: private journal reloaded","missing semantic node: cancel UI receipt only"} else "NOT_CLASSIFIED"
+                          print("B3_DIARY_A_ASSERT",k,v["status"],reason)
+          PY
+            echo B3_DIARY_PHASE_A_MISSING
+            exit 31
+          fi
+          old=$(sed -nE 's/^INSTRUMENTATION_STATUS: evo_phase_a_pid=([0-9]{2,9})$/\1/p' "$p/diary-a.log")
+          digest=$(sed -nE 's/^INSTRUMENTATION_STATUS: evo_phase_a_digest=([a-f0-9]{64})$/\1/p' "$p/diary-a.log")
+          [[ "$old" =~ ^[0-9]{2,9}$ && "$digest" =~ ^[a-f0-9]{64}$ ]]
+          test "$(ad shell pidof "$app" | tr -d '\r')" = "$old"
+          echo B3_DIARY_CANCEL_BYTES_AND_REVISION_PASS
+          echo B3_DIARY_COMMIT_ACK_VERIFIED
+          ad shell am force-stop "$app"
+          wait "$trial" || true
+          for i in $(seq 1 6); do
+            live=$(ad shell pidof "$app" 2>/dev/null | tr -d '\r' || true)
+            test -z "$live" && break
+            sleep 1
+          done
+          test -z "$live" || { echo B3_DIARY_STOP_NOT_CONFIRMED; exit 32; }
+          echo B3_DIARY_EXTERNAL_STOP_CONFIRMED
+          startup=$(timeout 20s adb -s "$serial" shell am start -W -n "$target_activity" | tr -d '\r')
+          grep -Fxq 'Status: ok' <<<"$startup"
+          echo B3_DIARY_PHASE_B_START
+          run_rc=0
+          timeout 135s adb -s "$serial" shell am instrument -w -r -e freshSyntheticDevice YES -e diaryPhase B -e oldPid "$old" -e expectedDigest "$digest" "$component" >"$p/diary-b.log" 2>&1 || run_rc=$?
+          python3 - "$p/diary-b.log" "$run_rc" <<'PY'
+          import json,re,sys
+          from pathlib import Path
+          lines=Path(sys.argv[1]).read_text(errors="replace").splitlines()
+          prefix="INSTRUMENTATION_RESULT: evo_assertions_json="
+          payload=[l[len(prefix):] for l in lines if l.startswith(prefix)]
+          codes=[l for l in lines if re.fullmatch(r"INSTRUMENTATION_CODE: -?\d+",l)]
+          if len(payload)!=1 or len(codes)!=1:
+              print("B3_DIARY_PHASE_B_NO_RECEIPT")
+              sys.exit(1)
+          envelope=json.loads(payload[0])
+          assert envelope.get("schema")=="evo.lab.assertions/v1"
+          cases=envelope["assertions"]
+          targets=("diary_durable_reopen","diary_replay_after_restart","diary_corrupt_preserved")
+          extras=targets+("preflight",)
+          for k,v in sorted(cases.items()):
+              status=v.get("status")
+              assert status in ("PASS","FAIL","N/D")
+              if k in extras or status=="FAIL":
+                  if k not in extras: k="unclassified_stage"
+                  d=v.get("detail","").removeprefix("FAIL: ")
+                  reason=d if re.fullmatch(r"DB_(?:PROCESS_NOT_DISTINCT|REOPEN_CHANGED_BYTES|REPLAY_CHANGED_BYTES|RESERVED_PATH_EXISTS|PRECORRUPT_BASELINE_CHANGED|CORRUPT_CHANGED_BYTES|RESTORE_CHANGED_BYTES|SIDECAR_PRESENT|INVALID_FILE|SCHEMA|REVISION_OR_RECORD|READ_CHANGED_BYTES)",d) else {"missing semantic node: corrupt diary rejects":"DB_REJECT_NOTICE_NOT_OBSERVED","missing semantic node: replay UI receipt":"DB_REPLAY_NOTICE_NOT_OBSERVED","missing semantic node: private journal reloaded":"DB_READ_NOTICE_NOT_OBSERVED"}.get(d,"NONE" if status!="FAIL" else "OTHER")
+                  print("B3_DIARY_B_ASSERT",k,status,reason)
+          assert "INSTRUMENTATION_RESULT: summary=PARTIAL: R095 journal only; restart after acknowledgement; prior exports not repeated" in lines
+          assert all(cases.get(k,{}).get("status")=="PASS" for k in targets)
+          assert all(v.get("status")!="FAIL" for v in cases.values())
+          assert codes==["INSTRUMENTATION_CODE: 1"] and sys.argv[2]=="0"
+          print("B3_DIARY_SCOPE_PASSED_AFTER_ACK")
+          PY
