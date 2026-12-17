@@ -1,0 +1,436 @@
+name: EVO B3 R094 residual exports only
+on:
+  push:
+    branches: [lab/evo-b3-20261216-r068]
+    paths: [.github/workflows/evo-b3-residual-r094.yml]
+permissions:
+  contents: read
+concurrency:
+  group: evo-b3-residual-r094-single
+  cancel-in-progress: false
+jobs:
+  b3:
+    if: github.run_attempt == 1 && github.ref == 'refs/heads/lab/evo-b3-20261216-r068'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - name: Provision the official Android 35 emulator
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -c /dev/kvm
+          sdk=$(find "$ANDROID_HOME/cmdline-tools" -type f -path '*/bin/sdkmanager' | sort -V | tail -n 1)
+          test -x "$sdk"
+          "$sdk" --sdk_root="$ANDROID_HOME" --install emulator 'system-images;android-35;google_apis;x86_64' </dev/null
+          test -x "$ANDROID_HOME/emulator/emulator"
+          if ! test -r /dev/kvm || ! test -w /dev/kvm; then
+            sudo chown "$(id -u)" /dev/kvm
+          fi
+          "$ANDROID_HOME/emulator/emulator" -accel-check
+          echo B3_OFFICIAL_EMULATOR_READY
+      - name: Fetch and verify the two frozen LAB APKs
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test -c /dev/kvm
+          install -d -m 700 "$RUNNER_TEMP/evo-b3"
+          python3 - "$RUNNER_TEMP/evo-b3" <<'PY'
+          import hashlib, os, re, sys, urllib.error, urllib.request, zipfile
+          from pathlib import Path
+          root = Path(sys.argv[1])
+          repo=os.environ["GITHUB_REPOSITORY"]
+          sha=os.environ["GITHUB_SHA"]
+          assert repo=="nicopaglie88/android-studio-3-central" and re.fullmatch(r"[a-f0-9]{40}",sha)
+          request=urllib.request.Request(
+              f"https://api.github.com/repos/{repo}/contents/EVO-B3-R3-LAB-INPUTS.zip?ref={sha}",
+              headers={"Accept":"application/vnd.github.raw+json",
+                       "Authorization":"Bearer "+os.environ.pop("GH_TOKEN"),
+                       "X-GitHub-Api-Version":"2022-11-28",
+                       "User-Agent":"EVO-B3-Private-LAB"})
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self, *args, **kwargs):
+                  return None
+          try:
+              with urllib.request.build_opener(NoRedirect()).open(request, timeout=65) as res:
+                  data = res.read(18530775)
+          except Exception as e:
+              print("B3 private input unavailable:",type(e).__name__)
+              sys.exit(2)
+          assert len(data) == 18530774
+          assert hashlib.sha256(data).hexdigest() == "edfcd054b41b27b8f8dc2e7e4dde6ca5007e624f5e3227f8783612d1e92b3711"
+          path = root / "input.zip"
+          path.write_bytes(data)
+          expected = {
+              "app.apk":"745be9f7e84c46ef04719bb6e1ee83662f314cce25c1f13b041edc90756d7ad2",
+              "runner.apk":"c24b97ff1d35cd528dfc3978a7daff8bcd3dc3ee958f7a1638b9e8cf2331be4d"
+          }
+          with zipfile.ZipFile(path) as z:
+              assert sorted(z.namelist()) == sorted(expected)
+              app=z.read("app.apk")
+              assert hashlib.sha256(app).hexdigest()==expected["app.apk"]
+              (root/"app.apk").write_bytes(app)
+          path.unlink()
+          expected_runner="496e4a65afb5b61ef557190817b5d5fe065cd23841148c2627dcf9815e556d4f"
+          assert re.fullmatch(r"[a-f0-9]{40,64}",expected_runner) and len(expected_runner)==64
+          runner_req=urllib.request.Request(
+              f"https://api.github.com/repos/{repo}/contents/EVO-B3-R094-ResidualExports-Runner-signed.apk?ref={sha}",
+              headers=dict(request.header_items()))
+          try:
+              with urllib.request.build_opener(NoRedirect()).open(runner_req,timeout=30) as res:
+                  runner=res.read(1000001)
+          except Exception as e:
+              print("B3 signed probe input unavailable:",type(e).__name__)
+              sys.exit(2)
+          assert len(runner)<1000001 and hashlib.sha256(runner).hexdigest()==expected_runner
+          (root/"runner.apk").write_bytes(runner)
+          print("B3 app and newly signed probe SHA-256 verified")
+          PY
+      - name: Run B3 once on the fresh isolated emulator
+        shell: bash
+        run: |
+          set -euo pipefail
+          p="$RUNNER_TEMP/evo-b3"
+          export ANDROID_AVD_HOME="$p/avd"
+          install -d -m 700 "$ANDROID_AVD_HOME"
+          avd=$(find "$ANDROID_HOME/cmdline-tools" -type f -path '*/bin/avdmanager' | sort -V | tail -n 1)
+          test -x "$avd"
+          export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+          serial=emulator-5566
+          ad() { adb -s "$serial" "$@"; }
+          cert=b3bd9443e7c4eab442e22787381ed863196e76d78842dbd1fa658619f97224c0
+          signer=$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)
+          test -x "$signer"
+          for apk in "$p/app.apk" "$p/runner.apk"; do
+            "$signer" verify --verbose --print-certs "$apk" > "$p/cert.txt"
+            test "$(grep -c 'certificate SHA-256 digest:' "$p/cert.txt")" -eq 1
+            grep -q "certificate SHA-256 digest: $cert" "$p/cert.txt"
+          done
+          image='system-images;android-35;google_apis;x86_64'
+          printf 'no\n' | "$avd" create avd --name evo_b3_clean --package "$image"
+          emulator -avd evo_b3_clean -port 5566 -no-snapshot -wipe-data -no-window -no-audio -no-boot-anim -gpu swiftshader -memory 2048 >"$p/boot.log" 2>&1 &
+          ep=$!
+          trap 'ad emu kill >/dev/null 2>&1 || true; if kill -0 "$ep" 2>/dev/null; then kill "$ep" 2>/dev/null || true; fi; rm -f -- "$p/app.apk" "$p/runner.apk" "$p/cert.txt"' EXIT
+          timeout 220s adb -s "$serial" wait-for-device
+          for i in $(seq 1 60); do
+            [ "$(ad shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && break
+            sleep 3
+          done
+          test "$(ad shell getprop sys.boot_completed | tr -d '\r')" = 1
+          test "$(ad shell getprop ro.build.version.sdk | tr -d '\r')" = 35
+          test "$(ad shell getprop ro.product.cpu.abi | tr -d '\r')" = x86_64
+          test "$(ad shell getprop ro.kernel.qemu | tr -d '\r')" = 1
+          ad shell input keyevent 82
+          ad shell cmd connectivity airplane-mode enable
+          ad shell svc wifi disable
+          test "$(ad shell settings get global airplane_mode_on | tr -d '\r')" = 1
+          offline=0
+          for i in $(seq 1 16); do
+            net=$(ad shell dumpsys connectivity | tr -d '\r')
+            if grep -Eq '^ *Active default network: none *$' <<<"$net"; then offline=1; break; fi
+            sleep 1
+          done
+          test "$offline" = 1 || { echo B3_OFFLINE_PREFLIGHT_UNVERIFIED; exit 21; }
+          echo B3_EMULATOR_AIRPLANE_NO_DEFAULT_NETWORK
+          app=it.eufemio.evo30.integratedlab
+          runner=it.eufemio.evo30.guided
+          for pkg in "$app" "$runner"; do
+            found=$(ad shell pm path "$pkg" 2>/dev/null | tr -d '\r' || true)
+            test -z "$found"
+          done
+          ad install "$p/app.apk"
+          ad install -t "$p/runner.apk"
+          component="$runner/.Guided"
+          registration=$(ad shell pm list instrumentation "$app" | tr -d '\r')
+          test "$registration" = "instrumentation:$runner/$runner.Guided (target=$app)" || test "$registration" = "instrumentation:$runner/.Guided (target=$app)"
+          for pair in "$app:app.apk" "$runner:runner.apk"; do
+            pkg=${pair%%:*}
+            file=${pair#*:}
+            apk=$(ad shell pm path "$pkg" | tr -d '\r')
+            [[ "$apk" =~ ^package:/data/app/[^[:space:]]+/base\.apk$ ]]
+            actual=$(ad shell sha256sum "${apk#package:}" | awk '{print $1}')
+            test "$actual" = "$(sha256sum "$p/$file" | awk '{print $1}')"
+          done
+          raw_size=$(ad shell wm size | tr -d '\r')
+          old_size=$(sed -nE 's/^Physical size: ([0-9]+x[0-9]+)$/\1/p' <<<"$raw_size")
+          [[ "$old_size" =~ ^([0-9]+)x([0-9]+)$ ]] || { echo B3_VISUAL_BASE_GEOMETRY_NO_RECEIPT; exit 24; }
+          width=${BASH_REMATCH[1]}; height=${BASH_REMATCH[2]}
+          echo "B3_VISUAL_BASE_GEOMETRY ${width} ${height}"
+          ((width>=240 && width<=1800 && height>=320 && height<=3000)) || { echo B3_VISUAL_BASE_GEOMETRY_UNSUPPORTED; exit 24; }
+          target_height=$((height * 3 / 2))
+          ((target_height>=height+400)) || target_height=$((height+400))
+          ((target_height<=3600)) || target_height=3600
+          ((target_height>=height+400)) || exit 24
+          ad shell wm size "${width}x${target_height}"
+          ad shell wm size | tr -d '\r' | grep -Fxq "Override size: ${width}x${target_height}" || { echo B3_VISUAL_OVERRIDE_UNVERIFIED; exit 24; }
+          echo "B3_VISUAL_VIEWPORT_HEIGHT ${height} ${target_height}"
+          focus_kind(){
+            local line
+            line=$(ad shell dumpsys window | tr -d '\r' | grep -m1 'mCurrentFocus=Window{' || true)
+            case "$line" in
+              *"Application Not Responding:"*|*"App not responding"*) printf 'SYSTEM_ANR\n';;
+              *"Application Error:"*|*"Application Stopped:"*) printf 'SYSTEM_ERROR\n';;
+              *"Splash Screen it.eufemio.evo30.integratedlab"*|*"Starting it.eufemio.evo30.integratedlab"*) printf 'TARGET_SPLASH\n';;
+              *it.eufemio.evo30.integratedlab/*|*" it.eufemio.evo30.integratedlab}") printf 'TARGET\n';;
+              *com.android.systemui/*|*com.android.permissioncontroller/*|*com.google.android.permissioncontroller/*) printf 'SYSTEM_UI\n';;
+              *com.android.launcher*|*com.google.android.apps.nexuslauncher*) printf 'LAUNCHER\n';;
+              '') printf 'NO_WINDOW\n';;
+              *PopupWindow*) printf 'POPUP_WINDOW\n';;
+              *) printf 'OTHER_WINDOW\n';;
+            esac
+          }
+          target_activity='it.eufemio.evo30.integratedlab/it.eufemio.evo30.layoutlab.LayoutActivity'
+          startup=$(timeout 20s adb -s "$serial" shell am start -W -n "$target_activity" | tr -d '\r')
+          grep -Fxq 'Status: ok' <<<"$startup" || { echo B3_COACH_FOREGROUND_START_UNVERIFIED; exit 25; }
+          stable=0
+          prev=''
+          for i in $(seq 1 30); do
+            f=$(focus_kind)
+            if [[ "$f" != "$prev" ]]; then echo "B3_COACH_FOCUS_PREFLIGHT_STATE $i $f"; prev="$f"; fi
+            if [[ "$f" == SYSTEM_ANR || "$f" == SYSTEM_ERROR ]]; then echo "B3_COACH_FOCUS_PREFLIGHT_FAIL $f"; exit 25; fi
+            if [[ "$f" == TARGET ]]; then stable=$((stable+1)); else stable=0; fi
+            if ((stable>=3)); then break; fi
+            sleep 1
+          done
+          if ((stable<3)); then echo "B3_COACH_FOCUS_PREFLIGHT_FAIL $f"; exit 25; fi
+          echo B3_COACH_FOCUS_PREFLIGHT_PASS
+          echo B3_EXPORT_START_ONCE
+          run_rc=0
+          timeout 220s adb -s "$serial" shell am instrument -w -e freshSyntheticDevice YES -e exportOnly YES "$component" >"$p/b3.log" 2>&1 &
+          trial=$!
+          prev=''
+          for i in $(seq 1 22); do
+            if ! kill -0 "$trial" 2>/dev/null; then break; fi
+            f=$(focus_kind)
+            if [[ "$f" != "$prev" ]]; then echo "B3_COACH_FOCUS_DURING $i $f"; prev="$f"; fi
+            sleep 2
+          done
+          wait "$trial" || run_rc=$?
+          python3 - "$p/b3.log" "$run_rc" <<'PY'
+          import json,re,sys
+          from pathlib import Path
+          report=Path(sys.argv[1]).read_text(errors="replace").splitlines()
+          prefix="INSTRUMENTATION_RESULT: evo_assertions_json="
+          items=[r.split(prefix,1)[1] for r in report if r.startswith(prefix)]
+          codes=[r for r in report if re.fullmatch(r"INSTRUMENTATION_CODE: -?\d+",r)]
+          if len(items)!=1 or len(codes)!=1:
+              print("B3_NO_COMPLETE_RECEIPT", "exit",int(sys.argv[2]), "code_count",len(codes))
+              if any("INSTRUMENTATION_FAILED" in line for line in report): print("B3_INSTRUMENTATION_FAILED")
+              sys.exit(1)
+          envelope=json.loads(items[0])
+          assert envelope.get("schema")=="evo.lab.assertions/v1"
+          cases=envelope["assertions"]
+          assert isinstance(cases,dict) and cases
+          allowed=set("""preflight renderer_boot renderer legacy_semantic compose_nav_diag entered_residual entered_after_coach coach_scope coach_more coach_route coach_active coach_control coach_result entered_after_steps steps_scope steps_route steps_detail steps_activate steps_google steps_off period period_28_week_includes_29
+              workout workout_route workout_parser workout_parser_off workout_parser_cancel
+              workout_parser_commit workout_history_frozen workout_coach_shared coach steps
+              steps_explicit_tap_and_off steps_provider_zero_nd_and_quota diary diary_boundary
+              export_v1_d28 export_v1_d29 export_v2_single_fixture_seed diary_v2_d29 diary_v2_d28 diary_v2_w28 diary_v2_slot2 diary_v2_w28_prepare diary_v2_slot2_reentry diary_week_probe_entry diary_week_probe_execution diary_cancel_receipt steps_group_execution export_group_execution diary_group_execution groups_completed steps_group_entry export_group_entry diary_group_entry steps_group_preconditions export_group_preflight diary_group_preflight steps_group_google steps_group_off diary_cancel_store diary_confirm_and_replay_ui_receipts diary_export_week
+              diary_amount_exact_and_week_export_bytes diary_second_slot_exact
+              diary_death_after_commit_before_ack diary_corrupt_preserved diary_legacy_golden
+              diary_durable_reopen export renderer_off""".split())
+          assert set(cases)<=allowed
+          reason_map={
+              "missing semantic node: v1 exact fixture day":"V1_DATE_MISSING",
+              "missing semantic node: v1 export receipt":"V1_RECEIPT_MISSING",
+              "v1 synthetic exact scope":"V1_SCHEMA_SCOPE",
+              "v1 label duplicated":"V1_DUPLICATE_LABEL",
+              "v1 null state mismatch":"V1_NULL_STATE",
+              "v1 finite numeric value":"V1_NUMERIC",
+              "v1 exact 12 metric labels":"V1_EXACT_12_LABELS",
+              "v1 exact null labels":"V1_EXACT_NULLS",
+              "v1 exact numeric zero labels":"V1_EXACT_ZEROS",
+              "N/D: independent diary journal not clean":"V2_FIXTURE_NOT_CLEAN",
+              "missing semantic node: V2 exact receipt":"V2_EXACT_RECEIPT_MISSING",
+              "missing semantic node: persisted 29 day":"V2_D29_CURRENT_FRAME_MISSING",
+              "missing semantic node: persisted 28 day":"V2_D28_CURRENT_FRAME_MISSING",
+              "missing semantic node: persisted 28 week":"V2_W28_CURRENT_FRAME_MISSING",
+              "missing semantic node: return to second meal day":"V2_SLOT2_DATE_MISSING",
+              "missing semantic node: second slot commit receipt":"V2_SLOT2_COMMIT_RECEIPT_MISSING",
+              "google control tree bound":"GOOGLE_TREE_BOUND",
+              "google control changed before action":"GOOGLE_CHANGED_BEFORE_CLICK",
+              "google control action rejected":"GOOGLE_ACTION_REJECTED",
+              "google control ambiguous":"GOOGLE_AMBIGUOUS",
+              "google actual button disabled":"GOOGLE_ACTUAL_DISABLED",
+              "google label no clickable ancestor":"GOOGLE_NO_CLICKABLE_ANCESTOR",
+              "google control disappeared":"GOOGLE_DISAPPEARED",
+              "google control not exposed":"GOOGLE_NOT_EXPOSED",
+              "group assertion did not pass":"GROUP_FAILURE",
+              "missing semantic node: independent default day 29":"GROUP_DEFAULT_DAY_ND",
+              "missing semantic node: actual export file size":"EXPORT_FILE_SIZE_MISSING",
+              "actual export file size":"EXPORT_FILE_SIZE",
+              "receipt/file parity":"EXPORT_RECEIPT_PARITY",
+              "synthetic schema and scope":"EXPORT_SCHEMA_SCOPE",
+              "12 metrics and zero/null preserved":"EXPORT_12_ZERO_NULL",
+              "missing semantic node: private journal reloaded":"DIARY_READBACK_UI_MISSING",
+              "missing semantic node: cancel UI receipt only":"DIARY_CANCEL_UI_MISSING",
+              "missing semantic node: commit UI receipt":"DIARY_COMMIT_UI_MISSING",
+              "missing semantic node: replay UI receipt":"DIARY_REPLAY_UI_MISSING",
+              "missing semantic node: V2 exact receipt":"DIARY_V2_EXACT_RECEIPT_MISSING",
+              "missing semantic node: export receipt":"EXPORT_RECEIPT_MISSING",
+              "missing semantic node: export day 28":"EXPORT_DATE28_MISSING",
+              "missing semantic node: exact diary day 29":"DIARY_DATE29_MISSING",
+              "missing semantic node: diary guard":"DIARY_GUARD_MISSING",
+              "V2 file bounds":"DIARY_V2_FILE_LIMIT",
+              "V2 file/digest":"DIARY_V2_DIGEST",
+              "V2 scope":"DIARY_V2_SCOPE",
+              "V2 scoped meal count":"DIARY_V2_MEAL_COUNT",
+              "later in-scope meal absent":"DIARY_V2_FUTURE_DAY",
+              "V2 exact intake":"DIARY_V2_TOTAL",
+              "click readiness timeout: evo.layout.tools (not visible)":"TOOLS_NOT_VISIBLE",
+              "click readiness timeout: evo.layout.tools (visible, observed disabled)":"TOOLS_DISABLED",
+              "click readiness timeout: evo.layout.tools (visible, no enabled click action)":"TOOLS_NO_ACTION",
+              "click readiness timeout: evo.layout.close (not visible)":"TOOLS_CLOSE_NOT_VISIBLE",
+              "click readiness timeout: evo.layout.close (visible, observed disabled)":"TOOLS_CLOSE_DISABLED",
+              "click readiness timeout: evo.layout.close (visible, no enabled click action)":"TOOLS_CLOSE_NO_ACTION",
+              "click readiness timeout: evo.lab.export.snapshot (not visible)":"EXPORT_BUTTON_NOT_VISIBLE",
+              "click readiness timeout: evo.lab.export.snapshot (visible, observed disabled)":"EXPORT_BUTTON_DISABLED",
+              "click readiness timeout: evo.lab.export.snapshot (visible, no enabled click action)":"EXPORT_BUTTON_NO_ACTION",
+              "click readiness timeout: evo.diary.persist.read (not visible)":"DIARY_READ_NOT_VISIBLE",
+              "click readiness timeout: evo.diary.persist.read (visible, observed disabled)":"DIARY_READ_DISABLED",
+              "click readiness timeout: evo.diary.persist.read (visible, no enabled click action)":"DIARY_READ_NO_ACTION",
+              "click readiness timeout: evo.diary.persist.preview (not visible)":"DIARY_PREVIEW_NOT_VISIBLE",
+              "click readiness timeout: evo.diary.persist.preview (visible, observed disabled)":"DIARY_PREVIEW_DISABLED",
+              "click readiness timeout: evo.diary.persist.preview (visible, no enabled click action)":"DIARY_PREVIEW_NO_ACTION",
+              "click readiness timeout: evo.diary.persist.cancel (not visible)":"DIARY_CANCEL_NOT_VISIBLE",
+              "click readiness timeout: evo.diary.persist.cancel (visible, observed disabled)":"DIARY_CANCEL_DISABLED",
+              "click readiness timeout: evo.diary.persist.cancel (visible, no enabled click action)":"DIARY_CANCEL_NO_ACTION",
+              "click readiness timeout: evo.diary.persist.commit (not visible)":"DIARY_COMMIT_NOT_VISIBLE",
+              "click readiness timeout: evo.diary.persist.commit (visible, observed disabled)":"DIARY_COMMIT_DISABLED",
+              "click readiness timeout: evo.diary.persist.commit (visible, no enabled click action)":"DIARY_COMMIT_NO_ACTION",
+              "click readiness timeout: evo.diary.persist.second (not visible)":"DIARY_ADD_SLOT_NOT_VISIBLE",
+              "click readiness timeout: evo.diary.persist.second (visible, observed disabled)":"DIARY_ADD_SLOT_DISABLED",
+              "click readiness timeout: evo.diary.persist.second (visible, no enabled click action)":"DIARY_ADD_SLOT_NO_ACTION",
+              "click readiness timeout: evo.route.food (not visible)":"DIARY_ROUTE_NOT_VISIBLE",
+              "click readiness timeout: evo.route.food (visible, observed disabled)":"DIARY_ROUTE_DISABLED",
+              "click readiness timeout: evo.route.food (visible, no enabled click action)":"DIARY_ROUTE_NO_ACTION",
+              "missing semantic node: steps context day 28":"STEPS_CONTEXT_DATE_MISSING",
+              "missing semantic node: steps route title":"STEPS_ROUTE_NOT_COMMITTED",
+              "legacy prereq not attested":"STEPS_LEGACY_GATE",
+              "missing semantic node: evo.route.steps":"STEPS_ROUTE_NODE_MISSING",
+              "action rejected: evo.route.steps":"STEPS_ROUTE_REJECTED",
+              "click readiness timeout: evo.route.steps (not visible)":"STEPS_ROUTE_NOT_VISIBLE",
+              "click readiness timeout: evo.route.steps (visible, observed disabled)":"STEPS_ROUTE_DISABLED",
+              "click readiness timeout: evo.route.steps (visible, no enabled click action)":"STEPS_ROUTE_NO_ACTION",
+              "missing semantic node: Dettaglio Passi LAB":"STEPS_DETAIL_NODE_MISSING",
+              "action rejected: Dettaglio Passi LAB":"STEPS_DETAIL_REJECTED",
+              "click readiness timeout: Dettaglio Passi LAB (not visible)":"STEPS_DETAIL_NOT_VISIBLE",
+              "click readiness timeout: Dettaglio Passi LAB (visible, observed disabled)":"STEPS_DETAIL_DISABLED",
+              "click readiness timeout: Dettaglio Passi LAB (visible, no enabled click action)":"STEPS_DETAIL_NO_ACTION",
+              "missing semantic node: Attiva Passi LAB":"STEPS_ACTIVATE_NODE_MISSING",
+              "action rejected: Attiva Passi LAB":"STEPS_ACTIVATE_REJECTED",
+              "click readiness timeout: Attiva Passi LAB (not visible)":"STEPS_ACTIVATE_NOT_VISIBLE",
+              "click readiness timeout: Attiva Passi LAB (visible, observed disabled)":"STEPS_ACTIVATE_DISABLED",
+              "click readiness timeout: Attiva Passi LAB (visible, no enabled click action)":"STEPS_ACTIVATE_NO_ACTION",
+              "missing semantic node: Carica sessioni Google sintetiche":"STEPS_GOOGLE_NODE_MISSING",
+              "action rejected: Carica sessioni Google sintetiche":"STEPS_GOOGLE_REJECTED",
+              "click readiness timeout: Carica sessioni Google sintetiche (not visible)":"STEPS_GOOGLE_NOT_VISIBLE",
+              "click readiness timeout: Carica sessioni Google sintetiche (visible, observed disabled)":"STEPS_GOOGLE_DISABLED",
+              "click readiness timeout: Carica sessioni Google sintetiche (visible, no enabled click action)":"STEPS_GOOGLE_NO_ACTION",
+              "missing semantic node: Disattiva Passi LAB":"STEPS_DEACTIVATE_NODE_MISSING",
+              "action rejected: Disattiva Passi LAB":"STEPS_DEACTIVATE_REJECTED",
+              "click readiness timeout: Disattiva Passi LAB (not visible)":"STEPS_DEACTIVATE_NOT_VISIBLE",
+              "click readiness timeout: Disattiva Passi LAB (visible, observed disabled)":"STEPS_DEACTIVATE_DISABLED",
+              "click readiness timeout: Disattiva Passi LAB (visible, no enabled click action)":"STEPS_DEACTIVATE_NO_ACTION",
+              "coach popup tree bound":"COACH_POPUP_TREE_LIMIT",
+              "coach popup target id mismatch":"COACH_POPUP_ID_MISMATCH",
+              "coach popup action rejected":"COACH_POPUP_ACTION_REJECTED",
+              "coach popup ambiguous":"COACH_POPUP_AMBIGUOUS",
+              "coach popup target not clickable":"COACH_POPUP_NOT_CLICKABLE",
+              "coach popup target not exposed":"COACH_POPUP_NOT_EXPOSED",
+              "coach popup no app window":"COACH_POPUP_NO_APP_WINDOW",
+              "missing semantic node: coach context day 28":"COACH_CONTEXT_DATE_MISSING",
+              "missing semantic node: coach Bodybuilding route":"COACH_ROUTE_NOT_COMMITTED",
+              "missing semantic node: coach active section":"COACH_SECTION_NOT_VISIBLE",
+              "missing semantic node: coach isolated scenario":"COACH_EXACT_RESULT_MISSING",
+              "legacy prereq not attested":"COACH_LEGACY_GATE",
+              "action rejected: evo.nav.more":"COACH_MORE_ACTION_REJECTED",
+              "click readiness timeout: evo.nav.more (not visible)":"COACH_MORE_NOT_VISIBLE",
+              "click readiness timeout: evo.nav.more (visible, observed disabled)":"COACH_MORE_DISABLED",
+              "click readiness timeout: evo.nav.more (visible, no enabled click action)":"COACH_MORE_NO_ACTION",
+              "action rejected: evo.route.coach":"COACH_ROUTE_ACTION_REJECTED",
+              "click readiness timeout: evo.route.coach (not visible)":"COACH_ROUTE_NOT_VISIBLE",
+              "click readiness timeout: evo.route.coach (visible, observed disabled)":"COACH_ROUTE_DISABLED",
+              "click readiness timeout: evo.route.coach (visible, no enabled click action)":"COACH_ROUTE_NO_ACTION",
+              "action rejected: evo.coach.history.fixture":"COACH_FIXTURE_ACTION_REJECTED",
+              "click readiness timeout: evo.coach.history.fixture (not visible)":"COACH_FIXTURE_NOT_VISIBLE",
+              "click readiness timeout: evo.coach.history.fixture (visible, observed disabled)":"COACH_FIXTURE_DISABLED",
+              "click readiness timeout: evo.coach.history.fixture (visible, no enabled click action)":"COACH_FIXTURE_NO_ACTION",
+              "mismatched click target: evo.period.week":"WEEK_MISMATCHED_CLICK_TARGET",
+              "mismatched click target: evo.fixture.day.2026-03-29":"DAY29_MISMATCHED_CLICK_TARGET",
+              "mismatched click target: evo.fixture.day.2026-03-28":"DAY28_MISMATCHED_CLICK_TARGET",
+              "NO_ACTIVE_ROOT":"LEGACY_NO_ACTIVE_ROOT",
+              "OTHER_ACTIVE_PACKAGE":"LEGACY_OTHER_ACTIVE_PACKAGE",
+              "TARGET_NO_VISIBLE_LABEL":"LEGACY_TARGET_NO_VISIBLE_LABEL",
+              "action rejected: evo.lab.renderer":"COMPOSE_TOGGLE_ACTION_REJECTED",
+              "click readiness timeout: evo.lab.renderer (visible, observed disabled)":"COMPOSE_TOGGLE_DISABLED",
+              "click readiness timeout: evo.lab.renderer (visible, no enabled click action)":"COMPOSE_TOGGLE_NO_ACTION",
+              "click readiness timeout: evo.lab.renderer (not visible)":"COMPOSE_TOGGLE_NOT_VISIBLE",
+              "action rejected: evo.period.week":"WEEK_ACTION_REJECTED",
+              "click readiness timeout: evo.period.week (visible, observed disabled)":"WEEK_DISABLED",
+              "click readiness timeout: evo.period.week (visible, no enabled click action)":"WEEK_NO_ACTION",
+              "click readiness timeout: evo.period.week (not visible)":"WEEK_NOT_VISIBLE",
+              "action rejected: evo.fixture.day.2026-03-29":"DAY29_ACTION_REJECTED",
+              "click readiness timeout: evo.fixture.day.2026-03-29 (visible, observed disabled)":"DAY29_DISABLED",
+              "click readiness timeout: evo.fixture.day.2026-03-29 (visible, no enabled click action)":"DAY29_NO_ACTION",
+              "click readiness timeout: evo.fixture.day.2026-03-29 (not visible)":"DAY29_NOT_VISIBLE",
+              "action rejected: evo.fixture.day.2026-03-28":"DAY28_ACTION_REJECTED",
+              "click readiness timeout: evo.fixture.day.2026-03-28 (visible, observed disabled)":"DAY28_DISABLED",
+              "click readiness timeout: evo.fixture.day.2026-03-28 (visible, no enabled click action)":"DAY28_NO_ACTION",
+              "click readiness timeout: evo.fixture.day.2026-03-28 (not visible)":"DAY28_NOT_VISIBLE",
+              "missing semantic node: evo.fixture.day.2026-03-28":"DAY28_CONTROL_MISSING",
+              "no accessible click: evo.fixture.day.2026-03-28":"DAY28_CONTROL_NOT_CLICKABLE",
+              "missing semantic node: evo.fixture.day.2026-03-29":"DAY29_CONTROL_MISSING",
+              "no accessible click: evo.fixture.day.2026-03-29":"DAY29_CONTROL_NOT_CLICKABLE",
+              "missing semantic node: evo.period.week":"WEEK_CONTROL_MISSING",
+              "no accessible click: evo.period.week":"WEEK_CONTROL_NOT_CLICKABLE",
+              "missing semantic node: 28 day":"DAY28_NOT_OBSERVED",
+              "missing semantic node: selected 28 belongs to week ending 29":"WEEK_RANGE_NOT_OBSERVED",
+              "missing semantic node: observed coverage ceiling":"COVERAGE_29_NOT_OBSERVED",
+              "missing semantic node: 29 day":"DAY29_NOT_OBSERVED",
+              "missing semantic node: Vista legacy interattiva (LAB, dati sintetici)":"LEGACY_VIEW_MISSING",
+              "missing semantic node: evo.lab.renderer":"COMPOSE_TOGGLE_MISSING",
+              "no accessible click: evo.lab.renderer":"COMPOSE_TOGGLE_NOT_CLICKABLE",
+              "missing semantic node: navigation":"COMPOSE_NAV_MISSING",
+              "missing semantic node: evo.nav.more":"COACH_MORE_MISSING",
+              "no accessible click: evo.nav.more":"COACH_MORE_NOT_CLICKABLE",
+              "missing semantic node: evo.route.coach":"COACH_ENTRY_MISSING",
+              "no accessible click: evo.route.coach":"COACH_ENTRY_NOT_CLICKABLE",
+              "missing semantic node: evo.coach.history.fixture":"COACH_FIXTURE_MISSING",
+              "no accessible click: evo.coach.history.fixture":"COACH_FIXTURE_NOT_CLICKABLE",
+              "missing semantic node: coach isolated scenario":"COACH_RESULT_MISSING"
+          }
+          for boot in ("wrong_document","controls_missing","module_not_mounted","off",
+                       "controls_inconsistent","snapshot_pending","snapshot_mismatch","view_unavailable",
+                       "no_callback","callback_timeout","invalid_callback",
+                       "ui_dispatch_timeout","ui_probe_timeout","webview_callback_timeout","ui_probe_error"):
+              reason_map["legacy boot not ready: "+boot]="LEGACY_BOOT_"+boot.upper()
+          counts={x:0 for x in ("PASS","FAIL","N/D")}
+          for gate in ("D28_INPUT","W28_FRAME"):
+              for category in ("NO_TARGET_ROOT","EXACT_HIDDEN","EXACT_NOT_OBSERVED","TAG_NOT_EXPOSED"):
+                  reason_map[f"{gate}:{category}"]=f"{gate}_{category}"
+          for name, result in sorted(cases.items()):
+              status=result["status"]
+              assert status in counts
+              counts[status]+=1
+              detail=result.get("detail","")
+              why=reason_map.get(detail.removeprefix("FAIL: "),"UNCLASSIFIED") if status=="FAIL" else "NONE"
+              print(f"B3_ASSERT {name} {status} {why}")
+          print(codes[0])
+          print("B3_COUNTS",counts)
+          def status(name): return cases.get(name,{}).get("status")
+          groups=("export_group_execution","diary_group_execution")
+          if status("groups_completed")!="PASS" or not all(status(k) in ("PASS","FAIL") for k in groups):
+              print("B3_EXPORT_NO_COMPLETE_MATRIX")
+              sys.exit(1)
+          assert status("steps_group_execution")=="N/D"
+          assert report.count("INSTRUMENTATION_RESULT: summary=PARTIAL: R094 residual exports only; prior passes not repeated")==1
+          assert all(status(k) in (None,"N/D") for k in ("export_v1_d28","diary_v2_d29","diary_v2_d28"))
+          print("B3_EXPORT_COMPLETE_MATRIX",*(status(k) for k in groups))
+          if sys.argv[2]!="0" or counts["FAIL"] or codes[0]!="INSTRUMENTATION_CODE: 1": sys.exit(1)
+          for slot in ("export_v1_d29","diary_v2_w28","diary_v2_slot2"):
+              assert status(slot)=="PASS"
+          assert status("diary_week_probe_execution")=="PASS"
+          print("B3_RESIDUAL_EXPORTS_PASS_MANUAL_REMAINS")
+          PY
