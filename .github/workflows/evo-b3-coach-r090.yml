@@ -72,10 +72,10 @@ jobs:
               assert hashlib.sha256(app).hexdigest()==expected["app.apk"]
               (root/"app.apk").write_bytes(app)
           path.unlink()
-          expected_runner="d16bb32ad213403ce85500f74f8241e13ce634532ab994946b6415fd81f9f072"
+          expected_runner="d448c7f604ed341f389fea1896feea16a0a83ec74a43a0bf5c5b8b8ce9b958d4"
           assert re.fullmatch(r"[a-f0-9]{40,64}",expected_runner) and len(expected_runner)==64
           runner_req=urllib.request.Request(
-              f"https://api.github.com/repos/{repo}/contents/EVO-B3-R090-CoachGate-Runner-signed.apk?ref={sha}",
+              f"https://api.github.com/repos/{repo}/contents/EVO-B3-R090-CoachPopup-Runner-signed.apk?ref={sha}",
               headers=dict(request.header_items()))
           try:
               with urllib.request.build_opener(NoRedirect()).open(runner_req,timeout=30) as res:
@@ -225,6 +225,13 @@ jobs:
               diary_durable_reopen export renderer_off""".split())
           assert set(cases)<=allowed
           reason_map={
+              "coach popup tree bound":"COACH_POPUP_TREE_LIMIT",
+              "coach popup target id mismatch":"COACH_POPUP_ID_MISMATCH",
+              "coach popup action rejected":"COACH_POPUP_ACTION_REJECTED",
+              "coach popup ambiguous":"COACH_POPUP_AMBIGUOUS",
+              "coach popup target not clickable":"COACH_POPUP_NOT_CLICKABLE",
+              "coach popup target not exposed":"COACH_POPUP_NOT_EXPOSED",
+              "coach popup no app window":"COACH_POPUP_NO_APP_WINDOW",
               "missing semantic node: coach context day 28":"COACH_CONTEXT_DATE_MISSING",
               "missing semantic node: coach Bodybuilding route":"COACH_ROUTE_NOT_COMMITTED",
               "missing semantic node: coach active section":"COACH_SECTION_NOT_VISIBLE",
