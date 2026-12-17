@@ -169,10 +169,14 @@ jobs:
             local line
             line=$(ad shell dumpsys window | tr -d '\r' | grep -m1 'mCurrentFocus=Window{' || true)
             case "$line" in
-              *it.eufemio.evo30.integratedlab/*) printf 'TARGET\n';;
+              *"Application Not Responding:"*|*"App not responding"*) printf 'SYSTEM_ANR\n';;
+              *"Application Error:"*|*"Application Stopped:"*) printf 'SYSTEM_ERROR\n';;
+              *"Splash Screen it.eufemio.evo30.integratedlab"*|*"Starting it.eufemio.evo30.integratedlab"*) printf 'TARGET_SPLASH\n';;
+              *it.eufemio.evo30.integratedlab/*|*" it.eufemio.evo30.integratedlab}") printf 'TARGET\n';;
               *com.android.systemui/*|*com.android.permissioncontroller/*|*com.google.android.permissioncontroller/*) printf 'SYSTEM_UI\n';;
               *com.android.launcher*|*com.google.android.apps.nexuslauncher*) printf 'LAUNCHER\n';;
               '') printf 'NO_WINDOW\n';;
+              *PopupWindow*) printf 'POPUP_WINDOW\n';;
               *) printf 'OTHER_WINDOW\n';;
             esac
           }
@@ -180,8 +184,11 @@ jobs:
           startup=$(timeout 20s adb -s "$serial" shell am start -W -n "$target_activity" | tr -d '\r')
           grep -Fxq 'Status: ok' <<<"$startup" || { echo B3_COACH_FOREGROUND_START_UNVERIFIED; exit 25; }
           stable=0
-          for i in $(seq 1 12); do
+          prev=''
+          for i in $(seq 1 30); do
             f=$(focus_kind)
+            if [[ "$f" != "$prev" ]]; then echo "B3_COACH_FOCUS_PREFLIGHT_STATE $i $f"; prev="$f"; fi
+            if [[ "$f" == SYSTEM_ANR || "$f" == SYSTEM_ERROR ]]; then echo "B3_COACH_FOCUS_PREFLIGHT_FAIL $f"; exit 25; fi
             if [[ "$f" == TARGET ]]; then stable=$((stable+1)); else stable=0; fi
             if ((stable>=3)); then break; fi
             sleep 1
