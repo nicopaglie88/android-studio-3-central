@@ -37,6 +37,8 @@ import it.evoluzione.evo4.ui.aggiornamenti.AggiornamentiViewModel
 import it.evoluzione.evo4.ui.account.AccountScreen
 import it.evoluzione.evo4.ui.account.AccountViewModel
 import it.evoluzione.evo4.ui.account.SessionStore
+import it.evoluzione.evo4.ui.allegati.AllegatiScreen
+import it.evoluzione.evo4.ui.allegati.AllegatiViewModel
 import it.evoluzione.evo4.ui.impostazioni.ImpostazioniScreen
 import it.evoluzione.evo4.ui.impostazioni.ImpostazioniViewModel
 import it.evoluzione.evo4.ui.impostazioni.SettingsStore
@@ -93,6 +95,7 @@ class MainActivity : ComponentActivity() {
         val storiciViewModel = StoriciViewModel(repository)
         val backupViewModel = BackupViewModel(repository)
         val aggiornamentiViewModel = AggiornamentiViewModel()
+        val allegatiViewModel = AllegatiViewModel()
         val accountPrefs = getSharedPreferences("evo4_account", MODE_PRIVATE)
         val accountViewModel = AccountViewModel(object : SessionStore {
             override fun readRaw(): String? = accountPrefs.getString("session", null)
@@ -132,6 +135,7 @@ class MainActivity : ComponentActivity() {
                 var showBackup by remember { mutableStateOf(false) }
                 var showAggiornamenti by remember { mutableStateOf(false) }
                 var showAccount by remember { mutableStateOf(false) }
+                var showAllegati by remember { mutableStateOf(false) }
                 var showImpostazioni by remember { mutableStateOf(false) }
                 var showMisura by remember { mutableStateOf(false) }
                 var misuraFocusWater by remember { mutableStateOf(false) }
@@ -162,6 +166,17 @@ class MainActivity : ComponentActivity() {
                         ImpostazioniScreen(currentImpostazioni,
                             onBack = { showImpostazioni = false; altroViewModel.load(); showAltro = true },
                             onSave = { s, w, kg -> impostazioniViewModel.save(s, w, kg) })
+                    }
+                } else if (showAllegati) {
+                    val allegatiState by allegatiViewModel.state.collectAsState()
+                    val currentAllegati = allegatiState
+                    if (currentAllegati == null) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Text("Caricamento dati locali…", color = EvoTokens.Silver)
+                        }
+                    } else {
+                        AllegatiScreen(currentAllegati,
+                            onBack = { showAllegati = false; altroViewModel.load(); showAltro = true })
                     }
                 } else if (showAccount) {
                     val accountState by accountViewModel.state.collectAsState()
@@ -243,6 +258,10 @@ class MainActivity : ComponentActivity() {
                                     showAltro = false
                                     accountViewModel.load()
                                     showAccount = true
+                                } else if (route == "allegati") {
+                                    showAltro = false
+                                    allegatiViewModel.load()
+                                    showAllegati = true
                                 }
                             })
                     }
