@@ -2,7 +2,9 @@ package it.evoluzione.evo4
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.health.connect.client.PermissionController
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Text
@@ -14,7 +16,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import it.evoluzione.evo4.data.local.room.EvoDatabaseFactory
-import it.evoluzione.evo4.data.remote.NotConnectedRemoteDataSource
+import it.evoluzione.evo4.data.remote.AppRemoteConfig
+import it.evoluzione.evo4.data.remote.RemoteSourceFactory
+import it.evoluzione.evo4.data.remote.UrlConnectionHttpGet
 import it.evoluzione.evo4.data.repository.EvoRepository
 import it.evoluzione.evo4.ui.allenamento.AllenamentoScreen
 import it.evoluzione.evo4.ui.allenamento.AllenamentoViewModel
@@ -50,8 +54,10 @@ import it.evoluzione.evo4.ui.theme.EvoTokens
 /**
  * Home EVO 4.0 (SPEC-HOME, disegno approvato da Nicola il 2026-12-19).
  * Dati REALI da Room via HomeViewModel/EvoRepository: finché Room è vuota
- * (trasporto sync client non ancora collegato) le card mostrano gli stati
- * vuoti/N-D onesti di SPEC-HOME — nessun dato finto.
+ * le card mostrano gli stati vuoti/N-D onesti di SPEC-HOME — nessun dato finto.
+ * Sorgente remota via RemoteSourceFactory su chiave build-time
+ * (BuildConfig.SUPABASE_API_KEY): senza chiave resta NotConnected,
+ * con chiave (setup di Nicola) parte il trasporto PostgREST reale.
  */
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -61,15 +67,19 @@ class MainActivity : ComponentActivity() {
             dailyDao = db.dailyValueDao(),
             foodDao = db.foodDao(),
             syncStateDao = db.syncStateDao(),
-            remote = NotConnectedRemoteDataSource,
+            remote = RemoteSourceFactory.create(
+                AppRemoteConfig.fromBuildKey(BuildConfig.SUPABASE_API_KEY)
+            ) { UrlConnectionHttpGet() },
             workoutDao = db.workoutDao(),
         )
+        // Sync periodica WorkManager (politica SyncSchedule, KEEP: nessun duplicato ai riavvii).
+        it.evoluzione.evo4.data.sync.EvoSyncScheduler.schedule(this)
         val settingsPrefsEarly = getSharedPreferences("evo4_settings", MODE_PRIVATE)
         val viewModel = HomeViewModel(repository) {
             it.evoluzione.evo4.ui.impostazioni.parseSettings(settingsPrefsEarly.getString("settings", null))
         }
         viewModel.load()
-        val evoluzioneViewModel = EvoluzioneViewModel(repository)
+        val evoluzioneViewModel = EvoluzioneViewModel(repository, it.evoluzione.evo4.data.health.HealthConnectReader(this))
         val detailViewModel = DetailViewModel(repository)
         val allenamentoViewModel = AllenamentoViewModel(repository)
         val sedutaViewModel = SedutaViewModel(repository)
@@ -87,14 +97,20 @@ class MainActivity : ComponentActivity() {
                 settingsPrefs.edit().putString("settings", raw).apply()
             }
         })
-                val pkgInfo = try {
-                    packageManager.getPackageInfo(packageName, 0)
-                } catch (e: Exception) {
-                    null
-                }
-                val installedVersionName: String? = pkgInfo?.versionName
+        val pkgInfo = try {
+            packageManager.getPackageInfo(packageName, 0)
+        } catch (e: Exception) {
+            null
+        }
+        val installedVersionName: String? = pkgInfo?.versionName
         val installedVersionCode: Long = pkgInfo?.longVersionCode ?: 0L
         setContent {
+            // Launcher permessi Health Connect (passo 29): contratto ufficiale
+            // connect-client 1.1.0; l'esito (permessi realmente concessi) va al
+            // ViewModel, che dichiara lo stato senza leggere/scrivere dati.
+            val hcPermissionLauncher = rememberLauncherForActivityResult(
+                PermissionController.createRequestPermissionResultContract()
+            ) { granted -> evoluzioneViewModel.onHealthConnectPermissionsResult(granted) }
             EvoTheme {
                 var showEvoluzione by remember { mutableStateOf(false) }
                 var showAllenamento by remember { mutableStateOf(false) }
@@ -292,7 +308,16 @@ class MainActivity : ComponentActivity() {
                             Text("Caricamento dati locali…", color = EvoTokens.Silver)
                         }
                     } else {
-                        EvoluzioneScreen(currentEvo) { showEvoluzione = false }
+                        EvoluzioneScreen(currentEvo,
+                            onBack = { showEvoluzione = false; viewModel.load() },
+                            onSyncNow = { evoluzioneViewModel.syncNow() },
+                            onImportHealthConnect = { evoluzioneViewModel.importHealthConnect() },
+                            onImportFitbit = { evoluzioneViewModel.importFitbit() },
+                            onRequestHealthConnectPermissions = {
+                                hcPermissionLauncher.launch(
+                                    it.evoluzione.evo4.data.health.HealthConnectPermissionRequest.permissionsToRequest()
+                                )
+                            })
                     }
                 } else {
                     val homeState by viewModel.state.collectAsState()
