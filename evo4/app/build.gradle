@@ -3,10 +3,14 @@ plugins {
     id 'org.jetbrains.kotlin.plugin.compose' version '2.2.21'
     id 'com.google.devtools.ksp' version '2.3.6'
 }
+// Chiave per-progetto Supabase: SOLO da proprieta' Gradle o env, mai nel sorgente.
+// Senza valore resta "" e l'app parte non collegata (RemoteSourceFactory -> NotConnected).
+def evo4SupabaseApiKey = (project.findProperty('evo4SupabaseApiKey') ?: System.getenv('EVO4_SUPABASE_API_KEY') ?: '').toString()
 android {
     namespace 'it.evoluzione.evo4'
     compileSdk 36
     defaultConfig {
+        buildConfigField 'String', 'SUPABASE_API_KEY', '"' + evo4SupabaseApiKey + '"'
         applicationId 'it.evoluzione.evo4'
         minSdk 33
         targetSdk 36
@@ -29,5 +33,9 @@ dependencies {
     implementation 'androidx.room:room-runtime:2.7.2'
     implementation 'androidx.room:room-ktx:2.7.2'
     ksp 'androidx.room:room-compiler:2.7.2'
-    // WorkManager / Health Connect / Vico: aggiunti nei lotti sync/fonti/grafici.
+    // WorkManager 2.10.0 (verificato su Google Maven il 2026-12-19): sync periodica (SyncSchedule/EvoSyncWorker).
+    implementation 'androidx.work:work-runtime-ktx:2.10.0'
+    // Health Connect client 1.1.0 stabile (verificato su Google Maven il 2026-12-19): lettore fonti (HealthConnectReader).
+    implementation 'androidx.health.connect:connect-client:1.1.0'
+    // Vico: aggiunto nel lotto grafici.
 }
