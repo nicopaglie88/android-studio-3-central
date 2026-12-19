@@ -45,6 +45,10 @@ import it.evoluzione.evo4.ui.notifiche.NotificheViewModel
 import it.evoluzione.evo4.ui.sicurezza.SicurezzaScreen
 import it.evoluzione.evo4.ui.sicurezza.SicurezzaStore
 import it.evoluzione.evo4.ui.sicurezza.SicurezzaViewModel
+import it.evoluzione.evo4.ui.cancellazione.CancellazioneScreen
+import it.evoluzione.evo4.ui.cancellazione.CancellazioneStore
+import it.evoluzione.evo4.ui.cancellazione.CancellazioneViewModel
+import it.evoluzione.evo4.ui.cancellazione.DataInventory
 import it.evoluzione.evo4.ui.impostazioni.ImpostazioniScreen
 import it.evoluzione.evo4.ui.impostazioni.ImpostazioniViewModel
 import it.evoluzione.evo4.ui.impostazioni.SettingsStore
@@ -126,6 +130,26 @@ class MainActivity : ComponentActivity() {
             java.security.SecureRandom().nextBytes(bytes)
             bytes.joinToString("") { "%02x".format(it) }
         })
+        val cancellazionePrefs = getSharedPreferences("evo4_cancellazione", MODE_PRIVATE)
+        val cancellazioneViewModel = CancellazioneViewModel(object : CancellazioneStore {
+            override fun readRaw(): String? = cancellazionePrefs.getString("record", null)
+            override fun writeRaw(raw: String) {
+                cancellazionePrefs.edit().putString("record", raw).apply()
+            }
+        }, inventoryProvider = {
+            // Inventario da soli conteggi reali locali (Room): giorni con
+            // dati, pasti, sedute, pesate (misure), schede. Allegati: nessun
+            // conteggio locale reale disponibile (storico vuoto, passo 44).
+            val today = java.time.LocalDate.now()
+            DataInventory(
+                days = repository.snapshotsBetween("2000-01-01", today.toString()).size,
+                meals = repository.mealCount(),
+                workouts = repository.allSessions().size,
+                measures = repository.weightHistory().size,
+                attachments = 0,
+                plans = repository.allPlans().size,
+            )
+        })
         val accountPrefs = getSharedPreferences("evo4_account", MODE_PRIVATE)
         val accountViewModel = AccountViewModel(object : SessionStore {
             override fun readRaw(): String? = accountPrefs.getString("session", null)
@@ -168,6 +192,7 @@ class MainActivity : ComponentActivity() {
                 var showAllegati by remember { mutableStateOf(false) }
                 var showNotifiche by remember { mutableStateOf(false) }
                 var showSicurezza by remember { mutableStateOf(false) }
+                var showCancellazione by remember { mutableStateOf(false) }
                 var showImpostazioni by remember { mutableStateOf(false) }
                 var showMisura by remember { mutableStateOf(false) }
                 var misuraFocusWater by remember { mutableStateOf(false) }
@@ -239,6 +264,19 @@ class MainActivity : ComponentActivity() {
                             onDisableLock = { sicurezzaViewModel.disableLock(it) },
                             onSelectBiometria = { sicurezzaViewModel.selectBiometria() },
                             onSetAutoLock = { sicurezzaViewModel.setAutoLock(it) })
+                    }
+                } else if (showCancellazione) {
+                    val cancellazioneState by cancellazioneViewModel.state.collectAsState()
+                    val currentCancellazione = cancellazioneState
+                    if (currentCancellazione == null) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Text("Caricamento dati locali…", color = EvoTokens.Silver)
+                        }
+                    } else {
+                        CancellazioneScreen(currentCancellazione,
+                            onBack = { showCancellazione = false; altroViewModel.load(); showAltro = true },
+                            onConfirmDeletion = { cancellazioneViewModel.confirmDeletion(it) },
+                            onUndoDeletion = { cancellazioneViewModel.undoDeletion() })
                     }
                 } else if (showAccount) {
                     val accountState by accountViewModel.state.collectAsState()
@@ -332,6 +370,10 @@ class MainActivity : ComponentActivity() {
                                     showAltro = false
                                     sicurezzaViewModel.load()
                                     showSicurezza = true
+                                } else if (route == "cancellazione") {
+                                    showAltro = false
+                                    cancellazioneViewModel.load()
+                                    showCancellazione = true
                                 }
                             })
                     }
