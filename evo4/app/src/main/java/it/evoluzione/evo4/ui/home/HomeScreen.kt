@@ -10,6 +10,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -28,7 +32,7 @@ import it.evoluzione.evo4.ui.theme.EvoTokens
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(state: HomeState, onCardClick: (String) -> Unit = {}) {
-    var showQuickAdd by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+        var showQuickAdd by remember { mutableStateOf(false) }
     Scaffold(
         containerColor = EvoTokens.Bg,
         bottomBar = { EvoBottomBarBar({ showQuickAdd = true }, onCardClick) },
