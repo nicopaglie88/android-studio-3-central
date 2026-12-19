@@ -1,0 +1,72 @@
+import it.evoluzione.evo4.data.model.*
+import it.evoluzione.evo4.ui.home.*
+
+/**
+ * Verifica host dell'assemblatore Home (aggancio Home <-> repository, passo 2026-12-19).
+ * Fixture ancorata ai dati REALI 2026-12-18 già verificati nei run precedenti
+ * (passi 24110, cardio 179, sonno 370, peso 82,4); il fabbisogno 2270 e il pasto
+ * da 1850 kcal sono la stessa fixture di HomeCheck, per attesa delta -420.
+ */
+fun main() {
+    fun snap(date: String, vararg v: Pair<String, Double>) = DaySnapshot.from(
+        v.map { DailyValueRecord(it.first, date, it.second, null, "health_connect") }, date)
+    fun meal(id: String, date: String, kcal: Double) = FoodMealRecord(id, date, "lunch", "app",
+        externalRequestId = null, items = listOf(FoodItemRecord("Voce", null, null, kcal, 0.0, 0.0, 0.0, null, null)))
+
+    val today = snap("2026-12-18",
+        "steps" to 24110.0, "cardio_training_min" to 179.0, "strength_training_min" to 51.0,
+        "sleep_duration_min" to 370.0, "weight_kg" to 82.4, "total_calories_kcal" to 2270.0)
+    val d16 = snap("2026-12-16", "cardio_training_min" to 60.0, "total_calories_kcal" to 2100.0)
+    val d17 = snap("2026-12-17", "total_calories_kcal" to 2200.0) // fabbisogno ma NESSUN pasto: escluso dai delta
+    val week = listOf(d16, d17, today)
+    val diaries = mapOf(
+        "2026-12-16" to DayDiary("2026-12-16", listOf(meal("a", "2026-12-16", 1800.0))),
+        "2026-12-17" to DayDiary("2026-12-17", emptyList()),
+        "2026-12-18" to DayDiary("2026-12-18", listOf(meal("b", "2026-12-18", 1850.0))),
+    )
+    val weights = listOf("2026-12-11" to 83.0, "2026-12-14" to 82.9, "2026-12-18" to 82.4)
+    val st = assembleHome(HomeWeekInput(today, diaries.getValue("2026-12-18"), week, diaries, weights,
+        hasAnyPlan = true, inProgressWorkout = null,
+        sync = SyncStripState(SyncKind.NOT_CONNECTED, "○ Sync non collegata · dati locali sul telefono")))
+
+    val bal = st.balance as BalanceState.Ready
+    check(bal.deltaKcal == -420.0 && bal.label == "deficit") { "fabbisogno da total_calories_kcal: $bal" }
+    val steps = st.steps as StepsState.Ready
+    check(steps.total == 24110.0 && steps.sourceLabel == "Health Connect" && steps.sourceTime == null) { "fonte passi onesta: $steps" }
+    val trend = st.trend as TrendState.Ready
+    check(trend.summary.contains("delta medio −360 kcal") && trend.summary.contains("2/7 allenamenti")) {
+        "trend: delta solo giorni con pasti+fabbisogno (-300, -420), workout 2 giorni: ${trend.summary}" }
+    val body = st.body as BodyState.Ready
+    check(body.weightKg == 82.4 && !body.stale && body.weightDateLabel == "2026-12-18") { "corpo oggi: $body" }
+    check(st.hero.kind == HeroKind.REST) { "hero senza azioni dovute: ${st.hero}" }
+
+    // Pesata vecchia (fuori settimana): card Corpo la mostra stale, hero chiede la pesata (>3g)
+    val stOld = assembleHome(HomeWeekInput(today.copy(values = today.values - "weight_kg"),
+        diaries.getValue("2026-12-18"), week, diaries,
+        listOf("2026-12-11" to 83.0, "2026-12-13" to 82.9),
+        hasAnyPlan = true, inProgressWorkout = null,
+        sync = SyncStripState(SyncKind.NOT_CONNECTED, "x")))
+    val bodyOld = stOld.body as BodyState.Ready
+    check(bodyOld.weightKg == 82.9 && bodyOld.stale) { "pesata fuori settimana stale: $bodyOld" }
+    check(stOld.hero.kind == HeroKind.MISSING_WEIGHT) { "hero pesata 5 giorni fa: ${stOld.hero}" }
+    check(stOld.trend is TrendState.Ready) { "trend resta dai delta anche senza pesate in settimana: ${stOld.trend}" }
+
+    // Seduta in corso batte tutto (precedenza SPEC §2.2), nessuna scheda -> crea scheda
+    val stActive = assembleHome(HomeWeekInput(today, diaries.getValue("2026-12-18"), week, diaries, weights,
+        hasAnyPlan = true, inProgressWorkout = "Scheda A · Giorno 1",
+        sync = SyncStripState(SyncKind.NOT_CONNECTED, "x")))
+    check(stActive.hero.kind == HeroKind.RESUME_WORKOUT) { "hero seduta in corso: ${stActive.hero}" }
+    val stNoPlan = assembleHome(HomeWeekInput(today, diaries.getValue("2026-12-18"), week, diaries, weights,
+        hasAnyPlan = false, inProgressWorkout = null,
+        sync = SyncStripState(SyncKind.NOT_CONNECTED, "x")))
+    check(stNoPlan.hero.kind == HeroKind.CREATE_FIRST_PLAN) { "hero nessuna scheda: ${stNoPlan.hero}" }
+
+    // Vuoto totale: stati onesti, nessun numero inventato
+    val emptySnap = DaySnapshot("2026-12-19", emptyMap())
+    val stEmpty = assembleHome(HomeWeekInput(emptySnap, DayDiary("2026-12-19", emptyList()),
+        listOf(emptySnap), emptyMap(), emptyList(), hasAnyPlan = false, inProgressWorkout = null,
+        sync = SyncStripState(SyncKind.NOT_CONNECTED, "○ Fonti non collegate · Tocca per collegare")))
+    check(stEmpty.balance is BalanceState.Empty && stEmpty.steps is StepsState.NoSource && stEmpty.body is BodyState.NoWeight) { "vuoto onesto: $stEmpty" }
+
+    println("HomeAssemblerCheck OK: fabbisogno da total_calories_kcal (delta -420 deficit), fonte passi Health Connect senza ora inventata, trend delta medio -360 su soli giorni con pasti+fabbisogno, 2/7 allenamenti, pesata fuori settimana stale + hero pesata mancante, precedenza seduta in corso, vuoto onesto")
+}

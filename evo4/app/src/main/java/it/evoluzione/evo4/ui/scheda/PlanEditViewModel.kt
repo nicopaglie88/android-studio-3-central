@@ -1,0 +1,83 @@
+package it.evoluzione.evo4.ui.scheda
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import it.evoluzione.evo4.data.model.WorkoutPlanRecord
+import it.evoluzione.evo4.data.repository.EvoRepository
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
+import java.time.Instant
+import java.util.UUID
+
+data class PlanEditState(
+    val plans: List<WorkoutPlanRecord>,
+    val selected: WorkoutPlanRecord?,
+)
+
+/**
+ * ViewModel editor schede: carica le schede da Room, applica le operazioni
+ * pure di PlanEditLogic e persiste subito via EvoRepository.savePlan
+ * (UUID client generato qui alla creazione, mai rigenerato nelle modifiche).
+ */
+class PlanEditViewModel(private val repository: EvoRepository) : ViewModel() {
+
+    private val _state = MutableStateFlow<PlanEditState?>(null)
+    val state: StateFlow<PlanEditState?> = _state
+
+    fun load(selectId: String? = null) {
+        viewModelScope.launch {
+            val plans = repository.allPlans()
+            val selected = plans.firstOrNull { it.id == selectId }
+                ?: _state.value?.selected?.let { cur -> plans.firstOrNull { it.id == cur.id } }
+                ?: plans.firstOrNull { it.isActive } ?: plans.firstOrNull()
+            _state.value = PlanEditState(plans, selected)
+        }
+    }
+
+    fun select(planId: String) {
+        val current = _state.value ?: return
+        _state.value = current.copy(selected = current.plans.firstOrNull { it.id == planId })
+    }
+
+    fun create(name: String) {
+        viewModelScope.launch {
+            val now = Instant.now().toString()
+            val plan = createPlan(UUID.randomUUID().toString(), name, now,
+                makeActive = repository.allPlans().isEmpty()) ?: return@launch
+            repository.savePlan(plan)
+            load(plan.id)
+        }
+    }
+
+    private fun mutate(transform: (WorkoutPlanRecord) -> WorkoutPlanRecord) {
+        val selected = _state.value?.selected ?: return
+        viewModelScope.launch {
+            val updated = transform(selected)
+            if (updated != selected) { repository.savePlan(updated); load(updated.id) }
+        }
+    }
+
+    fun rename(name: String) = mutate { renamePlan(it, name, Instant.now().toString()) }
+
+    fun addDay(label: String) = mutate { addDay(it, label, Instant.now().toString()) }
+
+    fun removeDay(dayPosition: Int) = mutate { removeDay(it, dayPosition, Instant.now().toString()) }
+
+    fun addExercise(dayPosition: Int, name: String, targetSets: Int, targetReps: String?,
+                    targetWeightKg: Double?, restSeconds: Int?) =
+        mutate { addExercise(it, dayPosition, name, targetSets, targetReps, targetWeightKg, restSeconds, Instant.now().toString()) }
+
+    fun removeExercise(dayPosition: Int, exercisePosition: Int) =
+        mutate { removeExercise(it, dayPosition, exercisePosition, Instant.now().toString()) }
+
+    fun setActive() {
+        val current = _state.value ?: return
+        val selected = current.selected ?: return
+        viewModelScope.launch {
+            activateOnly(current.plans, selected.id, Instant.now().toString())
+                .forEach { repository.savePlan(it) }
+            load(selected.id)
+        }
+    }
+}

@@ -1,0 +1,47 @@
+package it.evoluzione.evo4.data.remote
+
+import it.evoluzione.evo4.data.model.DailyValueRecord
+import it.evoluzione.evo4.data.model.FoodMealRecord
+import it.evoluzione.evo4.data.sync.ChangeLogEntry
+import it.evoluzione.evo4.data.sync.Watermark
+
+/**
+ * Sorgente remota EVO 4.0 — contratto di SOLA LETTURA sul backend invariato
+ * `evoluzione-database` (schema `evoluzione`, mappa in hidden_files/schema-supabase.md).
+ *
+ * Il client Android leggerà via API del progetto (chiave per-progetto: setup separato
+ * `custom.supabase-evo`, ancora in sospeso); nei test host l'implementazione è la
+ * Management API/SQL. Le query canoniche stanno in [RemoteQueries]: una sola fonte
+ * per la mappatura colonne -> modelli locali, così le due vie non divergono.
+ */
+interface RemoteDataSource {
+    /** Tutti i valori giornalieri di una data (join parameters per il codice). */
+    suspend fun fetchDailyValues(recordDate: String): List<DailyValueRecord>
+
+    /** Pasti di una data con le loro voci, ordine voci = ordine di inserimento backend. */
+    suspend fun fetchFoodMeals(mealDate: String): List<FoodMealRecord>
+
+    /** Eventi change_log con id > watermark.lastId, in ordine di id, al massimo [limit]. */
+    suspend fun fetchChangeLogAfter(watermark: Watermark, limit: Int = 500): List<ChangeLogEntry>
+}
+
+/** Query canoniche (verificate in sola lettura sul backend reale il 2026-12-19). */
+object RemoteQueries {
+    const val DAILY_BY_DATE: String =
+        "SELECT p.code, dv.record_date, dv.value_numeric, dv.unit, dv.source " +
+            "FROM evoluzione.daily_values dv " +
+            "JOIN evoluzione.parameters p ON p.id = dv.parameter_id " +
+            "WHERE dv.record_date = :recordDate ORDER BY p.code"
+
+    const val MEALS_BY_DATE: String =
+        "SELECT m.id, m.meal_date, m.meal_type, m.source, m.notes, m.external_request_id, " +
+            "i.food_name, i.quantity, i.quantity_unit, i.calories_kcal, i.protein_g, " +
+            "i.carbohydrate_g, i.fat_g, i.fiber_g, i.brand " +
+            "FROM evoluzione.food_meals m " +
+            "JOIN evoluzione.food_items i ON i.meal_id = m.id " +
+            "WHERE m.meal_date = :mealDate ORDER BY m.meal_type, i.created_at"
+
+    const val CHANGE_LOG_AFTER: String =
+        "SELECT id, changed_at, table_name, operation, row_id " +
+            "FROM evoluzione.change_log WHERE id > :lastId ORDER BY id LIMIT :limit"
+}

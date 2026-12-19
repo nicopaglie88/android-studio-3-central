@@ -1,0 +1,75 @@
+package it.evoluzione.evo4.ui.storici
+
+import it.evoluzione.evo4.data.model.DayDiary
+import it.evoluzione.evo4.data.model.DaySnapshot
+import it.evoluzione.evo4.data.model.SessionStatus
+import it.evoluzione.evo4.data.model.WorkoutSessionRecord
+import it.evoluzione.evo4.ui.home.fmtDecIT
+import it.evoluzione.evo4.ui.home.fmtIntIT
+
+/**
+ * Logica pura della sezione «Storici» (SPEC-HOME §2.8, voce di Altro):
+ * storico misure, pasti e allenamenti dai soli dati locali.
+ * Regole oneste (SPEC §3): un giorno senza pesata non compare nelle misure
+ * (mai uno zero inventato); i pasti compaiono solo se registrati; negli
+ * allenamenti compaiono solo le sedute COMPLETED — bozze e sedute in corso
+ * non sono storico. Ordine sempre dal piu' recente.
+ */
+data class StoriciRow(val label: String, val value: String, val note: String? = null)
+
+data class StoriciSection(val title: String, val rows: List<StoriciRow>, val emptyText: String)
+
+data class StoriciUiState(
+    val headerText: String,
+    val sections: List<StoriciSection>,
+) {
+    val totalRows: Int get() = sections.sumOf { it.rows.size }
+}
+
+fun buildStorici(
+    snapshots: List<DaySnapshot>,
+    diariesByDate: Map<String, DayDiary>,
+    sessions: List<WorkoutSessionRecord>,
+): StoriciUiState {
+    // Misure: solo giorni con pesata reale, desc, variazione sulla pesata precedente.
+    val weights = snapshots
+        .mapNotNull { snap -> snap.value("weight_kg")?.let { snap.recordDate to it } }
+        .distinctBy { it.first }
+        .sortedByDescending { it.first }
+    val misureRows = weights.mapIndexed { i, (date, kg) ->
+        val prev = weights.getOrNull(i + 1)?.second
+        StoriciRow(date, "${fmtDecIT(kg)} kg",
+            prev?.let { "variazione ${fmtDecIT(kg - it)} kg sulla pesata precedente" })
+    }
+
+    // Pasti: tutti i pasti registrati, data desc; a parita' di data, ordine del diario.
+    val mealRows = diariesByDate.values
+        .flatMap { it.meals }
+        .sortedByDescending { it.mealDate }
+        .map { meal ->
+            StoriciRow("${meal.mealDate} · ${meal.mealType}", "${fmtIntIT(meal.totalCaloriesKcal)} kcal",
+                "P ${fmtIntIT(meal.totalProteinG)}g · C ${fmtIntIT(meal.totalCarbohydrateG)}g · G ${fmtIntIT(meal.totalFatG)}g · ${meal.items.size} voci")
+        }
+
+    // Allenamenti: solo sedute completate, data desc.
+    val workoutRows = sessions
+        .filter { it.status == SessionStatus.COMPLETED }
+        .sortedByDescending { it.sessionDate }
+        .map { s ->
+            StoriciRow("${s.sessionDate} · ${s.planDayLabel ?: "Seduta libera"}",
+                "volume ${fmtIntIT(s.totalVolumeKg)} kg",
+                "${s.completedSets}/${s.totalSets} serie completate")
+        }
+
+    val headerText = when {
+        misureRows.isEmpty() && mealRows.isEmpty() && workoutRows.isEmpty() ->
+            "Nessuno storico ancora presente su questo dispositivo"
+        else ->
+            "Storico locale: ${weights.size} pesate · ${mealRows.size} pasti · ${workoutRows.size} allenamenti completati"
+    }
+    return StoriciUiState(headerText, listOf(
+        StoriciSection("Misure", misureRows, "Nessuna pesata registrata"),
+        StoriciSection("Pasti", mealRows, "Nessun pasto registrato"),
+        StoriciSection("Allenamenti", workoutRows, "Nessun allenamento completato"),
+    ))
+}

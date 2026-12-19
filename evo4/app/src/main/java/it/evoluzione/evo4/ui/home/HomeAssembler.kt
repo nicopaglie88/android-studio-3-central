@@ -1,0 +1,118 @@
+package it.evoluzione.evo4.ui.home
+
+import it.evoluzione.evo4.data.model.DayDiary
+import it.evoluzione.evo4.data.model.DaySnapshot
+import it.evoluzione.evo4.ui.impostazioni.EvoSettings
+import it.evoluzione.evo4.ui.impostazioni.buildGoalsProgress
+import java.time.LocalDate
+import java.time.temporal.ChronoUnit
+
+/**
+ * Assemblatore puro della Home: dai dati locali REALI (Room, via EvoRepository)
+ * agli input di [buildHome]. Nessuna dipendenza Android/Compose: verificabile
+ * su host. Regole oneste (SPEC-HOME §3):
+ * - fabbisogno del giorno = total_calories_kcal di oggi, se presente; mai stimato;
+ * - delta settimanale solo per i giorni con SIA pasti registrati SIA fabbisogno:
+ *   un giorno senza pasti non è un delta di −fabbisogno, è un dato mancante;
+ * - allenamenti settimana = giorni con minuti cardio o strength > 0;
+ * - fonte passi = source del record steps di oggi, tradotta per l'utente;
+ *   ora della fonte: non è nei dati locali → null (la card la omette);
+ * - pesata: l'ultima disponibile anche fuori settimana (card Corpo, con stale),
+ *   ma il trend usa solo le pesate della settimana.
+ */
+data class HomeWeekInput(
+    val today: DaySnapshot,
+    val diary: DayDiary,
+    /** Snapshot dei 7 giorni che finiscono oggi (inclusa oggi), qualsiasi ordine. */
+    val weekSnapshots: List<DaySnapshot>,
+    /** Diari indicizzati per data, almeno per i giorni della settimana. */
+    val weekDiaries: Map<String, DayDiary>,
+    /** Tutte le pesate locali (date, kg), crescenti per data. */
+    val weightHistory: List<Pair<String, Double>>,
+    val hasAnyPlan: Boolean,
+    val inProgressWorkout: String?,
+    val sync: SyncStripState,
+    /** Obiettivi personali locali (Impostazioni); default dichiarati se mai salvati. */
+    val settings: EvoSettings = EvoSettings(),
+)
+
+fun sourceLabelFor(source: String): String = when (source) {
+    "health_connect" -> "Health Connect"
+    "zepp" -> "Zepp"
+    else -> source
+}
+
+fun assembleHome(input: HomeWeekInput): HomeState {
+    val todayIso = input.today.recordDate
+    val todayDate = LocalDate.parse(todayIso)
+    val weekStart = todayDate.minusDays(6)
+
+    val requirement = input.today.value("total_calories_kcal")
+
+    val weekDeltas = input.weekSnapshots.mapNotNull { snap ->
+        val req = snap.value("total_calories_kcal") ?: return@mapNotNull null
+        val dayDiary = input.weekDiaries[snap.recordDate] ?: return@mapNotNull null
+        if (dayDiary.meals.isEmpty()) null else dayDiary.totalCaloriesKcal - req
+    }
+    val weekWorkouts = input.weekSnapshots.count { snap ->
+        ((snap.cardioTrainingMin ?: 0.0) + (snap.strengthTrainingMin ?: 0.0)) > 0.0
+    }
+
+    val latestWeight = input.weightHistory.lastOrNull()
+    val daysSinceWeight = latestWeight?.let {
+        ChronoUnit.DAYS.between(LocalDate.parse(it.first), todayDate).toInt()
+    }
+    val weekWeights = input.weightHistory.filter {
+        val d = LocalDate.parse(it.first)
+        !d.isBefore(weekStart) && !d.isAfter(todayDate)
+    }
+    // Card Corpo: se in settimana non c'è pesata ma ne esiste una più vecchia,
+    // mostra quella (stale) invece di "Nessuna pesata".
+    val bodyWeights = if (weekWeights.isNotEmpty()) weekWeights
+        else latestWeight?.let { listOf(it) } ?: emptyList()
+
+    val stepsRecord = input.today.values["steps"]
+    val base = buildHome(
+        today = input.today,
+        diary = input.diary,
+        sync = input.sync,
+        nextAction = NextActionInput(
+            inProgressWorkout = input.inProgressWorkout,
+            hasAnyPlan = input.hasAnyPlan,
+            daysSinceWeight = daysSinceWeight,
+        ),
+        requirementKcal = requirement,
+        stepsSourceLabel = stepsRecord?.let { sourceLabelFor(it.source) },
+        stepsSourceTime = null,
+        weightHistory = bodyWeights,
+        weightDateLabel = latestWeight?.first,
+        weightStale = (daysSinceWeight ?: 0) > 0,
+        weekDeltas = weekDeltas,
+        weekWorkouts = weekWorkouts,
+        goalsLines = buildGoalsProgress(
+            settings = input.settings,
+            stepsToday = input.today.steps,
+            weekWorkouts = weekWorkouts,
+            latestWeightKg = latestWeight?.second,
+        ).lines,
+    )
+    // Trend §2.7: sparkline allineata ai 7 giorni (buchi = giorni senza pesata),
+    // calcolata sullo storico COMPLETO, non sulle sole pesate della card Corpo.
+    val spark = buildWeekSparkline(todayDate, input.weightHistory)
+    val trend = when (val t = base.trend) {
+        is TrendState.Ready -> {
+            val weightPart = if (spark.available && spark.direction != null)
+                "peso ${spark.direction} ${fmtDecIT(kotlin.math.abs(spark.deltaKg ?: 0.0))} kg · " else ""
+            val summary = if (weightPart.isEmpty()) t.summary
+                else t.summary.replace("Andamento 7 giorni: ", "Andamento 7 giorni: $weightPart")
+            t.copy(summary = summary, weights = spark.slots.map { it.kg },
+                sparkline = if (spark.available) spark else null)
+        }
+        is TrendState.Insufficient ->
+            if (spark.available) TrendState.Ready(
+                "Andamento 7 giorni: peso ${spark.direction} ${fmtDecIT(kotlin.math.abs(spark.deltaKg ?: 0.0))} kg · delta medio — · $weekWorkouts/7 allenamenti",
+                spark.slots.map { it.kg }, spark)
+            else t
+    }
+    return base.copy(trend = trend)
+}

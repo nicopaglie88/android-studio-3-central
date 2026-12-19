@@ -1,0 +1,336 @@
+package it.evoluzione.evo4
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.Text
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import it.evoluzione.evo4.data.local.room.EvoDatabaseFactory
+import it.evoluzione.evo4.data.remote.NotConnectedRemoteDataSource
+import it.evoluzione.evo4.data.repository.EvoRepository
+import it.evoluzione.evo4.ui.allenamento.AllenamentoScreen
+import it.evoluzione.evo4.ui.allenamento.AllenamentoViewModel
+import it.evoluzione.evo4.ui.detail.DetailKind
+import it.evoluzione.evo4.ui.detail.DetailScreen
+import it.evoluzione.evo4.ui.detail.DetailViewModel
+import it.evoluzione.evo4.ui.evoluzione.EvoluzioneScreen
+import it.evoluzione.evo4.ui.evoluzione.EvoluzioneViewModel
+import it.evoluzione.evo4.ui.home.HomeScreen
+import it.evoluzione.evo4.ui.home.HomeViewModel
+import it.evoluzione.evo4.ui.altro.AltroScreen
+import it.evoluzione.evo4.ui.altro.AltroViewModel
+import it.evoluzione.evo4.ui.storici.StoriciScreen
+import it.evoluzione.evo4.ui.aggiornamenti.AggiornamentiScreen
+import it.evoluzione.evo4.ui.aggiornamenti.AggiornamentiViewModel
+import it.evoluzione.evo4.ui.impostazioni.ImpostazioniScreen
+import it.evoluzione.evo4.ui.impostazioni.ImpostazioniViewModel
+import it.evoluzione.evo4.ui.impostazioni.SettingsStore
+import it.evoluzione.evo4.ui.backup.BackupScreen
+import it.evoluzione.evo4.ui.backup.BackupViewModel
+import it.evoluzione.evo4.ui.storici.StoriciViewModel
+import it.evoluzione.evo4.ui.diario.DiarioScreen
+import it.evoluzione.evo4.ui.diario.DiarioViewModel
+import it.evoluzione.evo4.ui.misura.MisuraScreen
+import it.evoluzione.evo4.ui.misura.MisuraViewModel
+import it.evoluzione.evo4.ui.scheda.PlanEditScreen
+import it.evoluzione.evo4.ui.scheda.PlanEditViewModel
+import it.evoluzione.evo4.ui.seduta.SedutaScreen
+import it.evoluzione.evo4.ui.seduta.SedutaViewModel
+import it.evoluzione.evo4.ui.theme.EvoTheme
+import it.evoluzione.evo4.ui.theme.EvoTokens
+
+/**
+ * Home EVO 4.0 (SPEC-HOME, disegno approvato da Nicola il 2026-12-19).
+ * Dati REALI da Room via HomeViewModel/EvoRepository: finché Room è vuota
+ * (trasporto sync client non ancora collegato) le card mostrano gli stati
+ * vuoti/N-D onesti di SPEC-HOME — nessun dato finto.
+ */
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val db = EvoDatabaseFactory.create(this)
+        val repository = EvoRepository(
+            dailyDao = db.dailyValueDao(),
+            foodDao = db.foodDao(),
+            syncStateDao = db.syncStateDao(),
+            remote = NotConnectedRemoteDataSource,
+            workoutDao = db.workoutDao(),
+        )
+        val settingsPrefsEarly = getSharedPreferences("evo4_settings", MODE_PRIVATE)
+        val viewModel = HomeViewModel(repository) {
+            it.evoluzione.evo4.ui.impostazioni.parseSettings(settingsPrefsEarly.getString("settings", null))
+        }
+        viewModel.load()
+        val evoluzioneViewModel = EvoluzioneViewModel(repository)
+        val detailViewModel = DetailViewModel(repository)
+        val allenamentoViewModel = AllenamentoViewModel(repository)
+        val sedutaViewModel = SedutaViewModel(repository)
+        val planEditViewModel = PlanEditViewModel(repository)
+        val diarioViewModel = DiarioViewModel(repository)
+        val misuraViewModel = MisuraViewModel(repository)
+        val altroViewModel = AltroViewModel(repository)
+        val storiciViewModel = StoriciViewModel(repository)
+        val backupViewModel = BackupViewModel(repository)
+        val aggiornamentiViewModel = AggiornamentiViewModel()
+        val settingsPrefs = getSharedPreferences("evo4_settings", MODE_PRIVATE)
+        val impostazioniViewModel = ImpostazioniViewModel(object : SettingsStore {
+            override fun readRaw(): String? = settingsPrefs.getString("settings", null)
+            override fun writeRaw(raw: String) {
+                settingsPrefs.edit().putString("settings", raw).apply()
+            }
+        })
+        val installedVersionName: String?
+        val installedVersionCode: Long
+        try {
+            val pkgInfo = packageManager.getPackageInfo(packageName, 0)
+            installedVersionName = pkgInfo.versionName
+            installedVersionCode = pkgInfo.longVersionCode
+        } catch (e: Exception) {
+            installedVersionName = null
+            installedVersionCode = 0L
+        }
+        setContent {
+            EvoTheme {
+                var showEvoluzione by remember { mutableStateOf(false) }
+                var showAllenamento by remember { mutableStateOf(false) }
+                var showSeduta by remember { mutableStateOf(false) }
+                var showSchede by remember { mutableStateOf(false) }
+                var showDiario by remember { mutableStateOf(false) }
+                var showAltro by remember { mutableStateOf(false) }
+                var showStorici by remember { mutableStateOf(false) }
+                var showBackup by remember { mutableStateOf(false) }
+                var showAggiornamenti by remember { mutableStateOf(false) }
+                var showImpostazioni by remember { mutableStateOf(false) }
+                var showMisura by remember { mutableStateOf(false) }
+                var misuraFocusWater by remember { mutableStateOf(false) }
+                var detailKind by remember { mutableStateOf<DetailKind?>(null) }
+                val currentDetail = detailKind
+                if (showMisura) {
+                    val misuraState by misuraViewModel.state.collectAsState()
+                    val currentMisura = misuraState
+                    if (currentMisura == null) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Text("Caricamento dati locali…", color = EvoTokens.Silver)
+                        }
+                    } else {
+                        MisuraScreen(currentMisura,
+                            focusWater = misuraFocusWater,
+                            onBack = { showMisura = false; viewModel.load() },
+                            onSaveWeight = { misuraViewModel.saveWeight(it) },
+                            onAddWater = { misuraViewModel.addWater(it) })
+                    }
+                } else if (showImpostazioni) {
+                    val impostazioniState by impostazioniViewModel.state.collectAsState()
+                    val currentImpostazioni = impostazioniState
+                    if (currentImpostazioni == null) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Text("Caricamento dati locali…", color = EvoTokens.Silver)
+                        }
+                    } else {
+                        ImpostazioniScreen(currentImpostazioni,
+                            onBack = { showImpostazioni = false; altroViewModel.load(); showAltro = true },
+                            onSave = { s, w, kg -> impostazioniViewModel.save(s, w, kg) })
+                    }
+                } else if (showAggiornamenti) {
+                    val aggiornamentiState by aggiornamentiViewModel.state.collectAsState()
+                    val currentAggiornamenti = aggiornamentiState
+                    if (currentAggiornamenti == null) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Text("Caricamento dati locali…", color = EvoTokens.Silver)
+                        }
+                    } else {
+                        AggiornamentiScreen(currentAggiornamenti,
+                            onBack = { showAggiornamenti = false; altroViewModel.load(); showAltro = true })
+                    }
+                } else if (showBackup) {
+                    val backupState by backupViewModel.state.collectAsState()
+                    val currentBackup = backupState
+                    if (currentBackup == null) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Text("Caricamento dati locali…", color = EvoTokens.Silver)
+                        }
+                    } else {
+                        BackupScreen(currentBackup,
+                            onBack = { showBackup = false; altroViewModel.load(); showAltro = true },
+                            onVerify = { backupViewModel.verify(it) },
+                            onApplyImport = { text, cb -> backupViewModel.applyImport(text, cb) })
+                    }
+                } else if (showStorici) {
+                    val storiciState by storiciViewModel.state.collectAsState()
+                    val currentStorici = storiciState
+                    if (currentStorici == null) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Text("Caricamento dati locali…", color = EvoTokens.Silver)
+                        }
+                    } else {
+                        StoriciScreen(currentStorici, onBack = { showStorici = false; altroViewModel.load(); showAltro = true })
+                    }
+                } else if (showAltro) {
+                    val altroState by altroViewModel.state.collectAsState()
+                    val currentAltro = altroState
+                    if (currentAltro == null) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Text("Caricamento dati locali…", color = EvoTokens.Silver)
+                        }
+                    } else {
+                        AltroScreen(currentAltro,
+                            onBack = { showAltro = false },
+                            onOpen = { route ->
+                                if (route == "evoluzione") {
+                                    showAltro = false
+                                    evoluzioneViewModel.load()
+                                    showEvoluzione = true
+                                } else if (route == "storici") {
+                                    showAltro = false
+                                    storiciViewModel.load()
+                                    showStorici = true
+                                } else if (route == "backup") {
+                                    showAltro = false
+                                    backupViewModel.load()
+                                    showBackup = true
+                                } else if (route == "impostazioni") {
+                                    showAltro = false
+                                    impostazioniViewModel.load()
+                                    showImpostazioni = true
+                                } else if (route == "aggiornamenti") {
+                                    showAltro = false
+                                    aggiornamentiViewModel.load(installedVersionName, installedVersionCode)
+                                    showAggiornamenti = true
+                                }
+                            })
+                    }
+                } else if (showDiario) {
+                    val diarioState by diarioViewModel.state.collectAsState()
+                    val currentDiario = diarioState
+                    if (currentDiario == null) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Text("Caricamento dati locali…", color = EvoTokens.Silver)
+                        }
+                    } else {
+                        DiarioScreen(currentDiario,
+                            selectedMealId = diarioViewModel.selectedMeal()?.backendId,
+                            onBack = { showDiario = false; viewModel.load() },
+                            onAddMeal = { diarioViewModel.addMeal(it) },
+                            onSelectMeal = { diarioViewModel.selectMeal(it) },
+                            onAddItem = { name, qty, unit, kcal, p, c, f ->
+                                diarioViewModel.addItem(name, qty, unit, kcal, p, c, f)
+                            },
+                            onRemoveItem = { mealId, idx -> diarioViewModel.removeItem(mealId, idx) },
+                            onRemoveMeal = { diarioViewModel.removeMeal(it) })
+                    }
+                } else if (showSchede) {
+                    val schedeState by planEditViewModel.state.collectAsState()
+                    val currentSchede = schedeState
+                    if (currentSchede == null) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Text("Caricamento dati locali…", color = EvoTokens.Silver)
+                        }
+                    } else {
+                        PlanEditScreen(currentSchede,
+                            onBack = { showSchede = false; allenamentoViewModel.load() },
+                            onCreate = { planEditViewModel.create(it) },
+                            onSelect = { planEditViewModel.select(it) },
+                            onAddDay = { planEditViewModel.addDay(it) },
+                            onRemoveDay = { planEditViewModel.removeDay(it) },
+                            onAddExercise = { dayPos, name, sets, reps, weight ->
+                                planEditViewModel.addExercise(dayPos, name, sets, reps, weight, null)
+                            },
+                            onRemoveExercise = { dayPos, exPos -> planEditViewModel.removeExercise(dayPos, exPos) },
+                            onSetActive = { planEditViewModel.setActive() })
+                    }
+                } else if (showSeduta) {
+                    val sedutaState by sedutaViewModel.state.collectAsState()
+                    val currentSeduta = sedutaState
+                    if (currentSeduta == null) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Text("Caricamento dati locali…", color = EvoTokens.Silver)
+                        }
+                    } else {
+                        SedutaScreen(currentSeduta,
+                            onBack = { showSeduta = false; allenamentoViewModel.load() },
+                            onToggleSet = { exPos, setPos -> sedutaViewModel.toggle(exPos, setPos) },
+                            onClose = { sedutaViewModel.close() })
+                    }
+                } else if (showAllenamento) {
+                    val allenamentoState by allenamentoViewModel.state.collectAsState()
+                    val currentAllenamento = allenamentoState
+                    if (currentAllenamento == null) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Text("Caricamento dati locali…", color = EvoTokens.Silver)
+                        }
+                    } else {
+                        AllenamentoScreen(currentAllenamento,
+                            onBack = { showAllenamento = false },
+                            onStartDay = { planId, dayPos ->
+                                allenamentoViewModel.startDay(planId, dayPos) { sessionId ->
+                                    sedutaViewModel.open(sessionId); showSeduta = true
+                                }
+                            },
+                            onResume = { sessionId -> sedutaViewModel.open(sessionId); showSeduta = true },
+                            onEditPlans = { planEditViewModel.load(); showSchede = true })
+                    }
+                } else if (currentDetail != null) {
+                    val detailStates by detailViewModel.states.collectAsState()
+                    val detailState = detailStates[currentDetail]
+                    if (detailState == null) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Text("Caricamento dati locali…", color = EvoTokens.Silver)
+                        }
+                    } else {
+                        DetailScreen(detailState) { detailKind = null }
+                    }
+                } else if (showEvoluzione) {
+                    val evoState by evoluzioneViewModel.state.collectAsState()
+                    val currentEvo = evoState
+                    if (currentEvo == null) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Text("Caricamento dati locali…", color = EvoTokens.Silver)
+                        }
+                    } else {
+                        EvoluzioneScreen(currentEvo) { showEvoluzione = false }
+                    }
+                } else {
+                    val homeState by viewModel.state.collectAsState()
+                    val current = homeState
+                    if (current == null) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Text("Caricamento dati locali…", color = EvoTokens.Silver)
+                        }
+                    } else {
+                        HomeScreen(current, onCardClick = { route ->
+                            val kind = DetailKind.fromRoute(route)
+                            if (route == "allenamento") {
+                                allenamentoViewModel.load()
+                                showAllenamento = true
+                            } else if (route == "diario") {
+                                diarioViewModel.load()
+                                showDiario = true
+                            } else if (route == "misura" || route == "acqua") {
+                                misuraFocusWater = route == "acqua"
+                                misuraViewModel.load()
+                                showMisura = true
+                            } else if (route == "evoluzione") {
+                                evoluzioneViewModel.load()
+                                showEvoluzione = true
+                            } else if (route == "altro") {
+                                altroViewModel.load()
+                                showAltro = true
+                            } else if (kind != null) {
+                                detailViewModel.load()
+                                detailKind = kind
+                            }
+                        })
+                    }
+                }
+            }
+        }
+    }
+}

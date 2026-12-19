@@ -1,0 +1,72 @@
+package it.evoluzione.evo4.ui.misura
+
+import it.evoluzione.evo4.data.model.DailyValueRecord
+import it.evoluzione.evo4.data.model.DaySnapshot
+import it.evoluzione.evo4.ui.home.fmtDecIT
+
+/**
+ * Logica pura di «Misura / Acqua» (foglio rapido «+», SPEC-HOME §2.8) —
+ * nessuna dipendenza Compose/Android, verificabile su host. Regole:
+ * - il peso si scrive come daily value reale con il codice backend invariato
+ *   `weight_kg` (unit "kg", source "app"): chiave naturale (code, date),
+ *   quindi una seconda pesata lo stesso giorno SOSTITUISCE la prima,
+ *   mai un duplicato (stessa semantica idempotente di SyncEngine/Room);
+ * - l'acqua si scrive come `water_liters` (unit "L", source "app"):
+ *   l'inserimento e' un'AGGIUNTA in millilitri al totale gia' registrato
+ *   oggi; senza un totale precedente, il totale di oggi e' la sola
+ *   aggiunta (non si inventa acqua bevuta prima);
+ * - validazioni: peso 30,0–300,0 kg (virgola IT ammessa); aggiunta acqua
+ *   50–3.000 ml interi. Input fuori range/non numerico = rifiutato,
+ *   nessuna scrittura;
+ * - la NOTA libera resta onestamente non disponibile: nel backend non
+ *   esiste un contenitore per note giornaliere autonome (daily_values
+ *   ha solo valori; le note esistono solo sui pasti) — mai salvata in
+ *   un posto sbagliato o finta.
+ */
+const val WEIGHT_CODE: String = "weight_kg"
+const val WATER_CODE: String = "water_liters"
+const val MEASURE_SOURCE: String = "app"
+const val NOTE_UNAVAILABLE_TEXT: String =
+    "Nota libera non ancora disponibile: nessun contenitore note nel backend"
+
+data class MisuraState(
+    val dateIso: String,
+    val weightKg: Double?,
+    val waterLiters: Double?,
+) {
+    val weightLabel: String get() = weightKg?.let { "${fmtDecIT(it)} kg registrati oggi" }
+        ?: "Nessuna pesata registrata oggi"
+    val waterLabel: String get() = waterLiters?.let { "${fmtDecIT(it, 2)} L registrati oggi" }
+        ?: "Nessuna acqua registrata oggi"
+}
+
+fun buildMisuraState(snapshot: DaySnapshot): MisuraState = MisuraState(
+    dateIso = snapshot.recordDate,
+    weightKg = snapshot.value(WEIGHT_CODE),
+    waterLiters = snapshot.value(WATER_CODE),
+)
+
+private fun parseDecimalIT(text: String): Double? {
+    val v = text.trim().replace(',', '.').toDoubleOrNull() ?: return null
+    return if (v.isNaN() || v.isInfinite()) null else v
+}
+
+/** Record peso da scrivere, o null se l'input non e' un peso valido (30–300 kg). */
+fun weightRecord(dateIso: String, input: String): DailyValueRecord? {
+    if (dateIso.isBlank()) return null
+    val kg = parseDecimalIT(input) ?: return null
+    if (kg < 30.0 || kg > 300.0) return null
+    return DailyValueRecord(WEIGHT_CODE, dateIso, kg, "kg", MEASURE_SOURCE)
+}
+
+/**
+ * Record acqua da scrivere: totale di oggi = esistente + aggiunta.
+ * Null se l'aggiunta non e' un intero 50–3.000 ml.
+ */
+fun waterRecord(dateIso: String, existingLiters: Double?, inputMl: String): DailyValueRecord? {
+    if (dateIso.isBlank()) return null
+    val ml = inputMl.trim().toIntOrNull() ?: return null
+    if (ml < 50 || ml > 3000) return null
+    val total = (existingLiters ?: 0.0) + ml / 1000.0
+    return DailyValueRecord(WATER_CODE, dateIso, total, "L", MEASURE_SOURCE)
+}

@@ -1,0 +1,60 @@
+package it.evoluzione.evo4.ui.allenamento
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import it.evoluzione.evo4.data.model.WorkoutSessionRecord
+import it.evoluzione.evo4.data.repository.EvoRepository
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
+import java.time.Instant
+import java.time.LocalDate
+import java.util.UUID
+
+/**
+ * ViewModel Allenamento: legge schede e sedute da Room via EvoRepository
+ * (sola lettura locale) e assembla con [buildAllenamento]. L'avvio di una
+ * giornata crea la seduta ACTIVE da [WorkoutSessionRecord.fromPlanDay] con
+ * UUID client (chiave di idempotenza) e la persiste in Room; la ripresa di
+ * una seduta esistente la riporta ACTIVE senza duplicarla (stesso UUID).
+ */
+class AllenamentoViewModel(private val repository: EvoRepository) : ViewModel() {
+
+    private val _state = MutableStateFlow<AllenamentoState?>(null)
+    val state: StateFlow<AllenamentoState?> = _state
+
+    fun load(today: LocalDate = LocalDate.now()) {
+        viewModelScope.launch {
+            _state.value = buildAllenamento(
+                AllenamentoInput(repository.allPlans(), repository.allSessions(), today.toString()))
+        }
+    }
+
+    /** Avvia oggi la giornata [dayPosition] della scheda [planId]; poi ricarica.
+     *  [onCreated] riceve l'UUID della seduta creata (per aprirne il dettaglio). */
+    fun startDay(planId: String, dayPosition: Int, today: LocalDate = LocalDate.now(), onCreated: (String) -> Unit = {}) {
+        viewModelScope.launch {
+            val plan = repository.allPlans().firstOrNull { it.id == planId } ?: return@launch
+            val day = plan.days.firstOrNull { it.position == dayPosition } ?: return@launch
+            val sessionId = UUID.randomUUID().toString()
+            repository.saveSession(
+                WorkoutSessionRecord.fromPlanDay(
+                    id = sessionId, plan = plan, day = day,
+                    sessionDate = today.toString(), startedAt = Instant.now().toString(),
+                ))
+            onCreated(sessionId)
+            load(today)
+        }
+    }
+
+    /** Riprende una seduta esistente (stesso UUID, stato ACTIVE); poi ricarica. */
+    fun resume(sessionId: String, today: LocalDate = LocalDate.now()) {
+        viewModelScope.launch {
+            val session = repository.allSessions().firstOrNull { it.id == sessionId } ?: return@launch
+            repository.saveSession(session.copy(
+                status = it.evoluzione.evo4.data.model.SessionStatus.ACTIVE,
+                startedAt = session.startedAt ?: Instant.now().toString()))
+            load(today)
+        }
+    }
+}

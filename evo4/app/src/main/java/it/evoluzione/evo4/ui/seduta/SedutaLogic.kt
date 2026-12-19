@@ -1,0 +1,113 @@
+package it.evoluzione.evo4.ui.seduta
+
+import it.evoluzione.evo4.data.model.SessionStatus
+import it.evoluzione.evo4.data.model.WorkoutSessionRecord
+import it.evoluzione.evo4.ui.home.fmtDecIT
+
+/**
+ * Logica pura del dettaglio seduta — nessuna dipendenza Compose/Android,
+ * verificabile su host. Regole oneste:
+ * - progresso e volume contano SOLO le serie completate (come Allenamento);
+ * - una seduta COMPLETED e' immutabile: toggle/modifiche la lasciano invariata;
+ * - la chiusura richiede almeno una serie completata: chiudere una seduta
+ *   vuota non e' consentito (sarebbe un dato falso nello storico);
+ * - reps/kg null restano N/D nel testo, mai zero inventati.
+ */
+data class SetRow(
+    val exercisePosition: Int,
+    val setPosition: Int,
+    val label: String,
+    val detailText: String,
+    val completed: Boolean,
+)
+
+data class ExerciseBlock(
+    val position: Int,
+    val name: String,
+    val restText: String?,
+    val progressText: String,
+    val volumeText: String?,
+    val sets: List<SetRow>,
+)
+
+data class SedutaState(
+    val session: WorkoutSessionRecord,
+    val header: String,
+    val progressText: String,
+    val volumeText: String?,
+    val exercises: List<ExerciseBlock>,
+    val canClose: Boolean,
+    val closeHint: String,
+    val isClosed: Boolean,
+)
+
+private fun setDetail(reps: Int?, weightKg: Double?): String {
+    val r = reps?.toString() ?: "N/D"
+    val w = weightKg?.let { "${fmtDecIT(it, if (it % 1.0 == 0.0) 0 else 1)} kg" } ?: "N/D"
+    return "$r reps · $w"
+}
+
+fun buildSeduta(session: WorkoutSessionRecord): SedutaState {
+    val title = session.planDayLabel ?: "Seduta libera"
+    val blocks = session.exercises.sortedBy { it.position }.map { ex ->
+        ExerciseBlock(
+            position = ex.position,
+            name = ex.exerciseName,
+            restText = ex.restSeconds?.let { "recupero ${it}s" },
+            progressText = "${ex.completedSets}/${ex.sets.size} serie",
+            volumeText = if (ex.volumeKg > 0.0)
+                "volume ${fmtDecIT(ex.volumeKg, if (ex.volumeKg % 1.0 == 0.0) 0 else 1)} kg" else null,
+            sets = ex.sets.sortedBy { it.position }.map { s ->
+                SetRow(ex.position, s.position, "Serie ${s.position + 1}",
+                    setDetail(s.reps, s.weightKg), s.completed)
+            },
+        )
+    }
+    val closed = session.status == SessionStatus.COMPLETED
+    val canClose = !closed && session.completedSets > 0
+    return SedutaState(
+        session = session,
+        header = "$title · ${session.sessionDate}",
+        progressText = "${session.completedSets}/${session.totalSets} serie completate",
+        volumeText = if (session.totalVolumeKg > 0.0)
+            "volume ${fmtDecIT(session.totalVolumeKg, if (session.totalVolumeKg % 1.0 == 0.0) 0 else 1)} kg" else null,
+        exercises = blocks,
+        canClose = canClose,
+        closeHint = when {
+            closed -> "Seduta completata${session.endedAt?.let { " · chiusa $it" } ?: ""}"
+            session.completedSets == 0 -> "Completa almeno una serie per poter chiudere la seduta"
+            else -> "Chiudi la seduta: restera' nello storico come completata"
+        },
+        isClosed = closed,
+    )
+}
+
+/** Inverte lo stato completata di una serie. Seduta chiusa = invariata. */
+fun toggleSet(session: WorkoutSessionRecord, exercisePosition: Int, setPosition: Int): WorkoutSessionRecord {
+    if (session.status == SessionStatus.COMPLETED) return session
+    return session.copy(exercises = session.exercises.map { ex ->
+        if (ex.position != exercisePosition) ex else ex.copy(
+            sets = ex.sets.map { s -> if (s.position == setPosition) s.copy(completed = !s.completed) else s })
+    })
+}
+
+/** Aggiorna reps/kg di una serie (null ammessi = N/D). Seduta chiusa = invariata. */
+fun updateSet(
+    session: WorkoutSessionRecord, exercisePosition: Int, setPosition: Int,
+    reps: Int?, weightKg: Double?,
+): WorkoutSessionRecord {
+    if (session.status == SessionStatus.COMPLETED) return session
+    return session.copy(exercises = session.exercises.map { ex ->
+        if (ex.position != exercisePosition) ex else ex.copy(
+            sets = ex.sets.map { s -> if (s.position == setPosition) s.copy(reps = reps, weightKg = weightKg) else s })
+    })
+}
+
+/**
+ * Chiude la seduta: COMPLETED con endedAt, solo se attiva/bozza e con almeno
+ * una serie completata. Altrimenti ritorna la seduta invariata.
+ */
+fun closeSession(session: WorkoutSessionRecord, endedAtIso: String): WorkoutSessionRecord {
+    if (session.status == SessionStatus.COMPLETED || session.completedSets == 0) return session
+    return session.copy(status = SessionStatus.COMPLETED, endedAt = endedAtIso)
+}

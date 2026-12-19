@@ -1,0 +1,102 @@
+package it.evoluzione.evo4.ui.allenamento
+
+import it.evoluzione.evo4.data.model.PlanDayRecord
+import it.evoluzione.evo4.data.model.SessionStatus
+import it.evoluzione.evo4.data.model.WorkoutPlanRecord
+import it.evoluzione.evo4.data.model.WorkoutSessionRecord
+import it.evoluzione.evo4.ui.home.fmtDecIT
+import it.evoluzione.evo4.ui.home.fmtIntIT
+
+/**
+ * Logica pura della sezione Allenamento — nessuna dipendenza Compose/Android,
+ * verificabile su host. Regole oneste (SPEC-HOME §3):
+ * - nessuna scheda/seduta locale = stato vuoto dichiarato, mai dati inventati;
+ * - la seduta ACTIVE (in corso) ha sempre la precedenza in testata;
+ * - le bozze DRAFT scadute (>7 giorni, regola EVO 3.0 LAB) NON sono proposte
+ *   per la ripresa: restano nello storico solo le sedute completate;
+ * - progresso e volume contano solo le serie completate.
+ */
+data class StartableDay(val planId: String, val planName: String, val day: PlanDayRecord) {
+    val targetSets: Int get() = day.exercises.sumOf { it.targetSets }
+    val summary: String get() = "${day.exercises.size} esercizi · $targetSets serie target"
+}
+
+data class PlanRow(
+    val plan: WorkoutPlanRecord,
+    val days: List<StartableDay>,
+)
+
+data class SessionRow(
+    val session: WorkoutSessionRecord,
+    val title: String,
+    val progressText: String,
+    val volumeText: String?,
+)
+
+data class AllenamentoState(
+    val header: String,
+    /** Seduta in corso da riprendere, se esiste. */
+    val active: SessionRow?,
+    /** Bozze non scadute da riprendere (mai le scadute). */
+    val resumableDrafts: List<SessionRow>,
+    val plans: List<PlanRow>,
+    /** Ultime sedute completate, dalla piu' recente (max 5). */
+    val recentCompleted: List<SessionRow>,
+    /** Stato vuoto onesto quando non c'e' nulla da mostrare. */
+    val emptyText: String?,
+)
+
+data class AllenamentoInput(
+    val plans: List<WorkoutPlanRecord>,
+    val sessions: List<WorkoutSessionRecord>,
+    val todayIso: String,
+)
+
+private fun sessionRow(s: WorkoutSessionRecord): SessionRow {
+    val title = s.planDayLabel ?: "Seduta libera"
+    val progress = "${s.completedSets}/${s.totalSets} serie"
+    val volume = if (s.totalVolumeKg > 0.0) "volume ${fmtDecIT(s.totalVolumeKg, if (s.totalVolumeKg % 1.0 == 0.0) 0 else 1)} kg" else null
+    return SessionRow(s, title, progress, volume)
+}
+
+fun buildAllenamento(input: AllenamentoInput): AllenamentoState {
+    val active = input.sessions
+        .filter { it.status == SessionStatus.ACTIVE }
+        .sortedByDescending { it.startedAt ?: it.sessionDate }
+        .firstOrNull()?.let { sessionRow(it) }
+
+    val drafts = input.sessions
+        .filter { it.status == SessionStatus.DRAFT && !WorkoutSessionRecord.isDraftExpired(it, input.todayIso) }
+        .sortedByDescending { it.sessionDate }
+        .map { sessionRow(it) }
+
+    // Scheda attiva prima, poi le altre per nome: ordine stabile e prevedibile.
+    val orderedPlans = input.plans.sortedWith(
+        compareByDescending<WorkoutPlanRecord> { it.isActive }.thenBy { it.name })
+    val planRows = orderedPlans.map { plan ->
+        PlanRow(plan, plan.days.sortedBy { it.position }.map { StartableDay(plan.id, plan.name, it) })
+    }
+
+    val recent = input.sessions
+        .filter { it.status == SessionStatus.COMPLETED }
+        .sortedWith(compareByDescending<WorkoutSessionRecord> { it.sessionDate }.thenByDescending { it.endedAt ?: "" })
+        .take(5)
+        .map { sessionRow(it) }
+
+    val header = when {
+        active != null -> "Seduta in corso: ${active.title} · ${active.progressText}"
+        input.plans.isEmpty() -> "Nessuna scheda: crea la prima scheda per iniziare"
+        else -> {
+            val activePlan = orderedPlans.firstOrNull { it.isActive } ?: orderedPlans.first()
+            val nextDay = activePlan.days.minByOrNull { it.position }
+            if (nextDay != null) "Prossima: ${activePlan.name} · ${nextDay.label}"
+            else "${fmtIntIT(input.plans.size.toDouble())} schede · nessuna giornata definita"
+        }
+    }
+
+    val emptyText = if (input.plans.isEmpty() && active == null && drafts.isEmpty() && recent.isEmpty())
+        "Nessuna scheda e nessuna seduta su questo telefono: le schede si creano qui, le sedute restano locali finche' la sync server non e' approvata"
+    else null
+
+    return AllenamentoState(header, active, drafts, planRows, recent, emptyText)
+}

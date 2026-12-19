@@ -1,0 +1,127 @@
+package it.evoluzione.evo4.data.model
+
+/**
+ * Modello schede/sedute EVO 4.0, progettato da zero (verificato 2026-12-19:
+ * nel backend NON esistono tabelle allenamento; in EVO 3.0 LAB la seduta era
+ * solo bozza locale in memoria — WorkoutLedger/WorkoutDraft, max 7 giorni).
+ *
+ * Principi:
+ * - offline-first: scheda e seduta nascono sul client con UUID generato dal
+ *   client; lo stesso UUID e' la chiave di idempotenza per la futura sync
+ *   (pattern gia' usato per i pasti: external_request_id);
+ * - nessun riferimento a tabelle backend esistenti: la proposta di tabelle
+ *   server sta in hidden_files/schede-sedute-design.md, da approvare prima
+ *   di qualsiasi scrittura su Supabase;
+ * - lo storico allenamento recuperabile dal backend resta solo nei minuti
+ *   aggregati daily (cardio_training_min / strength_training_min).
+ */
+data class PlanExerciseRecord(
+    val position: Int,
+    val exerciseName: String,
+    val targetSets: Int,
+    /** Testo libero: permette range ("8-10") e note tipo "AMRAP". */
+    val targetReps: String?,
+    val targetWeightKg: Double?,
+    val restSeconds: Int?,
+    val notes: String?,
+)
+
+data class PlanDayRecord(
+    val position: Int,
+    /** Etichetta libera: "Giorno A", "Push", "Gambe"... */
+    val label: String,
+    val exercises: List<PlanExerciseRecord> = emptyList(),
+)
+
+/** Scheda (programma): insieme ordinato di giornate, ognuna con esercizi target. */
+data class WorkoutPlanRecord(
+    /** UUID generato dal client: PK locale e futura chiave di sync. */
+    val id: String,
+    val name: String,
+    val notes: String?,
+    val isActive: Boolean,
+    val createdAt: String, // ISO instant
+    val updatedAt: String, // ISO instant
+    val days: List<PlanDayRecord> = emptyList(),
+)
+
+data class ExerciseSetRecord(
+    val position: Int,
+    val reps: Int?,
+    val weightKg: Double?,
+    val completed: Boolean,
+    /** Sforzo percepito 1-10, opzionale. */
+    val rpe: Double?,
+)
+
+data class SessionExerciseRecord(
+    val position: Int,
+    val exerciseName: String,
+    val restSeconds: Int?,
+    val notes: String?,
+    val sets: List<ExerciseSetRecord> = emptyList(),
+) {
+    val completedSets: Int get() = sets.count { it.completed }
+    /** Volume = somma(reps x kg) sulle sole serie completate. */
+    val volumeKg: Double get() = sets.filter { it.completed }
+        .sumOf { (it.reps ?: 0) * (it.weightKg ?: 0.0) }
+}
+
+enum class SessionStatus { DRAFT, ACTIVE, COMPLETED }
+
+/** Seduta: esecuzione (o bozza) di una giornata di scheda, o seduta libera. */
+data class WorkoutSessionRecord(
+    /** UUID generato dal client: PK locale e chiave di idempotenza sync. */
+    val id: String,
+    /** Null = seduta libera senza scheda. */
+    val planId: String?,
+    val planDayPosition: Int?,
+    val planDayLabel: String?,
+    val sessionDate: String, // ISO yyyy-MM-dd
+    val startedAt: String?, // ISO instant
+    val endedAt: String?, // ISO instant
+    val status: SessionStatus,
+    val notes: String?,
+    val exercises: List<SessionExerciseRecord> = emptyList(),
+) {
+    /** Chiave di dedup verso il server: per le sedute create dal client coincide con id. */
+    val externalRequestId: String get() = id
+    val totalVolumeKg: Double get() = exercises.sumOf { it.volumeKg }
+    val completedSets: Int get() = exercises.sumOf { it.completedSets }
+    val totalSets: Int get() = exercises.sumOf { it.sets.size }
+
+    companion object {
+        /** Regola ereditata da EVO 3.0 LAB (WorkoutDraft): bozza protetta max 7 giorni. */
+        const val DRAFT_MAX_AGE_DAYS: Int = 7
+
+        /** Bozza scaduta se DRAFT e sessionDate precede (today - DRAFT_MAX_AGE_DAYS). */
+        fun isDraftExpired(session: WorkoutSessionRecord, todayIsoDate: String): Boolean {
+            if (session.status != SessionStatus.DRAFT) return false
+            val limit = java.time.LocalDate.parse(todayIsoDate).minusDays(DRAFT_MAX_AGE_DAYS.toLong())
+            return java.time.LocalDate.parse(session.sessionDate).isBefore(limit)
+        }
+
+        /** Seduta vuota a partire da una giornata di scheda: target copiati come serie da completare. */
+        fun fromPlanDay(
+            id: String, plan: WorkoutPlanRecord, day: PlanDayRecord,
+            sessionDate: String, startedAt: String?,
+        ): WorkoutSessionRecord = WorkoutSessionRecord(
+            id = id, planId = plan.id, planDayPosition = day.position, planDayLabel = day.label,
+            sessionDate = sessionDate, startedAt = startedAt, endedAt = null,
+            status = SessionStatus.ACTIVE, notes = null,
+            exercises = day.exercises.map { pe ->
+                SessionExerciseRecord(
+                    position = pe.position, exerciseName = pe.exerciseName,
+                    restSeconds = pe.restSeconds, notes = pe.notes,
+                    sets = (0 until pe.targetSets).map { s ->
+                        ExerciseSetRecord(
+                            position = s,
+                            reps = pe.targetReps?.substringBefore('-')?.trim()?.toIntOrNull(),
+                            weightKg = pe.targetWeightKg, completed = false, rpe = null,
+                        )
+                    },
+                )
+            },
+        )
+    }
+}

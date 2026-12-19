@@ -1,0 +1,168 @@
+package it.evoluzione.evo4.ui.scheda
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import it.evoluzione.evo4.ui.theme.EvoTokens
+
+/**
+ * Editor schede: crea una scheda (nome), seleziona una scheda esistente,
+ * aggiunge giornate ed esercizi target, rimuove giornate/esercizi, rende
+ * attiva la scheda selezionata. Solo rendering + campi locali: validazioni
+ * e rinumerazioni sono in PlanEditLogic (verificata su host), la persistenza
+ * in PlanEditViewModel -> Room. Token SPEC-HOME, raggi 20dp.
+ */
+@Composable
+fun PlanEditScreen(
+    state: PlanEditState,
+    onBack: () -> Unit = {},
+    onCreate: (String) -> Unit = {},
+    onSelect: (String) -> Unit = {},
+    onAddDay: (String) -> Unit = {},
+    onRemoveDay: (Int) -> Unit = {},
+    onAddExercise: (dayPosition: Int, name: String, sets: Int, reps: String?, weightKg: Double?) -> Unit =
+        { _, _, _, _, _ -> },
+    onRemoveExercise: (dayPosition: Int, exercisePosition: Int) -> Unit = { _, _ -> },
+    onSetActive: () -> Unit = {},
+) {
+    var newPlanName by remember { mutableStateOf("") }
+    var newDayLabel by remember { mutableStateOf("") }
+    var exName by remember { mutableStateOf("") }
+    var exSets by remember { mutableStateOf("") }
+    var exReps by remember { mutableStateOf("") }
+    var exWeight by remember { mutableStateOf("") }
+    var exDay by remember { mutableStateOf(0) }
+
+    Scaffold(containerColor = EvoTokens.Bg) { padding ->
+        Column(
+            Modifier.padding(padding).verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Text("‹ Indietro", style = MaterialTheme.typography.labelLarge, color = EvoTokens.Primary,
+                fontWeight = FontWeight.Bold, modifier = Modifier.clickable { onBack() })
+            Text("Schede", style = MaterialTheme.typography.headlineSmall,
+                color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
+
+            Column(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(EvoTokens.Surface).padding(18.dp),
+            ) {
+                Text("Nuova scheda", style = MaterialTheme.typography.titleMedium, color = EvoTokens.Silver)
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(newPlanName, { newPlanName = it }, label = { Text("Nome scheda") },
+                    singleLine = true, modifier = Modifier.fillMaxWidth())
+                Spacer(Modifier.height(8.dp))
+                Text("Crea scheda", style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Primary,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.clickable { if (newPlanName.isNotBlank()) { onCreate(newPlanName); newPlanName = "" } })
+            }
+
+            state.plans.forEach { plan ->
+                val isSelected = plan.id == state.selected?.id
+                Column(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
+                        .background(if (isSelected) EvoTokens.SurfaceAlt else EvoTokens.Surface)
+                        .clickable { onSelect(plan.id) }.padding(18.dp),
+                ) {
+                    Text(plan.name + if (plan.isActive) " · attiva" else "",
+                        style = MaterialTheme.typography.titleMedium, color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
+                    Text("${plan.days.size} giornate", style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
+                }
+            }
+
+            val selected = state.selected
+            if (selected == null) {
+                Text("Nessuna scheda su questo telefono: creane una qui sopra.",
+                    style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver)
+            } else {
+                if (!selected.isActive) {
+                    Text("Rendi attiva «${selected.name}»", style = MaterialTheme.typography.bodyMedium,
+                        color = EvoTokens.Primary, fontWeight = FontWeight.Bold,
+                        modifier = Modifier.clickable { onSetActive() })
+                }
+                selected.days.forEach { day ->
+                    Column(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(EvoTokens.Surface).padding(18.dp),
+                    ) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text(day.label, style = MaterialTheme.typography.titleMedium,
+                                color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
+                            Text("rimuovi", style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim,
+                                modifier = Modifier.clickable { onRemoveDay(day.position) })
+                        }
+                        Text(daySummary(day), style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
+                        day.exercises.forEach { ex ->
+                            Spacer(Modifier.height(6.dp))
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text("${ex.exerciseName} — ${ex.targetSets}×${ex.targetReps ?: "N/D"}" +
+                                    (ex.targetWeightKg?.let { " · $it kg" } ?: ""),
+                                    style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver)
+                                Text("rimuovi", style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim,
+                                    modifier = Modifier.clickable { onRemoveExercise(day.position, ex.position) })
+                            }
+                        }
+                    }
+                }
+                Column(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(EvoTokens.Surface).padding(18.dp),
+                ) {
+                    Text("Aggiungi giornata a «${selected.name}»", style = MaterialTheme.typography.titleMedium, color = EvoTokens.Silver)
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedTextField(newDayLabel, { newDayLabel = it }, label = { Text("Etichetta (es. Giorno A)") },
+                        singleLine = true, modifier = Modifier.fillMaxWidth())
+                    Spacer(Modifier.height(8.dp))
+                    Text("Aggiungi giornata", style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Primary,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.clickable { if (newDayLabel.isNotBlank()) { onAddDay(newDayLabel); newDayLabel = "" } })
+                }
+                if (selected.days.isNotEmpty()) {
+                    Column(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(EvoTokens.Surface).padding(18.dp),
+                    ) {
+                        Text("Aggiungi esercizio", style = MaterialTheme.typography.titleMedium, color = EvoTokens.Silver)
+                        Spacer(Modifier.height(8.dp))
+                        OutlinedTextField(exName, { exName = it }, label = { Text("Esercizio") },
+                            singleLine = true, modifier = Modifier.fillMaxWidth())
+                        Spacer(Modifier.height(8.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedTextField(exSets, { exSets = it.filter { c -> c.isDigit() } },
+                                label = { Text("Serie") }, singleLine = true, modifier = Modifier.weight(1f))
+                            OutlinedTextField(exReps, { exReps = it }, label = { Text("Reps") },
+                                singleLine = true, modifier = Modifier.weight(1f))
+                            OutlinedTextField(exWeight, { exWeight = it.filter { c -> c.isDigit() || c == ',' || c == '.' } },
+                                label = { Text("Kg") }, singleLine = true, modifier = Modifier.weight(1f))
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        Text("Giornata: ${selected.days.getOrNull(exDay)?.label ?: "—"} (tocca per cambiare)",
+                            style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim,
+                            modifier = Modifier.clickable { exDay = (exDay + 1) % selected.days.size })
+                        Spacer(Modifier.height(8.dp))
+                        Text("Aggiungi esercizio", style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Primary,
+                            fontWeight = FontWeight.Bold, modifier = Modifier.clickable {
+                                val sets = exSets.toIntOrNull()
+                                val dayPos = selected.days.getOrNull(exDay)?.position
+                                if (exName.isNotBlank() && sets != null && dayPos != null) {
+                                    onAddExercise(dayPos, exName, sets, exReps.ifBlank { null },
+                                        exWeight.replace(',', '.').toDoubleOrNull())
+                                    exName = ""; exSets = ""; exReps = ""; exWeight = ""
+                                }
+                            })
+                    }
+                }
+            }
+        }
+    }
+}

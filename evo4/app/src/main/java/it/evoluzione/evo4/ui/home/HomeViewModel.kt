@@ -1,0 +1,58 @@
+package it.evoluzione.evo4.ui.home
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import it.evoluzione.evo4.data.repository.EvoRepository
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
+import java.time.LocalDate
+
+/**
+ * ViewModel Home: carica da Room (sola lettura locale) i dati reali e li
+ * assembla con [assembleHome]. La sync remota NON parte da qui: il trasporto
+ * client non è ancora collegato (NotConnectedRemoteDataSource), quindi la
+ * striscia di stato lo dice esplicitamente invece di fingere una sync.
+ */
+class HomeViewModel(
+    private val repository: EvoRepository,
+    /** Obiettivi personali locali (Impostazioni); default se il provider non è collegato. */
+    private val settingsProvider: () -> it.evoluzione.evo4.ui.impostazioni.EvoSettings =
+        { it.evoluzione.evo4.ui.impostazioni.EvoSettings() },
+) : ViewModel() {
+
+    private val _state = MutableStateFlow<HomeState?>(null)
+    val state: StateFlow<HomeState?> = _state
+
+    fun load(today: LocalDate = LocalDate.now()) {
+        viewModelScope.launch {
+            val todayIso = today.toString()
+            val weekStartIso = today.minusDays(6).toString()
+            val todaySnapshot = repository.snapshot(todayIso)
+            val diary = repository.diary(todayIso)
+            val weekSnapshots = repository.snapshotsBetween(weekStartIso, todayIso)
+            val weekDiaries = weekSnapshots.associate { snap ->
+                snap.recordDate to repository.diary(snap.recordDate)
+            }
+            val hasLocalData = todaySnapshot.values.isNotEmpty() || diary.meals.isNotEmpty()
+            val sync = if (hasLocalData) {
+                SyncStripState(SyncKind.NOT_CONNECTED, "○ Sync non collegata · dati locali sul telefono")
+            } else {
+                SyncStripState(SyncKind.NOT_CONNECTED, "○ Fonti non collegate · Tocca per collegare")
+            }
+            _state.value = assembleHome(
+                HomeWeekInput(
+                    today = todaySnapshot,
+                    diary = diary,
+                    weekSnapshots = weekSnapshots,
+                    weekDiaries = weekDiaries,
+                    weightHistory = repository.weightHistory(),
+                    hasAnyPlan = repository.hasAnyPlan(),
+                    inProgressWorkout = repository.activeSessionLabel(),
+                    sync = sync,
+                    settings = settingsProvider(),
+                ),
+            )
+        }
+    }
+}

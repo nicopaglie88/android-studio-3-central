@@ -1,0 +1,104 @@
+package it.evoluzione.evo4.ui.diario
+
+import it.evoluzione.evo4.data.model.DayDiary
+import it.evoluzione.evo4.data.model.FoodItemRecord
+import it.evoluzione.evo4.data.model.FoodMealRecord
+import it.evoluzione.evo4.ui.home.fmtDecIT
+import it.evoluzione.evo4.ui.home.fmtIntIT
+
+/**
+ * Logica pura del Diario / aggiunta pasto — nessuna dipendenza Compose/Android,
+ * verificabile su host. Regole:
+ * - tipi pasto chiusi (colazione/pranzo/cena/spuntino, codici backend invariati);
+ *   tipo sconosciuto, data vuota o id vuoto = creazione rifiutata (null);
+ * - un pasto creato dal client ha backendId = UUID client provvisorio e
+ *   externalRequestId = stesso UUID: e' la chiave di dedup gia' verificata
+ *   (FoodStoreCheck) con cui la sync futura sostituisce la bozza con l'UUID
+ *   server senza duplicati; source = "app", mai "chat";
+ * - voce: nome obbligatorio; quantita', se presente, > 0; kcal e macro, se
+ *   presenti, >= 0 e non NaN. Valori assenti restano null (N/D onesto), mai
+ *   zero inventati per una voce senza dati;
+ * - residuo mostrato solo con un fabbisogno reale: senza fabbisogno = null,
+ *   mai una stima inventata (SPEC-HOME §2.6/§3).
+ */
+val MEAL_TYPES: List<Pair<String, String>> = listOf(
+    "breakfast" to "Colazione",
+    "lunch" to "Pranzo",
+    "dinner" to "Cena",
+    "snack" to "Spuntino",
+)
+
+fun mealTypeLabel(code: String): String =
+    MEAL_TYPES.firstOrNull { it.first == code }?.second ?: code
+
+fun createMeal(id: String, mealDate: String, mealType: String): FoodMealRecord? {
+    if (id.isBlank() || mealDate.isBlank()) return null
+    if (MEAL_TYPES.none { it.first == mealType }) return null
+    return FoodMealRecord(
+        backendId = id, mealDate = mealDate, mealType = mealType,
+        source = "app", externalRequestId = id, items = emptyList(),
+    )
+}
+
+private fun validAmount(v: Double?, strictlyPositive: Boolean): Boolean =
+    v == null || (!v.isNaN() && if (strictlyPositive) v > 0.0 else v >= 0.0)
+
+fun addItem(
+    meal: FoodMealRecord, foodName: String, quantity: Double?, quantityUnit: String?,
+    caloriesKcal: Double?, proteinG: Double?, carbohydrateG: Double?, fatG: Double?,
+): FoodMealRecord {
+    val clean = foodName.trim()
+    if (clean.isEmpty()) return meal
+    if (!validAmount(quantity, strictlyPositive = true)) return meal
+    if (!validAmount(caloriesKcal, false) || !validAmount(proteinG, false) ||
+        !validAmount(carbohydrateG, false) || !validAmount(fatG, false)) return meal
+    val item = FoodItemRecord(
+        foodName = clean, quantity = quantity,
+        quantityUnit = quantityUnit?.trim()?.takeIf { it.isNotEmpty() },
+        caloriesKcal = caloriesKcal, proteinG = proteinG,
+        carbohydrateG = carbohydrateG, fatG = fatG, fiberG = null, brand = null,
+    )
+    return meal.copy(items = meal.items + item)
+}
+
+fun removeItem(meal: FoodMealRecord, itemIndex: Int): FoodMealRecord {
+    if (itemIndex !in meal.items.indices) return meal
+    return meal.copy(items = meal.items.filterIndexed { i, _ -> i != itemIndex })
+}
+
+/** Riepilogo di un pasto per la lista Diario: "Pranzo · 472 kcal · P 36g · C 40g · G 19g". */
+fun mealSummary(meal: FoodMealRecord): String =
+    "${mealTypeLabel(meal.mealType)} · ${fmtIntIT(meal.totalCaloriesKcal)} kcal · " +
+        "P ${fmtIntIT(meal.totalProteinG)}g · C ${fmtIntIT(meal.totalCarbohydrateG)}g · G ${fmtIntIT(meal.totalFatG)}g"
+
+/** Dettaglio di una voce: "200 g · 220 kcal", con N/D onesti per i campi assenti. */
+fun itemDetail(item: FoodItemRecord): String {
+    val qty = item.quantity?.let { "${fmtDecIT(it)} ${item.quantityUnit ?: ""}".trim() }
+    val kcal = item.caloriesKcal?.let { "${fmtIntIT(it)} kcal" } ?: "kcal N/D"
+    return listOfNotNull(qty, kcal).joinToString(" · ")
+}
+
+data class DiarioState(
+    val date: String,
+    val meals: List<FoodMealRecord>,
+    val header: String,
+    val totalsText: String?,
+    val residualText: String?,
+    val emptyText: String?,
+)
+
+fun buildDiario(date: String, diary: DayDiary, requirementKcal: Double?): DiarioState {
+    val meals = diary.meals.sortedBy { meal ->
+        MEAL_TYPES.indexOfFirst { it.first == meal.mealType }.let { if (it < 0) MEAL_TYPES.size else it }
+    }
+    if (meals.isEmpty()) {
+        return DiarioState(date, emptyList(), "Nessun pasto oggi", null, null,
+            "Nessun pasto registrato oggi: aggiungi il primo pasto qui sotto")
+    }
+    val totals = "${meals.size} pasti · ${fmtIntIT(diary.totalCaloriesKcal)} kcal · " +
+        "P ${fmtIntIT(diary.totalProteinG)}g · C ${fmtIntIT(diary.totalCarbohydrateG)}g · G ${fmtIntIT(diary.totalFatG)}g"
+    val residual = requirementKcal?.let {
+        "Residuo sul fabbisogno: ~${fmtIntIT(diary.residualKcal(it))} kcal"
+    }
+    return DiarioState(date, meals, "Oggi ${fmtIntIT(diary.totalCaloriesKcal)} kcal", totals, residual, null)
+}

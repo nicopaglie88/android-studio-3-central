@@ -1,0 +1,53 @@
+package it.evoluzione.evo4.ui.altro
+
+/**
+ * Logica pura della sezione «Altro» (SPEC-HOME §2.8): contiene Evoluzione
+ * (fonti e dati), Storici, Impostazioni, Backup/Export, Aggiornamenti.
+ * Tutte e 5 le voci hanno una schermata reale (route non nulla).
+ * Il riepilogo in testata usa solo fatti locali (giorni con dati, schede).
+ */
+data class AltroEntry(
+    val label: String,
+    val description: String,
+    /** Rotta di navigazione se la sezione esiste; null = non ancora disponibile. */
+    val route: String?,
+) {
+    val available: Boolean get() = route != null
+    val statusText: String get() = if (available) "Apri ›" else "Non ancora disponibile"
+}
+
+val AltroCatalog: List<AltroEntry> = listOf(
+    AltroEntry("Evoluzione", "Fonti collegate, stato sync e laboratorio dati", "evoluzione"),
+    AltroEntry("Storici", "Storico misure, pasti e allenamenti", "storici"),
+    AltroEntry("Impostazioni", "Obiettivi, calcoli e preferenze dell'app", "impostazioni"),
+    AltroEntry("Backup / Export", "Backup completo ed export/import dei dati", "backup"),
+    AltroEntry("Aggiornamenti", "Versione installata e stato del canale di aggiornamento", "aggiornamenti"),
+)
+
+data class AltroUiState(
+    val headerText: String,
+    val entries: List<AltroEntry>,
+)
+
+/**
+ * @param localDays giorni con dati presenti in locale (Room); 0 = archivio vuoto
+ * @param planCount schede locali presenti; valori negativi trattati come 0
+ */
+fun buildAltroState(localDays: Int, planCount: Int): AltroUiState {
+    val days = localDays.coerceAtLeast(0)
+    val plans = planCount.coerceAtLeast(0)
+    val headerText = when {
+        days == 0 && plans == 0 ->
+            "Nessun dato locale su questo dispositivo: le sezioni si popolano con la prima sync o il primo inserimento"
+        days == 0 ->
+            "Schede locali: $plans · nessun giorno di dati ancora presente"
+        plans == 0 ->
+            "Dati locali: $days giorni · nessuna scheda ancora creata"
+        else ->
+            "Dati locali: $days giorni · $plans schede"
+    }
+    return AltroUiState(headerText, AltroCatalog)
+}
+
+/** Rotta per una voce del menu: null se la voce non è disponibile (nessuna navigazione). */
+fun routeFor(entry: AltroEntry): String? = entry.route

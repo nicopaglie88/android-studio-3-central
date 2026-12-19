@@ -1,0 +1,88 @@
+package it.evoluzione.evo4.ui.impostazioni
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import it.evoluzione.evo4.ui.theme.EvoTokens
+
+/**
+ * Sezione «Impostazioni» (SPEC-HOME §2.8): obiettivi personali locali
+ * (passi, allenamenti/settimana, peso obiettivo) con salvataggio reale
+ * persistito. Testi e validazione da ImpostazioniLogic (host-verificata);
+ * i campi partono dai valori correnti dello stato.
+ */
+@Composable
+fun ImpostazioniScreen(
+    state: ImpostazioniUiState,
+    onBack: () -> Unit = {},
+    onSave: (stepGoal: String, weeklyWorkouts: String, weightGoal: String) -> Unit = { _, _, _ -> },
+) {
+    var stepGoal by remember(state.settings) { mutableStateOf(state.settings.stepGoal.toString()) }
+    var weekly by remember(state.settings) { mutableStateOf(state.settings.weeklyWorkoutsGoal.toString()) }
+    var weight by remember(state.settings) {
+        mutableStateOf(state.settings.weightGoalKg?.let { formatKgIt(it) } ?: "")
+    }
+    Scaffold(containerColor = EvoTokens.Bg) { padding ->
+        Column(
+            Modifier.padding(padding).verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Text("‹ Indietro", style = MaterialTheme.typography.labelLarge, color = EvoTokens.Primary,
+                modifier = Modifier.clickable { onBack() })
+            Text("Impostazioni", style = MaterialTheme.typography.headlineSmall,
+                color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
+            Column(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(EvoTokens.Surface).padding(18.dp),
+            ) {
+                Text(state.summaryText, style = MaterialTheme.typography.titleMedium,
+                    color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(4.dp))
+                Text(state.stepGoalText, style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver)
+                Text(state.weeklyWorkoutsText, style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver)
+                Text(state.weightGoalText, style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver)
+                Spacer(Modifier.height(6.dp))
+                Text(state.noteText, style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
+            }
+            Column(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(EvoTokens.Surface).padding(18.dp),
+            ) {
+                OutlinedTextField(stepGoal, { stepGoal = it.filter { c -> c.isDigit() } },
+                    label = { Text("Obiettivo passi giornalieri (1.000–50.000)") },
+                    singleLine = true, modifier = Modifier.fillMaxWidth())
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(weekly, { weekly = it.filter { c -> c.isDigit() } },
+                    label = { Text("Allenamenti a settimana (0–7)") },
+                    singleLine = true, modifier = Modifier.fillMaxWidth())
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(weight, { weight = it.filter { c -> c.isDigit() || c == ',' || c == '.' } },
+                    label = { Text("Obiettivo peso kg (vuoto = non impostato)") },
+                    singleLine = true, modifier = Modifier.fillMaxWidth())
+                Spacer(Modifier.height(10.dp))
+                Text("Salva obiettivi", style = MaterialTheme.typography.labelLarge, color = EvoTokens.Primary,
+                    modifier = Modifier.clickable { onSave(stepGoal, weekly, weight) })
+                val msg = state.savedMessage
+                if (msg != null) {
+                    Spacer(Modifier.height(6.dp))
+                    Text(msg, style = MaterialTheme.typography.bodySmall, color = EvoTokens.Gold)
+                }
+            }
+        }
+    }
+}
