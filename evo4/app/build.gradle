@@ -1,8 +1,7 @@
 plugins {
     id 'com.android.application' version '9.1.1'
-    id 'org.jetbrains.kotlin.android' version '2.2.21'
     id 'org.jetbrains.kotlin.plugin.compose' version '2.2.21'
-    id 'com.google.devtools.ksp' version '2.2.21-2.0.4'
+    id 'com.google.devtools.ksp' version '2.3.6'
 }
 android {
     namespace 'it.evoluzione.evo4'
@@ -16,7 +15,6 @@ android {
     }
     buildFeatures { compose true; buildConfig true }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
-    kotlinOptions { jvmTarget = '17' }
 }
 dependencies {
     implementation 'androidx.core:core-ktx:1.16.0'
