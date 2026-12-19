@@ -53,6 +53,9 @@ import it.evoluzione.evo4.ui.diagnostica.DiagnosticFacts
 import it.evoluzione.evo4.ui.diagnostica.DiagnosticaScreen
 import it.evoluzione.evo4.ui.diagnostica.DiagnosticaStore
 import it.evoluzione.evo4.ui.diagnostica.DiagnosticaViewModel
+import it.evoluzione.evo4.ui.registro.RegistroScreen
+import it.evoluzione.evo4.ui.registro.RegistroStore
+import it.evoluzione.evo4.ui.registro.RegistroViewModel
 import it.evoluzione.evo4.ui.impostazioni.ImpostazioniScreen
 import it.evoluzione.evo4.ui.impostazioni.ImpostazioniViewModel
 import it.evoluzione.evo4.ui.impostazioni.SettingsStore
@@ -175,6 +178,13 @@ class MainActivity : ComponentActivity() {
                 localPlans = repository.allPlans().size,
             )
         })
+        val registroPrefs = getSharedPreferences("evo4_registro", MODE_PRIVATE)
+        val registroViewModel = RegistroViewModel(object : RegistroStore {
+            override fun readRaw(): String? = registroPrefs.getString("entries", null)
+            override fun writeRaw(raw: String) {
+                registroPrefs.edit().putString("entries", raw).apply()
+            }
+        })
         val accountPrefs = getSharedPreferences("evo4_account", MODE_PRIVATE)
         val accountViewModel = AccountViewModel(object : SessionStore {
             override fun readRaw(): String? = accountPrefs.getString("session", null)
@@ -219,6 +229,7 @@ class MainActivity : ComponentActivity() {
                 var showSicurezza by remember { mutableStateOf(false) }
                 var showCancellazione by remember { mutableStateOf(false) }
                 var showDiagnostica by remember { mutableStateOf(false) }
+                var showRegistro by remember { mutableStateOf(false) }
                 var showImpostazioni by remember { mutableStateOf(false) }
                 var showMisura by remember { mutableStateOf(false) }
                 var misuraFocusWater by remember { mutableStateOf(false) }
@@ -317,6 +328,19 @@ class MainActivity : ComponentActivity() {
                             onSetCrashEnabled = { diagnosticaViewModel.setCrashEnabled(it) },
                             onClearEvents = { diagnosticaViewModel.clearEvents() },
                             onCopyPreview = { diagnosticaViewModel.copyPreview() })
+                    }
+                } else if (showRegistro) {
+                    val registroState by registroViewModel.state.collectAsState()
+                    val currentRegistro = registroState
+                    if (currentRegistro == null) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Text("Caricamento dati locali…", color = EvoTokens.Silver)
+                        }
+                    } else {
+                        RegistroScreen(currentRegistro,
+                            onBack = { showRegistro = false; altroViewModel.load(); showAltro = true },
+                            onSetFilterEntity = { registroViewModel.setFilterEntity(it) },
+                            onSetFilterQuery = { registroViewModel.setFilterQuery(it) })
                     }
                 } else if (showAccount) {
                     val accountState by accountViewModel.state.collectAsState()
@@ -418,6 +442,10 @@ class MainActivity : ComponentActivity() {
                                     showAltro = false
                                     diagnosticaViewModel.load()
                                     showDiagnostica = true
+                                } else if (route == "registro") {
+                                    showAltro = false
+                                    registroViewModel.load()
+                                    showRegistro = true
                                 }
                             })
                     }
