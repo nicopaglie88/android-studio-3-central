@@ -118,6 +118,84 @@ class EvoRepository(
         return fresh.size
     }
 
+    /** True se la sorgente remota e' un trasporto reale (non il segnaposto non collegato). */
+    fun isRemoteConnected(): Boolean =
+        remote !== it.evoluzione.evo4.data.remote.NotConnectedRemoteDataSource
+
+    /**
+     * Sync orchestrata degli ultimi [days] giorni fino a [endIso] (inclusa):
+     * per ogni data in ordine crescente applica daily+pasti, poi consuma il
+     * change_log e avanza il watermark. Senza collegamento NON scarica e
+     * NON avanza nulla (totale a zero date, riepilogo onesto di
+     * SyncCoordinator.summarize). Finestra/data non valide = zero date.
+     * Replay = inserted/updated 0, nessun duplicato.
+     */
+    suspend fun syncRecent(endIso: String, days: Int = 7): it.evoluzione.evo4.data.sync.SyncTotals {
+        if (!isRemoteConnected()) return it.evoluzione.evo4.data.sync.SyncTotals()
+        val dates = it.evoluzione.evo4.data.sync.SyncCoordinator.recentDates(endIso, days)
+        var totals = it.evoluzione.evo4.data.sync.SyncTotals()
+        for (date in dates) {
+            totals += syncDaily(date)
+            totals += syncMeals(date)
+            totals = totals.copy(dates = totals.dates + 1)
+        }
+        if (dates.isNotEmpty()) {
+            totals = totals.copy(changeLogEvents = advanceWatermarkFromRemote())
+        }
+        return totals
+    }
+
+    /**
+     * Applica in Room il risultato del mapping Health Connect (passo 28):
+     * stessa decisione SyncEngine della sync remota, seminata dai record
+     * esistenti per data, poi upsert REPLACE su PK naturale. Replay dello
+     * stesso lotto = tutto skipped, nessun duplicato; i valori scartati
+     * dal mapping non arrivano qui (restano dichiarati in HcMappingResult).
+     */
+    suspend fun applyHealthConnect(
+        result: it.evoluzione.evo4.data.health.HcMappingResult,
+    ): ApplyResult {
+        var total = ApplyResult(0, 0, 0)
+        for ((date, records) in result.records.groupBy { it.recordDate }) {
+            val existing = dailyDao.byDate(date).map { it.toRecord() }
+            val scratch = existing.associateBy { it.naturalKey }.toMutableMap()
+            val applied = SyncEngine.applyDailyValues(scratch, records)
+            total = ApplyResult(
+                total.inserted + applied.inserted,
+                total.updated + applied.updated,
+                total.skipped + applied.skipped,
+            )
+        }
+        if (result.records.isNotEmpty()) dailyDao.upsertAll(result.records.map { it.toEntity() })
+        return total
+    }
+
+    /**
+     * Applica in Room il risultato del mapping Fitbit (passo 32): stessa
+     * semantica idempotente di applyHealthConnect — decisione SyncEngine
+     * seminata dai record esistenti per data, upsert REPLACE su PK
+     * naturale. Replay = tutto skipped, nessun duplicato; source dei
+     * record resta «fitbit», distinta da health_connect. I valori
+     * scartati dal mapping non arrivano qui (dichiarati nel risultato).
+     */
+    suspend fun applyFitbit(
+        result: it.evoluzione.evo4.data.fitbit.FitbitMappingResult,
+    ): ApplyResult {
+        var total = ApplyResult(0, 0, 0)
+        for ((date, records) in result.records.groupBy { it.recordDate }) {
+            val existing = dailyDao.byDate(date).map { it.toRecord() }
+            val scratch = existing.associateBy { it.naturalKey }.toMutableMap()
+            val applied = SyncEngine.applyDailyValues(scratch, records)
+            total = ApplyResult(
+                total.inserted + applied.inserted,
+                total.updated + applied.updated,
+                total.skipped + applied.skipped,
+            )
+        }
+        if (result.records.isNotEmpty()) dailyDao.upsertAll(result.records.map { it.toEntity() })
+        return total
+    }
+
     suspend fun snapshot(recordDate: String): DaySnapshot =
         DaySnapshot.from(dailyDao.byDate(recordDate).map { it.toRecord() }, recordDate)
 
