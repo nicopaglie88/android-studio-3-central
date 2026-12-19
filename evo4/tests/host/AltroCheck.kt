@@ -7,11 +7,11 @@ import it.evoluzione.evo4.ui.altro.*
 fun main() {
     val empty = buildAltroState(localDays = 0, planCount = 0)
     check(empty.entries.map { it.label } == listOf(
-        "Evoluzione", "Storici", "Impostazioni", "Backup / Export", "Aggiornamenti", "Account", "Allegati", "Notifiche", "Sicurezza", "Cancellazione guidata", "Diagnostica", "Registro modifiche")) {
-        "ordine catalogo SPEC 2.8 + Account + Allegati + Notifiche + Sicurezza + Cancellazione + Diagnostica + Registro: ${empty.entries.map { it.label }}"
+        "Evoluzione", "Storici", "Impostazioni", "Backup / Export", "Aggiornamenti", "Account", "Allegati", "Notifiche", "Sicurezza", "Cancellazione guidata", "Diagnostica", "Registro modifiche", "Misure personalizzate")) {
+        "ordine catalogo SPEC 2.8 + Account + Allegati + Notifiche + Sicurezza + Cancellazione + Diagnostica + Registro + MisurePers: ${empty.entries.map { it.label }}"
     }
-    check(empty.entries.count { it.available } == 12 && routeFor(empty.entries[0]) == "evoluzione" && routeFor(empty.entries[1]) == "storici" && routeFor(empty.entries[2]) == "impostazioni" && routeFor(empty.entries[3]) == "backup" && routeFor(empty.entries[4]) == "aggiornamenti" && routeFor(empty.entries[5]) == "account" && routeFor(empty.entries[6]) == "allegati" && routeFor(empty.entries[7]) == "notifiche" && routeFor(empty.entries[8]) == "sicurezza" && routeFor(empty.entries[9]) == "cancellazione" && routeFor(empty.entries[10]) == "diagnostica" && routeFor(empty.entries[11]) == "registro") {
-        "tutte e 12 le voci disponibili con rotta reale: ${empty.entries}"
+    check(empty.entries.count { it.available } == 13 && routeFor(empty.entries[0]) == "evoluzione" && routeFor(empty.entries[1]) == "storici" && routeFor(empty.entries[2]) == "impostazioni" && routeFor(empty.entries[3]) == "backup" && routeFor(empty.entries[4]) == "aggiornamenti" && routeFor(empty.entries[5]) == "account" && routeFor(empty.entries[6]) == "allegati" && routeFor(empty.entries[7]) == "notifiche" && routeFor(empty.entries[8]) == "sicurezza" && routeFor(empty.entries[9]) == "cancellazione" && routeFor(empty.entries[10]) == "diagnostica" && routeFor(empty.entries[11]) == "registro" && routeFor(empty.entries[12]) == "misurepers") {
+        "tutte e 13 le voci disponibili con rotta reale: ${empty.entries}"
     }
     check(empty.headerText.contains("Nessun dato locale")) { "header vuoto: ${empty.headerText}" }
 
@@ -27,5 +27,5 @@ fun main() {
     val clamped = buildAltroState(localDays = -5, planCount = -1)
     check(clamped.headerText == empty.headerText) { "negativi clampati a 0: ${clamped.headerText}" }
 
-    println("AltroCheck OK: catalogo 5 voci SPEC 2.8 + Account + Allegati + Notifiche + Sicurezza + Cancellazione + Diagnostica + Registro in ordine, tutte e 12 con rotta reale, header vuoto/69 giorni+2 schede/solo schede/solo giorni, negativi clampati")
+    println("AltroCheck OK: catalogo 5 voci SPEC 2.8 + Account + Allegati + Notifiche + Sicurezza + Cancellazione + Diagnostica + Registro + MisurePers in ordine, tutte e 13 con rotta reale, header vuoto/69 giorni+2 schede/solo schede/solo giorni, negativi clampati")
 }
