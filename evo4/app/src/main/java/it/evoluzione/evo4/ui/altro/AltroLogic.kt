@@ -3,9 +3,10 @@ package it.evoluzione.evo4.ui.altro
 /**
  * Logica pura della sezione «Altro» (SPEC-HOME §2.8): contiene Evoluzione
  * (fonti e dati), Storici, Impostazioni, Backup/Export, Aggiornamenti,
- * piu' Account (area checklist Account/Auth) e Allegati (checklist
- * P0-27/P0-28), aggiunte dopo le 5 SPEC.
- * Tutte e 7 le voci hanno una schermata reale (route non nulla).
+ * piu' Account (area checklist Account/Auth), Allegati (checklist
+ * P0-27/P0-28) e Notifiche (checklist P1-31/P1-32/P2-03), aggiunte
+ * dopo le 5 SPEC.
+ * Tutte e 8 le voci hanno una schermata reale (route non nulla).
  * Il riepilogo in testata usa solo fatti locali (giorni con dati, schede).
  */
 data class AltroEntry(
@@ -26,6 +27,7 @@ val AltroCatalog: List<AltroEntry> = listOf(
     AltroEntry("Aggiornamenti", "Versione installata e stato del canale di aggiornamento", "aggiornamenti"),
     AltroEntry("Account", "Accesso, sessione persistente e sicurezza dell'account", "account"),
     AltroEntry("Allegati", "Foto e documenti collegati ai record, coda su questo dispositivo", "allegati"),
+    AltroEntry("Notifiche", "Categorie opt-in, orari silenziosi, anteprima e centro notifiche", "notifiche"),
 )
 
 data class AltroUiState(
