@@ -39,6 +39,9 @@ import it.evoluzione.evo4.ui.account.AccountViewModel
 import it.evoluzione.evo4.ui.account.SessionStore
 import it.evoluzione.evo4.ui.allegati.AllegatiScreen
 import it.evoluzione.evo4.ui.allegati.AllegatiViewModel
+import it.evoluzione.evo4.ui.notifiche.NotificheScreen
+import it.evoluzione.evo4.ui.notifiche.NotificheStore
+import it.evoluzione.evo4.ui.notifiche.NotificheViewModel
 import it.evoluzione.evo4.ui.impostazioni.ImpostazioniScreen
 import it.evoluzione.evo4.ui.impostazioni.ImpostazioniViewModel
 import it.evoluzione.evo4.ui.impostazioni.SettingsStore
@@ -96,6 +99,18 @@ class MainActivity : ComponentActivity() {
         val backupViewModel = BackupViewModel(repository)
         val aggiornamentiViewModel = AggiornamentiViewModel()
         val allegatiViewModel = AllegatiViewModel()
+        val notifichePrefs = getSharedPreferences("evo4_notifiche", MODE_PRIVATE)
+        val notificheViewModel = NotificheViewModel(object : NotificheStore {
+            override fun readRaw(): String? = notifichePrefs.getString("prefs", null)
+            override fun writeRaw(raw: String) {
+                notifichePrefs.edit().putString("prefs", raw).apply()
+            }
+        }, permissionProvider = {
+            android.os.Build.VERSION.SDK_INT < 33 ||
+                androidx.core.content.ContextCompat.checkSelfPermission(
+                    this, android.Manifest.permission.POST_NOTIFICATIONS
+                ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        })
         val accountPrefs = getSharedPreferences("evo4_account", MODE_PRIVATE)
         val accountViewModel = AccountViewModel(object : SessionStore {
             override fun readRaw(): String? = accountPrefs.getString("session", null)
@@ -136,6 +151,7 @@ class MainActivity : ComponentActivity() {
                 var showAggiornamenti by remember { mutableStateOf(false) }
                 var showAccount by remember { mutableStateOf(false) }
                 var showAllegati by remember { mutableStateOf(false) }
+                var showNotifiche by remember { mutableStateOf(false) }
                 var showImpostazioni by remember { mutableStateOf(false) }
                 var showMisura by remember { mutableStateOf(false) }
                 var misuraFocusWater by remember { mutableStateOf(false) }
@@ -177,6 +193,21 @@ class MainActivity : ComponentActivity() {
                     } else {
                         AllegatiScreen(currentAllegati,
                             onBack = { showAllegati = false; altroViewModel.load(); showAltro = true })
+                    }
+                } else if (showNotifiche) {
+                    val notificheState by notificheViewModel.state.collectAsState()
+                    val currentNotifiche = notificheState
+                    if (currentNotifiche == null) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Text("Caricamento dati locali…", color = EvoTokens.Silver)
+                        }
+                    } else {
+                        NotificheScreen(currentNotifiche,
+                            onBack = { showNotifiche = false; altroViewModel.load(); showAltro = true },
+                            onToggleCategory = { cat, enabled -> notificheViewModel.toggleCategory(cat, enabled) },
+                            onSetQuietEnabled = { notificheViewModel.setQuietEnabled(it) },
+                            onSetShowPreview = { notificheViewModel.setShowPreview(it) },
+                            onSaveQuietWindow = { s, e -> notificheViewModel.saveQuietWindow(s, e) })
                     }
                 } else if (showAccount) {
                     val accountState by accountViewModel.state.collectAsState()
@@ -262,6 +293,10 @@ class MainActivity : ComponentActivity() {
                                     showAltro = false
                                     allegatiViewModel.load()
                                     showAllegati = true
+                                } else if (route == "notifiche") {
+                                    showAltro = false
+                                    notificheViewModel.load()
+                                    showNotifiche = true
                                 }
                             })
                     }
