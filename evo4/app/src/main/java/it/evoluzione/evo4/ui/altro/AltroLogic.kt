@@ -6,8 +6,9 @@ package it.evoluzione.evo4.ui.altro
  * piu' Account (area checklist Account/Auth), Allegati (checklist
  * P0-27/P0-28), Notifiche (checklist P1-31/P1-32/P2-03), Sicurezza
  * (checklist P0-36/P1-06/P1-36), Cancellazione guidata (checklist
- * P1-08) e Diagnostica (checklist P1-33/P1-34/P0-47), aggiunte dopo le 5 SPEC.
- * Tutte e 11 le voci hanno una schermata reale (route non nulla).
+ * P1-08), Diagnostica (checklist P1-33/P1-34/P0-47) e Registro modifiche
+ * (checklist P1-07), aggiunte dopo le 5 SPEC.
+ * Tutte e 12 le voci hanno una schermata reale (route non nulla).
  * Il riepilogo in testata usa solo fatti locali (giorni con dati, schede).
  */
 data class AltroEntry(
@@ -32,6 +33,7 @@ val AltroCatalog: List<AltroEntry> = listOf(
     AltroEntry("Sicurezza", "Blocco app con PIN o biometria, distinto dal logout", "sicurezza"),
     AltroEntry("Cancellazione guidata", "Anteprima dei dati locali, conferma scritta e annullamento entro 30 giorni", "cancellazione"),
     AltroEntry("Diagnostica", "Anteprima tecnica senza dati di salute, copia controllata e segnalazioni opt-in", "diagnostica"),
+    AltroEntry("Registro modifiche", "Traccia locale delle modifiche, correzioni collegate e anomalie segnalate", "registro"),
 )
 
 data class AltroUiState(
