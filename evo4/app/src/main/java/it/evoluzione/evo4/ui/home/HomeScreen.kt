@@ -32,7 +32,7 @@ import it.evoluzione.evo4.ui.theme.EvoTokens
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(state: HomeState, onCardClick: (String) -> Unit = {}) {
-        var showQuickAdd by remember { mutableStateOf(false) }
+    var showQuickAdd by remember { mutableStateOf(false) }
     Scaffold(
         containerColor = EvoTokens.Bg,
         bottomBar = { EvoBottomBarBar({ showQuickAdd = true }, onCardClick) },
