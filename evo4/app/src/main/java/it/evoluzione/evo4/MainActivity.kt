@@ -87,16 +87,13 @@ class MainActivity : ComponentActivity() {
                 settingsPrefs.edit().putString("settings", raw).apply()
             }
         })
-        val installedVersionName: String?
-        val installedVersionCode: Long
-        try {
-            val pkgInfo = packageManager.getPackageInfo(packageName, 0)
-            installedVersionName = pkgInfo.versionName
-            installedVersionCode = pkgInfo.longVersionCode
-        } catch (e: Exception) {
-            installedVersionName = null
-            installedVersionCode = 0L
-        }
+                val pkgInfo = try {
+                    packageManager.getPackageInfo(packageName, 0)
+                } catch (e: Exception) {
+                    null
+                }
+                val installedVersionName: String? = pkgInfo?.versionName
+        val installedVersionCode: Long = pkgInfo?.longVersionCode ?: 0L
         setContent {
             EvoTheme {
                 var showEvoluzione by remember { mutableStateOf(false) }
