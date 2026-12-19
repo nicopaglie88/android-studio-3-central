@@ -1,5 +1,6 @@
 package it.evoluzione.evo4.ui.evoluzione
 
+import it.evoluzione.evo4.data.sync.SyncSchedule
 import it.evoluzione.evo4.evoluzione.DataSource
 import it.evoluzione.evo4.evoluzione.SourceStatus
 
@@ -49,7 +50,34 @@ data class EvoluzioneUiState(
     val syncText: String,
     val rows: List<SourceRow>,
     val connectedCount: Int,
+    /** Esito dell'ultima sync manuale di QUESTA sessione; null = mai chiesta in questa sessione. */
+    val lastSyncSummary: String? = null,
+    /** True mentre una sync manuale è in corso: il pulsante si disattiva (niente doppie sync). */
+    val syncRunning: Boolean = false,
+    /** Politica reale della sync periodica WorkManager (SyncSchedule), mai un «attiva» generico. */
+    val periodicText: String = SyncSchedule.scheduleText(),
+    /** Stato reale Health Connect (HealthConnectImport.statusText); null = lettore non ancora interrogato. */
+    val hcStatusText: String? = null,
+    /** Esito dell'ultimo import HC di questa sessione; null = mai chiesto in questa sessione. */
+    val hcSummary: String? = null,
+    /** True mentre un import HC è in corso: il pulsante si disattiva (niente doppie letture). */
+    val hcRunning: Boolean = false,
+    /** True solo se il launcher permessi HC ha senso (HC disponibile e permessi mancanti, passo 29). */
+    val hcCanRequestPermissions: Boolean = false,
+    /** Testo pulsante richiesta permessi con conteggio mancanti; null = pulsante nascosto. */
+    val hcRequestText: String? = null,
+    /** Stato reale Fitbit (FitbitImport.statusText); null = orchestrazione non ancora interrogata. */
+    val fitbitStatusText: String? = null,
+    /** Esito dell'ultimo import Fitbit di questa sessione; null = mai chiesto in questa sessione. */
+    val fitbitSummary: String? = null,
+    /** True mentre un import Fitbit è in corso: il pulsante si disattiva (niente doppie letture). */
+    val fitbitRunning: Boolean = false,
 )
+
+/** Etichetta del pulsante di sync manuale: dichiara la finestra reale sincronizzata. */
+const val MANUAL_SYNC_LABEL: String = "Sincronizza ora (ultimi 7 giorni)"
+const val MANUAL_SYNC_RUNNING_LABEL: String = "Sincronizzazione in corso…"
+const val MANUAL_SYNC_DAYS: Int = 7
 
 /**
  * @param statuses stato reale delle fonti (vuoto = nessuna collegata)
@@ -60,6 +88,16 @@ fun buildEvoluzioneState(
     statuses: List<SourceStatus>,
     syncWatermarkId: Long?,
     localDays: Int,
+    lastSyncSummary: String? = null,
+    syncRunning: Boolean = false,
+    hcStatusText: String? = null,
+    hcSummary: String? = null,
+    hcRunning: Boolean = false,
+    hcCanRequestPermissions: Boolean = false,
+    hcRequestText: String? = null,
+    fitbitStatusText: String? = null,
+    fitbitSummary: String? = null,
+    fitbitRunning: Boolean = false,
 ): EvoluzioneUiState {
     val bySource = statuses.associateBy { it.source }
     val rows = EvoluzioneCatalog.map { entry ->
@@ -67,7 +105,9 @@ fun buildEvoluzioneState(
         SourceRow(
             label = entry.source.label,
             connected = connected,
-            statusText = if (connected) "Collegata" else "Non collegata",
+            statusText = if (entry.source == DataSource.HEALTH_CONNECT && hcStatusText != null) hcStatusText
+                else if (entry.source == DataSource.FITBIT_SERVER && fitbitStatusText != null) fitbitStatusText
+                else if (connected) "Collegata" else "Non collegata",
             providesText = entry.provides.joinToString(" · "),
             howItConnects = entry.howItConnects,
             note = entry.note,
@@ -87,9 +127,28 @@ fun buildEvoluzioneState(
     } else {
         "Ultima sync applicata: change_log fino a id $syncWatermarkId"
     }
-    return EvoluzioneUiState(headerText, syncText, rows, connectedCount)
+    return EvoluzioneUiState(headerText, syncText, rows, connectedCount, lastSyncSummary, syncRunning,
+        hcStatusText = hcStatusText, hcSummary = hcSummary, hcRunning = hcRunning,
+        hcCanRequestPermissions = hcCanRequestPermissions, hcRequestText = hcRequestText,
+        fitbitStatusText = fitbitStatusText, fitbitSummary = fitbitSummary, fitbitRunning = fitbitRunning)
 }
 
-/** Stato attuale reale dell'app: nessuna fonte collegata, trasporto client non ancora attivo. */
-fun currentEvoluzioneState(localDays: Int, syncWatermarkId: Long?): EvoluzioneUiState =
-    buildEvoluzioneState(emptyList(), syncWatermarkId, localDays)
+/** Stato attuale reale dell'app: nessuna fonte collegata finché un collegamento reale non esiste. */
+fun currentEvoluzioneState(
+    localDays: Int,
+    syncWatermarkId: Long?,
+    lastSyncSummary: String? = null,
+    syncRunning: Boolean = false,
+    statuses: List<SourceStatus> = emptyList(),
+    hcStatusText: String? = null,
+    hcSummary: String? = null,
+    hcRunning: Boolean = false,
+    hcCanRequestPermissions: Boolean = false,
+    hcRequestText: String? = null,
+    fitbitStatusText: String? = null,
+    fitbitSummary: String? = null,
+    fitbitRunning: Boolean = false,
+): EvoluzioneUiState =
+    buildEvoluzioneState(statuses, syncWatermarkId, localDays, lastSyncSummary, syncRunning,
+        hcStatusText, hcSummary, hcRunning, hcCanRequestPermissions, hcRequestText,
+        fitbitStatusText, fitbitSummary, fitbitRunning)
