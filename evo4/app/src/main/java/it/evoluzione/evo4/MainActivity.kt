@@ -49,6 +49,10 @@ import it.evoluzione.evo4.ui.cancellazione.CancellazioneScreen
 import it.evoluzione.evo4.ui.cancellazione.CancellazioneStore
 import it.evoluzione.evo4.ui.cancellazione.CancellazioneViewModel
 import it.evoluzione.evo4.ui.cancellazione.DataInventory
+import it.evoluzione.evo4.ui.diagnostica.DiagnosticFacts
+import it.evoluzione.evo4.ui.diagnostica.DiagnosticaScreen
+import it.evoluzione.evo4.ui.diagnostica.DiagnosticaStore
+import it.evoluzione.evo4.ui.diagnostica.DiagnosticaViewModel
 import it.evoluzione.evo4.ui.impostazioni.ImpostazioniScreen
 import it.evoluzione.evo4.ui.impostazioni.ImpostazioniViewModel
 import it.evoluzione.evo4.ui.impostazioni.SettingsStore
@@ -150,6 +154,27 @@ class MainActivity : ComponentActivity() {
                 plans = repository.allPlans().size,
             )
         })
+        val diagnosticaPrefs = getSharedPreferences("evo4_diagnostica", MODE_PRIVATE)
+        val diagnosticaViewModel = DiagnosticaViewModel(object : DiagnosticaStore {
+            override fun readRaw(): String? = diagnosticaPrefs.getString("prefs", null)
+            override fun writeRaw(raw: String) {
+                diagnosticaPrefs.edit().putString("prefs", raw).apply()
+            }
+        }, factsProvider = {
+            // Fatti SOLO tecnici: versione/build installati, Android/API e
+            // conteggi locali reali (Room). Nessun valore di salute passa
+            // alla diagnostica (P0-47); sync/fonti: nessun testo reale
+            // collegato qui, la logica dichiara i vuoti onesti.
+            val today = java.time.LocalDate.now()
+            DiagnosticFacts(
+                appVersionName = BuildConfig.VERSION_NAME,
+                versionCode = BuildConfig.VERSION_CODE.toLong(),
+                androidRelease = android.os.Build.VERSION.RELEASE ?: "",
+                sdkInt = android.os.Build.VERSION.SDK_INT,
+                localDays = repository.snapshotsBetween("2000-01-01", today.toString()).size,
+                localPlans = repository.allPlans().size,
+            )
+        })
         val accountPrefs = getSharedPreferences("evo4_account", MODE_PRIVATE)
         val accountViewModel = AccountViewModel(object : SessionStore {
             override fun readRaw(): String? = accountPrefs.getString("session", null)
@@ -193,6 +218,7 @@ class MainActivity : ComponentActivity() {
                 var showNotifiche by remember { mutableStateOf(false) }
                 var showSicurezza by remember { mutableStateOf(false) }
                 var showCancellazione by remember { mutableStateOf(false) }
+                var showDiagnostica by remember { mutableStateOf(false) }
                 var showImpostazioni by remember { mutableStateOf(false) }
                 var showMisura by remember { mutableStateOf(false) }
                 var misuraFocusWater by remember { mutableStateOf(false) }
@@ -277,6 +303,20 @@ class MainActivity : ComponentActivity() {
                             onBack = { showCancellazione = false; altroViewModel.load(); showAltro = true },
                             onConfirmDeletion = { cancellazioneViewModel.confirmDeletion(it) },
                             onUndoDeletion = { cancellazioneViewModel.undoDeletion() })
+                    }
+                } else if (showDiagnostica) {
+                    val diagnosticaState by diagnosticaViewModel.state.collectAsState()
+                    val currentDiagnostica = diagnosticaState
+                    if (currentDiagnostica == null) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Text("Caricamento dati locali…", color = EvoTokens.Silver)
+                        }
+                    } else {
+                        DiagnosticaScreen(currentDiagnostica,
+                            onBack = { showDiagnostica = false; altroViewModel.load(); showAltro = true },
+                            onSetCrashEnabled = { diagnosticaViewModel.setCrashEnabled(it) },
+                            onClearEvents = { diagnosticaViewModel.clearEvents() },
+                            onCopyPreview = { diagnosticaViewModel.copyPreview() })
                     }
                 } else if (showAccount) {
                     val accountState by accountViewModel.state.collectAsState()
@@ -374,6 +414,10 @@ class MainActivity : ComponentActivity() {
                                     showAltro = false
                                     cancellazioneViewModel.load()
                                     showCancellazione = true
+                                } else if (route == "diagnostica") {
+                                    showAltro = false
+                                    diagnosticaViewModel.load()
+                                    showDiagnostica = true
                                 }
                             })
                     }
