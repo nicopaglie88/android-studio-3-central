@@ -7,11 +7,11 @@ import it.evoluzione.evo4.ui.altro.*
 fun main() {
     val empty = buildAltroState(localDays = 0, planCount = 0)
     check(empty.entries.map { it.label } == listOf(
-        "Evoluzione", "Storici", "Impostazioni", "Backup / Export", "Aggiornamenti")) {
-        "ordine catalogo SPEC 2.8: ${empty.entries.map { it.label }}"
+        "Evoluzione", "Storici", "Impostazioni", "Backup / Export", "Aggiornamenti", "Account")) {
+        "ordine catalogo SPEC 2.8 + Account: ${empty.entries.map { it.label }}"
     }
-    check(empty.entries.count { it.available } == 5 && routeFor(empty.entries[0]) == "evoluzione" && routeFor(empty.entries[1]) == "storici" && routeFor(empty.entries[2]) == "impostazioni" && routeFor(empty.entries[3]) == "backup" && routeFor(empty.entries[4]) == "aggiornamenti") {
-        "tutte e 5 le voci disponibili con rotta reale: ${empty.entries}"
+    check(empty.entries.count { it.available } == 6 && routeFor(empty.entries[0]) == "evoluzione" && routeFor(empty.entries[1]) == "storici" && routeFor(empty.entries[2]) == "impostazioni" && routeFor(empty.entries[3]) == "backup" && routeFor(empty.entries[4]) == "aggiornamenti" && routeFor(empty.entries[5]) == "account") {
+        "tutte e 6 le voci disponibili con rotta reale: ${empty.entries}"
     }
     check(empty.headerText.contains("Nessun dato locale")) { "header vuoto: ${empty.headerText}" }
 
@@ -27,5 +27,5 @@ fun main() {
     val clamped = buildAltroState(localDays = -5, planCount = -1)
     check(clamped.headerText == empty.headerText) { "negativi clampati a 0: ${clamped.headerText}" }
 
-    println("AltroCheck OK: catalogo 5 voci SPEC 2.8 in ordine, tutte e 5 con rotta reale (incl. Impostazioni), header vuoto/69 giorni+2 schede/solo schede/solo giorni, negativi clampati")
+    println("AltroCheck OK: catalogo 5 voci SPEC 2.8 + Account in ordine, tutte e 6 con rotta reale, header vuoto/69 giorni+2 schede/solo schede/solo giorni, negativi clampati")
 }
