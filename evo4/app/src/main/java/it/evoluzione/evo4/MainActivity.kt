@@ -42,6 +42,9 @@ import it.evoluzione.evo4.ui.allegati.AllegatiViewModel
 import it.evoluzione.evo4.ui.notifiche.NotificheScreen
 import it.evoluzione.evo4.ui.notifiche.NotificheStore
 import it.evoluzione.evo4.ui.notifiche.NotificheViewModel
+import it.evoluzione.evo4.ui.sicurezza.SicurezzaScreen
+import it.evoluzione.evo4.ui.sicurezza.SicurezzaStore
+import it.evoluzione.evo4.ui.sicurezza.SicurezzaViewModel
 import it.evoluzione.evo4.ui.impostazioni.ImpostazioniScreen
 import it.evoluzione.evo4.ui.impostazioni.ImpostazioniViewModel
 import it.evoluzione.evo4.ui.impostazioni.SettingsStore
@@ -111,6 +114,18 @@ class MainActivity : ComponentActivity() {
                     this, android.Manifest.permission.POST_NOTIFICATIONS
                 ) == android.content.pm.PackageManager.PERMISSION_GRANTED
         })
+        val sicurezzaPrefs = getSharedPreferences("evo4_sicurezza", MODE_PRIVATE)
+        val sicurezzaViewModel = SicurezzaViewModel(object : SicurezzaStore {
+            override fun readRaw(): String? = sicurezzaPrefs.getString("prefs", null)
+            override fun writeRaw(raw: String) {
+                sicurezzaPrefs.edit().putString("prefs", raw).apply()
+            }
+        }, biometricProvider = { false }, saltProvider = {
+            // Salt casuale reale per l'hash del PIN: mai generato dalla logica pura.
+            val bytes = ByteArray(16)
+            java.security.SecureRandom().nextBytes(bytes)
+            bytes.joinToString("") { "%02x".format(it) }
+        })
         val accountPrefs = getSharedPreferences("evo4_account", MODE_PRIVATE)
         val accountViewModel = AccountViewModel(object : SessionStore {
             override fun readRaw(): String? = accountPrefs.getString("session", null)
@@ -152,6 +167,7 @@ class MainActivity : ComponentActivity() {
                 var showAccount by remember { mutableStateOf(false) }
                 var showAllegati by remember { mutableStateOf(false) }
                 var showNotifiche by remember { mutableStateOf(false) }
+                var showSicurezza by remember { mutableStateOf(false) }
                 var showImpostazioni by remember { mutableStateOf(false) }
                 var showMisura by remember { mutableStateOf(false) }
                 var misuraFocusWater by remember { mutableStateOf(false) }
@@ -208,6 +224,21 @@ class MainActivity : ComponentActivity() {
                             onSetQuietEnabled = { notificheViewModel.setQuietEnabled(it) },
                             onSetShowPreview = { notificheViewModel.setShowPreview(it) },
                             onSaveQuietWindow = { s, e -> notificheViewModel.saveQuietWindow(s, e) })
+                    }
+                } else if (showSicurezza) {
+                    val sicurezzaState by sicurezzaViewModel.state.collectAsState()
+                    val currentSicurezza = sicurezzaState
+                    if (currentSicurezza == null) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Text("Caricamento dati locali…", color = EvoTokens.Silver)
+                        }
+                    } else {
+                        SicurezzaScreen(currentSicurezza,
+                            onBack = { showSicurezza = false; altroViewModel.load(); showAltro = true },
+                            onSetupPin = { pin, confirm -> sicurezzaViewModel.setupPin(pin, confirm) },
+                            onDisableLock = { sicurezzaViewModel.disableLock(it) },
+                            onSelectBiometria = { sicurezzaViewModel.selectBiometria() },
+                            onSetAutoLock = { sicurezzaViewModel.setAutoLock(it) })
                     }
                 } else if (showAccount) {
                     val accountState by accountViewModel.state.collectAsState()
@@ -297,6 +328,10 @@ class MainActivity : ComponentActivity() {
                                     showAltro = false
                                     notificheViewModel.load()
                                     showNotifiche = true
+                                } else if (route == "sicurezza") {
+                                    showAltro = false
+                                    sicurezzaViewModel.load()
+                                    showSicurezza = true
                                 }
                             })
                     }
