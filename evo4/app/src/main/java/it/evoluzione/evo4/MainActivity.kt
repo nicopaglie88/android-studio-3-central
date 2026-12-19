@@ -34,6 +34,9 @@ import it.evoluzione.evo4.ui.altro.AltroViewModel
 import it.evoluzione.evo4.ui.storici.StoriciScreen
 import it.evoluzione.evo4.ui.aggiornamenti.AggiornamentiScreen
 import it.evoluzione.evo4.ui.aggiornamenti.AggiornamentiViewModel
+import it.evoluzione.evo4.ui.account.AccountScreen
+import it.evoluzione.evo4.ui.account.AccountViewModel
+import it.evoluzione.evo4.ui.account.SessionStore
 import it.evoluzione.evo4.ui.impostazioni.ImpostazioniScreen
 import it.evoluzione.evo4.ui.impostazioni.ImpostazioniViewModel
 import it.evoluzione.evo4.ui.impostazioni.SettingsStore
@@ -90,6 +93,13 @@ class MainActivity : ComponentActivity() {
         val storiciViewModel = StoriciViewModel(repository)
         val backupViewModel = BackupViewModel(repository)
         val aggiornamentiViewModel = AggiornamentiViewModel()
+        val accountPrefs = getSharedPreferences("evo4_account", MODE_PRIVATE)
+        val accountViewModel = AccountViewModel(object : SessionStore {
+            override fun readRaw(): String? = accountPrefs.getString("session", null)
+            override fun writeRaw(raw: String) {
+                accountPrefs.edit().putString("session", raw).apply()
+            }
+        })
         val settingsPrefs = getSharedPreferences("evo4_settings", MODE_PRIVATE)
         val impostazioniViewModel = ImpostazioniViewModel(object : SettingsStore {
             override fun readRaw(): String? = settingsPrefs.getString("settings", null)
@@ -121,6 +131,7 @@ class MainActivity : ComponentActivity() {
                 var showStorici by remember { mutableStateOf(false) }
                 var showBackup by remember { mutableStateOf(false) }
                 var showAggiornamenti by remember { mutableStateOf(false) }
+                var showAccount by remember { mutableStateOf(false) }
                 var showImpostazioni by remember { mutableStateOf(false) }
                 var showMisura by remember { mutableStateOf(false) }
                 var misuraFocusWater by remember { mutableStateOf(false) }
@@ -151,6 +162,17 @@ class MainActivity : ComponentActivity() {
                         ImpostazioniScreen(currentImpostazioni,
                             onBack = { showImpostazioni = false; altroViewModel.load(); showAltro = true },
                             onSave = { s, w, kg -> impostazioniViewModel.save(s, w, kg) })
+                    }
+                } else if (showAccount) {
+                    val accountState by accountViewModel.state.collectAsState()
+                    val currentAccount = accountState
+                    if (currentAccount == null) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Text("Caricamento dati locali…", color = EvoTokens.Silver)
+                        }
+                    } else {
+                        AccountScreen(currentAccount,
+                            onBack = { showAccount = false; altroViewModel.load(); showAltro = true })
                     }
                 } else if (showAggiornamenti) {
                     val aggiornamentiState by aggiornamentiViewModel.state.collectAsState()
@@ -217,6 +239,10 @@ class MainActivity : ComponentActivity() {
                                     showAltro = false
                                     aggiornamentiViewModel.load(installedVersionName, installedVersionCode)
                                     showAggiornamenti = true
+                                } else if (route == "account") {
+                                    showAltro = false
+                                    accountViewModel.load()
+                                    showAccount = true
                                 }
                             })
                     }
