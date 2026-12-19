@@ -56,6 +56,9 @@ import it.evoluzione.evo4.ui.diagnostica.DiagnosticaViewModel
 import it.evoluzione.evo4.ui.registro.RegistroScreen
 import it.evoluzione.evo4.ui.registro.RegistroStore
 import it.evoluzione.evo4.ui.registro.RegistroViewModel
+import it.evoluzione.evo4.ui.misurepers.MisurePersScreen
+import it.evoluzione.evo4.ui.misurepers.MisurePersStore
+import it.evoluzione.evo4.ui.misurepers.MisurePersViewModel
 import it.evoluzione.evo4.ui.impostazioni.ImpostazioniScreen
 import it.evoluzione.evo4.ui.impostazioni.ImpostazioniViewModel
 import it.evoluzione.evo4.ui.impostazioni.SettingsStore
@@ -185,6 +188,13 @@ class MainActivity : ComponentActivity() {
                 registroPrefs.edit().putString("entries", raw).apply()
             }
         })
+        val misurePersPrefs = getSharedPreferences("evo4_misurepers", MODE_PRIVATE)
+        val misurePersViewModel = MisurePersViewModel(object : MisurePersStore {
+            override fun readRaw(): String? = misurePersPrefs.getString("defs", null)
+            override fun writeRaw(raw: String) {
+                misurePersPrefs.edit().putString("defs", raw).apply()
+            }
+        })
         val accountPrefs = getSharedPreferences("evo4_account", MODE_PRIVATE)
         val accountViewModel = AccountViewModel(object : SessionStore {
             override fun readRaw(): String? = accountPrefs.getString("session", null)
@@ -230,6 +240,7 @@ class MainActivity : ComponentActivity() {
                 var showCancellazione by remember { mutableStateOf(false) }
                 var showDiagnostica by remember { mutableStateOf(false) }
                 var showRegistro by remember { mutableStateOf(false) }
+                var showMisurePers by remember { mutableStateOf(false) }
                 var showImpostazioni by remember { mutableStateOf(false) }
                 var showMisura by remember { mutableStateOf(false) }
                 var misuraFocusWater by remember { mutableStateOf(false) }
@@ -342,6 +353,22 @@ class MainActivity : ComponentActivity() {
                             onSetFilterEntity = { registroViewModel.setFilterEntity(it) },
                             onSetFilterQuery = { registroViewModel.setFilterQuery(it) })
                     }
+                } else if (showMisurePers) {
+                    val misurePersState by misurePersViewModel.state.collectAsState()
+                    val currentMisurePers = misurePersState
+                    if (currentMisurePers == null) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Text("Caricamento dati locali…", color = EvoTokens.Silver)
+                        }
+                    } else {
+                        MisurePersScreen(currentMisurePers,
+                            onBack = { showMisurePers = false; altroViewModel.load(); showAltro = true },
+                            onSetFilterCategory = { misurePersViewModel.setFilterCategory(it) },
+                            onSetFilterQuery = { misurePersViewModel.setFilterQuery(it) },
+                            onSetActiveOnly = { misurePersViewModel.setActiveOnly(it) },
+                            onAddDefinition = { misurePersViewModel.addDefinition(it) },
+                            onSetActive = { code, active -> misurePersViewModel.setActive(code, active) })
+                    }
                 } else if (showAccount) {
                     val accountState by accountViewModel.state.collectAsState()
                     val currentAccount = accountState
@@ -446,6 +473,10 @@ class MainActivity : ComponentActivity() {
                                     showAltro = false
                                     registroViewModel.load()
                                     showRegistro = true
+                                } else if (route == "misurepers") {
+                                    showAltro = false
+                                    misurePersViewModel.load()
+                                    showMisurePers = true
                                 }
                             })
                     }
