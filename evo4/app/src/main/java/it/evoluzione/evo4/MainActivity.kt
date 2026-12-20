@@ -123,6 +123,9 @@ import it.evoluzione.evo4.ui.guidachat.ChatGuideViewModel
 import it.evoluzione.evo4.ui.flussimaestro.MasterFlowsScreen
 import it.evoluzione.evo4.ui.flussimaestro.MasterFlowsStore
 import it.evoluzione.evo4.ui.flussimaestro.MasterFlowsViewModel
+import it.evoluzione.evo4.ui.accettazione.AcceptanceGatesScreen
+import it.evoluzione.evo4.ui.accettazione.AcceptanceGatesStore
+import it.evoluzione.evo4.ui.accettazione.AcceptanceGatesViewModel
 import it.evoluzione.evo4.ui.screenshotqa.ScreenshotQaScreen
 import it.evoluzione.evo4.ui.screenshotqa.ScreenshotQaStore
 import it.evoluzione.evo4.ui.screenshotqa.ScreenshotQaViewModel
@@ -550,6 +553,11 @@ class MainActivity : ComponentActivity() {
             override fun readResultsRaw(): String? = masterFlowsPrefs.getString("results", null)
             override fun writeResultsRaw(raw: String) { masterFlowsPrefs.edit().putString("results", raw).apply() }
         })
+        val acceptanceGatesPrefs = getSharedPreferences("evo4_accettazione", MODE_PRIVATE)
+        val acceptanceGatesViewModel = AcceptanceGatesViewModel(object : AcceptanceGatesStore {
+            override fun readResultsRaw(): String? = acceptanceGatesPrefs.getString("results", null)
+            override fun writeResultsRaw(raw: String) { acceptanceGatesPrefs.edit().putString("results", raw).apply() }
+        })
         val mealCopyPrefs = getSharedPreferences("evo4_copiapasti", MODE_PRIVATE)
         val mealCopyViewModel = MealCopyViewModel(object : MealTemplateStore {
             override fun readRaw(): String? = mealCopyPrefs.getString("templates", null)
@@ -635,6 +643,7 @@ class MainActivity : ComponentActivity() {
                 var showGuidaChat by remember { mutableStateOf(false) }
                 var showScreenshotQa by remember { mutableStateOf(false) }
                 var showFlussiMaestro by remember { mutableStateOf(false) }
+                var showAccettazione by remember { mutableStateOf(false) }
                 var showImpostazioni by remember { mutableStateOf(false) }
                 var showMisura by remember { mutableStateOf(false) }
                 var misuraFocusWater by remember { mutableStateOf(false) }
@@ -1076,6 +1085,19 @@ class MainActivity : ComponentActivity() {
                             onAddResult = { f, st, o -> masterFlowsViewModel.addResult(f, st, o) },
                             onRemoveResult = { f, st -> masterFlowsViewModel.removeResult(f, st) })
                     }
+                } else if (showAccettazione) {
+                    val acceptanceGatesState by acceptanceGatesViewModel.state.collectAsState()
+                    val currentAccettazione = acceptanceGatesState
+                    if (currentAccettazione == null) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Text("Caricamento dati locali…", color = EvoTokens.Silver)
+                        }
+                    } else {
+                        AcceptanceGatesScreen(currentAccettazione,
+                            onBack = { showAccettazione = false; altroViewModel.load(); showAltro = true },
+                            onAddResult = { g, o -> acceptanceGatesViewModel.addResult(g, o) },
+                            onRemoveResult = { g -> acceptanceGatesViewModel.removeResult(g) })
+                    }
                 } else if (showScreenshotQa) {
                     val screenshotQaState by screenshotQaViewModel.state.collectAsState()
                     val currentScreenshotQa = screenshotQaState
@@ -1323,6 +1345,10 @@ class MainActivity : ComponentActivity() {
                                     showAltro = false
                                     masterFlowsViewModel.load()
                                     showFlussiMaestro = true
+                                } else if (route == "accettazione") {
+                                    showAltro = false
+                                    acceptanceGatesViewModel.load()
+                                    showAccettazione = true
                                 }
                             })
                     }
