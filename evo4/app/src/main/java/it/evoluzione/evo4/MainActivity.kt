@@ -1069,7 +1069,6 @@ class MainActivity : ComponentActivity() {
                                     showAltro = false
                                     freshnessViewModel.load()
                                     showFreschezza = true
-                                }
                                 } else if (route == "accessibilita") {
                                     showAltro = false
                                     accessibilityViewModel.load()
