@@ -62,6 +62,10 @@ import it.evoluzione.evo4.ui.misurepers.MisurePersViewModel
 import it.evoluzione.evo4.ui.pianificazione.PianificazioneScreen
 import it.evoluzione.evo4.ui.pianificazione.PianificazioneStore
 import it.evoluzione.evo4.ui.pianificazione.PianificazioneViewModel
+import it.evoluzione.evo4.ui.cardio.CardioRefStore
+import it.evoluzione.evo4.ui.cardio.CardioScreen
+import it.evoluzione.evo4.ui.cardio.CardioStore
+import it.evoluzione.evo4.ui.cardio.CardioViewModel
 import it.evoluzione.evo4.ui.sostituzioni.SostituzioniScreen
 import it.evoluzione.evo4.ui.sostituzioni.SostituzioniStore
 import it.evoluzione.evo4.ui.sostituzioni.SostituzioniViewModel
@@ -220,6 +224,18 @@ class MainActivity : ComponentActivity() {
                 sostituzioniPrefs.edit().putString("entries", raw).apply()
             }
         })
+        val cardioPrefs = getSharedPreferences("evo4_cardio", MODE_PRIVATE)
+        val cardioViewModel = CardioViewModel(object : CardioStore {
+            override fun readRaw(): String? = cardioPrefs.getString("sessions", null)
+            override fun writeRaw(raw: String) {
+                cardioPrefs.edit().putString("sessions", raw).apply()
+            }
+        }, object : CardioRefStore {
+            override fun readRefRaw(): String? = cardioPrefs.getString("maxhr", null)
+            override fun writeRefRaw(raw: String) {
+                cardioPrefs.edit().putString("maxhr", raw).apply()
+            }
+        })
         val accountPrefs = getSharedPreferences("evo4_account", MODE_PRIVATE)
         val accountViewModel = AccountViewModel(object : SessionStore {
             override fun readRaw(): String? = accountPrefs.getString("session", null)
@@ -268,6 +284,7 @@ class MainActivity : ComponentActivity() {
                 var showMisurePers by remember { mutableStateOf(false) }
                 var showPianificazione by remember { mutableStateOf(false) }
                 var showSostituzioni by remember { mutableStateOf(false) }
+                var showCardio by remember { mutableStateOf(false) }
                 var showImpostazioni by remember { mutableStateOf(false) }
                 var showMisura by remember { mutableStateOf(false) }
                 var misuraFocusWater by remember { mutableStateOf(false) }
@@ -427,6 +444,22 @@ class MainActivity : ComponentActivity() {
                             onAddEntry = { sostituzioniViewModel.addEntry(it) },
                             onRemoveEntry = { sostituzioniViewModel.removeEntry(it) })
                     }
+                } else if (showCardio) {
+                    val cardioState by cardioViewModel.state.collectAsState()
+                    val currentCardio = cardioState
+                    if (currentCardio == null) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Text("Caricamento dati locali…", color = EvoTokens.Silver)
+                        }
+                    } else {
+                        CardioScreen(currentCardio,
+                            onBack = { showCardio = false; altroViewModel.load(); showAltro = true },
+                            onAddSession = { cardioViewModel.addSession(it) },
+                            onRemoveSession = { cardioViewModel.removeSession(it) },
+                            onSetMeasuredMaxHr = { cardioViewModel.setMeasuredMaxHr(it) },
+                            onSetEstimatedMaxHr = { cardioViewModel.setEstimatedMaxHr(it) },
+                            onClearMaxHr = { cardioViewModel.clearMaxHr() })
+                    }
                 } else if (showAccount) {
                     val accountState by accountViewModel.state.collectAsState()
                     val currentAccount = accountState
@@ -543,6 +576,10 @@ class MainActivity : ComponentActivity() {
                                     showAltro = false
                                     sostituzioniViewModel.load()
                                     showSostituzioni = true
+                                } else if (route == "cardio") {
+                                    showAltro = false
+                                    cardioViewModel.load()
+                                    showCardio = true
                                 }
                             })
                     }
