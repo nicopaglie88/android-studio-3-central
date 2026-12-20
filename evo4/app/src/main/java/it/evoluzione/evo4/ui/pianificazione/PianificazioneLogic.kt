@@ -221,6 +221,83 @@ fun buildPianificazioneState(
     )
 }
 
+// --- Collegamento giornate <-> schede (passo 79) ---
+
+/**
+ * Giornata di una scheda locale, come la passa il chiamante dai record
+ * Room (WorkoutPlanRecord/PlanDayRecord): questa logica non legge Room,
+ * riceve solo fatti gia' letti e li ordina in modo deterministico.
+ */
+data class PlannedDay(
+    val planName: String,
+    val dayLabel: String,
+    val exerciseCount: Int,
+)
+
+data class LinkedWeek(
+    val schedule: WeekSchedule,
+    val days: List<PlannedDay>,
+    val skippedCount: Int,
+    val duplicateCount: Int,
+    val totalExercises: Int,
+    val note: String,
+)
+
+/**
+ * Costruisce la settimana dalle giornate reali delle schede:
+ * - righe con nome scheda o etichetta vuoti, o conteggio esercizi
+ *   negativo, sono SCARTATE e conteggiate (mai corrette in silenzio);
+ * - duplicati (stessa scheda + stessa etichetta, confronto senza
+ *   maiuscole) tenuti una sola volta e conteggiati come duplicati;
+ * - l'ordine resta quello dichiarato dal chiamante (posizione nelle
+ *   schede), nessun riordino inventato;
+ * - etichette mostrate: solo l'etichetta giornata se le giornate
+ *   vengono da una sola scheda, «Scheda · Giornata» se da piu' schede,
+ *   cosi' l'origine di ogni giornata e' sempre leggibile;
+ * - nessuna giornata valida = schedule onesto «Nessuna giornata
+ *   pianificata», mai giornate simulate.
+ */
+fun buildLinkedWeek(
+    days: List<PlannedDay>,
+    weekIndex: Int,
+    cycleWeeks: Int = DEFAULT_CYCLE_WEEKS,
+): LinkedWeek {
+    val seen = mutableSetOf<String>()
+    val kept = mutableListOf<PlannedDay>()
+    var skipped = 0
+    var duplicates = 0
+    days.forEach { raw ->
+        val day = PlannedDay(raw.planName.trim(), raw.dayLabel.trim(), raw.exerciseCount)
+        if (day.planName.isEmpty() || day.dayLabel.isEmpty() || day.exerciseCount < 0) {
+            skipped++
+            return@forEach
+        }
+        val key = day.planName.lowercase() + "|" + day.dayLabel.lowercase()
+        if (!seen.add(key)) {
+            duplicates++
+            return@forEach
+        }
+        kept += day
+    }
+    val multiPlan = kept.map { it.planName.lowercase() }.distinct().size > 1
+    val labels = kept.map { if (multiPlan) "${it.planName} · ${it.dayLabel}" else it.dayLabel }
+    return LinkedWeek(
+        schedule = buildWeekSchedule(labels, weekIndex, cycleWeeks),
+        days = kept,
+        skippedCount = skipped,
+        duplicateCount = duplicates,
+        totalExercises = kept.sumOf { it.exerciseCount },
+        note = when {
+            kept.isEmpty() ->
+                "Nessuna giornata collegata: le schede locali non dichiarano giornate valide, nessuna giornata simulata."
+            skipped > 0 || duplicates > 0 ->
+                "Giornate dalle schede locali: $skipped scartate (dati incompleti) e $duplicates duplicate, conteggi dichiarati e mai corretti in silenzio."
+            else ->
+                "Giornate lette dalle schede locali, nell'ordine dichiarato dalle schede."
+        },
+    )
+}
+
 // --- Stato schermata (passo 77) e salvataggio ---
 
 data class PianificazioneUiState(
@@ -229,27 +306,35 @@ data class PianificazioneUiState(
     val cycleWeeks: Int,
     val schedule: WeekSchedule,
     val base: PianificazioneState,
+    val linked: LinkedWeek = buildLinkedWeek(emptyList(), 1, DEFAULT_CYCLE_WEEKS),
     val savedMessage: String? = null,
 )
 
 /**
- * Stato schermata onesto: le giornate della settimana NON sono ancora
- * collegate alle schede Room, quindi lo schedule viene costruito senza
- * giornate (status «Nessuna giornata pianificata») e la schermata lo
- * dichiara; carichi e suggerimenti vengono solo dai carichi reali
- * salvati, mai simulati.
+ * Stato schermata (passo 80): le giornate della settimana vengono
+ * dalle schede Room locali via [plannedDays] (fatti gia' letti dal
+ * chiamante, in app da EvoRepository.plannedDays) e passano da
+ * buildLinkedWeek: schedule e nota dichiarano scarti/duplicati e,
+ * senza schede, il vuoto onesto «Nessuna giornata pianificata» —
+ * mai giornate simulate. Carichi e suggerimenti vengono solo dai
+ * carichi reali salvati.
  */
 fun buildPianificazioneUiState(
     loads: List<ExerciseLoad>,
     weekIndex: Int = 1,
     cycleWeeks: Int = DEFAULT_CYCLE_WEEKS,
-): PianificazioneUiState = PianificazioneUiState(
-    loads = loads,
-    weekIndex = weekIndex,
-    cycleWeeks = cycleWeeks,
-    schedule = buildWeekSchedule(emptyList(), weekIndex, cycleWeeks),
-    base = buildPianificazioneState(loads, weekIndex, cycleWeeks),
-)
+    plannedDays: List<PlannedDay> = emptyList(),
+): PianificazioneUiState {
+    val linked = buildLinkedWeek(plannedDays, weekIndex, cycleWeeks)
+    return PianificazioneUiState(
+        loads = loads,
+        weekIndex = weekIndex,
+        cycleWeeks = cycleWeeks,
+        schedule = linked.schedule,
+        base = buildPianificazioneState(loads, weekIndex, cycleWeeks),
+        linked = linked,
+    )
+}
 
 data class LoadsResult(val loads: List<ExerciseLoad>, val reason: String?)
 
@@ -279,9 +364,10 @@ fun persistExerciseLoads(
     weekIndex: Int = 1,
     cycleWeeks: Int = DEFAULT_CYCLE_WEEKS,
     message: String = "Carichi salvati su questo dispositivo",
+    plannedDays: List<PlannedDay> = emptyList(),
 ): PianificazioneUiState {
     store.writeRaw(serializeExerciseLoads(loads))
-    return buildPianificazioneUiState(loads, weekIndex, cycleWeeks).copy(savedMessage = message)
+    return buildPianificazioneUiState(loads, weekIndex, cycleWeeks, plannedDays).copy(savedMessage = message)
 }
 
 // --- Persistenza locale (serializzazione tollerante) ---

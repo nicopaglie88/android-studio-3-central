@@ -28,8 +28,9 @@ import it.evoluzione.evo4.ui.theme.EvoTokens
  * Sezione «Pianificazione settimanale» (checklist P1-10): ciclo con
  * ultima settimana di scarico, carichi salvati in locale con esiti
  * dichiarati e suggerimenti di progressione calcolati dalla logica
- * pura. Dichiarato in UI: le giornate non sono ancora collegate alle
- * schede Room e nessun carico e' simulato.
+ * pura. Le giornate della settimana vengono dalle schede Room locali
+ * (stato.linked, passo 80) con nota onesta su scarti/duplicati o vuoto;
+ * nessun carico o giornata simulati.
  */
 @Composable
 fun PianificazioneScreen(
@@ -63,9 +64,20 @@ fun PianificazioneScreen(
                 Spacer(Modifier.height(4.dp))
                 Text(
                     "Volume totale pianificato: ${formatKg(state.base.totalVolumeKg)} kg. " +
-                        "I carichi sono salvati su questo dispositivo; le giornate della settimana non sono " +
-                        "ancora collegate alle schede: ${state.schedule.statusText.lowercase()}",
+                        "I carichi sono salvati su questo dispositivo. ${state.schedule.statusText}.",
                     style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
+                Spacer(Modifier.height(4.dp))
+                Text(state.linked.note, style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
+                state.linked.days.forEach { day ->
+                    Spacer(Modifier.height(2.dp))
+                    Text("${day.planName} · ${day.dayLabel} — ${day.exerciseCount} esercizi",
+                        style = MaterialTheme.typography.bodySmall, color = EvoTokens.Silver)
+                }
+                if (state.linked.totalExercises > 0) {
+                    Spacer(Modifier.height(2.dp))
+                    Text("Totale esercizi nelle giornate collegate: ${state.linked.totalExercises}",
+                        style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
+                }
                 state.savedMessage?.let { msg ->
                     Spacer(Modifier.height(8.dp))
                     Text(msg, style = MaterialTheme.typography.bodySmall, color = EvoTokens.Gold)
