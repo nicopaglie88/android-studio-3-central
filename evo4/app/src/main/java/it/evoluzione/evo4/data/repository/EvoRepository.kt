@@ -243,6 +243,18 @@ class EvoRepository(
         }
     }
 
+    /**
+     * Giornate pianificate dalle schede Room locali (passo 80), nell'ordine
+     * dichiarato dalle schede e, dentro ogni scheda, per posizione giornata:
+     * fatti gia' letti per la logica pura Pianificazione (buildLinkedWeek).
+     */
+    suspend fun plannedDays(): List<it.evoluzione.evo4.ui.pianificazione.PlannedDay> =
+        allPlans().flatMap { plan ->
+            plan.days.sortedBy { it.position }.map { day ->
+                it.evoluzione.evo4.ui.pianificazione.PlannedDay(plan.name, day.label, day.exercises.size)
+            }
+        }
+
     /** Tutte le sedute locali con esercizi e serie, ricostruite dai DAO. */
     suspend fun allSessions(): List<it.evoluzione.evo4.data.model.WorkoutSessionRecord> {
         val dao = workoutDao ?: return emptyList()
