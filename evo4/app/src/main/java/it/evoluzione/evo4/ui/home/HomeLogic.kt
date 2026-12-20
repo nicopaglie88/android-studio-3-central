@@ -70,6 +70,12 @@ data class HomeState(
     val steps: StepsState, val body: BodyState, val diary: DiaryHomeState, val trend: TrendState,
     /** Righe progresso obiettivi personali (Impostazioni); vuote = non mostrate. */
     val goalsLines: List<String> = emptyList(),
+    /**
+     * Barra obiettivo proteine/kcal con residuo (P1-17, passo 112):
+     * calcolata da [buildGoalBarState] sui pasti del giorno; null solo
+     * per stati costruiti fuori da [buildHome] (mai renderizzata).
+     */
+    val goalBar: GoalBarState? = null,
 )
 
 /** Input per la prossima azione (precedenza SPEC §2.2). */
@@ -116,6 +122,16 @@ fun buildHome(
     weekDeltas: List<Double> = emptyList(),
     weekWorkouts: Int = 0,
     goalsLines: List<String> = emptyList(),
+    /**
+     * Obiettivo proteine dichiarato (g); null = nessuna fonte dichiarata.
+     * EvoSettings oggi NON ha un obiettivo proteine (solo passi,
+     * allenamenti settimanali, peso): finche' non esiste una fonte
+     * dichiarata la barra proteine resta NON calcolabile con motivo
+     * dichiarato da [buildGoalBarState], mai un default inventato.
+     * L'obiettivo kcal della barra e' [requirementKcal] (fabbisogno
+     * dichiarato del giorno), stessa fonte del Bilancio.
+     */
+    proteinTargetG: Double? = null,
 ): HomeState {
     val intake = diary.totalCaloriesKcal
     val balance: BalanceState = when {
@@ -153,5 +169,6 @@ fun buildHome(
     else TrendState.Ready(
         "Andamento 7 giorni: delta medio ${if (weekDeltas.isEmpty()) "—" else fmtSignedKcal(weekDeltas.average())} · $weekWorkouts/7 allenamenti",
         trendWeights)
-    return HomeState(sync, heroFrom(nextAction), balance, steps, body, diaryState, trend, goalsLines)
+    return HomeState(sync, heroFrom(nextAction), balance, steps, body, diaryState, trend, goalsLines,
+        goalBar = buildGoalBarState(diary, requirementKcal, proteinTargetG))
 }

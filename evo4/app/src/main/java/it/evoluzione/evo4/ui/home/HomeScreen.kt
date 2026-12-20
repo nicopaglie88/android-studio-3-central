@@ -45,6 +45,7 @@ fun HomeScreen(state: HomeState, onCardClick: (String) -> Unit = {}) {
             SyncStrip(state.sync) { onCardClick("evoluzione") }
             HeroCard(state.hero) { onCardClick("allenamento") }
             BalanceCard(state.balance) { onCardClick("diario") }
+            state.goalBar?.let { GoalBarCard(it) { onCardClick("diario") } }
             Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 Box(Modifier.weight(1f)) { StepsCard(state.steps) { onCardClick("passi") } }
                 Box(Modifier.weight(1f)) { BodyCard(state.body) { onCardClick("corpo") } }
@@ -160,6 +161,30 @@ private fun BalanceCard(b: BalanceState, onClick: () -> Unit) {
             is BalanceState.ProfileIncomplete -> Text(b.reason, color = EvoTokens.Silver)
             BalanceState.Empty -> Text("N/D — registra il primo pasto o collega una fonte", color = EvoTokens.Silver)
         }
+    }
+}
+
+@Composable
+private fun GoalBarCard(g: GoalBarState, onClick: () -> Unit) {
+    // P1-17: barra obiettivo kcal/proteine con residuo. Segmento
+    // calcolabile: barra grafica (frazione gia' ferma a [0,1] dalla
+    // logica) + riga con percentuale che puo' superare 100 e residuo
+    // con segno. Segmento non calcolabile: solo il motivo dichiarato
+    // (es. proteine senza obiettivo impostato), nessuna barra finta.
+    CardBox(onClick = onClick) {
+        CardLabel("OBIETTIVO DI OGGI")
+        Spacer(Modifier.height(8.dp))
+        listOf(g.kcal, g.protein).forEach { seg ->
+            if (seg.calculable) {
+                Text(seg.line, style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver)
+                Spacer(Modifier.height(4.dp))
+                LinearProgressIndicator(progress = { seg.barFraction }, color = EvoTokens.Primary, trackColor = EvoTokens.Divider)
+            } else {
+                Text("${seg.label}: ${seg.reason}", style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Gold)
+            }
+            Spacer(Modifier.height(8.dp))
+        }
+        Text(g.residualLine, style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
     }
 }
 

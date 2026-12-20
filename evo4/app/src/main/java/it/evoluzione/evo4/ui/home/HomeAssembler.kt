@@ -95,6 +95,12 @@ fun assembleHome(input: HomeWeekInput): HomeState {
             weekWorkouts = weekWorkouts,
             latestWeightKg = latestWeight?.second,
         ).lines,
+        // P1-17 (passo 112): obiettivo kcal = fabbisogno dichiarato
+        // (requirement, da total_calories_kcal). Obiettivo proteine:
+        // EvoSettings non lo prevede e nessun'altra fonte dichiarata
+        // esiste -> null esplicito, barra proteine dichiarata non
+        // calcolabile in Home, mai un default inventato.
+        proteinTargetG = null,
     )
     // Trend §2.7: sparkline allineata ai 7 giorni (buchi = giorni senza pesata),
     // calcolata sullo storico COMPLETO, non sulle sole pesate della card Corpo.
