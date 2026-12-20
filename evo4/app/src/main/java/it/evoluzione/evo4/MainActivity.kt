@@ -90,6 +90,9 @@ import it.evoluzione.evo4.ui.dimagrimento.WeightLossExtrasStore
 import it.evoluzione.evo4.ui.dimagrimento.WeightLossScreen
 import it.evoluzione.evo4.ui.dimagrimento.WeightLossStore
 import it.evoluzione.evo4.ui.dimagrimento.WeightLossViewModel
+import it.evoluzione.evo4.ui.grafici.ChartsScreen
+import it.evoluzione.evo4.ui.grafici.ChartsStore
+import it.evoluzione.evo4.ui.grafici.ChartsViewModel
 import it.evoluzione.evo4.ui.sostituzioni.SostituzioniScreen
 import it.evoluzione.evo4.ui.sostituzioni.SostituzioniStore
 import it.evoluzione.evo4.ui.sostituzioni.SostituzioniViewModel
@@ -339,6 +342,17 @@ class MainActivity : ComponentActivity() {
                 weightLossPrefs.edit().putString("photos", raw).apply()
             }
         })
+        val chartsPrefs = getSharedPreferences("evo4_grafici", MODE_PRIVATE)
+        val chartsViewModel = ChartsViewModel(object : ChartsStore {
+            override fun readPointsRaw(): String? = chartsPrefs.getString("points", null)
+            override fun writePointsRaw(raw: String) {
+                chartsPrefs.edit().putString("points", raw).apply()
+            }
+            override fun readSettingsRaw(): String? = chartsPrefs.getString("settings", null)
+            override fun writeSettingsRaw(raw: String) {
+                chartsPrefs.edit().putString("settings", raw).apply()
+            }
+        })
         val mealCopyPrefs = getSharedPreferences("evo4_copiapasti", MODE_PRIVATE)
         val mealCopyViewModel = MealCopyViewModel(object : MealTemplateStore {
             override fun readRaw(): String? = mealCopyPrefs.getString("templates", null)
@@ -401,6 +415,7 @@ class MainActivity : ComponentActivity() {
                 var showMealCopy by remember { mutableStateOf(false) }
                 var showFoodSearch by remember { mutableStateOf(false) }
                 var showDimagrimento by remember { mutableStateOf(false) }
+                var showGrafici by remember { mutableStateOf(false) }
                 var showImpostazioni by remember { mutableStateOf(false) }
                 var showMisura by remember { mutableStateOf(false) }
                 var misuraFocusWater by remember { mutableStateOf(false) }
@@ -670,6 +685,21 @@ class MainActivity : ComponentActivity() {
                             onAddPhoto = { date, ref, note -> weightLossViewModel.addPhoto(date, ref, note) },
                             onRemovePhoto = { weightLossViewModel.removePhoto(it) })
                     }
+                } else if (showGrafici) {
+                    val chartsState by chartsViewModel.state.collectAsState()
+                    val currentCharts = chartsState
+                    if (currentCharts == null) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Text("Caricamento dati locali…", color = EvoTokens.Silver)
+                        }
+                    } else {
+                        ChartsScreen(currentCharts,
+                            onBack = { showGrafici = false; altroViewModel.load(); showAltro = true },
+                            onAddPoint = { date, value -> chartsViewModel.addPoint(date, value) },
+                            onRemovePoint = { chartsViewModel.removePoint(it) },
+                            onSetPeriod = { chartsViewModel.setPeriod(it) },
+                            onSetEndDate = { chartsViewModel.setEndDate(it) })
+                    }
                 } else if (showAccount) {
                     val accountState by accountViewModel.state.collectAsState()
                     val currentAccount = accountState
@@ -814,6 +844,10 @@ class MainActivity : ComponentActivity() {
                                     showAltro = false
                                     weightLossViewModel.load()
                                     showDimagrimento = true
+                                } else if (route == "grafici") {
+                                    showAltro = false
+                                    chartsViewModel.load()
+                                    showGrafici = true
                                 }
                             })
                     }
