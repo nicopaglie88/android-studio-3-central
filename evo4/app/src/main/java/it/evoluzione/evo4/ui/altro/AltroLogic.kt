@@ -17,8 +17,10 @@ package it.evoluzione.evo4.ui.altro
  * P1-15) e Copia pasto/giornata e template pasti (checklist
  * P1-16) e Ricerca alimenti con recenti e preferiti (checklist
  * P1-17) e Dimagrimento con ritmo, delta medio, traguardo e
- * foto progressi private (checklist P1-18), aggiunte dopo le 5 SPEC.
- * Tutte e 22 le voci hanno una schermata reale (route non nulla).
+ * foto progressi private (checklist P1-18) e Grafici con giorni
+ * vuoti, anomalie marcate e periodi estesi (checklist P1-19),
+ * aggiunte dopo le 5 SPEC.
+ * Tutte e 23 le voci hanno una schermata reale (route non nulla).
  * Il riepilogo in testata usa solo fatti locali (giorni con dati, schede).
  */
 data class AltroEntry(
@@ -54,6 +56,7 @@ val AltroCatalog: List<AltroEntry> = listOf(
     AltroEntry("Copia pasti e template", "Copia esatta di un pasto con gli stessi valori e template salvati da pasti reali, senza valori inventati", "copiapasti"),
     AltroEntry("Ricerca alimenti", "Ricerca solo nel catalogo locale con recenti e preferiti salvati, nessuna ricerca in rete e nessun alimento inventato", "foodsearch"),
     AltroEntry("Dimagrimento", "Ritmo e traguardo solo dai pesi dichiarati, nessun obiettivo di default e foto progressi sempre private su questo dispositivo", "dimagrimento"),
+    AltroEntry("Grafici", "Giorni vuoti dichiarati e mai riempiti, anomalie marcate con recinti IQR e mai rimosse, periodi estesi solo 7/30/90/365 giorni", "grafici"),
 )
 
 data class AltroUiState(
