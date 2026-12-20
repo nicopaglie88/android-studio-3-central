@@ -16,8 +16,9 @@ package it.evoluzione.evo4.ui.altro
  * P1-14) e Barcode da camera e lookup locale (checklist
  * P1-15) e Copia pasto/giornata e template pasti (checklist
  * P1-16) e Ricerca alimenti con recenti e preferiti (checklist
- * P1-17), aggiunte dopo le 5 SPEC.
- * Tutte e 21 le voci hanno una schermata reale (route non nulla).
+ * P1-17) e Dimagrimento con ritmo, delta medio, traguardo e
+ * foto progressi private (checklist P1-18), aggiunte dopo le 5 SPEC.
+ * Tutte e 22 le voci hanno una schermata reale (route non nulla).
  * Il riepilogo in testata usa solo fatti locali (giorni con dati, schede).
  */
 data class AltroEntry(
@@ -52,6 +53,7 @@ val AltroCatalog: List<AltroEntry> = listOf(
     AltroEntry("Barcode", "Codice validato GTIN e cercato solo nel catalogo locale, associazione solo con valori dichiarati dall'etichetta", "barcode"),
     AltroEntry("Copia pasti e template", "Copia esatta di un pasto con gli stessi valori e template salvati da pasti reali, senza valori inventati", "copiapasti"),
     AltroEntry("Ricerca alimenti", "Ricerca solo nel catalogo locale con recenti e preferiti salvati, nessuna ricerca in rete e nessun alimento inventato", "foodsearch"),
+    AltroEntry("Dimagrimento", "Ritmo e traguardo solo dai pesi dichiarati, nessun obiettivo di default e foto progressi sempre private su questo dispositivo", "dimagrimento"),
 )
 
 data class AltroUiState(
