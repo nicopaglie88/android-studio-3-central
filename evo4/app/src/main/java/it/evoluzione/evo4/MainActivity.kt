@@ -62,6 +62,9 @@ import it.evoluzione.evo4.ui.misurepers.MisurePersViewModel
 import it.evoluzione.evo4.ui.pianificazione.PianificazioneScreen
 import it.evoluzione.evo4.ui.pianificazione.PianificazioneStore
 import it.evoluzione.evo4.ui.pianificazione.PianificazioneViewModel
+import it.evoluzione.evo4.ui.sostituzioni.SostituzioniScreen
+import it.evoluzione.evo4.ui.sostituzioni.SostituzioniStore
+import it.evoluzione.evo4.ui.sostituzioni.SostituzioniViewModel
 import it.evoluzione.evo4.ui.impostazioni.ImpostazioniScreen
 import it.evoluzione.evo4.ui.impostazioni.ImpostazioniViewModel
 import it.evoluzione.evo4.ui.impostazioni.SettingsStore
@@ -210,6 +213,13 @@ class MainActivity : ComponentActivity() {
                 pianificazionePrefs.edit().putString("loads", raw).apply()
             }
         }, plannedDaysProvider = { repository.plannedDays() })
+        val sostituzioniPrefs = getSharedPreferences("evo4_sostituzioni", MODE_PRIVATE)
+        val sostituzioniViewModel = SostituzioniViewModel(object : SostituzioniStore {
+            override fun readRaw(): String? = sostituzioniPrefs.getString("entries", null)
+            override fun writeRaw(raw: String) {
+                sostituzioniPrefs.edit().putString("entries", raw).apply()
+            }
+        })
         val accountPrefs = getSharedPreferences("evo4_account", MODE_PRIVATE)
         val accountViewModel = AccountViewModel(object : SessionStore {
             override fun readRaw(): String? = accountPrefs.getString("session", null)
@@ -257,6 +267,7 @@ class MainActivity : ComponentActivity() {
                 var showRegistro by remember { mutableStateOf(false) }
                 var showMisurePers by remember { mutableStateOf(false) }
                 var showPianificazione by remember { mutableStateOf(false) }
+                var showSostituzioni by remember { mutableStateOf(false) }
                 var showImpostazioni by remember { mutableStateOf(false) }
                 var showMisura by remember { mutableStateOf(false) }
                 var misuraFocusWater by remember { mutableStateOf(false) }
@@ -402,6 +413,20 @@ class MainActivity : ComponentActivity() {
                             onAddLoad = { pianificazioneViewModel.addLoad(it) },
                             onRemoveLoad = { pianificazioneViewModel.removeLoad(it) })
                     }
+                } else if (showSostituzioni) {
+                    val sostituzioniState by sostituzioniViewModel.state.collectAsState()
+                    val currentSostituzioni = sostituzioniState
+                    if (currentSostituzioni == null) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Text("Caricamento dati locali…", color = EvoTokens.Silver)
+                        }
+                    } else {
+                        SostituzioniScreen(currentSostituzioni,
+                            onBack = { showSostituzioni = false; altroViewModel.load(); showAltro = true },
+                            onSelectExercise = { sostituzioniViewModel.selectExercise(it) },
+                            onAddEntry = { sostituzioniViewModel.addEntry(it) },
+                            onRemoveEntry = { sostituzioniViewModel.removeEntry(it) })
+                    }
                 } else if (showAccount) {
                     val accountState by accountViewModel.state.collectAsState()
                     val currentAccount = accountState
@@ -514,6 +539,10 @@ class MainActivity : ComponentActivity() {
                                     showAltro = false
                                     pianificazioneViewModel.load()
                                     showPianificazione = true
+                                } else if (route == "sostituzioni") {
+                                    showAltro = false
+                                    sostituzioniViewModel.load()
+                                    showSostituzioni = true
                                 }
                             })
                     }
