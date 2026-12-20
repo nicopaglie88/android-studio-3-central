@@ -99,6 +99,9 @@ import it.evoluzione.evo4.ui.healthconnect.HcGranularityViewModel
 import it.evoluzione.evo4.ui.healthconnect.HcHistorySyncScreen
 import it.evoluzione.evo4.ui.healthconnect.HcHistorySyncStore
 import it.evoluzione.evo4.ui.healthconnect.HcHistorySyncViewModel
+import it.evoluzione.evo4.ui.evoluzione.FreshnessScreen
+import it.evoluzione.evo4.ui.evoluzione.FreshnessStore
+import it.evoluzione.evo4.ui.evoluzione.FreshnessViewModel
 import it.evoluzione.evo4.ui.sostituzioni.SostituzioniScreen
 import it.evoluzione.evo4.ui.sostituzioni.SostituzioniStore
 import it.evoluzione.evo4.ui.sostituzioni.SostituzioniViewModel
@@ -393,6 +396,17 @@ class MainActivity : ComponentActivity() {
                 hcSyncPrefs.edit().putString("enddate", raw).apply()
             }
         })
+        val freshnessPrefs = getSharedPreferences("evo4_freschezza", MODE_PRIVATE)
+        val freshnessViewModel = FreshnessViewModel(object : FreshnessStore {
+            override fun readRecordsRaw(): String? = freshnessPrefs.getString("records", null)
+            override fun writeRecordsRaw(raw: String) {
+                freshnessPrefs.edit().putString("records", raw).apply()
+            }
+            override fun readReferenceRaw(): String? = freshnessPrefs.getString("reference", null)
+            override fun writeReferenceRaw(raw: String) {
+                freshnessPrefs.edit().putString("reference", raw).apply()
+            }
+        })
         val mealCopyPrefs = getSharedPreferences("evo4_copiapasti", MODE_PRIVATE)
         val mealCopyViewModel = MealCopyViewModel(object : MealTemplateStore {
             override fun readRaw(): String? = mealCopyPrefs.getString("templates", null)
@@ -458,6 +472,7 @@ class MainActivity : ComponentActivity() {
                 var showGrafici by remember { mutableStateOf(false) }
                 var showHcGranularita by remember { mutableStateOf(false) }
                 var showHcSync by remember { mutableStateOf(false) }
+                var showFreschezza by remember { mutableStateOf(false) }
                 var showImpostazioni by remember { mutableStateOf(false) }
                 var showMisura by remember { mutableStateOf(false) }
                 var misuraFocusWater by remember { mutableStateOf(false) }
@@ -772,6 +787,20 @@ class MainActivity : ComponentActivity() {
                             onRemovePending = { hcHistorySyncViewModel.removePending(it) },
                             onRunSync = { hcHistorySyncViewModel.runSync() })
                     }
+                } else if (showFreschezza) {
+                    val freshnessState by freshnessViewModel.state.collectAsState()
+                    val currentFreshness = freshnessState
+                    if (currentFreshness == null) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Text("Caricamento dati locali…", color = EvoTokens.Silver)
+                        }
+                    } else {
+                        FreshnessScreen(currentFreshness,
+                            onBack = { showFreschezza = false; altroViewModel.load(); showAltro = true },
+                            onSetReference = { freshnessViewModel.setReference(it) },
+                            onAddRecord = { source, instant -> freshnessViewModel.addRecord(source, instant) },
+                            onRemoveRecord = { freshnessViewModel.removeRecord(it) })
+                    }
                 } else if (showAccount) {
                     val accountState by accountViewModel.state.collectAsState()
                     val currentAccount = accountState
@@ -928,6 +957,10 @@ class MainActivity : ComponentActivity() {
                                     showAltro = false
                                     hcHistorySyncViewModel.load()
                                     showHcSync = true
+                                } else if (route == "freschezza") {
+                                    showAltro = false
+                                    freshnessViewModel.load()
+                                    showFreschezza = true
                                 }
                             })
                     }
