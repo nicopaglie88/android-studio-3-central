@@ -106,7 +106,35 @@ fun main() {
     val saved = persistExerciseLoads(memStore, valid, 1, 4)
     check(saved.savedMessage != null && parseExerciseLoads(memStore.readRaw()) == valid) { "salvataggio via store con rilettura esatta" }
 
+    // Collegamento giornate <-> schede (passo 79): ordine dichiarato, scarti/duplicati conteggiati
+    val linked = buildLinkedWeek(
+        listOf(
+            PlannedDay("Forza A", "Giorno A", 5),
+            PlannedDay("Forza A", "Giorno B", 4),
+            PlannedDay(" forza a ", "GIORNO A", 5),
+            PlannedDay(" ", "Orfana", 3),
+            PlannedDay("Forza A", "Rotta", -1),
+        ), 1, 4)
+    check(linked.days.size == 2 && linked.duplicateCount == 1 && linked.skippedCount == 2 && linked.totalExercises == 9) { "collegamento con scarti/duplicati dichiarati: $linked" }
+    check(linked.schedule.dayLabels == listOf("Giorno A", "Giorno B") && linked.schedule.statusText.contains("2 giornate")) { "una sola scheda: etichette semplici: ${linked.schedule}" }
+    check(linked.note.contains("scartate")) { "nota collegamento onesta: ${linked.note}" }
+    val linkedMulti = buildLinkedWeek(listOf(PlannedDay("Forza", "Push", 4), PlannedDay("Ipertrofia", "Gambe", 6)), 4, 4)
+    check(linkedMulti.schedule.dayLabels == listOf("Forza · Push", "Ipertrofia · Gambe") && linkedMulti.schedule.isDeload) { "piu' schede: origine leggibile e deload: ${linkedMulti.schedule}" }
+    val linkedEmpty = buildLinkedWeek(emptyList(), 1, 4)
+    check(linkedEmpty.days.isEmpty() && linkedEmpty.schedule.statusText.contains("Nessuna giornata") && linkedEmpty.note.contains("nessuna giornata simulata")) { "collegamento vuoto onesto: $linkedEmpty" }
+
+    // Stato schermata con giornate collegate (passo 80): schedule e nota dalle schede, persistenza preserva il collegamento
+    val uiLinked = buildPianificazioneUiState(valid, 1, 4,
+        listOf(PlannedDay("Forza A", "Giorno A", 5), PlannedDay("Forza A", "Giorno B", 4), PlannedDay("Forza A", "giorno a", 5)))
+    check(uiLinked.linked.days.size == 2 && uiLinked.linked.duplicateCount == 1 && uiLinked.linked.totalExercises == 9 &&
+        uiLinked.schedule.dayLabels == listOf("Giorno A", "Giorno B") && uiLinked.schedule.statusText.contains("2 giornate")) { "stato schermata collegato: $uiLinked" }
+    check(uiEmpty.linked.days.isEmpty() && uiEmpty.linked.note.contains("nessuna giornata simulata")) { "stato schermata senza schede onesto: $uiEmpty" }
+    val savedLinked = persistExerciseLoads(memStore, valid, 1, 4, "ok", listOf(PlannedDay("Forza A", "Giorno A", 5)))
+    check(savedLinked.linked.days.size == 1 && savedLinked.schedule.dayLabels == listOf("Giorno A")) { "salvataggio preserva giornate collegate: $savedLinked" }
+
     println("PianificazioneCheck OK: ciclo/deload dichiarati, progressione solo da esiti con precedenza " +
         "deload > completato > stallo > mantieni, corpo libero senza pesi inventati, 1RM Epley con rifiuti, " +
-        "persistenza roundtrip/tollerante, stato schermata con schedule onesto e salvataggio via store")
+        "persistenza roundtrip/tollerante, stato schermata con schedule onesto e salvataggio via store, " +
+        "collegamento giornate-schede con scarti/duplicati dichiarati e vuoto onesto, " +
+        "stato schermata collegato alle schede con persistenza che lo preserva")
 }
