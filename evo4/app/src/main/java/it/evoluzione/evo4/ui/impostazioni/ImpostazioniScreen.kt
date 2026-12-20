@@ -32,6 +32,11 @@ fun ImpostazioniScreen(
     state: ImpostazioniUiState,
     onBack: () -> Unit = {},
     onSave: (stepGoal: String, weeklyWorkouts: String, weightGoal: String) -> Unit = { _, _, _ -> },
+    groupsState: SettingsGroupsUiState? = null,
+    onSetGroupsQuery: (String) -> Unit = {},
+    onClearGroupsQuery: () -> Unit = {},
+    onSetEntryState: (String, SettingsEntryState) -> Unit = { _, _ -> },
+    onRemoveEntryState: (String) -> Unit = {},
 ) {
     var stepGoal by remember(state.settings) { mutableStateOf(state.settings.stepGoal.toString()) }
     var weekly by remember(state.settings) { mutableStateOf(state.settings.weeklyWorkoutsGoal.toString()) }
@@ -81,6 +86,83 @@ fun ImpostazioniScreen(
                 if (msg != null) {
                     Spacer(Modifier.height(6.dp))
                     Text(msg, style = MaterialTheme.typography.bodySmall, color = EvoTokens.Gold)
+                }
+            }
+            if (groupsState != null) {
+                SettingsGroupsSection(groupsState, onSetGroupsQuery, onClearGroupsQuery, onSetEntryState, onRemoveEntryState)
+            }
+        }
+    }
+}
+
+/**
+ * Sezione «Gruppi Impostazioni» (checklist P1-35): gli otto gruppi
+ * con ricerca e stato per voce, dai soli stati DICHIARATI qui e
+ * salvati in locale. Questa vista dichiara gli stati e NON applica
+ * le impostazioni reali delle singole voci: le loro schermate
+ * restano quelle esistenti.
+ */
+@Composable
+private fun SettingsGroupsSection(
+    state: SettingsGroupsUiState,
+    onSetQuery: (String) -> Unit,
+    onClearQuery: () -> Unit,
+    onSetEntryState: (String, SettingsEntryState) -> Unit,
+    onRemoveEntryState: (String) -> Unit,
+) {
+    var query by remember(state.query) { mutableStateOf(state.query) }
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(EvoTokens.Surface).padding(18.dp),
+    ) {
+        Text("Gruppi Impostazioni (P1-35)", style = MaterialTheme.typography.titleMedium,
+            color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(4.dp))
+        Text(state.statusText, style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Gold)
+        Spacer(Modifier.height(4.dp))
+        Text(
+            "Gli stati mostrati sono solo quelli DICHIARATI qui e salvati in locale su questo dispositivo. " +
+                "Una voce senza stato dichiarato resta NON dichiarata, mai presunta impostata o predefinita. " +
+                "Questa vista dichiara gli stati e non applica modifiche: le impostazioni reali delle singole voci restano nelle loro schermate.",
+            style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
+        state.savedMessage?.let { msg ->
+            Spacer(Modifier.height(6.dp))
+            Text(msg, style = MaterialTheme.typography.bodySmall, color = EvoTokens.Gold)
+        }
+        Spacer(Modifier.height(8.dp))
+        OutlinedTextField(query, { query = it },
+            label = { Text("Ricerca in gruppi e voci (vuota = tutto)") },
+            singleLine = true, modifier = Modifier.fillMaxWidth())
+        Spacer(Modifier.height(8.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Cerca", style = MaterialTheme.typography.labelLarge, color = EvoTokens.Primary,
+                modifier = Modifier.clickable { onSetQuery(query) })
+            Text("Mostra tutto", style = MaterialTheme.typography.labelLarge, color = EvoTokens.Primary,
+                modifier = Modifier.clickable { onClearQuery() })
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(state.search.statusText, style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
+    }
+    state.search.groups.forEach { gr ->
+        Column(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(EvoTokens.Surface).padding(18.dp),
+        ) {
+            Text("${gr.group.title} (${gr.group.checklistId})", style = MaterialTheme.typography.titleMedium,
+                color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(4.dp))
+            Text(gr.statusText, style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
+            gr.entries.forEach { r ->
+                Spacer(Modifier.height(8.dp))
+                Text(r.statusText, style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SettingsEntryState.entries.forEach { st ->
+                        Text(st.label, style = MaterialTheme.typography.labelLarge,
+                            color = if (r.state == st) EvoTokens.Gold else EvoTokens.Primary,
+                            modifier = Modifier.clickable { onSetEntryState("${gr.group.id}/${r.entry.id}", st) })
+                    }
+                    if (r.state != null) {
+                        Text("Rimuovi stato", style = MaterialTheme.typography.labelLarge, color = EvoTokens.Primary,
+                            modifier = Modifier.clickable { onRemoveEntryState("${gr.group.id}/${r.entry.id}") })
+                    }
                 }
             }
         }
