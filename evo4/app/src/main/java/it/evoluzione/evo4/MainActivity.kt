@@ -160,6 +160,13 @@ class MainActivity : ComponentActivity() {
         val altroViewModel = AltroViewModel(repository)
         val storiciViewModel = StoriciViewModel(repository)
         val backupViewModel = BackupViewModel(repository)
+        val excelExportPrefs = getSharedPreferences("evo4_excel", MODE_PRIVATE)
+        val excelExportViewModel = it.evoluzione.evo4.ui.backup.ExcelExportViewModel(object : it.evoluzione.evo4.ui.backup.ExcelExportStore {
+            override fun readRaw(): String? = excelExportPrefs.getString("sheets", null)
+            override fun writeRaw(raw: String) {
+                excelExportPrefs.edit().putString("sheets", raw).apply()
+            }
+        })
         val aggiornamentiPrefs = getSharedPreferences("evo4_aggiornamenti", MODE_PRIVATE)
         val aggiornamentiViewModel = AggiornamentiViewModel(object : it.evoluzione.evo4.ui.aggiornamenti.OtaStore {
             override fun readDeclaredRaw(): String? = aggiornamentiPrefs.getString("declared", null)
@@ -851,10 +858,14 @@ class MainActivity : ComponentActivity() {
                             Text("Caricamento dati locali…", color = EvoTokens.Silver)
                         }
                     } else {
+                        val excelExportState by excelExportViewModel.state.collectAsState()
                         BackupScreen(currentBackup,
                             onBack = { showBackup = false; altroViewModel.load(); showAltro = true },
                             onVerify = { backupViewModel.verify(it) },
-                            onApplyImport = { text, cb -> backupViewModel.applyImport(text, cb) })
+                            onApplyImport = { text, cb -> backupViewModel.applyImport(text, cb) },
+                            excelState = excelExportState,
+                            onAddExcelSheet = { name, headers, rows -> excelExportViewModel.addSheet(name, headers, rows) },
+                            onRemoveExcelSheet = { excelExportViewModel.removeSheet(it) })
                     }
                 } else if (showStorici) {
                     val storiciState by storiciViewModel.state.collectAsState()
@@ -888,6 +899,7 @@ class MainActivity : ComponentActivity() {
                                 } else if (route == "backup") {
                                     showAltro = false
                                     backupViewModel.load()
+                                    excelExportViewModel.load()
                                     showBackup = true
                                 } else if (route == "impostazioni") {
                                     showAltro = false
