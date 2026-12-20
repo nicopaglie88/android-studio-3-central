@@ -194,6 +194,11 @@ class MainActivity : ComponentActivity() {
             override fun writeRaw(raw: String) {
                 misurePersPrefs.edit().putString("defs", raw).apply()
             }
+        }, object : it.evoluzione.evo4.ui.misurepers.MisurePersValuesStore {
+            override fun readValuesRaw(): String? = misurePersPrefs.getString("values", null)
+            override fun writeValuesRaw(raw: String) {
+                misurePersPrefs.edit().putString("values", raw).apply()
+            }
         })
         val accountPrefs = getSharedPreferences("evo4_account", MODE_PRIVATE)
         val accountViewModel = AccountViewModel(object : SessionStore {
@@ -367,7 +372,9 @@ class MainActivity : ComponentActivity() {
                             onSetFilterQuery = { misurePersViewModel.setFilterQuery(it) },
                             onSetActiveOnly = { misurePersViewModel.setActiveOnly(it) },
                             onAddDefinition = { misurePersViewModel.addDefinition(it) },
-                            onSetActive = { code, active -> misurePersViewModel.setActive(code, active) })
+                            onSetActive = { code, active -> misurePersViewModel.setActive(code, active) },
+                            onSelectValueCode = { misurePersViewModel.setSelectedValueCode(it) },
+                            onAddValue = { code, input, day -> misurePersViewModel.addValue(code, input, day) })
                     }
                 } else if (showAccount) {
                     val accountState by accountViewModel.state.collectAsState()
