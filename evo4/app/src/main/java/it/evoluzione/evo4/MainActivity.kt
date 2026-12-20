@@ -70,6 +70,10 @@ import it.evoluzione.evo4.ui.ocr.OcrLinesStore
 import it.evoluzione.evo4.ui.ocr.OcrScreen
 import it.evoluzione.evo4.ui.ocr.OcrStore
 import it.evoluzione.evo4.ui.ocr.OcrViewModel
+import it.evoluzione.evo4.ui.ocrlabel.OcrLabelLinesStore
+import it.evoluzione.evo4.ui.ocrlabel.OcrLabelScreen
+import it.evoluzione.evo4.ui.ocrlabel.OcrLabelStore
+import it.evoluzione.evo4.ui.ocrlabel.OcrLabelViewModel
 import it.evoluzione.evo4.ui.sostituzioni.SostituzioniScreen
 import it.evoluzione.evo4.ui.sostituzioni.SostituzioniStore
 import it.evoluzione.evo4.ui.sostituzioni.SostituzioniViewModel
@@ -252,6 +256,18 @@ class MainActivity : ComponentActivity() {
                 ocrPrefs.edit().putString("unrecognized", raw).apply()
             }
         })
+        val ocrLabelPrefs = getSharedPreferences("evo4_ocrlabel", MODE_PRIVATE)
+        val ocrLabelViewModel = OcrLabelViewModel(object : OcrLabelStore {
+            override fun readRaw(): String? = ocrLabelPrefs.getString("candidate", null)
+            override fun writeRaw(raw: String) {
+                ocrLabelPrefs.edit().putString("candidate", raw).apply()
+            }
+        }, object : OcrLabelLinesStore {
+            override fun readLinesRaw(): String? = ocrLabelPrefs.getString("unrecognized", null)
+            override fun writeLinesRaw(raw: String) {
+                ocrLabelPrefs.edit().putString("unrecognized", raw).apply()
+            }
+        })
         val accountPrefs = getSharedPreferences("evo4_account", MODE_PRIVATE)
         val accountViewModel = AccountViewModel(object : SessionStore {
             override fun readRaw(): String? = accountPrefs.getString("session", null)
@@ -302,6 +318,7 @@ class MainActivity : ComponentActivity() {
                 var showSostituzioni by remember { mutableStateOf(false) }
                 var showCardio by remember { mutableStateOf(false) }
                 var showOcr by remember { mutableStateOf(false) }
+                var showOcrLabel by remember { mutableStateOf(false) }
                 var showImpostazioni by remember { mutableStateOf(false) }
                 var showMisura by remember { mutableStateOf(false) }
                 var misuraFocusWater by remember { mutableStateOf(false) }
@@ -492,6 +509,21 @@ class MainActivity : ComponentActivity() {
                             onCorrect = { pos, name, sets, reps, weight -> ocrViewModel.correct(pos, name, sets, reps, weight) },
                             onDiscard = { ocrViewModel.discard(it) })
                     }
+                } else if (showOcrLabel) {
+                    val ocrLabelState by ocrLabelViewModel.state.collectAsState()
+                    val currentOcrLabel = ocrLabelState
+                    if (currentOcrLabel == null) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Text("Caricamento dati locali…", color = EvoTokens.Silver)
+                        }
+                    } else {
+                        OcrLabelScreen(currentOcrLabel,
+                            onBack = { showOcrLabel = false; altroViewModel.load(); showAltro = true },
+                            onInterpret = { ocrLabelViewModel.interpret(it) },
+                            onConfirm = { ocrLabelViewModel.confirm() },
+                            onCorrect = { name, nutrients -> ocrLabelViewModel.correct(name, nutrients) },
+                            onDiscard = { ocrLabelViewModel.discard() })
+                    }
                 } else if (showAccount) {
                     val accountState by accountViewModel.state.collectAsState()
                     val currentAccount = accountState
@@ -616,6 +648,10 @@ class MainActivity : ComponentActivity() {
                                     showAltro = false
                                     ocrViewModel.load()
                                     showOcr = true
+                                } else if (route == "ocrlabel") {
+                                    showAltro = false
+                                    ocrLabelViewModel.load()
+                                    showOcrLabel = true
                                 }
                             })
                     }
