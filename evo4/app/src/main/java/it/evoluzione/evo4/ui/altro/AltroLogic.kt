@@ -29,9 +29,10 @@ package it.evoluzione.evo4.ui.altro
  * tema/chiaro-scuro e riordino Home (checklist P1-29) e
  * Carico percepito con skeleton, animazioni brevi e layout
  * stabile (checklist P1-30) e Formule e coefficienti modificabili
- * con anteprima effetto delta (checklist P1-44), aggiunte dopo
- * le 5 SPEC.
- * Tutte e 30 le voci hanno una schermata reale (route non nulla).
+ * con anteprima effetto delta (checklist P1-44) e Stato sync
+ * unico con ultimo successo e diagnostica di errore (checklist
+ * P1-45), aggiunte dopo le 5 SPEC.
+ * Tutte e 31 le voci hanno una schermata reale (route non nulla).
  * Il riepilogo in testata usa solo fatti locali (giorni con dati, schede).
  */
 data class AltroEntry(
@@ -75,6 +76,7 @@ val AltroCatalog: List<AltroEntry> = listOf(
     AltroEntry("Personalizzazione", "Tema, densita' e haptics solo dichiarati con applicazioni reali dichiarate non collegate, riordino Home efficace solo come permutazione esatta delle 6 sezioni SPEC-HOME", "personalizzazione"),
     AltroEntry("Carico percepito", "Skeleton stabile solo se uguale alle dimensioni finali dichiarate, animazioni brevi solo entro 300 ms dichiarati e mai accorciate, caricamento mai presunto e rendering reale dichiarato non collegato", "carico"),
     AltroEntry("Formule", "Coefficienti base e modificati solo dichiarati entro gli intervalli della struttura, anteprima effetto delta solo con tutti i coefficienti e i dati del giorno dichiarati e applicazione reale dichiarata non collegata", "formule"),
+    AltroEntry("Stato sync unico", "Ultimo successo unico e diagnostica solo dagli eventi dichiarati per le 5 fonti sync, successi mai presunti da tentativi o errori e motore di sync reale dichiarato non collegato", "statosync"),
 )
 
 data class AltroUiState(
