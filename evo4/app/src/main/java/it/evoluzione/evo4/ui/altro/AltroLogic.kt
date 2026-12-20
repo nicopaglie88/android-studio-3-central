@@ -34,9 +34,11 @@ package it.evoluzione.evo4.ui.altro
  * P1-45) e Guida diario da chat e inserimento accessibile
  * (checklist P1-46) e Porte di accettazione finale con esiti
  * dichiarati in sequenza (checklist P1-49) e Widget Android e
- * scorciatoie con contenuti solo dichiarati (checklist P2-02),
+ * scorciatoie con contenuti solo dichiarati (checklist P2-02) e
+ * Tracciabilita' prove checklist con soli riferimenti dichiarati
+ * (parte trattabile di INC-12),
  * aggiunte dopo le 5 SPEC.
- * Tutte e 36 le voci hanno una schermata reale (route non nulla).
+ * Tutte e 37 le voci hanno una schermata reale (route non nulla).
  * Il riepilogo in testata usa solo fatti locali (giorni con dati, schede).
  */
 data class AltroEntry(
@@ -86,6 +88,7 @@ val AltroCatalog: List<AltroEntry> = listOf(
     AltroEntry("Flussi maestro", "Esiti dei passi solo dichiarati per i 5 flussi maestro login/home/storici/pasto/seduta da 4 passi ciascuno, passi mancanti mai presunti superati ed esecuzione reale dei flussi dichiarata non collegata", "flussimaestro"),
     AltroEntry("Porte di accettazione", "Esiti solo dichiarati per le 5 porte di accettazione finale in sequenza (CI/release, flussi maestro, prove screenshot, collaudo Android LAB, cambio telefono), porte mancanti mai presunte superate e accettazione reale dichiarata NON eseguita e mai presunta", "accettazione"),
     AltroEntry("Widget e scorciatoie", "Contenuti widget solo dai dati dichiarati (delta con segno unico, passi con fonte e ora e split solo se dichiarato, prossima azione) e 4 scorciatoie su rotte reali solo se dichiarate presenti, provider widget Android reale dichiarato NON collegato e mai presunto", "widget"),
+    AltroEntry("Tracciabilita' prove", "Riferimenti-prova solo dichiarati per le 6 voci INC da collaudare (build/dispositivo/artefatto/dati reali), voci senza prova mai presunte collaudate, riferimenti fuori elenco/sconosciuti/duplicati rifiutati e backup delle prove dichiarato NON eseguito e mai presunto", "prove"),
 )
 
 data class AltroUiState(
