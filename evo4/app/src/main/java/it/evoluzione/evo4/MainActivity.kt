@@ -160,7 +160,21 @@ class MainActivity : ComponentActivity() {
         val altroViewModel = AltroViewModel(repository)
         val storiciViewModel = StoriciViewModel(repository)
         val backupViewModel = BackupViewModel(repository)
-        val aggiornamentiViewModel = AggiornamentiViewModel()
+        val aggiornamentiPrefs = getSharedPreferences("evo4_aggiornamenti", MODE_PRIVATE)
+        val aggiornamentiViewModel = AggiornamentiViewModel(object : it.evoluzione.evo4.ui.aggiornamenti.OtaStore {
+            override fun readDeclaredRaw(): String? = aggiornamentiPrefs.getString("declared", null)
+            override fun writeDeclaredRaw(raw: String) {
+                aggiornamentiPrefs.edit().putString("declared", raw).apply()
+            }
+            override fun readDeferralRaw(): String? = aggiornamentiPrefs.getString("deferral", null)
+            override fun writeDeferralRaw(raw: String) {
+                aggiornamentiPrefs.edit().putString("deferral", raw).apply()
+            }
+            override fun readReferenceRaw(): String? = aggiornamentiPrefs.getString("reference", null)
+            override fun writeReferenceRaw(raw: String) {
+                aggiornamentiPrefs.edit().putString("reference", raw).apply()
+            }
+        })
         val allegatiViewModel = AllegatiViewModel()
         val notifichePrefs = getSharedPreferences("evo4_notifiche", MODE_PRIVATE)
         val notificheViewModel = NotificheViewModel(object : NotificheStore {
@@ -821,7 +835,13 @@ class MainActivity : ComponentActivity() {
                         }
                     } else {
                         AggiornamentiScreen(currentAggiornamenti,
-                            onBack = { showAggiornamenti = false; altroViewModel.load(); showAltro = true })
+                            onBack = { showAggiornamenti = false; altroViewModel.load(); showAltro = true },
+                            onSetReference = { aggiornamentiViewModel.setReference(it) },
+                            onSetAvailable = { name, code, notes, published -> aggiornamentiViewModel.setAvailable(name, code, notes, published) },
+                            onClearAvailable = { aggiornamentiViewModel.clearAvailable() },
+                            onSetPrevious = { name, code -> aggiornamentiViewModel.setPrevious(name, code) },
+                            onDefer = { aggiornamentiViewModel.defer(it) },
+                            onClearDeferral = { aggiornamentiViewModel.clearDeferral() })
                     }
                 } else if (showBackup) {
                     val backupState by backupViewModel.state.collectAsState()
