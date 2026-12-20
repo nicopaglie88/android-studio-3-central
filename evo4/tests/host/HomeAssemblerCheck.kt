@@ -40,6 +40,15 @@ fun main() {
     check(body.weightKg == 82.4 && !body.stale && body.weightDateLabel == "2026-12-18") { "corpo oggi: $body" }
     check(st.hero.kind == HeroKind.REST) { "hero senza azioni dovute: ${st.hero}" }
 
+    // P1-17 (passo 112): barra obiettivo integrata in Home — kcal dal
+    // fabbisogno dichiarato 2270, proteine NON calcolabili perche'
+    // EvoSettings non ha un obiettivo proteine (nessun default).
+    val gb = st.goalBar!!
+    check(gb.kcal.calculable && gb.kcal.consumed == 1850.0 && gb.kcal.target == 2270.0 && gb.kcal.residual == 420.0 && gb.kcal.percent == 81) { "barra kcal da fabbisogno dichiarato: ${gb.kcal}" }
+    check(!gb.protein.calculable && gb.protein.reason!!.contains("non impostato") && gb.protein.consumed == null) { "barra proteine senza fonte dichiarata: ${gb.protein}" }
+    check(!gb.bothCalculable && gb.statusText.contains("Una sola barra")) { "stato barra onesto: ${gb.statusText}" }
+    check(gb.residualLine.contains("mancano 420 kcal") && !gb.residualLine.contains("Proteine")) { "residuo Home solo parte calcolabile: ${gb.residualLine}" }
+
     // Pesata vecchia (fuori settimana): card Corpo la mostra stale, hero chiede la pesata (>3g)
     val stOld = assembleHome(HomeWeekInput(today.copy(values = today.values - "weight_kg"),
         diaries.getValue("2026-12-18"), week, diaries,
@@ -67,6 +76,8 @@ fun main() {
         listOf(emptySnap), emptyMap(), emptyList(), hasAnyPlan = false, inProgressWorkout = null,
         sync = SyncStripState(SyncKind.NOT_CONNECTED, "○ Fonti non collegate · Tocca per collegare")))
     check(stEmpty.balance is BalanceState.Empty && stEmpty.steps is StepsState.NoSource && stEmpty.body is BodyState.NoWeight) { "vuoto onesto: $stEmpty" }
+    val gbEmpty = stEmpty.goalBar!!
+    check(!gbEmpty.kcal.calculable && !gbEmpty.protein.calculable && gbEmpty.residualLine.contains("non calcolabile")) { "barra obiettivo vuota onesta, nessun default: $gbEmpty" }
 
-    println("HomeAssemblerCheck OK: fabbisogno da total_calories_kcal (delta -420 deficit), fonte passi Health Connect senza ora inventata, trend delta medio -360 su soli giorni con pasti+fabbisogno, 2/7 allenamenti, pesata fuori settimana stale + hero pesata mancante, precedenza seduta in corso, vuoto onesto")
+    println("HomeAssemblerCheck OK: fabbisogno da total_calories_kcal (delta -420 deficit), fonte passi Health Connect senza ora inventata, trend delta medio -360 su soli giorni con pasti+fabbisogno, 2/7 allenamenti, pesata fuori settimana stale + hero pesata mancante, precedenza seduta in corso, vuoto onesto, barra obiettivo P1-17 in Home con kcal dal fabbisogno dichiarato e proteine non calcolabili senza fonte dichiarata")
 }
