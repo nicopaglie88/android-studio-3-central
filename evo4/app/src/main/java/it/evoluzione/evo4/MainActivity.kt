@@ -93,6 +93,9 @@ import it.evoluzione.evo4.ui.dimagrimento.WeightLossViewModel
 import it.evoluzione.evo4.ui.grafici.ChartsScreen
 import it.evoluzione.evo4.ui.grafici.ChartsStore
 import it.evoluzione.evo4.ui.grafici.ChartsViewModel
+import it.evoluzione.evo4.ui.healthconnect.HcGranularityScreen
+import it.evoluzione.evo4.ui.healthconnect.HcGranularityStore
+import it.evoluzione.evo4.ui.healthconnect.HcGranularityViewModel
 import it.evoluzione.evo4.ui.sostituzioni.SostituzioniScreen
 import it.evoluzione.evo4.ui.sostituzioni.SostituzioniStore
 import it.evoluzione.evo4.ui.sostituzioni.SostituzioniViewModel
@@ -353,6 +356,17 @@ class MainActivity : ComponentActivity() {
                 chartsPrefs.edit().putString("settings", raw).apply()
             }
         })
+        val hcGranularityPrefs = getSharedPreferences("evo4_hcgranularita", MODE_PRIVATE)
+        val hcGranularityViewModel = HcGranularityViewModel(object : HcGranularityStore {
+            override fun readSamplesRaw(): String? = hcGranularityPrefs.getString("samples", null)
+            override fun writeSamplesRaw(raw: String) {
+                hcGranularityPrefs.edit().putString("samples", raw).apply()
+            }
+            override fun readPermissionsRaw(): String? = hcGranularityPrefs.getString("permissions", null)
+            override fun writePermissionsRaw(raw: String) {
+                hcGranularityPrefs.edit().putString("permissions", raw).apply()
+            }
+        })
         val mealCopyPrefs = getSharedPreferences("evo4_copiapasti", MODE_PRIVATE)
         val mealCopyViewModel = MealCopyViewModel(object : MealTemplateStore {
             override fun readRaw(): String? = mealCopyPrefs.getString("templates", null)
@@ -416,6 +430,7 @@ class MainActivity : ComponentActivity() {
                 var showFoodSearch by remember { mutableStateOf(false) }
                 var showDimagrimento by remember { mutableStateOf(false) }
                 var showGrafici by remember { mutableStateOf(false) }
+                var showHcGranularita by remember { mutableStateOf(false) }
                 var showImpostazioni by remember { mutableStateOf(false) }
                 var showMisura by remember { mutableStateOf(false) }
                 var misuraFocusWater by remember { mutableStateOf(false) }
@@ -700,6 +715,20 @@ class MainActivity : ComponentActivity() {
                             onSetPeriod = { chartsViewModel.setPeriod(it) },
                             onSetEndDate = { chartsViewModel.setEndDate(it) })
                     }
+                } else if (showHcGranularita) {
+                    val hcGranularityState by hcGranularityViewModel.state.collectAsState()
+                    val currentHcGranularity = hcGranularityState
+                    if (currentHcGranularity == null) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Text("Caricamento dati locali…", color = EvoTokens.Silver)
+                        }
+                    } else {
+                        HcGranularityScreen(currentHcGranularity,
+                            onBack = { showHcGranularita = false; altroViewModel.load(); showAltro = true },
+                            onSetKindGranted = { kind, granted -> hcGranularityViewModel.setKindGranted(kind, granted) },
+                            onAddSample = { kind, date, value -> hcGranularityViewModel.addSample(kind, date, value) },
+                            onRemoveSample = { kind, date -> hcGranularityViewModel.removeSample(kind, date) })
+                    }
                 } else if (showAccount) {
                     val accountState by accountViewModel.state.collectAsState()
                     val currentAccount = accountState
@@ -848,6 +877,10 @@ class MainActivity : ComponentActivity() {
                                     showAltro = false
                                     chartsViewModel.load()
                                     showGrafici = true
+                                } else if (route == "hcgranularita") {
+                                    showAltro = false
+                                    hcGranularityViewModel.load()
+                                    showHcGranularita = true
                                 }
                             })
                     }
