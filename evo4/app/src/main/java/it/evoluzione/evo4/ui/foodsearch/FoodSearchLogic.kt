@@ -3,8 +3,11 @@ package it.evoluzione.evo4.ui.foodsearch
 import it.evoluzione.evo4.data.model.FoodItemRecord
 
 /**
- * Logica pura di RICERCA ALIMENTI con RECENTI e PREFERITI
- * (checklist P1-17: ricerca alimenti, recenti e preferiti).
+ * Logica pura di RICERCA ALIMENTI con RECENTI e PREFERITI.
+ * (Etichetta corretta al passo 111: la mappa checklist R230
+ * assegna P1-17 alla barra obiettivo proteine/kcal in Home —
+ * vedi GoalBarLogic — non a questa funzione, che resta una
+ * funzione reale del diario senza un proprio ID P1 nella mappa.)
  *
  * Regole oneste e deterministiche:
  * - nessuna rete/Android API: la ricerca avviene SOLO nel
