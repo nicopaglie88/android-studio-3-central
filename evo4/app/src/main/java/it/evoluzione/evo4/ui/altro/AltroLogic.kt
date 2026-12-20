@@ -28,8 +28,10 @@ package it.evoluzione.evo4.ui.altro
  * (checklist P1-27) e Personalizzazione con haptics, densita',
  * tema/chiaro-scuro e riordino Home (checklist P1-29) e
  * Carico percepito con skeleton, animazioni brevi e layout
- * stabile (checklist P1-30), aggiunte dopo le 5 SPEC.
- * Tutte e 29 le voci hanno una schermata reale (route non nulla).
+ * stabile (checklist P1-30) e Formule e coefficienti modificabili
+ * con anteprima effetto delta (checklist P1-44), aggiunte dopo
+ * le 5 SPEC.
+ * Tutte e 30 le voci hanno una schermata reale (route non nulla).
  * Il riepilogo in testata usa solo fatti locali (giorni con dati, schede).
  */
 data class AltroEntry(
@@ -72,6 +74,7 @@ val AltroCatalog: List<AltroEntry> = listOf(
     AltroEntry("Accessibilita'", "Tema/icona solo dichiarati, contrasto AA WCAG dai soli colori dichiarati, font 130% solo da scala dichiarata e target >= 48 dp su entrambi i lati, lettura sistema dichiarata non collegata", "accessibilita"),
     AltroEntry("Personalizzazione", "Tema, densita' e haptics solo dichiarati con applicazioni reali dichiarate non collegate, riordino Home efficace solo come permutazione esatta delle 6 sezioni SPEC-HOME", "personalizzazione"),
     AltroEntry("Carico percepito", "Skeleton stabile solo se uguale alle dimensioni finali dichiarate, animazioni brevi solo entro 300 ms dichiarati e mai accorciate, caricamento mai presunto e rendering reale dichiarato non collegato", "carico"),
+    AltroEntry("Formule", "Coefficienti base e modificati solo dichiarati entro gli intervalli della struttura, anteprima effetto delta solo con tutti i coefficienti e i dati del giorno dichiarati e applicazione reale dichiarata non collegata", "formule"),
 )
 
 data class AltroUiState(
