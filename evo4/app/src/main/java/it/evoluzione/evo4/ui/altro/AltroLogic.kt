@@ -14,8 +14,9 @@ package it.evoluzione.evo4.ui.altro
  * allenamento con revisione obbligatoria (checklist P1-13) e OCR
  * etichette pasti/misure con revisione obbligatoria (checklist
  * P1-14) e Barcode da camera e lookup locale (checklist
- * P1-15), aggiunte dopo le 5 SPEC.
- * Tutte e 19 le voci hanno una schermata reale (route non nulla).
+ * P1-15) e Copia pasto/giornata e template pasti (checklist
+ * P1-16), aggiunte dopo le 5 SPEC.
+ * Tutte e 20 le voci hanno una schermata reale (route non nulla).
  * Il riepilogo in testata usa solo fatti locali (giorni con dati, schede).
  */
 data class AltroEntry(
@@ -48,6 +49,7 @@ val AltroCatalog: List<AltroEntry> = listOf(
     AltroEntry("OCR schede", "Righe lette da una scheda interpretate solo per cio' che e' scritto, importazione solo dopo revisione", "ocr"),
     AltroEntry("OCR etichette", "Valori per 100 g letti da un'etichetta interpretati solo per cio' che e' scritto, importazione solo dopo revisione", "ocrlabel"),
     AltroEntry("Barcode", "Codice validato GTIN e cercato solo nel catalogo locale, associazione solo con valori dichiarati dall'etichetta", "barcode"),
+    AltroEntry("Copia pasti e template", "Copia esatta di un pasto con gli stessi valori e template salvati da pasti reali, senza valori inventati", "copiapasti"),
 )
 
 data class AltroUiState(
