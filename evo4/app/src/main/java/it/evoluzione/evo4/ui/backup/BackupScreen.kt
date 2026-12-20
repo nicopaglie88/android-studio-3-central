@@ -38,13 +38,21 @@ fun BackupScreen(state: BackupUiState, onBack: () -> Unit = {}, onVerify: (Strin
                  onRemoveExcelSheet: (String) -> Unit = {},
                  jsonSchemaState: JsonSchemaUiState? = null,
                  onSetJsonSchemaDocument: (String) -> Unit = {},
-                 onClearJsonSchemaDocument: () -> Unit = {}) {
+                 onClearJsonSchemaDocument: () -> Unit = {},
+                 importPreflightState: ImportPreflightUiState? = null,
+                 onSetImportDocument: (String) -> Unit = {},
+                 onClearImportDocument: () -> Unit = {},
+                 onSetImportResolution: (String, ImportConflictResolution) -> Unit = { _, _ -> },
+                 onRemoveImportResolution: (String) -> Unit = {},
+                 onSetImportConfirmed: (Boolean) -> Unit = {}) {
     var importText by remember { mutableStateOf("") }
     var verifyMessage by remember { mutableStateOf<String?>(null) }
     var sheetName by remember { mutableStateOf("") }
     var sheetHeaders by remember { mutableStateOf("") }
     var sheetRows by remember { mutableStateOf("") }
     var schemaDocText by remember { mutableStateOf("") }
+    var importDocText by remember { mutableStateOf("") }
+    var conflictKey by remember { mutableStateOf("") }
     Scaffold(containerColor = EvoTokens.Bg) { padding ->
         Column(
             Modifier.padding(padding).verticalScroll(rememberScrollState())
@@ -169,6 +177,85 @@ fun BackupScreen(state: BackupUiState, onBack: () -> Unit = {}, onVerify: (Strin
                     Text("Dichiara e valida documento")
                 }
                 jsonSchemaState.savedMessage?.let {
+                    Text(it, style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver)
+                }
+            }
+            if (importPreflightState != null) {
+                Text("IMPORT EXCEL/JSON (PREFLIGHT, ANTEPRIMA, CONFLITTI, CONFERMA)", style = MaterialTheme.typography.labelLarge, color = EvoTokens.SilverDim)
+                Column(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(EvoTokens.Surface).padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(importPreflightState.statusText, style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver)
+                    Text("Questa sezione NON applica nulla: mostra preflight e anteprima contro l'archivio locale e produce solo la decisione con le liste finali secondo le risoluzioni dichiarate. L'applicazione reale resta il pulsante «Applica import» qui sotto. Import Excel: lettore XLSX e conversione in record NON collegati (dichiarato) — il preflight Excel e' solo strutturale e non e' mai confermabile.",
+                        style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
+                    val preflight = importPreflightState.preflight
+                    if (preflight != null && preflight.ok) {
+                        Text("Nuovi: ${preflight.newCount} · Gia' presenti: ${preflight.alreadyPresentCount} · Conflitti: ${preflight.conflicts.size} · Duplicati nel documento rifiutati: ${preflight.duplicateRecordsRejected}",
+                            style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
+                    }
+                    val decision = importPreflightState.decision
+                    if (decision != null) {
+                        Text(decision.summaryText, style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver)
+                        decision.blockedReasons.forEach {
+                            Text("Blocco dichiarato: $it", style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
+                        }
+                        if (decision.canApply) {
+                            Text("Liste finali (non applicate da questa sezione): valori ${decision.dailyToWrite.size} · pasti ${decision.mealsToWrite.size} · id pasti locali da rimuovere ${decision.mealIdsToDelete.size} · schede ${decision.plansToWrite.size} · sedute ${decision.sessionsToWrite.size}",
+                                style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
+                        }
+                    }
+                    Text(if (importPreflightState.explicitlyConfirmed) "Conferma esplicita: PRESENTE (dichiarata)" else "Conferma esplicita: ASSENTE — senza conferma dichiarata la decisione resta bloccata",
+                        style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
+                }
+                importPreflightState.preflight?.entries?.forEach { entry ->
+                    Column(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(EvoTokens.Surface).padding(18.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text("${entry.section} · ${entry.key} · ${entry.action}", style = MaterialTheme.typography.titleMedium, color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
+                        Text("In arrivo: ${entry.incomingSummary}", style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
+                        Text("Esistente: ${entry.existingSummary ?: "nessuno (chiave assente in locale)"}", style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
+                        if (entry.action == ImportEntryAction.CONFLICT) {
+                            val resolution = importPreflightState.resolutions[entry.key]
+                            Text("Risoluzione dichiarata: ${resolution?.name ?: "NESSUNA — conflitto irrisolto, blocca la conferma"}",
+                                style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
+                            Button(onClick = { onSetImportResolution(entry.key, ImportConflictResolution.KEEP_EXISTING) }) { Text("Risolvi: mantieni esistente") }
+                            Button(onClick = { onSetImportResolution(entry.key, ImportConflictResolution.USE_INCOMING) }) { Text("Risolvi: usa in arrivo") }
+                            if (resolution != null) {
+                                Button(onClick = { onRemoveImportResolution(entry.key) }) { Text("Rimuovi risoluzione") }
+                            }
+                        }
+                    }
+                }
+                if (importPreflightState.hasDeclaredDocument) {
+                    Button(onClick = { onClearImportDocument() }) { Text("Rimuovi documento import dichiarato") }
+                }
+                OutlinedTextField(
+                    value = importDocText,
+                    onValueChange = { importDocText = it },
+                    label = { Text("Incolla qui il backup JSON da dichiarare per preflight e anteprima") },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Button(onClick = { onSetImportDocument(importDocText) }) {
+                    Text("Dichiara documento e mostra anteprima")
+                }
+                OutlinedTextField(
+                    value = conflictKey,
+                    onValueChange = { conflictKey = it },
+                    label = { Text("Chiave di un conflitto da risolvere (come elencata sopra)") },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Button(onClick = { onSetImportResolution(conflictKey, ImportConflictResolution.KEEP_EXISTING) }) {
+                    Text("Risolvi chiave: mantieni esistente")
+                }
+                Button(onClick = { onSetImportResolution(conflictKey, ImportConflictResolution.USE_INCOMING) }) {
+                    Text("Risolvi chiave: usa in arrivo")
+                }
+                Button(onClick = { onSetImportConfirmed(!importPreflightState.explicitlyConfirmed) }) {
+                    Text(if (importPreflightState.explicitlyConfirmed) "Revoca conferma esplicita" else "Conferma esplicitamente la decisione")
+                }
+                importPreflightState.savedMessage?.let {
                     Text(it, style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver)
                 }
             }
