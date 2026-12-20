@@ -35,12 +35,16 @@ fun BackupScreen(state: BackupUiState, onBack: () -> Unit = {}, onVerify: (Strin
                  onApplyImport: (String, (String) -> Unit) -> Unit = { _, _ -> },
                  excelState: ExcelExportUiState? = null,
                  onAddExcelSheet: (String, String, String) -> Unit = { _, _, _ -> },
-                 onRemoveExcelSheet: (String) -> Unit = {}) {
+                 onRemoveExcelSheet: (String) -> Unit = {},
+                 jsonSchemaState: JsonSchemaUiState? = null,
+                 onSetJsonSchemaDocument: (String) -> Unit = {},
+                 onClearJsonSchemaDocument: () -> Unit = {}) {
     var importText by remember { mutableStateOf("") }
     var verifyMessage by remember { mutableStateOf<String?>(null) }
     var sheetName by remember { mutableStateOf("") }
     var sheetHeaders by remember { mutableStateOf("") }
     var sheetRows by remember { mutableStateOf("") }
+    var schemaDocText by remember { mutableStateOf("") }
     Scaffold(containerColor = EvoTokens.Bg) { padding ->
         Column(
             Modifier.padding(padding).verticalScroll(rememberScrollState())
@@ -117,6 +121,54 @@ fun BackupScreen(state: BackupUiState, onBack: () -> Unit = {}, onVerify: (Strin
                     Text("Dichiara foglio")
                 }
                 excelState.savedMessage?.let {
+                    Text(it, style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver)
+                }
+            }
+            if (jsonSchemaState != null) {
+                Text("SCHEMA JSON DEL BACKUP (DOCUMENTO DICHIARATO)", style = MaterialTheme.typography.labelLarge, color = EvoTokens.SilverDim)
+                Column(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(EvoTokens.Surface).padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(jsonSchemaState.statusText, style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver)
+                    Text("Validazione solo STRUTTURALE contro lo schema dichiarato: l'integrita' del checksum resta alla verifica backup qui sotto, mai presunta da questa sezione.",
+                        style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
+                    Text("Documento schema dichiarato (evo4-backup-schema v1, deterministico):",
+                        style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
+                    SelectionContainer {
+                        Text(jsonSchemaState.schemaDocument, style = MaterialTheme.typography.bodySmall, color = EvoTokens.Silver)
+                    }
+                    val validation = jsonSchemaState.validation
+                    if (validation != null) {
+                        Text("Record controllati: ${validation.checkedRecords} · Campi non dichiarati nello schema v1: ${validation.unknownFields} (segnalati, mai trattati come noti)",
+                            style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
+                        validation.errors.forEach {
+                            Text("Errore dichiarato: $it", style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
+                        }
+                    }
+                }
+                if (jsonSchemaState.hasDeclaredDocument) {
+                    Column(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(EvoTokens.Surface).padding(18.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text("Documento dichiarato da validare (testo esatto, mai corretto)", style = MaterialTheme.typography.titleMedium, color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
+                        SelectionContainer {
+                            Text(jsonSchemaState.declaredDocument, style = MaterialTheme.typography.bodySmall, color = EvoTokens.Silver)
+                        }
+                        Button(onClick = { onClearJsonSchemaDocument() }) { Text("Rimuovi documento dichiarato") }
+                    }
+                }
+                OutlinedTextField(
+                    value = schemaDocText,
+                    onValueChange = { schemaDocText = it },
+                    label = { Text("Incolla qui il documento JSON da dichiarare e validare contro lo schema") },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Button(onClick = { onSetJsonSchemaDocument(schemaDocText) }) {
+                    Text("Dichiara e valida documento")
+                }
+                jsonSchemaState.savedMessage?.let {
                     Text(it, style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver)
                 }
             }
