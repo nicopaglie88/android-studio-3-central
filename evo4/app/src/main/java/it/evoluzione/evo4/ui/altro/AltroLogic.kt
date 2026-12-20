@@ -33,7 +33,7 @@ package it.evoluzione.evo4.ui.altro
  * unico con ultimo successo e diagnostica di errore (checklist
  * P1-45) e Guida diario da chat e inserimento accessibile
  * (checklist P1-46), aggiunte dopo le 5 SPEC.
- * Tutte e 32 le voci hanno una schermata reale (route non nulla).
+ * Tutte e 35 le voci hanno una schermata reale (route non nulla).
  * Il riepilogo in testata usa solo fatti locali (giorni con dati, schede).
  */
 data class AltroEntry(
@@ -81,6 +81,7 @@ val AltroCatalog: List<AltroEntry> = listOf(
     AltroEntry("Guida diario da chat", "Proposta da chat dichiarata passo per passo con bozza solo dopo conferma esplicita di revisione, valori assenti mai inventati, requisiti di accessibilita' dichiarati e inserimento reale nel Diario dichiarato non collegato", "guidachat"),
     AltroEntry("Prove screenshot", "Copertura screenshot JVM solo dai risultati dichiarati per 5 casi x 2 font x 2 temi, strumento ammesso solo Paparazzi o Roborazzi, combinazioni mancanti mai presunte superate e runner reale dichiarato non collegato", "screenshotqa"),
     AltroEntry("Flussi maestro", "Esiti dei passi solo dichiarati per i 5 flussi maestro login/home/storici/pasto/seduta da 4 passi ciascuno, passi mancanti mai presunti superati ed esecuzione reale dei flussi dichiarata non collegata", "flussimaestro"),
+    AltroEntry("Porte di accettazione", "Esiti solo dichiarati per le 5 porte di accettazione finale in sequenza (CI/release, flussi maestro, prove screenshot, collaudo Android LAB, cambio telefono), porte mancanti mai presunte superate e accettazione reale dichiarata NON eseguita e mai presunta", "accettazione"),
 )
 
 data class AltroUiState(
