@@ -174,6 +174,21 @@ class MainActivity : ComponentActivity() {
                 jsonSchemaPrefs.edit().putString("document", raw).apply()
             }
         })
+        val importPreflightPrefs = getSharedPreferences("evo4_importpreflight", MODE_PRIVATE)
+        val importPreflightViewModel = it.evoluzione.evo4.ui.backup.ImportPreflightViewModel(object : it.evoluzione.evo4.ui.backup.ImportPreflightStore {
+            override fun readDocumentRaw(): String? = importPreflightPrefs.getString("document", null)
+            override fun writeDocumentRaw(raw: String) {
+                importPreflightPrefs.edit().putString("document", raw).apply()
+            }
+            override fun readResolutionsRaw(): String? = importPreflightPrefs.getString("resolutions", null)
+            override fun writeResolutionsRaw(raw: String) {
+                importPreflightPrefs.edit().putString("resolutions", raw).apply()
+            }
+            override fun readConfirmationRaw(): String? = importPreflightPrefs.getString("confirmation", null)
+            override fun writeConfirmationRaw(raw: String) {
+                importPreflightPrefs.edit().putString("confirmation", raw).apply()
+            }
+        }, repository)
         val aggiornamentiPrefs = getSharedPreferences("evo4_aggiornamenti", MODE_PRIVATE)
         val aggiornamentiViewModel = AggiornamentiViewModel(object : it.evoluzione.evo4.ui.aggiornamenti.OtaStore {
             override fun readDeclaredRaw(): String? = aggiornamentiPrefs.getString("declared", null)
@@ -867,6 +882,7 @@ class MainActivity : ComponentActivity() {
                     } else {
                         val excelExportState by excelExportViewModel.state.collectAsState()
                         val jsonSchemaState by jsonSchemaViewModel.state.collectAsState()
+                        val importPreflightState by importPreflightViewModel.state.collectAsState()
                         BackupScreen(currentBackup,
                             onBack = { showBackup = false; altroViewModel.load(); showAltro = true },
                             onVerify = { backupViewModel.verify(it) },
@@ -876,7 +892,13 @@ class MainActivity : ComponentActivity() {
                             onRemoveExcelSheet = { excelExportViewModel.removeSheet(it) },
                             jsonSchemaState = jsonSchemaState,
                             onSetJsonSchemaDocument = { jsonSchemaViewModel.setDocument(it) },
-                            onClearJsonSchemaDocument = { jsonSchemaViewModel.clearDocument() })
+                            onClearJsonSchemaDocument = { jsonSchemaViewModel.clearDocument() },
+                            importPreflightState = importPreflightState,
+                            onSetImportDocument = { importPreflightViewModel.setDocument(it) },
+                            onClearImportDocument = { importPreflightViewModel.clearDocument() },
+                            onSetImportResolution = { key, resolution -> importPreflightViewModel.setResolution(key, resolution) },
+                            onRemoveImportResolution = { importPreflightViewModel.removeResolution(it) },
+                            onSetImportConfirmed = { importPreflightViewModel.setConfirmed(it) })
                     }
                 } else if (showStorici) {
                     val storiciState by storiciViewModel.state.collectAsState()
@@ -912,6 +934,7 @@ class MainActivity : ComponentActivity() {
                                     backupViewModel.load()
                                     excelExportViewModel.load()
                                     jsonSchemaViewModel.load()
+                                    importPreflightViewModel.load()
                                     showBackup = true
                                 } else if (route == "impostazioni") {
                                     showAltro = false
