@@ -59,6 +59,9 @@ import it.evoluzione.evo4.ui.registro.RegistroViewModel
 import it.evoluzione.evo4.ui.misurepers.MisurePersScreen
 import it.evoluzione.evo4.ui.misurepers.MisurePersStore
 import it.evoluzione.evo4.ui.misurepers.MisurePersViewModel
+import it.evoluzione.evo4.ui.pianificazione.PianificazioneScreen
+import it.evoluzione.evo4.ui.pianificazione.PianificazioneStore
+import it.evoluzione.evo4.ui.pianificazione.PianificazioneViewModel
 import it.evoluzione.evo4.ui.impostazioni.ImpostazioniScreen
 import it.evoluzione.evo4.ui.impostazioni.ImpostazioniViewModel
 import it.evoluzione.evo4.ui.impostazioni.SettingsStore
@@ -200,6 +203,13 @@ class MainActivity : ComponentActivity() {
                 misurePersPrefs.edit().putString("values", raw).apply()
             }
         })
+        val pianificazionePrefs = getSharedPreferences("evo4_pianificazione", MODE_PRIVATE)
+        val pianificazioneViewModel = PianificazioneViewModel(object : PianificazioneStore {
+            override fun readRaw(): String? = pianificazionePrefs.getString("loads", null)
+            override fun writeRaw(raw: String) {
+                pianificazionePrefs.edit().putString("loads", raw).apply()
+            }
+        })
         val accountPrefs = getSharedPreferences("evo4_account", MODE_PRIVATE)
         val accountViewModel = AccountViewModel(object : SessionStore {
             override fun readRaw(): String? = accountPrefs.getString("session", null)
@@ -246,6 +256,7 @@ class MainActivity : ComponentActivity() {
                 var showDiagnostica by remember { mutableStateOf(false) }
                 var showRegistro by remember { mutableStateOf(false) }
                 var showMisurePers by remember { mutableStateOf(false) }
+                var showPianificazione by remember { mutableStateOf(false) }
                 var showImpostazioni by remember { mutableStateOf(false) }
                 var showMisura by remember { mutableStateOf(false) }
                 var misuraFocusWater by remember { mutableStateOf(false) }
@@ -376,6 +387,21 @@ class MainActivity : ComponentActivity() {
                             onSelectValueCode = { misurePersViewModel.setSelectedValueCode(it) },
                             onAddValue = { code, input, day -> misurePersViewModel.addValue(code, input, day) })
                     }
+                } else if (showPianificazione) {
+                    val pianificazioneState by pianificazioneViewModel.state.collectAsState()
+                    val currentPianificazione = pianificazioneState
+                    if (currentPianificazione == null) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Text("Caricamento dati locali…", color = EvoTokens.Silver)
+                        }
+                    } else {
+                        PianificazioneScreen(currentPianificazione,
+                            onBack = { showPianificazione = false; altroViewModel.load(); showAltro = true },
+                            onSetWeekIndex = { pianificazioneViewModel.setWeekIndex(it) },
+                            onSetCycleWeeks = { pianificazioneViewModel.setCycleWeeks(it) },
+                            onAddLoad = { pianificazioneViewModel.addLoad(it) },
+                            onRemoveLoad = { pianificazioneViewModel.removeLoad(it) })
+                    }
                 } else if (showAccount) {
                     val accountState by accountViewModel.state.collectAsState()
                     val currentAccount = accountState
@@ -484,6 +510,10 @@ class MainActivity : ComponentActivity() {
                                     showAltro = false
                                     misurePersViewModel.load()
                                     showMisurePers = true
+                                } else if (route == "pianificazione") {
+                                    showAltro = false
+                                    pianificazioneViewModel.load()
+                                    showPianificazione = true
                                 }
                             })
                     }
