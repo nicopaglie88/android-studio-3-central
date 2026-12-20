@@ -126,6 +126,9 @@ import it.evoluzione.evo4.ui.flussimaestro.MasterFlowsViewModel
 import it.evoluzione.evo4.ui.accettazione.AcceptanceGatesScreen
 import it.evoluzione.evo4.ui.accettazione.AcceptanceGatesStore
 import it.evoluzione.evo4.ui.accettazione.AcceptanceGatesViewModel
+import it.evoluzione.evo4.ui.widget.WidgetShortcutsScreen
+import it.evoluzione.evo4.ui.widget.WidgetShortcutsStore
+import it.evoluzione.evo4.ui.widget.WidgetShortcutsViewModel
 import it.evoluzione.evo4.ui.screenshotqa.ScreenshotQaScreen
 import it.evoluzione.evo4.ui.screenshotqa.ScreenshotQaStore
 import it.evoluzione.evo4.ui.screenshotqa.ScreenshotQaViewModel
@@ -558,6 +561,13 @@ class MainActivity : ComponentActivity() {
             override fun readResultsRaw(): String? = acceptanceGatesPrefs.getString("results", null)
             override fun writeResultsRaw(raw: String) { acceptanceGatesPrefs.edit().putString("results", raw).apply() }
         })
+        val widgetPrefs = getSharedPreferences("evo4_widget", MODE_PRIVATE)
+        val widgetShortcutsViewModel = WidgetShortcutsViewModel(object : WidgetShortcutsStore {
+            override fun readDataRaw(): String? = widgetPrefs.getString("data", null)
+            override fun writeDataRaw(raw: String) { widgetPrefs.edit().putString("data", raw).apply() }
+            override fun readRoutesRaw(): String? = widgetPrefs.getString("routes", null)
+            override fun writeRoutesRaw(raw: String) { widgetPrefs.edit().putString("routes", raw).apply() }
+        })
         val mealCopyPrefs = getSharedPreferences("evo4_copiapasti", MODE_PRIVATE)
         val mealCopyViewModel = MealCopyViewModel(object : MealTemplateStore {
             override fun readRaw(): String? = mealCopyPrefs.getString("templates", null)
@@ -644,6 +654,7 @@ class MainActivity : ComponentActivity() {
                 var showScreenshotQa by remember { mutableStateOf(false) }
                 var showFlussiMaestro by remember { mutableStateOf(false) }
                 var showAccettazione by remember { mutableStateOf(false) }
+                var showWidget by remember { mutableStateOf(false) }
                 var showImpostazioni by remember { mutableStateOf(false) }
                 var showMisura by remember { mutableStateOf(false) }
                 var misuraFocusWater by remember { mutableStateOf(false) }
@@ -1098,6 +1109,20 @@ class MainActivity : ComponentActivity() {
                             onAddResult = { g, o -> acceptanceGatesViewModel.addResult(g, o) },
                             onRemoveResult = { g -> acceptanceGatesViewModel.removeResult(g) })
                     }
+                } else if (showWidget) {
+                    val widgetState by widgetShortcutsViewModel.state.collectAsState()
+                    val currentWidget = widgetState
+                    if (currentWidget == null) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Text("Caricamento dati locali…", color = EvoTokens.Silver)
+                        }
+                    } else {
+                        WidgetShortcutsScreen(currentWidget,
+                            onBack = { showWidget = false; altroViewModel.load(); showAltro = true },
+                            onSetData = { d, t, c, q, s, h, a, r -> widgetShortcutsViewModel.setData(d, t, c, q, s, h, a, r) },
+                            onClearData = { widgetShortcutsViewModel.clearData() },
+                            onSetRoute = { r, p -> widgetShortcutsViewModel.setRoute(r, p) })
+                    }
                 } else if (showScreenshotQa) {
                     val screenshotQaState by screenshotQaViewModel.state.collectAsState()
                     val currentScreenshotQa = screenshotQaState
@@ -1349,6 +1374,10 @@ class MainActivity : ComponentActivity() {
                                     showAltro = false
                                     acceptanceGatesViewModel.load()
                                     showAccettazione = true
+                                } else if (route == "widget") {
+                                    showAltro = false
+                                    widgetShortcutsViewModel.load()
+                                    showWidget = true
                                 }
                             })
                     }
