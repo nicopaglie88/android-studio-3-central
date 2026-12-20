@@ -74,6 +74,10 @@ import it.evoluzione.evo4.ui.ocrlabel.OcrLabelLinesStore
 import it.evoluzione.evo4.ui.ocrlabel.OcrLabelScreen
 import it.evoluzione.evo4.ui.ocrlabel.OcrLabelStore
 import it.evoluzione.evo4.ui.ocrlabel.OcrLabelViewModel
+import it.evoluzione.evo4.ui.barcode.BarcodeScansStore
+import it.evoluzione.evo4.ui.barcode.BarcodeScreen
+import it.evoluzione.evo4.ui.barcode.BarcodeStore
+import it.evoluzione.evo4.ui.barcode.BarcodeViewModel
 import it.evoluzione.evo4.ui.sostituzioni.SostituzioniScreen
 import it.evoluzione.evo4.ui.sostituzioni.SostituzioniStore
 import it.evoluzione.evo4.ui.sostituzioni.SostituzioniViewModel
@@ -268,6 +272,18 @@ class MainActivity : ComponentActivity() {
                 ocrLabelPrefs.edit().putString("unrecognized", raw).apply()
             }
         })
+        val barcodePrefs = getSharedPreferences("evo4_barcode", MODE_PRIVATE)
+        val barcodeViewModel = BarcodeViewModel(object : BarcodeStore {
+            override fun readCatalogRaw(): String? = barcodePrefs.getString("catalog", null)
+            override fun writeCatalogRaw(raw: String) {
+                barcodePrefs.edit().putString("catalog", raw).apply()
+            }
+        }, object : BarcodeScansStore {
+            override fun readScansRaw(): String? = barcodePrefs.getString("scans", null)
+            override fun writeScansRaw(raw: String) {
+                barcodePrefs.edit().putString("scans", raw).apply()
+            }
+        })
         val accountPrefs = getSharedPreferences("evo4_account", MODE_PRIVATE)
         val accountViewModel = AccountViewModel(object : SessionStore {
             override fun readRaw(): String? = accountPrefs.getString("session", null)
@@ -319,6 +335,7 @@ class MainActivity : ComponentActivity() {
                 var showCardio by remember { mutableStateOf(false) }
                 var showOcr by remember { mutableStateOf(false) }
                 var showOcrLabel by remember { mutableStateOf(false) }
+                var showBarcode by remember { mutableStateOf(false) }
                 var showImpostazioni by remember { mutableStateOf(false) }
                 var showMisura by remember { mutableStateOf(false) }
                 var misuraFocusWater by remember { mutableStateOf(false) }
@@ -524,6 +541,20 @@ class MainActivity : ComponentActivity() {
                             onCorrect = { name, nutrients -> ocrLabelViewModel.correct(name, nutrients) },
                             onDiscard = { ocrLabelViewModel.discard() })
                     }
+                } else if (showBarcode) {
+                    val barcodeState by barcodeViewModel.state.collectAsState()
+                    val currentBarcode = barcodeState
+                    if (currentBarcode == null) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Text("Caricamento dati locali…", color = EvoTokens.Silver)
+                        }
+                    } else {
+                        BarcodeScreen(currentBarcode,
+                            onBack = { showBarcode = false; altroViewModel.load(); showAltro = true },
+                            onLookup = { barcodeViewModel.lookup(it) },
+                            onAssociate = { code, name, nutrients -> barcodeViewModel.associate(code, name, nutrients) },
+                            onRemove = { barcodeViewModel.remove(it) })
+                    }
                 } else if (showAccount) {
                     val accountState by accountViewModel.state.collectAsState()
                     val currentAccount = accountState
@@ -652,6 +683,10 @@ class MainActivity : ComponentActivity() {
                                     showAltro = false
                                     ocrLabelViewModel.load()
                                     showOcrLabel = true
+                                } else if (route == "barcode") {
+                                    showAltro = false
+                                    barcodeViewModel.load()
+                                    showBarcode = true
                                 }
                             })
                     }
