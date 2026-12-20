@@ -108,6 +108,9 @@ import it.evoluzione.evo4.ui.accessibilita.AccessibilityViewModel
 import it.evoluzione.evo4.ui.personalizzazione.PersonalizationScreen
 import it.evoluzione.evo4.ui.personalizzazione.PersonalizationStore
 import it.evoluzione.evo4.ui.personalizzazione.PersonalizationViewModel
+import it.evoluzione.evo4.ui.carico.PerceivedLoadScreen
+import it.evoluzione.evo4.ui.carico.PerceivedLoadStore
+import it.evoluzione.evo4.ui.carico.PerceivedLoadViewModel
 import it.evoluzione.evo4.ui.sostituzioni.SostituzioniScreen
 import it.evoluzione.evo4.ui.sostituzioni.SostituzioniStore
 import it.evoluzione.evo4.ui.sostituzioni.SostituzioniViewModel
@@ -484,6 +487,17 @@ class MainActivity : ComponentActivity() {
             override fun readOrderRaw(): String? = persPrefs.getString("order", null)
             override fun writeOrderRaw(raw: String) { persPrefs.edit().putString("order", raw).apply() }
         })
+        val caricoPrefs = getSharedPreferences("evo4_carico", MODE_PRIVATE)
+        val perceivedLoadViewModel = PerceivedLoadViewModel(object : PerceivedLoadStore {
+            override fun readScreenRaw(): String? = caricoPrefs.getString("screen", null)
+            override fun writeScreenRaw(raw: String) { caricoPrefs.edit().putString("screen", raw).apply() }
+            override fun readLoadingRaw(): String? = caricoPrefs.getString("loading", null)
+            override fun writeLoadingRaw(raw: String) { caricoPrefs.edit().putString("loading", raw).apply() }
+            override fun readPlaceholdersRaw(): String? = caricoPrefs.getString("placeholders", null)
+            override fun writePlaceholdersRaw(raw: String) { caricoPrefs.edit().putString("placeholders", raw).apply() }
+            override fun readAnimationsRaw(): String? = caricoPrefs.getString("animations", null)
+            override fun writeAnimationsRaw(raw: String) { caricoPrefs.edit().putString("animations", raw).apply() }
+        })
         val mealCopyPrefs = getSharedPreferences("evo4_copiapasti", MODE_PRIVATE)
         val mealCopyViewModel = MealCopyViewModel(object : MealTemplateStore {
             override fun readRaw(): String? = mealCopyPrefs.getString("templates", null)
@@ -552,6 +566,7 @@ class MainActivity : ComponentActivity() {
                 var showFreschezza by remember { mutableStateOf(false) }
                 var showAccessibilita by remember { mutableStateOf(false) }
                 var showPersonalizzazione by remember { mutableStateOf(false) }
+                var showCarico by remember { mutableStateOf(false) }
                 var showImpostazioni by remember { mutableStateOf(false) }
                 var showMisura by remember { mutableStateOf(false) }
                 var misuraFocusWater by remember { mutableStateOf(false) }
@@ -924,6 +939,24 @@ class MainActivity : ComponentActivity() {
                             onMoveSection = { id, up -> personalizationViewModel.moveSection(id, up) },
                             onClearOrder = { personalizationViewModel.clearOrder() })
                     }
+                } else if (showCarico) {
+                    val caricoState by perceivedLoadViewModel.state.collectAsState()
+                    val currentCarico = caricoState
+                    if (currentCarico == null) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Text("Caricamento dati locali…", color = EvoTokens.Silver)
+                        }
+                    } else {
+                        PerceivedLoadScreen(currentCarico,
+                            onBack = { showCarico = false; altroViewModel.load(); showAltro = true },
+                            onSetScreen = { perceivedLoadViewModel.setScreen(it) },
+                            onClearScreen = { perceivedLoadViewModel.clearScreen() },
+                            onSetLoading = { perceivedLoadViewModel.setLoading(it) },
+                            onAddPlaceholder = { s, w, h, fw, fh -> perceivedLoadViewModel.addPlaceholder(s, w, h, fw, fh) },
+                            onRemovePlaceholder = { perceivedLoadViewModel.removePlaceholder(it) },
+                            onAddAnimation = { n, k, d -> perceivedLoadViewModel.addAnimation(n, k, d) },
+                            onRemoveAnimation = { perceivedLoadViewModel.removeAnimation(it) })
+                    }
                 } else if (showAccount) {
                     val accountState by accountViewModel.state.collectAsState()
                     val currentAccount = accountState
@@ -1116,6 +1149,10 @@ class MainActivity : ComponentActivity() {
                                     showAltro = false
                                     personalizationViewModel.load()
                                     showPersonalizzazione = true
+                                } else if (route == "carico") {
+                                    showAltro = false
+                                    perceivedLoadViewModel.load()
+                                    showCarico = true
                                 }
                             })
                     }
