@@ -27,9 +27,10 @@ import it.evoluzione.evo4.ui.theme.EvoTokens
 /**
  * Sezione «Misure personalizzate» (checklist P1-09): definizioni con
  * nome/codice/categoria/unita'/tipo salvate in locale, codice stabile
- * mai modificabile, disattivazione invece di cancellazione. Dichiarato
- * in UI: i valori misurati non sono ancora collegati al motore dati —
- * qui si definiscono le misure, nessun valore viene salvato o simulato.
+ * mai modificabile, disattivazione invece di cancellazione. Valori
+ * (passo 73): registrazione e storico reali salvati in locale e
+ * preparati per il motore dati; dichiarato in UI che la
+ * sincronizzazione col backend non e' ancora attiva (syncNote).
  */
 @Composable
 fun MisurePersScreen(
@@ -40,6 +41,8 @@ fun MisurePersScreen(
     onSetActiveOnly: (Boolean) -> Unit = {},
     onAddDefinition: (CustomMeasureDef) -> Unit = {},
     onSetActive: (String, Boolean) -> Unit = { _, _ -> },
+    onSelectValueCode: (String) -> Unit = {},
+    onAddValue: (String, String, String) -> Unit = { _, _, _ -> },
 ) {
     var name by remember { mutableStateOf("") }
     var code by remember { mutableStateOf("") }
@@ -49,6 +52,8 @@ fun MisurePersScreen(
     var decimalsText by remember { mutableStateOf("1") }
     var minText by remember { mutableStateOf("") }
     var maxText by remember { mutableStateOf("") }
+    var valueText by remember { mutableStateOf("") }
+    var dayText by remember { mutableStateOf(java.time.LocalDate.now().toString()) }
     Scaffold(containerColor = EvoTokens.Bg) { padding ->
         Column(
             Modifier.padding(padding).verticalScroll(rememberScrollState())
@@ -64,8 +69,10 @@ fun MisurePersScreen(
             ) {
                 Text(state.statusText, style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Gold)
                 Spacer(Modifier.height(4.dp))
+                Text(state.valuesState.statusText, style = MaterialTheme.typography.bodySmall, color = EvoTokens.Silver)
+                Spacer(Modifier.height(4.dp))
                 Text(
-                    "Le definizioni sono salvate su questo dispositivo. I valori misurati non sono ancora collegati al motore dati: qui si definiscono le misure, nessun valore viene salvato o simulato.",
+                    "Definizioni e valori sono salvati su questo dispositivo. ${state.valuesState.syncNote}",
                     style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
                 state.savedMessage?.let { msg ->
                     Spacer(Modifier.height(8.dp))
@@ -189,9 +196,11 @@ fun MisurePersScreen(
                         Row(Modifier.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 Text(d.name, style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver)
+                                val latest = latestValue(state.values, d.code)
                                 Text(
                                     "${d.code} · ${categoryLabel(d.category)} · ${valueTypeLabel(d.valueType)} · ${d.minValue}-${d.maxValue} ${d.unit}" +
-                                        if (d.active) "" else " · disattivata",
+                                        (if (d.active) "" else " · disattivata") +
+                                        (if (latest == null) "" else " · ultimo: ${formatMeasureValue(latest.value)} ${d.unit} (${formatMeasureDay(latest.epochDay)})"),
                                     style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
                             }
                             Switch(checked = d.active, onCheckedChange = { onSetActive(d.code, it) })
@@ -199,6 +208,62 @@ fun MisurePersScreen(
                     }
                     Spacer(Modifier.height(6.dp))
                     Text("Spegnere una misura la disattiva senza cancellarla: lo storico resta leggibile.",
+                        style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
+                }
+            }
+            if (state.definitions.any { it.active }) {
+                Column(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(EvoTokens.Surface).padding(18.dp),
+                ) {
+                    Text("Registra un valore", style = MaterialTheme.typography.titleMedium,
+                        color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        state.definitions.filter { it.active }.forEach { d ->
+                            Text(d.name, style = MaterialTheme.typography.labelLarge,
+                                color = if (state.selectedValueCode == d.code) EvoTokens.Gold else EvoTokens.Primary,
+                                modifier = Modifier.clickable { onSelectValueCode(d.code) })
+                        }
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    val selectedDef = state.definitions.firstOrNull { it.code == state.selectedValueCode }
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Box(Modifier.weight(1f)) {
+                            OutlinedTextField(value = valueText, onValueChange = { valueText = it },
+                                label = { Text("Valore${if (selectedDef != null) " (${selectedDef.unit})" else ""}") },
+                                singleLine = true, modifier = Modifier.fillMaxWidth())
+                        }
+                        Box(Modifier.weight(1f)) {
+                            OutlinedTextField(value = dayText, onValueChange = { dayText = it },
+                                label = { Text("Data (AAAA-MM-GG)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                        }
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    Button(onClick = {
+                        state.selectedValueCode?.let { onAddValue(it, valueText, dayText) }
+                    }) { Text("Salva valore") }
+                    Spacer(Modifier.height(6.dp))
+                    Text("Il valore e' validato dalla definizione (tipo, intervallo, decimali): un rifiuto e' dichiarato e non salva nulla.",
+                        style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
+                }
+            }
+            Column(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(EvoTokens.Surface).padding(18.dp),
+            ) {
+                Text("Storico valori", style = MaterialTheme.typography.titleMedium,
+                    color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(8.dp))
+                if (state.historyValues.isEmpty()) {
+                    Text("Nessun valore registrato per la misura selezionata", style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver)
+                } else {
+                    val unitByCode = state.definitions.associate { it.code to it.unit }
+                    state.historyValues.forEach { v ->
+                        Text("${formatMeasureDay(v.epochDay)} · ${formatMeasureValue(v.value)} ${unitByCode[v.code] ?: ""}",
+                            style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver,
+                            modifier = Modifier.padding(vertical = 2.dp))
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    Text("Punti giornalieri pronti per il motore dati: ${state.valuesState.dailyPointCount} (ultimo valore del giorno).",
                         style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
                 }
             }

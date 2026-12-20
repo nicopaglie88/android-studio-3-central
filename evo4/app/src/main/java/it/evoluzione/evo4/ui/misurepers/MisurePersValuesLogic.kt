@@ -139,6 +139,60 @@ fun buildValuesState(values: List<CustomMeasureValue>): MisurePersValuesState {
     )
 }
 
+// --- Schermata valori (passo 73) ---
+
+/** Archivio grezzo dei valori (in app: SharedPreferences; host: in memoria). */
+interface MisurePersValuesStore {
+    fun readValuesRaw(): String?
+    fun writeValuesRaw(raw: String)
+}
+
+/**
+ * Salvataggio valori: persiste la serializzazione completa dei valori e
+ * ritorna lo stato schermata (definizioni + valori) col messaggio
+ * dichiarato, filtro e misura selezionata preservati.
+ */
+fun persistMeasureValues(
+    store: MisurePersValuesStore,
+    values: List<CustomMeasureValue>,
+    defs: List<CustomMeasureDef>,
+    category: MeasureCategory? = null,
+    query: String = "",
+    activeOnly: Boolean = false,
+    selectedValueCode: String? = null,
+    message: String = "Valore salvato su questo dispositivo",
+): MisurePersUiState {
+    store.writeValuesRaw(serializeMeasureValues(values))
+    return buildMisurePersState(defs, category, query, activeOnly, values, selectedValueCode)
+        .copy(savedMessage = message)
+}
+
+/** Giorno ISO (yyyy-MM-dd) o italiano (dd/MM/yyyy) -> epoch day, o null se non valido. */
+fun parseMeasureDay(text: String): Long? {
+    val t = text.trim()
+    if (t.isEmpty()) return null
+    val date = runCatching { java.time.LocalDate.parse(t) }.getOrNull()
+        ?: runCatching {
+            java.time.LocalDate.parse(t, java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy"))
+        }.getOrNull()
+        ?: return null
+    val day = date.toEpochDay()
+    return if (day in 1L..100000L) day else null
+}
+
+/** Epoch day -> dd/MM/yyyy per la schermata. */
+fun formatMeasureDay(epochDay: Long): String =
+    java.time.LocalDate.ofEpochDay(epochDay)
+        .format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy"))
+
+/** Valore senza zeri inutili: 82.0 -> "82", 82.5 -> "82,5" (virgola italiana). */
+fun formatMeasureValue(value: Double): String =
+    if (value == kotlin.math.floor(value) && !value.isInfinite()) {
+        value.toLong().toString()
+    } else {
+        value.toString().replace('.', ',').trimEnd('0').trimEnd(',')
+    }
+
 // --- Persistenza locale valori (serializzazione tollerante) ---
 
 private val VALUE_CODE_REGEX = Regex("^[a-z][a-z0-9_]{1,39}$")

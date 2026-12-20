@@ -168,6 +168,11 @@ data class MisurePersUiState(
     val filterQuery: String = "",
     val activeOnly: Boolean = false,
     val savedMessage: String? = null,
+    /** Valori misurati (passo 73): reali locali, mai simulati. */
+    val values: List<CustomMeasureValue> = emptyList(),
+    val valuesState: MisurePersValuesState = buildValuesState(emptyList()),
+    val selectedValueCode: String? = null,
+    val historyValues: List<CustomMeasureValue> = emptyList(),
 )
 
 fun buildMisurePersState(
@@ -175,6 +180,8 @@ fun buildMisurePersState(
     category: MeasureCategory? = null,
     query: String = "",
     activeOnly: Boolean = false,
+    values: List<CustomMeasureValue> = emptyList(),
+    selectedValueCode: String? = null,
 ): MisurePersUiState {
     val active = defs.count { it.active }
     val statusText = when {
@@ -182,6 +189,8 @@ fun buildMisurePersState(
         active == 0 -> "${defs.size} misure personalizzate, tutte disattivate: lo storico resta leggibile"
         else -> "${defs.size} misure personalizzate, $active attive"
     }
+    val selected = selectedValueCode?.trim()?.lowercase()?.takeIf { code -> defs.any { it.code == code } }
+        ?: defs.firstOrNull()?.code
     return MisurePersUiState(
         statusText = statusText,
         totalCount = defs.size,
@@ -195,6 +204,10 @@ fun buildMisurePersState(
         filterCategory = category,
         filterQuery = query,
         activeOnly = activeOnly,
+        values = values,
+        valuesState = buildValuesState(values),
+        selectedValueCode = selected,
+        historyValues = if (selected == null) emptyList() else historyFor(values, selected),
     )
 }
 
@@ -218,9 +231,12 @@ fun persistDefinitions(
     query: String = "",
     activeOnly: Boolean = false,
     message: String = "Definizioni salvate su questo dispositivo",
+    values: List<CustomMeasureValue> = emptyList(),
+    selectedValueCode: String? = null,
 ): MisurePersUiState {
     store.writeRaw(serializeDefinitions(defs))
-    return buildMisurePersState(defs, category, query, activeOnly).copy(savedMessage = message)
+    return buildMisurePersState(defs, category, query, activeOnly, values, selectedValueCode)
+        .copy(savedMessage = message)
 }
 
 fun categoryLabel(category: MeasureCategory): String = when (category) {
