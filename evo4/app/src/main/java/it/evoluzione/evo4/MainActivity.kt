@@ -102,6 +102,9 @@ import it.evoluzione.evo4.ui.healthconnect.HcHistorySyncViewModel
 import it.evoluzione.evo4.ui.evoluzione.FreshnessScreen
 import it.evoluzione.evo4.ui.evoluzione.FreshnessStore
 import it.evoluzione.evo4.ui.evoluzione.FreshnessViewModel
+import it.evoluzione.evo4.ui.accessibilita.AccessibilityScreen
+import it.evoluzione.evo4.ui.accessibilita.AccessibilityStore
+import it.evoluzione.evo4.ui.accessibilita.AccessibilityViewModel
 import it.evoluzione.evo4.ui.sostituzioni.SostituzioniScreen
 import it.evoluzione.evo4.ui.sostituzioni.SostituzioniStore
 import it.evoluzione.evo4.ui.sostituzioni.SostituzioniViewModel
@@ -450,6 +453,21 @@ class MainActivity : ComponentActivity() {
                 freshnessPrefs.edit().putString("reference", raw).apply()
             }
         })
+        val a11yPrefs = getSharedPreferences("evo4_accessibilita", MODE_PRIVATE)
+        val accessibilityViewModel = AccessibilityViewModel(object : AccessibilityStore {
+            override fun readThemeRaw(): String? = a11yPrefs.getString("theme", null)
+            override fun writeThemeRaw(raw: String) { a11yPrefs.edit().putString("theme", raw).apply() }
+            override fun readIconRaw(): String? = a11yPrefs.getString("icon", null)
+            override fun writeIconRaw(raw: String) { a11yPrefs.edit().putString("icon", raw).apply() }
+            override fun readPairsRaw(): String? = a11yPrefs.getString("pairs", null)
+            override fun writePairsRaw(raw: String) { a11yPrefs.edit().putString("pairs", raw).apply() }
+            override fun readTargetsRaw(): String? = a11yPrefs.getString("targets", null)
+            override fun writeTargetsRaw(raw: String) { a11yPrefs.edit().putString("targets", raw).apply() }
+            override fun readSamplesRaw(): String? = a11yPrefs.getString("samples", null)
+            override fun writeSamplesRaw(raw: String) { a11yPrefs.edit().putString("samples", raw).apply() }
+            override fun readScaleRaw(): String? = a11yPrefs.getString("scale", null)
+            override fun writeScaleRaw(raw: String) { a11yPrefs.edit().putString("scale", raw).apply() }
+        })
         val mealCopyPrefs = getSharedPreferences("evo4_copiapasti", MODE_PRIVATE)
         val mealCopyViewModel = MealCopyViewModel(object : MealTemplateStore {
             override fun readRaw(): String? = mealCopyPrefs.getString("templates", null)
@@ -516,6 +534,7 @@ class MainActivity : ComponentActivity() {
                 var showHcGranularita by remember { mutableStateOf(false) }
                 var showHcSync by remember { mutableStateOf(false) }
                 var showFreschezza by remember { mutableStateOf(false) }
+                var showAccessibilita by remember { mutableStateOf(false) }
                 var showImpostazioni by remember { mutableStateOf(false) }
                 var showMisura by remember { mutableStateOf(false) }
                 var misuraFocusWater by remember { mutableStateOf(false) }
@@ -844,6 +863,28 @@ class MainActivity : ComponentActivity() {
                             onAddRecord = { source, instant -> freshnessViewModel.addRecord(source, instant) },
                             onRemoveRecord = { freshnessViewModel.removeRecord(it) })
                     }
+                } else if (showAccessibilita) {
+                    val a11yState by accessibilityViewModel.state.collectAsState()
+                    val currentA11y = a11yState
+                    if (currentA11y == null) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Text("Caricamento dati locali…", color = EvoTokens.Silver)
+                        }
+                    } else {
+                        AccessibilityScreen(currentA11y,
+                            onBack = { showAccessibilita = false; altroViewModel.load(); showAltro = true },
+                            onSetTheme = { accessibilityViewModel.setTheme(it) },
+                            onClearTheme = { accessibilityViewModel.clearTheme() },
+                            onSetIcon = { accessibilityViewModel.setIcon(it) },
+                            onClearIcon = { accessibilityViewModel.clearIcon() },
+                            onSetScale = { accessibilityViewModel.setScale(it) },
+                            onAddPair = { n, f, b, l -> accessibilityViewModel.addPair(n, f, b, l) },
+                            onRemovePair = { accessibilityViewModel.removePair(it) },
+                            onAddTarget = { n, w, h -> accessibilityViewModel.addTarget(n, w, h) },
+                            onRemoveTarget = { accessibilityViewModel.removeTarget(it) },
+                            onAddSample = { n, b -> accessibilityViewModel.addSample(n, b) },
+                            onRemoveSample = { accessibilityViewModel.removeSample(it) })
+                    }
                 } else if (showAccount) {
                     val accountState by accountViewModel.state.collectAsState()
                     val currentAccount = accountState
@@ -1028,6 +1069,11 @@ class MainActivity : ComponentActivity() {
                                     showAltro = false
                                     freshnessViewModel.load()
                                     showFreschezza = true
+                                }
+                                } else if (route == "accessibilita") {
+                                    showAltro = false
+                                    accessibilityViewModel.load()
+                                    showAccessibilita = true
                                 }
                             })
                     }
