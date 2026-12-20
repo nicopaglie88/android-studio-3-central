@@ -26,9 +26,10 @@ package it.evoluzione.evo4.ui.altro
  * misura e giorno provvisorio (checklist P1-22) e Accessibilita'
  * con tema/icona, contrasto AA, font 130% e target 48 dp
  * (checklist P1-27) e Personalizzazione con haptics, densita',
- * tema/chiaro-scuro e riordino Home (checklist P1-29),
- * aggiunte dopo le 5 SPEC.
- * Tutte e 28 le voci hanno una schermata reale (route non nulla).
+ * tema/chiaro-scuro e riordino Home (checklist P1-29) e
+ * Carico percepito con skeleton, animazioni brevi e layout
+ * stabile (checklist P1-30), aggiunte dopo le 5 SPEC.
+ * Tutte e 29 le voci hanno una schermata reale (route non nulla).
  * Il riepilogo in testata usa solo fatti locali (giorni con dati, schede).
  */
 data class AltroEntry(
@@ -70,6 +71,7 @@ val AltroCatalog: List<AltroEntry> = listOf(
     AltroEntry("Freschezza globale", "Una riga per ogni fonte dichiarata con ora di misura ed eta' dichiarate, fonte senza dati mai nascosta e giorno in corso dichiarato provvisorio mai definitivo", "freschezza"),
     AltroEntry("Accessibilita'", "Tema/icona solo dichiarati, contrasto AA WCAG dai soli colori dichiarati, font 130% solo da scala dichiarata e target >= 48 dp su entrambi i lati, lettura sistema dichiarata non collegata", "accessibilita"),
     AltroEntry("Personalizzazione", "Tema, densita' e haptics solo dichiarati con applicazioni reali dichiarate non collegate, riordino Home efficace solo come permutazione esatta delle 6 sezioni SPEC-HOME", "personalizzazione"),
+    AltroEntry("Carico percepito", "Skeleton stabile solo se uguale alle dimensioni finali dichiarate, animazioni brevi solo entro 300 ms dichiarati e mai accorciate, caricamento mai presunto e rendering reale dichiarato non collegato", "carico"),
 )
 
 data class AltroUiState(
