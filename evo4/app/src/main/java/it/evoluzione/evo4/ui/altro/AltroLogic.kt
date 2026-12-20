@@ -25,8 +25,10 @@ package it.evoluzione.evo4.ui.altro
  * (checklist P1-21) e Freschezza globale per fonte con ora
  * misura e giorno provvisorio (checklist P1-22) e Accessibilita'
  * con tema/icona, contrasto AA, font 130% e target 48 dp
- * (checklist P1-27), aggiunte dopo le 5 SPEC.
- * Tutte e 27 le voci hanno una schermata reale (route non nulla).
+ * (checklist P1-27) e Personalizzazione con haptics, densita',
+ * tema/chiaro-scuro e riordino Home (checklist P1-29),
+ * aggiunte dopo le 5 SPEC.
+ * Tutte e 28 le voci hanno una schermata reale (route non nulla).
  * Il riepilogo in testata usa solo fatti locali (giorni con dati, schede).
  */
 data class AltroEntry(
@@ -67,6 +69,7 @@ val AltroCatalog: List<AltroEntry> = listOf(
     AltroEntry("Storico e sync Health Connect", "Storico su finestra di 7 giorni dichiarata con giorni senza dati mai riempiti, sync idempotente del lotto dichiarato senza duplicati e piano WorkManager dichiarato mai presunto attivo", "hcsync"),
     AltroEntry("Freschezza globale", "Una riga per ogni fonte dichiarata con ora di misura ed eta' dichiarate, fonte senza dati mai nascosta e giorno in corso dichiarato provvisorio mai definitivo", "freschezza"),
     AltroEntry("Accessibilita'", "Tema/icona solo dichiarati, contrasto AA WCAG dai soli colori dichiarati, font 130% solo da scala dichiarata e target >= 48 dp su entrambi i lati, lettura sistema dichiarata non collegata", "accessibilita"),
+    AltroEntry("Personalizzazione", "Tema, densita' e haptics solo dichiarati con applicazioni reali dichiarate non collegate, riordino Home efficace solo come permutazione esatta delle 6 sezioni SPEC-HOME", "personalizzazione"),
 )
 
 data class AltroUiState(
