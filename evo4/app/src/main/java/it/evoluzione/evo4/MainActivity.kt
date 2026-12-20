@@ -209,7 +209,7 @@ class MainActivity : ComponentActivity() {
             override fun writeRaw(raw: String) {
                 pianificazionePrefs.edit().putString("loads", raw).apply()
             }
-        })
+        }, plannedDaysProvider = { repository.plannedDays() })
         val accountPrefs = getSharedPreferences("evo4_account", MODE_PRIVATE)
         val accountViewModel = AccountViewModel(object : SessionStore {
             override fun readRaw(): String? = accountPrefs.getString("session", null)
