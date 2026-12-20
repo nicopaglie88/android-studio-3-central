@@ -32,9 +32,15 @@ import it.evoluzione.evo4.ui.theme.EvoTokens
  */
 @Composable
 fun BackupScreen(state: BackupUiState, onBack: () -> Unit = {}, onVerify: (String) -> BackupVerifyResult,
-                 onApplyImport: (String, (String) -> Unit) -> Unit = { _, _ -> }) {
+                 onApplyImport: (String, (String) -> Unit) -> Unit = { _, _ -> },
+                 excelState: ExcelExportUiState? = null,
+                 onAddExcelSheet: (String, String, String) -> Unit = { _, _, _ -> },
+                 onRemoveExcelSheet: (String) -> Unit = {}) {
     var importText by remember { mutableStateOf("") }
     var verifyMessage by remember { mutableStateOf<String?>(null) }
+    var sheetName by remember { mutableStateOf("") }
+    var sheetHeaders by remember { mutableStateOf("") }
+    var sheetRows by remember { mutableStateOf("") }
     Scaffold(containerColor = EvoTokens.Bg) { padding ->
         Column(
             Modifier.padding(padding).verticalScroll(rememberScrollState())
@@ -54,6 +60,64 @@ fun BackupScreen(state: BackupUiState, onBack: () -> Unit = {}, onVerify: (Strin
                     SelectionContainer {
                         Text(state.exportJson, style = MaterialTheme.typography.bodySmall, color = EvoTokens.Silver)
                     }
+                }
+            }
+            if (excelState != null) {
+                Text("EXPORT EXCEL MULTISCHEDA (PIANO DICHIARATO)", style = MaterialTheme.typography.labelLarge, color = EvoTokens.SilverDim)
+                Column(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(EvoTokens.Surface).padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(excelState.statusText, style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver)
+                    Text("Generazione del file .xlsx reale: NON ancora collegata (dichiarato) — qui dichiari i fogli e vedi il piano e l'anteprima; nessun file viene generato o condiviso da questa schermata.",
+                        style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
+                    if (excelState.plan.rejectedRows > 0 || excelState.plan.neutralizedCells > 0) {
+                        Text("Righe rifiutate nel piano: ${excelState.plan.rejectedRows} · Celle formula neutralizzate come testo: ${excelState.plan.neutralizedCells}",
+                            style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
+                    }
+                    excelState.plan.rejectedSheets.forEach {
+                        Text("Foglio rifiutato: $it", style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
+                    }
+                }
+                excelState.plan.sheets.forEach { sheet ->
+                    Column(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(EvoTokens.Surface).padding(18.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text(sheet.name, style = MaterialTheme.typography.titleMedium, color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
+                        Text(
+                            if (sheet.emptyDeclared) "Foglio dichiarato senza righe: vuoto dichiarato, mai nascosto o riempito"
+                            else "${sheet.rows.size} righe dichiarate · colonne: ${sheet.headers.joinToString(", ")}",
+                            style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
+                        SelectionContainer {
+                            Text(sheet.tsvPreview, style = MaterialTheme.typography.bodySmall, color = EvoTokens.Silver)
+                        }
+                        Button(onClick = { onRemoveExcelSheet(sheet.name) }) { Text("Rimuovi foglio dichiarato") }
+                    }
+                }
+                OutlinedTextField(
+                    value = sheetName,
+                    onValueChange = { sheetName = it },
+                    label = { Text("Nome del foglio (regole Excel: 1–31 caratteri, senza \\ / ? * [ ] :)") },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    value = sheetHeaders,
+                    onValueChange = { sheetHeaders = it },
+                    label = { Text("Intestazioni separate da ; (es. Data;Pasto;Kcal)") },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    value = sheetRows,
+                    onValueChange = { sheetRows = it },
+                    label = { Text("Righe: una per riga, celle separate da ; (stesso numero delle intestazioni)") },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Button(onClick = { onAddExcelSheet(sheetName, sheetHeaders, sheetRows) }) {
+                    Text("Dichiara foglio")
+                }
+                excelState.savedMessage?.let {
+                    Text(it, style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver)
                 }
             }
             Text("VERIFICA UN BACKUP", style = MaterialTheme.typography.labelLarge, color = EvoTokens.SilverDim)
