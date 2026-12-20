@@ -1,8 +1,13 @@
 import it.evoluzione.evo4.ui.accettazione.AcceptanceGateOutcome
 import it.evoluzione.evo4.ui.accettazione.AcceptanceGatesSpec
 import it.evoluzione.evo4.ui.accettazione.DeclaredGateResult
+import it.evoluzione.evo4.ui.accettazione.AcceptanceGatesStore
+import it.evoluzione.evo4.ui.accettazione.addDeclaredGateResult
 import it.evoluzione.evo4.ui.accettazione.buildAcceptanceGatesState
+import it.evoluzione.evo4.ui.accettazione.buildAcceptanceGatesUiState
 import it.evoluzione.evo4.ui.accettazione.parseGateResults
+import it.evoluzione.evo4.ui.accettazione.persistAcceptanceGatesData
+import it.evoluzione.evo4.ui.accettazione.removeDeclaredGateResult
 import it.evoluzione.evo4.ui.accettazione.serializeGateResults
 
 private fun allPassed(): List<DeclaredGateResult> =
@@ -59,6 +64,27 @@ fun main() {
             DeclaredGateResult("cambio_telefono", AcceptanceGateOutcome.FAILED))) {
         "parse tollerante: sconosciuti/corrotti/esiti ignoti saltati, mai corretti ne' mappati" }
     check(parseGateResults(null).isEmpty() && parseGateResults("").isEmpty()) { "parse vuoto onesto" }
+
+    // --- Stato schermata (passo 185) ---
+    val uiFull = buildAcceptanceGatesUiState(allPassed())
+    check(uiFull.gates.gatesDeclaredComplete && !uiFull.realAcceptanceExecuted && !uiFull.gates.realAcceptanceExecuted) {
+        "schermata: porte dichiarate complete con accettazione reale dichiarata NON eseguita" }
+    val unk = addDeclaredGateResult(emptyList(), DeclaredGateResult("boh", AcceptanceGateOutcome.PASSED))
+    check(unk.reason != null && unk.results.isEmpty()) { "schermata: porta sconosciuta rifiutata senza modifiche" }
+    val dupBase = listOf(DeclaredGateResult("ci_release", AcceptanceGateOutcome.PASSED))
+    val dup = addDeclaredGateResult(dupBase, DeclaredGateResult("ci_release", AcceptanceGateOutcome.FAILED))
+    check(dup.reason != null && dup.results == dupBase) { "schermata: duplicato rifiutato senza modifiche, prima dichiarazione che vale" }
+    val remAbsent = removeDeclaredGateResult(dupBase, "collaudo_lab")
+    check(remAbsent.reason != null && remAbsent.results == dupBase) { "schermata: rimozione con assente rifiutata" }
+    var storedRaw: String? = null
+    val fakeStore = object : AcceptanceGatesStore {
+        override fun readResultsRaw(): String? = storedRaw
+        override fun writeResultsRaw(raw: String) { storedRaw = raw }
+    }
+    val persisted = persistAcceptanceGatesData(fakeStore, allPassed())
+    check(persisted.savedMessage != null && parseGateResults(fakeStore.readResultsRaw()) == allPassed()) {
+        "schermata: salvataggio via store con rilettura esatta" }
+    println("AcceptanceGatesScreenCheck OK: stato schermata con porte derivate dai soli esiti dichiarati e accettazione reale dichiarata NON eseguita e mai presunta, dichiarazioni con sconosciuta/duplicata rifiutate senza modifiche, rimozione con assente rifiutata, salvataggio via store con rilettura esatta")
 
     println("AcceptanceGatesCheck OK: porte di accettazione finale P1-49 con struttura fissa di 5 porte in sequenza ancorate a prerequisiti reali (CI/release, flussi maestro, prove screenshot, collaudo Android LAB, cambio telefono), complete dichiarate solo con 5/5 superate dichiarate e zero rifiuti, fallite dichiarate mai convertite, mancanti elencate mai presunte con prima porta bloccante in sequenza, duplicati e sconosciuti rifiutati conteggiati con prima dichiarazione che vale, accettazione reale dichiarata NON eseguita e mai presunta, roundtrip e parse tollerante")
 }
