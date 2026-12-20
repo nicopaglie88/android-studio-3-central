@@ -1,0 +1,375 @@
+package it.evoluzione.evo4.ui.ocrlabel
+
+/**
+ * Logica pura dell'OCR ETICHETTE PASTI/MISURE (checklist P1-14: OCR
+ * screenshot ed etichette di pasti/misure).
+ *
+ * Regole oneste e deterministiche:
+ * - questa logica NON esegue OCR e non usa rete/Android API: riceve
+ *   dal chiamante le righe di testo gia' riconosciute on-device da
+ *   uno screenshot o da una foto di etichetta e le interpreta;
+ * - estrae solo cio' che e' scritto, per 100 g salvo diversa
+ *   indicazione scritta: energia in kcal, proteine, carboidrati,
+ *   zuccheri, grassi, grassi saturi, fibre, sale e peso porzione;
+ *   nutrienti assenti = null dichiarati, mai stimati o ricavati da
+ *   database; energia scritta solo in kJ NON viene convertita:
+ *   kcal resta null dichiarato;
+ * - valori fuori intervallo (kcal 0-900/100 g, nutrienti 0-100 g,
+ *   sale 0-100 g, porzione 1-2000 g) rendono la riga non riconosciuta,
+ *   con il testo originale conservato; zuccheri oltre i carboidrati
+ *   scritti o saturi oltre i grassi scritti = etichetta incoerente,
+ *   dichiarata e non importabile finche' non corretta;
+ * - il nome alimento e' la prima riga non-nutriente con lettere:
+ *   se nessuna riga lo dichiara, nome = null dichiarato;
+ * - REVISIONE OBBLIGATORIA: il candidato nasce PROPOSTA e non e'
+ *   importabile; la conferma e' rifiutata con motivo dichiarato se
+ *   manca il nome (va prima corretto) o l'etichetta e' incoerente;
+ *   la correzione dichiara i valori e li valida; SCARTATA non e'
+ *   mai importata;
+ * - persistenza tollerante: righe corrotte o fuori range saltate,
+ *   mai voci inventate.
+ * Nessuna rete, nessun Android API in questo file.
+ */
+
+enum class LabelReviewStatus { PROPOSTA, CONFERMATA, CORRETTA, SCARTATA }
+
+fun labelStatusLabel(status: LabelReviewStatus): String = when (status) {
+    LabelReviewStatus.PROPOSTA -> "Da revisionare"
+    LabelReviewStatus.CONFERMATA -> "Confermata"
+    LabelReviewStatus.CORRETTA -> "Corretta in revisione"
+    LabelReviewStatus.SCARTATA -> "Scartata in revisione"
+}
+
+/** Valori nutrizionali per 100 g cosi' come scritti in etichetta (null = non scritto). */
+data class LabelNutrients(
+    val kcalPer100: Double?,
+    val proteinG: Double?,
+    val carbsG: Double?,
+    val sugarsG: Double?,
+    val fatG: Double?,
+    val saturatedFatG: Double?,
+    val fiberG: Double?,
+    val saltG: Double?,
+    val portionGrams: Double?,
+) {
+    val presentCount: Int get() = listOf(
+        kcalPer100, proteinG, carbsG, sugarsG, fatG, saturatedFatG, fiberG, saltG,
+    ).count { it != null }
+}
+
+/** Un alimento candidato estratto da un'etichetta OCR, in attesa di revisione. */
+data class LabelCandidate(
+    val name: String?,
+    val nutrients: LabelNutrients,
+    val status: LabelReviewStatus = LabelReviewStatus.PROPOSTA,
+    val rawLines: List<String>,
+)
+
+/** Rifiuto dichiarato se un valore e' fuori intervallo, altrimenti null. */
+fun validateLabelNutrients(n: LabelNutrients): String? {
+    fun bad(v: Double?, max: Double) = v != null && (v.isNaN() || v.isInfinite() || v < 0.0 || v > max)
+    if (bad(n.kcalPer100, 900.0)) return "Energia fuori intervallo (0-900 kcal per 100 g)"
+    if (bad(n.proteinG, 100.0)) return "Proteine fuori intervallo (0-100 g)"
+    if (bad(n.carbsG, 100.0)) return "Carboidrati fuori intervallo (0-100 g)"
+    if (bad(n.sugarsG, 100.0)) return "Zuccheri fuori intervallo (0-100 g)"
+    if (bad(n.fatG, 100.0)) return "Grassi fuori intervallo (0-100 g)"
+    if (bad(n.saturatedFatG, 100.0)) return "Grassi saturi fuori intervallo (0-100 g)"
+    if (bad(n.fiberG, 100.0)) return "Fibre fuori intervallo (0-100 g)"
+    if (bad(n.saltG, 100.0)) return "Sale fuori intervallo (0-100 g)"
+    if (n.portionGrams != null && (n.portionGrams.isNaN() || n.portionGrams.isInfinite() ||
+            n.portionGrams < 1.0 || n.portionGrams > 2000.0)
+    ) return "Porzione fuori intervallo (1-2000 g)"
+    return null
+}
+
+/** Incoerenza dichiarata tra valori scritti correlati, altrimenti null. */
+fun labelIncoherence(n: LabelNutrients): String? {
+    if (n.sugarsG != null && n.carbsG != null && n.sugarsG > n.carbsG) {
+        return "Zuccheri scritti (${n.sugarsG} g) oltre i carboidrati scritti (${n.carbsG} g): etichetta incoerente, correggi in revisione"
+    }
+    if (n.saturatedFatG != null && n.fatG != null && n.saturatedFatG > n.fatG) {
+        return "Grassi saturi scritti (${n.saturatedFatG} g) oltre i grassi scritti (${n.fatG} g): etichetta incoerente, correggi in revisione"
+    }
+    return null
+}
+
+data class LabelParseResult(
+    val candidate: LabelCandidate?,
+    val unrecognizedLines: List<String>,
+    val note: String,
+)
+
+private val NUMBER_REGEX = Regex("""(\d+(?:[.,]\d+)?)""")
+
+private data class NutrientRule(val key: String, val keywords: List<String>)
+
+private val NUTRIENT_RULES = listOf(
+    NutrientRule("saturated", listOf("saturi", "saturated")),
+    NutrientRule("sugars", listOf("zuccheri", "sugars", "of which sugars")),
+    NutrientRule("kcal", listOf("energia", "energy", "kcal", "calorie")),
+    NutrientRule("protein", listOf("proteine", "protein", "proteins")),
+    NutrientRule("carbs", listOf("carboidrati", "carbohydrate", "carbohydrates")),
+    NutrientRule("fat", listOf("grassi", "fat", "total fat")),
+    NutrientRule("fiber", listOf("fibre", "fiber", "fibre alimentari")),
+    NutrientRule("salt", listOf("sale", "salt")),
+    NutrientRule("portion", listOf("porzione", "portion", "per porzione")),
+)
+
+/**
+ * Interpreta le righe OCR di UNA etichetta in un candidato da
+ * revisionare. Riga vuota = ignorata; riga con nutriente fuori
+ * intervallo = non riconosciuta, testo conservato; nessun nutriente
+ * letto = nessun candidato, mai un alimento inventato.
+ */
+fun parseLabelLines(lines: List<String>): LabelParseResult {
+    val unrecognized = mutableListOf<String>()
+    var name: String? = null
+    val values = mutableMapOf<String, Double>()
+    var outOfRangeLine = false
+    lines.forEach { raw ->
+        val line = raw.trim()
+        if (line.isEmpty()) return@forEach
+        val lower = line.lowercase()
+        val rule = NUTRIENT_RULES.firstOrNull { r -> r.keywords.any { lower.contains(it) } }
+        if (rule == null) {
+            if (name == null && line.length >= 2 && line.any { it.isLetter() }) {
+                name = line.replace(Regex("""\s+"""), " ").trim(' ', '-', ':', ';')
+            } else {
+                unrecognized += line
+            }
+            return@forEach
+        }
+        // Energia solo in kJ: nessuna conversione inventata, riga non riconosciuta come kcal.
+        if (rule.key == "kcal" && !lower.contains("kcal") && lower.contains("kj")) {
+            unrecognized += line
+            return@forEach
+        }
+        // Con «850 kJ / 203 kcal» scritti insieme vale il numero accanto a kcal, non il primo.
+        val number = if (rule.key == "kcal" && lower.contains("kcal")) {
+            Regex("""(\d+(?:[.,]\d+)?)\s*kcal""").find(lower)?.groupValues?.get(1)?.replace(',', '.')?.toDoubleOrNull()
+        } else {
+            NUMBER_REGEX.find(line)?.groupValues?.get(1)?.replace(',', '.')?.toDoubleOrNull()
+        }
+        if (number == null) {
+            unrecognized += line
+            return@forEach
+        }
+        // Sale scritto in mg: dichiarato in g solo se l'unita' scritta e' mg (conversione di unita', non stima).
+        val v = if (rule.key == "salt" && lower.contains("mg") && !lower.contains(" g")) number / 1000.0 else number
+        values.putIfAbsent(rule.key, v)
+    }
+    val nutrients = LabelNutrients(
+        kcalPer100 = values["kcal"],
+        proteinG = values["protein"],
+        carbsG = values["carbs"],
+        sugarsG = values["sugars"],
+        fatG = values["fat"],
+        saturatedFatG = values["saturated"],
+        fiberG = values["fiber"],
+        saltG = values["salt"],
+        portionGrams = values["portion"],
+    )
+    val invalid = validateLabelNutrients(nutrients)
+    if (nutrients.presentCount == 0) {
+        return LabelParseResult(
+            candidate = null,
+            unrecognizedLines = unrecognized,
+            note = "Nessun valore nutrizionale letto nelle ${lines.count { it.isNotBlank() }} righe: nessun alimento proposto, nulla di inventato",
+        )
+    }
+    if (invalid != null) outOfRangeLine = true
+    val keptLines = lines.map { it.trim() }.filter { it.isNotEmpty() }
+    return LabelParseResult(
+        candidate = LabelCandidate(name, nutrients, LabelReviewStatus.PROPOSTA, keptLines),
+        unrecognizedLines = unrecognized,
+        note = buildString {
+            append("${nutrients.presentCount} valori nutrizionali proposti da revisionare")
+            if (name == null) append(", nome alimento non letto (va dichiarato in revisione)")
+            if (invalid != null) append(", $invalid")
+            labelIncoherence(nutrients)?.let { append(", $it") }
+            append(": nulla viene importato nel diario senza revisione dell'utente")
+            if (outOfRangeLine) append("; valori fuori intervallo presenti e dichiarati")
+        },
+    )
+}
+
+/** Alimento pronto per il diario dopo revisione (nome e valori validi e coerenti). */
+data class LabelImportedFood(
+    val name: String,
+    val nutrients: LabelNutrients,
+)
+
+data class LabelActionResult(val candidate: LabelCandidate?, val reason: String?)
+
+/** Conferma il candidato: rifiutata se assente, gia' deciso, senza nome, invalido o incoerente. */
+fun confirmLabelCandidate(candidate: LabelCandidate?): LabelActionResult {
+    if (candidate == null) return LabelActionResult(null, "Nessuna etichetta letta: nessuna conferma")
+    if (candidate.status != LabelReviewStatus.PROPOSTA) return LabelActionResult(candidate, "Etichetta gia' decisa in revisione: nessuna modifica")
+    validateLabelNutrients(candidate.nutrients)?.let { return LabelActionResult(candidate, it) }
+    labelIncoherence(candidate.nutrients)?.let { return LabelActionResult(candidate, it) }
+    if (candidate.name.isNullOrBlank()) {
+        return LabelActionResult(candidate, "Nome alimento non letto dall'OCR: correggi prima di confermare, nessun nome inventato")
+    }
+    return LabelActionResult(candidate.copy(status = LabelReviewStatus.CONFERMATA), null)
+}
+
+/** Corregge il candidato con nome e valori dichiarati dall'utente: validazione dichiarata, stato CORRETTA. */
+fun correctLabelCandidate(candidate: LabelCandidate?, name: String, nutrients: LabelNutrients): LabelActionResult {
+    if (candidate == null) return LabelActionResult(null, "Nessuna etichetta letta: nessuna correzione")
+    if (candidate.status == LabelReviewStatus.SCARTATA) return LabelActionResult(candidate, "Etichetta scartata: nessuna correzione")
+    val trimmed = name.trim()
+    if (trimmed.isEmpty() || trimmed.length > 80) return LabelActionResult(candidate, "Nome alimento mancante o troppo lungo")
+    validateLabelNutrients(nutrients)?.let { return LabelActionResult(candidate, it) }
+    labelIncoherence(nutrients)?.let { return LabelActionResult(candidate, it) }
+    if (nutrients.presentCount == 0) return LabelActionResult(candidate, "Almeno un valore nutrizionale va dichiarato nella correzione: nessun valore inventato")
+    return LabelActionResult(candidate.copy(name = trimmed, nutrients = nutrients, status = LabelReviewStatus.CORRETTA), null)
+}
+
+/** Scarta il candidato in revisione: resta dichiarato, mai importato. */
+fun discardLabelCandidate(candidate: LabelCandidate?): LabelActionResult {
+    if (candidate == null) return LabelActionResult(null, "Nessuna etichetta letta: nessuno scarto")
+    return LabelActionResult(candidate.copy(status = LabelReviewStatus.SCARTATA), null)
+}
+
+/** Solo confermata/corretta valida e coerente con nome: e' l'unico alimento importabile. */
+fun importableLabelFood(candidate: LabelCandidate?): LabelImportedFood? {
+    if (candidate == null) return null
+    if (candidate.status != LabelReviewStatus.CONFERMATA && candidate.status != LabelReviewStatus.CORRETTA) return null
+    if (candidate.name.isNullOrBlank()) return null
+    if (validateLabelNutrients(candidate.nutrients) != null) return null
+    if (labelIncoherence(candidate.nutrients) != null) return null
+    return LabelImportedFood(candidate.name.trim(), candidate.nutrients)
+}
+
+data class LabelReviewState(
+    val candidate: LabelCandidate?,
+    val unrecognizedLines: List<String>,
+    val importable: Boolean,
+    val statusText: String,
+    val note: String,
+)
+
+/** Stato revisione onesto: vuoto dichiarato, importabile solo dopo revisione. */
+fun buildLabelReviewState(candidate: LabelCandidate?, unrecognizedLines: List<String>): LabelReviewState {
+    val food = importableLabelFood(candidate)
+    return LabelReviewState(
+        candidate = candidate,
+        unrecognizedLines = unrecognizedLines,
+        importable = food != null,
+        statusText = when {
+            candidate == null && unrecognizedLines.isEmpty() ->
+                "Nessuna etichetta letta: nessun alimento proposto, nulla di inventato"
+            candidate == null ->
+                "Nessun valore nutrizionale riconosciuto nelle ${unrecognizedLines.size} righe lette: righe conservate come testo, nulla di inventato"
+            food != null ->
+                "«${food.name}» pronto per il diario dopo revisione: ${candidate.nutrients.presentCount} valori scritti in etichetta"
+            candidate.status == LabelReviewStatus.SCARTATA ->
+                "Etichetta scartata in revisione: mai importata; ${unrecognizedLines.size} righe non riconosciute conservate"
+            else ->
+                "Etichetta da revisionare: ${candidate.nutrients.presentCount} valori letti, nome " +
+                    (if (candidate.name.isNullOrBlank()) "non letto" else "«${candidate.name}»") +
+                    "; ${unrecognizedLines.size} righe non riconosciute"
+        },
+        note = "L'OCR propone, l'utente dispone: senza conferma o correzione in revisione nessun alimento " +
+            "entra nel diario; i nutrienti non scritti restano vuoti, mai stimati ne' presi da database.",
+    )
+}
+
+// --- Stato schermata e persistenza (passo 96) ---
+
+/** Numero per la schermata: virgola italiana, senza zeri inutili («22,5», «0,4», «203»). */
+fun formatLabelNumber(value: Double): String {
+    val raw = if (value == value.toLong().toDouble()) value.toLong().toString()
+        else value.toString().trimEnd('0').trimEnd('.')
+    return raw.replace('.', ',')
+}
+
+data class OcrLabelUiState(
+    val review: LabelReviewState,
+    val savedMessage: String? = null,
+) {
+    val candidate: LabelCandidate? get() = review.candidate
+    val unrecognizedLines: List<String> get() = review.unrecognizedLines
+    /** Alimento pronto per il diario dopo revisione: l'unico importabile, mai senza conferma/correzione. */
+    val importable: LabelImportedFood? get() = importableLabelFood(review.candidate)
+}
+
+/** Stato schermata onesto: revisione dal solo candidato/righe dati, vuoti dichiarati. */
+fun buildOcrLabelUiState(candidate: LabelCandidate?, unrecognizedLines: List<String>): OcrLabelUiState =
+    OcrLabelUiState(review = buildLabelReviewState(candidate, unrecognizedLines))
+
+/** Archivio grezzo del candidato etichetta (in app: SharedPreferences; host: in memoria). */
+interface OcrLabelStore {
+    fun readRaw(): String?
+    fun writeRaw(raw: String)
+}
+
+/** Archivio grezzo delle righe non riconosciute, una per riga (in app: SharedPreferences; host: in memoria). */
+interface OcrLabelLinesStore {
+    fun readLinesRaw(): String?
+    fun writeLinesRaw(raw: String)
+}
+
+/** Righe non riconosciute -> testo grezzo (una per riga, testo originale conservato). */
+fun serializeLabelUnrecognized(lines: List<String>): String =
+    lines.joinToString("\n") { it.replace("\n", " ").trim() }
+
+/** Parse tollerante delle righe non riconosciute: righe vuote saltate, mai righe inventate. */
+fun parseLabelUnrecognized(raw: String?): List<String> =
+    raw?.split("\n")?.map { it.trim() }?.filter { it.isNotEmpty() } ?: emptyList()
+
+/** Salvataggio revisione: persiste candidato e righe non riconosciute, ritorna lo stato col messaggio. */
+fun persistLabelReview(
+    store: OcrLabelStore,
+    linesStore: OcrLabelLinesStore,
+    candidate: LabelCandidate?,
+    unrecognizedLines: List<String>,
+    message: String = "Revisione etichetta salvata su questo dispositivo",
+): OcrLabelUiState {
+    store.writeRaw(serializeLabelCandidate(candidate))
+    linesStore.writeLinesRaw(serializeLabelUnrecognized(unrecognizedLines))
+    return buildOcrLabelUiState(candidate, unrecognizedLines).copy(savedMessage = message)
+}
+
+// --- Persistenza locale (serializzazione tollerante) ---
+
+private fun num(v: Double?): String = v?.toString() ?: ""
+
+/**
+ * Serializzazione deterministica del candidato, una riga:
+ * nome|kcal|proteine|carboidrati|zuccheri|grassi|saturi|fibre|sale|porzione|stato
+ * (vuoto = non scritto in etichetta; nome vuoto = non letto).
+ */
+fun serializeLabelCandidate(candidate: LabelCandidate?): String {
+    if (candidate == null) return ""
+    val n = candidate.nutrients
+    return listOf(
+        (candidate.name ?: "").replace("|", " ").replace("\n", " ").trim(),
+        num(n.kcalPer100), num(n.proteinG), num(n.carbsG), num(n.sugarsG), num(n.fatG),
+        num(n.saturatedFatG), num(n.fiberG), num(n.saltG), num(n.portionGrams),
+        candidate.status.name,
+    ).joinToString("|")
+}
+
+/**
+ * Parse tollerante: formato corrotto, stato ignoto, numeri non validi
+ * o valori fuori intervallo = nessun candidato; mai voci inventate.
+ * Le righe originali non sono persistite: il candidato ricaricato ha
+ * rawLines vuoto dichiarato.
+ */
+fun parseLabelCandidate(raw: String?): LabelCandidate? {
+    if (raw.isNullOrBlank()) return null
+    val p = raw.split("|")
+    if (p.size != 11) return null
+    fun optDouble(i: Int): Double? = if (p[i].trim().isEmpty()) null else p[i].trim().toDoubleOrNull()
+    for (i in 1..9) if (p[i].trim().isNotEmpty() && optDouble(i) == null) return null
+    val status = runCatching { LabelReviewStatus.valueOf(p[10].trim()) }.getOrNull() ?: return null
+    val nutrients = LabelNutrients(
+        optDouble(1), optDouble(2), optDouble(3), optDouble(4), optDouble(5),
+        optDouble(6), optDouble(7), optDouble(8), optDouble(9),
+    )
+    if (validateLabelNutrients(nutrients) != null) return null
+    if (nutrients.presentCount == 0) return null
+    val name = p[0].trim().ifEmpty { null }
+    return LabelCandidate(name, nutrients, status, emptyList())
+}
