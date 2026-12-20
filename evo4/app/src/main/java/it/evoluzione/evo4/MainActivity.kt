@@ -111,6 +111,9 @@ import it.evoluzione.evo4.ui.personalizzazione.PersonalizationViewModel
 import it.evoluzione.evo4.ui.carico.PerceivedLoadScreen
 import it.evoluzione.evo4.ui.carico.PerceivedLoadStore
 import it.evoluzione.evo4.ui.carico.PerceivedLoadViewModel
+import it.evoluzione.evo4.ui.formule.FormulasScreen
+import it.evoluzione.evo4.ui.formule.FormulasStore
+import it.evoluzione.evo4.ui.formule.FormulasViewModel
 import it.evoluzione.evo4.ui.sostituzioni.SostituzioniScreen
 import it.evoluzione.evo4.ui.sostituzioni.SostituzioniStore
 import it.evoluzione.evo4.ui.sostituzioni.SostituzioniViewModel
@@ -500,6 +503,15 @@ class MainActivity : ComponentActivity() {
             override fun readAnimationsRaw(): String? = caricoPrefs.getString("animations", null)
             override fun writeAnimationsRaw(raw: String) { caricoPrefs.edit().putString("animations", raw).apply() }
         })
+        val formulePrefs = getSharedPreferences("evo4_formule", MODE_PRIVATE)
+        val formulasViewModel = FormulasViewModel(object : FormulasStore {
+            override fun readBaselineRaw(): String? = formulePrefs.getString("baseline", null)
+            override fun writeBaselineRaw(raw: String) { formulePrefs.edit().putString("baseline", raw).apply() }
+            override fun readModifiedRaw(): String? = formulePrefs.getString("modified", null)
+            override fun writeModifiedRaw(raw: String) { formulePrefs.edit().putString("modified", raw).apply() }
+            override fun readInputsRaw(): String? = formulePrefs.getString("inputs", null)
+            override fun writeInputsRaw(raw: String) { formulePrefs.edit().putString("inputs", raw).apply() }
+        })
         val mealCopyPrefs = getSharedPreferences("evo4_copiapasti", MODE_PRIVATE)
         val mealCopyViewModel = MealCopyViewModel(object : MealTemplateStore {
             override fun readRaw(): String? = mealCopyPrefs.getString("templates", null)
@@ -580,6 +592,7 @@ class MainActivity : ComponentActivity() {
                 var showAccessibilita by remember { mutableStateOf(false) }
                 var showPersonalizzazione by remember { mutableStateOf(false) }
                 var showCarico by remember { mutableStateOf(false) }
+                var showFormule by remember { mutableStateOf(false) }
                 var showImpostazioni by remember { mutableStateOf(false) }
                 var showMisura by remember { mutableStateOf(false) }
                 var misuraFocusWater by remember { mutableStateOf(false) }
@@ -976,6 +989,23 @@ class MainActivity : ComponentActivity() {
                             onAddAnimation = { n, k, d -> perceivedLoadViewModel.addAnimation(n, k, d) },
                             onRemoveAnimation = { perceivedLoadViewModel.removeAnimation(it) })
                     }
+                } else if (showFormule) {
+                    val formuleState by formulasViewModel.state.collectAsState()
+                    val currentFormule = formuleState
+                    if (currentFormule == null) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Text("Caricamento dati locali…", color = EvoTokens.Silver)
+                        }
+                    } else {
+                        FormulasScreen(currentFormule,
+                            onBack = { showFormule = false; altroViewModel.load(); showAltro = true },
+                            onSetBaseline = { id, v -> formulasViewModel.setBaseline(id, v) },
+                            onSetModified = { id, v -> formulasViewModel.setModified(id, v) },
+                            onRemoveBaseline = { formulasViewModel.removeBaseline(it) },
+                            onRemoveModified = { formulasViewModel.removeModified(it) },
+                            onSetInputs = { i, b, s, c -> formulasViewModel.setInputs(i, b, s, c) },
+                            onClearInputs = { formulasViewModel.clearInputs() })
+                    }
                 } else if (showAccount) {
                     val accountState by accountViewModel.state.collectAsState()
                     val currentAccount = accountState
@@ -1173,6 +1203,10 @@ class MainActivity : ComponentActivity() {
                                     showAltro = false
                                     perceivedLoadViewModel.load()
                                     showCarico = true
+                                } else if (route == "formule") {
+                                    showAltro = false
+                                    formulasViewModel.load()
+                                    showFormule = true
                                 }
                             })
                     }
