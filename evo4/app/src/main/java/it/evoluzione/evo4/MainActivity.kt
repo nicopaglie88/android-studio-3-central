@@ -105,6 +105,9 @@ import it.evoluzione.evo4.ui.evoluzione.FreshnessViewModel
 import it.evoluzione.evo4.ui.accessibilita.AccessibilityScreen
 import it.evoluzione.evo4.ui.accessibilita.AccessibilityStore
 import it.evoluzione.evo4.ui.accessibilita.AccessibilityViewModel
+import it.evoluzione.evo4.ui.personalizzazione.PersonalizationScreen
+import it.evoluzione.evo4.ui.personalizzazione.PersonalizationStore
+import it.evoluzione.evo4.ui.personalizzazione.PersonalizationViewModel
 import it.evoluzione.evo4.ui.sostituzioni.SostituzioniScreen
 import it.evoluzione.evo4.ui.sostituzioni.SostituzioniStore
 import it.evoluzione.evo4.ui.sostituzioni.SostituzioniViewModel
@@ -468,6 +471,19 @@ class MainActivity : ComponentActivity() {
             override fun readScaleRaw(): String? = a11yPrefs.getString("scale", null)
             override fun writeScaleRaw(raw: String) { a11yPrefs.edit().putString("scale", raw).apply() }
         })
+        val persPrefs = getSharedPreferences("evo4_personalizzazione", MODE_PRIVATE)
+        val personalizationViewModel = PersonalizationViewModel(object : PersonalizationStore {
+            override fun readThemeRaw(): String? = persPrefs.getString("theme", null)
+            override fun writeThemeRaw(raw: String) { persPrefs.edit().putString("theme", raw).apply() }
+            override fun readDensityRaw(): String? = persPrefs.getString("density", null)
+            override fun writeDensityRaw(raw: String) { persPrefs.edit().putString("density", raw).apply() }
+            override fun readHapticsRaw(): String? = persPrefs.getString("haptics", null)
+            override fun writeHapticsRaw(raw: String) { persPrefs.edit().putString("haptics", raw).apply() }
+            override fun readSamplesRaw(): String? = persPrefs.getString("samples", null)
+            override fun writeSamplesRaw(raw: String) { persPrefs.edit().putString("samples", raw).apply() }
+            override fun readOrderRaw(): String? = persPrefs.getString("order", null)
+            override fun writeOrderRaw(raw: String) { persPrefs.edit().putString("order", raw).apply() }
+        })
         val mealCopyPrefs = getSharedPreferences("evo4_copiapasti", MODE_PRIVATE)
         val mealCopyViewModel = MealCopyViewModel(object : MealTemplateStore {
             override fun readRaw(): String? = mealCopyPrefs.getString("templates", null)
@@ -535,6 +551,7 @@ class MainActivity : ComponentActivity() {
                 var showHcSync by remember { mutableStateOf(false) }
                 var showFreschezza by remember { mutableStateOf(false) }
                 var showAccessibilita by remember { mutableStateOf(false) }
+                var showPersonalizzazione by remember { mutableStateOf(false) }
                 var showImpostazioni by remember { mutableStateOf(false) }
                 var showMisura by remember { mutableStateOf(false) }
                 var misuraFocusWater by remember { mutableStateOf(false) }
@@ -885,6 +902,28 @@ class MainActivity : ComponentActivity() {
                             onAddSample = { n, b -> accessibilityViewModel.addSample(n, b) },
                             onRemoveSample = { accessibilityViewModel.removeSample(it) })
                     }
+                } else if (showPersonalizzazione) {
+                    val persState by personalizationViewModel.state.collectAsState()
+                    val currentPers = persState
+                    if (currentPers == null) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Text("Caricamento dati locali…", color = EvoTokens.Silver)
+                        }
+                    } else {
+                        PersonalizationScreen(currentPers,
+                            onBack = { showPersonalizzazione = false; altroViewModel.load(); showAltro = true },
+                            onSetTheme = { personalizationViewModel.setTheme(it) },
+                            onClearTheme = { personalizationViewModel.clearTheme() },
+                            onSetDensity = { personalizationViewModel.setDensity(it) },
+                            onClearDensity = { personalizationViewModel.clearDensity() },
+                            onSetHaptic = { c, e -> personalizationViewModel.setHaptic(c, e) },
+                            onRemoveHaptic = { personalizationViewModel.removeHaptic(it) },
+                            onAddSample = { n, b -> personalizationViewModel.addSample(n, b) },
+                            onRemoveSample = { personalizationViewModel.removeSample(it) },
+                            onDeclareSpecOrder = { personalizationViewModel.declareSpecOrder() },
+                            onMoveSection = { id, up -> personalizationViewModel.moveSection(id, up) },
+                            onClearOrder = { personalizationViewModel.clearOrder() })
+                    }
                 } else if (showAccount) {
                     val accountState by accountViewModel.state.collectAsState()
                     val currentAccount = accountState
@@ -1073,6 +1112,10 @@ class MainActivity : ComponentActivity() {
                                     showAltro = false
                                     accessibilityViewModel.load()
                                     showAccessibilita = true
+                                } else if (route == "personalizzazione") {
+                                    showAltro = false
+                                    personalizationViewModel.load()
+                                    showPersonalizzazione = true
                                 }
                             })
                     }
