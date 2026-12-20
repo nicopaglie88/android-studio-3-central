@@ -96,6 +96,9 @@ import it.evoluzione.evo4.ui.grafici.ChartsViewModel
 import it.evoluzione.evo4.ui.healthconnect.HcGranularityScreen
 import it.evoluzione.evo4.ui.healthconnect.HcGranularityStore
 import it.evoluzione.evo4.ui.healthconnect.HcGranularityViewModel
+import it.evoluzione.evo4.ui.healthconnect.HcHistorySyncScreen
+import it.evoluzione.evo4.ui.healthconnect.HcHistorySyncStore
+import it.evoluzione.evo4.ui.healthconnect.HcHistorySyncViewModel
 import it.evoluzione.evo4.ui.sostituzioni.SostituzioniScreen
 import it.evoluzione.evo4.ui.sostituzioni.SostituzioniStore
 import it.evoluzione.evo4.ui.sostituzioni.SostituzioniViewModel
@@ -367,6 +370,29 @@ class MainActivity : ComponentActivity() {
                 hcGranularityPrefs.edit().putString("permissions", raw).apply()
             }
         })
+        val hcSyncPrefs = getSharedPreferences("evo4_hcsync", MODE_PRIVATE)
+        val hcHistorySyncViewModel = HcHistorySyncViewModel(object : HcHistorySyncStore {
+            override fun readPermissionsRaw(): String? = hcSyncPrefs.getString("permissions", null)
+            override fun writePermissionsRaw(raw: String) {
+                hcSyncPrefs.edit().putString("permissions", raw).apply()
+            }
+            override fun readPendingRaw(): String? = hcSyncPrefs.getString("pending", null)
+            override fun writePendingRaw(raw: String) {
+                hcSyncPrefs.edit().putString("pending", raw).apply()
+            }
+            override fun readHistoryRaw(): String? = hcSyncPrefs.getString("history", null)
+            override fun writeHistoryRaw(raw: String) {
+                hcSyncPrefs.edit().putString("history", raw).apply()
+            }
+            override fun readLastSyncRaw(): String? = hcSyncPrefs.getString("lastsync", null)
+            override fun writeLastSyncRaw(raw: String) {
+                hcSyncPrefs.edit().putString("lastsync", raw).apply()
+            }
+            override fun readEndDateRaw(): String? = hcSyncPrefs.getString("enddate", null)
+            override fun writeEndDateRaw(raw: String) {
+                hcSyncPrefs.edit().putString("enddate", raw).apply()
+            }
+        })
         val mealCopyPrefs = getSharedPreferences("evo4_copiapasti", MODE_PRIVATE)
         val mealCopyViewModel = MealCopyViewModel(object : MealTemplateStore {
             override fun readRaw(): String? = mealCopyPrefs.getString("templates", null)
@@ -431,6 +457,7 @@ class MainActivity : ComponentActivity() {
                 var showDimagrimento by remember { mutableStateOf(false) }
                 var showGrafici by remember { mutableStateOf(false) }
                 var showHcGranularita by remember { mutableStateOf(false) }
+                var showHcSync by remember { mutableStateOf(false) }
                 var showImpostazioni by remember { mutableStateOf(false) }
                 var showMisura by remember { mutableStateOf(false) }
                 var misuraFocusWater by remember { mutableStateOf(false) }
@@ -729,6 +756,22 @@ class MainActivity : ComponentActivity() {
                             onAddSample = { kind, date, value -> hcGranularityViewModel.addSample(kind, date, value) },
                             onRemoveSample = { kind, date -> hcGranularityViewModel.removeSample(kind, date) })
                     }
+                } else if (showHcSync) {
+                    val hcSyncState by hcHistorySyncViewModel.state.collectAsState()
+                    val currentHcSync = hcSyncState
+                    if (currentHcSync == null) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Text("Caricamento dati locali…", color = EvoTokens.Silver)
+                        }
+                    } else {
+                        HcHistorySyncScreen(currentHcSync,
+                            onBack = { showHcSync = false; altroViewModel.load(); showAltro = true },
+                            onSetKindGranted = { kind, granted -> hcHistorySyncViewModel.setKindGranted(kind, granted) },
+                            onSetEndDate = { hcHistorySyncViewModel.setEndDate(it) },
+                            onAddPending = { kind, date, value -> hcHistorySyncViewModel.addPending(kind, date, value) },
+                            onRemovePending = { hcHistorySyncViewModel.removePending(it) },
+                            onRunSync = { hcHistorySyncViewModel.runSync() })
+                    }
                 } else if (showAccount) {
                     val accountState by accountViewModel.state.collectAsState()
                     val currentAccount = accountState
@@ -881,6 +924,10 @@ class MainActivity : ComponentActivity() {
                                     showAltro = false
                                     hcGranularityViewModel.load()
                                     showHcGranularita = true
+                                } else if (route == "hcsync") {
+                                    showAltro = false
+                                    hcHistorySyncViewModel.load()
+                                    showHcSync = true
                                 }
                             })
                     }
