@@ -11,9 +11,10 @@ package it.evoluzione.evo4.ui.altro
  * Pianificazione settimanale (checklist P1-10) e Sostituzioni
  * esercizi e storico 1RM/volume (checklist P1-11) e Cardio con
  * FC/zona e kcal seduta separate (checklist P1-12) e OCR schede
- * allenamento con revisione obbligatoria (checklist P1-13),
- * aggiunte dopo le 5 SPEC.
- * Tutte e 17 le voci hanno una schermata reale (route non nulla).
+ * allenamento con revisione obbligatoria (checklist P1-13) e OCR
+ * etichette pasti/misure con revisione obbligatoria (checklist
+ * P1-14), aggiunte dopo le 5 SPEC.
+ * Tutte e 18 le voci hanno una schermata reale (route non nulla).
  * Il riepilogo in testata usa solo fatti locali (giorni con dati, schede).
  */
 data class AltroEntry(
@@ -44,6 +45,7 @@ val AltroCatalog: List<AltroEntry> = listOf(
     AltroEntry("Sostituzioni e storico", "Sostituti solo dallo stesso gruppo muscolare e storico con 1RM stimata dichiarata", "sostituzioni"),
     AltroEntry("Cardio", "Sedute con FC e zona solo da FCmax dichiarata, kcal e passi di seduta separati dai quotidiani", "cardio"),
     AltroEntry("OCR schede", "Righe lette da una scheda interpretate solo per cio' che e' scritto, importazione solo dopo revisione", "ocr"),
+    AltroEntry("OCR etichette", "Valori per 100 g letti da un'etichetta interpretati solo per cio' che e' scritto, importazione solo dopo revisione", "ocrlabel"),
 )
 
 data class AltroUiState(
