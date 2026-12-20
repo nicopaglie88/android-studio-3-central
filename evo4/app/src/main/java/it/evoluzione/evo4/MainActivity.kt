@@ -129,6 +129,9 @@ import it.evoluzione.evo4.ui.accettazione.AcceptanceGatesViewModel
 import it.evoluzione.evo4.ui.widget.WidgetShortcutsScreen
 import it.evoluzione.evo4.ui.widget.WidgetShortcutsStore
 import it.evoluzione.evo4.ui.widget.WidgetShortcutsViewModel
+import it.evoluzione.evo4.ui.prove.ChecklistEvidenceScreen
+import it.evoluzione.evo4.ui.prove.ChecklistEvidenceStore
+import it.evoluzione.evo4.ui.prove.ChecklistEvidenceViewModel
 import it.evoluzione.evo4.ui.screenshotqa.ScreenshotQaScreen
 import it.evoluzione.evo4.ui.screenshotqa.ScreenshotQaStore
 import it.evoluzione.evo4.ui.screenshotqa.ScreenshotQaViewModel
@@ -568,6 +571,11 @@ class MainActivity : ComponentActivity() {
             override fun readRoutesRaw(): String? = widgetPrefs.getString("routes", null)
             override fun writeRoutesRaw(raw: String) { widgetPrefs.edit().putString("routes", raw).apply() }
         })
+        val provePrefs = getSharedPreferences("evo4_prove", MODE_PRIVATE)
+        val checklistEvidenceViewModel = ChecklistEvidenceViewModel(object : ChecklistEvidenceStore {
+            override fun readEvidenceRaw(): String? = provePrefs.getString("evidence", null)
+            override fun writeEvidenceRaw(raw: String) { provePrefs.edit().putString("evidence", raw).apply() }
+        })
         val mealCopyPrefs = getSharedPreferences("evo4_copiapasti", MODE_PRIVATE)
         val mealCopyViewModel = MealCopyViewModel(object : MealTemplateStore {
             override fun readRaw(): String? = mealCopyPrefs.getString("templates", null)
@@ -655,6 +663,7 @@ class MainActivity : ComponentActivity() {
                 var showFlussiMaestro by remember { mutableStateOf(false) }
                 var showAccettazione by remember { mutableStateOf(false) }
                 var showWidget by remember { mutableStateOf(false) }
+                var showProve by remember { mutableStateOf(false) }
                 var showImpostazioni by remember { mutableStateOf(false) }
                 var showMisura by remember { mutableStateOf(false) }
                 var misuraFocusWater by remember { mutableStateOf(false) }
@@ -1123,6 +1132,19 @@ class MainActivity : ComponentActivity() {
                             onClearData = { widgetShortcutsViewModel.clearData() },
                             onSetRoute = { r, p -> widgetShortcutsViewModel.setRoute(r, p) })
                     }
+                } else if (showProve) {
+                    val proveState by checklistEvidenceViewModel.state.collectAsState()
+                    val currentProve = proveState
+                    if (currentProve == null) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Text("Caricamento dati locali…", color = EvoTokens.Silver)
+                        }
+                    } else {
+                        ChecklistEvidenceScreen(currentProve,
+                            onBack = { showProve = false; altroViewModel.load(); showAltro = true },
+                            onAddEvidence = { i, k, r -> checklistEvidenceViewModel.addEvidence(i, k, r) },
+                            onRemoveEvidence = { i, k, r -> checklistEvidenceViewModel.removeEvidence(i, k, r) })
+                    }
                 } else if (showScreenshotQa) {
                     val screenshotQaState by screenshotQaViewModel.state.collectAsState()
                     val currentScreenshotQa = screenshotQaState
@@ -1378,6 +1400,10 @@ class MainActivity : ComponentActivity() {
                                     showAltro = false
                                     widgetShortcutsViewModel.load()
                                     showWidget = true
+                                } else if (route == "prove") {
+                                    showAltro = false
+                                    checklistEvidenceViewModel.load()
+                                    showProve = true
                                 }
                             })
                     }
