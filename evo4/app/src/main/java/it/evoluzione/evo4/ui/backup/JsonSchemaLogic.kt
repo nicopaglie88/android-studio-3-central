@@ -263,7 +263,7 @@ sealed interface JsonValue {
     object Null : JsonValue
 }
 
-private class JsonParser(private val text: String) {
+private class SchemaJsonParser(private val text: String) {
     private var pos = 0
 
     fun parseDocument(): JsonValue? {
@@ -416,7 +416,7 @@ private class JsonParser(private val text: String) {
 fun parseJsonDocument(text: String): JsonValue? {
     val t = text.trim()
     if (t.isEmpty()) return null
-    return JsonParser(t).parseDocument()
+    return SchemaJsonParser(t).parseDocument()
 }
 
 // ---------- Validazione strutturale contro lo schema dichiarato ----------
