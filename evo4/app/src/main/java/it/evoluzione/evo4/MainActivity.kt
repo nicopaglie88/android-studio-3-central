@@ -81,6 +81,11 @@ import it.evoluzione.evo4.ui.barcode.BarcodeViewModel
 import it.evoluzione.evo4.ui.copiapasti.MealCopyScreen
 import it.evoluzione.evo4.ui.copiapasti.MealCopyViewModel
 import it.evoluzione.evo4.ui.copiapasti.MealTemplateStore
+import it.evoluzione.evo4.ui.barcode.parseBarcodeCatalog
+import it.evoluzione.evo4.ui.foodsearch.FoodSearchRecentsStore
+import it.evoluzione.evo4.ui.foodsearch.FoodSearchScreen
+import it.evoluzione.evo4.ui.foodsearch.FoodSearchStore
+import it.evoluzione.evo4.ui.foodsearch.FoodSearchViewModel
 import it.evoluzione.evo4.ui.sostituzioni.SostituzioniScreen
 import it.evoluzione.evo4.ui.sostituzioni.SostituzioniStore
 import it.evoluzione.evo4.ui.sostituzioni.SostituzioniViewModel
@@ -287,6 +292,33 @@ class MainActivity : ComponentActivity() {
                 barcodePrefs.edit().putString("scans", raw).apply()
             }
         })
+        val foodSearchPrefs = getSharedPreferences("evo4_foodsearch", MODE_PRIVATE)
+        val foodSearchViewModel = FoodSearchViewModel(object : FoodSearchStore {
+            override fun readRaw(): String? = foodSearchPrefs.getString("favorites", null)
+            override fun writeRaw(raw: String) {
+                foodSearchPrefs.edit().putString("favorites", raw).apply()
+            }
+        }, object : FoodSearchRecentsStore {
+            override fun readRecentsRaw(): String? = foodSearchPrefs.getString("recents", null)
+            override fun writeRecentsRaw(raw: String) {
+                foodSearchPrefs.edit().putString("recents", raw).apply()
+            }
+        }, catalogProvider = {
+            // Catalogo locale dichiarato: alimenti associati ai codici barcode
+            // su questo dispositivo, valori per 100 g come dichiarati in etichetta.
+            parseBarcodeCatalog(barcodePrefs.getString("catalog", null)).map { f ->
+                it.evoluzione.evo4.data.model.FoodItemRecord(
+                    foodName = f.name,
+                    quantity = 100.0,
+                    quantityUnit = "g",
+                    caloriesKcal = f.nutrients.kcalPer100,
+                    proteinG = f.nutrients.proteinG,
+                    carbohydrateG = f.nutrients.carbsG,
+                    fatG = f.nutrients.fatG,
+                    fiberG = f.nutrients.fiberG,
+                    brand = null)
+            }
+        })
         val mealCopyPrefs = getSharedPreferences("evo4_copiapasti", MODE_PRIVATE)
         val mealCopyViewModel = MealCopyViewModel(object : MealTemplateStore {
             override fun readRaw(): String? = mealCopyPrefs.getString("templates", null)
@@ -347,6 +379,7 @@ class MainActivity : ComponentActivity() {
                 var showOcrLabel by remember { mutableStateOf(false) }
                 var showBarcode by remember { mutableStateOf(false) }
                 var showMealCopy by remember { mutableStateOf(false) }
+                var showFoodSearch by remember { mutableStateOf(false) }
                 var showImpostazioni by remember { mutableStateOf(false) }
                 var showMisura by remember { mutableStateOf(false) }
                 var misuraFocusWater by remember { mutableStateOf(false) }
@@ -585,6 +618,20 @@ class MainActivity : ComponentActivity() {
                             onApplyTemplate = { name, date, useType -> mealCopyViewModel.applyTemplate(name, date, useType) },
                             onRemoveTemplate = { mealCopyViewModel.removeTemplate(it) })
                     }
+                } else if (showFoodSearch) {
+                    val foodSearchState by foodSearchViewModel.state.collectAsState()
+                    val currentFoodSearch = foodSearchState
+                    if (currentFoodSearch == null) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Text("Caricamento dati locali…", color = EvoTokens.Silver)
+                        }
+                    } else {
+                        FoodSearchScreen(currentFoodSearch,
+                            onBack = { showFoodSearch = false; altroViewModel.load(); showAltro = true },
+                            onSearch = { foodSearchViewModel.search(it) },
+                            onUseFood = { foodSearchViewModel.useFood(it) },
+                            onToggleFavorite = { foodSearchViewModel.toggleFavorite(it) })
+                    }
                 } else if (showAccount) {
                     val accountState by accountViewModel.state.collectAsState()
                     val currentAccount = accountState
@@ -721,6 +768,10 @@ class MainActivity : ComponentActivity() {
                                     showAltro = false
                                     mealCopyViewModel.load()
                                     showMealCopy = true
+                                } else if (route == "foodsearch") {
+                                    showAltro = false
+                                    foodSearchViewModel.load()
+                                    showFoodSearch = true
                                 }
                             })
                     }
