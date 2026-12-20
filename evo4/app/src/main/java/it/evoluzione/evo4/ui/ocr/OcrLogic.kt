@@ -1,0 +1,317 @@
+package it.evoluzione.evo4.ui.ocr
+
+/**
+ * Logica pura dell'OCR SCHEDE ALLENAMENTO (checklist P1-13: OCR
+ * schede allenamento on-device con revisione).
+ *
+ * Regole oneste e deterministiche:
+ * - questa logica NON esegue OCR e non usa rete/Android API: riceve
+ *   dal chiamante le righe di testo gia' riconosciute on-device e le
+ *   interpreta; cio' che non interpreta resta dichiarato come riga
+ *   non riconosciuta, mai trasformato in un esercizio inventato;
+ * - da ogni riga estrae solo cio' che e' scritto: nome esercizio,
+ *   serie x ripetizioni (pattern «3x10», «3×10», «4 x 12») e peso
+ *   («60 kg», «60kg», «60,5 kg»); campi assenti = null dichiarati,
+ *   mai stimati o completati a fantasia;
+ * - pattern serie/ripetizioni fuori intervallo (serie 1-20,
+ *   ripetizioni 1-100) o peso fuori intervallo (0-500 kg) rendono la
+ *   riga non riconosciuta, con il testo originale conservato;
+ * - REVISIONE OBBLIGATORIA: ogni candidato nasce PROPOSTA e non e'
+ *   importabile; diventa importabile solo se l'utente lo CONFERMA
+ *   (solo con serie e ripetizioni presenti: senza, la conferma e'
+ *   rifiutata con motivo dichiarato, va prima corretto) o lo
+ *   CORREGGE con valori validati; SCARTATA non e' mai importata;
+ * - l'elenco importabile contiene solo confermate/corrette valide,
+ *   nell'ordine delle righe: nessuna voce aggiunta, nessuna persa
+ *   in silenzio (le scartate e le non riconosciute sono conteggiate
+ *   nello stato);
+ * - persistenza tollerante: righe corrotte o fuori range saltate,
+ *   mai voci inventate.
+ * Nessuna rete, nessun Android API in questo file.
+ */
+
+enum class OcrReviewStatus { PROPOSTA, CONFERMATA, CORRETTA, SCARTATA }
+
+fun ocrStatusLabel(status: OcrReviewStatus): String = when (status) {
+    OcrReviewStatus.PROPOSTA -> "Da revisionare"
+    OcrReviewStatus.CONFERMATA -> "Confermata"
+    OcrReviewStatus.CORRETTA -> "Corretta in revisione"
+    OcrReviewStatus.SCARTATA -> "Scartata in revisione"
+}
+
+/** Un esercizio candidato estratto da una riga OCR, in attesa di revisione. */
+data class OcrCandidate(
+    val name: String,
+    val sets: Int?,
+    val reps: Int?,
+    val weightKg: Double?,
+    val status: OcrReviewStatus = OcrReviewStatus.PROPOSTA,
+    val rawLine: String,
+)
+
+/** Rifiuto dichiarato se un candidato non e' valido, altrimenti null. */
+fun validateOcrCandidate(candidate: OcrCandidate): String? {
+    val name = candidate.name.trim()
+    if (name.isEmpty() || name.length > 60) return "Nome esercizio mancante o troppo lungo"
+    if (candidate.sets != null && candidate.sets !in 1..20) return "Serie fuori intervallo (1-20) per $name"
+    if (candidate.reps != null && candidate.reps !in 1..100) return "Ripetizioni fuori intervallo (1-100) per $name"
+    if (candidate.weightKg != null && (candidate.weightKg.isNaN() || candidate.weightKg.isInfinite() ||
+            candidate.weightKg < 0.0 || candidate.weightKg > 500.0)
+    ) return "Peso fuori intervallo (0-500 kg) per $name"
+    return null
+}
+
+data class OcrParseResult(
+    val candidates: List<OcrCandidate>,
+    val unrecognizedLines: List<String>,
+    val note: String,
+)
+
+private val SETS_REPS_REGEX = Regex("""(\d{1,2})\s*[xX×]\s*(\d{1,3})""")
+private val WEIGHT_REGEX = Regex("""(\d+(?:[.,]\d+)?)\s*kg\b""", RegexOption.IGNORE_CASE)
+
+/**
+ * Interpreta le righe OCR in candidati da revisionare. Riga vuota =
+ * ignorata (non e' contenuto); riga senza nome leggibile o con
+ * valori fuori intervallo = non riconosciuta, testo conservato.
+ * Nessun candidato nasce importabile: tutti PROPOSTA.
+ */
+fun parseOcrLines(lines: List<String>): OcrParseResult {
+    val candidates = mutableListOf<OcrCandidate>()
+    val unrecognized = mutableListOf<String>()
+    lines.forEach { raw ->
+        val line = raw.trim()
+        if (line.isEmpty()) return@forEach
+        var rest = line
+        var sets: Int? = null
+        var reps: Int? = null
+        var weight: Double? = null
+        var outOfRange = false
+        val sr = SETS_REPS_REGEX.find(rest)
+        if (sr != null) {
+            val s = sr.groupValues[1].toIntOrNull()
+            val r = sr.groupValues[2].toIntOrNull()
+            if (s == null || r == null || s !in 1..20 || r !in 1..100) outOfRange = true
+            else { sets = s; reps = r }
+            rest = rest.removeRange(sr.range)
+        }
+        val w = WEIGHT_REGEX.find(rest)
+        if (w != null) {
+            val parsed = w.groupValues[1].replace(',', '.').toDoubleOrNull()
+            if (parsed == null || parsed < 0.0 || parsed > 500.0) outOfRange = true
+            else weight = parsed
+            rest = rest.removeRange(w.range)
+        }
+        val name = rest.replace(Regex("""\s+"""), " ")
+            .trim(' ', '-', '–', ':', ';', ',', '.')
+        if (outOfRange || name.length < 2 || name.none { it.isLetter() }) {
+            unrecognized += line
+            return@forEach
+        }
+        val candidate = OcrCandidate(name, sets, reps, weight, OcrReviewStatus.PROPOSTA, line)
+        if (validateOcrCandidate(candidate) != null) unrecognized += line else candidates += candidate
+    }
+    return OcrParseResult(
+        candidates = candidates,
+        unrecognizedLines = unrecognized,
+        note = when {
+            candidates.isEmpty() && unrecognized.isEmpty() ->
+                "Nessun testo OCR da interpretare: nessun esercizio proposto, nulla di inventato"
+            else ->
+                "${candidates.size} esercizi proposti da revisionare, ${unrecognized.size} righe non riconosciute " +
+                    "conservate come testo: nulla viene importato senza revisione dell'utente"
+        },
+    )
+}
+
+/** Esercizio pronto per l'importazione dopo revisione (serie e ripetizioni presenti e validi). */
+data class OcrImportedExercise(
+    val name: String,
+    val sets: Int,
+    val reps: Int,
+    val weightKg: Double?,
+)
+
+data class OcrActionResult(val candidates: List<OcrCandidate>, val reason: String?)
+
+/** Conferma un candidato: rifiutata se posizione invalida, gia' deciso, o serie/ripetizioni assenti. */
+fun confirmOcrCandidate(candidates: List<OcrCandidate>, position: Int): OcrActionResult {
+    if (position !in candidates.indices) return OcrActionResult(candidates, "Esercizio non trovato: nessuna conferma")
+    val c = candidates[position]
+    if (c.status != OcrReviewStatus.PROPOSTA) return OcrActionResult(candidates, "Esercizio gia' deciso in revisione: nessuna modifica")
+    validateOcrCandidate(c)?.let { return OcrActionResult(candidates, it) }
+    if (c.sets == null || c.reps == null) {
+        return OcrActionResult(candidates, "Serie o ripetizioni non lette dall'OCR per ${c.name.trim()}: correggi prima di confermare, nessun valore inventato")
+    }
+    return OcrActionResult(candidates.mapIndexed { i, it -> if (i == position) it.copy(status = OcrReviewStatus.CONFERMATA) else it }, null)
+}
+
+/** Corregge un candidato con valori dichiarati dall'utente: validazione dichiarata, stato CORRETTA. */
+fun correctOcrCandidate(
+    candidates: List<OcrCandidate>,
+    position: Int,
+    name: String,
+    sets: Int?,
+    reps: Int?,
+    weightKg: Double?,
+): OcrActionResult {
+    if (position !in candidates.indices) return OcrActionResult(candidates, "Esercizio non trovato: nessuna correzione")
+    val current = candidates[position]
+    if (current.status == OcrReviewStatus.SCARTATA) return OcrActionResult(candidates, "Esercizio scartato: nessuna correzione")
+    val corrected = current.copy(name = name.trim(), sets = sets, reps = reps, weightKg = weightKg)
+    validateOcrCandidate(corrected)?.let { return OcrActionResult(candidates, it) }
+    if (sets == null || reps == null) {
+        return OcrActionResult(candidates, "Serie e ripetizioni vanno dichiarate nella correzione: nessun valore inventato")
+    }
+    return OcrActionResult(
+        candidates.mapIndexed { i, it -> if (i == position) corrected.copy(status = OcrReviewStatus.CORRETTA) else it },
+        null,
+    )
+}
+
+/** Scarta un candidato in revisione: resta conteggiato, mai importato. */
+fun discardOcrCandidate(candidates: List<OcrCandidate>, position: Int): OcrActionResult {
+    if (position !in candidates.indices) return OcrActionResult(candidates, "Esercizio non trovato: nessuno scarto")
+    return OcrActionResult(candidates.mapIndexed { i, it -> if (i == position) it.copy(status = OcrReviewStatus.SCARTATA) else it }, null)
+}
+
+/** Solo confermate/corrette valide, in ordine: e' l'unico elenco importabile. */
+fun importableExercises(candidates: List<OcrCandidate>): List<OcrImportedExercise> =
+    candidates.filter {
+        (it.status == OcrReviewStatus.CONFERMATA || it.status == OcrReviewStatus.CORRETTA) &&
+            validateOcrCandidate(it) == null && it.sets != null && it.reps != null
+    }.map { OcrImportedExercise(it.name.trim(), it.sets!!, it.reps!!, it.weightKg) }
+
+data class OcrReviewState(
+    val candidates: List<OcrCandidate>,
+    val unrecognizedLines: List<String>,
+    val proposedCount: Int,
+    val importableCount: Int,
+    val discardedCount: Int,
+    val statusText: String,
+    val note: String,
+)
+
+/** Stato revisione onesto: conteggi per esito e importabili solo dopo revisione. */
+fun buildOcrReviewState(candidates: List<OcrCandidate>, unrecognizedLines: List<String>): OcrReviewState {
+    val proposed = candidates.count { it.status == OcrReviewStatus.PROPOSTA }
+    val discarded = candidates.count { it.status == OcrReviewStatus.SCARTATA }
+    val importable = importableExercises(candidates).size
+    return OcrReviewState(
+        candidates = candidates,
+        unrecognizedLines = unrecognizedLines,
+        proposedCount = proposed,
+        importableCount = importable,
+        discardedCount = discarded,
+        statusText = when {
+            candidates.isEmpty() && unrecognizedLines.isEmpty() ->
+                "Nessuna scheda letta: nessun esercizio proposto, nulla di inventato"
+            candidates.isEmpty() ->
+                "Nessun esercizio riconosciuto nelle ${unrecognizedLines.size} righe lette: righe conservate come testo, nulla di inventato"
+            else ->
+                "${candidates.size} esercizi proposti: $importable pronti dopo revisione, $proposed ancora da revisionare, " +
+                    "$discarded scartati; ${unrecognizedLines.size} righe non riconosciute"
+        },
+        note = "L'OCR propone, l'utente dispone: senza conferma o correzione in revisione nessun esercizio " +
+            "viene importato nella scheda; i campi non letti restano vuoti, mai stimati.",
+    )
+}
+
+// --- Stato schermata e persistenza (passo 92) ---
+
+/** Peso per la schermata: virgola italiana, senza zeri inutili («60», «120,5»). */
+fun formatOcrWeight(value: Double): String {
+    val raw = if (value == value.toLong().toDouble()) value.toLong().toString()
+        else value.toString().trimEnd('0').trimEnd('.')
+    return raw.replace('.', ',')
+}
+
+data class OcrUiState(
+    val review: OcrReviewState,
+    val savedMessage: String? = null,
+) {
+    val candidates: List<OcrCandidate> get() = review.candidates
+    val unrecognizedLines: List<String> get() = review.unrecognizedLines
+    /** Esercizi pronti dopo revisione: gli unici importabili, mai senza conferma/correzione. */
+    val importable: List<OcrImportedExercise> get() = importableExercises(review.candidates)
+}
+
+/** Stato schermata onesto: revisione dai soli candidati/righe dati, vuoti dichiarati. */
+fun buildOcrUiState(candidates: List<OcrCandidate>, unrecognizedLines: List<String>): OcrUiState =
+    OcrUiState(review = buildOcrReviewState(candidates, unrecognizedLines))
+
+/** Archivio grezzo dei candidati OCR (in app: SharedPreferences; host: in memoria). */
+interface OcrStore {
+    fun readRaw(): String?
+    fun writeRaw(raw: String)
+}
+
+/** Archivio grezzo delle righe non riconosciute, una per riga (in app: SharedPreferences; host: in memoria). */
+interface OcrLinesStore {
+    fun readLinesRaw(): String?
+    fun writeLinesRaw(raw: String)
+}
+
+/** Righe non riconosciute -> testo grezzo (una per riga, testo originale conservato). */
+fun serializeOcrUnrecognized(lines: List<String>): String =
+    lines.joinToString("\n") { it.replace("\n", " ").trim() }
+
+/** Parse tollerante delle righe non riconosciute: righe vuote saltate, mai righe inventate. */
+fun parseOcrUnrecognized(raw: String?): List<String> =
+    raw?.split("\n")?.map { it.trim() }?.filter { it.isNotEmpty() } ?: emptyList()
+
+/** Salvataggio revisione: persiste candidati e righe non riconosciute, ritorna lo stato col messaggio. */
+fun persistOcrReview(
+    store: OcrStore,
+    linesStore: OcrLinesStore,
+    candidates: List<OcrCandidate>,
+    unrecognizedLines: List<String>,
+    message: String = "Revisione OCR salvata su questo dispositivo",
+): OcrUiState {
+    store.writeRaw(serializeOcrCandidates(candidates))
+    linesStore.writeLinesRaw(serializeOcrUnrecognized(unrecognizedLines))
+    return buildOcrUiState(candidates, unrecognizedLines).copy(savedMessage = message)
+}
+
+// --- Persistenza locale (serializzazione tollerante) ---
+
+/**
+ * Serializzazione deterministica dei candidati, uno per riga:
+ * nome|serie|ripetizioni|pesoKg|stato|rigaOriginale (vuoto = non
+ * letto dall'OCR).
+ */
+fun serializeOcrCandidates(candidates: List<OcrCandidate>): String =
+    candidates.joinToString("\n") { c ->
+        listOf(
+            c.name.replace("|", " ").replace("\n", " ").trim(),
+            c.sets?.toString() ?: "",
+            c.reps?.toString() ?: "",
+            c.weightKg?.toString() ?: "",
+            c.status.name,
+            c.rawLine.replace("|", " ").replace("\n", " ").trim(),
+        ).joinToString("|")
+    }
+
+/**
+ * Parse tollerante: righe corrotte, stato ignoto, numeri non validi o
+ * candidati che non superano validateOcrCandidate saltati; mai voci
+ * inventate.
+ */
+fun parseOcrCandidates(raw: String?): List<OcrCandidate> {
+    if (raw.isNullOrBlank()) return emptyList()
+    val out = mutableListOf<OcrCandidate>()
+    raw.split("\n").forEach { line ->
+        val p = line.split("|")
+        if (p.size != 6) return@forEach
+        fun optInt(i: Int): Int? = if (p[i].trim().isEmpty()) null else p[i].trim().toIntOrNull()
+        if (p[1].trim().isNotEmpty() && optInt(1) == null) return@forEach
+        if (p[2].trim().isNotEmpty() && optInt(2) == null) return@forEach
+        val weight = if (p[3].trim().isEmpty()) null else p[3].trim().toDoubleOrNull()
+        if (p[3].trim().isNotEmpty() && weight == null) return@forEach
+        val status = runCatching { OcrReviewStatus.valueOf(p[4].trim()) }.getOrNull() ?: return@forEach
+        val candidate = OcrCandidate(p[0].trim(), optInt(1), optInt(2), weight, status, p[5].trim())
+        if (validateOcrCandidate(candidate) != null) return@forEach
+        out += candidate
+    }
+    return out
+}
