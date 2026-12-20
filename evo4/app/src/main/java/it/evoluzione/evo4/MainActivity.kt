@@ -117,6 +117,15 @@ import it.evoluzione.evo4.ui.formule.FormulasViewModel
 import it.evoluzione.evo4.ui.statosync.SyncStatusScreen
 import it.evoluzione.evo4.ui.statosync.SyncStatusStore
 import it.evoluzione.evo4.ui.statosync.SyncStatusViewModel
+import it.evoluzione.evo4.ui.guidachat.ChatGuideScreen
+import it.evoluzione.evo4.ui.guidachat.ChatGuideStore
+import it.evoluzione.evo4.ui.guidachat.ChatGuideViewModel
+import it.evoluzione.evo4.ui.flussimaestro.MasterFlowsScreen
+import it.evoluzione.evo4.ui.flussimaestro.MasterFlowsStore
+import it.evoluzione.evo4.ui.flussimaestro.MasterFlowsViewModel
+import it.evoluzione.evo4.ui.screenshotqa.ScreenshotQaScreen
+import it.evoluzione.evo4.ui.screenshotqa.ScreenshotQaStore
+import it.evoluzione.evo4.ui.screenshotqa.ScreenshotQaViewModel
 import it.evoluzione.evo4.ui.sostituzioni.SostituzioniScreen
 import it.evoluzione.evo4.ui.sostituzioni.SostituzioniStore
 import it.evoluzione.evo4.ui.sostituzioni.SostituzioniViewModel
@@ -522,6 +531,25 @@ class MainActivity : ComponentActivity() {
             override fun readReferenceRaw(): String? = statoSyncPrefs.getString("reference", null)
             override fun writeReferenceRaw(raw: String) { statoSyncPrefs.edit().putString("reference", raw).apply() }
         })
+        val guidaChatPrefs = getSharedPreferences("evo4_guidachat", MODE_PRIVATE)
+        val chatGuideViewModel = ChatGuideViewModel(object : ChatGuideStore {
+            override fun readProposalRaw(): String? = guidaChatPrefs.getString("proposal", null)
+            override fun writeProposalRaw(raw: String) { guidaChatPrefs.edit().putString("proposal", raw).apply() }
+            override fun readA11yRaw(): String? = guidaChatPrefs.getString("a11y", null)
+            override fun writeA11yRaw(raw: String) { guidaChatPrefs.edit().putString("a11y", raw).apply() }
+        })
+        val screenshotQaPrefs = getSharedPreferences("evo4_screenshotqa", MODE_PRIVATE)
+        val screenshotQaViewModel = ScreenshotQaViewModel(object : ScreenshotQaStore {
+            override fun readToolRaw(): String? = screenshotQaPrefs.getString("tool", null)
+            override fun writeToolRaw(raw: String) { screenshotQaPrefs.edit().putString("tool", raw).apply() }
+            override fun readResultsRaw(): String? = screenshotQaPrefs.getString("results", null)
+            override fun writeResultsRaw(raw: String) { screenshotQaPrefs.edit().putString("results", raw).apply() }
+        })
+        val masterFlowsPrefs = getSharedPreferences("evo4_flussimaestro", MODE_PRIVATE)
+        val masterFlowsViewModel = MasterFlowsViewModel(object : MasterFlowsStore {
+            override fun readResultsRaw(): String? = masterFlowsPrefs.getString("results", null)
+            override fun writeResultsRaw(raw: String) { masterFlowsPrefs.edit().putString("results", raw).apply() }
+        })
         val mealCopyPrefs = getSharedPreferences("evo4_copiapasti", MODE_PRIVATE)
         val mealCopyViewModel = MealCopyViewModel(object : MealTemplateStore {
             override fun readRaw(): String? = mealCopyPrefs.getString("templates", null)
@@ -604,6 +632,9 @@ class MainActivity : ComponentActivity() {
                 var showCarico by remember { mutableStateOf(false) }
                 var showFormule by remember { mutableStateOf(false) }
                 var showStatoSync by remember { mutableStateOf(false) }
+                var showGuidaChat by remember { mutableStateOf(false) }
+                var showScreenshotQa by remember { mutableStateOf(false) }
+                var showFlussiMaestro by remember { mutableStateOf(false) }
                 var showImpostazioni by remember { mutableStateOf(false) }
                 var showMisura by remember { mutableStateOf(false) }
                 var misuraFocusWater by remember { mutableStateOf(false) }
@@ -1032,6 +1063,49 @@ class MainActivity : ComponentActivity() {
                             onSetReference = { syncStatusViewModel.setReference(it) },
                             onClearReference = { syncStatusViewModel.clearReference() })
                     }
+                } else if (showFlussiMaestro) {
+                    val masterFlowsState by masterFlowsViewModel.state.collectAsState()
+                    val currentMasterFlows = masterFlowsState
+                    if (currentMasterFlows == null) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Text("Caricamento dati locali\u2026", color = EvoTokens.Silver)
+                        }
+                    } else {
+                        MasterFlowsScreen(currentMasterFlows,
+                            onBack = { showFlussiMaestro = false; altroViewModel.load(); showAltro = true },
+                            onAddResult = { f, st, o -> masterFlowsViewModel.addResult(f, st, o) },
+                            onRemoveResult = { f, st -> masterFlowsViewModel.removeResult(f, st) })
+                    }
+                } else if (showScreenshotQa) {
+                    val screenshotQaState by screenshotQaViewModel.state.collectAsState()
+                    val currentScreenshotQa = screenshotQaState
+                    if (currentScreenshotQa == null) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Text("Caricamento dati locali\u2026", color = EvoTokens.Silver)
+                        }
+                    } else {
+                        ScreenshotQaScreen(currentScreenshotQa,
+                            onBack = { showScreenshotQa = false; altroViewModel.load(); showAltro = true },
+                            onSetTool = { screenshotQaViewModel.setTool(it) },
+                            onClearTool = { screenshotQaViewModel.clearTool() },
+                            onAddResult = { c, f, t, o -> screenshotQaViewModel.addResult(c, f, t, o) },
+                            onRemoveResult = { c, f, t -> screenshotQaViewModel.removeResult(c, f, t) })
+                    }
+                } else if (showGuidaChat) {
+                    val guidaChatState by chatGuideViewModel.state.collectAsState()
+                    val currentGuidaChat = guidaChatState
+                    if (currentGuidaChat == null) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Text("Caricamento dati locali…", color = EvoTokens.Silver)
+                        }
+                    } else {
+                        ChatGuideScreen(currentGuidaChat,
+                            onBack = { showGuidaChat = false; altroViewModel.load(); showAltro = true },
+                            onSetProposal = { meal, food, qty, unit, kcal, p, c, f, rev -> chatGuideViewModel.setProposal(meal, food, qty, unit, kcal, p, c, f, rev) },
+                            onClearProposal = { chatGuideViewModel.clearProposal() },
+                            onAddA11y = { chatGuideViewModel.addA11y(it) },
+                            onRemoveA11y = { chatGuideViewModel.removeA11y(it) })
+                    }
                 } else if (showAccount) {
                     val accountState by accountViewModel.state.collectAsState()
                     val currentAccount = accountState
@@ -1237,6 +1311,18 @@ class MainActivity : ComponentActivity() {
                                     showAltro = false
                                     syncStatusViewModel.load()
                                     showStatoSync = true
+                                } else if (route == "guidachat") {
+                                    showAltro = false
+                                    chatGuideViewModel.load()
+                                    showGuidaChat = true
+                                } else if (route == "screenshotqa") {
+                                    showAltro = false
+                                    screenshotQaViewModel.load()
+                                    showScreenshotQa = true
+                                } else if (route == "flussimaestro") {
+                                    showAltro = false
+                                    masterFlowsViewModel.load()
+                                    showFlussiMaestro = true
                                 }
                             })
                     }
