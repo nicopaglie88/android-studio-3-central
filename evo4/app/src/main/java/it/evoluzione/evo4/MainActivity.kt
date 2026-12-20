@@ -86,6 +86,10 @@ import it.evoluzione.evo4.ui.foodsearch.FoodSearchRecentsStore
 import it.evoluzione.evo4.ui.foodsearch.FoodSearchScreen
 import it.evoluzione.evo4.ui.foodsearch.FoodSearchStore
 import it.evoluzione.evo4.ui.foodsearch.FoodSearchViewModel
+import it.evoluzione.evo4.ui.dimagrimento.WeightLossExtrasStore
+import it.evoluzione.evo4.ui.dimagrimento.WeightLossScreen
+import it.evoluzione.evo4.ui.dimagrimento.WeightLossStore
+import it.evoluzione.evo4.ui.dimagrimento.WeightLossViewModel
 import it.evoluzione.evo4.ui.sostituzioni.SostituzioniScreen
 import it.evoluzione.evo4.ui.sostituzioni.SostituzioniStore
 import it.evoluzione.evo4.ui.sostituzioni.SostituzioniViewModel
@@ -319,6 +323,22 @@ class MainActivity : ComponentActivity() {
                     brand = null)
             }
         })
+        val weightLossPrefs = getSharedPreferences("evo4_dimagrimento", MODE_PRIVATE)
+        val weightLossViewModel = WeightLossViewModel(object : WeightLossStore {
+            override fun readPointsRaw(): String? = weightLossPrefs.getString("points", null)
+            override fun writePointsRaw(raw: String) {
+                weightLossPrefs.edit().putString("points", raw).apply()
+            }
+        }, object : WeightLossExtrasStore {
+            override fun readTargetRaw(): String? = weightLossPrefs.getString("target", null)
+            override fun writeTargetRaw(raw: String) {
+                weightLossPrefs.edit().putString("target", raw).apply()
+            }
+            override fun readPhotosRaw(): String? = weightLossPrefs.getString("photos", null)
+            override fun writePhotosRaw(raw: String) {
+                weightLossPrefs.edit().putString("photos", raw).apply()
+            }
+        })
         val mealCopyPrefs = getSharedPreferences("evo4_copiapasti", MODE_PRIVATE)
         val mealCopyViewModel = MealCopyViewModel(object : MealTemplateStore {
             override fun readRaw(): String? = mealCopyPrefs.getString("templates", null)
@@ -380,6 +400,7 @@ class MainActivity : ComponentActivity() {
                 var showBarcode by remember { mutableStateOf(false) }
                 var showMealCopy by remember { mutableStateOf(false) }
                 var showFoodSearch by remember { mutableStateOf(false) }
+                var showDimagrimento by remember { mutableStateOf(false) }
                 var showImpostazioni by remember { mutableStateOf(false) }
                 var showMisura by remember { mutableStateOf(false) }
                 var misuraFocusWater by remember { mutableStateOf(false) }
@@ -632,6 +653,23 @@ class MainActivity : ComponentActivity() {
                             onUseFood = { foodSearchViewModel.useFood(it) },
                             onToggleFavorite = { foodSearchViewModel.toggleFavorite(it) })
                     }
+                } else if (showDimagrimento) {
+                    val weightLossState by weightLossViewModel.state.collectAsState()
+                    val currentWeightLoss = weightLossState
+                    if (currentWeightLoss == null) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Text("Caricamento dati locali…", color = EvoTokens.Silver)
+                        }
+                    } else {
+                        WeightLossScreen(currentWeightLoss,
+                            onBack = { showDimagrimento = false; altroViewModel.load(); showAltro = true },
+                            onAddWeight = { date, kg, source -> weightLossViewModel.addWeight(date, kg, source) },
+                            onRemoveWeight = { weightLossViewModel.removeWeight(it) },
+                            onSetTarget = { weightLossViewModel.setTarget(it) },
+                            onClearTarget = { weightLossViewModel.clearTarget() },
+                            onAddPhoto = { date, ref, note -> weightLossViewModel.addPhoto(date, ref, note) },
+                            onRemovePhoto = { weightLossViewModel.removePhoto(it) })
+                    }
                 } else if (showAccount) {
                     val accountState by accountViewModel.state.collectAsState()
                     val currentAccount = accountState
@@ -772,6 +810,10 @@ class MainActivity : ComponentActivity() {
                                     showAltro = false
                                     foodSearchViewModel.load()
                                     showFoodSearch = true
+                                } else if (route == "dimagrimento") {
+                                    showAltro = false
+                                    weightLossViewModel.load()
+                                    showDimagrimento = true
                                 }
                             })
                     }
