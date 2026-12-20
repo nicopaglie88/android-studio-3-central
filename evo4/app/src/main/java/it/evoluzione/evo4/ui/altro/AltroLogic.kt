@@ -20,8 +20,10 @@ package it.evoluzione.evo4.ui.altro
  * foto progressi private (checklist P1-18) e Grafici con giorni
  * vuoti, anomalie marcate e periodi estesi (checklist P1-19)
  * e Granularita' Health Connect con permessi propri per tipo
- * (checklist P1-20), aggiunte dopo le 5 SPEC.
- * Tutte e 24 le voci hanno una schermata reale (route non nulla).
+ * (checklist P1-20) e Storico e sync Health Connect con finestra
+ * 7 giorni, sync idempotente e piano WorkManager dichiarato
+ * (checklist P1-21), aggiunte dopo le 5 SPEC.
+ * Tutte e 25 le voci hanno una schermata reale (route non nulla).
  * Il riepilogo in testata usa solo fatti locali (giorni con dati, schede).
  */
 data class AltroEntry(
@@ -59,6 +61,7 @@ val AltroCatalog: List<AltroEntry> = listOf(
     AltroEntry("Dimagrimento", "Ritmo e traguardo solo dai pesi dichiarati, nessun obiettivo di default e foto progressi sempre private su questo dispositivo", "dimagrimento"),
     AltroEntry("Grafici", "Giorni vuoti dichiarati e mai riempiti, anomalie marcate con recinti IQR e mai rimosse, periodi estesi solo 7/30/90/365 giorni", "grafici"),
     AltroEntry("Granularita' Health Connect", "Sonno, FC, HRV, SpO2, peso, kcal ed esercizio ognuno con i propri permessi dichiarati, concessione mai estesa ad altri tipi e nessun dato inventato", "hcgranularita"),
+    AltroEntry("Storico e sync Health Connect", "Storico su finestra di 7 giorni dichiarata con giorni senza dati mai riempiti, sync idempotente del lotto dichiarato senza duplicati e piano WorkManager dichiarato mai presunto attivo", "hcsync"),
 )
 
 data class AltroUiState(
