@@ -167,6 +167,13 @@ class MainActivity : ComponentActivity() {
                 excelExportPrefs.edit().putString("sheets", raw).apply()
             }
         })
+        val jsonSchemaPrefs = getSharedPreferences("evo4_jsonschema", MODE_PRIVATE)
+        val jsonSchemaViewModel = it.evoluzione.evo4.ui.backup.JsonSchemaViewModel(object : it.evoluzione.evo4.ui.backup.JsonSchemaStore {
+            override fun readRaw(): String? = jsonSchemaPrefs.getString("document", null)
+            override fun writeRaw(raw: String) {
+                jsonSchemaPrefs.edit().putString("document", raw).apply()
+            }
+        })
         val aggiornamentiPrefs = getSharedPreferences("evo4_aggiornamenti", MODE_PRIVATE)
         val aggiornamentiViewModel = AggiornamentiViewModel(object : it.evoluzione.evo4.ui.aggiornamenti.OtaStore {
             override fun readDeclaredRaw(): String? = aggiornamentiPrefs.getString("declared", null)
@@ -859,13 +866,17 @@ class MainActivity : ComponentActivity() {
                         }
                     } else {
                         val excelExportState by excelExportViewModel.state.collectAsState()
+                        val jsonSchemaState by jsonSchemaViewModel.state.collectAsState()
                         BackupScreen(currentBackup,
                             onBack = { showBackup = false; altroViewModel.load(); showAltro = true },
                             onVerify = { backupViewModel.verify(it) },
                             onApplyImport = { text, cb -> backupViewModel.applyImport(text, cb) },
                             excelState = excelExportState,
                             onAddExcelSheet = { name, headers, rows -> excelExportViewModel.addSheet(name, headers, rows) },
-                            onRemoveExcelSheet = { excelExportViewModel.removeSheet(it) })
+                            onRemoveExcelSheet = { excelExportViewModel.removeSheet(it) },
+                            jsonSchemaState = jsonSchemaState,
+                            onSetJsonSchemaDocument = { jsonSchemaViewModel.setDocument(it) },
+                            onClearJsonSchemaDocument = { jsonSchemaViewModel.clearDocument() })
                     }
                 } else if (showStorici) {
                     val storiciState by storiciViewModel.state.collectAsState()
@@ -900,6 +911,7 @@ class MainActivity : ComponentActivity() {
                                     showAltro = false
                                     backupViewModel.load()
                                     excelExportViewModel.load()
+                                    jsonSchemaViewModel.load()
                                     showBackup = true
                                 } else if (route == "impostazioni") {
                                     showAltro = false
