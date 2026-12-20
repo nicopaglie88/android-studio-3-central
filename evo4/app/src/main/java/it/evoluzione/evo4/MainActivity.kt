@@ -78,6 +78,9 @@ import it.evoluzione.evo4.ui.barcode.BarcodeScansStore
 import it.evoluzione.evo4.ui.barcode.BarcodeScreen
 import it.evoluzione.evo4.ui.barcode.BarcodeStore
 import it.evoluzione.evo4.ui.barcode.BarcodeViewModel
+import it.evoluzione.evo4.ui.copiapasti.MealCopyScreen
+import it.evoluzione.evo4.ui.copiapasti.MealCopyViewModel
+import it.evoluzione.evo4.ui.copiapasti.MealTemplateStore
 import it.evoluzione.evo4.ui.sostituzioni.SostituzioniScreen
 import it.evoluzione.evo4.ui.sostituzioni.SostituzioniStore
 import it.evoluzione.evo4.ui.sostituzioni.SostituzioniViewModel
@@ -284,6 +287,13 @@ class MainActivity : ComponentActivity() {
                 barcodePrefs.edit().putString("scans", raw).apply()
             }
         })
+        val mealCopyPrefs = getSharedPreferences("evo4_copiapasti", MODE_PRIVATE)
+        val mealCopyViewModel = MealCopyViewModel(object : MealTemplateStore {
+            override fun readRaw(): String? = mealCopyPrefs.getString("templates", null)
+            override fun writeRaw(raw: String) {
+                mealCopyPrefs.edit().putString("templates", raw).apply()
+            }
+        })
         val accountPrefs = getSharedPreferences("evo4_account", MODE_PRIVATE)
         val accountViewModel = AccountViewModel(object : SessionStore {
             override fun readRaw(): String? = accountPrefs.getString("session", null)
@@ -336,6 +346,7 @@ class MainActivity : ComponentActivity() {
                 var showOcr by remember { mutableStateOf(false) }
                 var showOcrLabel by remember { mutableStateOf(false) }
                 var showBarcode by remember { mutableStateOf(false) }
+                var showMealCopy by remember { mutableStateOf(false) }
                 var showImpostazioni by remember { mutableStateOf(false) }
                 var showMisura by remember { mutableStateOf(false) }
                 var misuraFocusWater by remember { mutableStateOf(false) }
@@ -555,6 +566,25 @@ class MainActivity : ComponentActivity() {
                             onAssociate = { code, name, nutrients -> barcodeViewModel.associate(code, name, nutrients) },
                             onRemove = { barcodeViewModel.remove(it) })
                     }
+                } else if (showMealCopy) {
+                    val mealCopyState by mealCopyViewModel.state.collectAsState()
+                    val currentMealCopy = mealCopyState
+                    if (currentMealCopy == null) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Text("Caricamento dati locali…", color = EvoTokens.Silver)
+                        }
+                    } else {
+                        MealCopyScreen(currentMealCopy,
+                            onBack = { showMealCopy = false; altroViewModel.load(); showAltro = true },
+                            onAddItem = { name, qty, unit, kcal, protein, carbs, fat, fiber, brand ->
+                                mealCopyViewModel.addSourceItem(name, qty, unit, kcal, protein, carbs, fat, fiber, brand) },
+                            onRemoveItem = { mealCopyViewModel.removeSourceItem(it) },
+                            onSetMealType = { mealCopyViewModel.setSourceMealType(it) },
+                            onCopySource = { mealCopyViewModel.copySource(it) },
+                            onSaveTemplate = { mealCopyViewModel.saveTemplateFromSource(it) },
+                            onApplyTemplate = { name, date, useType -> mealCopyViewModel.applyTemplate(name, date, useType) },
+                            onRemoveTemplate = { mealCopyViewModel.removeTemplate(it) })
+                    }
                 } else if (showAccount) {
                     val accountState by accountViewModel.state.collectAsState()
                     val currentAccount = accountState
@@ -687,6 +717,10 @@ class MainActivity : ComponentActivity() {
                                     showAltro = false
                                     barcodeViewModel.load()
                                     showBarcode = true
+                                } else if (route == "copiapasti") {
+                                    showAltro = false
+                                    mealCopyViewModel.load()
+                                    showMealCopy = true
                                 }
                             })
                     }
