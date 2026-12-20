@@ -85,6 +85,29 @@ fun main() {
     val disattivato = persistDefinitions(memStore, dis.defs, message = "off")
     check(!parseDefinitions(memStore.raw)[0].active && disattivato.activeCount == 1) { "disattivazione persistita via store" }
 
+    // Schermata valori (passo 73): stato con valori/storico, date e salvataggio via store valori
+    val vals = listOf(
+        CustomMeasureValue("v1", "giro_vita", 20434L, 82.5, 1000L),
+        CustomMeasureValue("v2", "giro_vita", 20435L, 82.0, 2000L),
+    )
+    check(parseMeasureDay("2025-12-15") == 20437L) { "data ISO parsata: ${parseMeasureDay("2025-12-15")}" }
+    check(parseMeasureDay("15/12/2025") == parseMeasureDay("2025-12-15")) { "data italiana = ISO stesso giorno" }
+    check(parseMeasureDay("non-data") == null && parseMeasureDay("") == null) { "data invalida = null dichiarato" }
+    check(formatMeasureDay(parseMeasureDay("2025-12-15")!!) == "15/12/2025") { "formattazione giorno dd/MM/yyyy" }
+    check(formatMeasureValue(82.0) == "82" && formatMeasureValue(82.5) == "82,5") { "formattazione valore italiana" }
+    val conValori = buildMisurePersState(defs, values = vals)
+    check(conValori.valuesState.totalValues == 2 && conValori.valuesState.dailyPointCount == 2 &&
+        conValori.selectedValueCode == "giro_vita" && conValori.historyValues.map { it.clientId } == listOf("v2", "v1")) {
+        "stato schermata con valori e storico della selezionata: $conValori" }
+    val memValues = object : MisurePersValuesStore {
+        var raw: String? = null
+        override fun readValuesRaw(): String? = raw
+        override fun writeValuesRaw(raw: String) { this.raw = raw }
+    }
+    val salvatoVal = persistMeasureValues(memValues, vals, defs, selectedValueCode = "giro_vita", message = "valore salvato")
+    check(salvatoVal.savedMessage == "valore salvato" && parseMeasureValues(memValues.raw) == vals &&
+        salvatoVal.historyValues.size == 2) { "salvataggio valori via store: rilettura = valori salvati" }
+
     println("MisurePersCheck OK: definizione nome/codice/categoria/unita'/tipo con codice normalizzato, " +
         "riservati e duplicati rifiutati, disattivazione senza cancellazione, validazione valori per " +
         "tipo/intervallo/decimali con rifiuti dichiarati, filtro deterministico, persistenza roundtrip/tollerante e salvataggio via store")
