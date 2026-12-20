@@ -117,6 +117,8 @@ import it.evoluzione.evo4.ui.sostituzioni.SostituzioniViewModel
 import it.evoluzione.evo4.ui.impostazioni.ImpostazioniScreen
 import it.evoluzione.evo4.ui.impostazioni.ImpostazioniViewModel
 import it.evoluzione.evo4.ui.impostazioni.SettingsStore
+import it.evoluzione.evo4.ui.impostazioni.SettingsGroupsStore
+import it.evoluzione.evo4.ui.impostazioni.SettingsGroupsViewModel
 import it.evoluzione.evo4.ui.backup.BackupScreen
 import it.evoluzione.evo4.ui.backup.BackupViewModel
 import it.evoluzione.evo4.ui.storici.StoriciViewModel
@@ -519,6 +521,17 @@ class MainActivity : ComponentActivity() {
                 settingsPrefs.edit().putString("settings", raw).apply()
             }
         })
+        val settingsGroupsPrefs = getSharedPreferences("evo4_gruppi_impostazioni", MODE_PRIVATE)
+        val settingsGroupsViewModel = SettingsGroupsViewModel(object : SettingsGroupsStore {
+            override fun readStatesRaw(): String? = settingsGroupsPrefs.getString("states", null)
+            override fun writeStatesRaw(raw: String) {
+                settingsGroupsPrefs.edit().putString("states", raw).apply()
+            }
+            override fun readQueryRaw(): String? = settingsGroupsPrefs.getString("query", null)
+            override fun writeQueryRaw(raw: String) {
+                settingsGroupsPrefs.edit().putString("query", raw).apply()
+            }
+        })
         val pkgInfo = try {
             packageManager.getPackageInfo(packageName, 0)
         } catch (e: Exception) {
@@ -594,9 +607,15 @@ class MainActivity : ComponentActivity() {
                             Text("Caricamento dati locali…", color = EvoTokens.Silver)
                         }
                     } else {
+                        val groupsState by settingsGroupsViewModel.state.collectAsState()
                         ImpostazioniScreen(currentImpostazioni,
                             onBack = { showImpostazioni = false; altroViewModel.load(); showAltro = true },
-                            onSave = { s, w, kg -> impostazioniViewModel.save(s, w, kg) })
+                            onSave = { s, w, kg -> impostazioniViewModel.save(s, w, kg) },
+                            groupsState = groupsState,
+                            onSetGroupsQuery = { settingsGroupsViewModel.setQuery(it) },
+                            onClearGroupsQuery = { settingsGroupsViewModel.clearQuery() },
+                            onSetEntryState = { k, st -> settingsGroupsViewModel.setEntryState(k, st) },
+                            onRemoveEntryState = { settingsGroupsViewModel.removeEntryState(it) })
                     }
                 } else if (showAllegati) {
                     val allegatiState by allegatiViewModel.state.collectAsState()
@@ -1052,6 +1071,7 @@ class MainActivity : ComponentActivity() {
                                 } else if (route == "impostazioni") {
                                     showAltro = false
                                     impostazioniViewModel.load()
+                                    settingsGroupsViewModel.load()
                                     showImpostazioni = true
                                 } else if (route == "aggiornamenti") {
                                     showAltro = false
