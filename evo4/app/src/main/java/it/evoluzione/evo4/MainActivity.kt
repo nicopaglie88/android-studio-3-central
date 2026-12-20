@@ -66,6 +66,10 @@ import it.evoluzione.evo4.ui.cardio.CardioRefStore
 import it.evoluzione.evo4.ui.cardio.CardioScreen
 import it.evoluzione.evo4.ui.cardio.CardioStore
 import it.evoluzione.evo4.ui.cardio.CardioViewModel
+import it.evoluzione.evo4.ui.ocr.OcrLinesStore
+import it.evoluzione.evo4.ui.ocr.OcrScreen
+import it.evoluzione.evo4.ui.ocr.OcrStore
+import it.evoluzione.evo4.ui.ocr.OcrViewModel
 import it.evoluzione.evo4.ui.sostituzioni.SostituzioniScreen
 import it.evoluzione.evo4.ui.sostituzioni.SostituzioniStore
 import it.evoluzione.evo4.ui.sostituzioni.SostituzioniViewModel
@@ -236,6 +240,18 @@ class MainActivity : ComponentActivity() {
                 cardioPrefs.edit().putString("maxhr", raw).apply()
             }
         })
+        val ocrPrefs = getSharedPreferences("evo4_ocr", MODE_PRIVATE)
+        val ocrViewModel = OcrViewModel(object : OcrStore {
+            override fun readRaw(): String? = ocrPrefs.getString("candidates", null)
+            override fun writeRaw(raw: String) {
+                ocrPrefs.edit().putString("candidates", raw).apply()
+            }
+        }, object : OcrLinesStore {
+            override fun readLinesRaw(): String? = ocrPrefs.getString("unrecognized", null)
+            override fun writeLinesRaw(raw: String) {
+                ocrPrefs.edit().putString("unrecognized", raw).apply()
+            }
+        })
         val accountPrefs = getSharedPreferences("evo4_account", MODE_PRIVATE)
         val accountViewModel = AccountViewModel(object : SessionStore {
             override fun readRaw(): String? = accountPrefs.getString("session", null)
@@ -285,6 +301,7 @@ class MainActivity : ComponentActivity() {
                 var showPianificazione by remember { mutableStateOf(false) }
                 var showSostituzioni by remember { mutableStateOf(false) }
                 var showCardio by remember { mutableStateOf(false) }
+                var showOcr by remember { mutableStateOf(false) }
                 var showImpostazioni by remember { mutableStateOf(false) }
                 var showMisura by remember { mutableStateOf(false) }
                 var misuraFocusWater by remember { mutableStateOf(false) }
@@ -460,6 +477,21 @@ class MainActivity : ComponentActivity() {
                             onSetEstimatedMaxHr = { cardioViewModel.setEstimatedMaxHr(it) },
                             onClearMaxHr = { cardioViewModel.clearMaxHr() })
                     }
+                } else if (showOcr) {
+                    val ocrState by ocrViewModel.state.collectAsState()
+                    val currentOcr = ocrState
+                    if (currentOcr == null) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Text("Caricamento dati locali…", color = EvoTokens.Silver)
+                        }
+                    } else {
+                        OcrScreen(currentOcr,
+                            onBack = { showOcr = false; altroViewModel.load(); showAltro = true },
+                            onInterpret = { ocrViewModel.interpret(it) },
+                            onConfirm = { ocrViewModel.confirm(it) },
+                            onCorrect = { pos, name, sets, reps, weight -> ocrViewModel.correct(pos, name, sets, reps, weight) },
+                            onDiscard = { ocrViewModel.discard(it) })
+                    }
                 } else if (showAccount) {
                     val accountState by accountViewModel.state.collectAsState()
                     val currentAccount = accountState
@@ -580,6 +612,10 @@ class MainActivity : ComponentActivity() {
                                     showAltro = false
                                     cardioViewModel.load()
                                     showCardio = true
+                                } else if (route == "ocr") {
+                                    showAltro = false
+                                    ocrViewModel.load()
+                                    showOcr = true
                                 }
                             })
                     }
