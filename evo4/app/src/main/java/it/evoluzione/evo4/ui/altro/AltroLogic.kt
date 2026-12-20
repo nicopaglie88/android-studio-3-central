@@ -31,8 +31,9 @@ package it.evoluzione.evo4.ui.altro
  * stabile (checklist P1-30) e Formule e coefficienti modificabili
  * con anteprima effetto delta (checklist P1-44) e Stato sync
  * unico con ultimo successo e diagnostica di errore (checklist
- * P1-45), aggiunte dopo le 5 SPEC.
- * Tutte e 31 le voci hanno una schermata reale (route non nulla).
+ * P1-45) e Guida diario da chat e inserimento accessibile
+ * (checklist P1-46), aggiunte dopo le 5 SPEC.
+ * Tutte e 32 le voci hanno una schermata reale (route non nulla).
  * Il riepilogo in testata usa solo fatti locali (giorni con dati, schede).
  */
 data class AltroEntry(
@@ -77,6 +78,9 @@ val AltroCatalog: List<AltroEntry> = listOf(
     AltroEntry("Carico percepito", "Skeleton stabile solo se uguale alle dimensioni finali dichiarate, animazioni brevi solo entro 300 ms dichiarati e mai accorciate, caricamento mai presunto e rendering reale dichiarato non collegato", "carico"),
     AltroEntry("Formule", "Coefficienti base e modificati solo dichiarati entro gli intervalli della struttura, anteprima effetto delta solo con tutti i coefficienti e i dati del giorno dichiarati e applicazione reale dichiarata non collegata", "formule"),
     AltroEntry("Stato sync unico", "Ultimo successo unico e diagnostica solo dagli eventi dichiarati per le 5 fonti sync, successi mai presunti da tentativi o errori e motore di sync reale dichiarato non collegato", "statosync"),
+    AltroEntry("Guida diario da chat", "Proposta da chat dichiarata passo per passo con bozza solo dopo conferma esplicita di revisione, valori assenti mai inventati, requisiti di accessibilita' dichiarati e inserimento reale nel Diario dichiarato non collegato", "guidachat"),
+    AltroEntry("Prove screenshot", "Copertura screenshot JVM solo dai risultati dichiarati per 5 casi x 2 font x 2 temi, strumento ammesso solo Paparazzi o Roborazzi, combinazioni mancanti mai presunte superate e runner reale dichiarato non collegato", "screenshotqa"),
+    AltroEntry("Flussi maestro", "Esiti dei passi solo dichiarati per i 5 flussi maestro login/home/storici/pasto/seduta da 4 passi ciascuno, passi mancanti mai presunti superati ed esecuzione reale dei flussi dichiarata non collegata", "flussimaestro"),
 )
 
 data class AltroUiState(
