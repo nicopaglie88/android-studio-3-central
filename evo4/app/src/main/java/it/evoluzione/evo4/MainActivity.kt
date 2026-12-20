@@ -114,6 +114,9 @@ import it.evoluzione.evo4.ui.carico.PerceivedLoadViewModel
 import it.evoluzione.evo4.ui.formule.FormulasScreen
 import it.evoluzione.evo4.ui.formule.FormulasStore
 import it.evoluzione.evo4.ui.formule.FormulasViewModel
+import it.evoluzione.evo4.ui.statosync.SyncStatusScreen
+import it.evoluzione.evo4.ui.statosync.SyncStatusStore
+import it.evoluzione.evo4.ui.statosync.SyncStatusViewModel
 import it.evoluzione.evo4.ui.sostituzioni.SostituzioniScreen
 import it.evoluzione.evo4.ui.sostituzioni.SostituzioniStore
 import it.evoluzione.evo4.ui.sostituzioni.SostituzioniViewModel
@@ -512,6 +515,13 @@ class MainActivity : ComponentActivity() {
             override fun readInputsRaw(): String? = formulePrefs.getString("inputs", null)
             override fun writeInputsRaw(raw: String) { formulePrefs.edit().putString("inputs", raw).apply() }
         })
+        val statoSyncPrefs = getSharedPreferences("evo4_statosync", MODE_PRIVATE)
+        val syncStatusViewModel = SyncStatusViewModel(object : SyncStatusStore {
+            override fun readEventsRaw(): String? = statoSyncPrefs.getString("events", null)
+            override fun writeEventsRaw(raw: String) { statoSyncPrefs.edit().putString("events", raw).apply() }
+            override fun readReferenceRaw(): String? = statoSyncPrefs.getString("reference", null)
+            override fun writeReferenceRaw(raw: String) { statoSyncPrefs.edit().putString("reference", raw).apply() }
+        })
         val mealCopyPrefs = getSharedPreferences("evo4_copiapasti", MODE_PRIVATE)
         val mealCopyViewModel = MealCopyViewModel(object : MealTemplateStore {
             override fun readRaw(): String? = mealCopyPrefs.getString("templates", null)
@@ -593,6 +603,7 @@ class MainActivity : ComponentActivity() {
                 var showPersonalizzazione by remember { mutableStateOf(false) }
                 var showCarico by remember { mutableStateOf(false) }
                 var showFormule by remember { mutableStateOf(false) }
+                var showStatoSync by remember { mutableStateOf(false) }
                 var showImpostazioni by remember { mutableStateOf(false) }
                 var showMisura by remember { mutableStateOf(false) }
                 var misuraFocusWater by remember { mutableStateOf(false) }
@@ -1006,6 +1017,21 @@ class MainActivity : ComponentActivity() {
                             onSetInputs = { i, b, s, c -> formulasViewModel.setInputs(i, b, s, c) },
                             onClearInputs = { formulasViewModel.clearInputs() })
                     }
+                } else if (showStatoSync) {
+                    val statoSyncState by syncStatusViewModel.state.collectAsState()
+                    val currentStatoSync = statoSyncState
+                    if (currentStatoSync == null) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Text("Caricamento dati locali…", color = EvoTokens.Silver)
+                        }
+                    } else {
+                        SyncStatusScreen(currentStatoSync,
+                            onBack = { showStatoSync = false; altroViewModel.load(); showAltro = true },
+                            onAddEvent = { src, out, at, code, msg, rec -> syncStatusViewModel.addEvent(src, out, at, code, msg, rec) },
+                            onRemoveEvent = { src, out, at -> syncStatusViewModel.removeEvent(src, out, at) },
+                            onSetReference = { syncStatusViewModel.setReference(it) },
+                            onClearReference = { syncStatusViewModel.clearReference() })
+                    }
                 } else if (showAccount) {
                     val accountState by accountViewModel.state.collectAsState()
                     val currentAccount = accountState
@@ -1207,6 +1233,10 @@ class MainActivity : ComponentActivity() {
                                     showAltro = false
                                     formulasViewModel.load()
                                     showFormule = true
+                                } else if (route == "statosync") {
+                                    showAltro = false
+                                    syncStatusViewModel.load()
+                                    showStatoSync = true
                                 }
                             })
                     }
