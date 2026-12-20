@@ -172,3 +172,61 @@ fun parseGateResults(raw: String?): List<DeclaredGateResult> {
     }
     return out
 }
+
+// ---------- Stato schermata (passo 185) ----------
+
+data class AcceptanceGatesUiState(
+    val declaredResults: List<DeclaredGateResult>,
+    val gates: AcceptanceGatesState,
+    /** Accettazione reale NON eseguita, dichiarata: mai presunta da questa schermata. */
+    val realAcceptanceExecuted: Boolean = false,
+    val savedMessage: String? = null,
+) {
+    val statusText: String get() = gates.statusText
+}
+
+fun buildAcceptanceGatesUiState(
+    declaredResults: List<DeclaredGateResult>,
+): AcceptanceGatesUiState = AcceptanceGatesUiState(
+    declaredResults = declaredResults,
+    gates = buildAcceptanceGatesState(declaredResults),
+    realAcceptanceExecuted = false,
+)
+
+data class GateOpResult(val results: List<DeclaredGateResult>, val reason: String?)
+
+/** Dichiara un esito: porta sconosciuta o gia' dichiarata = rifiuto senza modifiche, mai mappata ne' sovrascritta. */
+fun addDeclaredGateResult(
+    declared: List<DeclaredGateResult>,
+    result: DeclaredGateResult,
+): GateOpResult {
+    if (AcceptanceGatesSpec.none { it.id == result.gateId })
+        return GateOpResult(declared, "Porta «${result.gateId}» sconosciuta alla struttura: rifiutata, mai mappata a indovinare")
+    if (declared.any { it.gateId == result.gateId })
+        return GateOpResult(declared, "Porta ${result.gateId} gia' dichiarata: rifiutata, vale la prima dichiarazione mai sovrascritta")
+    return GateOpResult(declared + result, null)
+}
+
+/** Rimozione di una porta non dichiarata = rifiuto senza modifiche. */
+fun removeDeclaredGateResult(
+    declared: List<DeclaredGateResult>,
+    gateId: String,
+): GateOpResult {
+    if (declared.none { it.gateId == gateId })
+        return GateOpResult(declared, "Porta $gateId non dichiarata: rimozione rifiutata")
+    return GateOpResult(declared.filterNot { it.gateId == gateId }, null)
+}
+
+interface AcceptanceGatesStore {
+    fun readResultsRaw(): String?
+    fun writeResultsRaw(raw: String)
+}
+
+fun persistAcceptanceGatesData(
+    store: AcceptanceGatesStore,
+    declaredResults: List<DeclaredGateResult>,
+    message: String = "Porte di accettazione salvate su questo dispositivo",
+): AcceptanceGatesUiState {
+    store.writeResultsRaw(serializeGateResults(declaredResults))
+    return buildAcceptanceGatesUiState(declaredResults).copy(savedMessage = message)
+}
