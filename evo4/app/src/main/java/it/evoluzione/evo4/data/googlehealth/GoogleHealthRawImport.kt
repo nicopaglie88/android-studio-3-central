@@ -1,0 +1,111 @@
+package it.evoluzione.evo4.data.googlehealth
+
+import it.evoluzione.evo4.data.sync.ApplyResult
+
+/**
+ * Ponte grezzi -> import Google Health (passo 246, logica pura):
+ * dalle righe archiviate in google_health_raw (lette via PostgREST
+ * dal trasporto, fuori da qui) all'esito che [GoogleHealthImport] e
+ * la persistenza idempotente gia' sanno trattare.
+ *
+ * Chiude il giro dichiarato ai passi 241-243: il fetcher ARCHIVIA i
+ * grezzi, questo ponte li RILEGGE e li rielabora con
+ * [GoogleHealthPayloadParsing] + [GoogleHealthMapping] — elaborazione
+ * EVO separata e ricalcolabile: ri-eseguire il ponte sugli stessi
+ * grezzi produce gli stessi record (la persistenza poi dichiara
+ * «gia' aggiornato», nessun duplicato).
+ *
+ * Onesta':
+ * - nessuna riga grezza = esito vuoto DICHIARATO (record zero, tutti
+ *   i tipi del piano mancanti): mai una sync «riuscita» senza dati;
+ * - tipi senza righe = missingDataTypes in ordine di piano, campi
+ *   null mai zero (regola di [GoogleHealthPayloadParsing.assemble]);
+ * - duplicati di chiave naturale, righe scartate e tipi solo-archivio
+ *   (total-calories) viaggiano nel risultato e nel riepilogo: conteggi
+ *   dichiarati, mai assorbiti in silenzio;
+ * - date non ISO o finestra vuota = nessun giorno assemblato,
+ *   dichiarato da daysAssembled=0 e dal riepilogo, mai date inventate;
+ * - questo ponte NON dichiara la fonte «collegata»: quello resta
+ *   [GoogleHealthImport.status] (fetcher configurato + consenso);
+ *   qui si elabora solo cio' che l'archivio contiene davvero.
+ */
+data class GoogleHealthRawImportBuild(
+    val outcome: GoogleHealthFetchOutcome,
+    val daysAssembled: Int,
+    /** Righe grezze effettivamente usate (dopo deduplica, solo tipi del piano). */
+    val rawRowsUsed: Int,
+    val duplicatesDropped: Int,
+    val rejectedRows: List<String>,
+    /** Tipi archiviati ma fuori dal piano app (es. total-calories): solo archivio. */
+    val archiveOnlyTypes: List<String>,
+)
+
+object GoogleHealthRawImport {
+
+    /**
+     * Costruisce l'esito import dalle righe grezze per le date date
+     * (ordine qualsiasi, duplicati ignorati; date non ISO scartate in
+     * silenzio dal filtro ISO di assemble — qui contate come non
+     * assemblate). Il mapping risultante e' la fusione dei giorni in
+     * ordine crescente, come [GoogleHealthMapping.mapDays].
+     */
+    fun build(rowsJson: String, dates: List<String>): GoogleHealthRawImportBuild {
+        val parsed = GoogleHealthRawStore.parseRows(rowsJson)
+        val dedup = GoogleHealthRawStore.dedupe(parsed.rows)
+        val pages = GoogleHealthRawStore.pagesByDataType(dedup.rows)
+        val validDates = dates.distinct().filter { runCatching {
+            GoogleHealthPayloadParsing.assemble(it, emptyMap())
+            true
+        }.getOrDefault(false) }.sorted()
+        val summaries = mutableListOf<GoogleHealthDaySummary>()
+        val missing = mutableListOf<String>()
+        for (date in validDates) {
+            val assembled = GoogleHealthPayloadParsing.assemble(date, pages)
+            summaries += assembled.summary
+            for (t in assembled.missingDataTypes) if (t !in missing) missing += t
+        }
+        val mapping = GoogleHealthMapping.mapDays(summaries)
+        return GoogleHealthRawImportBuild(
+            outcome = GoogleHealthFetchOutcome(mapping, missing),
+            daysAssembled = validDates.size,
+            rawRowsUsed = dedup.rows.count { it.dataType in GoogleHealthApiPlan.DATA_TYPES },
+            duplicatesDropped = dedup.duplicatesDropped,
+            rejectedRows = parsed.rejectedRows,
+            archiveOnlyTypes = GoogleHealthRawStore.archiveOnlyTypes(dedup.rows),
+        )
+    }
+
+    /**
+     * Riepilogo onesto del giro sui grezzi. [applied] null = la
+     * persistenza non e' stata eseguita: il testo lo dichiara invece
+     * di riusare i testi prerequisito di [GoogleHealthImport] (qui il
+     * prerequisito mancante sarebbe un altro: i grezzi ci sono, manca
+     * la scrittura). Le note archivio (duplicati/righe scartate/tipi
+     * solo-archivio) si aggiungono sempre quando presenti.
+     */
+    fun summarize(build: GoogleHealthRawImportBuild, applied: ApplyResult?): String {
+        val archiveNotes = buildList {
+            if (build.duplicatesDropped > 0) add("${build.duplicatesDropped} righe duplicate di archivio ignorate")
+            if (build.rejectedRows.isNotEmpty()) add("${build.rejectedRows.size} righe grezze scartate (dichiarate)")
+            if (build.archiveOnlyTypes.isNotEmpty()) {
+                add("tipi solo archivio non mappati: ${build.archiveOnlyTypes.joinToString(", ")}")
+            }
+        }
+        val suffix = if (archiveNotes.isEmpty()) "" else " · " + archiveNotes.joinToString(" · ")
+        if (build.rawRowsUsed == 0 && build.daysAssembled > 0) {
+            return "Google Health: archivio grezzi vuoto, nessun dato da elaborare$suffix"
+        }
+        if (applied == null) {
+            return "Google Health: ${build.rawRowsUsed} righe grezze elaborate in " +
+                "${build.outcome.mapping.records.size} record su ${build.daysAssembled} giorni, " +
+                "persistenza non eseguita$suffix"
+        }
+        return GoogleHealthImport.summarize(
+            serverConfigured = true,
+            oauthConsentGranted = true,
+            mapping = build.outcome.mapping,
+            missingDataTypes = build.outcome.missingDataTypes,
+            applied = applied,
+        ) + suffix
+    }
+}
