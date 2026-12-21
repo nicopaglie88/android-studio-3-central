@@ -55,7 +55,7 @@ val SettingsGroupsSpec: List<SettingsGroupSpec> = listOf(
     )),
     SettingsGroupSpec("fonti_autorizzazioni", "Fonti e autorizzazioni", "P1-37", listOf(
         SettingsEntrySpec("health_connect", "Health Connect e permessi per tipo"),
-        SettingsEntrySpec("fitbit", "Fitbit diretto via API"),
+        SettingsEntrySpec("google_health", "Google Health lato server (API + fetcher)"),
         SettingsEntrySpec("zepp", "Bilancia Zepp via Health Connect"),
         SettingsEntrySpec("allegati_fonti", "Accesso a foto e allegati"),
     )),
@@ -300,7 +300,7 @@ fun parseEntryStates(raw: String?): List<Pair<String, SettingsEntryState>> {
     for (line in raw.split("\n")) {
         val f = line.trim().split("|")
         if (f.size < 2) continue
-        val key = f[0].trim()
+        val key = if (f[0].trim() == "fonti_autorizzazioni/fitbit") "fonti_autorizzazioni/google_health" else f[0].trim()
         val state = SettingsEntryState.entries.firstOrNull { it.name == f[1].trim() } ?: continue
         if (key !in knownIds || !seen.add(key)) continue
         out.add(key to state)
