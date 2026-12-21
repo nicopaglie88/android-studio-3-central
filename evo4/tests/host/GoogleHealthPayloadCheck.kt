@@ -33,8 +33,9 @@ fun main() {
       {"distance":{"interval":{"startTime":"2026-12-18T07:00:00Z","startUtcOffset":"3600s","endTime":"2026-12-18T20:00:00Z","endUtcOffset":"3600s","civilStartTime":{"date":{"year":2026,"month":12,"day":18}}},"millimeters":"17250000"}},
       {"distance":{"interval":{"startTime":"2026-12-17T07:00:00Z","startUtcOffset":"3600s","endTime":"2026-12-17T20:00:00Z","endUtcOffset":"3600s","civilStartTime":{"date":{"year":2026,"month":12,"day":17}}},"millimeters":"5000000"}}
     ]}"""
-    val floors = """{"dataPoints":[
-      {"floors":{"interval":{"startTime":"2026-12-18T07:00:00Z","startUtcOffset":"3600s","endTime":"2026-12-18T20:00:00Z","endUtcOffset":"3600s","civilStartTime":{"date":{"year":2026,"month":12,"day":18}}},"count":"12"}}
+    // Floors ROLLUP-ONLY (passo 243): pagina dailyRollUp, non list.
+    val floors = """{"rollupDataPoints":[
+      {"civilStartTime":{"date":{"year":2026,"month":12,"day":18},"time":{"hours":0,"minutes":0}},"civilEndTime":{"date":{"year":2026,"month":12,"day":19},"time":{"hours":0,"minutes":0}},"floors":{"countSum":"12"}}
     ]}"""
     // Sonno principale (mainSleep, fine civile 18) + pisolino stesso
     // giorno (escluso) + sessione che finisce il 17 (esclusa).
