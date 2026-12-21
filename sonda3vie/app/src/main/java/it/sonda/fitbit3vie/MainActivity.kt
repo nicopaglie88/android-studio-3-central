@@ -57,6 +57,7 @@ import org.json.JSONObject
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.InetAddress
+import java.net.InetSocketAddress
 import java.net.ServerSocket
 import java.net.URL
 import java.net.URLEncoder
@@ -81,6 +82,10 @@ class MainActivity : ComponentActivity() {
     private lateinit var clientSecretInput: EditText
     private lateinit var codeInput: EditText
     private var isListening = false
+    private val flowLog = StringBuilder()
+    private var bleScanning = false
+    private var scanCb: ScanCallback? = null
+    private val seenDevices = LinkedHashMap<String, String>()
     private var exportAll = JSONObject()
     private val handler = Handler(Looper.getMainLooper())
 
@@ -142,7 +147,7 @@ class MainActivity : ComponentActivity() {
             addView(btn("1A · Collega Google (consenso)") {
                 prefs.edit().putString("cid", clientIdInput.text.toString().trim())
                     .putString("csec", clientSecretInput.text.toString().trim()).apply()
-                startOAuth()
+                connectGoogle()
             })
             addView(btn("1B · Scarica campioni ultimi 7 giorni") { scope.launch { fetchApiSamples() } })
             addView(codeInput)
@@ -177,9 +182,33 @@ class MainActivity : ComponentActivity() {
 
     // ================= VIA 1: OAuth + Google Health API =================
     private var pkceVerifier = ""
+
+    private fun status1(msg: String) {
+        flowLog.append(msg).append("\n")
+        runOnUiThread { log1.text = flowLog.toString() }
+    }
+
+    /** 1A: se esiste un collegamento salvato lo rinnova senza consenso;
+     *  il consenso completo parte solo se il rinnovo fallisce. */
+    private fun connectGoogle() {
+        flowLog.clear()
+        val prefs = getSharedPreferences("sonda", Context.MODE_PRIVATE)
+        val hasRefresh = !(prefs.getString("refresh", "") ?: "").isEmpty()
+        if (hasRefresh) {
+            status1("Passo 1: trovato un collegamento salvato, provo a rinnovarlo senza consenso...")
+            Thread {
+                if (refreshAccessToken()) status1("ESITO: collegato (rinnovo riuscito). Ora premi 1B.")
+                else { status1("Rinnovo non riuscito: passo al consenso completo."); startOAuth() }
+            }.start()
+        } else {
+            status1("Passo 1: nessun collegamento salvato, serve il consenso completo.")
+            startOAuth()
+        }
+    }
+
     private fun startOAuth() {
         val cid = clientIdInput.text.toString().trim()
-        if (cid.isEmpty()) { log1.text = "Inserisci prima il Client ID."; return }
+        if (cid.isEmpty()) { status1("ERRORE al passo 1: manca il Client ID nel campo sopra."); return }
         val bytes = ByteArray(32); SecureRandom().nextBytes(bytes)
         pkceVerifier = Base64.encodeToString(bytes, Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING)
         getSharedPreferences("sonda", Context.MODE_PRIVATE).edit()
@@ -199,9 +228,13 @@ class MainActivity : ComponentActivity() {
             "?client_id=${enc(cid)}&redirect_uri=${enc(redirect)}&response_type=code" +
             "&scope=${enc(scopes)}&access_type=offline&prompt=consent" +
             "&code_challenge=$challenge&code_challenge_method=S256"
-        Thread { waitLoopbackCode() }.start()
-        log1.text = "Consenso aperto nel browser: accedi e consenti, poi torna qui."
-        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+        if (!isListening) Thread { waitLoopbackCode() }.start()
+        status1("Passo 2: ascolto del ritorno attivo sulla porta locale. Apro il consenso nel browser: accedi, consenti e torna qui.")
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+        } catch (e: Exception) {
+            status1("ERRORE al passo 2: nessun browser disponibile (${e.message}).")
+        }
     }
 
     override fun onResume() {
@@ -214,42 +247,84 @@ class MainActivity : ComponentActivity() {
         if (isListening) return
         isListening = true
         try {
-            ServerSocket(8765, 0, InetAddress.getByName("127.0.0.1")).use { srv ->
-                srv.soTimeout = 300_000
-                val sock = srv.accept()
+            val srv = ServerSocket()
+            srv.reuseAddress = true
+            srv.bind(InetSocketAddress(InetAddress.getByName("127.0.0.1"), 8765))
+            srv.use { s ->
+                s.soTimeout = 300_000
+                val sock = s.accept()
                 val line = sock.getInputStream().bufferedReader().readLine() ?: ""
                 val code = Regex("code=([^& ]+)").find(line)?.groupValues?.get(1)
+                val err = Regex("error=([^& ]+)").find(line)?.groupValues?.get(1)
                 val body = "<html><body><h1>Consenso ricevuto. Torna alla app Sonda.</h1></body></html>"
                 sock.getOutputStream().write(("HTTP/1.1 200 OK\r\nContent-Type: text/html\r\n\r\n" + body).toByteArray())
                 sock.close()
-                if (code != null) exchangeCode(Uri.decode(code))
-                else runOnUiThread { log1.text = "Nessun codice ricevuto: $line" }
+                when {
+                    code != null -> { status1("Passo 3: codice di ritorno ricevuto dal browser."); exchangeCode(Uri.decode(code)) }
+                    err != null -> status1("ERRORE al passo 3: Google ha rifiutato il consenso (error=$err).")
+                    else -> status1("ERRORE al passo 3: ritorno senza codice: $line")
+                }
             }
         } catch (e: Exception) {
-            runOnUiThread { log1.text = "Attesa consenso fallita: ${e.message}" }
+            status1("ERRORE al passo 2/3: ascolto del ritorno fallito (${e.javaClass.simpleName}: ${e.message}). Se il browser mostra la pagina di errore, usa il campo 1C con l'indirizzo copiato.")
         } finally { isListening = false }
     }
 
+    private fun tokenPost(form: String): JSONObject {
+        val conn = URL("https://oauth2.googleapis.com/token").openConnection() as HttpURLConnection
+        conn.requestMethod = "POST"; conn.doOutput = true
+        conn.setRequestProperty("Content-Type", "application/x-www-form-urlencoded")
+        conn.outputStream.write(form.toByteArray())
+        val codeHttp = conn.responseCode
+        val body = (if (codeHttp in 200..299) conn.inputStream else conn.errorStream)
+            ?.bufferedReader()?.readText() ?: ""
+        val jo = JSONObject(body)
+        if (codeHttp !in 200..299) {
+            val err = jo.optString("error"); val desc = jo.optString("error_description")
+            throw IllegalStateException("HTTP $codeHttp $err $desc")
+        }
+        return jo
+    }
+
+    private fun saveTokens(tok: JSONObject) {
+        val ed = getSharedPreferences("sonda", Context.MODE_PRIVATE).edit()
+            .putString("access", tok.optString("access_token"))
+            .putLong("access_ts", System.currentTimeMillis())
+            .putBoolean("awaiting", false)
+        val r = tok.optString("refresh_token")
+        if (r.isNotEmpty()) ed.putString("refresh", r)
+        ed.apply()
+    }
+
     private fun exchangeCode(code: String) {
+        status1("Passo 4: scambio il codice con il token di accesso...")
         try {
             val prefs2 = getSharedPreferences("sonda", Context.MODE_PRIVATE)
             val form = "client_id=${enc(prefs2.getString("cid", "") ?: "")}" +
                 "&client_secret=${enc(prefs2.getString("csec", "") ?: "")}" +
                 "&code=${enc(code)}&code_verifier=${enc(prefs2.getString("verifier", pkceVerifier) ?: pkceVerifier)}" +
                 "&grant_type=authorization_code&redirect_uri=${enc("http://127.0.0.1:8765")}"
-            val conn = URL("https://oauth2.googleapis.com/token").openConnection() as HttpURLConnection
-            conn.requestMethod = "POST"; conn.doOutput = true
-            conn.setRequestProperty("Content-Type", "application/x-www-form-urlencoded")
-            conn.outputStream.write(form.toByteArray())
-            val txt = conn.inputStream.bufferedReader().readText()
-            val tok = JSONObject(txt)
-            getSharedPreferences("sonda", Context.MODE_PRIVATE).edit()
-                .putString("access", tok.optString("access_token"))
-                .putString("refresh", tok.optString("refresh_token"))
-                .putBoolean("awaiting", false).apply()
-            runOnUiThread { log1.text = "Collegato. Ora premi 1B per scaricare i campioni." }
+            saveTokens(tokenPost(form))
+            status1("ESITO: collegato. Ora premi 1B per scaricare i campioni.")
         } catch (e: Exception) {
-            runOnUiThread { log1.text = "Scambio token fallito: ${e.message}" }
+            status1("ERRORE al passo 4 (scambio token): ${e.message}")
+        }
+    }
+
+    /** Rinnova l'access token col refresh token salvato. True se riuscito. */
+    private fun refreshAccessToken(): Boolean {
+        val prefs2 = getSharedPreferences("sonda", Context.MODE_PRIVATE)
+        val refresh = prefs2.getString("refresh", "") ?: ""
+        if (refresh.isEmpty()) return false
+        return try {
+            val form = "client_id=${enc(prefs2.getString("cid", "") ?: "")}" +
+                "&client_secret=${enc(prefs2.getString("csec", "") ?: "")}" +
+                "&refresh_token=${enc(refresh)}&grant_type=refresh_token"
+            saveTokens(tokenPost(form))
+            true
+        } catch (e: Exception) {
+            status1("Dettaglio rinnovo: ${e.message}")
+            false
         }
     }
 
@@ -270,8 +345,17 @@ class MainActivity : ComponentActivity() {
     )
 
     private suspend fun fetchApiSamples() {
-        val token = getSharedPreferences("sonda", Context.MODE_PRIVATE).getString("access", "") ?: ""
+        val prefs0 = getSharedPreferences("sonda", Context.MODE_PRIVATE)
+        var token = prefs0.getString("access", "") ?: ""
         if (token.isEmpty()) { log1.text = "Prima collega Google (1A)."; return }
+        // I token in modalita' test durano circa 1 ora: rinnovo preventivo.
+        val age = System.currentTimeMillis() - prefs0.getLong("access_ts", 0L)
+        if (age > 50 * 60 * 1000L) {
+            log1.text = "Token scaduto o vecchio: rinnovo in corso..."
+            val ok = withContext(Dispatchers.IO) { refreshAccessToken() }
+            if (ok) token = prefs0.getString("access", "") ?: token
+            else { log1.text = "Rinnovo fallito: premi 1A e rifai il consenso."; return }
+        }
         log1.text = "Scarico campioni..."
         val dir = File(filesDir, "api_out").apply { mkdirs() }
         val summary = JSONObject()
@@ -371,7 +455,7 @@ class MainActivity : ComponentActivity() {
     private val cccd = UUID.fromString("00002902-0000-1000-8000-00805f9b34fb")
 
     private fun toggleBle() {
-        if (bleRunning) { stopBle(); return }
+        if (bleRunning || bleScanning) { stopBle(); return }
         val need = mutableListOf<String>()
         if (Build.VERSION.SDK_INT >= 31) {
             if (ContextCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_SCAN) != PackageManager.PERMISSION_GRANTED) need.add(Manifest.permission.BLUETOOTH_SCAN)
@@ -381,24 +465,59 @@ class MainActivity : ComponentActivity() {
         startBleScan()
     }
 
+    private fun renderBleScan(header: String) {
+        val sb = StringBuilder(header).append("\n")
+        if (seenDevices.isEmpty()) sb.append("(nessun dispositivo visto finora)\n")
+        seenDevices.entries.take(15).forEach { sb.append("• ").append(it.value).append("\n") }
+        log3.text = sb.toString()
+    }
+
     @SuppressLint("MissingPermission")
     private fun startBleScan() {
-        val adapter = (getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager).adapter
-        if (adapter == null || !adapter.isEnabled) { log3.text = "Bluetooth spento o assente."; return }
-        bleRunning = true; bleCount = 0; bleRrSeen = false
-        log3.text = "Scansione servizio Heart Rate (15 s)..."
+        val mgr = getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager
+        val adapter = mgr.adapter
+        // Diagnostica iniziale: ogni causa possibile viene detta, non taciuta.
+        if (adapter == null) { log3.text = "CAUSA: questo telefono non ha Bluetooth LE utilizzabile dall'app."; return }
+        if (!adapter.isEnabled) { log3.text = "CAUSA: Bluetooth spento. Accendilo e riprova."; return }
+        val scanOk = Build.VERSION.SDK_INT < 31 || ContextCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_SCAN) == PackageManager.PERMISSION_GRANTED
+        val connOk = Build.VERSION.SDK_INT < 31 || ContextCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED
+        bleRunning = true; bleScanning = true; bleCount = 0; bleRrSeen = false
+        seenDevices.clear()
+        renderBleScan("Diagnostica: Bluetooth acceso, permesso scansione=${if (scanOk) "sì" else "NO"}, permesso connessione=${if (connOk) "sì" else "NO"}.\nScansione diagnostica 30 s SENZA filtri: elenco TUTTI i dispositivi BLE che si annunciano.")
         val scanner = adapter.bluetoothLeScanner
-        val filter = ScanFilter.Builder().setServiceUuid(ParcelUuid(hrService)).build()
+        if (scanner == null) { log3.text = "CAUSA: scanner BLE non disponibile (Bluetooth appena acceso? riprova)."; bleRunning = false; bleScanning = false; return }
         val settings = ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build()
         val cb = object : ScanCallback() {
             override fun onScanResult(type: Int, result: ScanResult) {
-                scanner.stopScan(this)
-                connectBle(result.device)
+                val addr = result.device.address
+                val uuids = result.scanRecord?.serviceUuids?.map { it.uuid.toString().substring(4, 8) } ?: emptyList()
+                var name = result.scanRecord?.deviceName
+                if (name.isNullOrEmpty()) { try { name = result.device.name } catch (e: Exception) { } }
+                val hasHr = result.scanRecord?.serviceUuids?.any { it.uuid == hrService } == true
+                seenDevices[addr] = "$addr ${name ?: "(senza nome)"} rssi=${result.rssi} servizi=${if (uuids.isEmpty()) "nessuno dichiarato" else uuids.joinToString()}${if (hasHr) "  <<< HEART RATE" else ""}"
+                runOnUiThread { renderBleScan("Scansione in corso... dispositivi visti: ${seenDevices.size}") }
+                if (hasHr && gatt == null) {
+                    try { scanner.stopScan(this) } catch (e: Exception) { }
+                    bleScanning = false
+                    connectBle(result.device)
+                }
             }
-            override fun onScanFailed(errorCode: Int) { log3.text = "Scansione fallita: $errorCode"; bleRunning = false }
+            override fun onScanFailed(errorCode: Int) {
+                bleScanning = false; bleRunning = false
+                runOnUiThread { log3.text = "CAUSA: scansione fallita con codice $errorCode (1=già attiva, 2=app non registrata, 3=errore interno, 4=funzione non supportata)." }
+            }
         }
-        scanner.startScan(listOf(filter), settings, cb)
-        handler.postDelayed({ if (bleRunning && gatt == null) { try { scanner.stopScan(cb) } catch (e: Exception) { }; log3.text = "Nessun dispositivo Heart Rate trovato in 15 s. Controlla condivisione battito attiva e Fitbit vicino."; bleRunning = false } }, 15000)
+        scanCb = cb
+        try { scanner.startScan(emptyList<ScanFilter>(), settings, cb) }
+        catch (e: Exception) { log3.text = "CAUSA: avvio scansione fallito: ${e.message}"; bleRunning = false; bleScanning = false; return }
+        handler.postDelayed({
+            if (bleScanning) {
+                try { scanner.stopScan(cb) } catch (e: Exception) { }
+                bleScanning = false; bleRunning = false
+                val hrSeen = seenDevices.values.any { it.contains("HEART RATE") }
+                renderBleScan("Esito scansione 30 s: ${seenDevices.size} dispositivi visti, servizio Heart Rate ${if (hrSeen) "visto (connessione in corso o riuscita)" else "MAI annunciato"}.\n${if (!hrSeen) "Se il Fitbit Air è al polso e vicino ma non annuncia Heart Rate, la causa è lato Fitbit/Google Health: attiva Connessioni → Fitbit Air → Condividi frequenza cardiaca (con «Sempre visibile») e riprova." else ""}")
+            }
+        }, 30000)
     }
 
     @SuppressLint("MissingPermission")
@@ -447,10 +566,18 @@ class MainActivity : ComponentActivity() {
 
     @SuppressLint("MissingPermission")
     private fun stopBle() {
+        if (bleScanning) {
+            try {
+                val adapter = (getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager).adapter
+                scanCb?.let { adapter?.bluetoothLeScanner?.stopScan(it) }
+            } catch (e: Exception) { }
+            bleScanning = false
+        }
         bleRunning = false
         try { gatt?.disconnect(); gatt?.close() } catch (e: Exception) { }
         gatt = null
-        log3.text = "Fermata. Campioni totali: $bleCount · RR: ${if (bleRrSeen) "presenti" else "mai ricevuti"} · CSV pronto nell'export."
+        log3.text = "Fermata. Dispositivi visti in scansione: ${seenDevices.size} · Campioni battito: $bleCount · RR: ${if (bleRrSeen) "presenti" else "mai ricevuti"} · CSV pronto nell'export."
         exportAll.put("ble_samples", bleCount); exportAll.put("ble_rr_seen", bleRrSeen)
+        exportAll.put("ble_seen_devices", JSONArray(seenDevices.values.toList()))
     }
 }
