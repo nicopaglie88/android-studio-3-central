@@ -196,6 +196,33 @@ class EvoRepository(
         return total
     }
 
+    /**
+     * Applica in Room il risultato del mapping Google Health (passo 239):
+     * stessa semantica idempotente di applyHealthConnect/applyFitbit —
+     * decisione SyncEngine seminata dai record esistenti per data, upsert
+     * REPLACE su PK naturale. Replay = tutto skipped, nessun duplicato;
+     * source dei record resta «google_health», distinta da
+     * health_connect e dalla legacy «fitbit». I valori scartati dal
+     * mapping non arrivano qui (dichiarati nel risultato).
+     */
+    suspend fun applyGoogleHealth(
+        result: it.evoluzione.evo4.data.googlehealth.GoogleHealthMappingResult,
+    ): ApplyResult {
+        var total = ApplyResult(0, 0, 0)
+        for ((date, records) in result.records.groupBy { it.recordDate }) {
+            val existing = dailyDao.byDate(date).map { it.toRecord() }
+            val scratch = existing.associateBy { it.naturalKey }.toMutableMap()
+            val applied = SyncEngine.applyDailyValues(scratch, records)
+            total = ApplyResult(
+                total.inserted + applied.inserted,
+                total.updated + applied.updated,
+                total.skipped + applied.skipped,
+            )
+        }
+        if (result.records.isNotEmpty()) dailyDao.upsertAll(result.records.map { it.toEntity() })
+        return total
+    }
+
     suspend fun snapshot(recordDate: String): DaySnapshot =
         DaySnapshot.from(dailyDao.byDate(recordDate).map { it.toRecord() }, recordDate)
 
