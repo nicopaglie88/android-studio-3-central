@@ -8,11 +8,17 @@ Function → punti Google Health API v4 archiviati in `google_health_raw`
 
 ## Stato onesto
 
-Funzione **non collaudata in esecuzione**: mai deployata su Supabase,
-mai eseguita con un token reale. Il controllo host possibile qui è solo
-la verifica sintattica TypeScript (tsc --noEmit con tipi Deno dichiarati
-a mano nel test host, passo 242 OK); non prova deploy, rete, OAuth né
-webhook.
+Funzione **deployata ma non ancora accesa** (passo 246, 2026-12-21):
+deploy su Supabase via Management API riuscito — slug
+`google-health-fetcher`, versione 1, stato ACTIVE, `verify_jwt=false`
+(il webhook Google non porta JWT Supabase: la protezione è l'header
+segreto della funzione). Mai eseguita con un token reale: i segreti
+non sono impostati, quindi l'endpoint risponde 503
+`config_incomplete` con l'elenco dei mancanti. Endpoint pubblico:
+`https://vpbifqqenekvhgbdeaow.supabase.co/functions/v1/google-health-fetcher`.
+Il controllo host resta la verifica sintattica TypeScript
+(tsc --noEmit con tipi Deno dichiarati a mano nel test host,
+passo 242 OK); non prova rete Google, OAuth né webhook.
 
 **Migrazione applicata (passo 242):**
 `supabase/migrations/20261221_google_health_raw.sql` è stata applicata
@@ -57,8 +63,9 @@ list** («List is not supported… supported: rollup, dailyRollup»).
    intervento specifico di Nicola. In test-mode il consenso scade in
    fretta e va rinnovato; in parallelo va preparata la verifica
    Restricted-scope di Google per la produzione.
-3. Deploy della funzione e registrazione del webhook lato Google con
-   header `x-evo-webhook-secret`.
+3. ~~Deploy della funzione~~ FATTO al passo 246. Resta la
+   registrazione del webhook lato Google con header
+   `x-evo-webhook-secret` (dopo i segreti).
 
 ## Comportamento dichiarato
 
