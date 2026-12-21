@@ -20,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import it.evoluzione.evo4.ui.theme.AppDensity
 import it.evoluzione.evo4.ui.theme.EvoTokens
 
 /**
@@ -50,49 +51,49 @@ fun OcrScreen(
     Scaffold(containerColor = EvoTokens.Bg) { padding ->
         Column(
             Modifier.padding(padding).verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+                .padding(horizontal = AppDensity.SCREEN_H_PADDING_DP.dp, vertical = AppDensity.SCREEN_V_PADDING_DP.dp),
+            verticalArrangement = Arrangement.spacedBy(AppDensity.CARD_SPACING_DP.dp),
         ) {
             Text("‹ Indietro", style = MaterialTheme.typography.labelLarge, color = EvoTokens.Primary,
                 modifier = Modifier.clickable { onBack() })
             Text("OCR schede", style = MaterialTheme.typography.headlineSmall,
                 color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
             Column(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(EvoTokens.Surface).padding(18.dp),
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.Surface).padding(AppDensity.CARD_PADDING_DP.dp),
             ) {
                 Text(state.review.statusText, style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Gold)
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
                 Text(
                     "I candidati sono salvati in revisione su questo dispositivo. Il riconoscitore " +
                         "on-device reale non e' ancora collegato: per ora incolli o scrivi qui sotto le " +
                         "righe della scheda, una per esercizio, e l'app le interpreta senza inventare nulla.",
                     style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
                 state.savedMessage?.let { msg ->
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
                     Text(msg, style = MaterialTheme.typography.bodySmall, color = EvoTokens.Gold)
                 }
             }
             Column(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(EvoTokens.Surface).padding(18.dp),
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.Surface).padding(AppDensity.CARD_PADDING_DP.dp),
             ) {
                 Text("Leggi una scheda", style = MaterialTheme.typography.titleMedium,
                     color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
                 OutlinedTextField(value = rawText, onValueChange = { rawText = it },
                     label = { Text("Righe della scheda, una per riga (es. Panca piana 4x8 60 kg)") },
                     modifier = Modifier.fillMaxWidth(), minLines = 3)
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(AppDensity.CARD_PADDING_DP.dp))
                 Button(onClick = { onInterpret(rawText.split("\n")) }) { Text("Interpreta righe") }
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
                 Text("Interpretare sostituisce la revisione precedente. Vengono estratti solo nome, serie×ripetizioni e peso scritti nella riga: i campi non letti restano vuoti, mai stimati.",
                     style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
             }
             Column(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(EvoTokens.Surface).padding(18.dp),
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.Surface).padding(AppDensity.CARD_PADDING_DP.dp),
             ) {
                 Text("Esercizi proposti da revisionare", style = MaterialTheme.typography.titleMedium,
                     color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
                 if (state.candidates.isEmpty()) {
                     Text("Nessun esercizio proposto: interpreta le righe di una scheda qui sopra",
                         style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver)
@@ -109,8 +110,8 @@ fun OcrScreen(
                     }
                     Text("Riga letta: ${c.rawLine}",
                         style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
-                    Spacer(Modifier.height(4.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(AppDensity.CARD_SPACING_DP.dp)) {
                         if (c.status == OcrReviewStatus.PROPOSTA) {
                             Button(onClick = { onConfirm(index) }) { Text("Conferma") }
                         }
@@ -125,20 +126,20 @@ fun OcrScreen(
                             Button(onClick = { onDiscard(index) }) { Text("Scarta") }
                         }
                     }
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
                 }
             }
             if (selected in state.candidates.indices && state.candidates[selected].status != OcrReviewStatus.SCARTATA) {
                 Column(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(EvoTokens.Surface).padding(18.dp),
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.Surface).padding(AppDensity.CARD_PADDING_DP.dp),
                 ) {
                     Text("Correggi in revisione", style = MaterialTheme.typography.titleMedium,
                         color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
                     OutlinedTextField(value = editName, onValueChange = { editName = it },
                         label = { Text("Nome esercizio") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    Spacer(Modifier.height(8.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(AppDensity.CARD_SPACING_DP.dp)) {
                         Box(Modifier.weight(1f)) {
                             OutlinedTextField(value = editSets, onValueChange = { editSets = it },
                                 label = { Text("Serie (1-20)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
@@ -152,7 +153,7 @@ fun OcrScreen(
                                 label = { Text("Peso kg (facolt.)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                         }
                     }
-                    Spacer(Modifier.height(12.dp))
+                    Spacer(Modifier.height(AppDensity.CARD_PADDING_DP.dp))
                     Button(onClick = {
                         fun optInt(text: String): Int? =
                             if (text.isBlank()) null else text.trim().toIntOrNull() ?: -1
@@ -162,35 +163,35 @@ fun OcrScreen(
                             else editWeight.trim().replace(',', '.').toDoubleOrNull() ?: Double.NaN,
                         )
                     }) { Text("Salva correzione") }
-                    Spacer(Modifier.height(6.dp))
+                    Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
                     Text("Serie e ripetizioni vanno dichiarate nella correzione: senza, la correzione viene rifiutata con il motivo e non salva nulla. Il peso vuoto resta non letto.",
                         style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
                 }
             }
             Column(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(EvoTokens.Surface).padding(18.dp),
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.Surface).padding(AppDensity.CARD_PADDING_DP.dp),
             ) {
                 Text("Righe non riconosciute", style = MaterialTheme.typography.titleMedium,
                     color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
                 if (state.unrecognizedLines.isEmpty()) {
                     Text("Nessuna riga non riconosciuta",
                         style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver)
                 }
                 state.unrecognizedLines.forEach { line ->
                     Text(line, style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
-                    Spacer(Modifier.height(2.dp))
+                    Spacer(Modifier.height((AppDensity.INNER_GAP_DP / 2).dp))
                 }
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
                 Text("Le righe non riconosciute sono conservate come testo originale: non diventano esercizi inventati.",
                     style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
             }
             Column(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(EvoTokens.Surface).padding(18.dp),
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.Surface).padding(AppDensity.CARD_PADDING_DP.dp),
             ) {
                 Text("Pronti dopo revisione", style = MaterialTheme.typography.titleMedium,
                     color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
                 if (state.importable.isEmpty()) {
                     Text("Nessun esercizio pronto: conferma o correggi almeno un esercizio proposto",
                         style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver)
@@ -200,18 +201,18 @@ fun OcrScreen(
                         "${ex.name} · ${ex.sets}×${ex.reps}" +
                             (ex.weightKg?.let { " · ${formatOcrWeight(it)} kg" } ?: " · peso non letto"),
                         style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
-                    Spacer(Modifier.height(2.dp))
+                    Spacer(Modifier.height((AppDensity.INNER_GAP_DP / 2).dp))
                 }
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
                 Text("Solo gli esercizi confermati o corretti in revisione arrivano qui. L'importazione di questo elenco nelle schede di allenamento non e' ancora collegata in questo passo.",
                     style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
             }
             Column(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(EvoTokens.Surface).padding(18.dp),
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.Surface).padding(AppDensity.CARD_PADDING_DP.dp),
             ) {
                 Text("Come funziona", style = MaterialTheme.typography.titleMedium,
                     color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
                 Text(state.review.note, style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
             }
         }
