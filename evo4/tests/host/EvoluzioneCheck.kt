@@ -11,7 +11,7 @@ fun main() {
     val empty = currentEvoluzioneState(localDays = 0, syncWatermarkId = null)
     check(empty.connectedCount == 0 && empty.rows.size == 3) { "catalogo 3 fonti: $empty" }
     check(empty.rows.all { !it.connected && it.statusText == "Non collegata" }) { "tutte non collegate: ${empty.rows}" }
-    check(empty.rows.map { it.label } == listOf("Health Connect", "Zepp (bilancia)", "Fitbit diretto lato server")) {
+    check(empty.rows.map { it.label } == listOf("Health Connect", "Zepp (bilancia)", "Google Health lato server")) {
         "ordine catalogo: ${empty.rows.map { it.label }}"
     }
     check(empty.syncText == "Sync mai eseguita su questo dispositivo") { "sync mai eseguita: ${empty.syncText}" }
@@ -31,11 +31,11 @@ fun main() {
     check(partial.connectedCount == 1 && partial.headerText.startsWith("1 fonti collegate su 3")) { "parziale: ${partial.headerText}" }
     check(partial.rows[0].statusText == "Collegata" && partial.rows[1].statusText == "Non collegata") { "stati puntuali: ${partial.rows}" }
 
-    // Fitbit: nota approvazione intraday presente; Zepp: fornisce peso via Health Connect
-    val fitbit = empty.rows.first { it.label == "Fitbit diretto lato server" }
-    check(fitbit.note?.contains("approvazione Fitbit") == true && fitbit.providesText.contains("Cuore")) { "fitbit: $fitbit" }
+    // Google Health: nota test/Restricted presente; Zepp: fornisce peso via Health Connect
+    val gh = empty.rows.first { it.label == "Google Health lato server" }
+    check(gh.note?.contains("Restricted") == true && gh.providesText.contains("Cuore") && gh.howItConnects.contains("Google Health API")) { "google health: $gh" }
     val zepp = empty.rows.first { it.label == "Zepp (bilancia)" }
     check(zepp.providesText.contains("Peso") && zepp.howItConnects.contains("Health Connect")) { "zepp: $zepp" }
 
-    println("EvoluzioneCheck OK: catalogo 3 fonti in ordine, stati non collegate onesti, header vuoto/solo-locale distinti, sync mai eseguita vs watermark id=14660, conteggio parziale 1/3, nota approvazione Fitbit presente")
+    println("EvoluzioneCheck OK: catalogo 3 fonti in ordine, stati non collegate onesti, header vuoto/solo-locale distinti, sync mai eseguita vs watermark id=14660, conteggio parziale 1/3, nota test/Restricted Google Health presente")
 }

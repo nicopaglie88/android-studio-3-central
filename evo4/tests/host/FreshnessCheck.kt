@@ -30,7 +30,7 @@ fun main() {
         FreshnessRecord(FreshnessSource.HEALTH_CONNECT, "2026-12-20T09:00"), // 3h: fresca, giorno provvisorio
         FreshnessRecord(FreshnessSource.HEALTH_CONNECT, "2026-12-20T08:00"), // piu' vecchia: non vince
         FreshnessRecord(FreshnessSource.ZEPP_BILANCIA, "2026-12-19T08:00"), // 28h: datata, non provvisoria
-        FreshnessRecord(FreshnessSource.FITBIT_SERVER, "2026-12-19T20:00"), // 16h: recente
+        FreshnessRecord(FreshnessSource.GOOGLE_HEALTH, "2026-12-19T20:00"), // 16h: recente
         FreshnessRecord(FreshnessSource.MANUALE, "2026-12-20T13:00"), // futura vs riferimento: rifiutata
         FreshnessRecord(FreshnessSource.MANUALE, "2026-02-30T10:00"), // istante irreale: rifiutato
     )
@@ -42,8 +42,8 @@ fun main() {
     check(hc.statusText.contains("provvisorio dichiarato") && hc.statusText.contains("3 h e 0 min fa")) { "HC testo con ora misura ed eta': ${hc.statusText}" }
     val zepp = s.sources.first { it.source == FreshnessSource.ZEPP_BILANCIA }
     check(zepp.level == FreshnessLevel.STALE && !zepp.provisionalDay && zepp.ageMinutes == 1680L) { "Zepp datata oltre 24h, giorno non provvisorio: $zepp" }
-    val fitbit = s.sources.first { it.source == FreshnessSource.FITBIT_SERVER }
-    check(fitbit.level == FreshnessLevel.RECENT && !fitbit.provisionalDay) { "Fitbit recente entro 24h: $fitbit" }
+    val gh = s.sources.first { it.source == FreshnessSource.GOOGLE_HEALTH }
+    check(gh.level == FreshnessLevel.RECENT && !gh.provisionalDay) { "Google Health recente entro 24h: $gh" }
     val manual = s.sources.first { it.source == FreshnessSource.MANUALE }
     check(manual.level == FreshnessLevel.NO_DATA && manual.latestMeasuredAt == null && manual.statusText.contains("mai un'ora inventata")) { "Manuale: solo rifiuti = nessun dato dichiarato, mai inventato: $manual" }
     check(s.freshSources == 1 && s.recentSources == 1 && s.staleSources == 1 && s.noDataSources == 1 && s.provisionalSources == 1) { "conteggi globali onesti: $s" }
@@ -87,7 +87,7 @@ fun main() {
     check(addDup.reason != null && addDup.records == addOk.records) { "duplicato fonte+istante rifiutato: ${addDup.reason}" }
     val remOk = removeFreshnessRecord(addOk.records, FreshnessRecord(FreshnessSource.HEALTH_CONNECT, "2026-12-20T09:00"))
     check(remOk.reason == null && remOk.records.isEmpty()) { "rimozione misura dichiarata presente: $remOk" }
-    val remBad = removeFreshnessRecord(addOk.records, FreshnessRecord(FreshnessSource.FITBIT_SERVER, "2026-12-20T09:00"))
+    val remBad = removeFreshnessRecord(addOk.records, FreshnessRecord(FreshnessSource.GOOGLE_HEALTH, "2026-12-20T09:00"))
     check(remBad.reason != null && remBad.records == addOk.records) { "rimozione assente rifiutata: ${remBad.reason}" }
 
     var storedRecords: String? = null
