@@ -39,8 +39,10 @@ list** («List is not supported… supported: rollup, dailyRollup»).
   questi tipi — eccezione dichiarata alla regola «solo punti grezzi».
 - `total-calories` è dichiarato **non mappato** lato app (nessun codice
   backend EVO verificato): solo archivio, nessuna elaborazione.
-- Il parsing/mapping lato app dei punti rollup floors è un lotto
-  successivo dichiarato: oggi l'app non legge ancora da questa tabella.
+- Il parsing/mapping lato app dei punti rollup floors è stato chiuso
+  al passo 243 (`GoogleHealthPayloadParsing`/`GoogleHealthRollupCheck`):
+  resta vero che l'app non legge ancora da questa tabella (lettura vera
+  solo dopo deploy fetcher + consenso, vedi sotto).
 
 ## Cosa serve per accenderlo (lotti successivi)
 
