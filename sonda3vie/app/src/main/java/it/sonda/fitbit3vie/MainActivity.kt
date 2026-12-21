@@ -277,28 +277,40 @@ class MainActivity : ComponentActivity() {
         val summary = JSONObject()
         val sb = StringBuilder()
         withContext(Dispatchers.IO) {
-            val now = Instant.now()
             for ((type, kind) in apiTypes) {
-                val filt = if (kind == "daily") {
-                    "date >= \"${now.minus(7, ChronoUnit.DAYS).toString().substring(0, 10)}\""
-                } else {
-                    val f = if (kind == "sample") "sample_time" else "interval.start_time"
-                    "$f >= \"${now.minus(7, ChronoUnit.DAYS)}\""
-                }
-                val pageSize = if (type == "sleep" || type == "exercise") 25 else 100
-                val u = "https://health.googleapis.com/v4/users/me/dataTypes/$type/dataPoints" +
-                    "?pageSize=$pageSize&filter=${enc(filt)}"
+                // Piano verificato (EVO passo 236): list SENZA filtro, solo
+                // pageSize + paginazione nextPageToken. Il filtro con campi
+                // inventati restituiva HTTP 400 su tutti i tipi.
+                val pageSize = if (type == "sleep" || type == "exercise") 25 else 1000
+                var pageToken: String? = null
+                var total = 0
+                var httpCode = 0
+                var errMsg = ""
+                val pages = JSONArray()
                 try {
-                    val conn = URL(u).openConnection() as HttpURLConnection
-                    conn.setRequestProperty("Authorization", "Bearer $token")
-                    val codeHttp = conn.responseCode
-                    val body = (if (codeHttp in 200..299) conn.inputStream else conn.errorStream)
-                        ?.bufferedReader()?.readText() ?: ""
-                    File(dir, "$type.json").writeText(body)
-                    var count: Any = "-"
-                    try { count = JSONObject(body).optJSONArray("dataPoints")?.length() ?: 0 } catch (e: Exception) { }
-                    summary.put(type, JSONObject().put("http", codeHttp).put("points", count))
-                    sb.append("$type: http $codeHttp, punti $count\n")
+                    var page = 0
+                    do {
+                        val u = StringBuilder("https://health.googleapis.com/v4/users/me/dataTypes/$type/dataPoints?pageSize=$pageSize")
+                        if (!pageToken.isNullOrEmpty()) u.append("&pageToken=").append(enc(pageToken!!))
+                        val conn = URL(u.toString()).openConnection() as HttpURLConnection
+                        conn.setRequestProperty("Authorization", "Bearer $token")
+                        httpCode = conn.responseCode
+                        val body = (if (httpCode in 200..299) conn.inputStream else conn.errorStream)
+                            ?.bufferedReader()?.readText() ?: ""
+                        if (page == 0) File(dir, "$type.json").writeText(body)
+                        if (httpCode !in 200..299) {
+                            errMsg = try { JSONObject(body).optJSONObject("error")?.optString("message") ?: body.take(160) } catch (e: Exception) { body.take(160) }
+                            break
+                        }
+                        val jo = JSONObject(body)
+                        val arr = jo.optJSONArray("dataPoints")
+                        total += arr?.length() ?: 0
+                        pages.put(arr?.length() ?: 0)
+                        pageToken = jo.optString("nextPageToken").ifEmpty { null }
+                        page++
+                    } while (pageToken != null && page < 5)
+                    summary.put(type, JSONObject().put("http", httpCode).put("points", total).put("pages", pages).put("error", errMsg))
+                    sb.append("$type: http $httpCode, punti $total${if (errMsg.isNotEmpty()) " - $errMsg" else ""}\n")
                 } catch (e: Exception) {
                     summary.put(type, JSONObject().put("error", e.message))
                     sb.append("$type: ERRORE ${e.message}\n")
