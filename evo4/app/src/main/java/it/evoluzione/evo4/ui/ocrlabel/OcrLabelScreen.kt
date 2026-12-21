@@ -20,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import it.evoluzione.evo4.ui.theme.AppDensity
 import it.evoluzione.evo4.ui.theme.EvoTokens
 
 /**
@@ -57,49 +58,49 @@ fun OcrLabelScreen(
     Scaffold(containerColor = EvoTokens.Bg) { padding ->
         Column(
             Modifier.padding(padding).verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+                .padding(horizontal = AppDensity.SCREEN_H_PADDING_DP.dp, vertical = AppDensity.SCREEN_V_PADDING_DP.dp),
+            verticalArrangement = Arrangement.spacedBy(AppDensity.CARD_SPACING_DP.dp),
         ) {
             Text("‹ Indietro", style = MaterialTheme.typography.labelLarge, color = EvoTokens.Primary,
                 modifier = Modifier.clickable { onBack() })
             Text("OCR etichette", style = MaterialTheme.typography.headlineSmall,
                 color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
             Column(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(EvoTokens.Surface).padding(18.dp),
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.Surface).padding(AppDensity.CARD_PADDING_DP.dp),
             ) {
                 Text(state.review.statusText, style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Gold)
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
                 Text(
                     "Il candidato e' salvato in revisione su questo dispositivo. Il riconoscitore " +
                         "on-device reale non e' ancora collegato: per ora incolli o scrivi qui sotto le " +
                         "righe dell'etichetta e l'app le interpreta senza inventare nulla.",
                     style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
                 state.savedMessage?.let { msg ->
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
                     Text(msg, style = MaterialTheme.typography.bodySmall, color = EvoTokens.Gold)
                 }
             }
             Column(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(EvoTokens.Surface).padding(18.dp),
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.Surface).padding(AppDensity.CARD_PADDING_DP.dp),
             ) {
                 Text("Leggi un'etichetta", style = MaterialTheme.typography.titleMedium,
                     color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
                 OutlinedTextField(value = rawText, onValueChange = { rawText = it },
                     label = { Text("Righe dell'etichetta, una per riga (nome, Energia … kcal, Proteine … g)") },
                     modifier = Modifier.fillMaxWidth(), minLines = 4)
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(AppDensity.CARD_PADDING_DP.dp))
                 Button(onClick = { onInterpret(rawText.split("\n")) }) { Text("Interpreta righe") }
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
                 Text("Interpretare sostituisce la revisione precedente. Vengono estratti solo i valori scritti per 100 g: i nutrienti non scritti restano vuoti, mai stimati ne' presi da database; l'energia scritta solo in kJ non viene convertita.",
                     style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
             }
             Column(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(EvoTokens.Surface).padding(18.dp),
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.Surface).padding(AppDensity.CARD_PADDING_DP.dp),
             ) {
                 Text("Alimento proposto da revisionare", style = MaterialTheme.typography.titleMedium,
                     color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
                 if (candidate == null) {
                     Text("Nessun alimento proposto: interpreta le righe di un'etichetta qui sopra",
                         style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver)
@@ -108,7 +109,7 @@ fun OcrLabelScreen(
                     Text(
                         (candidate.name ?: "Nome alimento non letto") + " · " + labelStatusLabel(candidate.status),
                         style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver)
-                    Spacer(Modifier.height(4.dp))
+                    Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
                     listOf(
                         "Energia per 100 g" to n.kcalPer100?.let { "${formatLabelNumber(it)} kcal" },
                         "Proteine" to n.proteinG?.let { "${formatLabelNumber(it)} g" },
@@ -125,15 +126,15 @@ fun OcrLabelScreen(
                             style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
                     }
                     labelIncoherence(n)?.let { incoherence ->
-                        Spacer(Modifier.height(4.dp))
+                        Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
                         Text(incoherence, style = MaterialTheme.typography.bodySmall, color = EvoTokens.Gold)
                     }
                     validateLabelNutrients(n)?.let { invalid ->
-                        Spacer(Modifier.height(4.dp))
+                        Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
                         Text(invalid, style = MaterialTheme.typography.bodySmall, color = EvoTokens.Gold)
                     }
-                    Spacer(Modifier.height(8.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(AppDensity.CARD_SPACING_DP.dp)) {
                         if (candidate.status == LabelReviewStatus.PROPOSTA) {
                             Button(onClick = { onConfirm() }) { Text("Conferma") }
                         }
@@ -155,41 +156,41 @@ fun OcrLabelScreen(
             }
             if (editing && candidate != null && candidate.status != LabelReviewStatus.SCARTATA) {
                 Column(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(EvoTokens.Surface).padding(18.dp),
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.Surface).padding(AppDensity.CARD_PADDING_DP.dp),
                 ) {
                     Text("Correggi in revisione", style = MaterialTheme.typography.titleMedium,
                         color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
                     OutlinedTextField(value = editName, onValueChange = { editName = it },
                         label = { Text("Nome alimento") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
                     OutlinedTextField(value = editKcal, onValueChange = { editKcal = it },
                         label = { Text("Energia kcal per 100 g (facolt.)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
                     OutlinedTextField(value = editProtein, onValueChange = { editProtein = it },
                         label = { Text("Proteine g (facolt.)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
                     OutlinedTextField(value = editCarbs, onValueChange = { editCarbs = it },
                         label = { Text("Carboidrati g (facolt.)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
                     OutlinedTextField(value = editSugars, onValueChange = { editSugars = it },
                         label = { Text("Zuccheri g (facolt.)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
                     OutlinedTextField(value = editFat, onValueChange = { editFat = it },
                         label = { Text("Grassi g (facolt.)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
                     OutlinedTextField(value = editSaturated, onValueChange = { editSaturated = it },
                         label = { Text("Grassi saturi g (facolt.)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
                     OutlinedTextField(value = editFiber, onValueChange = { editFiber = it },
                         label = { Text("Fibre g (facolt.)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
                     OutlinedTextField(value = editSalt, onValueChange = { editSalt = it },
                         label = { Text("Sale g (facolt.)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
                     OutlinedTextField(value = editPortion, onValueChange = { editPortion = it },
                         label = { Text("Porzione g (facolt.)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
                     Button(onClick = {
                         fun opt(text: String): Double? =
                             if (text.isBlank()) null
@@ -199,35 +200,35 @@ fun OcrLabelScreen(
                             opt(editFat), opt(editSaturated), opt(editFiber), opt(editSalt),
                             opt(editPortion)))
                     }) { Text("Salva correzione") }
-                    Spacer(Modifier.height(6.dp))
+                    Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
                     Text("Nome e almeno un valore vanno dichiarati nella correzione: senza, la correzione viene rifiutata con il motivo e non salva nulla. I campi vuoti restano non scritti, mai stimati.",
                         style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
                 }
             }
             Column(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(EvoTokens.Surface).padding(18.dp),
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.Surface).padding(AppDensity.CARD_PADDING_DP.dp),
             ) {
                 Text("Righe non riconosciute", style = MaterialTheme.typography.titleMedium,
                     color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
                 if (state.unrecognizedLines.isEmpty()) {
                     Text("Nessuna riga non riconosciuta",
                         style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver)
                 }
                 state.unrecognizedLines.forEach { line ->
                     Text(line, style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
-                    Spacer(Modifier.height(2.dp))
+                    Spacer(Modifier.height((AppDensity.INNER_GAP_DP / 2).dp))
                 }
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
                 Text("Le righe non riconosciute sono conservate come testo originale: non diventano valori inventati.",
                     style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
             }
             Column(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(EvoTokens.Surface).padding(18.dp),
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.Surface).padding(AppDensity.CARD_PADDING_DP.dp),
             ) {
                 Text("Pronto dopo revisione", style = MaterialTheme.typography.titleMedium,
                     color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
                 val food = state.importable
                 if (food == null) {
                     Text("Nessun alimento pronto: conferma o correggi l'alimento proposto",
@@ -237,16 +238,16 @@ fun OcrLabelScreen(
                         "${food.name} · ${food.nutrients.presentCount} valori scritti in etichetta",
                         style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
                 }
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
                 Text("Solo l'alimento confermato o corretto in revisione arriva qui. L'importazione di questo alimento nel diario non e' ancora collegata in questo passo.",
                     style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
             }
             Column(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(EvoTokens.Surface).padding(18.dp),
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.Surface).padding(AppDensity.CARD_PADDING_DP.dp),
             ) {
                 Text("Come funziona", style = MaterialTheme.typography.titleMedium,
                     color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
                 Text(state.review.note, style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
             }
         }
