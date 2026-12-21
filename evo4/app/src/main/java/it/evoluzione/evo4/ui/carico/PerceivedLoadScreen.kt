@@ -20,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import it.evoluzione.evo4.ui.theme.AppDensity
 import it.evoluzione.evo4.ui.theme.EvoTokens
 
 /**
@@ -53,18 +54,18 @@ fun PerceivedLoadScreen(
     Scaffold(containerColor = EvoTokens.Bg) { padding ->
         Column(
             Modifier.padding(padding).verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+                .padding(horizontal = AppDensity.SCREEN_H_PADDING_DP.dp, vertical = AppDensity.SCREEN_V_PADDING_DP.dp),
+            verticalArrangement = Arrangement.spacedBy(AppDensity.CARD_SPACING_DP.dp),
         ) {
             Text("‹ Indietro", style = MaterialTheme.typography.labelLarge, color = EvoTokens.Primary,
                 modifier = Modifier.clickable { onBack() })
             Text("Carico percepito", style = MaterialTheme.typography.headlineSmall,
                 color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
             Column(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(EvoTokens.Surface).padding(18.dp),
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.Surface).padding(AppDensity.CARD_PADDING_DP.dp),
             ) {
                 Text(state.statusText, style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Gold)
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
                 Text(
                     "Tutto cio' che questa schermata mostra e' DICHIARATO qui e salvato in locale su questo " +
                         "dispositivo. Il rendering reale di skeleton e animazioni NON e' collegato: un segnaposto " +
@@ -72,49 +73,49 @@ fun PerceivedLoadScreen(
                         "un'animazione e' breve solo entro $MAX_BRIEF_ANIMATION_MS ms dichiarati, mai accorciata in silenzio.",
                     style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
                 state.savedMessage?.let { msg ->
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
                     Text(msg, style = MaterialTheme.typography.bodySmall, color = EvoTokens.Gold)
                 }
             }
             Column(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(EvoTokens.Surface).padding(18.dp),
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.Surface).padding(AppDensity.CARD_PADDING_DP.dp),
             ) {
                 Text("Schermata e caricamento dichiarati", style = MaterialTheme.typography.titleMedium,
                     color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
                 Text("Schermata dichiarata: ${state.screenId ?: "nessuna, mai presunta"}",
                     style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver)
                 Text("Caricamento: ${if (state.loadingDeclared) "dichiarato" else "NON dichiarato: skeleton mai presunto"}",
                     style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver)
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
                 OutlinedTextField(value = screenName, onValueChange = { screenName = it },
                     label = { Text("Nome schermata") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                Spacer(Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(AppDensity.SCREEN_V_PADDING_DP.dp)) {
                     Button(onClick = { onSetScreen(screenName) }) { Text("Dichiara schermata") }
                     Button(onClick = { onClearScreen() }) { Text("Rimuovi") }
                 }
-                Spacer(Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(AppDensity.SCREEN_V_PADDING_DP.dp)) {
                     Button(onClick = { onSetLoading(true) }) { Text("Caricamento dichiarato") }
                     Button(onClick = { onSetLoading(false) }) { Text("Caricamento non dichiarato") }
                 }
             }
             Column(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(EvoTokens.Surface).padding(18.dp),
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.Surface).padding(AppDensity.CARD_PADDING_DP.dp),
             ) {
                 Text("Segnaposto skeleton dichiarati", style = MaterialTheme.typography.titleMedium,
                     color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
                 if (state.perceived.skeletonResults.isEmpty()) {
                     Text("Nessun segnaposto dichiarato", style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver)
                 }
                 state.perceived.skeletonResults.forEach { r ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(AppDensity.SCREEN_V_PADDING_DP.dp)) {
                         Text(r.statusText, style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver)
                         Button(onClick = { onRemovePlaceholder(r.placeholder.sectionId) }) { Text("Rimuovi") }
                     }
-                    Spacer(Modifier.height(6.dp))
+                    Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
                 }
                 OutlinedTextField(value = section, onValueChange = { section = it },
                     label = { Text("Sezione") }, singleLine = true, modifier = Modifier.fillMaxWidth())
@@ -126,37 +127,37 @@ fun PerceivedLoadScreen(
                     label = { Text("Larghezza finale (dp)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(value = finalHeight, onValueChange = { finalHeight = it },
                     label = { Text("Altezza finale (dp)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
                 Button(onClick = { onAddPlaceholder(section, width, height, finalWidth, finalHeight) }) { Text("Aggiungi segnaposto dichiarato") }
             }
             Column(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(EvoTokens.Surface).padding(18.dp),
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.Surface).padding(AppDensity.CARD_PADDING_DP.dp),
             ) {
                 Text("Animazioni dichiarate", style = MaterialTheme.typography.titleMedium,
                     color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
                 if (state.perceived.animationResults.isEmpty()) {
                     Text("Nessuna animazione dichiarata", style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver)
                 }
                 state.perceived.animationResults.forEach { r ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(AppDensity.SCREEN_V_PADDING_DP.dp)) {
                         Text(r.statusText, style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver)
                         Button(onClick = { onRemoveAnimation(r.spec.name) }) { Text("Rimuovi") }
                     }
-                    Spacer(Modifier.height(6.dp))
+                    Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(AppDensity.SCREEN_V_PADDING_DP.dp)) {
                     AnimationKind.entries.forEach { kind ->
                         Button(onClick = { animKind = kind }) { Text(kind.label) }
                     }
                 }
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
                 Text("Tipo selezionato: ${animKind.label}", style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver)
                 OutlinedTextField(value = animName, onValueChange = { animName = it },
                     label = { Text("Nome animazione") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(value = animDuration, onValueChange = { animDuration = it },
                     label = { Text("Durata (ms)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
                 Button(onClick = { onAddAnimation(animName, animKind, animDuration) }) { Text("Aggiungi animazione dichiarata") }
             }
         }
