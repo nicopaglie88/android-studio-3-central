@@ -31,6 +31,8 @@ fun SedutaScreen(
     onBack: () -> Unit = {},
     onToggleSet: (exercisePosition: Int, setPosition: Int) -> Unit = { _, _ -> },
     onClose: () -> Unit = {},
+    /** Testo battito live BLE (passo 238): null = riga non mostrata. */
+    hrLiveText: String? = null,
 ) {
     Scaffold(containerColor = EvoTokens.Bg) { padding ->
         Column(
@@ -49,6 +51,10 @@ fun SedutaScreen(
                 state.volumeText?.let {
                     Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
                     Text(it, style = MaterialTheme.typography.bodySmall.copy(fontSize = AppDensity.SMALL_SP.sp), color = EvoTokens.SilverDim)
+                }
+                hrLiveText?.let {
+                    Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
+                    Text(it, style = MaterialTheme.typography.bodyMedium.copy(fontSize = AppDensity.BODY_SP.sp), color = EvoTokens.Primary)
                 }
             }
             state.exercises.forEach { block ->
