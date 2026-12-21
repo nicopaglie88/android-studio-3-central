@@ -4,6 +4,8 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.LaunchedEffect
 import androidx.health.connect.client.PermissionController
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -622,6 +624,14 @@ class MainActivity : ComponentActivity() {
             val hcPermissionLauncher = rememberLauncherForActivityResult(
                 PermissionController.createRequestPermissionResultContract()
             ) { granted -> evoluzioneViewModel.onHealthConnectPermissionsResult(granted) }
+            // BLE battito live (passo 238): client creato una volta; scan/
+            // connessione attivi solo con la schermata Seduta visibile.
+            val bleClient = remember { it.evoluzione.evo4.data.ble.AndroidBleHeartRateClient(this) }
+            val blePhase by bleClient.phase.collectAsState()
+            val bleStats by bleClient.stats.collectAsState()
+            val blePermissionLauncher = rememberLauncherForActivityResult(
+                ActivityResultContracts.RequestMultiplePermissions()
+            ) { bleClient.start() }
             EvoTheme {
                 var showEvoluzione by remember { mutableStateOf(false) }
                 var showAllenamento by remember { mutableStateOf(false) }
@@ -1447,6 +1457,16 @@ class MainActivity : ComponentActivity() {
                             onSetActive = { planEditViewModel.setActive() })
                     }
                 } else if (showSeduta) {
+                    // BLE: avvio/stop legati alla visibilita' della Seduta;
+                    // permessi chiesti una volta se mancano, poi start diretto.
+                    LaunchedEffect(showSeduta) {
+                        if (bleClient.hasPermissions()) bleClient.start()
+                        else blePermissionLauncher.launch(
+                            it.evoluzione.evo4.data.ble.BleTransportLogic.RUNTIME_PERMISSIONS.toTypedArray())
+                    }
+                    androidx.compose.runtime.DisposableEffect(showSeduta) {
+                        onDispose { bleClient.stop() }
+                    }
                     val sedutaState by sedutaViewModel.state.collectAsState()
                     val currentSeduta = sedutaState
                     if (currentSeduta == null) {
@@ -1457,7 +1477,22 @@ class MainActivity : ComponentActivity() {
                         SedutaScreen(currentSeduta,
                             onBack = { showSeduta = false; allenamentoViewModel.load() },
                             onToggleSet = { exPos, setPos -> sedutaViewModel.toggle(exPos, setPos) },
-                            onClose = { sedutaViewModel.close() })
+                            onClose = { sedutaViewModel.close() },
+                            hrLiveText = when {
+                                blePhase == it.evoluzione.evo4.data.ble.BlePhase.SCANNING ||
+                                    blePhase == it.evoluzione.evo4.data.ble.BlePhase.CONNECTING ||
+                                    blePhase == it.evoluzione.evo4.data.ble.BlePhase.DISCOVERING ->
+                                    it.evoluzione.evo4.data.ble.BleTransportLogic.phaseText(blePhase)
+                                else -> it.evoluzione.evo4.data.ble.BleHeartRateSession.statusText(
+                                    permissionGranted = bleClient.hasPermissions(),
+                                    bluetoothOn = bleClient.isBluetoothOn(),
+                                    shareHeartRateEnabled = blePhase ==
+                                        it.evoluzione.evo4.data.ble.BlePhase.NOTIFYING ||
+                                        bleStats.accepted > 0,
+                                    deviceConnected = it.evoluzione.evo4.data.ble.BleTransportLogic
+                                        .isDeviceConnected(blePhase),
+                                    stats = bleStats, nowMs = System.currentTimeMillis())
+                            })
                     }
                 } else if (showAllenamento) {
                     val allenamentoState by allenamentoViewModel.state.collectAsState()
