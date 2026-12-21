@@ -21,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import it.evoluzione.evo4.ui.theme.AppDensity
 import it.evoluzione.evo4.ui.theme.EvoTokens
 
 /**
@@ -56,8 +57,8 @@ fun BackupScreen(state: BackupUiState, onBack: () -> Unit = {}, onVerify: (Strin
     Scaffold(containerColor = EvoTokens.Bg) { padding ->
         Column(
             Modifier.padding(padding).verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+                .padding(horizontal = AppDensity.SCREEN_H_PADDING_DP.dp, vertical = AppDensity.SCREEN_V_PADDING_DP.dp),
+            verticalArrangement = Arrangement.spacedBy(AppDensity.CARD_SPACING_DP.dp),
         ) {
             Text("‹ Indietro", style = MaterialTheme.typography.labelLarge, color = EvoTokens.Primary,
                 modifier = Modifier.clickable { onBack() })
@@ -67,7 +68,7 @@ fun BackupScreen(state: BackupUiState, onBack: () -> Unit = {}, onVerify: (Strin
             if (state.exportJson.isNotEmpty()) {
                 Text("EXPORT COMPLETO (JSON, con checksum)", style = MaterialTheme.typography.labelLarge, color = EvoTokens.SilverDim)
                 Column(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(EvoTokens.Surface).padding(18.dp),
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.Surface).padding(AppDensity.CARD_PADDING_DP.dp),
                 ) {
                     SelectionContainer {
                         Text(state.exportJson, style = MaterialTheme.typography.bodySmall, color = EvoTokens.Silver)
@@ -77,8 +78,8 @@ fun BackupScreen(state: BackupUiState, onBack: () -> Unit = {}, onVerify: (Strin
             if (excelState != null) {
                 Text("EXPORT EXCEL MULTISCHEDA (PIANO DICHIARATO)", style = MaterialTheme.typography.labelLarge, color = EvoTokens.SilverDim)
                 Column(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(EvoTokens.Surface).padding(18.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.Surface).padding(AppDensity.CARD_PADDING_DP.dp),
+                    verticalArrangement = Arrangement.spacedBy(AppDensity.SCREEN_V_PADDING_DP.dp),
                 ) {
                     Text(excelState.statusText, style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver)
                     Text("Generazione del file .xlsx reale: NON ancora collegata (dichiarato) — qui dichiari i fogli e vedi il piano e l'anteprima; nessun file viene generato o condiviso da questa schermata.",
@@ -93,8 +94,8 @@ fun BackupScreen(state: BackupUiState, onBack: () -> Unit = {}, onVerify: (Strin
                 }
                 excelState.plan.sheets.forEach { sheet ->
                     Column(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(EvoTokens.Surface).padding(18.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.Surface).padding(AppDensity.CARD_PADDING_DP.dp),
+                        verticalArrangement = Arrangement.spacedBy(AppDensity.SCREEN_V_PADDING_DP.dp),
                     ) {
                         Text(sheet.name, style = MaterialTheme.typography.titleMedium, color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
                         Text(
@@ -135,8 +136,8 @@ fun BackupScreen(state: BackupUiState, onBack: () -> Unit = {}, onVerify: (Strin
             if (jsonSchemaState != null) {
                 Text("SCHEMA JSON DEL BACKUP (DOCUMENTO DICHIARATO)", style = MaterialTheme.typography.labelLarge, color = EvoTokens.SilverDim)
                 Column(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(EvoTokens.Surface).padding(18.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.Surface).padding(AppDensity.CARD_PADDING_DP.dp),
+                    verticalArrangement = Arrangement.spacedBy(AppDensity.SCREEN_V_PADDING_DP.dp),
                 ) {
                     Text(jsonSchemaState.statusText, style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver)
                     Text("Validazione solo STRUTTURALE contro lo schema dichiarato: l'integrita' del checksum resta alla verifica backup qui sotto, mai presunta da questa sezione.",
@@ -157,8 +158,8 @@ fun BackupScreen(state: BackupUiState, onBack: () -> Unit = {}, onVerify: (Strin
                 }
                 if (jsonSchemaState.hasDeclaredDocument) {
                     Column(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(EvoTokens.Surface).padding(18.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.Surface).padding(AppDensity.CARD_PADDING_DP.dp),
+                        verticalArrangement = Arrangement.spacedBy(AppDensity.SCREEN_V_PADDING_DP.dp),
                     ) {
                         Text("Documento dichiarato da validare (testo esatto, mai corretto)", style = MaterialTheme.typography.titleMedium, color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
                         SelectionContainer {
@@ -183,8 +184,8 @@ fun BackupScreen(state: BackupUiState, onBack: () -> Unit = {}, onVerify: (Strin
             if (importPreflightState != null) {
                 Text("IMPORT EXCEL/JSON (PREFLIGHT, ANTEPRIMA, CONFLITTI, CONFERMA)", style = MaterialTheme.typography.labelLarge, color = EvoTokens.SilverDim)
                 Column(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(EvoTokens.Surface).padding(18.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.Surface).padding(AppDensity.CARD_PADDING_DP.dp),
+                    verticalArrangement = Arrangement.spacedBy(AppDensity.SCREEN_V_PADDING_DP.dp),
                 ) {
                     Text(importPreflightState.statusText, style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver)
                     Text("Questa sezione NON applica nulla: mostra preflight e anteprima contro l'archivio locale e produce solo la decisione con le liste finali secondo le risoluzioni dichiarate. L'applicazione reale resta il pulsante «Applica import» qui sotto. Import Excel: lettore XLSX e conversione in record NON collegati (dichiarato) — il preflight Excel e' solo strutturale e non e' mai confermabile.",
@@ -210,8 +211,8 @@ fun BackupScreen(state: BackupUiState, onBack: () -> Unit = {}, onVerify: (Strin
                 }
                 importPreflightState.preflight?.entries?.forEach { entry ->
                     Column(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(EvoTokens.Surface).padding(18.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.Surface).padding(AppDensity.CARD_PADDING_DP.dp),
+                        verticalArrangement = Arrangement.spacedBy(AppDensity.SCREEN_V_PADDING_DP.dp),
                     ) {
                         Text("${entry.section} · ${entry.key} · ${entry.action}", style = MaterialTheme.typography.titleMedium, color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
                         Text("In arrivo: ${entry.incomingSummary}", style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
