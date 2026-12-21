@@ -20,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import it.evoluzione.evo4.ui.theme.AppDensity
 import it.evoluzione.evo4.ui.theme.EvoTokens
 
 /**
@@ -52,18 +53,18 @@ fun ChatGuideScreen(
     Scaffold(containerColor = EvoTokens.Bg) { padding ->
         Column(
             Modifier.padding(padding).verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+                .padding(horizontal = AppDensity.SCREEN_H_PADDING_DP.dp, vertical = AppDensity.SCREEN_V_PADDING_DP.dp),
+            verticalArrangement = Arrangement.spacedBy(AppDensity.CARD_SPACING_DP.dp),
         ) {
             Text("‹ Indietro", style = MaterialTheme.typography.labelLarge, color = EvoTokens.Primary,
                 modifier = Modifier.clickable { onBack() })
             Text("Guida diario da chat", style = MaterialTheme.typography.headlineSmall,
                 color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
             Column(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(EvoTokens.Surface).padding(18.dp),
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.Surface).padding(AppDensity.CARD_PADDING_DP.dp),
             ) {
                 Text(state.statusText, style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Gold)
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
                 Text(
                     "Tutto cio' che questa schermata mostra e' DICHIARATO qui e salvato in locale su questo " +
                         "dispositivo: la proposta arriva dalla chat solo come testo dichiarato dall'utente, " +
@@ -71,54 +72,54 @@ fun ChatGuideScreen(
                         "conferma esplicita di revisione. L'inserimento reale nel Diario NON e' collegato.",
                     style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
                 state.savedMessage?.let { msg ->
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
                     Text(msg, style = MaterialTheme.typography.bodySmall, color = EvoTokens.Gold)
                 }
             }
             Column(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(EvoTokens.Surface).padding(18.dp),
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.Surface).padding(AppDensity.CARD_PADDING_DP.dp),
             ) {
                 Text("Passi guida", style = MaterialTheme.typography.titleMedium,
                     color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
                 state.guide.steps.forEach { s ->
                     Text(s.statusText, style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver)
-                    Spacer(Modifier.height(6.dp))
+                    Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
                 }
                 val draft = state.guide.draft
                 Text(draft?.statusText ?: (state.guide.draftBlockedReason ?: "Bozza non disponibile"),
                     style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver)
             }
             Column(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(EvoTokens.Surface).padding(18.dp),
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.Surface).padding(AppDensity.CARD_PADDING_DP.dp),
             ) {
                 Text("Accessibilita' dichiarata", style = MaterialTheme.typography.titleMedium,
                     color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
                 ChatGuideA11ySpec.forEach { spec ->
                     val declared = spec.id in state.declaredA11y
                     Text("${spec.label}: ${if (declared) "dichiarato" else "NON dichiarato, mai presunto soddisfatto"}",
                         style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(AppDensity.SCREEN_V_PADDING_DP.dp)) {
                         Button(onClick = { onAddA11y(spec.id) }) { Text("Dichiara") }
                         Button(onClick = { onRemoveA11y(spec.id) }) { Text("Rimuovi") }
                     }
-                    Spacer(Modifier.height(6.dp))
+                    Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
                 }
             }
             Column(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(EvoTokens.Surface).padding(18.dp),
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.Surface).padding(AppDensity.CARD_PADDING_DP.dp),
             ) {
                 Text("Proposta dichiarata", style = MaterialTheme.typography.titleMedium,
                     color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
                 val p = state.proposal
                 Text("Proposta salvata: pasto ${p.mealType ?: "NON dichiarato"}, alimento ${p.foodName ?: "NON dichiarato"}, " +
                     "quantita' ${p.quantity ?: "NON dichiarata"} ${p.quantityUnit ?: ""}, kcal ${p.caloriesKcal ?: "NON dichiarate"}, " +
                     "revisione ${if (p.reviewConfirmed) "confermata in modo dichiarato" else "NON confermata, mai presunta"}",
                     style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver)
-                Spacer(Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(AppDensity.SCREEN_V_PADDING_DP.dp)) {
                     ChatGuideMealTypes.forEach { (code, label) ->
                         Button(onClick = { selectedMeal = code }) { Text(label) }
                     }
@@ -139,14 +140,14 @@ fun ChatGuideScreen(
                     label = { Text("Carboidrati g (vuoto = N/D)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(value = fatText, onValueChange = { fatText = it },
                     label = { Text("Grassi g (vuoto = N/D)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(AppDensity.SCREEN_V_PADDING_DP.dp)) {
                     Button(onClick = { review = true }) { Text("Revisione confermata") }
                     Button(onClick = { review = false }) { Text("Non confermata") }
                 }
                 Text("Revisione selezionata: ${if (review) "conferma esplicita dichiarata" else "NON confermata"}",
                     style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver)
-                Spacer(Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(AppDensity.SCREEN_V_PADDING_DP.dp)) {
                     Button(onClick = { onSetProposal(selectedMeal, foodText, quantityText, unitText, caloriesText, proteinText, carbsText, fatText, review) }) { Text("Dichiara proposta") }
                     Button(onClick = { onClearProposal() }) { Text("Rimuovi proposta") }
                 }
