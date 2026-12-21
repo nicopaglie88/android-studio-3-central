@@ -20,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import it.evoluzione.evo4.ui.theme.AppDensity
 import it.evoluzione.evo4.ui.theme.EvoTokens
 
 /**
@@ -47,18 +48,18 @@ fun SyncStatusScreen(
     Scaffold(containerColor = EvoTokens.Bg) { padding ->
         Column(
             Modifier.padding(padding).verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+                .padding(horizontal = AppDensity.SCREEN_H_PADDING_DP.dp, vertical = AppDensity.SCREEN_V_PADDING_DP.dp),
+            verticalArrangement = Arrangement.spacedBy(AppDensity.CARD_SPACING_DP.dp),
         ) {
             Text("‹ Indietro", style = MaterialTheme.typography.labelLarge, color = EvoTokens.Primary,
                 modifier = Modifier.clickable { onBack() })
             Text("Stato sync unico", style = MaterialTheme.typography.headlineSmall,
                 color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
             Column(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(EvoTokens.Surface).padding(18.dp),
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.Surface).padding(AppDensity.CARD_PADDING_DP.dp),
             ) {
                 Text(state.statusText, style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Gold)
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
                 Text(
                     "Tutto cio' che questa schermata mostra e' DICHIARATO qui e salvato in locale su questo " +
                         "dispositivo: ultimo successo unico = il successo dichiarato piu' recente tra le " +
@@ -66,19 +67,19 @@ fun SyncStatusScreen(
                         "reale NON e' collegato: nessun evento e' letto dalle fonti reali.",
                     style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
                 state.savedMessage?.let { msg ->
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
                     Text(msg, style = MaterialTheme.typography.bodySmall, color = EvoTokens.Gold)
                 }
             }
             Column(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(EvoTokens.Surface).padding(18.dp),
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.Surface).padding(AppDensity.CARD_PADDING_DP.dp),
             ) {
                 Text("Fonti sync", style = MaterialTheme.typography.titleMedium,
                     color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
                 state.unified.sources.forEach { s ->
                     Text(s.statusText, style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver)
-                    Spacer(Modifier.height(6.dp))
+                    Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
                 }
                 val err = state.unified.latestError
                 Text(if (err == null) "Diagnostica errore: nessun errore dichiarato"
@@ -86,29 +87,29 @@ fun SyncStatusScreen(
                     style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver)
             }
             Column(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(EvoTokens.Surface).padding(18.dp),
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.Surface).padding(AppDensity.CARD_PADDING_DP.dp),
             ) {
                 Text("Istante di riferimento", style = MaterialTheme.typography.titleMedium,
                     color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
                 Text(if (state.referenceNowMillis > 0L) "Riferimento dichiarato: ${state.referenceNowMillis} (epoch millis)"
                     else "Riferimento NON dichiarato: gli eventi futuri non sono rifiutati e l'istante non e' mai presunto dall'orologio",
                     style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver)
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
                 OutlinedTextField(value = referenceText, onValueChange = { referenceText = it },
                     label = { Text("Istante di riferimento (epoch millis)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                Spacer(Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(AppDensity.SCREEN_V_PADDING_DP.dp)) {
                     Button(onClick = { onSetReference(referenceText) }) { Text("Dichiara riferimento") }
                     Button(onClick = { onClearReference() }) { Text("Rimuovi") }
                 }
             }
             Column(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(EvoTokens.Surface).padding(18.dp),
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.Surface).padding(AppDensity.CARD_PADDING_DP.dp),
             ) {
                 Text("Eventi dichiarati", style = MaterialTheme.typography.titleMedium,
                     color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
                 if (state.events.isEmpty()) {
                     Text("Nessun evento sync dichiarato: ultimo successo MAI dichiarato, mai presunto",
                         style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver)
@@ -121,17 +122,17 @@ fun SyncStatusScreen(
                         (e.errorMessage?.let { " · $it" } ?: ""),
                         style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver)
                     Button(onClick = { onRemoveEvent(e.sourceId, e.outcome, e.atMillis) }) { Text("Rimuovi evento") }
-                    Spacer(Modifier.height(6.dp))
+                    Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(AppDensity.SCREEN_V_PADDING_DP.dp)) {
                     SyncSourcesSpec.forEach { spec ->
                         Button(onClick = { selectedSource = spec.id }) { Text(spec.label) }
                     }
                 }
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
                 Text("Fonte selezionata: ${SyncSourcesSpec.first { it.id == selectedSource }.label}",
                     style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(AppDensity.SCREEN_V_PADDING_DP.dp)) {
                     Button(onClick = { selectedOutcome = SyncOutcome.SUCCESS }) { Text("Successo") }
                     Button(onClick = { selectedOutcome = SyncOutcome.FAILURE }) { Text("Errore") }
                 }
@@ -145,7 +146,7 @@ fun SyncStatusScreen(
                     label = { Text("Messaggio errore dichiarato (solo errori)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(value = recordsText, onValueChange = { recordsText = it },
                     label = { Text("Record dichiarati (vuoto = non dichiarato)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
                 Button(onClick = { onAddEvent(selectedSource, selectedOutcome, atText, codeText, messageText, recordsText) }) { Text("Dichiara evento") }
             }
         }
