@@ -193,6 +193,15 @@ class MainActivity : ComponentActivity() {
     private fun connectGoogle() {
         flowLog.clear()
         val prefs = getSharedPreferences("sonda", Context.MODE_PRIVATE)
+        // Codice gia' ricevuto ma scambio fallito (es. DNS): riprova lo scambio
+        // senza rifare il consenso, se il codice ha meno di 10 minuti.
+        val pending = prefs.getString("pending_code", "") ?: ""
+        val pendingAge = System.currentTimeMillis() - prefs.getLong("pending_ts", 0L)
+        if (pending.isNotEmpty() && pendingAge < 10 * 60 * 1000L) {
+            status1("Passo 1: ho un codice gia' ricevuto ${pendingAge / 1000} s fa e non ancora scambiato: riprovo lo scambio senza rifare il consenso.")
+            Thread { exchangeCode(pending) }.start()
+            return
+        }
         val hasRefresh = !(prefs.getString("refresh", "") ?: "").isEmpty()
         if (hasRefresh) {
             status1("Passo 1: trovato un collegamento salvato, provo a rinnovarlo senza consenso...")
@@ -260,7 +269,13 @@ class MainActivity : ComponentActivity() {
                 sock.getOutputStream().write(("HTTP/1.1 200 OK\r\nContent-Type: text/html\r\n\r\n" + body).toByteArray())
                 sock.close()
                 when {
-                    code != null -> { status1("Passo 3: codice di ritorno ricevuto dal browser."); exchangeCode(Uri.decode(code)) }
+                    code != null -> {
+                        val decoded = Uri.decode(code)
+                        getSharedPreferences("sonda", Context.MODE_PRIVATE).edit()
+                            .putString("pending_code", decoded).putLong("pending_ts", System.currentTimeMillis()).apply()
+                        status1("Passo 3: codice di ritorno ricevuto dal browser e salvato.")
+                        exchangeCode(decoded)
+                    }
                     err != null -> status1("ERRORE al passo 3: Google ha rifiutato il consenso (error=$err).")
                     else -> status1("ERRORE al passo 3: ritorno senza codice: $line")
                 }
@@ -298,17 +313,27 @@ class MainActivity : ComponentActivity() {
 
     private fun exchangeCode(code: String) {
         status1("Passo 4: scambio il codice con il token di accesso...")
-        try {
-            val prefs2 = getSharedPreferences("sonda", Context.MODE_PRIVATE)
-            val form = "client_id=${enc(prefs2.getString("cid", "") ?: "")}" +
-                "&client_secret=${enc(prefs2.getString("csec", "") ?: "")}" +
-                "&code=${enc(code)}&code_verifier=${enc(prefs2.getString("verifier", pkceVerifier) ?: pkceVerifier)}" +
-                "&grant_type=authorization_code&redirect_uri=${enc("http://127.0.0.1:8765")}"
-            saveTokens(tokenPost(form))
-            status1("ESITO: collegato. Ora premi 1B per scaricare i campioni.")
-        } catch (e: Exception) {
-            status1("ERRORE al passo 4 (scambio token): ${e.message}")
+        val prefs2 = getSharedPreferences("sonda", Context.MODE_PRIVATE)
+        val form = "client_id=${enc(prefs2.getString("cid", "") ?: "")}" +
+            "&client_secret=${enc(prefs2.getString("csec", "") ?: "")}" +
+            "&code=${enc(code)}&code_verifier=${enc(prefs2.getString("verifier", pkceVerifier) ?: pkceVerifier)}" +
+            "&grant_type=authorization_code&redirect_uri=${enc("http://127.0.0.1:8765")}"
+        // Fino a 4 tentativi: i fallimenti di rete/DNS sono transitori e il
+        // codice resta valido ~10 minuti se non e' mai arrivato a Google.
+        var lastErr = ""
+        for (attempt in 1..4) {
+            try {
+                saveTokens(tokenPost(form))
+                prefs2.edit().remove("pending_code").remove("pending_ts").apply()
+                status1("ESITO: collegato (tentativo $attempt). Ora premi 1B per scaricare i campioni.")
+                return
+            } catch (e: Exception) {
+                lastErr = e.message ?: e.toString()
+                status1("Tentativo $attempt fallito: $lastErr")
+                if (attempt < 4) { try { Thread.sleep(3000) } catch (ie: InterruptedException) { } }
+            }
         }
+        status1("ERRORE al passo 4 (scambio token) dopo 4 tentativi: $lastErr\nIl codice ricevuto resta salvato: premi 1A entro 10 minuti e riprovo lo scambio senza rifare il consenso. Se l'errore parla di DNS/host, cambia rete (Wi-Fi ↔ dati mobili) e riprova.")
     }
 
     /** Rinnova l'access token col refresh token salvato. True se riuscito. */
