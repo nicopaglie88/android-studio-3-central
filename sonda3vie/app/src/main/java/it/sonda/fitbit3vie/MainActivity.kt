@@ -79,6 +79,8 @@ class MainActivity : ComponentActivity() {
     private lateinit var log3: TextView
     private lateinit var clientIdInput: EditText
     private lateinit var clientSecretInput: EditText
+    private lateinit var codeInput: EditText
+    private var isListening = false
     private var exportAll = JSONObject()
     private val handler = Handler(Looper.getMainLooper())
 
@@ -119,6 +121,7 @@ class MainActivity : ComponentActivity() {
 
         clientIdInput = EditText(this).apply { hint = "Client ID (client desktop Google Cloud)"; setText(prefs.getString("cid", "")) }
         clientSecretInput = EditText(this).apply { hint = "Client secret"; setText(prefs.getString("csec", "")) }
+        codeInput = EditText(this).apply { hint = "Se il browser dà errore: copia qui l'indirizzo completo dalla barra del browser" }
         log1 = log(); log2 = log(); log3 = log()
 
         val col = LinearLayout(this).apply {
@@ -133,6 +136,13 @@ class MainActivity : ComponentActivity() {
                 startOAuth()
             })
             addView(btn("1B · Scarica campioni ultimi 7 giorni") { scope.launch { fetchApiSamples() } })
+            addView(codeInput)
+            addView(btn("1C · Usa l'indirizzo incollato sopra") {
+                val raw = codeInput.text.toString().trim()
+                val code = Regex("code=([^&\\s]+)").find(raw)?.groupValues?.get(1) ?: raw
+                if (code.isEmpty()) { log1.text = "Incolla prima l'indirizzo dal browser." }
+                else { log1.text = "Scambio il codice..."; Thread { exchangeCode(Uri.decode(code)) }.start() }
+            })
             addView(log1)
             addView(tv("VIA 2 · Health Connect (telefono)", 16f))
             addView(btn("2 · Permessi + leggi ultimi 7 giorni") { hcContract.launch(hcPerms) })
@@ -163,6 +173,8 @@ class MainActivity : ComponentActivity() {
         if (cid.isEmpty()) { log1.text = "Inserisci prima il Client ID."; return }
         val bytes = ByteArray(32); SecureRandom().nextBytes(bytes)
         pkceVerifier = Base64.encodeToString(bytes, Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING)
+        getSharedPreferences("sonda", Context.MODE_PRIVATE).edit()
+            .putString("verifier", pkceVerifier).putBoolean("awaiting", true).apply()
         val digest = MessageDigest.getInstance("SHA-256").digest(pkceVerifier.toByteArray(Charsets.US_ASCII))
         val challenge = Base64.encodeToString(digest, Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING)
         val scopes = listOf(
@@ -183,7 +195,15 @@ class MainActivity : ComponentActivity() {
         startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
     }
 
+    override fun onResume() {
+        super.onResume()
+        val awaiting = getSharedPreferences("sonda", Context.MODE_PRIVATE).getBoolean("awaiting", false)
+        if (awaiting && !isListening) Thread { waitLoopbackCode() }.start()
+    }
+
     private fun waitLoopbackCode() {
+        if (isListening) return
+        isListening = true
         try {
             ServerSocket(8765, 0, InetAddress.getByName("127.0.0.1")).use { srv ->
                 srv.soTimeout = 300_000
@@ -198,14 +218,15 @@ class MainActivity : ComponentActivity() {
             }
         } catch (e: Exception) {
             runOnUiThread { log1.text = "Attesa consenso fallita: ${e.message}" }
-        }
+        } finally { isListening = false }
     }
 
     private fun exchangeCode(code: String) {
         try {
-            val form = "client_id=${enc(clientIdInput.text.toString().trim())}" +
-                "&client_secret=${enc(clientSecretInput.text.toString().trim())}" +
-                "&code=${enc(code)}&code_verifier=${enc(pkceVerifier)}" +
+            val prefs2 = getSharedPreferences("sonda", Context.MODE_PRIVATE)
+            val form = "client_id=${enc(prefs2.getString("cid", "") ?: "")}" +
+                "&client_secret=${enc(prefs2.getString("csec", "") ?: "")}" +
+                "&code=${enc(code)}&code_verifier=${enc(prefs2.getString("verifier", pkceVerifier) ?: pkceVerifier)}" +
                 "&grant_type=authorization_code&redirect_uri=${enc("http://127.0.0.1:8765")}"
             val conn = URL("https://oauth2.googleapis.com/token").openConnection() as HttpURLConnection
             conn.requestMethod = "POST"; conn.doOutput = true
@@ -215,7 +236,8 @@ class MainActivity : ComponentActivity() {
             val tok = JSONObject(txt)
             getSharedPreferences("sonda", Context.MODE_PRIVATE).edit()
                 .putString("access", tok.optString("access_token"))
-                .putString("refresh", tok.optString("refresh_token")).apply()
+                .putString("refresh", tok.optString("refresh_token"))
+                .putBoolean("awaiting", false).apply()
             runOnUiThread { log1.text = "Collegato. Ora premi 1B per scaricare i campioni." }
         } catch (e: Exception) {
             runOnUiThread { log1.text = "Scambio token fallito: ${e.message}" }
