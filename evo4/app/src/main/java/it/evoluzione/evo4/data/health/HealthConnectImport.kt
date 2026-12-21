@@ -16,8 +16,9 @@ import it.evoluzione.evo4.evoluzione.SourceStatus
  *   di sola lettura: disponibilità o permessi parziali NON sono un
  *   collegamento (niente dati letti a metà spacciati per completi);
  * - Zepp (bilancia) passa dallo stesso canale HC: collegata solo nelle
- *   stesse condizioni, e il riepilogo lo dichiara (il peso letto via HC
- *   resta source «health_connect», mai un source Zepp inventato);
+ *   stesse condizioni, e il riepilogo lo dichiara; dal passo 235 il record
+ *   peso porta source «zepp» SOLO se l'origine reale nei metadati HC e'
+ *   un'app Zepp (HealthConnectOrigin), mai attribuita a sensazione;
  * - import senza record = «nessun dato», mai «aggiornato» generico;
  *   valori scartati dal mapping restano conteggiati e dichiarati.
  */
@@ -63,13 +64,14 @@ object HealthConnectImport {
         if (applied == null) return statusText(availability, missing)
         val rejectedNote = if (mapping.rejected.isEmpty()) ""
             else " · ${mapping.rejected.size} valori scartati fuori range (dichiarati nel mapping)"
+        val zeppNote = if (mapping.records.any { it.source == HealthConnectOrigin.SOURCE_ZEPP }) " · peso attribuito a Zepp (origine verificata nei metadati Health Connect)" else ""
         return when {
             mapping.records.isEmpty() && mapping.rejected.isEmpty() ->
                 "Health Connect: nessun dato negli ultimi $IMPORT_DAYS giorni, nessun valore scritto"
             applied.inserted == 0 && applied.updated == 0 ->
-                "Health Connect: già aggiornato, ${applied.skipped} valori invariati, nessun duplicato$rejectedNote"
+                "Health Connect: già aggiornato, ${applied.skipped} valori invariati, nessun duplicato$rejectedNote$zeppNote"
             else ->
-                "Health Connect: ${applied.inserted} valori nuovi, ${applied.updated} aggiornati, ${applied.skipped} invariati$rejectedNote"
+                "Health Connect: ${applied.inserted} valori nuovi, ${applied.updated} aggiornati, ${applied.skipped} invariati$rejectedNote$zeppNote"
         }
     }
 }
