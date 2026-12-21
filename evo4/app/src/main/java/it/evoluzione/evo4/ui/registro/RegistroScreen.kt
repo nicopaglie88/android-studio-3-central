@@ -15,6 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import it.evoluzione.evo4.ui.theme.AppDensity
 import it.evoluzione.evo4.ui.theme.EvoTokens
 import java.time.Instant
 import java.time.ZoneId
@@ -39,48 +40,48 @@ fun RegistroScreen(
     Scaffold(containerColor = EvoTokens.Bg) { padding ->
         Column(
             Modifier.padding(padding).verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+                .padding(horizontal = AppDensity.SCREEN_H_PADDING_DP.dp, vertical = AppDensity.SCREEN_V_PADDING_DP.dp),
+            verticalArrangement = Arrangement.spacedBy(AppDensity.CARD_SPACING_DP.dp),
         ) {
             Text("‹ Indietro", style = MaterialTheme.typography.labelLarge, color = EvoTokens.Primary,
                 modifier = Modifier.clickable { onBack() })
             Text("Registro modifiche", style = MaterialTheme.typography.headlineSmall,
                 color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
             Column(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(EvoTokens.Surface).padding(18.dp),
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.Surface).padding(AppDensity.CARD_PADDING_DP.dp),
             ) {
                 Text(state.statusText, style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Gold)
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
                 Text(
                     "Nessuna sezione registra ancora le modifiche in automatico: il registro si popola quando le altre sezioni lo alimenteranno. Nessuna voce simulata.",
                     style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
                 state.savedMessage?.let { msg ->
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
                     Text(msg, style = MaterialTheme.typography.bodySmall, color = EvoTokens.Gold)
                 }
             }
             if (state.totalCount > 0) {
                 Column(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(EvoTokens.Surface).padding(18.dp),
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.Surface).padding(AppDensity.CARD_PADDING_DP.dp),
                 ) {
                     Text("Riepilogo per azione", style = MaterialTheme.typography.titleMedium,
                         color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
                     ChangeAction.entries.forEach { action ->
                         val n = state.countsByAction[action] ?: 0
                         if (n > 0) {
                             Text("${actionLabel(action)}: $n", style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver,
-                                modifier = Modifier.padding(vertical = 2.dp))
+                                modifier = Modifier.padding(vertical = (AppDensity.INNER_GAP_DP / 2).dp))
                         }
                     }
                 }
                 Column(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(EvoTokens.Surface).padding(18.dp),
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.Surface).padding(AppDensity.CARD_PADDING_DP.dp),
                 ) {
                     Text("Filtro", style = MaterialTheme.typography.titleMedium,
                         color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
-                    Spacer(Modifier.height(8.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(AppDensity.CARD_SPACING_DP.dp)) {
                         Text("Tutte", style = MaterialTheme.typography.labelLarge,
                             color = if (state.filterEntity == null) EvoTokens.Gold else EvoTokens.Primary,
                             modifier = Modifier.clickable { onSetFilterEntity(null) })
@@ -90,7 +91,7 @@ fun RegistroScreen(
                                 modifier = Modifier.clickable { onSetFilterEntity(entity) })
                         }
                     }
-                    Spacer(Modifier.height(10.dp))
+                    Spacer(Modifier.height(AppDensity.CARD_SPACING_DP.dp))
                     OutlinedTextField(
                         value = state.filterQuery,
                         onValueChange = { onSetFilterQuery(it) },
@@ -98,21 +99,21 @@ fun RegistroScreen(
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    Spacer(Modifier.height(6.dp))
+                    Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
                     Text("Voci visibili: ${state.visibleEntries.size} di ${state.totalCount}",
                         style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
                 }
                 Column(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(EvoTokens.Surface).padding(18.dp),
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.Surface).padding(AppDensity.CARD_PADDING_DP.dp),
                 ) {
                     Text("Voci", style = MaterialTheme.typography.titleMedium,
                         color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
                     if (state.visibleEntries.isEmpty()) {
                         Text("Nessuna voce corrisponde al filtro corrente", style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver)
                     }
                     state.visibleEntries.forEach { e ->
-                        Column(Modifier.padding(vertical = 4.dp)) {
+                        Column(Modifier.padding(vertical = AppDensity.INNER_GAP_DP.dp)) {
                             Text(
                                 "${timeFmt.format(Instant.ofEpochMilli(e.atMs))} · ${entityLabel(e.entity)} · ${actionLabel(e.action)} · ${sourceLabel(e.source)}",
                                 style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver)
@@ -132,27 +133,27 @@ fun RegistroScreen(
             }
             if (state.anomalies.isNotEmpty()) {
                 Column(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(EvoTokens.Surface).padding(18.dp),
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.Surface).padding(AppDensity.CARD_PADDING_DP.dp),
                 ) {
                     Text("Anomalie da verificare", style = MaterialTheme.typography.titleMedium,
                         color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
                     state.anomalies.forEach { a ->
                         Text("${anomalyLabel(a.kind)} (${a.entryId}): ${a.description}",
                             style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver,
-                            modifier = Modifier.padding(vertical = 2.dp))
+                            modifier = Modifier.padding(vertical = (AppDensity.INNER_GAP_DP / 2).dp))
                     }
-                    Spacer(Modifier.height(6.dp))
+                    Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
                     Text("Le anomalie vengono segnalate, mai risolte in silenzio riscrivendo la storia.",
                         style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
                 }
             }
             Column(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(EvoTokens.Surface).padding(18.dp),
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.Surface).padding(AppDensity.CARD_PADDING_DP.dp),
             ) {
                 Text("Come funziona", style = MaterialTheme.typography.titleMedium,
                     color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
                 Text(state.noteText, style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
             }
         }
