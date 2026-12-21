@@ -7,7 +7,7 @@ package it.evoluzione.evo4.ui.statosync
  *   dal chiamante e l'istante di riferimento ("ora") e' dichiarato;
  * - STRUTTURA fissa di 5 fonti sync: Supabase, Health Connect,
  *   Zepp via Health Connect (fonte distinta, come da piano fonti),
- *   Fitbit diretto e Backup Drive; id fonte sconosciuti rifiutati
+ *   Google Health lato server e Backup Drive; id fonte sconosciuti rifiutati
  *   conteggiati, mai mappati a indovinare su un'altra fonte;
  * - ULTIMO SUCCESSO unico = il successo dichiarato piu' recente
  *   tra tutte le fonti; nessun successo dichiarato = ultimo
@@ -40,7 +40,7 @@ val SyncSourcesSpec: List<SyncSourceSpec> = listOf(
     SyncSourceSpec("supabase", "Supabase (backend Evoluzione)"),
     SyncSourceSpec("health_connect", "Health Connect"),
     SyncSourceSpec("zepp_health_connect", "Zepp via Health Connect"),
-    SyncSourceSpec("fitbit", "Fitbit diretto"),
+    SyncSourceSpec("google_health", "Google Health lato server"),
     SyncSourceSpec("drive_backup", "Backup Drive"),
 )
 
@@ -186,7 +186,9 @@ fun parseSyncEvents(raw: String?): List<DeclaredSyncEvent> {
     for (line in raw.split("\n")) {
         val f = line.trim().split("|")
         if (f.size < 3) continue
-        val sourceId = f[0].trim()
+        // Alias legacy: eventi salvati con fonte «fitbit» (API Fitbit spenta
+        // il 2026-11-02) si rileggono come «google_health», mai persi.
+        val sourceId = if (f[0].trim() == "fitbit") "google_health" else f[0].trim()
         if (SyncSourcesSpec.none { it.id == sourceId }) continue
         val outcome = runCatching { SyncOutcome.valueOf(f[1].trim()) }.getOrNull() ?: continue
         val at = f[2].trim().toLongOrNull() ?: continue
