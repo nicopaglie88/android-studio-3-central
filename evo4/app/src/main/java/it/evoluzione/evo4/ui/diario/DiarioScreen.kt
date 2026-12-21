@@ -16,6 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import it.evoluzione.evo4.ui.theme.AppDensity
 import it.evoluzione.evo4.ui.theme.EvoTokens
 
 /**
@@ -49,8 +50,8 @@ fun DiarioScreen(
     Scaffold(containerColor = EvoTokens.Bg) { padding ->
         Column(
             Modifier.padding(padding).verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+                .padding(horizontal = AppDensity.SCREEN_H_PADDING_DP.dp, vertical = AppDensity.SCREEN_V_PADDING_DP.dp),
+            verticalArrangement = Arrangement.spacedBy(AppDensity.CARD_SPACING_DP.dp),
         ) {
             Text("‹ Indietro", style = MaterialTheme.typography.labelLarge, color = EvoTokens.Primary,
                 fontWeight = FontWeight.Bold, modifier = Modifier.clickable { onBack() })
@@ -64,9 +65,9 @@ fun DiarioScreen(
             state.meals.forEach { meal ->
                 val isSelected = meal.backendId == selectedMealId
                 Column(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp))
                         .background(if (isSelected) EvoTokens.SurfaceAlt else EvoTokens.Surface)
-                        .clickable { onSelectMeal(meal.backendId) }.padding(18.dp),
+                        .clickable { onSelectMeal(meal.backendId) }.padding(AppDensity.CARD_PADDING_DP.dp),
                 ) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Text(mealTypeLabel(meal.mealType), style = MaterialTheme.typography.titleMedium,
@@ -76,7 +77,7 @@ fun DiarioScreen(
                     }
                     Text(mealSummary(meal), style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
                     meal.items.forEachIndexed { index, item ->
-                        Spacer(Modifier.height(6.dp))
+                        Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Text("${item.foodName} — ${itemDetail(item)}",
                                 style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver)
@@ -90,11 +91,11 @@ fun DiarioScreen(
             }
 
             Column(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(EvoTokens.Surface).padding(18.dp),
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.Surface).padding(AppDensity.CARD_PADDING_DP.dp),
             ) {
                 Text("Nuovo pasto", style = MaterialTheme.typography.titleMedium, color = EvoTokens.Silver)
-                Spacer(Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(AppDensity.CARD_SPACING_DP.dp)) {
                     MEAL_TYPES.forEach { (code, label) ->
                         Text(label, style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Primary,
                             fontWeight = FontWeight.Bold,
@@ -105,21 +106,21 @@ fun DiarioScreen(
 
             if (state.meals.isNotEmpty()) {
                 Column(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(EvoTokens.Surface).padding(18.dp),
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.Surface).padding(AppDensity.CARD_PADDING_DP.dp),
                 ) {
                     Text("Aggiungi voce al pasto selezionato", style = MaterialTheme.typography.titleMedium, color = EvoTokens.Silver)
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
                     OutlinedTextField(itemName, { itemName = it }, label = { Text("Alimento") },
                         singleLine = true, modifier = Modifier.fillMaxWidth())
-                    Spacer(Modifier.height(8.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(AppDensity.SCREEN_V_PADDING_DP.dp)) {
                         OutlinedTextField(itemQty, { itemQty = it.filter { c -> c.isDigit() || c == ',' || c == '.' } },
                             label = { Text("Quantita' g") }, singleLine = true, modifier = Modifier.weight(1f))
                         OutlinedTextField(itemKcal, { itemKcal = it.filter { c -> c.isDigit() || c == ',' || c == '.' } },
                             label = { Text("kcal") }, singleLine = true, modifier = Modifier.weight(1f))
                     }
-                    Spacer(Modifier.height(8.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(AppDensity.SCREEN_V_PADDING_DP.dp)) {
                         OutlinedTextField(itemProtein, { itemProtein = it.filter { c -> c.isDigit() || c == ',' || c == '.' } },
                             label = { Text("Proteine g") }, singleLine = true, modifier = Modifier.weight(1f))
                         OutlinedTextField(itemCarbs, { itemCarbs = it.filter { c -> c.isDigit() || c == ',' || c == '.' } },
@@ -127,7 +128,7 @@ fun DiarioScreen(
                         OutlinedTextField(itemFat, { itemFat = it.filter { c -> c.isDigit() || c == ',' || c == '.' } },
                             label = { Text("Grassi g") }, singleLine = true, modifier = Modifier.weight(1f))
                     }
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
                     Text("Aggiungi voce", style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Primary,
                         fontWeight = FontWeight.Bold, modifier = Modifier.clickable {
                             if (itemName.isNotBlank()) {
