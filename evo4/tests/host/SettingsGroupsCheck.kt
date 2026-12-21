@@ -62,6 +62,8 @@ fun main() {
     check(parseEntryStates("account_sicurezza/accesso|CONFIGURED\nRotta senza stato\naccount_sicurezza/accesso|DEFAULT\nsconosciuto/x|CONFIGURED\nnotifiche/categorie|STATO_INVENTATO\nnotifiche/categorie|NOT_CONFIGURED") ==
         listOf("account_sicurezza/accesso" to SettingsEntryState.CONFIGURED, "notifiche/categorie" to SettingsEntryState.NOT_CONFIGURED)) { "parse tollerante: corrotti/sconosciuti/duplicati saltati, mai corretti" }
     check(parseEntryStates(null).isEmpty() && parseEntryStates("").isEmpty()) { "parse vuoto onesto" }
+    check(parseEntryStates("fonti_autorizzazioni/fitbit|CONFIGURED") == listOf("fonti_autorizzazioni/google_health" to SettingsEntryState.CONFIGURED)) { "alias legacy: stato salvato come fitbit riletto come google_health, mai perso" }
+    check(allKeys.contains("fonti_autorizzazioni/google_health") && !allKeys.contains("fonti_autorizzazioni/fitbit")) { "struttura: voce google_health presente, fitbit legacy fuori struttura" }
 
     println("SettingsGroupsCheck OK: otto gruppi P1-35 in sequenza P1-36..P1-43 con 27 voci di struttura, stato per voce solo dichiarato e non dichiarato mai presunto, id sconosciuti e duplicati rifiutati conteggiati con prima dichiarazione che vale, ricerca su titolo gruppo intero o singole voci con risultato vuoto dichiarato e mai voci inventate, persistenza roundtrip/tollerante")
 
