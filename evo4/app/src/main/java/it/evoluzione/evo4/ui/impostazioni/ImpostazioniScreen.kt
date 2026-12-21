@@ -19,6 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import it.evoluzione.evo4.ui.theme.AppDensity
 import it.evoluzione.evo4.ui.theme.EvoTokens
 
 /**
@@ -46,45 +47,45 @@ fun ImpostazioniScreen(
     Scaffold(containerColor = EvoTokens.Bg) { padding ->
         Column(
             Modifier.padding(padding).verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+                .padding(horizontal = AppDensity.SCREEN_H_PADDING_DP.dp, vertical = AppDensity.SCREEN_V_PADDING_DP.dp),
+            verticalArrangement = Arrangement.spacedBy(AppDensity.CARD_SPACING_DP.dp),
         ) {
             Text("‹ Indietro", style = MaterialTheme.typography.labelLarge, color = EvoTokens.Primary,
                 modifier = Modifier.clickable { onBack() })
             Text("Impostazioni", style = MaterialTheme.typography.headlineSmall,
                 color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
             Column(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(EvoTokens.Surface).padding(18.dp),
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.Surface).padding(AppDensity.CARD_PADDING_DP.dp),
             ) {
                 Text(state.summaryText, style = MaterialTheme.typography.titleMedium,
                     color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
                 Text(state.stepGoalText, style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver)
                 Text(state.weeklyWorkoutsText, style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver)
                 Text(state.weightGoalText, style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver)
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
                 Text(state.noteText, style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
             }
             Column(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(EvoTokens.Surface).padding(18.dp),
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.Surface).padding(AppDensity.CARD_PADDING_DP.dp),
             ) {
                 OutlinedTextField(stepGoal, { stepGoal = it.filter { c -> c.isDigit() } },
                     label = { Text("Obiettivo passi giornalieri (1.000–50.000)") },
                     singleLine = true, modifier = Modifier.fillMaxWidth())
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
                 OutlinedTextField(weekly, { weekly = it.filter { c -> c.isDigit() } },
                     label = { Text("Allenamenti a settimana (0–7)") },
                     singleLine = true, modifier = Modifier.fillMaxWidth())
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
                 OutlinedTextField(weight, { weight = it.filter { c -> c.isDigit() || c == ',' || c == '.' } },
                     label = { Text("Obiettivo peso kg (vuoto = non impostato)") },
                     singleLine = true, modifier = Modifier.fillMaxWidth())
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(AppDensity.CARD_SPACING_DP.dp))
                 Text("Salva obiettivi", style = MaterialTheme.typography.labelLarge, color = EvoTokens.Primary,
                     modifier = Modifier.clickable { onSave(stepGoal, weekly, weight) })
                 val msg = state.savedMessage
                 if (msg != null) {
-                    Spacer(Modifier.height(6.dp))
+                    Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
                     Text(msg, style = MaterialTheme.typography.bodySmall, color = EvoTokens.Gold)
                 }
             }
@@ -112,48 +113,48 @@ private fun SettingsGroupsSection(
 ) {
     var query by remember(state.query) { mutableStateOf(state.query) }
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(EvoTokens.Surface).padding(18.dp),
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.Surface).padding(AppDensity.CARD_PADDING_DP.dp),
     ) {
         Text("Gruppi Impostazioni (P1-35)", style = MaterialTheme.typography.titleMedium,
             color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(4.dp))
+        Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
         Text(state.statusText, style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Gold)
-        Spacer(Modifier.height(4.dp))
+        Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
         Text(
             "Gli stati mostrati sono solo quelli DICHIARATI qui e salvati in locale su questo dispositivo. " +
                 "Una voce senza stato dichiarato resta NON dichiarata, mai presunta impostata o predefinita. " +
                 "Questa vista dichiara gli stati e non applica modifiche: le impostazioni reali delle singole voci restano nelle loro schermate.",
             style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
         state.savedMessage?.let { msg ->
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
             Text(msg, style = MaterialTheme.typography.bodySmall, color = EvoTokens.Gold)
         }
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
         OutlinedTextField(query, { query = it },
             label = { Text("Ricerca in gruppi e voci (vuota = tutto)") },
             singleLine = true, modifier = Modifier.fillMaxWidth())
-        Spacer(Modifier.height(8.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(AppDensity.SCREEN_V_PADDING_DP.dp)) {
             Text("Cerca", style = MaterialTheme.typography.labelLarge, color = EvoTokens.Primary,
                 modifier = Modifier.clickable { onSetQuery(query) })
             Text("Mostra tutto", style = MaterialTheme.typography.labelLarge, color = EvoTokens.Primary,
                 modifier = Modifier.clickable { onClearQuery() })
         }
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
         Text(state.search.statusText, style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
     }
     state.search.groups.forEach { gr ->
         Column(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(EvoTokens.Surface).padding(18.dp),
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.Surface).padding(AppDensity.CARD_PADDING_DP.dp),
         ) {
             Text("${gr.group.title} (${gr.group.checklistId})", style = MaterialTheme.typography.titleMedium,
                 color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(4.dp))
+            Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
             Text(gr.statusText, style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
             gr.entries.forEach { r ->
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
                 Text(r.statusText, style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(AppDensity.SCREEN_V_PADDING_DP.dp)) {
                     SettingsEntryState.entries.forEach { st ->
                         Text(st.label, style = MaterialTheme.typography.labelLarge,
                             color = if (r.state == st) EvoTokens.Gold else EvoTokens.Primary,
