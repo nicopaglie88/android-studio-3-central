@@ -20,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import it.evoluzione.evo4.ui.theme.AppDensity
 import it.evoluzione.evo4.ui.theme.EvoTokens
 
 /**
@@ -51,18 +52,18 @@ fun PersonalizationScreen(
     Scaffold(containerColor = EvoTokens.Bg) { padding ->
         Column(
             Modifier.padding(padding).verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+                .padding(horizontal = AppDensity.SCREEN_H_PADDING_DP.dp, vertical = AppDensity.SCREEN_V_PADDING_DP.dp),
+            verticalArrangement = Arrangement.spacedBy(AppDensity.CARD_SPACING_DP.dp),
         ) {
             Text("‹ Indietro", style = MaterialTheme.typography.labelLarge, color = EvoTokens.Primary,
                 modifier = Modifier.clickable { onBack() })
             Text("Personalizzazione", style = MaterialTheme.typography.headlineSmall,
                 color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
             Column(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(EvoTokens.Surface).padding(18.dp),
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.Surface).padding(AppDensity.CARD_PADDING_DP.dp),
             ) {
                 Text(state.statusText, style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Gold)
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
                 Text(
                     "Tutto cio' che questa schermata mostra e' DICHIARATO qui e salvato in locale su questo " +
                         "dispositivo. L'applicazione reale della preferenza al tema dell'app, il seguire il tema " +
@@ -70,104 +71,104 @@ fun PersonalizationScreen(
                         "collegati: EvoTheme resta il tema scuro fisso SPEC-HOME e nessun effetto reale viene presunto.",
                     style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
                 state.savedMessage?.let { msg ->
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
                     Text(msg, style = MaterialTheme.typography.bodySmall, color = EvoTokens.Gold)
                 }
             }
             Column(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(EvoTokens.Surface).padding(18.dp),
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.Surface).padding(AppDensity.CARD_PADDING_DP.dp),
             ) {
                 Text("Tema dichiarato", style = MaterialTheme.typography.titleMedium,
                     color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(AppDensity.SCREEN_V_PADDING_DP.dp)) {
                     ThemePreference.entries.forEach { mode ->
                         Button(onClick = { onSetTheme(mode) }) { Text(mode.label) }
                     }
                 }
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
                 Text("Tema dichiarato: ${state.themePreference?.label ?: "nessuno, mai presunto"}",
                     style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver)
                 Button(onClick = { onClearTheme() }) { Text("Rimuovi tema dichiarato") }
             }
             Column(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(EvoTokens.Surface).padding(18.dp),
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.Surface).padding(AppDensity.CARD_PADDING_DP.dp),
             ) {
                 Text("Densita' dichiarata e campioni di spaziatura", style = MaterialTheme.typography.titleMedium,
                     color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(AppDensity.SCREEN_V_PADDING_DP.dp)) {
                     DensityMode.entries.forEach { mode ->
                         Button(onClick = { onSetDensity(mode) }) { Text("${mode.label} ${mode.factorPercent}%") }
                     }
                 }
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
                 Text("Densita' dichiarata: ${state.densityMode?.let { "${it.label} (${it.factorPercent}%)" } ?: "nessuna, mai presunta standard"}",
                     style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver)
                 Button(onClick = { onClearDensity() }) { Text("Rimuovi densita' dichiarata") }
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(AppDensity.CARD_SPACING_DP.dp))
                 if (state.personalization.densityResults.isEmpty()) {
                     Text("Nessun campione dichiarato", style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver)
                 }
                 state.personalization.densityResults.forEach { r ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(AppDensity.SCREEN_V_PADDING_DP.dp)) {
                         Text(r.statusText, style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver)
                         Button(onClick = { onRemoveSample(r.sample.name) }) { Text("Rimuovi") }
                     }
-                    Spacer(Modifier.height(6.dp))
+                    Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
                 }
                 OutlinedTextField(value = sampleName, onValueChange = { sampleName = it },
                     label = { Text("Nome campione") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(value = sampleBase, onValueChange = { sampleBase = it },
                     label = { Text("Spaziatura base (dp)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
                 Button(onClick = { onAddSample(sampleName, sampleBase) }) { Text("Aggiungi campione dichiarato") }
             }
             Column(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(EvoTokens.Surface).padding(18.dp),
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.Surface).padding(AppDensity.CARD_PADDING_DP.dp),
             ) {
                 Text("Haptics per categoria dichiarati", style = MaterialTheme.typography.titleMedium,
                     color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
                 Text("La vibrazione reale del dispositivo NON e' collegata: qui si dichiara solo l'interruttore per categoria; una categoria non dichiarata resta non dichiarata, mai presunta attiva o spenta.",
                     style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver)
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
                 HapticCategory.entries.forEach { category ->
                     val declared = state.haptics.firstOrNull { it.category == category }
                     Text("${category.label}: ${declared?.let { if (it.enabled) "dichiarato attivo" else "dichiarato spento" } ?: "NON dichiarato, mai presunto"}",
                         style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(AppDensity.SCREEN_V_PADDING_DP.dp)) {
                         Button(onClick = { onSetHaptic(category, true) }) { Text("Attivo") }
                         Button(onClick = { onSetHaptic(category, false) }) { Text("Spento") }
                         Button(onClick = { onRemoveHaptic(category) }) { Text("Rimuovi dichiarazione") }
                     }
-                    Spacer(Modifier.height(6.dp))
+                    Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
                 }
             }
             Column(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(EvoTokens.Surface).padding(18.dp),
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.Surface).padding(AppDensity.CARD_PADDING_DP.dp),
             ) {
                 Text("Riordino sezioni Home dichiarato", style = MaterialTheme.typography.titleMedium,
                     color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
                 Text("Sezioni riordinabili SPEC-HOME: ${HOME_SECTION_IDS.joinToString(", ") { HOME_SECTION_LABELS[it] ?: it }}. La barra di navigazione a 5 voci e' fissa ed esclusa. L'ordine e' efficace solo se e' una permutazione esatta delle 6 sezioni; l'applicazione alla Home reale NON e' collegata.",
                     style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver)
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
                 Text("Ordine efficace dichiarato: ${state.personalization.effectiveHomeOrder?.joinToString(", ") { HOME_SECTION_LABELS[it] ?: it } ?: "nessuno: resta il riferimento SPEC-HOME dichiarato"}",
                     style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver)
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
                 if (state.declaredHomeOrder.isEmpty()) {
                     Text("Nessun ordine dichiarato", style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver)
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
                     Button(onClick = { onDeclareSpecOrder() }) { Text("Dichiara ordine SPEC-HOME") }
                 } else {
                     state.declaredHomeOrder.forEach { id ->
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(AppDensity.SCREEN_V_PADDING_DP.dp)) {
                             Text(HOME_SECTION_LABELS[id] ?: id, style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver)
                             Button(onClick = { onMoveSection(id, true) }) { Text("Su") }
                             Button(onClick = { onMoveSection(id, false) }) { Text("Giu'") }
                         }
-                        Spacer(Modifier.height(6.dp))
+                        Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
                     }
                     Button(onClick = { onClearOrder() }) { Text("Rimuovi ordine dichiarato") }
                 }
