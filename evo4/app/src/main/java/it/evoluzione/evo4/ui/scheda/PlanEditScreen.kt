@@ -16,6 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import it.evoluzione.evo4.ui.theme.AppDensity
 import it.evoluzione.evo4.ui.theme.EvoTokens
 
 /**
@@ -49,8 +50,8 @@ fun PlanEditScreen(
     Scaffold(containerColor = EvoTokens.Bg) { padding ->
         Column(
             Modifier.padding(padding).verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+                .padding(horizontal = AppDensity.SCREEN_H_PADDING_DP.dp, vertical = AppDensity.SCREEN_V_PADDING_DP.dp),
+            verticalArrangement = Arrangement.spacedBy(AppDensity.CARD_SPACING_DP.dp),
         ) {
             Text("‹ Indietro", style = MaterialTheme.typography.labelLarge, color = EvoTokens.Primary,
                 fontWeight = FontWeight.Bold, modifier = Modifier.clickable { onBack() })
@@ -58,13 +59,13 @@ fun PlanEditScreen(
                 color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
 
             Column(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(EvoTokens.Surface).padding(18.dp),
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.Surface).padding(AppDensity.CARD_PADDING_DP.dp),
             ) {
                 Text("Nuova scheda", style = MaterialTheme.typography.titleMedium, color = EvoTokens.Silver)
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
                 OutlinedTextField(newPlanName, { newPlanName = it }, label = { Text("Nome scheda") },
                     singleLine = true, modifier = Modifier.fillMaxWidth())
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
                 Text("Crea scheda", style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Primary,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.clickable { if (newPlanName.isNotBlank()) { onCreate(newPlanName); newPlanName = "" } })
@@ -73,9 +74,9 @@ fun PlanEditScreen(
             state.plans.forEach { plan ->
                 val isSelected = plan.id == state.selected?.id
                 Column(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp))
                         .background(if (isSelected) EvoTokens.SurfaceAlt else EvoTokens.Surface)
-                        .clickable { onSelect(plan.id) }.padding(18.dp),
+                        .clickable { onSelect(plan.id) }.padding(AppDensity.CARD_PADDING_DP.dp),
                 ) {
                     Text(plan.name + if (plan.isActive) " · attiva" else "",
                         style = MaterialTheme.typography.titleMedium, color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
@@ -95,7 +96,7 @@ fun PlanEditScreen(
                 }
                 selected.days.forEach { day ->
                     Column(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(EvoTokens.Surface).padding(18.dp),
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.Surface).padding(AppDensity.CARD_PADDING_DP.dp),
                     ) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Text(day.label, style = MaterialTheme.typography.titleMedium,
@@ -105,7 +106,7 @@ fun PlanEditScreen(
                         }
                         Text(daySummary(day), style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
                         day.exercises.forEach { ex ->
-                            Spacer(Modifier.height(6.dp))
+                            Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                 Text("${ex.exerciseName} — ${ex.targetSets}×${ex.targetReps ?: "N/D"}" +
                                     (ex.targetWeightKg?.let { " · $it kg" } ?: ""),
@@ -117,27 +118,27 @@ fun PlanEditScreen(
                     }
                 }
                 Column(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(EvoTokens.Surface).padding(18.dp),
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.Surface).padding(AppDensity.CARD_PADDING_DP.dp),
                 ) {
                     Text("Aggiungi giornata a «${selected.name}»", style = MaterialTheme.typography.titleMedium, color = EvoTokens.Silver)
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
                     OutlinedTextField(newDayLabel, { newDayLabel = it }, label = { Text("Etichetta (es. Giorno A)") },
                         singleLine = true, modifier = Modifier.fillMaxWidth())
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
                     Text("Aggiungi giornata", style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Primary,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.clickable { if (newDayLabel.isNotBlank()) { onAddDay(newDayLabel); newDayLabel = "" } })
                 }
                 if (selected.days.isNotEmpty()) {
                     Column(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(EvoTokens.Surface).padding(18.dp),
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.Surface).padding(AppDensity.CARD_PADDING_DP.dp),
                     ) {
                         Text("Aggiungi esercizio", style = MaterialTheme.typography.titleMedium, color = EvoTokens.Silver)
-                        Spacer(Modifier.height(8.dp))
+                        Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
                         OutlinedTextField(exName, { exName = it }, label = { Text("Esercizio") },
                             singleLine = true, modifier = Modifier.fillMaxWidth())
-                        Spacer(Modifier.height(8.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(AppDensity.SCREEN_V_PADDING_DP.dp)) {
                             OutlinedTextField(exSets, { exSets = it.filter { c -> c.isDigit() } },
                                 label = { Text("Serie") }, singleLine = true, modifier = Modifier.weight(1f))
                             OutlinedTextField(exReps, { exReps = it }, label = { Text("Reps") },
@@ -145,11 +146,11 @@ fun PlanEditScreen(
                             OutlinedTextField(exWeight, { exWeight = it.filter { c -> c.isDigit() || c == ',' || c == '.' } },
                                 label = { Text("Kg") }, singleLine = true, modifier = Modifier.weight(1f))
                         }
-                        Spacer(Modifier.height(8.dp))
+                        Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
                         Text("Giornata: ${selected.days.getOrNull(exDay)?.label ?: "—"} (tocca per cambiare)",
                             style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim,
                             modifier = Modifier.clickable { exDay = (exDay + 1) % selected.days.size })
-                        Spacer(Modifier.height(8.dp))
+                        Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
                         Text("Aggiungi esercizio", style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Primary,
                             fontWeight = FontWeight.Bold, modifier = Modifier.clickable {
                                 val sets = exSets.toIntOrNull()
