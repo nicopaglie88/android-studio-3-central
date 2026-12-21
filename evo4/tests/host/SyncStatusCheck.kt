@@ -19,7 +19,7 @@ fun main() {
         DeclaredSyncEvent("health_connect", SyncOutcome.SUCCESS, 800_000L),
         DeclaredSyncEvent("health_connect", SyncOutcome.FAILURE, 700_000L, errorCode = "HC_OFF", errorMessage = "Health Connect non disponibile"),
         DeclaredSyncEvent("zepp_health_connect", SyncOutcome.SUCCESS, 750_000L),
-        DeclaredSyncEvent("fitbit", SyncOutcome.SUCCESS, 850_000L),
+        DeclaredSyncEvent("google_health", SyncOutcome.SUCCESS, 850_000L),
         DeclaredSyncEvent("drive_backup", SyncOutcome.SUCCESS, 600_000L),
     )
     val full = buildUnifiedSyncState(fullEvents, now)
@@ -32,13 +32,13 @@ fun main() {
     val mixed = buildUnifiedSyncState(fullEvents + listOf(
         DeclaredSyncEvent("supabase", SyncOutcome.SUCCESS, 900_000L, records = 99),
         DeclaredSyncEvent("sconosciuta", SyncOutcome.SUCCESS, 990_000L),
-        DeclaredSyncEvent("fitbit", SyncOutcome.SUCCESS, 1_100_000L),
-        DeclaredSyncEvent("fitbit", SyncOutcome.FAILURE, 950_000L, errorMessage = "token scaduto"),
+        DeclaredSyncEvent("google_health", SyncOutcome.SUCCESS, 1_100_000L),
+        DeclaredSyncEvent("google_health", SyncOutcome.FAILURE, 950_000L, errorMessage = "token scaduto"),
     ), now)
     check(!mixed.complete && mixed.duplicateEvents == 1 && mixed.unknownSourceEvents == 1 && mixed.invalidTimeEvents == 1) { "misto: duplicato/sconosciuto/futuro conteggiati: ${mixed.statusText}" }
     check(mixed.lastSuccessAtMillis == 900_000L && mixed.lastSuccessSourceId == "supabase") { "misto: eventi rifiutati mai contano per l'ultimo successo (futuro 1_100_000 mai accettato)" }
     check(mixed.latestError != null && mixed.latestError!!.atMillis == 950_000L && !mixed.latestError.completeDiagnostic && mixed.latestError.errorCode == null) { "misto: errore senza codice = diagnostica incompleta dichiarata, mai completata" }
-    check(mixed.sources.first { it.spec.id == "fitbit" }.statusText.contains("errore dichiarato piu' recente")) { "misto: fonte con errore piu' recente del successo dichiarata" }
+    check(mixed.sources.first { it.spec.id == "google_health" }.statusText.contains("errore dichiarato piu' recente")) { "misto: fonte con errore piu' recente del successo dichiarata" }
 
     val empty = buildUnifiedSyncState(emptyList(), now)
     check(!empty.complete && empty.lastSuccessAtMillis == null && empty.latestError == null && empty.sources.all { it.lastSuccessAtMillis == null }) { "vuoto onesto: ${empty.statusText}" }
@@ -55,6 +55,8 @@ fun main() {
             DeclaredSyncEvent("supabase", SyncOutcome.FAILURE, 950_000L, errorCode = "AUTH"),
         )) { "parse tollerante: corrotti/sconosciuti/esiti ignoti/istanti non positivi saltati, conteggio negativo lasciato non dichiarato, mai corretti" }
     check(parseSyncEvents(null).isEmpty() && parseSyncEvents("").isEmpty()) { "parse vuoto onesto" }
+    check(parseSyncEvents("fitbit|SUCCESS|850000|||") == listOf(DeclaredSyncEvent("google_health", SyncOutcome.SUCCESS, 850_000L))) { "alias legacy: eventi salvati come fitbit riletti come google_health, mai persi" }
+    check(SyncSourcesSpec.none { it.id == "fitbit" } && SyncSourcesSpec.any { it.id == "google_health" }) { "catalogo fonti: google_health presente, fitbit legacy fuori catalogo" }
 
     println("SyncStatusCheck OK: struttura 5 fonti sync, ultimo successo unico dai soli eventi dichiarati (900000 supabase) e mai presunto, diagnostica solo dall'errore dichiarato piu' recente con incompletezza dichiarata senza codice/messaggio, duplicati/sconosciuti/istanti futuri o non positivi rifiutati conteggiati mai corretti, vuoto onesto, roundtrip e parse tollerante")
 
@@ -74,11 +76,11 @@ fun main() {
     check(addZero.reason != null && addZero.declared == addOk.declared) { "istante non positivo rifiutato, mai corretto" }
     val addNeg = addDeclaredSyncEvent(addOk.declared, DeclaredSyncEvent("supabase", SyncOutcome.SUCCESS, 5L, records = -1))
     check(addNeg.reason != null && addNeg.declared == addOk.declared) { "conteggio record negativo rifiutato, mai corretto" }
-    val addSep = addDeclaredSyncEvent(addOk.declared, DeclaredSyncEvent("fitbit", SyncOutcome.FAILURE, 5L, errorMessage = "a|b"))
+    val addSep = addDeclaredSyncEvent(addOk.declared, DeclaredSyncEvent("google_health", SyncOutcome.FAILURE, 5L, errorMessage = "a|b"))
     check(addSep.reason != null && addSep.declared == addOk.declared) { "messaggio con separatore rifiutato, mai riscritto" }
-    val addBlank = addDeclaredSyncEvent(emptyList(), DeclaredSyncEvent("fitbit", SyncOutcome.FAILURE, 5L, errorCode = " ", errorMessage = ""))
-    check(addBlank.reason == null && addBlank.declared == listOf(DeclaredSyncEvent("fitbit", SyncOutcome.FAILURE, 5L))) { "codice/messaggio vuoti normalizzati a non dichiarati" }
-    val remAbsent = removeDeclaredSyncEvent(addOk.declared, "fitbit", SyncOutcome.SUCCESS, 900_000L)
+    val addBlank = addDeclaredSyncEvent(emptyList(), DeclaredSyncEvent("google_health", SyncOutcome.FAILURE, 5L, errorCode = " ", errorMessage = ""))
+    check(addBlank.reason == null && addBlank.declared == listOf(DeclaredSyncEvent("google_health", SyncOutcome.FAILURE, 5L))) { "codice/messaggio vuoti normalizzati a non dichiarati" }
+    val remAbsent = removeDeclaredSyncEvent(addOk.declared, "google_health", SyncOutcome.SUCCESS, 900_000L)
     check(remAbsent.reason != null && remAbsent.declared == addOk.declared) { "rimozione assente rifiutata" }
     val remOk = removeDeclaredSyncEvent(addOk.declared, "supabase", SyncOutcome.SUCCESS, 900_000L)
     check(remOk.reason == null && remOk.declared.isEmpty()) { "rimozione dichiarata accettata" }
