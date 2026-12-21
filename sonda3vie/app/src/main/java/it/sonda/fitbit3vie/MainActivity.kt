@@ -35,17 +35,39 @@ import androidx.core.content.ContextCompat
 import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.PermissionController
 import androidx.health.connect.client.permission.HealthPermission
+import androidx.health.connect.client.records.ActiveCaloriesBurnedRecord
+import androidx.health.connect.client.records.BasalBodyTemperatureRecord
+import androidx.health.connect.client.records.BasalMetabolicRateRecord
+import androidx.health.connect.client.records.BloodGlucoseRecord
+import androidx.health.connect.client.records.BloodPressureRecord
+import androidx.health.connect.client.records.BodyFatRecord
+import androidx.health.connect.client.records.BodyTemperatureRecord
+import androidx.health.connect.client.records.BodyWaterMassRecord
+import androidx.health.connect.client.records.BoneMassRecord
+import androidx.health.connect.client.records.CyclingPedalingCadenceRecord
 import androidx.health.connect.client.records.DistanceRecord
+import androidx.health.connect.client.records.ElevationGainedRecord
 import androidx.health.connect.client.records.ExerciseSessionRecord
+import androidx.health.connect.client.records.FloorsClimbedRecord
 import androidx.health.connect.client.records.HeartRateRecord
 import androidx.health.connect.client.records.HeartRateVariabilityRmssdRecord
+import androidx.health.connect.client.records.HeightRecord
+import androidx.health.connect.client.records.HydrationRecord
+import androidx.health.connect.client.records.LeanBodyMassRecord
+import androidx.health.connect.client.records.NutritionRecord
 import androidx.health.connect.client.records.OxygenSaturationRecord
+import androidx.health.connect.client.records.PowerRecord
 import androidx.health.connect.client.records.RespiratoryRateRecord
 import androidx.health.connect.client.records.RestingHeartRateRecord
+import androidx.health.connect.client.records.SkinTemperatureRecord
 import androidx.health.connect.client.records.SleepSessionRecord
+import androidx.health.connect.client.records.SpeedRecord
+import androidx.health.connect.client.records.StepsCadenceRecord
 import androidx.health.connect.client.records.StepsRecord
 import androidx.health.connect.client.records.TotalCaloriesBurnedRecord
+import androidx.health.connect.client.records.Vo2MaxRecord
 import androidx.health.connect.client.records.WeightRecord
+import androidx.health.connect.client.records.WheelchairPushesRecord
 import androidx.health.connect.client.request.ReadRecordsRequest
 import androidx.health.connect.client.time.TimeRangeFilter
 import kotlinx.coroutines.CoroutineScope
@@ -102,6 +124,29 @@ class MainActivity : ComponentActivity() {
         HealthPermission.getReadPermission(ExerciseSessionRecord::class),
         HealthPermission.getReadPermission(TotalCaloriesBurnedRecord::class),
         HealthPermission.getReadPermission(DistanceRecord::class),
+        HealthPermission.getReadPermission(ActiveCaloriesBurnedRecord::class),
+        HealthPermission.getReadPermission(SpeedRecord::class),
+        HealthPermission.getReadPermission(StepsCadenceRecord::class),
+        HealthPermission.getReadPermission(FloorsClimbedRecord::class),
+        HealthPermission.getReadPermission(ElevationGainedRecord::class),
+        HealthPermission.getReadPermission(Vo2MaxRecord::class),
+        HealthPermission.getReadPermission(BodyFatRecord::class),
+        HealthPermission.getReadPermission(SkinTemperatureRecord::class),
+        HealthPermission.getReadPermission(HydrationRecord::class),
+        HealthPermission.getReadPermission(NutritionRecord::class),
+        HealthPermission.getReadPermission(BasalMetabolicRateRecord::class),
+        HealthPermission.getReadPermission(HeightRecord::class),
+        HealthPermission.getReadPermission(BodyTemperatureRecord::class),
+        HealthPermission.getReadPermission(BasalBodyTemperatureRecord::class),
+        HealthPermission.getReadPermission(BloodGlucoseRecord::class),
+        HealthPermission.getReadPermission(BloodPressureRecord::class),
+        HealthPermission.getReadPermission(BodyWaterMassRecord::class),
+        HealthPermission.getReadPermission(BoneMassRecord::class),
+        HealthPermission.getReadPermission(LeanBodyMassRecord::class),
+        HealthPermission.getReadPermission(CyclingPedalingCadenceRecord::class),
+        HealthPermission.getReadPermission(PowerRecord::class),
+        HealthPermission.getReadPermission(WheelchairPushesRecord::class),
+        "android.permission.health.READ_EXERCISE_ROUTE",
     )
     private val hcContract = registerForActivityResult(
         PermissionController.createRequestPermissionResultContract()
@@ -149,7 +194,7 @@ class MainActivity : ComponentActivity() {
                     .putString("csec", clientSecretInput.text.toString().trim()).apply()
                 connectGoogle()
             })
-            addView(btn("1B · Scarica campioni ultimi 7 giorni") { scope.launch { fetchApiSamples() } })
+            addView(btn("1B · Scarica campioni (sweep completo)") { scope.launch { fetchApiSamples() } })
             addView(codeInput)
             addView(btn("1C · Usa l'indirizzo incollato sopra") {
                 val raw = codeInput.text.toString().trim()
@@ -159,7 +204,7 @@ class MainActivity : ComponentActivity() {
             })
             addView(log1)
             addView(tv("VIA 2 · Health Connect (telefono)", 16f))
-            addView(btn("2 · Permessi + leggi ultimi 7 giorni") { hcContract.launch(hcPerms) })
+            addView(btn("2 · Permessi + leggi ultimi 30 giorni (tutti i tipi)") { hcContract.launch(hcPerms) })
             addView(log2)
             addView(tv("VIA 3 · Bluetooth battito live", 16f))
             addView(tv("Prima attiva in Google Health: Connessioni → Fitbit Air → Condividi frequenza cardiaca. Poi avvia la scansione col Fitbit al polso."))
@@ -358,15 +403,19 @@ class MainActivity : ComponentActivity() {
         "active-zone-minutes" to "interval", "active-energy-burned" to "interval",
         "total-calories" to "interval", "floors" to "interval", "sedentary-period" to "interval",
         "time-in-heart-rate-zone" to "interval", "swim-lengths-data" to "interval",
+        "altitude" to "interval", "basal-energy-burned" to "interval", "activity-level" to "interval",
         "heart-rate" to "sample", "heart-rate-variability" to "sample",
         "oxygen-saturation" to "sample", "vo2-max" to "sample", "run-vo2-max" to "sample",
         "respiratory-rate-sleep-summary" to "sample", "weight" to "sample", "body-fat" to "sample",
+        "blood-glucose" to "sample", "core-body-temperature" to "sample",
+        "height" to "sample", "bmi" to "sample", "nutrition-log" to "sample",
         "daily-resting-heart-rate" to "daily", "daily-heart-rate-variability" to "daily",
         "daily-oxygen-saturation" to "daily", "daily-respiratory-rate" to "daily",
         "daily-heart-rate-zones" to "daily", "daily-vo2-max" to "daily",
         "daily-sleep-temperature-derivations" to "daily",
         "sleep" to "session", "exercise" to "session",
         "irregular-rhythm-notification" to "session", "electrocardiogram" to "session",
+        "hydration-log" to "session",
     )
 
     private suspend fun fetchApiSamples() {
@@ -437,7 +486,7 @@ class MainActivity : ComponentActivity() {
         client: HealthConnectClient, name: String, klass: kotlin.reflect.KClass<T>,
         startOf: (T) -> Instant, endOf: (T) -> Instant, detail: (T) -> String
     ): JSONObject {
-        val end = Instant.now(); val start = end.minus(7, ChronoUnit.DAYS)
+        val end = Instant.now(); val start = end.minus(30, ChronoUnit.DAYS)
         val res = client.readRecords(ReadRecordsRequest(klass, TimeRangeFilter.between(start, end)))
         val sources = res.records.map { it.metadata.dataOrigin.packageName }.toSet()
         val zepp = sources.filter { it.contains("huami") || it.contains("zepp", true) }
@@ -455,7 +504,7 @@ class MainActivity : ComponentActivity() {
 
     private suspend fun readHealthConnect(granted: Set<String>) {
         val client = HealthConnectClient.getOrCreate(this)
-        log2.text = "Lettura ultimi 7 giorni (solo tipi concessi)..."
+        log2.text = "Lettura ultimi 30 giorni, TUTTI i tipi (sweep completo)..."
         val all = JSONArray()
         suspend fun runIf(perm: String, block: suspend () -> JSONObject) {
             if (granted.contains(perm)) { try { all.put(block()) } catch (e: Exception) { log2.append("\nERRORE lettura: ${e.message}") } }
@@ -468,9 +517,31 @@ class MainActivity : ComponentActivity() {
         runIf(HealthPermission.getReadPermission(OxygenSaturationRecord::class)) { probe(client, "SpO2", OxygenSaturationRecord::class, { it.time }, { it.time }, { "${it.percentage.value} %" }) }
         runIf(HealthPermission.getReadPermission(RestingHeartRateRecord::class)) { probe(client, "FC riposo", RestingHeartRateRecord::class, { it.time }, { it.time }, { "${it.beatsPerMinute} bpm" }) }
         runIf(HealthPermission.getReadPermission(RespiratoryRateRecord::class)) { probe(client, "Respiro", RespiratoryRateRecord::class, { it.time }, { it.time }, { "${it.rate} /min" }) }
-        runIf(HealthPermission.getReadPermission(ExerciseSessionRecord::class)) { probe(client, "Allenamenti", ExerciseSessionRecord::class, { it.startTime }, { it.endTime }, { "tipo=${it.exerciseType}" }) }
+        runIf(HealthPermission.getReadPermission(ExerciseSessionRecord::class)) { probe(client, "Allenamenti", ExerciseSessionRecord::class, { it.startTime }, { it.endTime }, { "tipo=${it.exerciseType} puntiGPS=${try { it.route?.routeLocations?.size ?: 0 } catch (e: Exception) { -1 }}" }) }
         runIf(HealthPermission.getReadPermission(TotalCaloriesBurnedRecord::class)) { probe(client, "Calorie totali", TotalCaloriesBurnedRecord::class, { it.startTime }, { it.endTime }, { "${it.energy.inKilocalories} kcal" }) }
         runIf(HealthPermission.getReadPermission(DistanceRecord::class)) { probe(client, "Distanza", DistanceRecord::class, { it.startTime }, { it.endTime }, { "${it.distance.inMeters} m" }) }
+        runIf(HealthPermission.getReadPermission(ActiveCaloriesBurnedRecord::class)) { probe(client, "Calorie attive", ActiveCaloriesBurnedRecord::class, { it.startTime }, { it.endTime }, { "${it.energy.inKilocalories} kcal" }) }
+        runIf(HealthPermission.getReadPermission(SpeedRecord::class)) { probe(client, "Velocita", SpeedRecord::class, { it.startTime }, { it.endTime }, { "campioni=${it.samples.size} primo=${it.samples.firstOrNull()?.speed?.inMetersPerSecond} m/s" }) }
+        runIf(HealthPermission.getReadPermission(StepsCadenceRecord::class)) { probe(client, "Cadenza passi", StepsCadenceRecord::class, { it.startTime }, { it.endTime }, { "campioni=${it.samples.size} primo=${it.samples.firstOrNull()?.rate} /min" }) }
+        runIf(HealthPermission.getReadPermission(FloorsClimbedRecord::class)) { probe(client, "Piani", FloorsClimbedRecord::class, { it.startTime }, { it.endTime }, { "${it.floors} piani" }) }
+        runIf(HealthPermission.getReadPermission(ElevationGainedRecord::class)) { probe(client, "Dislivello", ElevationGainedRecord::class, { it.startTime }, { it.endTime }, { "${it.elevation.inMeters} m" }) }
+        runIf(HealthPermission.getReadPermission(Vo2MaxRecord::class)) { probe(client, "VO2max HC", Vo2MaxRecord::class, { it.time }, { it.time }, { "${it.vo2MillilitersPerMinuteKilogram} ml/kg/min" }) }
+        runIf(HealthPermission.getReadPermission(BodyFatRecord::class)) { probe(client, "Grasso corporeo", BodyFatRecord::class, { it.time }, { it.time }, { "${it.percentage.value} %" }) }
+        runIf(HealthPermission.getReadPermission(SkinTemperatureRecord::class)) { probe(client, "Temperatura pelle", SkinTemperatureRecord::class, { it.startTime }, { it.endTime }, { "campioni=${it.samples.size} primo=${it.samples.firstOrNull()?.temperature?.inCelsius} C" }) }
+        runIf(HealthPermission.getReadPermission(HydrationRecord::class)) { probe(client, "Idratazione", HydrationRecord::class, { it.startTime }, { it.endTime }, { "${it.volume.inLiters} L" }) }
+        runIf(HealthPermission.getReadPermission(NutritionRecord::class)) { probe(client, "Nutrizione", NutritionRecord::class, { it.startTime }, { it.endTime }, { "${it.name ?: "pasto"} ${it.energy?.inKilocalories} kcal" }) }
+        runIf(HealthPermission.getReadPermission(BasalMetabolicRateRecord::class)) { probe(client, "Metabolismo basale", BasalMetabolicRateRecord::class, { it.time }, { it.time }, { "${it.basalMetabolicRate.inKilocaloriesPerDay} kcal/giorno" }) }
+        runIf(HealthPermission.getReadPermission(HeightRecord::class)) { probe(client, "Altezza", HeightRecord::class, { it.time }, { it.time }, { "${it.height.inMeters} m" }) }
+        runIf(HealthPermission.getReadPermission(BodyTemperatureRecord::class)) { probe(client, "Temperatura corpo", BodyTemperatureRecord::class, { it.time }, { it.time }, { "${it.temperature.inCelsius} C" }) }
+        runIf(HealthPermission.getReadPermission(BasalBodyTemperatureRecord::class)) { probe(client, "Temperatura basale", BasalBodyTemperatureRecord::class, { it.time }, { it.time }, { "${it.temperature.inCelsius} C" }) }
+        runIf(HealthPermission.getReadPermission(BloodGlucoseRecord::class)) { probe(client, "Glicemia", BloodGlucoseRecord::class, { it.time }, { it.time }, { "${it.level.inMillimolesPerLiter} mmol/L" }) }
+        runIf(HealthPermission.getReadPermission(BloodPressureRecord::class)) { probe(client, "Pressione", BloodPressureRecord::class, { it.time }, { it.time }, { "${it.systolic.inMillimetersOfMercury}/${it.diastolic.inMillimetersOfMercury} mmHg" }) }
+        runIf(HealthPermission.getReadPermission(BodyWaterMassRecord::class)) { probe(client, "Acqua corporea", BodyWaterMassRecord::class, { it.time }, { it.time }, { "${it.mass.inKilograms} kg" }) }
+        runIf(HealthPermission.getReadPermission(BoneMassRecord::class)) { probe(client, "Massa ossea", BoneMassRecord::class, { it.time }, { it.time }, { "${it.mass.inKilograms} kg" }) }
+        runIf(HealthPermission.getReadPermission(LeanBodyMassRecord::class)) { probe(client, "Massa magra", LeanBodyMassRecord::class, { it.time }, { it.time }, { "${it.mass.inKilograms} kg" }) }
+        runIf(HealthPermission.getReadPermission(CyclingPedalingCadenceRecord::class)) { probe(client, "Cadenza pedalata", CyclingPedalingCadenceRecord::class, { it.startTime }, { it.endTime }, { "campioni=${it.samples.size}" }) }
+        runIf(HealthPermission.getReadPermission(PowerRecord::class)) { probe(client, "Potenza", PowerRecord::class, { it.startTime }, { it.endTime }, { "campioni=${it.samples.size} primo=${it.samples.firstOrNull()?.power?.inWatts} W" }) }
+        runIf(HealthPermission.getReadPermission(WheelchairPushesRecord::class)) { probe(client, "Spinte sedia a rotelle", WheelchairPushesRecord::class, { it.startTime }, { it.endTime }, { "${it.count} spinte" }) }
         exportAll.put("health_connect", all)
     }
 
