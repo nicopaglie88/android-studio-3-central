@@ -2,6 +2,8 @@ package it.evoluzione.evo4.data.googlehealth
 
 import it.evoluzione.evo4.data.sync.ApplyResult
 import it.evoluzione.evo4.data.sync.SyncCoordinator
+import it.evoluzione.evo4.evoluzione.DataSource
+import it.evoluzione.evo4.evoluzione.SourceStatus
 
 /**
  * Orchestrazione import Google Health lato dati (passo 236, logica
@@ -30,9 +32,12 @@ import it.evoluzione.evo4.data.sync.SyncCoordinator
  * - valori scartati dal mapping restano conteggiati e dichiarati;
  * - replay dello stesso lotto = «gia' aggiornato», nessun duplicato.
  *
- * Nota: la voce di catalogo in Evoluzione (enum DataSource) passa a
- * Google Health nel lotto di cablaggio del fetcher, insieme allo stato
- * reale da mostrare; qui non si tocca il catalogo esistente.
+ * Nota (passo 239): la voce di catalogo in Evoluzione (enum DataSource)
+ * e' passata a Google Health: GOOGLE_HEALTH sostituisce FITBIT_SERVER,
+ * il ViewModel usa [status]/[statusText]/[summarize] di questo oggetto e
+ * la persistenza passa da EvoRepository.applyGoogleHealth. Il pacchetto
+ * data/fitbit resta solo come riferimento storico (API spenta il
+ * 2026-11-02), non e' piu' cablato in Evoluzione.
  */
 /** Esito del fetcher server per una finestra: mapping già assemblato + tipi assenti dichiarati. */
 data class GoogleHealthFetchOutcome(
@@ -48,6 +53,10 @@ object GoogleHealthImport {
     /** Collegata solo con fetcher server configurato E consenso OAuth Google concesso. */
     fun isConnected(serverConfigured: Boolean, oauthConsentGranted: Boolean): Boolean =
         serverConfigured && oauthConsentGranted
+
+    /** Stato fonte per il catalogo Evoluzione (passo 239: voce Google Health, non piu' Fitbit legacy). */
+    fun status(serverConfigured: Boolean, oauthConsentGranted: Boolean): SourceStatus =
+        SourceStatus(DataSource.GOOGLE_HEALTH, isConnected(serverConfigured, oauthConsentGranted))
 
     /** Testo di stato: distingue fetcher non configurato / consenso mancante / collegata. */
     fun statusText(serverConfigured: Boolean, oauthConsentGranted: Boolean): String = when {
