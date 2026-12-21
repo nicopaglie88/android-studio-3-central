@@ -100,7 +100,16 @@ class MainActivity : ComponentActivity() {
     )
     private val hcContract = registerForActivityResult(
         PermissionController.createRequestPermissionResultContract()
-    ) { scope.launch { readHealthConnect() } }
+    ) { granted ->
+        scope.launch {
+            val missing = hcPerms - granted
+            if (missing.isNotEmpty()) {
+                log2.text = "Permessi NON concessi (${missing.size}): attiva TUTTI gli interruttori nella schermata Health Connect e riprova.\nMancano: ${missing.joinToString { it.substringAfterLast('.') }}"
+            } else {
+                readHealthConnect(granted)
+            }
+        }
+    }
 
     // ---------- VIA 3: BLE ----------
     private var gatt: BluetoothGatt? = null
@@ -323,26 +332,24 @@ class MainActivity : ComponentActivity() {
             .put("sources", JSONArray(sources.toList())).put("records", arr)
     }
 
-    private suspend fun readHealthConnect() {
+    private suspend fun readHealthConnect(granted: Set<String>) {
         val client = HealthConnectClient.getOrCreate(this)
-        log2.text = "Lettura ultimi 7 giorni..."
+        log2.text = "Lettura ultimi 7 giorni (solo tipi concessi)..."
         val all = JSONArray()
-        try {
-            all.put(probe(client, "Passi", StepsRecord::class, { it.startTime }, { it.endTime }, { "${it.count} passi" }))
-            all.put(probe(client, "Battito", HeartRateRecord::class, { it.startTime }, { it.endTime },
-                { "campioni=${it.samples.size} primo=${it.samples.firstOrNull()?.beatsPerMinute} bpm" }))
-            all.put(probe(client, "HRV RMSSD", HeartRateVariabilityRmssdRecord::class, { it.time }, { it.time }, { "${it.heartRateVariabilityMillis} ms" }))
-            all.put(probe(client, "Sonno", SleepSessionRecord::class, { it.startTime }, { it.endTime }, { "fasi=${it.stages.size}" }))
-            all.put(probe(client, "Peso", WeightRecord::class, { it.time }, { it.time }, { "${it.weight.inKilograms} kg" }))
-            all.put(probe(client, "SpO2", OxygenSaturationRecord::class, { it.time }, { it.time }, { "${it.percentage.value} %" }))
-            all.put(probe(client, "FC riposo", RestingHeartRateRecord::class, { it.time }, { it.time }, { "${it.beatsPerMinute} bpm" }))
-            all.put(probe(client, "Respiro", RespiratoryRateRecord::class, { it.time }, { it.time }, { "${it.rate} /min" }))
-            all.put(probe(client, "Allenamenti", ExerciseSessionRecord::class, { it.startTime }, { it.endTime }, { "tipo=${it.exerciseType}" }))
-            all.put(probe(client, "Calorie totali", TotalCaloriesBurnedRecord::class, { it.startTime }, { it.endTime }, { "${it.energy.inKilocalories} kcal" }))
-            all.put(probe(client, "Distanza", DistanceRecord::class, { it.startTime }, { it.endTime }, { "${it.distance.inMeters} m" }))
-        } catch (e: Exception) {
-            log2.append("\nERRORE: ${e.javaClass.simpleName}: ${e.message}")
+        suspend fun runIf(perm: String, block: suspend () -> JSONObject) {
+            if (granted.contains(perm)) { try { all.put(block()) } catch (e: Exception) { log2.append("\nERRORE lettura: ${e.message}") } }
         }
+        runIf(HealthPermission.getReadPermission(StepsRecord::class)) { probe(client, "Passi", StepsRecord::class, { it.startTime }, { it.endTime }, { "${it.count} passi" }) }
+        runIf(HealthPermission.getReadPermission(HeartRateRecord::class)) { probe(client, "Battito", HeartRateRecord::class, { it.startTime }, { it.endTime }, { "campioni=${it.samples.size} primo=${it.samples.firstOrNull()?.beatsPerMinute} bpm" }) }
+        runIf(HealthPermission.getReadPermission(HeartRateVariabilityRmssdRecord::class)) { probe(client, "HRV RMSSD", HeartRateVariabilityRmssdRecord::class, { it.time }, { it.time }, { "${it.heartRateVariabilityMillis} ms" }) }
+        runIf(HealthPermission.getReadPermission(SleepSessionRecord::class)) { probe(client, "Sonno", SleepSessionRecord::class, { it.startTime }, { it.endTime }, { "fasi=${it.stages.size}" }) }
+        runIf(HealthPermission.getReadPermission(WeightRecord::class)) { probe(client, "Peso", WeightRecord::class, { it.time }, { it.time }, { "${it.weight.inKilograms} kg" }) }
+        runIf(HealthPermission.getReadPermission(OxygenSaturationRecord::class)) { probe(client, "SpO2", OxygenSaturationRecord::class, { it.time }, { it.time }, { "${it.percentage.value} %" }) }
+        runIf(HealthPermission.getReadPermission(RestingHeartRateRecord::class)) { probe(client, "FC riposo", RestingHeartRateRecord::class, { it.time }, { it.time }, { "${it.beatsPerMinute} bpm" }) }
+        runIf(HealthPermission.getReadPermission(RespiratoryRateRecord::class)) { probe(client, "Respiro", RespiratoryRateRecord::class, { it.time }, { it.time }, { "${it.rate} /min" }) }
+        runIf(HealthPermission.getReadPermission(ExerciseSessionRecord::class)) { probe(client, "Allenamenti", ExerciseSessionRecord::class, { it.startTime }, { it.endTime }, { "tipo=${it.exerciseType}" }) }
+        runIf(HealthPermission.getReadPermission(TotalCaloriesBurnedRecord::class)) { probe(client, "Calorie totali", TotalCaloriesBurnedRecord::class, { it.startTime }, { it.endTime }, { "${it.energy.inKilocalories} kcal" }) }
+        runIf(HealthPermission.getReadPermission(DistanceRecord::class)) { probe(client, "Distanza", DistanceRecord::class, { it.startTime }, { it.endTime }, { "${it.distance.inMeters} m" }) }
         exportAll.put("health_connect", all)
     }
 
