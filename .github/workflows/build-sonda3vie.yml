@@ -1,0 +1,25 @@
+name: Build Sonda Fitbit 3 vie
+on:
+  workflow_dispatch:
+  push:
+    branches: [sonda3vie]
+    paths: ['sonda3vie/**', '.github/workflows/build-sonda3vie.yml']
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.3.1'
+      - name: Build debug APK
+        working-directory: sonda3vie
+        run: gradle assembleDebug --console=plain
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sonda-fitbit-3vie-apk
+          path: sonda3vie/app/build/outputs/apk/debug/app-debug.apk
