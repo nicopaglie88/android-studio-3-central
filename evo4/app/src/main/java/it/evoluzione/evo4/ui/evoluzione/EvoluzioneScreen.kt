@@ -16,6 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import it.evoluzione.evo4.ui.theme.AppDensity
 import it.evoluzione.evo4.ui.theme.EvoTokens
 
 /**
@@ -29,8 +30,8 @@ fun EvoluzioneScreen(state: EvoluzioneUiState, onBack: () -> Unit = {}, onSyncNo
     Scaffold(containerColor = EvoTokens.Bg) { padding ->
         Column(
             Modifier.padding(padding).verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+                .padding(horizontal = AppDensity.SCREEN_H_PADDING_DP.dp, vertical = AppDensity.SCREEN_V_PADDING_DP.dp),
+            verticalArrangement = Arrangement.spacedBy(AppDensity.CARD_SPACING_DP.dp),
         ) {
             Text("‹ Indietro", style = MaterialTheme.typography.labelLarge, color = EvoTokens.Primary,
                 modifier = Modifier.clickable { onBack() })
@@ -39,21 +40,21 @@ fun EvoluzioneScreen(state: EvoluzioneUiState, onBack: () -> Unit = {}, onSyncNo
             Text(state.headerText, style = MaterialTheme.typography.bodyMedium, color = EvoTokens.SilverDim)
 
             Column(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(EvoTokens.SurfaceAlt)
-                    .padding(18.dp),
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.SurfaceAlt)
+                    .padding(AppDensity.CARD_PADDING_DP.dp),
             ) {
                 Text("SINCRONIZZAZIONE", style = MaterialTheme.typography.labelLarge,
                     color = EvoTokens.SilverDim, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
                 Text(state.syncText, style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver)
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
                 Text(state.periodicText, style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(AppDensity.CARD_PADDING_DP.dp))
                 Box(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp))
                         .background(if (state.syncRunning) EvoTokens.Surface else EvoTokens.Primary)
                         .clickable(enabled = !state.syncRunning) { onSyncNow() }
-                        .padding(vertical = 12.dp),
+                        .padding(vertical = AppDensity.CARD_PADDING_DP.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
@@ -63,16 +64,16 @@ fun EvoluzioneScreen(state: EvoluzioneUiState, onBack: () -> Unit = {}, onSyncNo
                     )
                 }
                 state.lastSyncSummary?.let {
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
                     Text(it, style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
                 }
             }
 
             Box(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp))
                     .background(if (state.hcRunning) EvoTokens.Surface else EvoTokens.Primary)
                     .clickable(enabled = !state.hcRunning) { onImportHealthConnect() }
-                    .padding(vertical = 12.dp),
+                    .padding(vertical = AppDensity.CARD_PADDING_DP.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
@@ -89,12 +90,12 @@ fun EvoluzioneScreen(state: EvoluzioneUiState, onBack: () -> Unit = {}, onSyncNo
             // disponibile e mancano permessi (hcRequestText null = nascosto);
             // il tocco apre il launcher di sistema cablato in MainActivity.
             state.hcRequestText?.let { requestText ->
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
                 Box(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp))
                         .background(EvoTokens.Surface)
                         .clickable(enabled = state.hcCanRequestPermissions) { onRequestHealthConnectPermissions() }
-                        .padding(vertical = 12.dp),
+                        .padding(vertical = AppDensity.CARD_PADDING_DP.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(requestText, style = MaterialTheme.typography.labelLarge,
@@ -105,10 +106,10 @@ fun EvoluzioneScreen(state: EvoluzioneUiState, onBack: () -> Unit = {}, onSyncNo
             // Import Fitbit (passo 33): senza fetcher server o consenso
             // OAuth il ViewModel dichiara il non-eseguito e non scrive nulla.
             Box(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp))
                     .background(if (state.fitbitRunning) EvoTokens.Surface else EvoTokens.Primary)
                     .clickable(enabled = !state.fitbitRunning) { onImportFitbit() }
-                    .padding(vertical = 12.dp),
+                    .padding(vertical = AppDensity.CARD_PADDING_DP.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
@@ -130,24 +131,24 @@ fun EvoluzioneScreen(state: EvoluzioneUiState, onBack: () -> Unit = {}, onSyncNo
 @Composable
 private fun SourceCard(row: SourceRow) {
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(EvoTokens.Surface)
-            .padding(18.dp),
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.Surface)
+            .padding(AppDensity.CARD_PADDING_DP.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(10.dp).clip(CircleShape)
+            Box(Modifier.size(AppDensity.CARD_SPACING_DP.dp).clip(CircleShape)
                 .background(if (row.connected) EvoTokens.Primary else EvoTokens.SilverDim))
-            Spacer(Modifier.width(10.dp))
+            Spacer(Modifier.width(AppDensity.CARD_SPACING_DP.dp))
             Text(row.label, style = MaterialTheme.typography.titleMedium,
                 color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
             Spacer(Modifier.weight(1f))
             Text(row.statusText, style = MaterialTheme.typography.bodySmall,
                 color = if (row.connected) EvoTokens.Primary else EvoTokens.SilverDim)
         }
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
         Text(row.providesText, style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver)
         Text(row.howItConnects, style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
         row.note?.let {
-            Spacer(Modifier.height(4.dp))
+            Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
             Text(it, style = MaterialTheme.typography.bodySmall, color = EvoTokens.Gold)
         }
     }
