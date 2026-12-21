@@ -12,6 +12,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import it.evoluzione.evo4.ui.theme.AppDensity
 import it.evoluzione.evo4.ui.theme.EvoTokens
 
 /**
@@ -19,6 +21,10 @@ import it.evoluzione.evo4.ui.theme.EvoTokens
  * giornate avviabili al tocco, ultime sedute completate. Solo rendering:
  * testi/stati da AllenamentoLogic (verificata su host), token SPEC-HOME.
  * L'avvio giornata passa da [onStartDay] (ViewModel -> Room, seduta ACTIVE).
+ * Densita' (passo 223): spaziature e testi da AppDensity, stessa griglia
+ * di Home (194), Altro (198), Account (202), Dettaglio (205), Sicurezza
+ * (208), Storici (211), Allegati (214), Seduta (217), Misura (220) e
+ * Diagnostica (222).
  */
 @Composable
 fun AllenamentoScreen(
@@ -31,22 +37,22 @@ fun AllenamentoScreen(
     Scaffold(containerColor = EvoTokens.Bg) { padding ->
         Column(
             Modifier.padding(padding).verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+                .padding(horizontal = AppDensity.SCREEN_H_PADDING_DP.dp, vertical = AppDensity.SCREEN_V_PADDING_DP.dp),
+            verticalArrangement = Arrangement.spacedBy(AppDensity.CARD_SPACING_DP.dp),
         ) {
-            Text("‹ Indietro", style = MaterialTheme.typography.labelLarge, color = EvoTokens.Primary,
+            Text("‹ Indietro", style = MaterialTheme.typography.labelLarge.copy(fontSize = AppDensity.BACK_LABEL_SP.sp), color = EvoTokens.Primary,
                 fontWeight = FontWeight.Bold, modifier = Modifier.clickable { onBack() })
-            Text("Allenamento", style = MaterialTheme.typography.headlineSmall,
+            Text("Allenamento", style = MaterialTheme.typography.headlineSmall.copy(fontSize = AppDensity.SCREEN_TITLE_SP.sp),
                 color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
-            Text("Gestisci schede ›", style = MaterialTheme.typography.labelLarge, color = EvoTokens.Primary,
+            Text("Gestisci schede ›", style = MaterialTheme.typography.labelLarge.copy(fontSize = AppDensity.BACK_LABEL_SP.sp), color = EvoTokens.Primary,
                 fontWeight = FontWeight.Bold, modifier = Modifier.clickable { onEditPlans() })
             Column(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(EvoTokens.SurfaceAlt).padding(18.dp),
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.SurfaceAlt).padding(AppDensity.CARD_PADDING_DP.dp),
             ) {
-                Text(state.header, style = MaterialTheme.typography.titleMedium, color = EvoTokens.Silver)
+                Text(state.header, style = MaterialTheme.typography.titleMedium.copy(fontSize = AppDensity.ENTRY_TITLE_SP.sp), color = EvoTokens.Silver)
             }
             state.emptyText?.let {
-                Text(it, style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver)
+                Text(it, style = MaterialTheme.typography.bodyMedium.copy(fontSize = AppDensity.BODY_SP.sp), color = EvoTokens.Silver)
             }
             state.active?.let { row ->
                 SessionCard(row, "IN CORSO — tocca per riprendere", EvoTokens.Primary) { onResume(row.session.id) }
@@ -56,26 +62,26 @@ fun AllenamentoScreen(
             }
             state.plans.forEach { planRow ->
                 Column(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(EvoTokens.Surface).padding(18.dp),
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.Surface).padding(AppDensity.CARD_PADDING_DP.dp),
                 ) {
                     Text(planRow.plan.name + if (planRow.plan.isActive) " · attiva" else "",
-                        style = MaterialTheme.typography.titleMedium, color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
+                        style = MaterialTheme.typography.titleMedium.copy(fontSize = AppDensity.ENTRY_TITLE_SP.sp), color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
                     planRow.days.forEach { day ->
-                        Spacer(Modifier.height(10.dp))
+                        Spacer(Modifier.height(AppDensity.CARD_SPACING_DP.dp))
                         Column(Modifier.fillMaxWidth().clickable { onStartDay(day.planId, day.day.position) }) {
-                            Text("${day.day.label} — avvia", style = MaterialTheme.typography.bodyMedium,
+                            Text("${day.day.label} — avvia", style = MaterialTheme.typography.bodyMedium.copy(fontSize = AppDensity.BODY_SP.sp),
                                 color = EvoTokens.Primary, fontWeight = FontWeight.Bold)
-                            Text(day.summary, style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
+                            Text(day.summary, style = MaterialTheme.typography.bodySmall.copy(fontSize = AppDensity.SMALL_SP.sp), color = EvoTokens.SilverDim)
                         }
                     }
                     if (planRow.days.isEmpty()) {
-                        Spacer(Modifier.height(6.dp))
-                        Text("Nessuna giornata definita", style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
+                        Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
+                        Text("Nessuna giornata definita", style = MaterialTheme.typography.bodySmall.copy(fontSize = AppDensity.SMALL_SP.sp), color = EvoTokens.SilverDim)
                     }
                 }
             }
             if (state.recentCompleted.isNotEmpty()) {
-                Text("Ultime sedute", style = MaterialTheme.typography.titleMedium,
+                Text("Ultime sedute", style = MaterialTheme.typography.titleMedium.copy(fontSize = AppDensity.ENTRY_TITLE_SP.sp),
                     color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
                 state.recentCompleted.forEach { row -> SessionCard(row, row.session.sessionDate, EvoTokens.Silver) {} }
             }
@@ -86,19 +92,19 @@ fun AllenamentoScreen(
 @Composable
 private fun SessionCard(row: SessionRow, label: String, accent: androidx.compose.ui.graphics.Color, onClick: () -> Unit) {
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(EvoTokens.Surface)
-            .clickable { onClick() }.padding(18.dp),
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.Surface)
+            .clickable { onClick() }.padding(AppDensity.CARD_PADDING_DP.dp),
     ) {
-        Text(label, style = MaterialTheme.typography.labelLarge, color = accent, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(4.dp))
+        Text(label, style = MaterialTheme.typography.labelLarge.copy(fontSize = AppDensity.BACK_LABEL_SP.sp), color = accent, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(row.title, style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver)
-            Text(row.progressText, style = MaterialTheme.typography.bodyMedium,
+            Text(row.title, style = MaterialTheme.typography.bodyMedium.copy(fontSize = AppDensity.BODY_SP.sp), color = EvoTokens.Silver)
+            Text(row.progressText, style = MaterialTheme.typography.bodyMedium.copy(fontSize = AppDensity.BODY_SP.sp),
                 color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
         }
         row.volumeText?.let {
-            Spacer(Modifier.height(4.dp))
-            Text(it, style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
+            Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
+            Text(it, style = MaterialTheme.typography.bodySmall.copy(fontSize = AppDensity.SMALL_SP.sp), color = EvoTokens.SilverDim)
         }
     }
 }
