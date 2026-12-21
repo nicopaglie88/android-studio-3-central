@@ -1534,7 +1534,7 @@ class MainActivity : ComponentActivity() {
                             onBack = { showEvoluzione = false; viewModel.load() },
                             onSyncNow = { evoluzioneViewModel.syncNow() },
                             onImportHealthConnect = { evoluzioneViewModel.importHealthConnect() },
-                            onImportFitbit = { evoluzioneViewModel.importFitbit() },
+                            onImportGoogleHealth = { evoluzioneViewModel.importGoogleHealth() },
                             onRequestHealthConnectPermissions = {
                                 hcPermissionLauncher.launch(
                                     it.evoluzione.evo4.data.health.HealthConnectPermissionRequest.permissionsToRequest()
