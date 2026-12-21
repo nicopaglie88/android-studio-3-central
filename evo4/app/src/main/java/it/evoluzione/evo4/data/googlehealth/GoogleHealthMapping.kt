@@ -16,10 +16,15 @@ import it.evoluzione.evo4.data.model.DailyValueRecord
  * - campo assente (null) = nessun record prodotto, MAI uno zero inventato;
  * - fuori range plausibile (stessi range di HealthConnectMapping) =
  *   scartato e dichiarato in [GoogleHealthMappingResult.rejected];
- * - i totali giornalieri steps/distanza/piani sono SOMME EVO dei punti
+ * - i totali giornalieri steps/distanza sono SOMME EVO dei punti
  *   intraday grezzi attribuiti al giorno in tempo civile (vedi
  *   [GoogleHealthPayloadParsing]), non i rollup di Google: i grezzi
  *   restano archiviati e l'elaborazione e' ricalcolabile;
+ * - piani (floors_climbed) = eccezione dichiarata (passo 243): floors
+ *   e' rollup-only lato Google, il valore e' il countSum del
+ *   DailyRollupDataPoint del giorno (aggregato Google, unica forma
+ *   esposta), marcato come tale nel parsing; resta un record
+ *   google_health come gli altri, mai confuso con una somma EVO;
  * - NON mappati di proposito (dichiarato, non dimenticato): il tipo
  *   `total-calories` di Google e' il totale giornaliero, NON le calorie
  *   attive: mapparlo su active_calories_kcal falserebbe il dato, come

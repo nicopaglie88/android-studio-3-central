@@ -12,11 +12,18 @@ import it.evoluzione.evo4.data.fitbit.FitbitMapping
  * sono la base del fetcher. Forme verificate il 2026-12-21 sulla
  * documentazione ufficiale Google (developers.google.com/health,
  * «API specifications» e riferimento REST v4 users.dataTypes.dataPoints):
- * - base https://health.googleapis.com/v4, UN solo modello di endpoint:
- *   GET /users/me/dataTypes/{dataType}/dataPoints (metodo list, con
- *   paginazione nextPageToken; esistono anche reconcile/rollUp/
- *   dailyRollUp, non usati qui: EVO archivia i punti GREZZI e ricalcola
- *   le proprie elaborazioni, mai i totali aggregati di Google);
+ * - base https://health.googleapis.com/v4, endpoint list:
+ *   GET /users/me/dataTypes/{dataType}/dataPoints (con paginazione
+ *   nextPageToken): EVO archivia i punti GREZZI e ricalcola le proprie
+ *   elaborazioni, mai i totali aggregati di Google;
+ * - ECCEZIONE dichiarata (passo 242/243, prova sul campo sonda 3 vie +
+ *   documentazione ufficiale): i tipi in [ROLLUP_ONLY_TYPES] NON
+ *   supportano list («List is not supported… supported: rollup,
+ *   dailyRollUp») e si scaricano SOLO via POST
+ *   /users/me/dataTypes/{dataType}/dataPoints:dailyRollUp (finestre
+ *   civili di 1 giorno): per loro Google non espone punti grezzi, quindi
+ *   l'elaborazione EVO parte dai DailyRollupDataPoint archiviati tali e
+ *   quali, dichiarati rollup e mai spacciati per grezzi;
  * - scope OAuth 2.0 Google «googlehealth.*», tutti Restricted: in
  *   modalita' test il consenso scade in fretta e va rinnovato, la
  *   produzione richiede la verifica privacy/sicurezza di Google;
@@ -60,15 +67,37 @@ object GoogleHealthApiPlan {
     )
 
     /**
-     * URL list per un tipo dato. Data non ISO = null, mai URL inventate.
+     * Tipi ROLLUP-ONLY del piano (passo 243): list NON supportato da
+     * Google, solo dailyRollUp. `total-calories` e' anch'esso
+     * rollup-only lato Google ma resta FUORI dal piano app: non
+     * mappato (vedi GoogleHealthMapping), solo archiviato dal fetcher.
+     */
+    val ROLLUP_ONLY_TYPES: List<String> = listOf("floors")
+
+    /**
+     * URL list per un tipo dato. Tipo rollup-only o sconosciuto = null,
+     * mai URL inventate (list su floors fallirebbe lato Google).
      * [pageToken] vuoto = prima pagina; il fetcher segue nextPageToken
      * fino a esaurimento e passa TUTTE le pagine al parsing.
      */
     fun listUrl(dataType: String, pageToken: String? = null, pageSize: Int = 1000): String? {
         if (dataType !in DATA_TYPES) return null
+        if (dataType in ROLLUP_ONLY_TYPES) return null
         if (pageSize !in 1..1000) return null
         val base = "$BASE_URL/users/me/dataTypes/$dataType/dataPoints?pageSize=$pageSize"
         return if (pageToken.isNullOrEmpty()) base else "$base&pageToken=$pageToken"
+    }
+
+    /**
+     * URL dailyRollUp per un tipo ROLLUP-ONLY (passo 243): POST con
+     * corpo {range civile [start,end), windowSizeDays=1, pageSize,
+     * pageToken} costruito dal fetcher, mai da qui. Tipo non
+     * rollup-only = null: per gli altri tipi dailyRollUp non si usa,
+     * EVO ricalcola dai grezzi list.
+     */
+    fun dailyRollUpUrl(dataType: String): String? {
+        if (dataType !in ROLLUP_ONLY_TYPES) return null
+        return "$BASE_URL/users/me/dataTypes/$dataType/dataPoints:dailyRollUp"
     }
 
     /** I tipi del piano hanno senso solo dentro una finestra di date ISO valide. */

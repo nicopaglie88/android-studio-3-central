@@ -11,18 +11,26 @@ import java.time.ZoneOffset
  * Parsing puro dei payload Google Health API v4 -> [GoogleHealthDaySummary]
  * (passo 236: nessuna rete, nessun token, nessun OAuth qui).
  *
- * Il fetcher server (Supabase Edge Function, lotto successivo) scarichera'
- * con [GoogleHealthApiPlan] le risposte `list` dei tipi dato, archivera'
- * i corpi GREZZI su Supabase e passera' qui le pagine: questa logica li
- * assembla nel riassunto giornaliero che [GoogleHealthMapping] mappa sui
- * codici backend. Elaborazione EVO separata e ricalcolabile dai grezzi.
+ * Il fetcher server (Supabase Edge Function, passi 241-242) scarica
+ * con [GoogleHealthApiPlan] le risposte `list` dei tipi dato (e le
+ * risposte `dailyRollUp` per i tipi rollup-only), archivia i corpi
+ * GREZZI su Supabase e passa qui le pagine: questa logica li assembla
+ * nel riassunto giornaliero che [GoogleHealthMapping] mappa sui codici
+ * backend. Elaborazione EVO separata e ricalcolabile dai grezzi.
  *
  * Forme ufficiali lette (verificate il 2026-12-21 sul riferimento REST
  * v4 developers.google.com/health/reference/rest/v4/users.dataTypes.dataPoints):
  * - risposta list: { "dataPoints": [ DataPoint ], "nextPageToken": ... };
  *   DataPoint ha UN solo campo tipo valorizzato (unione esclusiva);
- * - steps/floors: { interval, count } con count int64 serializzato come
+ * - steps: { interval, count } con count int64 serializzato come
  *   STRINGA; distance: { interval, millimeters } int64 stringa -> km;
+ * - floors e' ROLLUP-ONLY (passo 242/243): niente list; la risposta
+ *   dailyRollUp e' { "rollupDataPoints": [ DailyRollupDataPoint ],
+ *   "nextPageToken" } con DailyRollupDataPoint = { civilStartTime
+ *   { date, time }, civilEndTime, floors { countSum int64 STRINGA } }
+ *   (forma verificata il 2026-12-21 sulla pagina ufficiale del metodo
+ *   dailyRollUp e su FloorsRollupValue: countSum = «Sum of the floors
+ *   count» della finestra civile);
  * - interval/session: startTime/endTime RFC 3339 (Z) + startUtcOffset/
  *   endUtcOffset in secondi ("3600s") + civilStartTime/civilEndTime
  *   { date: {year, month, day}, time } in tempo civile dell'utente;
@@ -40,8 +48,15 @@ import java.time.ZoneOffset
  * - attribuzione al giorno SEMPRE in tempo civile (civilStartTime/
  *   civilTime; ripiego: istante + offset dichiarato nel payload), mai
  *   UTC grezzo: un punto delle 00:30 locali non finisce nel giorno prima;
- * - steps/distanza/piani giornalieri = somma EVO dei punti intraday del
+ * - steps/distanza giornalieri = somma EVO dei punti intraday del
  *   giorno civile (i grezzi restano la fonte, non i rollup Google);
+ * - piani (floors) = UNICA eccezione dichiarata: Google non espone
+ *   punti grezzi per floors, il valore giornaliero e' il countSum del
+ *   DailyRollupDataPoint di quel giorno civile (aggregato Google,
+ *   archiviato tale e quale dal fetcher); duplicati identici dello
+ *   stesso giorno (stesso punto ri-archiviato) contano UNA volta,
+ *   valori in conflitto per lo stesso giorno = eccezione dichiarata,
+ *   mai una somma che raddoppierebbe il totale;
  * - sonno: giorno = data civile di FINE sessione (stessa convenzione
  *   Health Connect: la notte appartiene al giorno in cui ci si sveglia);
  *   tra le sessioni che finiscono nel giorno si usano quelle marcate
@@ -84,6 +99,13 @@ object GoogleHealthPayloadParsing {
         pages.flatMap { page ->
             val root = rootObject(page, dataType)
             (root.arr("dataPoints") ?: emptyList<Any?>()).filterIsInstance<Map<*, *>>()
+        }
+
+    /** Tutte le pagine dailyRollUp di un tipo -> i suoi DailyRollupDataPoint in ordine. */
+    fun rollupDataPoints(pages: List<String>, dataType: String): List<Map<*, *>> =
+        pages.flatMap { page ->
+            val root = rootObject(page, dataType)
+            (root.arr("rollupDataPoints") ?: emptyList<Any?>()).filterIsInstance<Map<*, *>>()
         }
 
     private fun isoDate(year: Double?, month: Double?, day: Double?): String? {
@@ -138,8 +160,30 @@ object GoogleHealthPayloadParsing {
     fun steps(points: List<Map<*, *>>, dateIso: String): Long? =
         sumIntervalField(points, "steps", "count", dateIso)
 
-    fun floors(points: List<Map<*, *>>, dateIso: String): Long? =
-        sumIntervalField(points, "floors", "count", dateIso)
+    /**
+     * Piani del giorno dai DailyRollupDataPoint (passo 243): il punto
+     * del giorno civile [dateIso] (data da civilStartTime.date, mai
+     * UTC) porta floors.countSum int64-stringa, totale Google della
+     * finestra di 1 giorno. Duplicati identici = stesso punto
+     * ri-archiviato, contano una volta; due valori DIVERSI per lo
+     * stesso giorno = conflitto dichiarato (eccezione), mai sommati.
+     * Punto senza campo floors (altro tipo rollup, es. totalCalories)
+     * = ignorato: total-calories resta non mappato.
+     */
+    fun floors(points: List<Map<*, *>>, dateIso: String): Long? {
+        var value: Long? = null
+        for (p in points) {
+            if (dateObj(p.obj("civilStartTime")?.obj("date")) != dateIso) continue
+            val v = p.obj("floors")?.int64("countSum") ?: continue
+            if (value != null && value != v) {
+                throw IllegalArgumentException(
+                    "Rollup floors in conflitto per $dateIso: $value vs $v"
+                )
+            }
+            value = v
+        }
+        return value
+    }
 
     /** Millimetri int64 sommati nel giorno -> km (conversione dichiarata, unica). */
     fun distanceKm(points: List<Map<*, *>>, dateIso: String): Double? =
@@ -264,9 +308,15 @@ object GoogleHealthPayloadParsing {
             if (pages.isNullOrEmpty()) { missing += dataType; return emptyList() }
             return dataPoints(pages, dataType)
         }
+        fun rollupPoints(dataType: String): List<Map<*, *>> {
+            val pages = pagesByDataType[dataType]
+            if (pages.isNullOrEmpty()) { missing += dataType; return emptyList() }
+            return rollupDataPoints(pages, dataType)
+        }
         val stepsPts = points("steps")
         val distancePts = points("distance")
-        val floorsPts = points("floors")
+        // floors: pagine dailyRollUp (rollupDataPoints), NON list (passo 243).
+        val floorsPts = rollupPoints("floors")
         val sleepPts = points("sleep")
         val restingPts = points("daily-resting-heart-rate")
         val weightPts = points("weight")
