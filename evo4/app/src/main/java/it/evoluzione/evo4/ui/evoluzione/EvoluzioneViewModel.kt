@@ -2,9 +2,9 @@ package it.evoluzione.evo4.ui.evoluzione
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import it.evoluzione.evo4.data.fitbit.FitbitFetchOutcome
-import it.evoluzione.evo4.data.fitbit.FitbitImport
-import it.evoluzione.evo4.data.fitbit.FitbitMappingResult
+import it.evoluzione.evo4.data.googlehealth.GoogleHealthFetchOutcome
+import it.evoluzione.evo4.data.googlehealth.GoogleHealthImport
+import it.evoluzione.evo4.data.googlehealth.GoogleHealthMappingResult
 import it.evoluzione.evo4.data.health.HealthConnectImport
 import it.evoluzione.evo4.data.health.HealthConnectPermissionRequest
 import it.evoluzione.evo4.data.health.HealthConnectReader
@@ -32,14 +32,16 @@ import java.time.LocalDate
 class EvoluzioneViewModel(
     private val repository: EvoRepository,
     private val healthConnectReader: HealthConnectReader? = null,
-    /** Consenso OAuth Fitbit concesso da Nicola; false finché il collegamento reale non avviene. */
-    private val fitbitOauthConsentGranted: Boolean = false,
+    /** Consenso OAuth Google concesso da Nicola; false finché il collegamento reale non avviene. */
+    private val googleHealthOauthConsentGranted: Boolean = false,
     /**
-     * Fetcher server Fitbit (Edge Function futura): null = fetcher non
-     * configurato, quindi fonte NON collegata anche con il consenso.
-     * La registrazione dell'app Fitbit è un intervento specifico di Nicola.
+     * Fetcher server Google Health (Edge Function Supabase futura): null =
+     * fetcher non configurato, quindi fonte NON collegata anche con il
+     * consenso. Progetto Google Cloud e consenso OAuth sono un intervento
+     * specifico di Nicola, da chiedere una volta quando il lotto fetcher
+     * e' pronto.
      */
-    private val fitbitFetcher: (suspend (List<String>) -> FitbitFetchOutcome)? = null,
+    private val googleHealthFetcher: (suspend (List<String>) -> GoogleHealthFetchOutcome)? = null,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow<EvoluzioneUiState?>(null)
@@ -53,10 +55,10 @@ class EvoluzioneViewModel(
     private var hcRunning: Boolean = false
     private var hcAvailability: HcAvailability? = null
     private var hcMissing: Set<String> = emptySet()
-    private var fitbitSummary: String? = null
-    private var fitbitRunning: Boolean = false
+    private var ghSummary: String? = null
+    private var ghRunning: Boolean = false
 
-    private val fitbitServerConfigured: Boolean get() = fitbitFetcher != null
+    private val ghServerConfigured: Boolean get() = googleHealthFetcher != null
 
     fun load(today: LocalDate = LocalDate.now()) {
         viewModelScope.launch { refresh(today) }
@@ -108,29 +110,30 @@ class EvoluzioneViewModel(
     }
 
     /**
-     * Import Fitbit (passo 33): collegata SOLO con fetcher server presente
-     * E consenso OAuth (FitbitImport.isConnected). Senza uno dei due NON
-     * scarica e NON scrive nulla: l'esito dichiara il motivo (applied=null).
-     * Con entrambi: fetcher sulla finestra di 7 giorni, persistenza via
-     * EvoRepository.applyFitbit (idempotente), riepilogo onesto con
-     * parziale/scartati dichiarati. Doppia pressione mentre importa = ignorata.
+     * Import Google Health (passo 239, ex Fitbit passo 33): collegata SOLO
+     * con fetcher server presente E consenso OAuth Google
+     * (GoogleHealthImport.isConnected). Senza uno dei due NON scarica e
+     * NON scrive nulla: l'esito dichiara il motivo (applied=null). Con
+     * entrambi: fetcher sulla finestra di 7 giorni, persistenza via
+     * EvoRepository.applyGoogleHealth (idempotente), riepilogo onesto con
+     * parziale/scartati dichiarati. Doppia pressione = ignorata.
      */
-    fun importFitbit(today: LocalDate = LocalDate.now()) {
-        if (fitbitRunning) return
-        fitbitRunning = true
-        _state.value = _state.value?.copy(fitbitRunning = true)
+    fun importGoogleHealth(today: LocalDate = LocalDate.now()) {
+        if (ghRunning) return
+        ghRunning = true
+        _state.value = _state.value?.copy(ghRunning = true)
         viewModelScope.launch {
-            val fetcher = fitbitFetcher
-            fitbitSummary = if (fetcher == null ||
-                !FitbitImport.isConnected(fitbitServerConfigured, fitbitOauthConsentGranted)) {
-                FitbitImport.summarize(fitbitServerConfigured, fitbitOauthConsentGranted,
-                    FitbitMappingResult(emptyList(), emptyList()), emptyList(), null)
+            val fetcher = googleHealthFetcher
+            ghSummary = if (fetcher == null ||
+                !GoogleHealthImport.isConnected(ghServerConfigured, googleHealthOauthConsentGranted)) {
+                GoogleHealthImport.summarize(ghServerConfigured, googleHealthOauthConsentGranted,
+                    GoogleHealthMappingResult(emptyList(), emptyList()), emptyList(), null)
             } else {
-                val outcome = fetcher(FitbitImport.windowDates(today.toString()))
-                val applied = repository.applyFitbit(outcome.mapping)
-                FitbitImport.summarize(true, true, outcome.mapping, outcome.missingEndpoints, applied)
+                val outcome = fetcher(GoogleHealthImport.windowDates(today.toString()))
+                val applied = repository.applyGoogleHealth(outcome.mapping)
+                GoogleHealthImport.summarize(true, true, outcome.mapping, outcome.missingDataTypes, applied)
             }
-            fitbitRunning = false
+            ghRunning = false
             refresh(today)
         }
     }
@@ -171,13 +174,13 @@ class EvoluzioneViewModel(
             syncWatermarkId = if (watermark.lastId > 0) watermark.lastId else null,
             lastSyncSummary = lastSyncSummary,
             syncRunning = syncRunning,
-            statuses = hcStatuses + FitbitImport.status(fitbitServerConfigured, fitbitOauthConsentGranted),
+            statuses = hcStatuses + GoogleHealthImport.status(ghServerConfigured, googleHealthOauthConsentGranted),
             hcStatusText = hcStatusText,
             hcSummary = hcSummary,
             hcRunning = hcRunning,
-            fitbitStatusText = FitbitImport.statusText(fitbitServerConfigured, fitbitOauthConsentGranted),
-            fitbitSummary = fitbitSummary,
-            fitbitRunning = fitbitRunning,
+            ghStatusText = GoogleHealthImport.statusText(ghServerConfigured, googleHealthOauthConsentGranted),
+            ghSummary = ghSummary,
+            ghRunning = ghRunning,
             hcCanRequestPermissions = availability != null &&
                 HealthConnectPermissionRequest.canRequest(availability, hcMissing),
             hcRequestText = availability?.let {

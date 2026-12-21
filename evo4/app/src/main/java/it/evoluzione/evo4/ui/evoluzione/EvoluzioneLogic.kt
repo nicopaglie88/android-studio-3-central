@@ -29,10 +29,10 @@ val EvoluzioneCatalog: List<SourceCatalogEntry> = listOf(
         "Bilancia Zepp via Health Connect, aggiornamento automatico",
     ),
     SourceCatalogEntry(
-        DataSource.FITBIT_SERVER,
-        listOf("Passi", "Cuore", "Sonno", "Attività"),
-        "Aggancio diretto Fitbit Web API lato server (Supabase), senza Google Fit",
-        note = "Dettaglio minuto-per-minuto: serve approvazione Fitbit aggiuntiva, da verificare",
+        DataSource.GOOGLE_HEALTH,
+        listOf("Passi", "Cuore", "Sonno", "Attività", "Peso"),
+        "Fetcher server su Supabase con Google Health API e webhook: scarica i dati appena il Fitbit Air si sincronizza con Google Health, anche a telefono spento",
+        note = "Modalità test Google: il consenso scade in fretta e va rinnovato; verifica Restricted-scope per la produzione in preparazione",
     ),
 )
 
@@ -66,12 +66,12 @@ data class EvoluzioneUiState(
     val hcCanRequestPermissions: Boolean = false,
     /** Testo pulsante richiesta permessi con conteggio mancanti; null = pulsante nascosto. */
     val hcRequestText: String? = null,
-    /** Stato reale Fitbit (FitbitImport.statusText); null = orchestrazione non ancora interrogata. */
-    val fitbitStatusText: String? = null,
-    /** Esito dell'ultimo import Fitbit di questa sessione; null = mai chiesto in questa sessione. */
-    val fitbitSummary: String? = null,
-    /** True mentre un import Fitbit è in corso: il pulsante si disattiva (niente doppie letture). */
-    val fitbitRunning: Boolean = false,
+    /** Stato reale Google Health (GoogleHealthImport.statusText); null = orchestrazione non ancora interrogata. */
+    val ghStatusText: String? = null,
+    /** Esito dell'ultimo import Google Health di questa sessione; null = mai chiesto in questa sessione. */
+    val ghSummary: String? = null,
+    /** True mentre un import Google Health è in corso: il pulsante si disattiva (niente doppie letture). */
+    val ghRunning: Boolean = false,
 )
 
 /** Etichetta del pulsante di sync manuale: dichiara la finestra reale sincronizzata. */
@@ -95,9 +95,9 @@ fun buildEvoluzioneState(
     hcRunning: Boolean = false,
     hcCanRequestPermissions: Boolean = false,
     hcRequestText: String? = null,
-    fitbitStatusText: String? = null,
-    fitbitSummary: String? = null,
-    fitbitRunning: Boolean = false,
+    ghStatusText: String? = null,
+    ghSummary: String? = null,
+    ghRunning: Boolean = false,
 ): EvoluzioneUiState {
     val bySource = statuses.associateBy { it.source }
     val rows = EvoluzioneCatalog.map { entry ->
@@ -106,7 +106,7 @@ fun buildEvoluzioneState(
             label = entry.source.label,
             connected = connected,
             statusText = if (entry.source == DataSource.HEALTH_CONNECT && hcStatusText != null) hcStatusText
-                else if (entry.source == DataSource.FITBIT_SERVER && fitbitStatusText != null) fitbitStatusText
+                else if (entry.source == DataSource.GOOGLE_HEALTH && ghStatusText != null) ghStatusText
                 else if (connected) "Collegata" else "Non collegata",
             providesText = entry.provides.joinToString(" · "),
             howItConnects = entry.howItConnects,
@@ -130,7 +130,7 @@ fun buildEvoluzioneState(
     return EvoluzioneUiState(headerText, syncText, rows, connectedCount, lastSyncSummary, syncRunning,
         hcStatusText = hcStatusText, hcSummary = hcSummary, hcRunning = hcRunning,
         hcCanRequestPermissions = hcCanRequestPermissions, hcRequestText = hcRequestText,
-        fitbitStatusText = fitbitStatusText, fitbitSummary = fitbitSummary, fitbitRunning = fitbitRunning)
+        ghStatusText = ghStatusText, ghSummary = ghSummary, ghRunning = ghRunning)
 }
 
 /** Stato attuale reale dell'app: nessuna fonte collegata finché un collegamento reale non esiste. */
@@ -145,10 +145,10 @@ fun currentEvoluzioneState(
     hcRunning: Boolean = false,
     hcCanRequestPermissions: Boolean = false,
     hcRequestText: String? = null,
-    fitbitStatusText: String? = null,
-    fitbitSummary: String? = null,
-    fitbitRunning: Boolean = false,
+    ghStatusText: String? = null,
+    ghSummary: String? = null,
+    ghRunning: Boolean = false,
 ): EvoluzioneUiState =
     buildEvoluzioneState(statuses, syncWatermarkId, localDays, lastSyncSummary, syncRunning,
         hcStatusText, hcSummary, hcRunning, hcCanRequestPermissions, hcRequestText,
-        fitbitStatusText, fitbitSummary, fitbitRunning)
+        ghStatusText, ghSummary, ghRunning)

@@ -40,7 +40,7 @@ import java.time.format.DateTimeFormatter
 enum class FreshnessSource(val label: String) {
     HEALTH_CONNECT("Health Connect"),
     ZEPP_BILANCIA("Zepp (bilancia)"),
-    FITBIT_SERVER("Fitbit diretto lato server"),
+    GOOGLE_HEALTH("Google Health lato server"),
     MANUALE("Inserimento manuale"),
 }
 
@@ -299,7 +299,12 @@ fun parseFreshnessRecords(raw: String?): List<FreshnessRecord> {
     for (line in raw.split("\n")) {
         val f = line.trim().split("|")
         if (f.size < 2) continue
-        val source = FreshnessSource.entries.firstOrNull { it.name == f[0].trim() } ?: continue
+        // Alias legacy: le misure dichiarate salvate col vecchio nome
+        // FITBIT_SERVER (API Fitbit spenta il 2026-11-02) si rileggono
+        // come Google Health, mai perse ne' duplicate (passo 239).
+        val rawName = f[0].trim()
+        val source = FreshnessSource.entries.firstOrNull { it.name == rawName }
+            ?: if (rawName == "FITBIT_SERVER") FreshnessSource.GOOGLE_HEALTH else continue
         val at = parseInstantOrNull(f[1]) ?: continue
         out.add(FreshnessRecord(source, at.format(FRESHNESS_FORMAT)))
     }

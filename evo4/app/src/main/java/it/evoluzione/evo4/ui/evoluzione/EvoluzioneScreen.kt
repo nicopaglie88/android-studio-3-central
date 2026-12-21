@@ -26,7 +26,7 @@ import it.evoluzione.evo4.ui.theme.EvoTokens
  * una voce al catalogo, senza rifare la schermata.
  */
 @Composable
-fun EvoluzioneScreen(state: EvoluzioneUiState, onBack: () -> Unit = {}, onSyncNow: () -> Unit = {}, onImportHealthConnect: () -> Unit = {}, onRequestHealthConnectPermissions: () -> Unit = {}, onImportFitbit: () -> Unit = {}) {
+fun EvoluzioneScreen(state: EvoluzioneUiState, onBack: () -> Unit = {}, onSyncNow: () -> Unit = {}, onImportHealthConnect: () -> Unit = {}, onRequestHealthConnectPermissions: () -> Unit = {}, onImportGoogleHealth: () -> Unit = {}) {
     Scaffold(containerColor = EvoTokens.Bg) { padding ->
         Column(
             Modifier.padding(padding).verticalScroll(rememberScrollState())
@@ -103,23 +103,23 @@ fun EvoluzioneScreen(state: EvoluzioneUiState, onBack: () -> Unit = {}, onSyncNo
                 }
             }
 
-            // Import Fitbit (passo 33): senza fetcher server o consenso
+            // Import Google Health (passo 239): senza fetcher server o consenso
             // OAuth il ViewModel dichiara il non-eseguito e non scrive nulla.
             Box(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp))
-                    .background(if (state.fitbitRunning) EvoTokens.Surface else EvoTokens.Primary)
-                    .clickable(enabled = !state.fitbitRunning) { onImportFitbit() }
+                    .background(if (state.ghRunning) EvoTokens.Surface else EvoTokens.Primary)
+                    .clickable(enabled = !state.ghRunning) { onImportGoogleHealth() }
                     .padding(vertical = AppDensity.CARD_PADDING_DP.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
-                    if (state.fitbitRunning) it.evoluzione.evo4.data.fitbit.FitbitImport.IMPORT_RUNNING_LABEL
-                    else it.evoluzione.evo4.data.fitbit.FitbitImport.IMPORT_LABEL,
+                    if (state.ghRunning) it.evoluzione.evo4.data.googlehealth.GoogleHealthImport.IMPORT_RUNNING_LABEL
+                    else it.evoluzione.evo4.data.googlehealth.GoogleHealthImport.IMPORT_LABEL,
                     style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold,
-                    color = if (state.fitbitRunning) EvoTokens.SilverDim else EvoTokens.Bg,
+                    color = if (state.ghRunning) EvoTokens.SilverDim else EvoTokens.Bg,
                 )
             }
-            state.fitbitSummary?.let {
+            state.ghSummary?.let {
                 Text(it, style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
             }
 
