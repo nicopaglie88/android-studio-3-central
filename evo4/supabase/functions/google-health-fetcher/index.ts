@@ -23,17 +23,22 @@
 // backend EVO verificato, vedi GoogleHealthMapping passo 236): viene
 // solo archiviato grezzo, mai trasformato in un dato EVO.
 //
-// STATO ONESTO: funzione NON collaudata in esecuzione. Non e' mai
-// girata su Supabase, non ha mai chiamato la Google Health API con un
-// token reale. La migrazione google_health_raw E' stata applicata e
-// verificata sul progetto evoluzione-database il 2026-12-21 (passo
-// 242, via Management API). Per accendere il fetcher restano:
+// STATO ONESTO (passo 246): funzione DEPLOYATA su Supabase il
+// 2026-12-21 (progetto evoluzione-database, slug google-health-fetcher,
+// versione 1, ACTIVE, verify_jwt=false perche' il webhook Google non
+// porta JWT Supabase: la protezione e' l'header segreto della funzione).
+// Non ha ancora mai chiamato la Google Health API con un token reale:
+// i segreti non sono impostati, quindi risponde 503 config_incomplete
+// con l'elenco dei mancanti e non inventa dati. La migrazione
+// google_health_raw E' stata applicata e verificata sul progetto
+// evoluzione-database il 2026-12-21 (passo 242, via Management API).
+// Per accendere il fetcher restano:
 //  1. segreti impostati su Supabase (mai in codice, mai in chat):
 //     GOOGLE_HEALTH_CLIENT_ID, GOOGLE_HEALTH_CLIENT_SECRET,
 //     GOOGLE_HEALTH_REFRESH_TOKEN (dal consenso OAuth di Nicola,
 //     chiesto UNA volta quando il lotto e' pronto — intervento specifico),
 //     GOOGLE_HEALTH_WEBHOOK_SECRET (verifica chiamate webhook);
-//  2. deploy della funzione e registrazione del webhook lato Google.
+//  2. registrazione del webhook lato Google (dopo i segreti).
 // Finche' uno di questi manca, la funzione risponde 503 con il motivo
 // dichiarato e non inventa dati.
 //
