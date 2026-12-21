@@ -22,6 +22,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import it.evoluzione.evo4.ui.ocrlabel.LabelNutrients
 import it.evoluzione.evo4.ui.ocrlabel.formatLabelNumber
+import it.evoluzione.evo4.ui.theme.AppDensity
 import it.evoluzione.evo4.ui.theme.EvoTokens
 
 /**
@@ -57,49 +58,49 @@ fun BarcodeScreen(
     Scaffold(containerColor = EvoTokens.Bg) { padding ->
         Column(
             Modifier.padding(padding).verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+                .padding(horizontal = AppDensity.SCREEN_H_PADDING_DP.dp, vertical = AppDensity.SCREEN_V_PADDING_DP.dp),
+            verticalArrangement = Arrangement.spacedBy(AppDensity.CARD_SPACING_DP.dp),
         ) {
             Text("‹ Indietro", style = MaterialTheme.typography.labelLarge, color = EvoTokens.Primary,
                 modifier = Modifier.clickable { onBack() })
             Text("Barcode", style = MaterialTheme.typography.headlineSmall,
                 color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
             Column(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(EvoTokens.Surface).padding(18.dp),
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.Surface).padding(AppDensity.CARD_PADDING_DP.dp),
             ) {
                 Text(state.statusText, style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Gold)
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
                 Text(
                     "Catalogo e storico sono salvati in locale su questo dispositivo. Lo scanner " +
                         "camera reale non e' ancora collegato: per ora digiti o incolli qui sotto il " +
                         "codice, come lo leggerebbe lo scanner, e la ricerca avviene solo in locale.",
                     style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
                 state.savedMessage?.let { msg ->
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
                     Text(msg, style = MaterialTheme.typography.bodySmall, color = EvoTokens.Gold)
                 }
             }
             Column(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(EvoTokens.Surface).padding(18.dp),
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.Surface).padding(AppDensity.CARD_PADDING_DP.dp),
             ) {
                 Text("Cerca un codice", style = MaterialTheme.typography.titleMedium,
                     color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
                 OutlinedTextField(value = codeText, onValueChange = { codeText = it },
                     label = { Text("Codice a barre (EAN-8, UPC-A, EAN-13 o GTIN-14)") },
                     singleLine = true, modifier = Modifier.fillMaxWidth())
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height((AppDensity.INNER_GAP_DP / 2).dp))
                 Button(onClick = { onLookup(codeText) }) { Text("Cerca in locale") }
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
                 Text("Il codice viene validato con la cifra di controllo GS1: una lettura errata viene dichiarata, mai corretta in silenzio. La ricerca e' solo nel catalogo locale: nessuna ricerca in rete.",
                     style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
             }
             Column(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(EvoTokens.Surface).padding(18.dp),
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.Surface).padding(AppDensity.CARD_PADDING_DP.dp),
             ) {
                 Text("Esito della ricerca", style = MaterialTheme.typography.titleMedium,
                     color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
                 if (lookup == null) {
                     Text("Nessun codice ancora cercato: digita un codice qui sopra",
                         style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver)
@@ -108,7 +109,7 @@ fun BarcodeScreen(
                     val food = lookup.food
                     if (food != null) {
                         val n = food.nutrients
-                        Spacer(Modifier.height(4.dp))
+                        Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
                         listOf(
                             "Energia per 100 g" to n.kcalPer100?.let { "${formatLabelNumber(it)} kcal" },
                             "Proteine" to n.proteinG?.let { "${formatLabelNumber(it)} g" },
@@ -128,44 +129,44 @@ fun BarcodeScreen(
                 }
             }
             Column(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(EvoTokens.Surface).padding(18.dp),
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.Surface).padding(AppDensity.CARD_PADDING_DP.dp),
             ) {
                 Text("Associa un alimento al codice", style = MaterialTheme.typography.titleMedium,
                     color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
                 Text("Usa il codice scritto nel campo di ricerca qui sopra. Nome e almeno un valore vanno dichiarati dall'etichetta: senza, l'associazione viene rifiutata con il motivo e non salva nulla. I campi vuoti restano non dichiarati, mai stimati ne' presi da database.",
                     style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
                 OutlinedTextField(value = assocName, onValueChange = { assocName = it },
                     label = { Text("Nome alimento") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
                 OutlinedTextField(value = assocKcal, onValueChange = { assocKcal = it },
                     label = { Text("Energia kcal per 100 g (facolt.)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
                 OutlinedTextField(value = assocProtein, onValueChange = { assocProtein = it },
                     label = { Text("Proteine g (facolt.)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
                 OutlinedTextField(value = assocCarbs, onValueChange = { assocCarbs = it },
                     label = { Text("Carboidrati g (facolt.)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
                 OutlinedTextField(value = assocSugars, onValueChange = { assocSugars = it },
                     label = { Text("Zuccheri g (facolt.)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
                 OutlinedTextField(value = assocFat, onValueChange = { assocFat = it },
                     label = { Text("Grassi g (facolt.)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
                 OutlinedTextField(value = assocSaturated, onValueChange = { assocSaturated = it },
                     label = { Text("Grassi saturi g (facolt.)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
                 OutlinedTextField(value = assocFiber, onValueChange = { assocFiber = it },
                     label = { Text("Fibre g (facolt.)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
                 OutlinedTextField(value = assocSalt, onValueChange = { assocSalt = it },
                     label = { Text("Sale g (facolt.)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
                 OutlinedTextField(value = assocPortion, onValueChange = { assocPortion = it },
                     label = { Text("Porzione g (facolt.)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height((AppDensity.INNER_GAP_DP / 2).dp))
                 Button(onClick = {
                     fun opt(text: String): Double? =
                         if (text.isBlank()) null
@@ -177,50 +178,50 @@ fun BarcodeScreen(
                 }) { Text("Associa al codice") }
             }
             Column(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(EvoTokens.Surface).padding(18.dp),
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.Surface).padding(AppDensity.CARD_PADDING_DP.dp),
             ) {
                 Text("Catalogo locale", style = MaterialTheme.typography.titleMedium,
                     color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
                 if (state.catalog.isEmpty()) {
                     Text("Nessun alimento associato: cerca un codice e associalo dichiarando nome e valori",
                         style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver)
                 }
                 state.catalog.forEach { food ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(AppDensity.CARD_SPACING_DP.dp)) {
                         Text(
                             "${food.name} · ${food.gtin} · ${food.nutrients.presentCount} valori dichiarati",
                             style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim,
                             modifier = Modifier.weight(1f))
                         Button(onClick = { onRemove(food.gtin) }) { Text("Rimuovi") }
                     }
-                    Spacer(Modifier.height(4.dp))
+                    Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
                 }
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
                 Text("Riassociare lo stesso codice sostituisce la voce precedente: mai duplicati nel catalogo.",
                     style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
             }
             Column(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(EvoTokens.Surface).padding(18.dp),
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.Surface).padding(AppDensity.CARD_PADDING_DP.dp),
             ) {
                 Text("Storico scansioni", style = MaterialTheme.typography.titleMedium,
                     color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
                 Text(state.history.statusText, style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver)
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
                 state.scans.takeLast(10).reversed().forEach { scan ->
                     Text(
                         "${scan.gtin} · " + if (scan.found) "trovato in locale" else "senza riscontro locale",
                         style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
-                    Spacer(Modifier.height(2.dp))
+                    Spacer(Modifier.height((AppDensity.INNER_GAP_DP / 2).dp))
                 }
             }
             Column(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(EvoTokens.Surface).padding(18.dp),
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.Surface).padding(AppDensity.CARD_PADDING_DP.dp),
             ) {
                 Text("Come funziona", style = MaterialTheme.typography.titleMedium,
                     color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
                 Text("Il barcode serve a ritrovare in fretta un alimento gia' noto: i valori sono solo quelli dichiarati da te dall'etichetta e salvati in locale. Un codice nuovo non viene cercato in rete in questo passo e nessun alimento viene inventato.",
                     style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
             }
