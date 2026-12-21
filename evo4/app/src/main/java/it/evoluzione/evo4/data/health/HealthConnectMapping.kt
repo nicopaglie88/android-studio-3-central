@@ -40,6 +40,8 @@ data class HcDayAggregate(
     val spo2Percent: Double? = null,
     val hrvMs: Double? = null,
     val weightKg: Double? = null,
+    /** Pacchetto app che ha scritto la pesata scelta (metadati HC, passo 235): distingue la fonte Zepp. */
+    val weightOriginPackage: String? = null,
 )
 
 data class HcMappingResult(
@@ -74,10 +76,10 @@ object HealthConnectMapping {
         }
         val records = mutableListOf<DailyValueRecord>()
         val rejected = mutableListOf<String>()
-        fun add(code: String, value: Double?, unit: String, valid: Boolean, reason: String) {
+        fun add(code: String, value: Double?, unit: String, valid: Boolean, reason: String, source: String = SOURCE) {
             if (value == null) return
             if (!valid || value.isNaN()) rejected += "$code: $reason"
-            else records += DailyValueRecord(code, day.recordDate, value, unit, SOURCE)
+            else records += DailyValueRecord(code, day.recordDate, value, unit, source)
         }
         add("steps", day.steps?.toDouble(), "passi",
             day.steps != null && day.steps in 0..MAX_STEPS_PER_DAY, "passi fuori range 0-$MAX_STEPS_PER_DAY")
@@ -105,11 +107,12 @@ object HealthConnectMapping {
             day.spo2Percent != null && day.spo2Percent in MIN_SPO2_PERCENT..MAX_SPO2_PERCENT, "SpO2 fuori range $MIN_SPO2_PERCENT-$MAX_SPO2_PERCENT")
         add("hrv_ms", day.hrvMs, "ms",
             day.hrvMs != null && day.hrvMs in 0.0..MAX_HRV_MS, "HRV fuori range")
-        // Il peso da Health Connect arriva tipicamente dalla bilancia Zepp:
-        // il record resta source health_connect (canale reale di lettura);
-        // la distinzione Zepp vive nel registro fonti, non in un source inventato.
+        // Peso: la source segue l'ORIGINE REALE nei metadati HC (passo 235):
+        // pacchetto Zepp -> source «zepp» (fonte distinta e visibile, come
+        // chiesto da Nicola); origine ignota/altra -> «health_connect».
+        // Mai Zepp attribuita senza origine Zepp verificata.
         add("weight_kg", day.weightKg, "kg",
-            day.weightKg != null && day.weightKg in MIN_WEIGHT_KG..MAX_WEIGHT_KG, "peso fuori range $MIN_WEIGHT_KG-$MAX_WEIGHT_KG kg")
+            day.weightKg != null && day.weightKg in MIN_WEIGHT_KG..MAX_WEIGHT_KG, "peso fuori range $MIN_WEIGHT_KG-$MAX_WEIGHT_KG kg", source = HealthConnectOrigin.weightSource(day.weightOriginPackage))
         return HcMappingResult(records, rejected)
     }
 
