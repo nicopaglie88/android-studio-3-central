@@ -14,6 +14,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import it.evoluzione.evo4.ui.theme.AppDensity
 import it.evoluzione.evo4.ui.theme.EvoTokens
 
 /**
@@ -22,61 +24,64 @@ import it.evoluzione.evo4.ui.theme.EvoTokens
  * (oggi nessuno verificato), coda locale con stati dichiarati e blocco
  * upload in oro. Nessun selettore file attivo finche' l'upload e'
  * disabilitato lato backend: nessun caricamento simulato.
+ * Densita' (passo 214): spaziature e testi da AppDensity, stessa griglia
+ * della Home (passo 194), di Altro (198), Account (202), Dettaglio (205),
+ * Sicurezza (208) e Storici (211).
  */
 @Composable
 fun AllegatiScreen(state: AllegatiUiState, onBack: () -> Unit = {}) {
     Scaffold(containerColor = EvoTokens.Bg) { padding ->
         Column(
             Modifier.padding(padding).verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+                .padding(horizontal = AppDensity.SCREEN_H_PADDING_DP.dp, vertical = AppDensity.SCREEN_V_PADDING_DP.dp),
+            verticalArrangement = Arrangement.spacedBy(AppDensity.CARD_SPACING_DP.dp),
         ) {
-            Text("‹ Indietro", style = MaterialTheme.typography.labelLarge, color = EvoTokens.Primary,
+            Text("‹ Indietro", style = MaterialTheme.typography.labelLarge.copy(fontSize = AppDensity.BACK_LABEL_SP.sp), color = EvoTokens.Primary,
                 modifier = Modifier.clickable { onBack() })
-            Text("Allegati", style = MaterialTheme.typography.headlineSmall,
+            Text("Allegati", style = MaterialTheme.typography.headlineSmall.copy(fontSize = AppDensity.SCREEN_TITLE_SP.sp),
                 color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
             Column(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(EvoTokens.Surface).padding(18.dp),
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.Surface).padding(AppDensity.CARD_PADDING_DP.dp),
             ) {
-                Text(state.statusText, style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Gold)
-                Spacer(Modifier.height(4.dp))
+                Text(state.statusText, style = MaterialTheme.typography.bodyMedium.copy(fontSize = AppDensity.BODY_SP.sp), color = EvoTokens.Gold)
+                Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
                 Text(
                     if (state.uploadsEnabled) "Il caricamento di nuovi file è attivo."
                     else "I file scelti restano solo su questo dispositivo finché il blocco backend non viene risolto.",
-                    style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
+                    style = MaterialTheme.typography.bodySmall.copy(fontSize = AppDensity.SMALL_SP.sp), color = EvoTokens.SilverDim)
             }
             Column(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(EvoTokens.Surface).padding(18.dp),
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.Surface).padding(AppDensity.CARD_PADDING_DP.dp),
             ) {
-                Text("Allegati storici", style = MaterialTheme.typography.titleMedium,
+                Text("Allegati storici", style = MaterialTheme.typography.titleMedium.copy(fontSize = AppDensity.ENTRY_TITLE_SP.sp),
                     color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(4.dp))
-                Text(state.historicalText, style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
+                Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
+                Text(state.historicalText, style = MaterialTheme.typography.bodySmall.copy(fontSize = AppDensity.SMALL_SP.sp), color = EvoTokens.SilverDim)
                 state.historical.forEach { item ->
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
                     Text("${kindLabel(item)} · ${item.fileName}",
-                        style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver)
-                    Text(stateLabel(item), style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
+                        style = MaterialTheme.typography.bodyMedium.copy(fontSize = AppDensity.BODY_SP.sp), color = EvoTokens.Silver)
+                    Text(stateLabel(item), style = MaterialTheme.typography.bodySmall.copy(fontSize = AppDensity.SMALL_SP.sp), color = EvoTokens.SilverDim)
                 }
             }
             Column(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(EvoTokens.Surface).padding(18.dp),
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.Surface).padding(AppDensity.CARD_PADDING_DP.dp),
             ) {
-                Text("Coda su questo dispositivo", style = MaterialTheme.typography.titleMedium,
+                Text("Coda su questo dispositivo", style = MaterialTheme.typography.titleMedium.copy(fontSize = AppDensity.ENTRY_TITLE_SP.sp),
                     color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(4.dp))
-                Text(state.queueText, style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
+                Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
+                Text(state.queueText, style = MaterialTheme.typography.bodySmall.copy(fontSize = AppDensity.SMALL_SP.sp), color = EvoTokens.SilverDim)
                 state.queue.forEach { item ->
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
                     Text("${kindLabel(item)} · ${item.fileName}",
-                        style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver)
+                        style = MaterialTheme.typography.bodyMedium.copy(fontSize = AppDensity.BODY_SP.sp), color = EvoTokens.Silver)
                     Text(
                         stateLabel(item) + if (canPreview(item)) " · Anteprima possibile" else "",
-                        style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
+                        style = MaterialTheme.typography.bodySmall.copy(fontSize = AppDensity.SMALL_SP.sp), color = EvoTokens.SilverDim)
                 }
                 state.lastReason?.let { reason ->
-                    Spacer(Modifier.height(8.dp))
-                    Text(reason, style = MaterialTheme.typography.bodySmall, color = EvoTokens.Gold)
+                    Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
+                    Text(reason, style = MaterialTheme.typography.bodySmall.copy(fontSize = AppDensity.SMALL_SP.sp), color = EvoTokens.Gold)
                 }
             }
         }
