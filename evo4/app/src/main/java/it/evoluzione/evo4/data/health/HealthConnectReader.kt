@@ -94,7 +94,11 @@ class HealthConnectReader(private val context: Context) {
             ?: agg[SleepSessionRecord.SLEEP_DURATION_TOTAL]?.toMinutes()
 
         val weights = client.readRecords(ReadRecordsRequest(WeightRecord::class, range)).records
-        val lastWeight = weights.maxByOrNull { it.time }?.weight?.inKilograms
+        val lastWeightRecord = weights.maxByOrNull { it.time }
+        val lastWeight = lastWeightRecord?.weight?.inKilograms
+        // Origine reale della pesata scelta (passo 235): dai metadati HC,
+        // cosi' il mapping puo' attribuire la fonte Zepp solo se vera.
+        val weightOrigin = lastWeightRecord?.metadata?.dataOrigin?.packageName
 
         val spo2 = client.readRecords(ReadRecordsRequest(OxygenSaturationRecord::class, range)).records
         val hrv = client.readRecords(
@@ -117,6 +121,7 @@ class HealthConnectReader(private val context: Context) {
             spo2Percent = HealthConnectPlan.mean(spo2.map { it.percentage.value }),
             hrvMs = hrv.maxByOrNull { it.time }?.heartRateVariabilityMillis,
             weightKg = lastWeight,
+            weightOriginPackage = weightOrigin,
         )
     }
 
