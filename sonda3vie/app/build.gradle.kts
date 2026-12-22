@@ -8,10 +8,21 @@ android {
         applicationId = "it.sonda.fitbit3vie"
         minSdk = 28
         targetSdk = 36
-        versionCode = 11
-        versionName = "1.10"
+        versionCode = 12
+        versionName = "1.11"
     }
-    buildTypes { release { isMinifyEnabled = false } }
+    signingConfigs {
+        create("sonda") {
+            storeFile = file("sonda.keystore")
+            storePassword = "sonda2026"
+            keyAlias = "sonda"
+            keyPassword = "sonda2026"
+        }
+    }
+    buildTypes {
+        release { isMinifyEnabled = false }
+        debug { signingConfig = signingConfigs.getByName("sonda") }
+    }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
 }
 dependencies {
