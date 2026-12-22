@@ -596,6 +596,25 @@ class MainActivity : ComponentActivity() {
         log3.text = sb.toString()
     }
 
+    /** Se il Fitbit e' gia' connesso al telefono (lo tiene Google Health) non
+     *  si annuncia in scansione: provo a leggere il battito dalla connessione
+     *  gia' attiva. Ritorna true se ho avviato un tentativo. */
+    private fun tryConnectedDevices(): Boolean {
+        return try {
+            val mgr = getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager
+            val savedAddr = getSharedPreferences("sonda", Context.MODE_PRIVATE).getString("ble_addr", null)
+            val connected = mgr.getConnectedDevices(BluetoothProfile.GATT)
+            val candidates = connected.filter { savedAddr.isNullOrEmpty() || it.address.equals(savedAddr, ignoreCase = true) }
+            if (candidates.isEmpty()) false
+            else {
+                bleScanning = false
+                log3.text = "Il Fitbit potrebbe essere già connesso al telefono (lo tiene Google Health) e quindi invisibile in scansione. Provo a leggere il battito dalla connessione già attiva: ${candidates.first().address} (dispositivi connessi: ${connected.size})."
+                connectBle(candidates.first())
+                true
+            }
+        } catch (e: Exception) { false }
+    }
+
     @SuppressLint("MissingPermission")
     private fun startBleScan() {
         val mgr = getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager
@@ -610,6 +629,7 @@ class MainActivity : ComponentActivity() {
         firstHrDevice = null
         val savedAddr = getSharedPreferences("sonda", Context.MODE_PRIVATE).getString("ble_addr", null)
         renderBleScan("Diagnostica: Bluetooth acceso, permesso scansione=${if (scanOk) "sì" else "NO"}, permesso connessione=${if (connOk) "sì" else "NO"}.\n${if (!savedAddr.isNullOrEmpty()) "Cerco SOLO il tuo Fitbit (indirizzo salvato $savedAddr): nessun altro dispositivo viene agganciato." else "Scansione 30 s: mi aggancio solo a un dispositivo riconosciuto come Fitbit (nome con «fitbit»); l'indirizzo verra' salvato alla prima connessione riuscita."}")
+        if (tryConnectedDevices()) return
         val scanner = adapter.bluetoothLeScanner
         if (scanner == null) { log3.text = "CAUSA: scanner BLE non disponibile (Bluetooth appena acceso? riprova)."; bleRunning = false; bleScanning = false; return }
         val settings = ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build()
@@ -668,7 +688,7 @@ class MainActivity : ComponentActivity() {
             }
             override fun onServicesDiscovered(g: BluetoothGatt, status: Int) {
                 val ch = g.getService(hrService)?.getCharacteristic(hrMeasure)
-                if (ch == null) { runOnUiThread { log3.text = "Servizio Heart Rate non trovato sul dispositivo." }; return }
+                if (ch == null) { try { g.disconnect(); g.close() } catch (e: Exception) { }; gatt = null; runOnUiThread { log3.text = "Quel dispositivo connesso non ha il servizio battito: passo alla scansione normale."; if (!bleScanning) startBleScan() }; return }
                 g.setCharacteristicNotification(ch, true)
                 try { getSharedPreferences("sonda", Context.MODE_PRIVATE).edit().putString("ble_addr", g.device.address).apply() } catch (e: Exception) { }
                 val desc = ch.getDescriptor(cccd)
