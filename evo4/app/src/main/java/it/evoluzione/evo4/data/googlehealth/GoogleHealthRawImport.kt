@@ -112,7 +112,7 @@ object GoogleHealthRawImport {
         )
     }
 
-        /** Testo «ultima sincronizzazione archivio» dai grezzi, o null se mai letta. */
+    /** Testo «ultima sincronizzazione archivio» dai grezzi, o null se mai letta. */
     fun lastSyncText(build: GoogleHealthRawImportBuild): String? =
         build.latestFetchedAtIso?.let { "ultima sincronizzazione archivio grezzi: $it" }
 
@@ -124,7 +124,11 @@ object GoogleHealthRawImport {
      * la scrittura). Le note archivio (duplicati/righe scartate/tipi
      * solo-archivio) si aggiungono sempre quando presenti.
      */
-    fun summarize(build: GoogleHealthRawImportBuild, applied: ApplyResult?): String {
+    fun summarize(
+        build: GoogleHealthRawImportBuild,
+        applied: ApplyResult?,
+        freshnessReferenceIso: String? = null,
+    ): String {
         val archiveNotes = buildList {
             if (build.duplicatesDropped > 0) add("${build.duplicatesDropped} righe duplicate di archivio ignorate")
             if (build.rejectedRows.isNotEmpty()) add("${build.rejectedRows.size} righe grezze scartate (dichiarate)")
@@ -133,13 +137,31 @@ object GoogleHealthRawImport {
             }
             val syncNote = lastSyncText(build)
             if (syncNote != null) add(syncNote)
+            // Passo 252: freschezza solo con un riferimento dichiarato
+            // dal chiamante; senza riferimento resta il solo fatto
+            // (ultima sincronizzazione), mai un'eta' inventata.
+            if (freshnessReferenceIso != null) {
+                add(GoogleHealthRawFreshnessLogic.freshnessText(build, freshnessReferenceIso))
+            }
         }
         val coverageNote = if (build.rawRowsUsed > 0 && build.daysAssembled > 0) {
             GoogleHealthRawCoverage.coverageText(build)
         } else {
             null
         }
-        val allNotes = archiveNotes + listOfNotNull(coverageNote)
+        // Passo 253: il piano di completamento (passo 252) entra nel
+        // riepilogo solo se INCOMPLETO: a copertura piena la nota
+        // copertura dice gia' tutto e il piano («nessuna rilettura»)
+        // sarebbe un doppione; da incompleto dichiara che cosa una
+        // rilettura dovrebbe recuperare, senza spacciarla per fatta.
+        val backfillNote = if (build.rawRowsUsed > 0 && build.daysAssembled > 0 &&
+            !GoogleHealthRawBackfillPlanner.plan(build).isComplete
+        ) {
+            GoogleHealthRawBackfillPlanner.planText(build)
+        } else {
+            null
+        }
+        val allNotes = archiveNotes + listOfNotNull(coverageNote, backfillNote)
         val suffix = if (allNotes.isEmpty()) "" else " · " + allNotes.joinToString(" · ")
         if (build.rawRowsUsed == 0 && build.daysAssembled > 0) {
             return "Google Health: archivio grezzi vuoto, nessun dato da elaborare$suffix"
