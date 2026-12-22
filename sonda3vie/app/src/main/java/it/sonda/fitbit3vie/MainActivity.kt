@@ -693,7 +693,6 @@ class MainActivity : ComponentActivity() {
         exportAll.put("ble_samples", bleCount); exportAll.put("ble_rr_seen", bleRrSeen)
         exportAll.put("ble_seen_devices", JSONArray(seenDevices.values.toList()))
     }
-}
 
     // ================= VIA 4: marcatori sessione + estrazione =================
     private fun loadMarkers(): JSONArray {
