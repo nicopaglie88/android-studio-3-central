@@ -110,6 +110,10 @@ class MainActivity : ComponentActivity() {
     private val seenDevices = LinkedHashMap<String, String>()
     private var exportAll = JSONObject()
     private val handler = Handler(Looper.getMainLooper())
+    private lateinit var log4: TextView
+    // VIA 4: sessioni pesi/cardio — statistica pacchetti grezzi HR in finestra
+    private val hrStats = mutableListOf<LongArray>() // epochMs, bpm, hasRR, hasEnergy, lenBytes
+    private val hrRaw = StringBuilder() // righe: ISO,hex,flags
 
     // ---------- VIA 2: Health Connect ----------
     private val hcPerms = setOf(
@@ -181,7 +185,7 @@ class MainActivity : ComponentActivity() {
         clientIdInput = EditText(this).apply { hint = "Client ID (client desktop Google Cloud)"; setText(prefs.getString("cid", "")) }
         clientSecretInput = EditText(this).apply { hint = "Client secret"; setText(prefs.getString("csec", "")) }
         codeInput = EditText(this).apply { hint = "Se il browser dà errore: copia qui l'indirizzo completo dalla barra del browser" }
-        log1 = log(); log2 = log(); log3 = log()
+        log1 = log(); log2 = log(); log3 = log(); log4 = log()
 
         val col = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -210,16 +214,27 @@ class MainActivity : ComponentActivity() {
             addView(tv("Prima attiva in Google Health: Connessioni → Fitbit Air → Condividi frequenza cardiaca. Poi avvia la scansione col Fitbit al polso."))
             addView(btn("3 · Avvia / ferma scansione battito") { toggleBle() })
             addView(log3)
+            addView(tv("VIA 4 · Sessioni pesi / cardio (prova in allenamento)", 16f))
+            addView(tv("Segna INIZIO e FINE di pesi e cardio: registro ogni pacchetto battito grezzo (byte e flag) e poi estraggo i dati di quella finestra da Bluetooth e Health Connect. Tieni la Sonda aperta e la Via 3 collegata durante l'allenamento."))
+            addView(btn("4A · ▶ INIZIO PESI") { markSession("PESI", true) })
+            addView(btn("4B · ■ FINE PESI") { markSession("PESI", false) })
+            addView(btn("4C · ▶ INIZIO CARDIO") { markSession("CARDIO", true) })
+            addView(btn("4D · ■ FINE CARDIO") { markSession("CARDIO", false) })
+            addView(btn("4E · Estrai dati delle sessioni") { scope.launch { extractSessions() } })
+            addView(log4)
             addView(btn("Condividi export completo (JSON/CSV)") { shareExport() })
         }
         setContentView(ScrollView(this).apply { addView(col) })
         log1.text = "Via 1: in attesa."
         log2.text = "Via 2: stato HC = ${HealthConnectClient.getSdkStatus(this)}"
         log3.text = "Via 3: ferma."
+        log4.text = renderSessions()
     }
 
     private fun shareExport() {
         exportAll.put("ble_csv", bleCsv.toString())
+        exportAll.put("marcatori_sessioni", loadMarkers())
+        exportAll.put("hr_raw_hex", hrRaw.toString())
         val i = Intent(Intent.ACTION_SEND).setType("text/plain")
             .putExtra(Intent.EXTRA_TEXT, exportAll.toString(2))
         startActivity(Intent.createChooser(i, "Export sonda 3 vie"))
@@ -657,7 +672,9 @@ class MainActivity : ComponentActivity() {
         bleCount++; if (rr.isNotEmpty()) bleRrSeen = true
         val ts = Instant.now().toString()
         bleCsv.append("$ts,$bpm,${energy ?: ""},${rr.joinToString(";") { "%.1f".format(it) }}\n")
-        runOnUiThread { log3.text = "Campioni: $bleCount · ultimo: $bpm bpm · RR: ${if (rr.isEmpty()) "assenti" else rr.joinToString { "%.0f".format(it) } + " ms"} · energia: ${energy ?: "-"}\nEsito RR finora: ${if (bleRrSeen) "il Fitbit INVIA gli intervalli RR" else "solo bpm"}" }
+        hrStats.add(longArrayOf(System.currentTimeMillis(), bpm.toLong(), if (rr.isNotEmpty()) 1L else 0L, if (energy != null) 1L else 0L, data.size.toLong()))
+        hrRaw.append("$ts hex=${data.joinToString("") { "%02x".format(it) }} flags=$flags\n")
+        runOnUiThread { log3.text = "Campioni: $bleCount · ultimo: $bpm bpm · RR: ${if (rr.isEmpty()) "assenti" else rr.joinToString { "%.0f".format(it) } + " ms"} · energia: ${energy ?: "-"}\nUltimo pacchetto: ${data.size} byte, flags=$flags (bit RR=${(flags shr 4) and 1}, bit energia=${(flags shr 3) and 1}, bit contatto=${(flags shr 2) and 1})\nEsito RR finora: ${if (bleRrSeen) "il Fitbit INVIA gli intervalli RR" else "solo bpm"}" }
     }
 
     @SuppressLint("MissingPermission")
@@ -675,5 +692,108 @@ class MainActivity : ComponentActivity() {
         log3.text = "Fermata. Dispositivi visti in scansione: ${seenDevices.size} · Campioni battito: $bleCount · RR: ${if (bleRrSeen) "presenti" else "mai ricevuti"} · CSV pronto nell'export."
         exportAll.put("ble_samples", bleCount); exportAll.put("ble_rr_seen", bleRrSeen)
         exportAll.put("ble_seen_devices", JSONArray(seenDevices.values.toList()))
+    }
+}
+
+    // ================= VIA 4: marcatori sessione + estrazione =================
+    private fun loadMarkers(): JSONArray {
+        val raw = getSharedPreferences("sonda", Context.MODE_PRIVATE).getString("sess_markers", "[]") ?: "[]"
+        return try { JSONArray(raw) } catch (e: Exception) { JSONArray() }
+    }
+
+    private fun saveMarkers(m: JSONArray) {
+        getSharedPreferences("sonda", Context.MODE_PRIVATE).edit().putString("sess_markers", m.toString()).apply()
+    }
+
+    private fun markSession(tipo: String, inizio: Boolean) {
+        val m = loadMarkers()
+        val now = Instant.now().toString()
+        if (inizio) {
+            for (i in 0 until m.length()) {
+                val o = m.getJSONObject(i)
+                if (o.getString("tipo") == tipo && o.isNull("fine")) o.put("fine", now)
+            }
+            m.put(JSONObject().put("tipo", tipo).put("inizio", now).put("fine", JSONObject.NULL))
+        } else {
+            var closed = false
+            for (i in m.length() - 1 downTo 0) {
+                val o = m.getJSONObject(i)
+                if (o.getString("tipo") == tipo && o.isNull("fine")) { o.put("fine", now); closed = true; break }
+            }
+            if (!closed) { log4.text = "Nessuna sessione $tipo aperta da chiudere.\n" + renderSessions(); return }
+        }
+        saveMarkers(m)
+        log4.text = renderSessions()
+    }
+
+    private fun renderSessions(): String {
+        val m = loadMarkers()
+        if (m.length() == 0) return "Via 4: nessuna sessione segnata. Premi INIZIO quando cominci (pesi o cardio) e FINE quando termini."
+        val sb = StringBuilder("Sessioni segnate:\n")
+        for (i in 0 until m.length()) {
+            val o = m.getJSONObject(i)
+            sb.append("• ${o.getString("tipo")}: ${o.getString("inizio")} → ${if (o.isNull("fine")) "IN CORSO" else o.getString("fine")}\n")
+        }
+        sb.append("\nA fine allenamento premi 4E per estrarre i dati delle finestre.")
+        return sb.toString()
+    }
+
+    private suspend fun extractSessions() {
+        val m = loadMarkers()
+        if (m.length() == 0) { log4.text = "Nessuna sessione da estrarre: segna prima INIZIO/FINE."; return }
+        log4.text = "Estrazione in corso..."
+        val client = try { HealthConnectClient.getOrCreate(this) } catch (e: Exception) { null }
+        var granted: Set<String> = emptySet()
+        if (client != null) { try { granted = client.permissionController.getGrantedPermissions() } catch (e: Exception) { } }
+        val out = JSONArray()
+        val sb = StringBuilder()
+        for (i in 0 until m.length()) {
+            val o = m.getJSONObject(i)
+            val tipo = o.getString("tipo")
+            val t0 = Instant.parse(o.getString("inizio"))
+            val t1 = if (o.isNull("fine")) Instant.now() else Instant.parse(o.getString("fine"))
+            val win = hrStats.filter { it[0] in t0.toEpochMilli()..t1.toEpochMilli() }
+            val bpms = win.map { it[1].toInt() }
+            val withRr = win.count { it[2] == 1L }
+            val withEn = win.count { it[3] == 1L }
+            val lens = win.map { it[4].toInt() }.toSet()
+            val rep = JSONObject().put("tipo", tipo).put("inizio", t0.toString()).put("fine", t1.toString())
+                .put("ble_campioni", win.size)
+                .put("ble_bpm_min", bpms.minOrNull() ?: 0).put("ble_bpm_max", bpms.maxOrNull() ?: 0)
+                .put("ble_bpm_medio", if (bpms.isEmpty()) 0.0 else bpms.average())
+                .put("ble_pacchetti_con_RR", withRr).put("ble_pacchetti_con_energia", withEn)
+                .put("ble_lunghezze_pacchetto", JSONArray(lens.toList()))
+            sb.append("\n== $tipo ==\n${t0} → ${t1}\n")
+            sb.append("Bluetooth: ${win.size} campioni · bpm min ${bpms.minOrNull() ?: "-"} / medio ${if (bpms.isEmpty()) "-" else "%.0f".format(bpms.average())} / max ${bpms.maxOrNull() ?: "-"} · pacchetti con RR: $withRr · con energia: $withEn · lunghezze pacchetto: ${lens.joinToString()}\n")
+            if (client != null) {
+                val trf = TimeRangeFilter.between(t0, t1)
+                suspend fun <T : androidx.health.connect.client.records.Record> rd(perm: String, klass: kotlin.reflect.KClass<T>): List<T>? {
+                    if (!granted.contains(perm)) return null
+                    return try { client.readRecords(ReadRecordsRequest(klass, trf)).records } catch (e: Exception) { null }
+                }
+                val ex = rd(HealthPermission.getReadPermission(ExerciseSessionRecord::class), ExerciseSessionRecord::class)
+                if (ex == null) sb.append("Health Connect: permesso allenamenti non concesso (premi il pulsante 2 e attiva tutti gli interruttori).\n")
+                else {
+                    sb.append("Health Connect: ${ex.size} sessioni di allenamento nella finestra")
+                    ex.forEach { sb.append(" [tipo=${it.exerciseType} ${it.startTime} → ${it.endTime}]") }
+                    sb.append("\n")
+                    rep.put("hc_sessioni", ex.size)
+                }
+                val hr = rd(HealthPermission.getReadPermission(HeartRateRecord::class), HeartRateRecord::class)
+                if (hr != null) { val n = hr.sumOf { it.samples.size }; sb.append("HC battito: ${hr.size} record, $n campioni\n"); rep.put("hc_bpm_campioni", n) }
+                val st = rd(HealthPermission.getReadPermission(StepsRecord::class), StepsRecord::class)
+                if (st != null) { val n = st.sumOf { it.count }; sb.append("HC passi nella finestra: $n\n"); rep.put("hc_passi", n) }
+                val di = rd(HealthPermission.getReadPermission(DistanceRecord::class), DistanceRecord::class)
+                if (di != null) { val n = di.sumOf { it.distance.inMeters }; sb.append("HC distanza: ${"%.0f".format(n)} m\n"); rep.put("hc_distanza_m", n) }
+                val tc = rd(HealthPermission.getReadPermission(TotalCaloriesBurnedRecord::class), TotalCaloriesBurnedRecord::class)
+                if (tc != null) { val n = tc.sumOf { it.energy.inKilocalories }; sb.append("HC calorie totali: ${"%.0f".format(n)} kcal\n"); rep.put("hc_calorie_totali", n) }
+                val ac = rd(HealthPermission.getReadPermission(ActiveCaloriesBurnedRecord::class), ActiveCaloriesBurnedRecord::class)
+                if (ac != null) { val n = ac.sumOf { it.energy.inKilocalories }; sb.append("HC calorie attive: ${"%.0f".format(n)} kcal\n"); rep.put("hc_calorie_attive", n) }
+            }
+            out.put(rep)
+        }
+        exportAll.put("sessioni_allenamento", out)
+        exportAll.put("sessioni_hr_raw", hrRaw.toString())
+        log4.text = sb.toString() + "\nReport completo nell'export (pulsante in fondo)."
     }
 }
