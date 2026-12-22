@@ -187,7 +187,17 @@ class MainActivity : ComponentActivity() {
             it.evoluzione.evo4.ui.impostazioni.parseSettings(settingsPrefsEarly.getString("settings", null))
         }
         viewModel.load()
-        val evoluzioneViewModel = EvoluzioneViewModel(repository, it.evoluzione.evo4.data.health.HealthConnectReader(this))
+        // Passo 250: stessa chiave build-time del remoto anche per il lettore grezzi
+        // (null senza chiave; con chiave il giro dichiara l'esito reale, RLS inclusa).
+        val ghRawConfig = it.evoluzione.evo4.data.googlehealth.GoogleHealthRawWiring
+            .configFromBuildKey(BuildConfig.SUPABASE_API_KEY)
+        val ghRawReader = it.evoluzione.evo4.data.googlehealth.GoogleHealthRawWiring.createReader(ghRawConfig)
+        val evoluzioneViewModel = EvoluzioneViewModel(
+            repository,
+            it.evoluzione.evo4.data.health.HealthConnectReader(this),
+            googleHealthRawReader = ghRawReader,
+            googleHealthRawConfig = ghRawConfig,
+        )
         val detailViewModel = DetailViewModel(repository)
         val allenamentoViewModel = AllenamentoViewModel(repository)
         val sedutaViewModel = SedutaViewModel(repository)
