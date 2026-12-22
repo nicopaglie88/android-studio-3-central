@@ -244,9 +244,22 @@ class MainActivity : ComponentActivity() {
         exportAll.put("ble_csv", bleCsv.toString())
         exportAll.put("marcatori_sessioni", loadMarkers())
         exportAll.put("hr_raw_hex", hrRaw.toString())
-        val i = Intent(Intent.ACTION_SEND).setType("text/plain")
-            .putExtra(Intent.EXTRA_TEXT, exportAll.toString(2))
-        startActivity(Intent.createChooser(i, "Export sonda 3 vie"))
+        // Export come FILE (v1.13): il testo gigante dentro l'intent di
+        // condivisione veniva rifiutato/troncato; il file passa sempre.
+        try {
+            val dir = File(cacheDir, "export").apply { mkdirs() }
+            val f = File(dir, "export-sonda.json")
+            f.writeText(exportAll.toString(2))
+            val uri = androidx.core.content.FileProvider.getUriForFile(this, "it.sonda.fitbit3vie.fileprovider", f)
+            val i = Intent(Intent.ACTION_SEND).setType("application/json")
+                .putExtra(Intent.EXTRA_STREAM, uri)
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            startActivity(Intent.createChooser(i, "Export sonda 3 vie"))
+        } catch (e: Exception) {
+            val i = Intent(Intent.ACTION_SEND).setType("text/plain")
+                .putExtra(Intent.EXTRA_TEXT, exportAll.toString(2))
+            startActivity(Intent.createChooser(i, "Export sonda 3 vie"))
+        }
     }
 
     // ================= VIA 1: OAuth + Google Health API =================
