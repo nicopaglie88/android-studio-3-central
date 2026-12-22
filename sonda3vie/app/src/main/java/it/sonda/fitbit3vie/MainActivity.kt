@@ -114,6 +114,9 @@ class MainActivity : ComponentActivity() {
     // VIA 4: sessioni pesi/cardio — statistica pacchetti grezzi HR in finestra
     private val hrStats = mutableListOf<LongArray>() // epochMs, bpm, hasRR, hasEnergy, lenBytes
     private val hrRaw = StringBuilder() // righe: ISO,hex,flags
+    private var recOn = false
+    private var locPoints = mutableListOf<FloatArray>() // lat, lon, accuracy
+    private var locListener: android.location.LocationListener? = null
 
     // ---------- VIA 2: Health Connect ----------
     private val hcPerms = setOf(
@@ -168,6 +171,7 @@ class MainActivity : ComponentActivity() {
     // ---------- VIA 3: BLE ----------
     private var gatt: BluetoothGatt? = null
     private var bleRunning = false
+    private var firstHrDevice: BluetoothDevice? = null
     private var bleCount = 0
     private var bleRrSeen = false
     private val bleCsv = StringBuilder("timestamp,bpm,energy_kj,rr_ms\n")
@@ -218,9 +222,10 @@ class MainActivity : ComponentActivity() {
             addView(tv("Segna INIZIO e FINE di pesi e cardio: registro ogni pacchetto battito grezzo (byte e flag) e poi estraggo i dati di quella finestra da Bluetooth e Health Connect. Tieni la Sonda aperta e la Via 3 collegata durante l'allenamento."))
             addView(btn("4A · ▶ INIZIO PESI") { markSession("PESI", true) })
             addView(btn("4B · ■ FINE PESI") { markSession("PESI", false) })
-            addView(btn("4C · ▶ INIZIO CARDIO") { markSession("CARDIO", true) })
-            addView(btn("4D · ■ FINE CARDIO") { markSession("CARDIO", false) })
+            addView(btn("4C · ▶ INIZIO CARDIO (riconosce da solo: fuori o tapis)") { if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) { @Suppress("DEPRECATION") requestPermissions(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION), 992) }; markSession("CARDIO", true); startGps() })
+            addView(btn("4D · ■ FINE CARDIO") { closeCardio() })
             addView(btn("4E · Estrai dati delle sessioni") { scope.launch { extractSessions() } })
+            addView(btn("4F · ▶/■ Registrazione continua (resta attiva a schermo spento)") { toggleRecording() })
             addView(log4)
             addView(btn("Condividi export completo (JSON/CSV)") { shareExport() })
         }
@@ -228,6 +233,8 @@ class MainActivity : ComponentActivity() {
         log1.text = "Via 1: in attesa."
         log2.text = "Via 2: stato HC = ${HealthConnectClient.getSdkStatus(this)}"
         log3.text = "Via 3: ferma."
+        val ricaricati = loadPackets()
+        if (ricaricati > 0) log3.text = "Via 3: ferma. Registro pacchetti ricaricato da file: $ricaricati campioni (anche da sessioni precedenti)."
         log4.text = renderSessions()
     }
 
@@ -304,6 +311,12 @@ class MainActivity : ComponentActivity() {
         } catch (e: Exception) {
             status1("ERRORE al passo 2: nessun browser disponibile (${e.message}).")
         }
+    }
+
+        @Deprecated("Deprecated in Java")
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 992 && grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) startGps()
     }
 
     override fun onResume() {
@@ -592,9 +605,11 @@ class MainActivity : ComponentActivity() {
         if (!adapter.isEnabled) { log3.text = "CAUSA: Bluetooth spento. Accendilo e riprova."; return }
         val scanOk = Build.VERSION.SDK_INT < 31 || ContextCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_SCAN) == PackageManager.PERMISSION_GRANTED
         val connOk = Build.VERSION.SDK_INT < 31 || ContextCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED
-        bleRunning = true; bleScanning = true; bleCount = 0; bleRrSeen = false
+        bleRunning = true; bleScanning = true
         seenDevices.clear()
-        renderBleScan("Diagnostica: Bluetooth acceso, permesso scansione=${if (scanOk) "sì" else "NO"}, permesso connessione=${if (connOk) "sì" else "NO"}.\nScansione diagnostica 30 s SENZA filtri: elenco TUTTI i dispositivi BLE che si annunciano.")
+        firstHrDevice = null
+        val savedAddr = prefs.getString("ble_addr", null)
+        renderBleScan("Diagnostica: Bluetooth acceso, permesso scansione=${if (scanOk) "sì" else "NO"}, permesso connessione=${if (connOk) "sì" else "NO"}.\n${if (!savedAddr.isNullOrEmpty()) "Cerco SOLO il tuo Fitbit (indirizzo salvato $savedAddr): nessun altro dispositivo viene agganciato." else "Scansione 30 s: mi aggancio solo a un dispositivo riconosciuto come Fitbit (nome con «fitbit»); l'indirizzo verra' salvato alla prima connessione riuscita."})
         val scanner = adapter.bluetoothLeScanner
         if (scanner == null) { log3.text = "CAUSA: scanner BLE non disponibile (Bluetooth appena acceso? riprova)."; bleRunning = false; bleScanning = false; return }
         val settings = ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build()
@@ -608,25 +623,44 @@ class MainActivity : ComponentActivity() {
                 seenDevices[addr] = "$addr ${name ?: "(senza nome)"} rssi=${result.rssi} servizi=${if (uuids.isEmpty()) "nessuno dichiarato" else uuids.joinToString()}${if (hasHr) "  <<< HEART RATE" else ""}"
                 runOnUiThread { renderBleScan("Scansione in corso... dispositivi visti: ${seenDevices.size}") }
                 if (hasHr && gatt == null) {
+                    if (firstHrDevice == null) firstHrDevice = result.device
+                    val isSaved = !savedAddr.isNullOrEmpty() && addr.equals(savedAddr, ignoreCase = true)
+                    val isFitbitName = (name ?: "").contains("fitbit", ignoreCase = true)
+                    if (isSaved || isFitbitName) {
                     try { scanner.stopScan(this) } catch (e: Exception) { }
                     bleScanning = false
                     connectBle(result.device)
+                    }
                 }
             }
             override fun onScanFailed(errorCode: Int) {
-                bleScanning = false; bleRunning = false
+                bleScanning = false
+                val fallback = firstHrDevice
+                if (gatt == null && fallback != null) {
+                    log3.text = "Nessun dispositivo riconosciuto come Fitbit in 30 s: mi collego al primo dispositivo con servizio battito visto (${fallback.address}). Se non e' il tuo Fitbit, ferma e riprova."
+                    connectBle(fallback)
+                } else {
+                    bleRunning = false
                 runOnUiThread { log3.text = "CAUSA: scansione fallita con codice $errorCode (1=già attiva, 2=app non registrata, 3=errore interno, 4=funzione non supportata)." }
             }
         }
         scanCb = cb
-        try { scanner.startScan(emptyList<ScanFilter>(), settings, cb) }
+        val scanFilters = if (!savedAddr.isNullOrEmpty()) listOf(ScanFilter.Builder().setDeviceAddress(savedAddr).build()) else emptyList<ScanFilter>()
+        try { scanner.startScan(scanFilters, settings, cb) }
         catch (e: Exception) { log3.text = "CAUSA: avvio scansione fallito: ${e.message}"; bleRunning = false; bleScanning = false; return }
         handler.postDelayed({
             if (bleScanning) {
                 try { scanner.stopScan(cb) } catch (e: Exception) { }
-                bleScanning = false; bleRunning = false
+                bleScanning = false
+                val fallback = firstHrDevice
+                if (gatt == null && fallback != null) {
+                    log3.text = "Nessun dispositivo riconosciuto come Fitbit in 30 s: mi collego al primo dispositivo con servizio battito visto (${fallback.address}). Se non e' il tuo Fitbit, ferma e riprova."
+                    connectBle(fallback)
+                } else {
+                    bleRunning = false
                 val hrSeen = seenDevices.values.any { it.contains("HEART RATE") }
-                renderBleScan("Esito scansione 30 s: ${seenDevices.size} dispositivi visti, servizio Heart Rate ${if (hrSeen) "visto (connessione in corso o riuscita)" else "MAI annunciato"}.\n${if (!hrSeen) "Se il Fitbit Air è al polso e vicino ma non annuncia Heart Rate, la causa è lato Fitbit/Google Health: attiva Connessioni → Fitbit Air → Condividi frequenza cardiaca (con «Sempre visibile») e riprova." else ""}")
+                renderBleScan("Esito scansione 30 s: ${seenDevices.size} dispositivi visti, servizio Heart Rate ${if (hrSeen) "visto" else "MAI annunciato"}.\n${if (!hrSeen) "Se il Fitbit Air è al polso e vicino ma non annuncia Heart Rate, la causa è lato Fitbit/Google Health: attiva Connessioni → Fitbit Air → Condividi frequenza cardiaca (con «Sempre visibile») e riprova." else ""}")
+                }
             }
         }, 30000)
     }
@@ -642,6 +676,7 @@ class MainActivity : ComponentActivity() {
                 val ch = g.getService(hrService)?.getCharacteristic(hrMeasure)
                 if (ch == null) { runOnUiThread { log3.text = "Servizio Heart Rate non trovato sul dispositivo." }; return }
                 g.setCharacteristicNotification(ch, true)
+                try { prefs.edit().putString("ble_addr", g.device.address).apply() } catch (e: Exception) { }
                 val desc = ch.getDescriptor(cccd)
                 if (desc != null) {
                     if (Build.VERSION.SDK_INT >= 33) g.writeDescriptor(desc, BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE)
@@ -674,6 +709,7 @@ class MainActivity : ComponentActivity() {
         bleCsv.append("$ts,$bpm,${energy ?: ""},${rr.joinToString(";") { "%.1f".format(it) }}\n")
         hrStats.add(longArrayOf(System.currentTimeMillis(), bpm.toLong(), if (rr.isNotEmpty()) 1L else 0L, if (energy != null) 1L else 0L, data.size.toLong()))
         hrRaw.append("$ts hex=${data.joinToString("") { "%02x".format(it) }} flags=$flags\n")
+        try { packetsFile().appendText("${System.currentTimeMillis()}|$ts|$bpm|${energy ?: ""}|${rr.joinToString(";") { "%.1f".format(it) }}|${data.joinToString("") { "%02x".format(it) }}|$flags|${data.size}\n") } catch (e: Exception) { }${data.joinToString("") { "%02x".format(it) }} flags=$flags\n")
         runOnUiThread { log3.text = "Campioni: $bleCount · ultimo: $bpm bpm · RR: ${if (rr.isEmpty()) "assenti" else rr.joinToString { "%.0f".format(it) } + " ms"} · energia: ${energy ?: "-"}\nUltimo pacchetto: ${data.size} byte, flags=$flags (bit RR=${(flags shr 4) and 1}, bit energia=${(flags shr 3) and 1}, bit contatto=${(flags shr 2) and 1})\nEsito RR finora: ${if (bleRrSeen) "il Fitbit INVIA gli intervalli RR" else "solo bpm"}" }
     }
 
@@ -692,6 +728,109 @@ class MainActivity : ComponentActivity() {
         log3.text = "Fermata. Dispositivi visti in scansione: ${seenDevices.size} · Campioni battito: $bleCount · RR: ${if (bleRrSeen) "presenti" else "mai ricevuti"} · CSV pronto nell'export."
         exportAll.put("ble_samples", bleCount); exportAll.put("ble_rr_seen", bleRrSeen)
         exportAll.put("ble_seen_devices", JSONArray(seenDevices.values.toList()))
+    }
+
+        // ================= VIA 4: registrazione continua + pacchetti su file =================
+    private fun packetsFile() = File(filesDir, "hr_packets.txt")
+
+    /** Ricarica da file i pacchetti registrati nelle sessioni precedenti:
+     *  l'estrazione funziona anche se l'app e' stata chiusa o riavviata. */
+    private fun loadPackets(): Int {
+        val f = packetsFile()
+        if (!f.exists()) return 0
+        var n = 0
+        try {
+            f.forEachLine { line ->
+                val p = line.split("|")
+                if (p.size >= 8) {
+                    val epoch = p[0].toLongOrNull() ?: return@forEachLine
+                    val bpm = p[2].toIntOrNull() ?: return@forEachLine
+                    val hasRr = p[4].isNotEmpty()
+                    val hasEn = p[3].isNotEmpty()
+                    val len = p[7].toIntOrNull() ?: 3
+                    hrStats.add(longArrayOf(epoch, bpm.toLong(), if (hasRr) 1L else 0L, if (hasEn) 1L else 0L, len.toLong()))
+                    hrRaw.append("${p[1]} hex=${p[5]} flags=${p[6]}\n")
+                    bleCsv.append("${p[1]},${p[2]},${p[3]},${p[4]}\n")
+                    if (hasRr) bleRrSeen = true
+                    n++
+                }
+            }
+        } catch (e: Exception) { }
+        bleCount += n
+        return n
+    }
+
+        /** Campionamento GPS durante il CARDIO: alla chiusura la sessione viene
+     *  classificata da sola — percorso GPS >= 150 m: CAMMINATA FUORI,
+     *  altrimenti TAPIS ROULANT; punti utili < 2: resta CARDIO. */
+    private fun startGps() {
+        locPoints = mutableListOf()
+        try {
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) return
+            val lm = getSystemService(android.location.LocationManager::class.java)
+            val l = android.location.LocationListener { loc -> locPoints.add(floatArrayOf(loc.latitude.toFloat(), loc.longitude.toFloat(), loc.accuracy)) }
+            locListener = l
+            lm.requestLocationUpdates(android.location.LocationManager.GPS_PROVIDER, 10000L, 5f, l)
+            try { lm.requestLocationUpdates(android.location.LocationManager.NETWORK_PROVIDER, 10000L, 5f, l) } catch (e: Exception) { }
+        } catch (e: Exception) { }
+    }
+
+    private fun closeCardio() {
+        try {
+            val lm = getSystemService(android.location.LocationManager::class.java)
+            locListener?.let { lm.removeUpdates(it) }
+        } catch (e: Exception) { }
+        locListener = null
+        val pts = locPoints.filter { it[2] <= 60f }
+        var path = 0.0
+        for (i in 1 until pts.size) path += haversine(pts[i - 1], pts[i])
+        val label = when {
+            pts.size < 2 -> "CARDIO"
+            path >= 150.0 -> "CAMMINATA FUORI"
+            else -> "TAPIS ROULANT"
+        }
+        val list = loadMarkers()
+        val idx = list.indexOfLast { it.endsWith("|") }
+        if (idx >= 0) {
+            val p = list[idx].split("|")
+            list[idx] = "$label|${p[1]}|${Instant.now()}"
+            saveMarkers(list)
+        }
+        lastSessionReport = ""
+        log4.text = "Sessione CARDIO chiusa e classificata da sola: $label (percorso GPS ${path.toInt()} m, punti utili ${pts.size}).\n" + renderSessions()
+    }
+
+    private fun haversine(a: FloatArray, b: FloatArray): Double {
+        val r = 6371000.0
+        val dLat = Math.toRadians((b[0] - a[0]).toDouble())
+        val dLon = Math.toRadians((b[1] - a[1]).toDouble())
+        val s = kotlin.math.sin(dLat / 2) * kotlin.math.sin(dLat / 2) +
+            kotlin.math.cos(Math.toRadians(a[0].toDouble())) * kotlin.math.cos(Math.toRadians(b[0].toDouble())) *
+            kotlin.math.sin(dLon / 2) * kotlin.math.sin(dLon / 2)
+        return 2 * r * kotlin.math.asin(kotlin.math.sqrt(s))
+    }
+
+    /** 4F: servizio in primo piano che tiene viva la registrazione a schermo
+     *  spento; se il battito non e' collegato, avvia anche la Via 3. */
+    private fun toggleRecording() {
+        if (recOn) {
+            try { stopService(Intent(this, HrKeepAliveService::class.java)) } catch (e: Exception) { }
+            recOn = false
+            log4.text = "Registrazione continua FERMATA.\n" + renderSessions()
+            return
+        }
+        if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            @Suppress("DEPRECATION") requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 991)
+        }
+        try {
+            val i = Intent(this, HrKeepAliveService::class.java)
+            if (Build.VERSION.SDK_INT >= 26) startForegroundService(i) else startService(i)
+            recOn = true
+            log4.text = "Registrazione continua ATTIVA: la Sonda resta viva a schermo spento e salva ogni pacchetto su file.\n" + renderSessions()
+            if (gatt == null && !bleScanning) toggleBle()
+        } catch (e: Exception) {
+            log4.text = "Registrazione continua non avviata: ${e.message}\n" + renderSessions()
+        }
     }
 
     // ================= VIA 4: marcatori sessione + estrazione =================
