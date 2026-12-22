@@ -53,6 +53,12 @@ import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawWeekendRecordVolumeLo
 import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawCoverageSpanLogic
 import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawEdgeGapsLogic
 import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawTypeSpanLogic
+import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawSoloDaysLogic
+import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawDailyTopTypeLogic
+import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawWindowQuartersLogic
+import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawTypeDebutsLogic
+import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawWeekdayRecordVolumeLogic
+import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawHalfExclusiveTypesLogic
 import it.evoluzione.evo4.data.health.HealthConnectReader
 import it.evoluzione.evo4.data.health.HcAvailability
 import it.evoluzione.evo4.data.repository.EvoRepository
@@ -284,7 +290,13 @@ class EvoluzioneViewModel(
                     (GoogleHealthRawWeekendRecordVolumeLogic.weekendVolumeText(result.build, windowDates)?.let { " · $it" } ?: "") +
                     (GoogleHealthRawCoverageSpanLogic.spanText(result.build, windowDates)?.let { " · $it" } ?: "") +
                     (GoogleHealthRawEdgeGapsLogic.edgeGapsText(result.build, windowDates)?.let { " · $it" } ?: "") +
-                    (GoogleHealthRawTypeSpanLogic.typeSpanText(result.build, windowDates)?.let { " · $it" } ?: "")
+                    (GoogleHealthRawTypeSpanLogic.typeSpanText(result.build, windowDates)?.let { " · $it" } ?: "") +
+                    (GoogleHealthRawSoloDaysLogic.soloDaysText(result.build, windowDates)?.let { " · $it" } ?: "") +
+                    (GoogleHealthRawDailyTopTypeLogic.dailyTopText(result.build, windowDates)?.let { " · $it" } ?: "") +
+                    (GoogleHealthRawWindowQuartersLogic.quartersText(result.build, windowDates)?.let { " · $it" } ?: "") +
+                    (GoogleHealthRawTypeDebutsLogic.debutsText(result.build, windowDates)?.let { " · $it" } ?: "") +
+                    (GoogleHealthRawWeekdayRecordVolumeLogic.weekdayVolumeText(result.build, windowDates)?.let { " · $it" } ?: "") +
+                    (GoogleHealthRawHalfExclusiveTypesLogic.halfExclusiveText(result.build, windowDates)?.let { " · $it" } ?: "")
                 
                 if (result.truncated) {
                     "$base · lettura troncata al tetto pagine: dati oltre il tetto non letti"
