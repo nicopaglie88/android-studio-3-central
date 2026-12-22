@@ -38,6 +38,13 @@ data class GoogleHealthRawImportBuild(
     val rejectedRows: List<String>,
     /** Tipi archiviati ma fuori dal piano app (es. total-calories): solo archivio. */
     val archiveOnlyTypes: List<String>,
+    /**
+     * Ultima sincronizzazione REALE dell'archivio (passo 250):
+     * fetched_at piu' recente tra le righe deduplicate, o null se
+     * nessuna riga lo dichiara. E' un fatto letto dai grezzi, mai
+     * l'istante del giro di lettura.
+     */
+    val latestFetchedAtIso: String? = null,
 )
 
 object GoogleHealthRawImport {
@@ -72,8 +79,13 @@ object GoogleHealthRawImport {
             duplicatesDropped = dedup.duplicatesDropped,
             rejectedRows = parsed.rejectedRows,
             archiveOnlyTypes = GoogleHealthRawStore.archiveOnlyTypes(dedup.rows),
+            latestFetchedAtIso = dedup.rows.mapNotNull { it.fetchedAtIso }.maxOrNull(),
         )
     }
+
+        /** Testo «ultima sincronizzazione archivio» dai grezzi, o null se mai letta. */
+    fun lastSyncText(build: GoogleHealthRawImportBuild): String? =
+        build.latestFetchedAtIso?.let { "ultima sincronizzazione archivio grezzi: $it" }
 
     /**
      * Riepilogo onesto del giro sui grezzi. [applied] null = la
@@ -90,6 +102,8 @@ object GoogleHealthRawImport {
             if (build.archiveOnlyTypes.isNotEmpty()) {
                 add("tipi solo archivio non mappati: ${build.archiveOnlyTypes.joinToString(", ")}")
             }
+            val syncNote = lastSyncText(build)
+            if (syncNote != null) add(syncNote)
         }
         val suffix = if (archiveNotes.isEmpty()) "" else " · " + archiveNotes.joinToString(" · ")
         if (build.rawRowsUsed == 0 && build.daysAssembled > 0) {
