@@ -41,6 +41,12 @@ import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawTypeWeekdayCrossLogic
 import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawWeekdayPatternLogic
 import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawTypeFrequencyLogic
 import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawWeekendSplitLogic
+import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawArchiveRowShareLogic
+import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawCountStabilityLogic
+import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawTypeRowDensityLogic
+import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawCompositionTurnoverLogic
+import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawWeekendTypeCrossLogic
+import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawRecordVolumeLogic
 import it.evoluzione.evo4.data.health.HealthConnectReader
 import it.evoluzione.evo4.data.health.HcAvailability
 import it.evoluzione.evo4.data.repository.EvoRepository
@@ -260,7 +266,13 @@ class EvoluzioneViewModel(
                     (GoogleHealthRawWeekdayPatternLogic.weekdayText(result.build, windowDates)?.let { " · $it" } ?: "") +
                     (GoogleHealthRawTypeFrequencyLogic.frequencyText(result.build, windowDates)?.let { " · $it" } ?: "") +
                     (GoogleHealthRawTypeWeekdayCrossLogic.crossText(result.build, windowDates)?.let { " · $it" } ?: "") +
-                    (GoogleHealthRawWeekendSplitLogic.splitText(result.build, windowDates)?.let { " · $it" } ?: "")
+                    (GoogleHealthRawWeekendSplitLogic.splitText(result.build, windowDates)?.let { " · $it" } ?: "") +
+                    " · " + GoogleHealthRawArchiveRowShareLogic.shareText(result.build) +
+                    (GoogleHealthRawCountStabilityLogic.stabilityText(result.build, windowDates)?.let { " · $it" } ?: "") +
+                    (GoogleHealthRawTypeRowDensityLogic.densityText(result.build, windowDates)?.let { " · $it" } ?: "") +
+                    (GoogleHealthRawCompositionTurnoverLogic.turnoverText(result.build, windowDates)?.let { " · $it" } ?: "") +
+                    (GoogleHealthRawWeekendTypeCrossLogic.crossText(result.build, windowDates)?.let { " · $it" } ?: "") +
+                    (GoogleHealthRawRecordVolumeLogic.volumeText(result.build, windowDates)?.let { " · $it" } ?: "")
                 
                 if (result.truncated) {
                     "$base · lettura troncata al tetto pagine: dati oltre il tetto non letti"
