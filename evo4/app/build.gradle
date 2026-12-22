@@ -17,6 +17,18 @@ android {
         versionCode 1
         versionName '0.1.0'
     }
+    signingConfigs {
+        evo4 {
+            storeFile file('evo4-keystore.keystore')
+            storePassword '62bee3d6b8498b6761cd87a9'
+            keyAlias 'evo4'
+            keyPassword '62bee3d6b8498b6761cd87a9'
+        }
+    }
+    buildTypes {
+        debug { signingConfig signingConfigs.evo4 }
+        release { signingConfig signingConfigs.evo4 }
+    }
     buildFeatures { compose true; buildConfig true }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
 }
