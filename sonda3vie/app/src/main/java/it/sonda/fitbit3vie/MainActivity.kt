@@ -172,12 +172,14 @@ class MainActivity : ComponentActivity() {
     private var gatt: BluetoothGatt? = null
     private var bleRunning = false
     private var firstHrDevice: BluetoothDevice? = null
+    private var directTried = false
+    private var gattConnected = false
     private var bleCount = 0
     private var bleRrSeen = false
     private val bleCsv = StringBuilder("timestamp,bpm,energy_kj,rr_ms\n")
     private val blePerms = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
-    ) { startBleScan() }
+    ) { directTried = false; startBle() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -586,7 +588,49 @@ class MainActivity : ComponentActivity() {
             if (ContextCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) need.add(Manifest.permission.BLUETOOTH_CONNECT)
         }
         if (need.isNotEmpty()) { blePerms.launch(need.toTypedArray()); return }
-        startBleScan()
+        directTried = false
+        startBle()
+    }
+
+    /** Via principale per il battito: connessione DIRETTA al Fitbit gia'
+     *  associato al telefono (indirizzo salvato o dispositivo associato
+     *  «Fitbit»), senza scansione — si aggancia anche se non si annuncia.
+     *  Se la diretta non riesce, si passa alla scansione classica. */
+    @SuppressLint("MissingPermission")
+    private fun startBle() {
+        val mgr = getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager
+        val adapter = mgr.adapter
+        if (adapter == null) { log3.text = "CAUSA: questo telefono non ha Bluetooth LE utilizzabile dall'app."; return }
+        if (!adapter.isEnabled) { log3.text = "CAUSA: Bluetooth spento. Accendilo e riprova."; return }
+        bleRunning = true
+        val savedAddr = getSharedPreferences("sonda", Context.MODE_PRIVATE).getString("ble_addr", null)
+        var dev: BluetoothDevice? = null
+        if (!savedAddr.isNullOrEmpty()) { try { dev = adapter.getRemoteDevice(savedAddr) } catch (e: Exception) { } }
+        var bondedNames = ""
+        if (dev == null) {
+            try {
+                val bonded = adapter.bondedDevices ?: emptySet()
+                bondedNames = bonded.map { it.name ?: "(senza nome)" }.joinToString()
+                dev = bonded.firstOrNull { val n = it.name ?: ""; n.contains("fitbit", ignoreCase = true) || n.equals("Air", ignoreCase = true) }
+            } catch (e: Exception) { }
+        }
+        if (dev != null && !directTried) {
+            directTried = true
+            val devF = dev
+            log3.text = "Provo la connessione DIRETTA a ${devF.name ?: "Fitbit"} (${devF.address}), senza scansione: si aggancia anche se il Fitbit non si annuncia."
+            connectBle(devF)
+            handler.postDelayed({
+                if (bleRunning && !gattConnected && !bleScanning) {
+                    try { gatt?.disconnect(); gatt?.close() } catch (e: Exception) { }
+                    gatt = null
+                    log3.text = "Connessione diretta non riuscita in 20 s: passo alla scansione."
+                    startBleScan()
+                }
+            }, 20000)
+        } else {
+            if (dev == null) log3.text = "Nessun Fitbit tra i dispositivi associati al telefono (associati: ${if (bondedNames.isEmpty()) "nessuno" else bondedNames}). Passo alla scansione."
+            startBleScan()
+        }
     }
 
     private fun renderBleScan(header: String) {
@@ -682,9 +726,20 @@ class MainActivity : ComponentActivity() {
     @SuppressLint("MissingPermission")
     private fun connectBle(device: BluetoothDevice) {
         log3.text = "Connessione a ${device.address}..."
+        gattConnected = false
         gatt = device.connectGatt(this, false, object : BluetoothGattCallback() {
             override fun onConnectionStateChange(g: BluetoothGatt, status: Int, newState: Int) {
-                if (newState == BluetoothProfile.STATE_CONNECTED) g.discoverServices()
+                if (newState == BluetoothProfile.STATE_CONNECTED) { gattConnected = true; g.discoverServices() }
+                else if (newState == BluetoothProfile.STATE_DISCONNECTED) {
+                    val wasConnected = gattConnected
+                    gattConnected = false
+                    try { g.close() } catch (e: Exception) { }
+                    if (gatt === g) gatt = null
+                    runOnUiThread {
+                        if (bleRunning && !wasConnected && !bleScanning) { log3.text = "Connessione diretta fallita: passo alla scansione."; startBleScan() }
+                        else if (bleRunning && wasConnected) { bleRunning = false; log3.text = "Connessione al Fitbit caduta. Premi 3 per riavviare." }
+                    }
+                }
             }
             override fun onServicesDiscovered(g: BluetoothGatt, status: Int) {
                 val ch = g.getService(hrService)?.getCharacteristic(hrMeasure)
@@ -737,6 +792,8 @@ class MainActivity : ComponentActivity() {
             bleScanning = false
         }
         bleRunning = false
+        directTried = false
+        gattConnected = false
         try { gatt?.disconnect(); gatt?.close() } catch (e: Exception) { }
         gatt = null
         log3.text = "Fermata. Dispositivi visti in scansione: ${seenDevices.size} · Campioni battito: $bleCount · RR: ${if (bleRrSeen) "presenti" else "mai ricevuti"} · CSV pronto nell'export."
