@@ -783,13 +783,16 @@ class MainActivity : ComponentActivity() {
             path >= 150.0 -> "CAMMINATA FUORI"
             else -> "TAPIS ROULANT"
         }
-        val list = loadMarkers()
-        val idx = list.indexOfLast { it.endsWith("|") }
-        if (idx >= 0) {
-            val p = list[idx].split("|")
-            list[idx] = "$label|${p[1]}|${Instant.now()}"
-            saveMarkers(list)
+        val m = loadMarkers()
+        for (i in m.length() - 1 downTo 0) {
+            val o = m.getJSONObject(i)
+            if (o.getString("tipo") == "CARDIO" && o.isNull("fine")) {
+                o.put("tipo", label)
+                o.put("fine", Instant.now().toString())
+                break
+            }
         }
+        saveMarkers(m)
         lastSessionReport = ""
         log4.text = "Sessione CARDIO chiusa e classificata da sola: $label (percorso GPS ${path.toInt()} m, punti utili ${pts.size}).\n" + renderSessions()
     }
