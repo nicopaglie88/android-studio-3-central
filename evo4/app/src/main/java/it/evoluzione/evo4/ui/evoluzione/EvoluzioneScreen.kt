@@ -26,7 +26,7 @@ import it.evoluzione.evo4.ui.theme.EvoTokens
  * una voce al catalogo, senza rifare la schermata.
  */
 @Composable
-fun EvoluzioneScreen(state: EvoluzioneUiState, onBack: () -> Unit = {}, onSyncNow: () -> Unit = {}, onImportHealthConnect: () -> Unit = {}, onRequestHealthConnectPermissions: () -> Unit = {}, onImportGoogleHealth: () -> Unit = {}) {
+fun EvoluzioneScreen(state: EvoluzioneUiState, onBack: () -> Unit = {}, onSyncNow: () -> Unit = {}, onImportHealthConnect: () -> Unit = {}, onRequestHealthConnectPermissions: () -> Unit = {}, onImportGoogleHealth: () -> Unit = {}, onImportGoogleHealthRaw: () -> Unit = {}) {
     Scaffold(containerColor = EvoTokens.Bg) { padding ->
         Column(
             Modifier.padding(padding).verticalScroll(rememberScrollState())
@@ -120,6 +120,26 @@ fun EvoluzioneScreen(state: EvoluzioneUiState, onBack: () -> Unit = {}, onSyncNo
                 )
             }
             state.ghSummary?.let {
+                Text(it, style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
+            }
+            // Import dai grezzi (passo 249): pulsante secondario; senza
+            // lettore collegato il ViewModel dichiara il non-eseguito.
+            Box(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp))
+                    .background(EvoTokens.Surface)
+                    .clickable(enabled = !state.ghRawRunning) { onImportGoogleHealthRaw() }
+                    .padding(vertical = AppDensity.CARD_PADDING_DP.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    if (state.ghRawRunning) it.evoluzione.evo4.data.googlehealth.GoogleHealthRawTransport.RAW_IMPORT_RUNNING_LABEL
+                    else it.evoluzione.evo4.data.googlehealth.GoogleHealthRawTransport.RAW_IMPORT_LABEL,
+                    style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold,
+                    color = if (state.ghRawRunning) EvoTokens.SilverDim else EvoTokens.Primary,
+                )
+            }
+            // Passi 248-249: stato onesto della lettura grezzi (mai «collegata» senza percorso dedicato).
+            state.ghRawText?.let {
                 Text(it, style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
             }
 

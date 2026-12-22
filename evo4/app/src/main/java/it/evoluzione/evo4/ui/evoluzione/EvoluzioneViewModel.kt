@@ -5,6 +5,11 @@ import androidx.lifecycle.viewModelScope
 import it.evoluzione.evo4.data.googlehealth.GoogleHealthFetchOutcome
 import it.evoluzione.evo4.data.googlehealth.GoogleHealthImport
 import it.evoluzione.evo4.data.googlehealth.GoogleHealthMappingResult
+import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawImport
+import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawReadConfig
+import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawReadResult
+import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawReadState
+import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawTransport
 import it.evoluzione.evo4.data.health.HealthConnectImport
 import it.evoluzione.evo4.data.health.HealthConnectPermissionRequest
 import it.evoluzione.evo4.data.health.HealthConnectReader
@@ -42,6 +47,14 @@ class EvoluzioneViewModel(
      * e' pronto.
      */
     private val googleHealthFetcher: (suspend (List<String>) -> GoogleHealthFetchOutcome)? = null,
+    /**
+     * Lettore grezzi google_health_raw (passo 249): null = nessun
+     * client collegato in app (oggi: chiave per-progetto assente e
+     * percorso di lettura dedicato mancante, vedi readinessText).
+     * Quando presente, il giro gira su GoogleHealthRawReadSession e,
+     * solo se OK, persiste via applyGoogleHealth.
+     */
+    private val googleHealthRawReader: (suspend (List<String>) -> GoogleHealthRawReadResult)? = null,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow<EvoluzioneUiState?>(null)
@@ -57,6 +70,8 @@ class EvoluzioneViewModel(
     private var hcMissing: Set<String> = emptySet()
     private var ghSummary: String? = null
     private var ghRunning: Boolean = false
+    private var ghRawResultText: String? = null
+    private var ghRawRunning: Boolean = false
 
     private val ghServerConfigured: Boolean get() = googleHealthFetcher != null
 
@@ -139,6 +154,46 @@ class EvoluzioneViewModel(
     }
 
     /**
+     * Import dai grezzi Google Health (passo 249): senza lettore
+     * collegato NON legge e NON scrive nulla: il testo resta la
+     * readiness onesta a chiave assente. Con lettore: giro di lettura
+     * sulla finestra di 7 giorni; solo un giro OK persiste, via
+     * EvoRepository.applyGoogleHealth (idempotente), e il riepilogo
+     * e' quello del ponte con l'esito reale della persistenza; un
+     * giro fallito (RLS/rete/malformato) mostra il suo riepilogo
+     * dichiarato e non scrive nulla. La fonte NON viene dichiarata
+     * collegata da un giro: resta GoogleHealthImport.status.
+     * Doppia pressione mentre legge = ignorata.
+     */
+    fun importGoogleHealthRaw(today: LocalDate = LocalDate.now()) {
+        if (ghRawRunning) return
+        val reader = googleHealthRawReader
+        if (reader == null) {
+            ghRawResultText = GoogleHealthRawTransport.readinessText(GoogleHealthRawReadConfig())
+            viewModelScope.launch { refresh(today) }
+            return
+        }
+        ghRawRunning = true
+        _state.value = _state.value?.copy(ghRawRunning = true)
+        viewModelScope.launch {
+            val result = reader(GoogleHealthImport.windowDates(today.toString()))
+            ghRawResultText = if (result.state == GoogleHealthRawReadState.OK && result.build != null) {
+                val applied = repository.applyGoogleHealth(result.build.outcome.mapping)
+                val base = GoogleHealthRawImport.summarize(result.build, applied)
+                if (result.truncated) {
+                    "$base · lettura troncata al tetto pagine: dati oltre il tetto non letti"
+                } else {
+                    base
+                }
+            } else {
+                result.summary
+            }
+            ghRawRunning = false
+            refresh(today)
+        }
+    }
+
+    /**
      * Esito del launcher permessi HC (passo 29): [granted] è l'insieme
      * REALE restituito da PermissionController.createRequestPermissionResultContract.
      * Aggiorna stato fonte ed esito dichiarato; non legge e non scrive dati
@@ -181,6 +236,12 @@ class EvoluzioneViewModel(
             ghStatusText = GoogleHealthImport.statusText(ghServerConfigured, googleHealthOauthConsentGranted),
             ghSummary = ghSummary,
             ghRunning = ghRunning,
+            // Passi 248-249: esito dell'ultimo giro grezzi se presente;
+            // altrimenti nessuna chiave per-progetto in app oggi (blocco
+            // noto), quindi il testo dichiara la lettura non collegata.
+            ghRawText = ghRawResultText
+                ?: GoogleHealthRawTransport.readinessText(GoogleHealthRawReadConfig()),
+            ghRawRunning = ghRawRunning,
             hcCanRequestPermissions = availability != null &&
                 HealthConnectPermissionRequest.canRequest(availability, hcMissing),
             hcRequestText = availability?.let {

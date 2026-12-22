@@ -72,6 +72,10 @@ data class EvoluzioneUiState(
     val ghSummary: String? = null,
     /** True mentre un import Google Health è in corso: il pulsante si disattiva (niente doppie letture). */
     val ghRunning: Boolean = false,
+    /** Stato onesto lettura grezzi google_health_raw (GoogleHealthRawTransport.readinessText, passo 248); null = non interrogato. */
+    val ghRawText: String? = null,
+    /** True mentre un giro di lettura grezzi è in corso: il pulsante si disattiva (passo 249). */
+    val ghRawRunning: Boolean = false,
 )
 
 /** Etichetta del pulsante di sync manuale: dichiara la finestra reale sincronizzata. */
@@ -98,6 +102,8 @@ fun buildEvoluzioneState(
     ghStatusText: String? = null,
     ghSummary: String? = null,
     ghRunning: Boolean = false,
+    ghRawText: String? = null,
+    ghRawRunning: Boolean = false,
 ): EvoluzioneUiState {
     val bySource = statuses.associateBy { it.source }
     val rows = EvoluzioneCatalog.map { entry ->
@@ -130,7 +136,8 @@ fun buildEvoluzioneState(
     return EvoluzioneUiState(headerText, syncText, rows, connectedCount, lastSyncSummary, syncRunning,
         hcStatusText = hcStatusText, hcSummary = hcSummary, hcRunning = hcRunning,
         hcCanRequestPermissions = hcCanRequestPermissions, hcRequestText = hcRequestText,
-        ghStatusText = ghStatusText, ghSummary = ghSummary, ghRunning = ghRunning)
+        ghStatusText = ghStatusText, ghSummary = ghSummary, ghRunning = ghRunning,
+        ghRawText = ghRawText, ghRawRunning = ghRawRunning)
 }
 
 /** Stato attuale reale dell'app: nessuna fonte collegata finché un collegamento reale non esiste. */
@@ -148,7 +155,9 @@ fun currentEvoluzioneState(
     ghStatusText: String? = null,
     ghSummary: String? = null,
     ghRunning: Boolean = false,
+    ghRawText: String? = null,
+    ghRawRunning: Boolean = false,
 ): EvoluzioneUiState =
     buildEvoluzioneState(statuses, syncWatermarkId, localDays, lastSyncSummary, syncRunning,
         hcStatusText, hcSummary, hcRunning, hcCanRequestPermissions, hcRequestText,
-        ghStatusText, ghSummary, ghRunning)
+        ghStatusText, ghSummary, ghRunning, ghRawText, ghRawRunning)
