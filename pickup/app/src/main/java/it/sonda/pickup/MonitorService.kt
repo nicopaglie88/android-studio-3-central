@@ -103,6 +103,13 @@ class MonitorService : Service() {
 
     private var hcSnapshot = "HC: non ancora letto"
     private var lastHcPoll = 0L
+    private var packetsCount = 0
+
+    // Soglie regolabili dalla pagina Dati (impostazioni), lette a ogni giro.
+    private fun thrConfirmMs(): Long = getSharedPreferences("pickup", Context.MODE_PRIVATE).getInt("thr_confirm_min", 5).coerceIn(1, 60) * 60_000L
+    private fun thrCloseMs(): Long = getSharedPreferences("pickup", Context.MODE_PRIVATE).getInt("thr_close_min", 3).coerceIn(1, 30) * 60_000L
+    private fun thrCadence(): Double = getSharedPreferences("pickup", Context.MODE_PRIVATE).getInt("thr_cadence", 45).coerceIn(10, 120).toDouble()
+    private fun thrPathM(): Double = getSharedPreferences("pickup", Context.MODE_PRIVATE).getInt("thr_path_m", 150).coerceIn(20, 2000).toDouble()
 
     private val stepListener = object : SensorEventListener {
         override fun onSensorChanged(e: SensorEvent) {
@@ -177,6 +184,7 @@ class MonitorService : Service() {
             engineLog("Monitoraggio avviato: contapassi + riconoscimento attivita' attivi")
         } catch (e: Exception) { engineLog("Riconoscimento attivita' non avviato: ${e.message}") }
         locManager = getSystemService(Context.LOCATION_SERVICE) as LocationManager
+        try { val pf = File(filesDir, "hr_packets.txt"); if (pf.exists()) packetsCount = pf.readLines().count { it.isNotBlank() } } catch (e: Exception) { }
         arProcessedLines = getSharedPreferences("pickup", Context.MODE_PRIVATE).getInt("ar_lines", 0)
         handler.post(tick)
         writeStatus()
@@ -269,17 +277,17 @@ class MonitorService : Service() {
         processArEvents()
         val now = System.currentTimeMillis()
         val cad = cadencePerMin(now)
-        if (cad >= 45.0) signalAt(now, "CADENZA")
-        // conferma: 5 minuti sostenuti
-        if (!sessionOpen && candidateStart > 0 && now - candidateStart >= 300_000 && now - candidateLastSignal <= 90_000) openSession()
+        if (cad >= thrCadence()) signalAt(now, "CADENZA")
+        // conferma: attivita' sostenuta oltre la soglia (default 5 minuti)
+        if (!sessionOpen && candidateStart > 0 && now - candidateStart >= thrConfirmMs() && now - candidateLastSignal <= 90_000) openSession()
         // candidato morto
         if (!sessionOpen && candidateStart > 0 && now - candidateLastSignal > 90_000) {
             engineLog("Candidato scartato (segnale perso prima dei 5 minuti)")
             candidatesDiscarded++
             candidateStart = 0; sawRunning = false; sawBicycle = false
         }
-        // chiusura: 3 minuti senza segnali
-        if (sessionOpen && now - sessionLastSignal >= 180_000) closeSession()
+        // chiusura: nessun segnale da troppo tempo (default 3 minuti)
+        if (sessionOpen && now - sessionLastSignal >= thrCloseMs()) closeSession()
         // GPS solo se serve
         if (candidateStart > 0 || sessionOpen) startGps() else stopGps()
         // BLE: mantieni il battito agganciato
@@ -314,7 +322,7 @@ class MonitorService : Service() {
         }
         val place = when {
             type == "BICICLETTA" -> "n.d."
-            fixes >= 3 && path >= 150.0 -> "FUORI"
+            fixes >= 3 && path >= thrPathM() -> "FUORI"
             fixes >= 3 -> "DENTRO"
             else -> "n.d."
         }
@@ -331,6 +339,11 @@ class MonitorService : Service() {
         engineLog("SESSIONE CHIUSA: $type $place, ${(end - sessionStart) / 60_000} min, $steps passi, percorso ${Math.round(path)} m, HR medio ${if (hrN > 0) (hrSum / hrN).toString() else "—"}")
         sessionOpen = false; candidateStart = 0; sawRunning = false; sawBicycle = false
         gpsFixes.clear()
+        // Canale: invio automatico dell'istantanea a fine sessione, se attivo.
+        val pp = getSharedPreferences("pickup", Context.MODE_PRIVATE)
+        if (pp.getBoolean("auto_send", false) && !(pp.getString("sb_token", "") ?: "").isEmpty()) {
+            scope.launch { try { ChannelUploader(this@MonitorService).send() } catch (e: Exception) { } }
+        }
     }
 
     // ---------- GPS ----------
@@ -397,6 +410,12 @@ class MonitorService : Service() {
         } else data[1].toInt() and 0xFF
         hrLast = bpm
         val now = System.currentTimeMillis()
+        // Registro pacchetti grezzi (come la Sonda): epoch, hex, flag, bpm.
+        try {
+            val hex = data.joinToString("") { "%02x".format(it) }
+            File(filesDir, "hr_packets.txt").appendText("$now,$hex,$flags,$bpm\n")
+            packetsCount++
+        } catch (e: Exception) { }
         hrSamples.add(now to bpm)
         while (hrSamples.size > 2 && now - hrSamples.first().first > 7_200_000) hrSamples.removeAt(0)
     }
@@ -434,7 +453,7 @@ class MonitorService : Service() {
             o.put("attivita", if (activeActivities.isEmpty()) "—" else activeActivities.joinToString("+"))
             o.put("stato", when { sessionOpen -> "SESSIONE IN CORSO"; candidateStart > 0 -> "CANDIDATO (in attesa dei 5 minuti)"; else -> "FERMO / in ascolto" })
             o.put("passi_da_avvio", if (baseCumulative >= 0f && lastCumulative >= 0f) (lastCumulative - baseCumulative).toInt() else -1)
-            o.put("hr", hrLast); o.put("hr_collegato", hrConnected)
+            o.put("hr", hrLast); o.put("hr_collegato", hrConnected); o.put("pacchetti", packetsCount)
             o.put("sessioni", sessionsCount()); o.put("candidati_scartati", candidatesDiscarded)
             o.put("hc", hcSnapshot)
             o.put("aggiornato", System.currentTimeMillis())

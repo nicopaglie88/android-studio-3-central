@@ -1,0 +1,77 @@
+package it.sonda.pickup
+
+import android.content.Context
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
+
+/** Il «canale» verso Yoghi: costruisce un'istantanea dei dati raccolti
+ *  (stato, sessioni rilevate, diario del motore, eventi attivita') e la
+ *  invia alla tabella pickup_snapshots su Supabase. Yoghi la legge da li'
+ *  quando Nicola chiede un'analisi. Invio consentito solo con il codice
+ *  canale personale (regola lato server); nessuna lettura dall'app. */
+class ChannelUploader(private val ctx: Context) {
+
+    fun buildSnapshot(): JSONObject {
+        val root = JSONObject()
+        root.put("app", "Analisi Fitbit")
+        root.put("inviata_il", System.currentTimeMillis())
+        try {
+            val s = File(ctx.filesDir, "status.json")
+            if (s.exists()) root.put("stato", JSONObject(s.readText()))
+        } catch (e: Exception) { }
+        try {
+            val arr = JSONArray()
+            val f = File(ctx.filesDir, "sessions.jsonl")
+            if (f.exists()) f.readLines().filter { it.isNotBlank() }.forEach { arr.put(JSONObject(it)) }
+            root.put("sessioni", arr)
+        } catch (e: Exception) { }
+        try {
+            val f = File(ctx.filesDir, "engine_log.txt")
+            if (f.exists()) root.put("log_motore", f.readLines().takeLast(120).joinToString("\n"))
+        } catch (e: Exception) { }
+        try {
+            val f = File(ctx.filesDir, "ar_events.txt")
+            if (f.exists()) root.put("eventi_attivita", f.readLines().takeLast(300).joinToString("\n"))
+        } catch (e: Exception) { }
+        try {
+            val f = File(ctx.filesDir, "hr_packets.txt")
+            if (f.exists()) root.put("pacchetti_battito_totali", f.readLines().count { it.isNotBlank() })
+        } catch (e: Exception) { }
+        return root
+    }
+
+    /** Invia l'istantanea. Ritorna l'esito leggibile. Va chiamata fuori dal thread UI. */
+    fun send(): String {
+        val p = ctx.getSharedPreferences("pickup", Context.MODE_PRIVATE)
+        val url = (p.getString("sb_url", "") ?: "").trim().trimEnd('/')
+        val anon = (p.getString("sb_anon", "") ?: "").trim()
+        val token = (p.getString("sb_token", "") ?: "").trim()
+        if (url.isEmpty() || anon.isEmpty() || token.isEmpty())
+            return "Canale non configurato: servono indirizzo, chiave anon e codice canale (pagina Canale)."
+        return try {
+            val body = JSONObject().put("payload", buildSnapshot()).toString()
+            val conn = URL("$url/rest/v1/pickup_snapshots").openConnection() as HttpURLConnection
+            conn.requestMethod = "POST"
+            conn.doOutput = true
+            conn.connectTimeout = 15_000
+            conn.readTimeout = 15_000
+            conn.setRequestProperty("Content-Type", "application/json")
+            conn.setRequestProperty("apikey", anon)
+            conn.setRequestProperty("Authorization", "Bearer $anon")
+            conn.setRequestProperty("x-pickup-token", token)
+            conn.setRequestProperty("Prefer", "return=minimal")
+            conn.outputStream.write(body.toByteArray(Charsets.UTF_8))
+            val code = conn.responseCode
+            val resp = (if (code in 200..299) conn.inputStream else conn.errorStream)?.bufferedReader()?.readText() ?: ""
+            if (code in 200..299) {
+                p.edit().putLong("sb_last_ok", System.currentTimeMillis()).apply()
+                "Inviata (HTTP $code): Yoghi puo' leggerla dal canale."
+            } else "Invio fallito: HTTP $code ${resp.take(200)}"
+        } catch (e: Exception) {
+            "Invio fallito: ${e.javaClass.simpleName}: ${e.message}"
+        }
+    }
+}
