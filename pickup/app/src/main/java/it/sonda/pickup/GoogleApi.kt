@@ -251,6 +251,7 @@ object GoogleApi {
                         val body = (if (httpCode in 200..299) conn.inputStream else conn.errorStream)
                             ?.bufferedReader()?.readText() ?: ""
                         if (page == 0) File(dir, "$type.json").writeText(body)
+                        if (page == 0 && type == "oxygen-saturation" && httpCode in 200..299) salvaSpo2(dir, body)
                         if (httpCode !in 200..299) {
                             errMsg = try { JSONObject(body).optJSONObject("error")?.optString("message") ?: body.take(160) } catch (e: Exception) { body.take(160) }
                             break
@@ -271,6 +272,21 @@ object GoogleApi {
             }
         }
         return (sb.toString() + "\nGrezzi salvati in ${dir.absolutePath}") to summary
+    }
+
+    // Estrae l'ultimo SpO2 dal grezzo API e lo salva per la dashboard:
+    // in Health Connect Google non scrive l'ossigenazione, arriva solo da API.
+    private fun salvaSpo2(dir: File, body: String) {
+        try {
+            val value = Regex("\"percentage\"\\s*:\\s*([0-9]+(?:\\.[0-9]+)?)").findAll(body)
+                .map { it.groupValues[1].toDouble() }.lastOrNull()
+                ?: Regex("\"oxygenSaturation\"\\s*:\\s*([0-9]+(?:\\.[0-9]+)?)").findAll(body)
+                    .map { it.groupValues[1].toDouble() }.lastOrNull()
+                ?: return
+            val ts = Regex("\"physicalTime\"\\s*:\\s*\"([^\"]+)\"").findAll(body)
+                .map { it.groupValues[1] }.maxOrNull() ?: ""
+            File(dir, "spo2_last.txt").writeText("$value|$ts")
+        } catch (e: Exception) { }
     }
 
     private fun enc(s: String) = URLEncoder.encode(s, "UTF-8")

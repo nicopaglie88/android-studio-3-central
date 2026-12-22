@@ -382,7 +382,20 @@ class MainActivity : ComponentActivity() {
                 val hrv = ultimi(HeartRateVariabilityRmssdRecord::class, week).maxByOrNull { it.time }
                 sb.append("HRV (RMSSD): ${hrv?.let { "${kg(it.heartRateVariabilityMillis)} ms (${d(it.time)})" } ?: "—"}\n")
                 val spo2 = ultimi(OxygenSaturationRecord::class, week).maxByOrNull { it.time }
-                sb.append("SpO2: ${spo2?.let { "${it.percentage.value}% (${d(it.time)})" } ?: "—"}\n")
+                if (spo2 != null) {
+                    sb.append("SpO2: ${spo2.percentage.value}% (${d(spo2.time)})\n")
+                } else {
+                    // In Health Connect l'SpO2 non arriva: ripiego sull'ultimo
+                    // valore scaricato dall'API Google (pagina Dati).
+                    val hint = try { File(filesDir, "api_out/spo2_last.txt").readText().trim() } catch (e: Exception) { "" }
+                    if (hint.contains("|")) {
+                        val v = hint.substringBefore("|")
+                        val ts = hint.substringAfter("|")
+                        sb.append("SpO2: $v% (da API Google${if (ts.isNotEmpty()) ", campione del ${ts.take(10)}" else ""})\n")
+                    } else {
+                        sb.append("SpO2: — (in Health Connect non arriva: si scarica dall'API Google, pagina Dati)\n")
+                    }
+                }
                 val resp = ultimi(RespiratoryRateRecord::class, week).maxByOrNull { it.time }
                 sb.append("Frequenza respiratoria: ${resp?.let { "${it.rate} /min (${d(it.time)})" } ?: "—"}\n")
                 val sleep = ultimi(SleepSessionRecord::class, TimeRangeFilter.between(now.minusSeconds(36 * 3600), now)).maxByOrNull { it.endTime }
