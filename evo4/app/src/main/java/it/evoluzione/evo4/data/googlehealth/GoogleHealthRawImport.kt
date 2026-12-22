@@ -45,6 +45,19 @@ data class GoogleHealthRawImportBuild(
      * l'istante del giro di lettura.
      */
     val latestFetchedAtIso: String? = null,
+    /**
+     * Righe deduplicate per data_type (passo 251): tutti i tipi
+     * presenti in archivio, piano e solo-archivio insieme; base della
+     * copertura dichiarata da [GoogleHealthRawCoverage].
+     */
+    val rowsByDataType: Map<String, Int> = emptyMap(),
+    /**
+     * Tipi del piano che hanno prodotto un valore in almeno un giorno
+     * assemblato (passo 251, dai campi del riepilogo giornaliero):
+     * distinto da «righe in archivio» — righe fuori finestra non
+     * assemblano nessun giorno e non contano come presenti.
+     */
+    val presentDataTypes: List<String> = emptyList(),
 )
 
 object GoogleHealthRawImport {
@@ -80,6 +93,22 @@ object GoogleHealthRawImport {
             rejectedRows = parsed.rejectedRows,
             archiveOnlyTypes = GoogleHealthRawStore.archiveOnlyTypes(dedup.rows),
             latestFetchedAtIso = dedup.rows.mapNotNull { it.fetchedAtIso }.maxOrNull(),
+            rowsByDataType = dedup.rows.groupingBy { it.dataType }.eachCount(),
+            presentDataTypes = GoogleHealthApiPlan.DATA_TYPES.filter { type ->
+                summaries.any { summary ->
+                    when (type) {
+                        "steps" -> summary.steps != null
+                        "distance" -> summary.distanceKm != null
+                        "floors" -> summary.floors != null
+                        "sleep" -> summary.sleepTotalMin != null
+                        "daily-resting-heart-rate" -> summary.restingHrBpm != null
+                        "weight" -> summary.weightKg != null
+                        "daily-oxygen-saturation" -> summary.spo2AvgPercent != null
+                        "daily-heart-rate-variability" -> summary.hrvDailyRmssdMs != null
+                        else -> false
+                    }
+                }
+            },
         )
     }
 
@@ -105,7 +134,13 @@ object GoogleHealthRawImport {
             val syncNote = lastSyncText(build)
             if (syncNote != null) add(syncNote)
         }
-        val suffix = if (archiveNotes.isEmpty()) "" else " · " + archiveNotes.joinToString(" · ")
+        val coverageNote = if (build.rawRowsUsed > 0 && build.daysAssembled > 0) {
+            GoogleHealthRawCoverage.coverageText(build)
+        } else {
+            null
+        }
+        val allNotes = archiveNotes + listOfNotNull(coverageNote)
+        val suffix = if (allNotes.isEmpty()) "" else " · " + allNotes.joinToString(" · ")
         if (build.rawRowsUsed == 0 && build.daysAssembled > 0) {
             return "Google Health: archivio grezzi vuoto, nessun dato da elaborare$suffix"
         }
