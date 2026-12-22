@@ -219,7 +219,7 @@ class EvoluzioneViewModel(
                     (GoogleHealthRawSessionDeltaLogic.deltaText(previousBuild, result.build)?.let { " · $it" } ?: "") +
                     " · " + GoogleHealthRawArchiveHealthLogic.healthText(
                         result.build, java.time.Instant.now().toString()) +
-                    (GoogleHealthRawDayCoverageLogic.dayCoverageText(result.build, windowDates)?.let { " · $it" } ?: "") +
+                    (GoogleHealthRawDayCoverageLogic.dayCoverageText(result.build, windowDates)?.let { " · $it" } ?: "") + +
                     " · " + GoogleHealthRawSummaryDigestLogic.digestText(
                         result.build, java.time.Instant.now().toString()) +
                     (GoogleHealthRawTypeDetailLogic.typeDetailText(result.build, windowDates)?.let { " · $it" } ?: "") +
