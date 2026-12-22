@@ -219,7 +219,10 @@ object GoogleApi {
     )
 
     /** Scarica tutti i tipi; ritorna (testo per l'utente, sommario JSON). */
-    suspend fun fetchAll(ctx: Context): Pair<String, JSONObject> {
+    suspend fun fetchLight(ctx: Context): Pair<String, JSONObject> =
+        fetchAll(ctx, setOf("steps", "heart-rate", "oxygen-saturation", "exercise", "sleep", "daily-sleep-temperature-derivations", "daily-resting-heart-rate"))
+
+    suspend fun fetchAll(ctx: Context, only: Set<String>? = null): Pair<String, JSONObject> {
         val p = prefs(ctx)
         var token = p.getString("access", "") ?: ""
         if (token.isEmpty()) return "Prima collega Google (pulsante Collega)." to JSONObject()
@@ -234,6 +237,7 @@ object GoogleApi {
         val sb = StringBuilder()
         withContext(Dispatchers.IO) {
             for ((type, _) in apiTypes) {
+                if (only != null && type !in only) continue
                 val pageSize = if (type == "sleep" || type == "exercise") 25 else 1000
                 var pageToken: String? = null
                 var total = 0
@@ -252,6 +256,7 @@ object GoogleApi {
                             ?.bufferedReader()?.readText() ?: ""
                         if (page == 0) File(dir, "$type.json").writeText(body)
                         if (page == 0 && type == "oxygen-saturation" && httpCode in 200..299) salvaSpo2(dir, body)
+                        if (page == 0 && type == "daily-sleep-temperature-derivations" && httpCode in 200..299) salvaTemp(dir, body)
                         if (httpCode !in 200..299) {
                             errMsg = try { JSONObject(body).optJSONObject("error")?.optString("message") ?: body.take(160) } catch (e: Exception) { body.take(160) }
                             break
@@ -286,6 +291,20 @@ object GoogleApi {
             val ts = Regex("\"physicalTime\"\\s*:\\s*\"([^\"]+)\"").findAll(body)
                 .map { it.groupValues[1] }.maxOrNull() ?: ""
             File(dir, "spo2_last.txt").writeText("$value|$ts")
+        } catch (e: Exception) { }
+    }
+
+    // Temperatura notturna ASSOLUTA dall'API (l'app Google mostra solo il
+    // delta): valore, baseline e data della notte piu' recente nel grezzo.
+    private fun salvaTemp(dir: File, body: String) {
+        try {
+            val v = Regex("\"nightlyTemperatureCelsius\"\\s*:\\s*([0-9]+(?:\\.[0-9]+)?)").findAll(body)
+                .map { it.groupValues[1] }.lastOrNull() ?: return
+            val b = Regex("\"[a-zA-Z]*[Bb]aseline[a-zA-Z]*\"\\s*:\\s*([0-9]+(?:\\.[0-9]+)?)").findAll(body)
+                .map { it.groupValues[1] }.lastOrNull() ?: ""
+            val dm = Regex("\"year\"\\s*:\\s*(\\d{4})\\D+\"month\"\\s*:\\s*(\\d{1,2})\\D+\"day\"\\s*:\\s*(\\d{1,2})").findAll(body).lastOrNull()
+            val data = if (dm != null) "${dm.groupValues[3].padStart(2, '0')}/${dm.groupValues[2].padStart(2, '0')}/${dm.groupValues[1]}" else ""
+            File(dir, "temp_last.txt").writeText("$v|$b|$data")
         } catch (e: Exception) { }
     }
 

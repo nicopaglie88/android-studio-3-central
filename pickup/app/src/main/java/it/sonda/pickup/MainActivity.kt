@@ -4,8 +4,14 @@ import android.Manifest
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.text.SpannableStringBuilder
+import android.text.Spanned
+import android.text.style.ForegroundColorSpan
 import android.view.View
 import android.widget.Button
 import android.widget.CheckBox
@@ -291,6 +297,13 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         GoogleApi.onResumeHook(this)
         refreshAll()
+        uiHandler.removeCallbacks(autoRefresh)
+        uiHandler.post(autoRefresh)
+    }
+
+    override fun onPause() {
+        super.onPause()
+        uiHandler.removeCallbacks(autoRefresh)
     }
 
     private fun askPermsThenStart() {
@@ -317,24 +330,72 @@ class MainActivity : ComponentActivity() {
         loadDashboard()
     }
 
+    // Freschezza dati: verde <=10 s, giallo <=30 s, rosso oltre.
+    private fun etaTxt(ms: Long): String = when {
+        ms < 0 -> "—"
+        ms < 60_000 -> "${ms / 1000} s fa"
+        ms < 3_600_000 -> "${ms / 60_000} min fa"
+        else -> "${ms / 3_600_000} h fa"
+    }
+
+    private fun etaColor(ms: Long): Int = when {
+        ms < 0 -> Color.GRAY
+        ms <= 10_000 -> Color.rgb(0, 150, 0)
+        ms <= 30_000 -> Color.rgb(205, 135, 0)
+        else -> Color.RED
+    }
+
+    private fun SpannableStringBuilder.colored(t: String, ageMs: Long) {
+        val s = length
+        append(t)
+        setSpan(ForegroundColorSpan(etaColor(ageMs)), s, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+    }
+
     private fun refreshStatus() {
         try {
             val running = getSharedPreferences("pickup", Context.MODE_PRIVATE).getBoolean("running", false)
             val f = File(filesDir, "status.json")
             if (f.exists()) {
                 val o = JSONObject(f.readText())
-                statusView.text = "Monitoraggio: ${if (running) "ATTIVO" else "FERMO"} · Attività: ${o.optString("attivita")} · ${o.optString("stato")}\n" +
-                    "Battito dal vivo: ${if (o.optBoolean("hr_collegato")) o.optInt("hr").toString() + " bpm" else "Fitbit non collegato"} · Pacchetti registrati: ${o.optInt("pacchetti")}\n" +
-                    o.optString("hc")
+                val now = System.currentTimeMillis()
+                val sb = SpannableStringBuilder()
+                sb.append("Monitoraggio: ${if (running) "ATTIVO" else "FERMO"} · Attività: ${o.optString("attivita")} · ${o.optString("stato")}\n")
+                sb.append("Battito dal vivo: ${if (o.optBoolean("hr_collegato")) o.optInt("hr").toString() + " bpm" else "Fitbit non collegato"} · Pacchetti registrati: ${o.optInt("pacchetti")}")
+                val hrTs = o.optLong("hr_ts", 0)
+                if (hrTs > 0) { sb.append(" · "); sb.colored(etaTxt(now - hrTs), now - hrTs) }
+                sb.append("\n")
+                sb.append(o.optString("hc"))
+                val hcTs = o.optLong("hc_steps_ts", 0)
+                if (hcTs > 0) { sb.append(" · dati passi di "); sb.colored(etaTxt(now - hcTs), now - hcTs) }
+                val apiTs = o.optLong("api_ts", 0)
+                if (apiTs > 0) {
+                    sb.append("\nAPI Google: aggiornati ")
+                    sb.colored(etaTxt(now - apiTs), now - apiTs)
+                    val info = o.optString("api_info")
+                    if (info.isNotEmpty()) sb.append(" · $info")
+                }
+                statusView.text = sb
             } else statusView.text = "Monitoraggio: ${if (running) "ATTIVO" else "FERMO"}"
         } catch (e: Exception) { statusView.text = "Stato non leggibile: ${e.message}" }
+    }
+
+    // Aggiornamento automatico della Home: stato ogni 5 s, dashboard ogni 15 s.
+    private val uiHandler = Handler(Looper.getMainLooper())
+    private var uiTicks = 0
+    private val autoRefresh = object : Runnable {
+        override fun run() {
+            refreshStatus()
+            uiTicks++
+            if (uiTicks % 3 == 0 && ::pageHome.isInitialized && pageHome.visibility == View.VISIBLE) loadDashboard()
+            uiHandler.postDelayed(this, 5_000)
+        }
     }
 
     // ---------- HOME: dashboard completa (primari + secondari) ----------
     private fun loadDashboard() {
         dashView.text = "Lettura completa da Health Connect…"
         lifecycleScope.launch {
-            val sb = StringBuilder()
+            val sb = SpannableStringBuilder()
             try {
                 val client = HealthConnectClient.getOrCreate(this@MainActivity)
                 val zone = ZoneId.systemDefault()
@@ -358,7 +419,10 @@ class MainActivity : ComponentActivity() {
                 val passiUfficiali = try {
                     client.aggregate(androidx.health.connect.client.request.AggregateRequest(setOf(StepsRecord.COUNT_TOTAL), range))[StepsRecord.COUNT_TOTAL] ?: stepsRec.sumOf { it.count }
                 } catch (e: Exception) { stepsRec.sumOf { it.count } }
-                sb.append("Passi: $passiUfficiali\n")
+                sb.append("Passi: $passiUfficiali")
+                val passiTs = stepsRec.maxOfOrNull { it.endTime.toEpochMilli() } ?: 0L
+                if (passiTs > 0) { val age = System.currentTimeMillis() - passiTs; sb.append(" · dati di "); sb.colored(etaTxt(age), age) }
+                sb.append("\n")
                 val perFonte = stepsRec.groupBy { it.metadata.dataOrigin.packageName }
                     .entries.map { it.key to it.value.sumOf { r -> r.count } }.sortedByDescending { it.second }
                 sb.append("  grezzi per fonte: " + perFonte.joinToString(" · ") { "${it.first.substringAfterLast('.')} ${it.second}" } + "\n")
@@ -375,7 +439,10 @@ class MainActivity : ComponentActivity() {
                 sb.append("Calorie totali: ${Math.round(calTotUfficiale)} kcal · attive: ${Math.round(calAttUfficiale)} kcal\n")
                 val hrSamples = oggi(HeartRateRecord::class).flatMap { it.samples }
                 if (hrSamples.isNotEmpty()) {
-                    sb.append("Battito: ultimo ${hrSamples.maxByOrNull { it.time }?.beatsPerMinute} · medio ${hrSamples.sumOf { it.beatsPerMinute } / hrSamples.size} · max ${hrSamples.maxOf { it.beatsPerMinute }} bpm (${hrSamples.size} campioni)\n")
+                    sb.append("Battito: ultimo ${hrSamples.maxByOrNull { it.time }?.beatsPerMinute} · medio ${hrSamples.sumOf { it.beatsPerMinute } / hrSamples.size} · max ${hrSamples.maxOf { it.beatsPerMinute }} bpm (${hrSamples.size} campioni)")
+                    val hrAge = System.currentTimeMillis() - (hrSamples.maxOfOrNull { it.time.toEpochMilli() } ?: 0L)
+                    sb.append(" · campione di "); sb.colored(etaTxt(hrAge), hrAge)
+                    sb.append("\n")
                 } else sb.append("Battito: —\n")
                 val rest = ultimi(RestingHeartRateRecord::class, week).maxByOrNull { it.time }
                 sb.append("Battito a riposo: ${rest?.let { "${it.beatsPerMinute} bpm (${d(it.time)})" } ?: "—"}\n")
@@ -398,6 +465,14 @@ class MainActivity : ComponentActivity() {
                 }
                 val resp = ultimi(RespiratoryRateRecord::class, week).maxByOrNull { it.time }
                 sb.append("Frequenza respiratoria: ${resp?.let { "${it.rate} /min (${d(it.time)})" } ?: "—"}\n")
+                // Temperatura notturna assoluta: solo dall'API Google.
+                val tempHint = try { File(filesDir, "api_out/temp_last.txt").readText().trim() } catch (e: Exception) { "" }
+                if (tempHint.count { it == '|' } >= 2) {
+                    val tv = tempHint.split("|")
+                    sb.append("Temperatura notturna (API): ${tv[0]} °C${if (tv[1].isNotEmpty()) " · baseline ${tv[1]} °C" else ""}${if (tv[2].isNotEmpty()) " · notte ${tv[2]}" else ""}\n")
+                } else {
+                    sb.append("Temperatura notturna (API): — (arriva dal download API, pagina Dati)\n")
+                }
                 val sleep = ultimi(SleepSessionRecord::class, TimeRangeFilter.between(now.minusSeconds(36 * 3600), now)).maxByOrNull { it.endTime }
                 if (sleep != null) {
                     val mins = (sleep.endTime.epochSecond - sleep.startTime.epochSecond) / 60
@@ -447,7 +522,7 @@ class MainActivity : ComponentActivity() {
             } catch (e: Exception) {
                 sb.append("Dati non leggibili: ${e.message}\nConcedi i permessi Health Connect dal pulsante in Home.")
             }
-            dashView.text = sb.toString()
+            dashView.text = sb
         }
     }
 

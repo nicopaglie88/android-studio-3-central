@@ -107,6 +107,25 @@ class MonitorService : Service() {
 
     private var hcSnapshot = "HC: non ancora letto"
     private var lastHcPoll = 0L
+    private var hrLastMs = 0L
+    private var hcStepsTs = 0L
+    private var lastApiPoll = 0L
+    private var apiTs = 0L
+    private var apiInfo = ""
+
+    // Aggiornamento API forzato dal servizio: scarica i tipi chiave cosi'
+    // dashboard e canale trovano dati recenti senza aprire la pagina Dati.
+    private fun autoFetchApi() {
+        scope.launch {
+            try {
+                GoogleApi.init { }
+                val (txt, _) = GoogleApi.fetchLight(this@MonitorService)
+                apiTs = System.currentTimeMillis()
+                apiInfo = txt.lines().filter { it.isNotBlank() }.take(3).joinToString(" · ")
+                engineLog("API Google: aggiornamento automatico completato")
+            } catch (e: Exception) { apiInfo = "errore: ${e.message}" }
+        }
+    }
     private var packetsCount = 0
 
     // Soglie regolabili dalla pagina Dati (impostazioni), lette a ogni giro.
@@ -296,8 +315,14 @@ class MonitorService : Service() {
         if (candidateStart > 0 || sessionOpen) startGps() else stopGps()
         // BLE: mantieni il battito agganciato
         if (!hrConnected && now - lastBleAttempt > 60_000) { lastBleAttempt = now; tryConnectBle() }
-        // Health Connect: lettura periodica di confronto
-        if (now - lastHcPoll > 600_000) { lastHcPoll = now; pollHealthConnect() }
+        // Health Connect: lettura frequente (20 s) per avere i dati il prima
+        // possibile appena Google Health li scrive.
+        if (now - lastHcPoll > 20_000) { lastHcPoll = now; pollHealthConnect() }
+        // API Google: aggiornamento leggero forzato ogni 5 minuti, se collegata.
+        if (now - lastApiPoll > 300_000) {
+            val hasRefresh = getSharedPreferences("pickup_google", Context.MODE_PRIVATE).getString("refresh", "")?.isNotEmpty() == true
+            if (hasRefresh) { lastApiPoll = now; autoFetchApi() }
+        }
         writeStatus()
         updateNotification(cad)
     }
@@ -460,6 +485,7 @@ class MonitorService : Service() {
         } else data[1].toInt() and 0xFF
         hrLast = bpm
         val now = System.currentTimeMillis()
+        hrLastMs = now
         // Registro pacchetti grezzi (come la Sonda): epoch, hex, flag, bpm.
         try {
             val hex = data.joinToString("") { "%02x".format(it) }
@@ -477,7 +503,9 @@ class MonitorService : Service() {
                 val client = HealthConnectClient.getOrCreate(this@MonitorService)
                 val nowI = Instant.now()
                 val startDay = LocalDate.now().atStartOfDay(ZoneId.systemDefault()).toInstant()
-                val steps = client.readRecords(ReadRecordsRequest(StepsRecord::class, TimeRangeFilter.between(startDay, nowI))).records.sumOf { it.count }
+                val stepsRecs = client.readRecords(ReadRecordsRequest(StepsRecord::class, TimeRangeFilter.between(startDay, nowI))).records
+                val steps = stepsRecs.sumOf { it.count }
+                hcStepsTs = stepsRecs.maxOfOrNull { it.endTime.toEpochMilli() } ?: 0L
                 val ex = client.readRecords(ReadRecordsRequest(ExerciseSessionRecord::class, TimeRangeFilter.between(nowI.minusSeconds(86_400), nowI))).records.size
                 hcSnapshot = "HC oggi: passi $steps · allenamenti ultime 24h: $ex"
             } catch (e: Exception) { hcSnapshot = "HC: lettura non riuscita (${e.message})" }
@@ -504,6 +532,9 @@ class MonitorService : Service() {
             o.put("stato", when { sessionOpen -> "SESSIONE IN CORSO"; candidateStart > 0 -> "CANDIDATO (in attesa dei 5 minuti)"; else -> "FERMO / in ascolto" })
             o.put("passi_da_avvio", if (baseCumulative >= 0f && lastCumulative >= 0f) (lastCumulative - baseCumulative).toInt() else -1)
             o.put("hr", hrLast); o.put("hr_collegato", hrConnected); o.put("pacchetti", packetsCount)
+            o.put("hr_ts", hrLastMs)
+            o.put("hc_poll_ts", lastHcPoll); o.put("hc_steps_ts", hcStepsTs)
+            o.put("api_ts", apiTs); o.put("api_info", apiInfo)
             o.put("sessioni", sessionsCount()); o.put("candidati_scartati", candidatesDiscarded)
             o.put("hc", hcSnapshot)
             o.put("aggiornato", System.currentTimeMillis())
