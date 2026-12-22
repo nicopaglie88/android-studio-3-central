@@ -1,10 +1,11 @@
+# trigger 2
 # trigger
 name: Build Pickup Dati
 on:
   workflow_dispatch:
   push:
     branches: [pickup]
-    paths: ['pickup/**', '.github/workflows/build-pickup.yml']
+    paths: ['pickup/**','.github/workflows/build-pickup.yml']
 jobs:
   build:
     runs-on: ubuntu-latest
