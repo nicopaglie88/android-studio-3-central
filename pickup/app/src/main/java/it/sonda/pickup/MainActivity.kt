@@ -20,7 +20,23 @@ import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.PermissionController
 import androidx.health.connect.client.permission.HealthPermission
 import androidx.health.connect.client.records.ActiveCaloriesBurnedRecord
+import androidx.health.connect.client.records.BasalBodyTemperatureRecord
+import androidx.health.connect.client.records.BasalMetabolicRateRecord
+import androidx.health.connect.client.records.BloodGlucoseRecord
+import androidx.health.connect.client.records.BloodPressureRecord
 import androidx.health.connect.client.records.BodyFatRecord
+import androidx.health.connect.client.records.BodyTemperatureRecord
+import androidx.health.connect.client.records.BodyWaterMassRecord
+import androidx.health.connect.client.records.BoneMassRecord
+import androidx.health.connect.client.records.CyclingPedalingCadenceRecord
+import androidx.health.connect.client.records.HeightRecord
+import androidx.health.connect.client.records.HydrationRecord
+import androidx.health.connect.client.records.LeanBodyMassRecord
+import androidx.health.connect.client.records.NutritionRecord
+import androidx.health.connect.client.records.PowerRecord
+import androidx.health.connect.client.records.SkinTemperatureRecord
+import androidx.health.connect.client.records.Vo2MaxRecord
+import androidx.health.connect.client.records.WheelchairPushesRecord
 import androidx.health.connect.client.records.DistanceRecord
 import androidx.health.connect.client.records.ElevationGainedRecord
 import androidx.health.connect.client.records.ExerciseSessionRecord
@@ -105,7 +121,23 @@ class MainActivity : ComponentActivity() {
         HealthPermission.getReadPermission(StepsCadenceRecord::class),
         HealthPermission.getReadPermission(FloorsClimbedRecord::class),
         HealthPermission.getReadPermission(ElevationGainedRecord::class),
-        HealthPermission.getReadPermission(BodyFatRecord::class)
+        HealthPermission.getReadPermission(BodyFatRecord::class),
+        HealthPermission.getReadPermission(Vo2MaxRecord::class),
+        HealthPermission.getReadPermission(SkinTemperatureRecord::class),
+        HealthPermission.getReadPermission(HydrationRecord::class),
+        HealthPermission.getReadPermission(NutritionRecord::class),
+        HealthPermission.getReadPermission(BasalMetabolicRateRecord::class),
+        HealthPermission.getReadPermission(HeightRecord::class),
+        HealthPermission.getReadPermission(BodyTemperatureRecord::class),
+        HealthPermission.getReadPermission(BasalBodyTemperatureRecord::class),
+        HealthPermission.getReadPermission(BloodGlucoseRecord::class),
+        HealthPermission.getReadPermission(BloodPressureRecord::class),
+        HealthPermission.getReadPermission(BodyWaterMassRecord::class),
+        HealthPermission.getReadPermission(BoneMassRecord::class),
+        HealthPermission.getReadPermission(LeanBodyMassRecord::class),
+        HealthPermission.getReadPermission(CyclingPedalingCadenceRecord::class),
+        HealthPermission.getReadPermission(PowerRecord::class),
+        HealthPermission.getReadPermission(WheelchairPushesRecord::class)
     )
     private val hcContract = registerForActivityResult(
         PermissionController.createRequestPermissionResultContract()
@@ -533,6 +565,22 @@ class MainActivity : ComponentActivity() {
                 add("Piani") { countType(client, FloorsClimbedRecord::class) }
                 add("Dislivello") { countType(client, ElevationGainedRecord::class) }
                 add("Grasso corporeo") { countType(client, BodyFatRecord::class) }
+                add("VO2 max") { countType(client, Vo2MaxRecord::class) }
+                add("Temperatura pelle") { countType(client, SkinTemperatureRecord::class) }
+                add("Idratazione") { countType(client, HydrationRecord::class) }
+                add("Nutrizione") { countType(client, NutritionRecord::class) }
+                add("Metabolismo basale") { countType(client, BasalMetabolicRateRecord::class) }
+                add("Altezza") { countType(client, HeightRecord::class) }
+                add("Temperatura corpo") { countType(client, BodyTemperatureRecord::class) }
+                add("Temperatura basale") { countType(client, BasalBodyTemperatureRecord::class) }
+                add("Glicemia") { countType(client, BloodGlucoseRecord::class) }
+                add("Pressione") { countType(client, BloodPressureRecord::class) }
+                add("Acqua corporea") { countType(client, BodyWaterMassRecord::class) }
+                add("Massa ossea") { countType(client, BoneMassRecord::class) }
+                add("Massa magra") { countType(client, LeanBodyMassRecord::class) }
+                add("Cadenza pedalata") { countType(client, CyclingPedalingCadenceRecord::class) }
+                add("Potenza") { countType(client, PowerRecord::class) }
+                add("Spinte sedia a rotelle") { countType(client, WheelchairPushesRecord::class) }
                 hcCounts = counts
             } catch (e: Exception) { sb.append("Errore: ${e.message}") }
             hcAllView.text = sb.toString()
@@ -585,6 +633,22 @@ class MainActivity : ComponentActivity() {
                 run("Piani") { probeRec(client, "Piani", FloorsClimbedRecord::class, { it.startTime }, { it.endTime }, { "${it.floors} piani" }) }
                 run("Dislivello") { probeRec(client, "Dislivello", ElevationGainedRecord::class, { it.startTime }, { it.endTime }, { "${it.elevation.inMeters} m" }) }
                 run("Grasso corporeo") { probeRec(client, "Grasso corporeo", BodyFatRecord::class, { it.time }, { it.time }, { "${it.percentage.value} %" }) }
+                run("VO2 max") { probeRec(client, "VO2 max", Vo2MaxRecord::class, { it.time }, { it.time }, { "${it.vo2MillilitersPerMinuteKilogram} ml/kg/min" }) }
+                run("Temperatura pelle") { probeRec(client, "Temperatura pelle", SkinTemperatureRecord::class, { it.startTime }, { it.endTime }, { "delta=${it.deltas.size}" }) }
+                run("Idratazione") { probeRec(client, "Idratazione", HydrationRecord::class, { it.startTime }, { it.endTime }, { "${it.volume.inLiters} L" }) }
+                run("Nutrizione") { probeRec(client, "Nutrizione", NutritionRecord::class, { it.startTime }, { it.endTime }, { "${it.name ?: "pasto"} ${it.energy?.inKilocalories} kcal" }) }
+                run("Metabolismo basale") { probeRec(client, "Metabolismo basale", BasalMetabolicRateRecord::class, { it.time }, { it.time }, { "${it.basalMetabolicRate.inKilocaloriesPerDay} kcal/giorno" }) }
+                run("Altezza") { probeRec(client, "Altezza", HeightRecord::class, { it.time }, { it.time }, { "${it.height.inMeters} m" }) }
+                run("Temperatura corpo") { probeRec(client, "Temperatura corpo", BodyTemperatureRecord::class, { it.time }, { it.time }, { "${it.temperature.inCelsius} C" }) }
+                run("Temperatura basale") { probeRec(client, "Temperatura basale", BasalBodyTemperatureRecord::class, { it.time }, { it.time }, { "${it.temperature.inCelsius} C" }) }
+                run("Glicemia") { probeRec(client, "Glicemia", BloodGlucoseRecord::class, { it.time }, { it.time }, { "${it.level.inMillimolesPerLiter} mmol/L" }) }
+                run("Pressione") { probeRec(client, "Pressione", BloodPressureRecord::class, { it.time }, { it.time }, { "${it.systolic.inMillimetersOfMercury}/${it.diastolic.inMillimetersOfMercury} mmHg" }) }
+                run("Acqua corporea") { probeRec(client, "Acqua corporea", BodyWaterMassRecord::class, { it.time }, { it.time }, { "${it.mass.inKilograms} kg" }) }
+                run("Massa ossea") { probeRec(client, "Massa ossea", BoneMassRecord::class, { it.time }, { it.time }, { "${it.mass.inKilograms} kg" }) }
+                run("Massa magra") { probeRec(client, "Massa magra", LeanBodyMassRecord::class, { it.time }, { it.time }, { "${it.mass.inKilograms} kg" }) }
+                run("Cadenza pedalata") { probeRec(client, "Cadenza pedalata", CyclingPedalingCadenceRecord::class, { it.startTime }, { it.endTime }, { "campioni=${it.samples.size}" }) }
+                run("Potenza") { probeRec(client, "Potenza", PowerRecord::class, { it.startTime }, { it.endTime }, { "campioni=${it.samples.size} primo=${it.samples.firstOrNull()?.power?.inWatts} W" }) }
+                run("Spinte sedia a rotelle") { probeRec(client, "Spinte sedia a rotelle", WheelchairPushesRecord::class, { it.startTime }, { it.endTime }, { "${it.count} spinte" }) }
                 hcAllRecords = all
                 sb.append("\nDettaglio completo pronto: finisce nell'EXPORT e nel CANALE.")
             } catch (e: Exception) { sb.append("Errore: ${e.message}") }

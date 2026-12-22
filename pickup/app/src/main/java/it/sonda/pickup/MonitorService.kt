@@ -12,6 +12,9 @@ import android.bluetooth.BluetoothGattCharacteristic
 import android.bluetooth.BluetoothGattDescriptor
 import android.bluetooth.BluetoothManager
 import android.bluetooth.BluetoothProfile
+import android.bluetooth.le.ScanCallback
+import android.bluetooth.le.ScanResult
+import android.bluetooth.le.ScanSettings
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
@@ -39,6 +42,7 @@ import com.google.android.gms.location.ActivityTransitionRequest
 import com.google.android.gms.location.DetectedActivity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.json.JSONObject
 import java.io.File
@@ -381,7 +385,44 @@ class MonitorService : Service() {
             } catch (e: Exception) { }
             if (dev == null && !saved.isNullOrEmpty()) dev = try { adapter.getRemoteDevice(saved) } catch (e: Exception) { null }
             if (dev == null) dev = adapter.bondedDevices?.firstOrNull { (it.name ?: "").contains("fitbit", ignoreCase = true) }
-            if (dev == null) return
+            if (dev != null) { bleScanMisses = 0; connectGattTo(dev); return }
+            // Ultima risorsa: scansione breve (parita' Sonda) — solo dopo
+            // tentativi diretti falliti, mai come via principale.
+            bleScanMisses++
+            if (bleScanMisses >= 2 && !bleScanning) startBleScan(adapter)
+        } catch (e: Exception) { }
+    }
+
+    private var bleScanMisses = 0
+    private var bleScanning = false
+
+    private fun startBleScan(adapter: android.bluetooth.BluetoothAdapter) {
+        try {
+            val scanner = adapter.bluetoothLeScanner ?: return
+            bleScanning = true
+            val cb = object : ScanCallback() {
+                override fun onScanResult(callbackType: Int, result: ScanResult) {
+                    try {
+                        val d = result.device
+                        val nm = result.scanRecord?.deviceName ?: (try { d.name } catch (e: Exception) { null }) ?: ""
+                        val saved = getSharedPreferences("pickup", Context.MODE_PRIVATE).getString("ble_addr", null)
+                        val hasHr = result.scanRecord?.serviceUuids?.any { it.uuid == hrService } == true
+                        if (nm.contains("fitbit", ignoreCase = true) || hasHr || (!saved.isNullOrEmpty() && d.address == saved)) {
+                            try { scanner.stopScan(this) } catch (e: Exception) { }
+                            bleScanning = false
+                            connectGattTo(d)
+                        }
+                    } catch (e: Exception) { }
+                }
+            }
+            scanner.startScan(null, ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build(), cb)
+            engineLog("Scansione Bluetooth di riserva avviata")
+            scope.launch { delay(20_000); if (bleScanning) { try { scanner.stopScan(cb) } catch (e: Exception) { }; bleScanning = false } }
+        } catch (e: Exception) { bleScanning = false }
+    }
+
+    private fun connectGattTo(dev: BluetoothDevice) {
+        try {
             gatt = dev.connectGatt(this, false, object : BluetoothGattCallback() {
                 override fun onConnectionStateChange(g: BluetoothGatt, status: Int, newState: Int) {
                     if (newState == BluetoothProfile.STATE_CONNECTED) g.discoverServices()
