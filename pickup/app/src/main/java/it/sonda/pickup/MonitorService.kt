@@ -1,0 +1,456 @@
+package it.sonda.pickup
+
+import android.annotation.SuppressLint
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.bluetooth.BluetoothDevice
+import android.bluetooth.BluetoothGatt
+import android.bluetooth.BluetoothGattCallback
+import android.bluetooth.BluetoothGattCharacteristic
+import android.bluetooth.BluetoothGattDescriptor
+import android.bluetooth.BluetoothManager
+import android.bluetooth.BluetoothProfile
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
+import android.location.Location
+import android.location.LocationListener
+import android.location.LocationManager
+import android.os.Build
+import android.os.Bundle
+import android.os.Handler
+import android.os.IBinder
+import android.os.Looper
+import androidx.core.app.NotificationCompat
+import androidx.health.connect.client.HealthConnectClient
+import androidx.health.connect.client.records.ExerciseSessionRecord
+import androidx.health.connect.client.records.StepsRecord
+import androidx.health.connect.client.request.ReadRecordsRequest
+import androidx.health.connect.client.time.TimeRangeFilter
+import com.google.android.gms.location.ActivityRecognition
+import com.google.android.gms.location.ActivityTransition
+import com.google.android.gms.location.ActivityTransitionRequest
+import com.google.android.gms.location.DetectedActivity
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import org.json.JSONObject
+import java.io.File
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.util.UUID
+
+/** Motore di rilevazione Pickup: gira 24/7 in un servizio in primo piano.
+ *  Segnali: riconoscimento attivita' di Google, contapassi del telefono,
+ *  battito BLE dal Fitbit, GPS solo durante le sessioni candidate.
+ *  Regola: attivita' sostenuta per 5 minuti = sessione; si chiude dopo
+ *  3 minuti di fermo; il GPS distingue fuori (percorso) da dentro (tapis). */
+class MonitorService : Service() {
+    companion object {
+        const val ACTION_START = "it.sonda.pickup.START"
+        const val ACTION_STOP = "it.sonda.pickup.STOP"
+        const val ACTION_PING = "it.sonda.pickup.PING"
+        private const val NOTIF_ID = 42
+        private const val CHANNEL = "pickup_monitor"
+    }
+
+    private val handler = Handler(Looper.getMainLooper())
+    private val scope = CoroutineScope(Dispatchers.IO)
+    private var started = false
+
+    // Contapassi
+    private var sensorManager: SensorManager? = null
+    private var baseCumulative = -1f
+    private var lastCumulative = -1f
+    private val stepHistory = ArrayDeque<Pair<Long, Float>>()
+
+    // Riconoscimento attivita'
+    private val activeActivities = mutableSetOf<String>()
+    private var arProcessedLines = 0
+
+    // Motore sessioni
+    private var candidateStart = 0L
+    private var candidateLastSignal = 0L
+    private var sessionOpen = false
+    private var sessionStart = 0L
+    private var sessionLastSignal = 0L
+    private var sessionStepsBase = -1f
+    private var sawRunning = false
+    private var sawBicycle = false
+    private var candidatesDiscarded = 0
+
+    // GPS (solo durante candidato/sessione)
+    private var locManager: LocationManager? = null
+    private var gpsOn = false
+    private val gpsFixes = ArrayList<Location>()
+
+    // BLE battito
+    private var gatt: BluetoothGatt? = null
+    private var hrConnected = false
+    private var hrLast = 0
+    private var lastBleAttempt = 0L
+    private val hrSamples = ArrayList<Pair<Long, Int>>()
+    private val hrService = UUID.fromString("0000180d-0000-1000-8000-00805f9b34fb")
+    private val hrMeasure = UUID.fromString("00002a37-0000-1000-8000-00805f9b34fb")
+    private val cccd = UUID.fromString("00002902-0000-1000-8000-00805f9b34fb")
+
+    private var hcSnapshot = "HC: non ancora letto"
+    private var lastHcPoll = 0L
+
+    private val stepListener = object : SensorEventListener {
+        override fun onSensorChanged(e: SensorEvent) {
+            val v = e.values[0]
+            val now = System.currentTimeMillis()
+            if (baseCumulative < 0f) baseCumulative = v
+            lastCumulative = v
+            stepHistory.addLast(now to v)
+            while (stepHistory.size > 2 && now - stepHistory.first().first > 900_000) stepHistory.removeFirst()
+        }
+        override fun onAccuracyChanged(s: Sensor?, a: Int) { }
+    }
+
+    private val locListener = object : LocationListener {
+        override fun onLocationChanged(loc: Location) {
+            if (loc.accuracy <= 60f) gpsFixes.add(Location(loc))
+        }
+        override fun onStatusChanged(p: String?, s: Int, e: Bundle?) { }
+        override fun onProviderEnabled(p: String) { }
+        override fun onProviderDisabled(p: String) { }
+    }
+
+    private val tick = object : Runnable {
+        override fun run() {
+            engineTick()
+            handler.postDelayed(this, 30_000)
+        }
+    }
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        when (intent?.action) {
+            ACTION_STOP -> { stopMonitor(); return START_NOT_STICKY }
+            ACTION_PING -> { processArEvents(); engineTick() }
+            else -> { if (!started) startMonitor() }
+        }
+        return START_STICKY
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun startMonitor() {
+        started = true
+        getSharedPreferences("pickup", Context.MODE_PRIVATE).edit().putBoolean("running", true).apply()
+        val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        nm.createNotificationChannel(NotificationChannel(CHANNEL, "Pickup monitoraggio", NotificationManager.IMPORTANCE_LOW))
+        val notif = NotificationCompat.Builder(this, CHANNEL)
+            .setContentTitle("Pickup Dati — monitoraggio attivo")
+            .setContentText("Rilevazione automatica in corso")
+            .setSmallIcon(android.R.drawable.ic_dialog_info)
+            .setOngoing(true).build()
+        if (Build.VERSION.SDK_INT >= 34) startForeground(NOTIF_ID, notif, ServiceInfo.FOREGROUND_SERVICE_TYPE_HEALTH)
+        else startForeground(NOTIF_ID, notif)
+        // Contapassi
+        sensorManager = getSystemService(Context.SENSOR_SERVICE) as SensorManager
+        val stepSensor = sensorManager?.getDefaultSensor(Sensor.TYPE_STEP_COUNTER)
+        if (stepSensor != null) sensorManager?.registerListener(stepListener, stepSensor, SensorManager.SENSOR_DELAY_NORMAL)
+        else engineLog("Sensore contapassi NON presente sul telefono")
+        // Riconoscimento attivita'
+        try {
+            val acts = listOf(DetectedActivity.WALKING, DetectedActivity.ON_FOOT, DetectedActivity.RUNNING,
+                DetectedActivity.ON_BICYCLE, DetectedActivity.IN_VEHICLE, DetectedActivity.STILL)
+            val transitions = ArrayList<ActivityTransition>()
+            for (a in acts) {
+                transitions.add(ActivityTransition.Builder().setActivityType(a).setActivityTransition(ActivityTransition.ACTIVITY_TRANSITION_ENTER).build())
+                transitions.add(ActivityTransition.Builder().setActivityType(a).setActivityTransition(ActivityTransition.ACTIVITY_TRANSITION_EXIT).build())
+            }
+            val pi = PendingIntent.getBroadcast(this, 0,
+                Intent(this, ArReceiver::class.java).setAction("it.sonda.pickup.AR"),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE)
+            ActivityRecognition.getClient(this).requestActivityTransitionUpdates(ActivityTransitionRequest(transitions), pi)
+            engineLog("Monitoraggio avviato: contapassi + riconoscimento attivita' attivi")
+        } catch (e: Exception) { engineLog("Riconoscimento attivita' non avviato: ${e.message}") }
+        locManager = getSystemService(Context.LOCATION_SERVICE) as LocationManager
+        arProcessedLines = getSharedPreferences("pickup", Context.MODE_PRIVATE).getInt("ar_lines", 0)
+        handler.post(tick)
+        writeStatus()
+    }
+
+    private fun stopMonitor() {
+        getSharedPreferences("pickup", Context.MODE_PRIVATE).edit().putBoolean("running", false).apply()
+        cleanup()
+        try { stopForeground(STOP_FOREGROUND_REMOVE) } catch (e: Exception) { }
+        stopSelf()
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun cleanup() {
+        handler.removeCallbacks(tick)
+        try { sensorManager?.unregisterListener(stepListener) } catch (e: Exception) { }
+        try {
+            val pi = PendingIntent.getBroadcast(this, 0,
+                Intent(this, ArReceiver::class.java).setAction("it.sonda.pickup.AR"),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE)
+            ActivityRecognition.getClient(this).removeActivityTransitionUpdates(pi)
+        } catch (e: Exception) { }
+        stopGps()
+        try { gatt?.disconnect(); gatt?.close() } catch (e: Exception) { }
+        gatt = null; hrConnected = false
+        started = false
+        engineLog("Monitoraggio fermato")
+        writeStatus()
+    }
+
+    override fun onDestroy() {
+        getSharedPreferences("pickup", Context.MODE_PRIVATE).edit().putBoolean("running", false).apply()
+        if (started) cleanup()
+        super.onDestroy()
+    }
+
+    // ---------- eventi attivita' ----------
+    private fun processArEvents() {
+        try {
+            val f = File(filesDir, "ar_events.txt")
+            if (!f.exists()) return
+            val lines = f.readLines()
+            if (arProcessedLines > lines.size) arProcessedLines = 0
+            var i = arProcessedLines
+            while (i < lines.size) {
+                val parts = lines[i].split(",")
+                if (parts.size == 3) {
+                    val t = parts[0].toLongOrNull() ?: 0L
+                    val act = parts[1]; val tr = parts[2]
+                    if (tr == "INIZIO") {
+                        activeActivities.add(act)
+                        if (act == "WALKING" || act == "ON_FOOT" || act == "RUNNING" || act == "BICICLETTA") signalAt(t, act)
+                    } else activeActivities.remove(act)
+                }
+                i++
+            }
+            arProcessedLines = lines.size
+            getSharedPreferences("pickup", Context.MODE_PRIVATE).edit().putInt("ar_lines", arProcessedLines).apply()
+        } catch (e: Exception) { }
+    }
+
+    private fun signalAt(t: Long, source: String) {
+        if (source == "RUNNING") sawRunning = true
+        if (source == "BICICLETTA") sawBicycle = true
+        if (sessionOpen) { sessionLastSignal = t; return }
+        if (candidateStart == 0L) { candidateStart = t; engineLog("Candidato iniziato ($source)") }
+        candidateLastSignal = t
+    }
+
+    // ---------- motore ----------
+    private fun cadencePerMin(now: Long): Double {
+        val from = now - 120_000
+        var first: Pair<Long, Float>? = null
+        var last: Pair<Long, Float>? = null
+        for (p in stepHistory) { if (p.first >= from) { if (first == null) first = p; last = p } }
+        if (first == null || last == null || first === last) return 0.0
+        val mins = (last.first - first.first) / 60_000.0
+        if (mins < 0.7) return 0.0
+        return (last.second - first.second) / mins
+    }
+
+    private fun cumulativeAt(t: Long): Float {
+        var v = -1f
+        for (p in stepHistory) { if (p.first <= t + 30_000) v = p.second }
+        return if (v >= 0f) v else lastCumulative
+    }
+
+    private fun engineTick() {
+        if (!started) return
+        processArEvents()
+        val now = System.currentTimeMillis()
+        val cad = cadencePerMin(now)
+        if (cad >= 45.0) signalAt(now, "CADENZA")
+        // conferma: 5 minuti sostenuti
+        if (!sessionOpen && candidateStart > 0 && now - candidateStart >= 300_000 && now - candidateLastSignal <= 90_000) openSession()
+        // candidato morto
+        if (!sessionOpen && candidateStart > 0 && now - candidateLastSignal > 90_000) {
+            engineLog("Candidato scartato (segnale perso prima dei 5 minuti)")
+            candidatesDiscarded++
+            candidateStart = 0; sawRunning = false; sawBicycle = false
+        }
+        // chiusura: 3 minuti senza segnali
+        if (sessionOpen && now - sessionLastSignal >= 180_000) closeSession()
+        // GPS solo se serve
+        if (candidateStart > 0 || sessionOpen) startGps() else stopGps()
+        // BLE: mantieni il battito agganciato
+        if (!hrConnected && now - lastBleAttempt > 60_000) { lastBleAttempt = now; tryConnectBle() }
+        // Health Connect: lettura periodica di confronto
+        if (now - lastHcPoll > 600_000) { lastHcPoll = now; pollHealthConnect() }
+        writeStatus()
+        updateNotification(cad)
+    }
+
+    private fun openSession() {
+        sessionOpen = true
+        sessionStart = candidateStart
+        sessionLastSignal = candidateLastSignal
+        sessionStepsBase = cumulativeAt(sessionStart)
+        engineLog("SESSIONE APERTA dalle " + java.text.SimpleDateFormat("HH:mm", java.util.Locale.ITALY).format(java.util.Date(sessionStart)))
+    }
+
+    private fun closeSession() {
+        val end = sessionLastSignal
+        val stepsEnd = cumulativeAt(end)
+        val steps = if (sessionStepsBase >= 0f && stepsEnd >= 0f) (stepsEnd - sessionStepsBase).toInt() else -1
+        val type = when { sawBicycle -> "BICICLETTA"; sawRunning -> "CORSA"; else -> "CAMMINATA" }
+        var path = 0.0; var fixes = 0
+        var prev: Location? = null
+        for (loc in gpsFixes) {
+            if (loc.time in sessionStart..(end + 60_000)) {
+                fixes++
+                if (prev != null) path += prev.distanceTo(loc)
+                prev = loc
+            }
+        }
+        val place = when {
+            type == "BICICLETTA" -> "n.d."
+            fixes >= 3 && path >= 150.0 -> "FUORI"
+            fixes >= 3 -> "DENTRO"
+            else -> "n.d."
+        }
+        var hrSum = 0; var hrMax = 0; var hrN = 0
+        for (s in hrSamples) if (s.first in sessionStart..(end + 60_000)) { hrSum += s.second; if (s.second > hrMax) hrMax = s.second; hrN++ }
+        val o = JSONObject()
+        o.put("tipo", type); o.put("luogo", place)
+        o.put("inizio", sessionStart); o.put("fine", end)
+        o.put("durata_min", (end - sessionStart) / 60_000)
+        o.put("passi", steps); o.put("percorso_m", Math.round(path))
+        o.put("fix_gps", fixes)
+        o.put("hr_medio", if (hrN > 0) hrSum / hrN else -1); o.put("hr_max", if (hrN > 0) hrMax else -1); o.put("hr_campioni", hrN)
+        try { File(filesDir, "sessions.jsonl").appendText(o.toString() + "\n") } catch (e: Exception) { }
+        engineLog("SESSIONE CHIUSA: $type $place, ${(end - sessionStart) / 60_000} min, $steps passi, percorso ${Math.round(path)} m, HR medio ${if (hrN > 0) (hrSum / hrN).toString() else "—"}")
+        sessionOpen = false; candidateStart = 0; sawRunning = false; sawBicycle = false
+        gpsFixes.clear()
+    }
+
+    // ---------- GPS ----------
+    @SuppressLint("MissingPermission")
+    private fun startGps() {
+        if (gpsOn) return
+        try {
+            locManager?.requestLocationUpdates(LocationManager.GPS_PROVIDER, 4_000, 3f, locListener)
+            gpsOn = true
+        } catch (e: Exception) { }
+    }
+
+    private fun stopGps() {
+        if (!gpsOn) return
+        try { locManager?.removeUpdates(locListener) } catch (e: Exception) { }
+        gpsOn = false
+    }
+
+    // ---------- BLE battito (connessione diretta all'associato, come Sonda 1.12) ----------
+    @SuppressLint("MissingPermission")
+    private fun tryConnectBle() {
+        try {
+            val adapter = (getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager).adapter ?: return
+            if (!adapter.isEnabled) return
+            val saved = getSharedPreferences("pickup", Context.MODE_PRIVATE).getString("ble_addr", null)
+            var dev: BluetoothDevice? = null
+            if (!saved.isNullOrEmpty()) dev = try { adapter.getRemoteDevice(saved) } catch (e: Exception) { null }
+            if (dev == null) dev = adapter.bondedDevices?.firstOrNull { (it.name ?: "").contains("fitbit", ignoreCase = true) }
+            if (dev == null) return
+            gatt = dev.connectGatt(this, false, object : BluetoothGattCallback() {
+                override fun onConnectionStateChange(g: BluetoothGatt, status: Int, newState: Int) {
+                    if (newState == BluetoothProfile.STATE_CONNECTED) g.discoverServices()
+                    else if (newState == BluetoothProfile.STATE_DISCONNECTED) {
+                        hrConnected = false
+                        try { g.close() } catch (e: Exception) { }
+                        if (gatt === g) gatt = null
+                    }
+                }
+                override fun onServicesDiscovered(g: BluetoothGatt, status: Int) {
+                    val ch = g.getService(hrService)?.getCharacteristic(hrMeasure)
+                    if (ch == null) { try { g.disconnect(); g.close() } catch (e: Exception) { }; if (gatt === g) gatt = null; return }
+                    g.setCharacteristicNotification(ch, true)
+                    try { getSharedPreferences("pickup", Context.MODE_PRIVATE).edit().putString("ble_addr", g.device.address).apply() } catch (e: Exception) { }
+                    val d = ch.getDescriptor(cccd)
+                    if (d != null) {
+                        if (Build.VERSION.SDK_INT >= 33) g.writeDescriptor(d, BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE)
+                        else { @Suppress("DEPRECATION") d.value = BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE; @Suppress("DEPRECATION") g.writeDescriptor(d) }
+                    }
+                    hrConnected = true
+                    engineLog("Battito collegato (${g.device.address})")
+                }
+                override fun onCharacteristicChanged(g: BluetoothGatt, ch: BluetoothGattCharacteristic, value: ByteArray) { onHr(value) }
+                @Deprecated("legacy") override fun onCharacteristicChanged(g: BluetoothGatt, ch: BluetoothGattCharacteristic) { @Suppress("DEPRECATION") onHr(ch.value ?: return) }
+            })
+        } catch (e: Exception) { }
+    }
+
+    private fun onHr(data: ByteArray) {
+        if (data.size < 2) return
+        val flags = data[0].toInt()
+        val bpm = if (flags and 1 != 0) {
+            if (data.size < 3) return
+            (data[1].toInt() and 0xFF) or ((data[2].toInt() and 0xFF) shl 8)
+        } else data[1].toInt() and 0xFF
+        hrLast = bpm
+        val now = System.currentTimeMillis()
+        hrSamples.add(now to bpm)
+        while (hrSamples.size > 2 && now - hrSamples.first().first > 7_200_000) hrSamples.removeAt(0)
+    }
+
+    // ---------- Health Connect (confronto) ----------
+    private fun pollHealthConnect() {
+        scope.launch {
+            try {
+                val client = HealthConnectClient.getOrCreate(this@MonitorService)
+                val nowI = Instant.now()
+                val startDay = LocalDate.now().atStartOfDay(ZoneId.systemDefault()).toInstant()
+                val steps = client.readRecords(ReadRecordsRequest(StepsRecord::class, TimeRangeFilter.between(startDay, nowI))).records.sumOf { it.count }
+                val ex = client.readRecords(ReadRecordsRequest(ExerciseSessionRecord::class, TimeRangeFilter.between(nowI.minusSeconds(86_400), nowI))).records.size
+                hcSnapshot = "HC oggi: passi $steps · allenamenti ultime 24h: $ex"
+            } catch (e: Exception) { hcSnapshot = "HC: lettura non riuscita (${e.message})" }
+        }
+    }
+
+    // ---------- stato / log ----------
+    private fun engineLog(msg: String) {
+        try {
+            val ts = java.text.SimpleDateFormat("dd/MM HH:mm:ss", java.util.Locale.ITALY).format(java.util.Date())
+            File(filesDir, "engine_log.txt").appendText("$ts — $msg\n")
+        } catch (e: Exception) { }
+    }
+
+    private fun sessionsCount(): Int = try {
+        val f = File(filesDir, "sessions.jsonl"); if (f.exists()) f.readLines().count { it.isNotBlank() } else 0
+    } catch (e: Exception) { 0 }
+
+    private fun writeStatus() {
+        try {
+            val o = JSONObject()
+            o.put("running", started)
+            o.put("attivita", if (activeActivities.isEmpty()) "—" else activeActivities.joinToString("+"))
+            o.put("stato", when { sessionOpen -> "SESSIONE IN CORSO"; candidateStart > 0 -> "CANDIDATO (in attesa dei 5 minuti)"; else -> "FERMO / in ascolto" })
+            o.put("passi_da_avvio", if (baseCumulative >= 0f && lastCumulative >= 0f) (lastCumulative - baseCumulative).toInt() else -1)
+            o.put("hr", hrLast); o.put("hr_collegato", hrConnected)
+            o.put("sessioni", sessionsCount()); o.put("candidati_scartati", candidatesDiscarded)
+            o.put("hc", hcSnapshot)
+            o.put("aggiornato", System.currentTimeMillis())
+            File(filesDir, "status.json").writeText(o.toString())
+        } catch (e: Exception) { }
+    }
+
+    private fun updateNotification(cad: Double) {
+        try {
+            val stato = when { sessionOpen -> "Sessione in corso"; candidateStart > 0 -> "Possibile attivita' in corso…"; else -> "In ascolto" }
+            val notif = NotificationCompat.Builder(this, CHANNEL)
+                .setContentTitle("Pickup Dati — $stato")
+                .setContentText("Passi da avvio: ${if (baseCumulative >= 0f && lastCumulative >= 0f) (lastCumulative - baseCumulative).toInt() else 0} · Cadenza: ${cad.toInt()}/min · HR: ${if (hrConnected) hrLast.toString() else "—"}")
+                .setSmallIcon(android.R.drawable.ic_dialog_info)
+                .setOngoing(true).build()
+            (getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).notify(NOTIF_ID, notif)
+        } catch (e: Exception) { }
+    }
+}
