@@ -76,6 +76,8 @@ data class EvoluzioneUiState(
     val ghRawText: String? = null,
     /** True mentre un giro di lettura grezzi è in corso: il pulsante si disattiva (passo 249). */
     val ghRawRunning: Boolean = false,
+    /** Etichetta pulsante grezzi con la finestra REALE del prossimo giro (passo 254); default = finestra base. */
+    val ghRawImportLabel: String = it.evoluzione.evo4.data.googlehealth.GoogleHealthRawTransport.RAW_IMPORT_LABEL,
 )
 
 /** Etichetta del pulsante di sync manuale: dichiara la finestra reale sincronizzata. */
@@ -104,6 +106,7 @@ fun buildEvoluzioneState(
     ghRunning: Boolean = false,
     ghRawText: String? = null,
     ghRawRunning: Boolean = false,
+    ghRawImportLabel: String = it.evoluzione.evo4.data.googlehealth.GoogleHealthRawTransport.RAW_IMPORT_LABEL,
 ): EvoluzioneUiState {
     val bySource = statuses.associateBy { it.source }
     val rows = EvoluzioneCatalog.map { entry ->
@@ -137,7 +140,7 @@ fun buildEvoluzioneState(
         hcStatusText = hcStatusText, hcSummary = hcSummary, hcRunning = hcRunning,
         hcCanRequestPermissions = hcCanRequestPermissions, hcRequestText = hcRequestText,
         ghStatusText = ghStatusText, ghSummary = ghSummary, ghRunning = ghRunning,
-        ghRawText = ghRawText, ghRawRunning = ghRawRunning)
+        ghRawText = ghRawText, ghRawRunning = ghRawRunning, ghRawImportLabel = ghRawImportLabel)
 }
 
 /** Stato attuale reale dell'app: nessuna fonte collegata finché un collegamento reale non esiste. */
@@ -157,7 +160,8 @@ fun currentEvoluzioneState(
     ghRunning: Boolean = false,
     ghRawText: String? = null,
     ghRawRunning: Boolean = false,
+    ghRawImportLabel: String = it.evoluzione.evo4.data.googlehealth.GoogleHealthRawTransport.RAW_IMPORT_LABEL,
 ): EvoluzioneUiState =
     buildEvoluzioneState(statuses, syncWatermarkId, localDays, lastSyncSummary, syncRunning,
         hcStatusText, hcSummary, hcRunning, hcCanRequestPermissions, hcRequestText,
-        ghStatusText, ghSummary, ghRunning, ghRawText, ghRawRunning)
+        ghStatusText, ghSummary, ghRunning, ghRawText, ghRawRunning, ghRawImportLabel)
