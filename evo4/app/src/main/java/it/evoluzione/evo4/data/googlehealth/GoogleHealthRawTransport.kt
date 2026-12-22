@@ -64,6 +64,12 @@ data class GoogleHealthRawReadFailure(
 
 object GoogleHealthRawTransport {
 
+    /** Etichetta del pulsante di import dai grezzi in Evoluzione (passo 249). */
+    const val RAW_IMPORT_LABEL: String = "Importa dai grezzi Google Health (ultimi 7 giorni)"
+
+    /** Etichetta mentre il giro di lettura grezzi e' in corso (passo 249). */
+    const val RAW_IMPORT_RUNNING_LABEL: String = "Lettura grezzi Google Health in corso…"
+
     /** Dimensione pagina PostgREST: allineata al max-rows tipico del progetto. */
     const val PAGE_SIZE: Int = 1000
 
