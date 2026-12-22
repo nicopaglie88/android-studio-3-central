@@ -370,7 +370,16 @@ class MonitorService : Service() {
             if (!adapter.isEnabled) return
             val saved = getSharedPreferences("pickup", Context.MODE_PRIVATE).getString("ble_addr", null)
             var dev: BluetoothDevice? = null
-            if (!saved.isNullOrEmpty()) dev = try { adapter.getRemoteDevice(saved) } catch (e: Exception) { null }
+            // Prima aggancio: dispositivo gia' connesso al telefono a livello
+            // di sistema (es. tenuto da Google Health) — parita' Sonda 1.10.
+            try {
+                val bm = getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager
+                dev = bm.getConnectedDevices(android.bluetooth.BluetoothProfile.GATT).firstOrNull {
+                    (try { it.name ?: "" } catch (e: Exception) { "" }).contains("fitbit", ignoreCase = true) ||
+                        (!saved.isNullOrEmpty() && it.address == saved)
+                }
+            } catch (e: Exception) { }
+            if (dev == null && !saved.isNullOrEmpty()) dev = try { adapter.getRemoteDevice(saved) } catch (e: Exception) { null }
             if (dev == null) dev = adapter.bondedDevices?.firstOrNull { (it.name ?: "").contains("fitbit", ignoreCase = true) }
             if (dev == null) return
             gatt = dev.connectGatt(this, false, object : BluetoothGattCallback() {

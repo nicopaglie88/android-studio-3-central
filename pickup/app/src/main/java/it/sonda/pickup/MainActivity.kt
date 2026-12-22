@@ -72,6 +72,8 @@ class MainActivity : ComponentActivity() {
     private lateinit var markerView: TextView
     private lateinit var controlliView: TextView
     private lateinit var hcAllView: TextView
+    private lateinit var hcSweepView: TextView
+    private var hcAllRecords = JSONArray()
     private lateinit var apiLog: TextView
     private lateinit var logsView: TextView
     private lateinit var soglieMsg: TextView
@@ -165,6 +167,8 @@ class MainActivity : ComponentActivity() {
         pageDati.addView(tv("HEALTH CONNECT — TUTTI I TIPI (30 giorni)", 16f))
         pageDati.addView(btn("CONTA TUTTI I TIPI") { contaTuttiTipi() })
         hcAllView = tv(""); pageDati.addView(hcAllView)
+        pageDati.addView(btn("LEGGI TUTTI I RECORD HC (30 giorni, dettaglio per l'export)") { leggiTuttiRecord() })
+        hcSweepView = tv(""); pageDati.addView(hcSweepView)
         pageDati.addView(tv("API GOOGLE HEALTH (base Sonda)", 16f))
         pageDati.addView(tv("Client OAuth «Desktop» del progetto Google Cloud (lo stesso della Sonda). ID e secret restano solo in questa app."))
         cidEt = et("Client ID", GoogleApi.savedCid(this)); pageDati.addView(cidEt)
@@ -438,11 +442,14 @@ class MainActivity : ComponentActivity() {
             val samples = hrRecs.flatMap { it.samples }
             val steps = client.readRecords(ReadRecordsRequest(StepsRecord::class, range)).records.sumOf { it.count }
             val ex = client.readRecords(ReadRecordsRequest(ExerciseSessionRecord::class, range)).records.size
+            val distM = client.readRecords(ReadRecordsRequest(DistanceRecord::class, range)).records.sumOf { it.distance.inMeters }
+            val kcalT = client.readRecords(ReadRecordsRequest(TotalCaloriesBurnedRecord::class, range)).records.sumOf { it.energy.inKilocalories }
             rep.put("hc", JSONObject()
                 .put("hr_campioni", samples.size)
                 .put("hr_medio", if (samples.isNotEmpty()) samples.sumOf { it.beatsPerMinute } / samples.size else 0)
                 .put("hr_max", samples.maxOfOrNull { it.beatsPerMinute } ?: 0)
-                .put("passi", steps).put("esercizi", ex))
+                .put("passi", steps).put("esercizi", ex)
+                .put("distanza_m", Math.round(distM)).put("calorie_totali", Math.round(kcalT)))
         } catch (e: Exception) { rep.put("hc", JSONObject().put("errore", e.message)) }
         return rep
     }
@@ -463,7 +470,7 @@ class MainActivity : ComponentActivity() {
                     .append(" → ").append(fmt.format(Date(o.optLong("fine")))).append(" (").append(o.optLong("durata_min")).append(" min)\n")
                     .append("  Automatico: ").append(o.optString("verdetto")).append(" · copertura ").append(o.optInt("copertura_pct")).append("%\n")
                 if (pk != null) sb.append("  Pacchetti battito: ").append(pk.optInt("n")).append(" · medio ").append(pk.optInt("medio")).append(" · max ").append(pk.optInt("max")).append(" · con RR ").append(pk.optInt("con_rr")).append(" · con energia ").append(pk.optInt("con_energia")).append("\n")
-                if (hc != null && !hc.has("errore")) sb.append("  Health Connect: HR ").append(hc.optInt("hr_campioni")).append(" campioni (medio ").append(hc.optInt("hr_medio")).append(", max ").append(hc.optInt("hr_max")).append(") · passi ").append(hc.optInt("passi")).append(" · esercizi ").append(hc.optInt("esercizi")).append("\n")
+                if (hc != null && !hc.has("errore")) sb.append("  Health Connect: HR ").append(hc.optInt("hr_campioni")).append(" campioni (medio ").append(hc.optInt("hr_medio")).append(", max ").append(hc.optInt("hr_max")).append(") · passi ").append(hc.optInt("passi")).append(" · distanza ").append(hc.optInt("distanza_m")).append(" m · calorie ").append(hc.optInt("calorie_totali")).append(" · esercizi ").append(hc.optInt("esercizi")).append("\n")
             }
             controlliView.text = sb.toString()
         } catch (e: Exception) { controlliView.text = "Controlli non leggibili: ${e.message}" }
@@ -532,6 +539,59 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    // Sweep completo Health Connect con dettaglio per record (parita' Sonda Via 2):
+    // i record finiscono nell'export e nel canale, a schermo solo i conteggi.
+    private suspend fun <T : Record> probeRec(
+        client: HealthConnectClient, name: String, klass: KClass<T>,
+        startOf: (T) -> Instant, endOf: (T) -> Instant, detail: (T) -> String
+    ): JSONObject {
+        val end = Instant.now(); val start = end.minusSeconds(30L * 86_400)
+        val res = client.readRecords(ReadRecordsRequest(klass, TimeRangeFilter.between(start, end)))
+        val sources = res.records.map { it.metadata.dataOrigin.packageName }.toSet()
+        val arr = JSONArray()
+        res.records.forEach { r -> arr.put(JSONObject().put("start", startOf(r).toString())
+            .put("end", endOf(r).toString()).put("source", r.metadata.dataOrigin.packageName)
+            .put("detail", detail(r))) }
+        return JSONObject().put("type", name).put("count", res.records.size)
+            .put("sources", JSONArray(sources.toList())).put("records", arr)
+    }
+
+    private fun leggiTuttiRecord() {
+        hcSweepView.text = "Lettura completa Health Connect (30 giorni)…"
+        lifecycleScope.launch {
+            val sb = StringBuilder()
+            val all = JSONArray()
+            try {
+                val client = HealthConnectClient.getOrCreate(this@MainActivity)
+                suspend fun run(name: String, block: suspend () -> JSONObject) {
+                    try { val o = block(); all.put(o); sb.append("$name: ${o.optInt("count")} record\n") }
+                    catch (e: SecurityException) { sb.append("$name: permesso non concesso\n") }
+                    catch (e: Exception) { sb.append("$name: ERRORE ${e.message}\n") }
+                }
+                run("Passi") { probeRec(client, "Passi", StepsRecord::class, { it.startTime }, { it.endTime }, { "${it.count} passi" }) }
+                run("Battito") { probeRec(client, "Battito", HeartRateRecord::class, { it.startTime }, { it.endTime }, { "campioni=${it.samples.size} primo=${it.samples.firstOrNull()?.beatsPerMinute} bpm" }) }
+                run("HRV RMSSD") { probeRec(client, "HRV RMSSD", HeartRateVariabilityRmssdRecord::class, { it.time }, { it.time }, { "${it.heartRateVariabilityMillis} ms" }) }
+                run("Sonno") { probeRec(client, "Sonno", SleepSessionRecord::class, { it.startTime }, { it.endTime }, { "fasi=${it.stages.size}" }) }
+                run("Peso") { probeRec(client, "Peso", WeightRecord::class, { it.time }, { it.time }, { "${it.weight.inKilograms} kg" }) }
+                run("SpO2") { probeRec(client, "SpO2", OxygenSaturationRecord::class, { it.time }, { it.time }, { "${it.percentage.value} %" }) }
+                run("FC riposo") { probeRec(client, "FC riposo", RestingHeartRateRecord::class, { it.time }, { it.time }, { "${it.beatsPerMinute} bpm" }) }
+                run("Respiro") { probeRec(client, "Respiro", RespiratoryRateRecord::class, { it.time }, { it.time }, { "${it.rate} /min" }) }
+                run("Allenamenti") { probeRec(client, "Allenamenti", ExerciseSessionRecord::class, { it.startTime }, { it.endTime }, { "tipo=${it.exerciseType}" }) }
+                run("Calorie totali") { probeRec(client, "Calorie totali", TotalCaloriesBurnedRecord::class, { it.startTime }, { it.endTime }, { "${it.energy.inKilocalories} kcal" }) }
+                run("Calorie attive") { probeRec(client, "Calorie attive", ActiveCaloriesBurnedRecord::class, { it.startTime }, { it.endTime }, { "${it.energy.inKilocalories} kcal" }) }
+                run("Distanza") { probeRec(client, "Distanza", DistanceRecord::class, { it.startTime }, { it.endTime }, { "${it.distance.inMeters} m" }) }
+                run("Velocita'") { probeRec(client, "Velocita'", SpeedRecord::class, { it.startTime }, { it.endTime }, { "campioni=${it.samples.size}" }) }
+                run("Cadenza passi") { probeRec(client, "Cadenza passi", StepsCadenceRecord::class, { it.startTime }, { it.endTime }, { "campioni=${it.samples.size}" }) }
+                run("Piani") { probeRec(client, "Piani", FloorsClimbedRecord::class, { it.startTime }, { it.endTime }, { "${it.floors} piani" }) }
+                run("Dislivello") { probeRec(client, "Dislivello", ElevationGainedRecord::class, { it.startTime }, { it.endTime }, { "${it.elevation.inMeters} m" }) }
+                run("Grasso corporeo") { probeRec(client, "Grasso corporeo", BodyFatRecord::class, { it.time }, { it.time }, { "${it.percentage.value} %" }) }
+                hcAllRecords = all
+                sb.append("\nDettaglio completo pronto: finisce nell'EXPORT e nel CANALE.")
+            } catch (e: Exception) { sb.append("Errore: ${e.message}") }
+            hcSweepView.text = sb.toString()
+        }
+    }
+
     private fun renderLogs() {
         val sb = StringBuilder()
         try {
@@ -558,6 +618,7 @@ class MainActivity : ComponentActivity() {
         } catch (e: Exception) { }
         root.put("api_google", apiSummary)
         root.put("hc_conteggi", hcCounts)
+        root.put("health_connect", hcAllRecords)
         try {
             val arr = JSONArray()
             val f = File(filesDir, "controlli.jsonl")
