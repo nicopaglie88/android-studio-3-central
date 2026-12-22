@@ -64,5 +64,18 @@ fun main() {
     check(legacy.size == 1 && legacy[0].source == it.evoluzione.evo4.ui.evoluzione.FreshnessSource.GOOGLE_HEALTH) { "alias legacy freschezza: $legacy" }
     check(it.evoluzione.evo4.ui.evoluzione.serializeFreshnessRecords(legacy) == "GOOGLE_HEALTH|2026-12-19T20:00") { "serializzazione nuovo nome" }
 
-    println("GoogleHealthEvoluzioneCheck OK: default invariati, riga Google Health con testi fetcher/consenso distinti e mai collegata con un solo prerequisito, collegata vera 1/3 con entrambi, riepilogo e flag in-corso preservati, alias freschezza FITBIT_SERVER->GOOGLE_HEALTH senza perdita")
+    // Passo 248: testo grezzi passa allo stato UI; default null, mai «collegata» implicita.
+    check(plain.ghRawText == null) { "default grezzi null: $plain" }
+    val rawText = it.evoluzione.evo4.data.googlehealth.GoogleHealthRawTransport.readinessText(
+        it.evoluzione.evo4.data.googlehealth.GoogleHealthRawReadConfig())
+    val withRaw = currentEvoluzioneState(localDays = 0, syncWatermarkId = null, ghRawText = rawText)
+    check(withRaw.ghRawText!!.contains("chiave per-progetto assente")) { "testo grezzi onesto: ${withRaw.ghRawText}" }
+    check(withRaw.connectedCount == 0) { "testo grezzi non collega la fonte: ${withRaw.connectedCount}" }
+
+    // Passo 249: flag in-corso del giro grezzi passa allo stato UI; default false.
+    check(!plain.ghRawRunning) { "default grezzi non in corso: $plain" }
+    val rawRunning = currentEvoluzioneState(localDays = 0, syncWatermarkId = null, ghRawText = rawText, ghRawRunning = true)
+    check(rawRunning.ghRawRunning && rawRunning.ghRawText == rawText) { "giro grezzi in corso propagato: $rawRunning" }
+
+    println("GoogleHealthEvoluzioneCheck OK: default invariati, riga Google Health con testi fetcher/consenso distinti e mai collegata con un solo prerequisito, collegata vera 1/3 con entrambi, riepilogo e flag in-corso preservati, alias freschezza FITBIT_SERVER->GOOGLE_HEALTH senza perdita, testo grezzi passo 248 onesto, flag giro grezzi passo 249 propagato")
 }
