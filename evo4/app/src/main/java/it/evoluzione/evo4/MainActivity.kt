@@ -1535,6 +1535,7 @@ class MainActivity : ComponentActivity() {
                             onSyncNow = { evoluzioneViewModel.syncNow() },
                             onImportHealthConnect = { evoluzioneViewModel.importHealthConnect() },
                             onImportGoogleHealth = { evoluzioneViewModel.importGoogleHealth() },
+                            onImportGoogleHealthRaw = { evoluzioneViewModel.importGoogleHealthRaw() },
                             onRequestHealthConnectPermissions = {
                                 hcPermissionLauncher.launch(
                                     it.evoluzione.evo4.data.health.HealthConnectPermissionRequest.permissionsToRequest()
