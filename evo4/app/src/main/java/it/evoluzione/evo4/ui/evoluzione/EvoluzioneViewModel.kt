@@ -14,6 +14,12 @@ import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawSessionHistoryLogic
 import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawReadResult
 import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawReadState
 import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawTransport
+import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawArchiveHealthLogic
+import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawSessionDeltaLogic
+import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawDayCoverageLogic
+import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawSummaryDigestLogic
+import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawTypeDetailLogic
+import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawGapAnalysisLogic
 import it.evoluzione.evo4.data.health.HealthConnectImport
 import it.evoluzione.evo4.data.health.HealthConnectPermissionRequest
 import it.evoluzione.evo4.data.health.HealthConnectReader
@@ -199,7 +205,8 @@ class EvoluzioneViewModel(
             // Passo 253: la finestra dipende dal giro precedente
             // (null = base 7 giorni; righe fuori finestra = 30).
             val previousBuild = ghRawLastBuild
-            val result = reader(GoogleHealthRawRefetchWindow.windowDates(today.toString(), previousBuild))
+            val windowDates = GoogleHealthRawRefetchWindow.windowDates(today.toString(), previousBuild)
+            val result = reader(windowDates)
             ghRawResultText = if (result.state == GoogleHealthRawReadState.OK && result.build != null) {
                 ghRawLastBuild = result.build
                 ghRawHistory = GoogleHealthRawSessionHistoryLogic.record(ghRawHistory, result.build)
@@ -208,7 +215,15 @@ class EvoluzioneViewModel(
                     result.build, applied,
                     freshnessReferenceIso = java.time.Instant.now().toString(),
                 ) + " · " + GoogleHealthRawRefetchWindow.windowText(previousBuild) +
-                    (GoogleHealthRawSessionHistoryLogic.historyText(ghRawHistory)?.let { " · $it" } ?: "")
+                    (GoogleHealthRawSessionHistoryLogic.historyText(ghRawHistory)?.let { " · $it" } ?: "") +
+                    (GoogleHealthRawSessionDeltaLogic.deltaText(previousBuild, result.build)?.let { " · $it" } ?: "") +
+                    " · " + GoogleHealthRawArchiveHealthLogic.healthText(
+                        result.build, java.time.Instant.now().toString()) +
+                    (GoogleHealthRawDayCoverageLogic.dayCoverageText(result.build, windowDates)?.let { " · $it" } ?: "") +
+                    " · " + GoogleHealthRawSummaryDigestLogic.digestText(
+                        result.build, java.time.Instant.now().toString()) +
+                    (GoogleHealthRawTypeDetailLogic.typeDetailText(result.build, windowDates)?.let { " · $it" } ?: "") +
+                    (GoogleHealthRawGapAnalysisLogic.gapText(result.build, windowDates)?.let { " · $it" } ?: "")
                 if (result.truncated) {
                     "$base · lettura troncata al tetto pagine: dati oltre il tetto non letti"
                 } else {
