@@ -12,6 +12,9 @@ import android.bluetooth.BluetoothGattCharacteristic
 import android.bluetooth.BluetoothGattDescriptor
 import android.bluetooth.BluetoothManager
 import android.bluetooth.BluetoothProfile
+import android.bluetooth.le.ScanCallback
+import android.bluetooth.le.ScanResult
+import android.bluetooth.le.ScanSettings
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
@@ -39,6 +42,7 @@ import com.google.android.gms.location.ActivityTransitionRequest
 import com.google.android.gms.location.DetectedActivity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.json.JSONObject
 import java.io.File
@@ -103,6 +107,55 @@ class MonitorService : Service() {
 
     private var hcSnapshot = "HC: non ancora letto"
     private var lastHcPoll = 0L
+    private var hrLastMs = 0L
+    private var hcStepsTs = 0L
+    private var lastApiPoll = 0L
+    private var apiTs = 0L
+    private var apiInfo = ""
+    private var stopping = false
+    private var syncDelayTxt = ""
+
+    // Misura il ritardo reale della sincronizzazione Google: quando un
+    // allenamento compare in Health Connect per la prima volta, il ritardo
+    // e' (momento della comparsa - fine dell'allenamento).
+    private fun misuraRitardoSync(recs: List<ExerciseSessionRecord>) {
+        try {
+            val f = File(filesDir, "hc_ex_seen.txt")
+            val firstRun = !f.exists()
+            val seen = if (firstRun) mutableSetOf<String>() else f.readLines().filter { it.isNotBlank() }.toMutableSet()
+            val now = System.currentTimeMillis()
+            var changed = false
+            for (r in recs) {
+                val key = r.startTime.toEpochMilli().toString()
+                if (key !in seen) {
+                    seen.add(key); changed = true
+                    if (!firstRun) {
+                        val delayMin = (now - r.endTime.toEpochMilli()) / 60_000
+                        if (delayMin >= 0) {
+                            val hh = java.text.SimpleDateFormat("HH:mm", java.util.Locale.ITALY).format(java.util.Date(r.startTime.toEpochMilli()))
+                            syncDelayTxt = "allenamento delle $hh comparso con ritardo ≈ $delayMin min"
+                            engineLog("Sync Google: $syncDelayTxt")
+                        }
+                    }
+                }
+            }
+            if (changed) f.writeText(seen.toList().takeLast(60).joinToString("\n"))
+        } catch (e: Exception) { }
+    }
+
+    // Aggiornamento API forzato dal servizio: scarica i tipi chiave cosi'
+    // dashboard e canale trovano dati recenti senza aprire la pagina Dati.
+    private fun autoFetchApi() {
+        scope.launch {
+            try {
+                GoogleApi.init { }
+                val (txt, _) = GoogleApi.fetchLight(this@MonitorService)
+                apiTs = System.currentTimeMillis()
+                apiInfo = txt.lines().filter { it.isNotBlank() }.take(3).joinToString(" · ")
+                engineLog("API Google: aggiornamento automatico completato")
+            } catch (e: Exception) { apiInfo = "errore: ${e.message}" }
+        }
+    }
     private var packetsCount = 0
 
     // Soglie regolabili dalla pagina Dati (impostazioni), lette a ogni giro.
@@ -134,7 +187,8 @@ class MonitorService : Service() {
 
     private val tick = object : Runnable {
         override fun run() {
-            engineTick()
+            // Un errore nel tick non deve mai uccidere la catena dei tick.
+            try { engineTick() } catch (e: Exception) { engineLog("tick: errore contenuto (${e.message})") }
             handler.postDelayed(this, 30_000)
         }
     }
@@ -191,6 +245,7 @@ class MonitorService : Service() {
     }
 
     private fun stopMonitor() {
+        stopping = true
         getSharedPreferences("pickup", Context.MODE_PRIVATE).edit().putBoolean("running", false).apply()
         cleanup()
         try { stopForeground(STOP_FOREGROUND_REMOVE) } catch (e: Exception) { }
@@ -216,7 +271,11 @@ class MonitorService : Service() {
     }
 
     override fun onDestroy() {
-        getSharedPreferences("pickup", Context.MODE_PRIVATE).edit().putBoolean("running", false).apply()
+        // Se la chiusura non e' voluta (sistema), il servizio START_STICKY si
+        // riavvia da solo: non marchiamo "fermo" nelle preferenze.
+        if (stopping) {
+            getSharedPreferences("pickup", Context.MODE_PRIVATE).edit().putBoolean("running", false).apply()
+        }
         if (started) cleanup()
         super.onDestroy()
     }
@@ -292,8 +351,14 @@ class MonitorService : Service() {
         if (candidateStart > 0 || sessionOpen) startGps() else stopGps()
         // BLE: mantieni il battito agganciato
         if (!hrConnected && now - lastBleAttempt > 60_000) { lastBleAttempt = now; tryConnectBle() }
-        // Health Connect: lettura periodica di confronto
-        if (now - lastHcPoll > 600_000) { lastHcPoll = now; pollHealthConnect() }
+        // Health Connect: lettura frequente (20 s) per avere i dati il prima
+        // possibile appena Google Health li scrive.
+        if (now - lastHcPoll > 20_000) { lastHcPoll = now; pollHealthConnect() }
+        // API Google: aggiornamento leggero forzato ogni 5 minuti, se collegata.
+        if (now - lastApiPoll > 300_000) {
+            val hasRefresh = getSharedPreferences("pickup_google", Context.MODE_PRIVATE).getString("refresh", "")?.isNotEmpty() == true
+            if (hasRefresh) { lastApiPoll = now; autoFetchApi() }
+        }
         writeStatus()
         updateNotification(cad)
     }
@@ -370,9 +435,55 @@ class MonitorService : Service() {
             if (!adapter.isEnabled) return
             val saved = getSharedPreferences("pickup", Context.MODE_PRIVATE).getString("ble_addr", null)
             var dev: BluetoothDevice? = null
-            if (!saved.isNullOrEmpty()) dev = try { adapter.getRemoteDevice(saved) } catch (e: Exception) { null }
+            // Prima aggancio: dispositivo gia' connesso al telefono a livello
+            // di sistema (es. tenuto da Google Health) — parita' Sonda 1.10.
+            try {
+                val bm = getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager
+                dev = bm.getConnectedDevices(android.bluetooth.BluetoothProfile.GATT).firstOrNull {
+                    (try { it.name ?: "" } catch (e: Exception) { "" }).contains("fitbit", ignoreCase = true) ||
+                        (!saved.isNullOrEmpty() && it.address == saved)
+                }
+            } catch (e: Exception) { }
+            if (dev == null && !saved.isNullOrEmpty()) dev = try { adapter.getRemoteDevice(saved) } catch (e: Exception) { null }
             if (dev == null) dev = adapter.bondedDevices?.firstOrNull { (it.name ?: "").contains("fitbit", ignoreCase = true) }
-            if (dev == null) return
+            if (dev != null) { bleScanMisses = 0; connectGattTo(dev); return }
+            // Ultima risorsa: scansione breve (parita' Sonda) — solo dopo
+            // tentativi diretti falliti, mai come via principale.
+            bleScanMisses++
+            if (bleScanMisses >= 2 && !bleScanning) startBleScan(adapter)
+        } catch (e: Exception) { }
+    }
+
+    private var bleScanMisses = 0
+    private var bleScanning = false
+
+    private fun startBleScan(adapter: android.bluetooth.BluetoothAdapter) {
+        try {
+            val scanner = adapter.bluetoothLeScanner ?: return
+            bleScanning = true
+            val cb = object : ScanCallback() {
+                override fun onScanResult(callbackType: Int, result: ScanResult) {
+                    try {
+                        val d = result.device
+                        val nm = result.scanRecord?.deviceName ?: (try { d.name } catch (e: Exception) { null }) ?: ""
+                        val saved = getSharedPreferences("pickup", Context.MODE_PRIVATE).getString("ble_addr", null)
+                        val hasHr = result.scanRecord?.serviceUuids?.any { it.uuid == hrService } == true
+                        if (nm.contains("fitbit", ignoreCase = true) || hasHr || (!saved.isNullOrEmpty() && d.address == saved)) {
+                            try { scanner.stopScan(this) } catch (e: Exception) { }
+                            bleScanning = false
+                            connectGattTo(d)
+                        }
+                    } catch (e: Exception) { }
+                }
+            }
+            scanner.startScan(null, ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build(), cb)
+            engineLog("Scansione Bluetooth di riserva avviata")
+            scope.launch { delay(20_000); if (bleScanning) { try { scanner.stopScan(cb) } catch (e: Exception) { }; bleScanning = false } }
+        } catch (e: Exception) { bleScanning = false }
+    }
+
+    private fun connectGattTo(dev: BluetoothDevice) {
+        try {
             gatt = dev.connectGatt(this, false, object : BluetoothGattCallback() {
                 override fun onConnectionStateChange(g: BluetoothGatt, status: Int, newState: Int) {
                     if (newState == BluetoothProfile.STATE_CONNECTED) g.discoverServices()
@@ -410,6 +521,7 @@ class MonitorService : Service() {
         } else data[1].toInt() and 0xFF
         hrLast = bpm
         val now = System.currentTimeMillis()
+        hrLastMs = now
         // Registro pacchetti grezzi (come la Sonda): epoch, hex, flag, bpm.
         try {
             val hex = data.joinToString("") { "%02x".format(it) }
@@ -427,8 +539,12 @@ class MonitorService : Service() {
                 val client = HealthConnectClient.getOrCreate(this@MonitorService)
                 val nowI = Instant.now()
                 val startDay = LocalDate.now().atStartOfDay(ZoneId.systemDefault()).toInstant()
-                val steps = client.readRecords(ReadRecordsRequest(StepsRecord::class, TimeRangeFilter.between(startDay, nowI))).records.sumOf { it.count }
-                val ex = client.readRecords(ReadRecordsRequest(ExerciseSessionRecord::class, TimeRangeFilter.between(nowI.minusSeconds(86_400), nowI))).records.size
+                val stepsRecs = client.readRecords(ReadRecordsRequest(StepsRecord::class, TimeRangeFilter.between(startDay, nowI))).records
+                val steps = stepsRecs.sumOf { it.count }
+                hcStepsTs = stepsRecs.maxOfOrNull { it.endTime.toEpochMilli() } ?: 0L
+                val exRecs = client.readRecords(ReadRecordsRequest(ExerciseSessionRecord::class, TimeRangeFilter.between(nowI.minusSeconds(86_400), nowI))).records
+                val ex = exRecs.size
+                misuraRitardoSync(exRecs)
                 hcSnapshot = "HC oggi: passi $steps · allenamenti ultime 24h: $ex"
             } catch (e: Exception) { hcSnapshot = "HC: lettura non riuscita (${e.message})" }
         }
@@ -454,6 +570,10 @@ class MonitorService : Service() {
             o.put("stato", when { sessionOpen -> "SESSIONE IN CORSO"; candidateStart > 0 -> "CANDIDATO (in attesa dei 5 minuti)"; else -> "FERMO / in ascolto" })
             o.put("passi_da_avvio", if (baseCumulative >= 0f && lastCumulative >= 0f) (lastCumulative - baseCumulative).toInt() else -1)
             o.put("hr", hrLast); o.put("hr_collegato", hrConnected); o.put("pacchetti", packetsCount)
+            o.put("hr_ts", hrLastMs)
+            o.put("hc_poll_ts", lastHcPoll); o.put("hc_steps_ts", hcStepsTs)
+            o.put("api_ts", apiTs); o.put("api_info", apiInfo)
+            o.put("sync_ritardo_txt", syncDelayTxt)
             o.put("sessioni", sessionsCount()); o.put("candidati_scartati", candidatesDiscarded)
             o.put("hc", hcSnapshot)
             o.put("aggiornato", System.currentTimeMillis())
