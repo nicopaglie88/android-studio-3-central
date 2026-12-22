@@ -69,6 +69,8 @@ class MainActivity : ComponentActivity() {
     private lateinit var statusView: TextView
     private lateinit var sessionsView: TextView
     private lateinit var hcView: TextView
+    private lateinit var markerView: TextView
+    private lateinit var controlliView: TextView
     private lateinit var hcAllView: TextView
     private lateinit var apiLog: TextView
     private lateinit var logsView: TextView
@@ -152,6 +154,14 @@ class MainActivity : ComponentActivity() {
         sessionsView = tv("—"); pageDati.addView(sessionsView)
         pageDati.addView(btn("CONFRONTO: COSA HA REGISTRATO GOOGLE HEALTH (7 giorni)") { confrontoHc() })
         hcView = tv(""); pageDati.addView(hcView)
+        pageDati.addView(tv("CONTROLLO MANUALE (solo verifica dell'automatico)", 16f))
+        pageDati.addView(tv("Segni tu inizio e fine dell'attività: alla chiusura l'app confronta la tua finestra con le sessioni che il motore ha rilevato da solo e dice se l'avrebbe presa, e con quali dati (passi, battito, pacchetti)."))
+        pageDati.addView(btn("INIZIO PESI (controllo)") { startMarker("PESI") })
+        pageDati.addView(btn("FINE PESI → CONFRONTA") { endMarker("PESI") })
+        pageDati.addView(btn("INIZIO CARDIO (controllo)") { startMarker("CARDIO") })
+        pageDati.addView(btn("FINE CARDIO → CONFRONTA") { endMarker("CARDIO") })
+        markerView = tv(""); pageDati.addView(markerView)
+        controlliView = tv(""); pageDati.addView(controlliView)
         pageDati.addView(tv("HEALTH CONNECT — TUTTI I TIPI (30 giorni)", 16f))
         pageDati.addView(btn("CONTA TUTTI I TIPI") { contaTuttiTipi() })
         hcAllView = tv(""); pageDati.addView(hcAllView)
@@ -238,7 +248,7 @@ class MainActivity : ComponentActivity() {
         pageHome.visibility = if (i == 0) View.VISIBLE else View.GONE
         pageDati.visibility = if (i == 1) View.VISIBLE else View.GONE
         pageCanale.visibility = if (i == 2) View.VISIBLE else View.GONE
-        if (i == 1) { renderSessions(); renderLogs() }
+        if (i == 1) { renderSessions(); renderLogs(); renderMarkers(); renderControlli() }
     }
 
     override fun onResume() {
@@ -342,6 +352,123 @@ class MainActivity : ComponentActivity() {
         } catch (e: Exception) { sessionsView.text = "Sessioni non leggibili: ${e.message}" }
     }
 
+    // ---------- CONTROLLO MANUALE: verifica dell'automatico ----------
+    private fun markerKey(kind: String) = if (kind == "PESI") "mk_pesi" else "mk_cardio"
+
+    private fun startMarker(kind: String) {
+        getSharedPreferences("pickup", Context.MODE_PRIVATE).edit().putLong(markerKey(kind), System.currentTimeMillis()).apply()
+        renderMarkers()
+    }
+
+    private fun renderMarkers() {
+        if (!::markerView.isInitialized) return
+        val p = getSharedPreferences("pickup", Context.MODE_PRIVATE)
+        val sb = StringBuilder()
+        for (kind in listOf("PESI", "CARDIO")) {
+            val t = p.getLong(markerKey(kind), 0L)
+            if (t > 0) sb.append("$kind: controllo aperto dalle ${fmt.format(Date(t))}\n")
+        }
+        markerView.text = if (sb.isEmpty()) "Nessun controllo manuale aperto." else sb.toString()
+    }
+
+    private fun endMarker(kind: String) {
+        val p = getSharedPreferences("pickup", Context.MODE_PRIVATE)
+        val start = p.getLong(markerKey(kind), 0L)
+        if (start <= 0) { controlliView.text = "Nessun controllo $kind aperto: prima premi INIZIO."; return }
+        val end = System.currentTimeMillis()
+        p.edit().remove(markerKey(kind)).apply()
+        renderMarkers()
+        controlliView.text = "Confronto $kind in corso…"
+        lifecycleScope.launch {
+            val rep = buildControlReport(kind, start, end)
+            try { File(filesDir, "controlli.jsonl").appendText(rep.toString() + "\n") } catch (e: Exception) { }
+            renderControlli()
+        }
+    }
+
+    private suspend fun buildControlReport(kind: String, start: Long, end: Long): JSONObject {
+        val rep = JSONObject()
+        rep.put("tipo", kind); rep.put("inizio", start); rep.put("fine", end)
+        rep.put("durata_min", (end - start) / 60_000)
+        var coveredMs = 0L
+        val autoList = JSONArray()
+        try {
+            val windows = mutableListOf<Pair<Long, Long>>()
+            val f = File(filesDir, "sessions.jsonl")
+            if (f.exists()) f.readLines().filter { it.isNotBlank() }.forEach {
+                val o = JSONObject(it); windows.add(o.optLong("inizio") to o.optLong("fine"))
+            }
+            val sf = File(filesDir, "status.json")
+            if (sf.exists()) {
+                val st = JSONObject(sf.readText())
+                if (st.optString("sessione_aperta") == "si") windows.add(st.optLong("sessione_inizio") to end)
+            }
+            for ((s, e) in windows) {
+                val ov = Math.min(e, end) - Math.max(s, start)
+                if (ov > 0) { coveredMs += ov; autoList.put(JSONObject().put("inizio", s).put("fine", e).put("sovrapposizione_min", ov / 60_000)) }
+            }
+        } catch (e: Exception) { }
+        rep.put("sessioni_auto", autoList)
+        val totalMs = (end - start).coerceAtLeast(1)
+        val pct = coveredMs * 100 / totalMs
+        rep.put("copertura_pct", pct)
+        rep.put("verdetto", when { pct >= 50 -> "RILEVATA dall'automatico"; pct > 0 -> "PARZIALE"; else -> "NON rilevata dall'automatico" })
+        var pn = 0; var pSum = 0; var pMax = 0; var withRr = 0; var withEnergy = 0
+        try {
+            val f = File(filesDir, "hr_packets.txt")
+            if (f.exists()) f.forEachLine { line ->
+                val parts = line.split(",")
+                if (parts.size >= 4) {
+                    val t = parts[0].toLongOrNull()
+                    if (t != null && t in start..end) {
+                        val bpm = parts[3].toIntOrNull() ?: 0
+                        val flags = parts[2].toIntOrNull() ?: 0
+                        pn++; pSum += bpm; if (bpm > pMax) pMax = bpm
+                        if (flags and 0x08 != 0) withRr++
+                        if (flags and 0x04 != 0) withEnergy++
+                    }
+                }
+            }
+        } catch (e: Exception) { }
+        rep.put("hr_pacchetti", JSONObject().put("n", pn).put("medio", if (pn > 0) pSum / pn else 0).put("max", pMax).put("con_rr", withRr).put("con_energia", withEnergy))
+        try {
+            val client = HealthConnectClient.getOrCreate(this@MainActivity)
+            val range = TimeRangeFilter.between(Instant.ofEpochMilli(start), Instant.ofEpochMilli(end))
+            val hrRecs = client.readRecords(ReadRecordsRequest(HeartRateRecord::class, range)).records
+            val samples = hrRecs.flatMap { it.samples }
+            val steps = client.readRecords(ReadRecordsRequest(StepsRecord::class, range)).records.sumOf { it.count }
+            val ex = client.readRecords(ReadRecordsRequest(ExerciseSessionRecord::class, range)).records.size
+            rep.put("hc", JSONObject()
+                .put("hr_campioni", samples.size)
+                .put("hr_medio", if (samples.isNotEmpty()) samples.sumOf { it.beatsPerMinute } / samples.size else 0)
+                .put("hr_max", samples.maxOfOrNull { it.beatsPerMinute } ?: 0)
+                .put("passi", steps).put("esercizi", ex))
+        } catch (e: Exception) { rep.put("hc", JSONObject().put("errore", e.message)) }
+        return rep
+    }
+
+    private fun renderControlli() {
+        if (!::controlliView.isInitialized) return
+        try {
+            val f = File(filesDir, "controlli.jsonl")
+            if (!f.exists()) { controlliView.text = "Nessun controllo manuale ancora fatto."; return }
+            val lines = f.readLines().filter { it.isNotBlank() }
+            if (lines.isEmpty()) { controlliView.text = "Nessun controllo manuale ancora fatto."; return }
+            val sb = StringBuilder("CONTROLLI MANUALI (ultimi):\n")
+            for (line in lines.takeLast(8).asReversed()) {
+                val o = JSONObject(line)
+                val pk = o.optJSONObject("hr_pacchetti")
+                val hc = o.optJSONObject("hc")
+                sb.append("• ").append(o.optString("tipo")).append(" ").append(fmt.format(Date(o.optLong("inizio"))))
+                    .append(" → ").append(fmt.format(Date(o.optLong("fine")))).append(" (").append(o.optLong("durata_min")).append(" min)\n")
+                    .append("  Automatico: ").append(o.optString("verdetto")).append(" · copertura ").append(o.optInt("copertura_pct")).append("%\n")
+                if (pk != null) sb.append("  Pacchetti battito: ").append(pk.optInt("n")).append(" · medio ").append(pk.optInt("medio")).append(" · max ").append(pk.optInt("max")).append(" · con RR ").append(pk.optInt("con_rr")).append(" · con energia ").append(pk.optInt("con_energia")).append("\n")
+                if (hc != null && !hc.has("errore")) sb.append("  Health Connect: HR ").append(hc.optInt("hr_campioni")).append(" campioni (medio ").append(hc.optInt("hr_medio")).append(", max ").append(hc.optInt("hr_max")).append(") · passi ").append(hc.optInt("passi")).append(" · esercizi ").append(hc.optInt("esercizi")).append("\n")
+            }
+            controlliView.text = sb.toString()
+        } catch (e: Exception) { controlliView.text = "Controlli non leggibili: ${e.message}" }
+    }
+
     private fun confrontoHc() {
         hcView.text = "Leggo Health Connect…"
         lifecycleScope.launch {
@@ -431,6 +558,12 @@ class MainActivity : ComponentActivity() {
         } catch (e: Exception) { }
         root.put("api_google", apiSummary)
         root.put("hc_conteggi", hcCounts)
+        try {
+            val arr = JSONArray()
+            val f = File(filesDir, "controlli.jsonl")
+            if (f.exists()) f.readLines().filter { it.isNotBlank() }.forEach { arr.put(JSONObject(it)) }
+            root.put("controlli_manuali", arr)
+        } catch (e: Exception) { }
         try { root.put("log_motore", File(filesDir, "engine_log.txt").readLines().takeLast(200).joinToString("\n")) } catch (e: Exception) { }
         try { root.put("eventi_attivita", File(filesDir, "ar_events.txt").readLines().takeLast(300).joinToString("\n")) } catch (e: Exception) { }
         try { root.put("pacchetti_battito", File(filesDir, "hr_packets.txt").readLines().takeLast(5000).joinToString("\n")) } catch (e: Exception) { }
