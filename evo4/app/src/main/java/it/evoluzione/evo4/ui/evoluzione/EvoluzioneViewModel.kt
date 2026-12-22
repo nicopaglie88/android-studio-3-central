@@ -11,15 +11,21 @@ import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawReadConfig
 import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawRefetchWindow
 import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawSessionHistory
 import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawSessionHistoryLogic
-import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawReadResult
-import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawReadState
-import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawTransport
 import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawArchiveHealthLogic
 import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawSessionDeltaLogic
 import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawDayCoverageLogic
 import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawSummaryDigestLogic
 import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawTypeDetailLogic
 import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawGapAnalysisLogic
+import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawPresenceTrendLogic
+import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawRecoveryPriorityLogic
+import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawBestDayLogic
+import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawCompleteStreakLogic
+import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawTypeStreakLogic
+import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawTypeRecencyLogic
+import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawReadResult
+import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawReadState
+import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawTransport
 import it.evoluzione.evo4.data.health.HealthConnectImport
 import it.evoluzione.evo4.data.health.HealthConnectPermissionRequest
 import it.evoluzione.evo4.data.health.HealthConnectReader
@@ -223,7 +229,13 @@ class EvoluzioneViewModel(
                     " · " + GoogleHealthRawSummaryDigestLogic.digestText(
                         result.build, java.time.Instant.now().toString()) +
                     (GoogleHealthRawTypeDetailLogic.typeDetailText(result.build, windowDates)?.let { " · $it" } ?: "") +
-                    (GoogleHealthRawGapAnalysisLogic.gapText(result.build, windowDates)?.let { " · $it" } ?: "")
+                    (GoogleHealthRawGapAnalysisLogic.gapText(result.build, windowDates)?.let { " · $it" } ?: "") +
+                    (GoogleHealthRawPresenceTrendLogic.trendText(result.build, windowDates)?.let { " · $it" } ?: "") +
+                    (GoogleHealthRawRecoveryPriorityLogic.priorityText(result.build, windowDates)?.let { " · $it" } ?: "") +
+                    (GoogleHealthRawBestDayLogic.bestDayText(result.build, windowDates)?.let { " · $it" } ?: "") +
+                    (GoogleHealthRawCompleteStreakLogic.streakText(result.build, windowDates)?.let { " · $it" } ?: "") +
+                    (GoogleHealthRawTypeStreakLogic.streakText(result.build, windowDates)?.let { " · $it" } ?: "") +
+                    (GoogleHealthRawTypeRecencyLogic.recencyText(result.build, windowDates)?.let { " · $it" } ?: "")
                 if (result.truncated) {
                     "$base · lettura troncata al tetto pagine: dati oltre il tetto non letti"
                 } else {
