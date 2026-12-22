@@ -29,11 +29,18 @@ import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawTypeFirstSeenLogic
 import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawCumulativeStagnationLogic
 import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawWindowEdgesLogic
 import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawDayCountDistributionLogic
+
 import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawReadResult
 import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawReadState
 import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawTransport
 import it.evoluzione.evo4.data.health.HealthConnectImport
 import it.evoluzione.evo4.data.health.HealthConnectPermissionRequest
+import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawDayToDayChangeLogic
+import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawTypePairOverlapLogic
+import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawTypeWeekdayCrossLogic
+import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawWeekdayPatternLogic
+import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawTypeFrequencyLogic
+import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawWeekendSplitLogic
 import it.evoluzione.evo4.data.health.HealthConnectReader
 import it.evoluzione.evo4.data.health.HcAvailability
 import it.evoluzione.evo4.data.repository.EvoRepository
@@ -247,11 +254,19 @@ class EvoluzioneViewModel(
                     (GoogleHealthRawTypeFirstSeenLogic.firstSeenText(result.build, windowDates)?.let { " · $it" } ?: "") +
                     (GoogleHealthRawCumulativeStagnationLogic.stagnationText(result.build, windowDates)?.let { " · $it" } ?: "") +
                     (GoogleHealthRawWindowEdgesLogic.edgesText(result.build, windowDates)?.let { " · $it" } ?: "") +
-                    (GoogleHealthRawDayCountDistributionLogic.distributionText(result.build, windowDates)?.let { " · $it" } ?: "")
+                    (GoogleHealthRawDayCountDistributionLogic.distributionText(result.build, windowDates)?.let { " · $it" } ?: "") +
+                    (GoogleHealthRawTypePairOverlapLogic.overlapText(result.build, windowDates)?.let { " · $it" } ?: "") +
+                    (GoogleHealthRawDayToDayChangeLogic.changeText(result.build, windowDates)?.let { " · $it" } ?: "") +
+                    (GoogleHealthRawWeekdayPatternLogic.weekdayText(result.build, windowDates)?.let { " · $it" } ?: "") +
+                    (GoogleHealthRawTypeFrequencyLogic.frequencyText(result.build, windowDates)?.let { " · $it" } ?: "") +
+                    (GoogleHealthRawTypeWeekdayCrossLogic.crossText(result.build, windowDates)?.let { " · $it" } ?: "") +
+                    (GoogleHealthRawWeekendSplitLogic.splitText(result.build, windowDates)?.let { " · $it" } ?: "")
+                
                 if (result.truncated) {
                     "$base · lettura troncata al tetto pagine: dati oltre il tetto non letti"
                 } else {
                     base
+                    
                 }
             } else {
                 result.summary
