@@ -353,12 +353,26 @@ class MainActivity : ComponentActivity() {
 
                 sb.append("══ PRIMARI (oggi, salvo data indicata) ══\n")
                 val stepsRec = oggi(StepsRecord::class)
-                sb.append("Passi: ${stepsRec.sumOf { it.count }}\n")
+                // Totale ufficiale Health Connect (deduplicato: niente doppi
+                // conteggi da record sovrapposti), come fa Google Health.
+                val passiUfficiali = try {
+                    client.aggregate(androidx.health.connect.client.request.AggregateRequest(setOf(StepsRecord.COUNT_TOTAL), range))[StepsRecord.COUNT_TOTAL] ?: stepsRec.sumOf { it.count }
+                } catch (e: Exception) { stepsRec.sumOf { it.count } }
+                sb.append("Passi: $passiUfficiali\n")
                 val perFonte = stepsRec.groupBy { it.metadata.dataOrigin.packageName }
                     .entries.map { it.key to it.value.sumOf { r -> r.count } }.sortedByDescending { it.second }
-                if (perFonte.size > 1) sb.append("  per fonte: " + perFonte.joinToString(" · ") { "${it.first.substringAfterLast('.')} ${it.second}" } + "\n")
-                sb.append("Distanza: ${Math.round(oggi(DistanceRecord::class).sumOf { it.distance.inMeters })} m\n")
-                sb.append("Calorie totali: ${Math.round(oggi(TotalCaloriesBurnedRecord::class).sumOf { it.energy.inKilocalories })} kcal · attive: ${Math.round(oggi(ActiveCaloriesBurnedRecord::class).sumOf { it.energy.inKilocalories })} kcal\n")
+                sb.append("  grezzi per fonte: " + perFonte.joinToString(" · ") { "${it.first.substringAfterLast('.')} ${it.second}" } + "\n")
+                val distUfficiale = try {
+                    client.aggregate(androidx.health.connect.client.request.AggregateRequest(setOf(DistanceRecord.DISTANCE_TOTAL), range))[DistanceRecord.DISTANCE_TOTAL]?.inMeters ?: oggi(DistanceRecord::class).sumOf { it.distance.inMeters }
+                } catch (e: Exception) { oggi(DistanceRecord::class).sumOf { it.distance.inMeters } }
+                sb.append("Distanza: ${Math.round(distUfficiale)} m\n")
+                val calTotUfficiale = try {
+                    client.aggregate(androidx.health.connect.client.request.AggregateRequest(setOf(TotalCaloriesBurnedRecord.ENERGY_TOTAL), range))[TotalCaloriesBurnedRecord.ENERGY_TOTAL]?.inKilocalories ?: oggi(TotalCaloriesBurnedRecord::class).sumOf { it.energy.inKilocalories }
+                } catch (e: Exception) { oggi(TotalCaloriesBurnedRecord::class).sumOf { it.energy.inKilocalories } }
+                val calAttUfficiale = try {
+                    client.aggregate(androidx.health.connect.client.request.AggregateRequest(setOf(ActiveCaloriesBurnedRecord.ENERGY_TOTAL), range))[ActiveCaloriesBurnedRecord.ENERGY_TOTAL]?.inKilocalories ?: oggi(ActiveCaloriesBurnedRecord::class).sumOf { it.energy.inKilocalories }
+                } catch (e: Exception) { oggi(ActiveCaloriesBurnedRecord::class).sumOf { it.energy.inKilocalories } }
+                sb.append("Calorie totali: ${Math.round(calTotUfficiale)} kcal · attive: ${Math.round(calAttUfficiale)} kcal\n")
                 val hrSamples = oggi(HeartRateRecord::class).flatMap { it.samples }
                 if (hrSamples.isNotEmpty()) {
                     sb.append("Battito: ultimo ${hrSamples.maxByOrNull { it.time }?.beatsPerMinute} · medio ${hrSamples.sumOf { it.beatsPerMinute } / hrSamples.size} · max ${hrSamples.maxOf { it.beatsPerMinute }} bpm (${hrSamples.size} campioni)\n")
