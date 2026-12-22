@@ -133,7 +133,7 @@ fun EvoluzioneScreen(state: EvoluzioneUiState, onBack: () -> Unit = {}, onSyncNo
             ) {
                 Text(
                     if (state.ghRawRunning) it.evoluzione.evo4.data.googlehealth.GoogleHealthRawTransport.RAW_IMPORT_RUNNING_LABEL
-                    else it.evoluzione.evo4.data.googlehealth.GoogleHealthRawTransport.RAW_IMPORT_LABEL,
+                    else state.ghRawImportLabel,
                     style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold,
                     color = if (state.ghRawRunning) EvoTokens.SilverDim else EvoTokens.Primary,
                 )
