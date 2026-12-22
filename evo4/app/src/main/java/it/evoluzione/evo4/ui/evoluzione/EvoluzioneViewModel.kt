@@ -23,6 +23,12 @@ import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawBestDayLogic
 import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawCompleteStreakLogic
 import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawTypeStreakLogic
 import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawTypeRecencyLogic
+import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawTypeGapLogic
+import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawCumulativeCoverageLogic
+import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawTypeFirstSeenLogic
+import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawCumulativeStagnationLogic
+import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawWindowEdgesLogic
+import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawDayCountDistributionLogic
 import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawReadResult
 import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawReadState
 import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawTransport
@@ -235,7 +241,13 @@ class EvoluzioneViewModel(
                     (GoogleHealthRawBestDayLogic.bestDayText(result.build, windowDates)?.let { " · $it" } ?: "") +
                     (GoogleHealthRawCompleteStreakLogic.streakText(result.build, windowDates)?.let { " · $it" } ?: "") +
                     (GoogleHealthRawTypeStreakLogic.streakText(result.build, windowDates)?.let { " · $it" } ?: "") +
-                    (GoogleHealthRawTypeRecencyLogic.recencyText(result.build, windowDates)?.let { " · $it" } ?: "")
+                    (GoogleHealthRawTypeRecencyLogic.recencyText(result.build, windowDates)?.let { " · $it" } ?: "") +
+                    (GoogleHealthRawTypeGapLogic.gapText(result.build, windowDates)?.let { " · $it" } ?: "") +
+                    (GoogleHealthRawCumulativeCoverageLogic.cumulativeText(result.build, windowDates)?.let { " · $it" } ?: "") +
+                    (GoogleHealthRawTypeFirstSeenLogic.firstSeenText(result.build, windowDates)?.let { " · $it" } ?: "") +
+                    (GoogleHealthRawCumulativeStagnationLogic.stagnationText(result.build, windowDates)?.let { " · $it" } ?: "") +
+                    (GoogleHealthRawWindowEdgesLogic.edgesText(result.build, windowDates)?.let { " · $it" } ?: "") +
+                    (GoogleHealthRawDayCountDistributionLogic.distributionText(result.build, windowDates)?.let { " · $it" } ?: "")
                 if (result.truncated) {
                     "$base · lettura troncata al tetto pagine: dati oltre il tetto non letti"
                 } else {
