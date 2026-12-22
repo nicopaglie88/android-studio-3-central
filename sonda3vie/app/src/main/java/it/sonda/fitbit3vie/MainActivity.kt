@@ -793,7 +793,6 @@ class MainActivity : ComponentActivity() {
             }
         }
         saveMarkers(m)
-        lastSessionReport = ""
         log4.text = "Sessione CARDIO chiusa e classificata da sola: $label (percorso GPS ${path.toInt()} m, punti utili ${pts.size}).\n" + renderSessions()
     }
 
