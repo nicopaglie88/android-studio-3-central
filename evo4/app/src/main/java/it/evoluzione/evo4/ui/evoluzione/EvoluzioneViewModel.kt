@@ -6,7 +6,11 @@ import it.evoluzione.evo4.data.googlehealth.GoogleHealthFetchOutcome
 import it.evoluzione.evo4.data.googlehealth.GoogleHealthImport
 import it.evoluzione.evo4.data.googlehealth.GoogleHealthMappingResult
 import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawImport
+import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawImportBuild
 import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawReadConfig
+import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawRefetchWindow
+import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawSessionHistory
+import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawSessionHistoryLogic
 import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawReadResult
 import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawReadState
 import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawTransport
@@ -78,6 +82,15 @@ class EvoluzioneViewModel(
     private var ghRunning: Boolean = false
     private var ghRawResultText: String? = null
     private var ghRawRunning: Boolean = false
+    /**
+     * Ultimo giro grezzi OK (passo 253): guida la finestra del giro
+     * successivo via GoogleHealthRawRefetchWindow (estesa solo se il
+     * piano dichiara righe in archivio fuori finestra). Null finche'
+     * nessun giro OK e' stato completato in questa sessione.
+     */
+    private var ghRawLastBuild: GoogleHealthRawImportBuild? = null
+    /** Storico giri grezzi OK di questa sessione (passo 254): solo giri OK registrati. */
+    private var ghRawHistory: GoogleHealthRawSessionHistory = GoogleHealthRawSessionHistory.EMPTY
 
     private val ghServerConfigured: Boolean get() = googleHealthFetcher != null
 
@@ -163,7 +176,8 @@ class EvoluzioneViewModel(
      * Import dai grezzi Google Health (passo 249): senza lettore
      * collegato NON legge e NON scrive nulla: il testo resta la
      * readiness onesta a chiave assente. Con lettore: giro di lettura
-     * sulla finestra di 7 giorni; solo un giro OK persiste, via
+     * sulla finestra del passo 253 (base 7 giorni, estesa a 30 se il
+     * giro precedente dichiara righe fuori finestra); solo un giro OK persiste, via
      * EvoRepository.applyGoogleHealth (idempotente), e il riepilogo
      * e' quello del ponte con l'esito reale della persistenza; un
      * giro fallito (RLS/rete/malformato) mostra il suo riepilogo
@@ -182,10 +196,19 @@ class EvoluzioneViewModel(
         ghRawRunning = true
         _state.value = _state.value?.copy(ghRawRunning = true)
         viewModelScope.launch {
-            val result = reader(GoogleHealthImport.windowDates(today.toString()))
+            // Passo 253: la finestra dipende dal giro precedente
+            // (null = base 7 giorni; righe fuori finestra = 30).
+            val previousBuild = ghRawLastBuild
+            val result = reader(GoogleHealthRawRefetchWindow.windowDates(today.toString(), previousBuild))
             ghRawResultText = if (result.state == GoogleHealthRawReadState.OK && result.build != null) {
+                ghRawLastBuild = result.build
+                ghRawHistory = GoogleHealthRawSessionHistoryLogic.record(ghRawHistory, result.build)
                 val applied = repository.applyGoogleHealth(result.build.outcome.mapping)
-                val base = GoogleHealthRawImport.summarize(result.build, applied)
+                val base = GoogleHealthRawImport.summarize(
+                    result.build, applied,
+                    freshnessReferenceIso = java.time.Instant.now().toString(),
+                ) + " · " + GoogleHealthRawRefetchWindow.windowText(previousBuild) +
+                    (GoogleHealthRawSessionHistoryLogic.historyText(ghRawHistory)?.let { " · $it" } ?: "")
                 if (result.truncated) {
                     "$base · lettura troncata al tetto pagine: dati oltre il tetto non letti"
                 } else {
@@ -248,6 +271,8 @@ class EvoluzioneViewModel(
             ghRawText = ghRawResultText
                 ?: GoogleHealthRawTransport.readinessText(googleHealthRawConfig),
             ghRawRunning = ghRawRunning,
+            // Passo 254: l'etichetta dichiara la finestra del prossimo giro.
+            ghRawImportLabel = GoogleHealthRawRefetchWindow.importLabel(ghRawLastBuild),
             hcCanRequestPermissions = availability != null &&
                 HealthConnectPermissionRequest.canRequest(availability, hcMissing),
             hcRequestText = availability?.let {
