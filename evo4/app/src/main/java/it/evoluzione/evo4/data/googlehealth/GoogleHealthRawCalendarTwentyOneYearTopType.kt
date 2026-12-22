@@ -3,24 +3,16 @@ package it.evoluzione.evo4.data.googlehealth
 import java.time.LocalDate
 
 /**
- * Passo 295 (lotto 295): tipo dominante record grezzi per ventunennio di calendario.
- * Giorni finestra raggruppati per ventunennio di calendario (blocchi allineati start=(year/21)*21,
- * k="$start-${start+20}"); per blocco il tipo del piano con piu' record elaborati (parita' -> ordine di piano), suoi
- * record e totale blocco. Diverso da anno/semestre/trimestre/mese/settimana/giorno di calendario e da
- * biennio/triennio/quadriennio/quinquennio/sessennio/settennio/ottennio/novennio/decennio/undicennio/
- * dodicennio/tredicennio/quattordicennio/quindicennio/sedicennio/diciassettennio/diciottennio:
- * qui blocchi ventunennali allineati, primo/ultimo possono essere parziali.
- * Onesta': dominanza volume record elaborati per ventunennio di calendario dichiarato, mai valori/qualita';
- * fuori finestra e fuori piano esclusi; blocco senza record = dominante null dichiarato; nessuna data valida = null.
+ * Tipo dominante per ventunennio di calendario grezzi (passo
+ * 295, logica pura): giorni della finestra raggruppati per
+ * ventunennio di calendario (blocchi allineati); per blocco il tipo del piano con
+ * piu' record elaborati (parita' -> ordine di piano), suoi
+ * record e totale blocco. Diverso da anno/semestre di calendario (282/283): qui blocchi pluriennali allineati, primo/ultimo possono essere parziali. Onesta': dominanza volume record
+ * elaborati per ventunennio di calendario dichiarato, mai valori/qualita'; fuori
+ * finestra e fuori piano esclusi; blocco senza record =
+ * dominante null dichiarato; nessuna data valida = null.
  */
-data class GoogleHealthRawCalendarTwentyOneYearTopType(
-    val period: String,
-    val days: Int,
-    val totalRecords: Int,
-    val topType: String?,
-    val topTypeRecords: Int
-)
-
+data class GoogleHealthRawCalendarTwentyOneYearTopType(val period: String, val days: Int, val totalRecords: Int, val topType: String?, val topTypeRecords: Int)
 data class GoogleHealthRawCalendarTwentyOneYearTopTypes(val rows: List<GoogleHealthRawCalendarTwentyOneYearTopType>)
 
 object GoogleHealthRawCalendarTwentyOneYearTopTypeLogic {
@@ -29,7 +21,6 @@ object GoogleHealthRawCalendarTwentyOneYearTopTypeLogic {
         "resting_hr_bpm" to "daily-resting-heart-rate", "sleep_duration_min" to "sleep",
         "weight_kg" to "weight", "spo2_percent" to "daily-oxygen-saturation", "hrv_ms" to "daily-heart-rate-variability",
     )
-
     fun analyze(build: GoogleHealthRawImportBuild, dates: List<String>): GoogleHealthRawCalendarTwentyOneYearTopTypes? {
         val entries = GoogleHealthRawDayCoverageLogic.entries(build, dates)
         if (entries.isEmpty()) return null
@@ -45,27 +36,26 @@ object GoogleHealthRawCalendarTwentyOneYearTopTypeLogic {
         val rows = datesByYear.keys.sorted().map { k ->
             val ds = datesByYear.getValue(k)
             val counts = mutableMapOf<String, Int>(); var total = 0
-            for (e in entries) {
-                if (e.date !in ds) continue
-                for (r in e.records) {
-                    val t = CODE_TO_TYPE[r.code] ?: continue
-                    counts[t] = (counts[t] ?: 0) + 1; total++
-                }
+            for (r in build.outcome.mapping.records) {
+                if (r.recordDate !in ds) continue
+                val t = CODE_TO_TYPE[r.parameterCode] ?: continue
+                counts[t] = (counts[t] ?: 0) + 1; total += 1
             }
-            var top: String? = null; var topN = 0
-            for (t in CODE_TO_TYPE.values) {
-                val n = counts[t] ?: 0
-                if (n > topN) { top = t; topN = n }
-            }
-            GoogleHealthRawCalendarTwentyOneYearTopType(k, daysByYear[k] ?: 0, total, top, topN)
+            var topType: String? = null; var topRecords = 0
+            for (t in GoogleHealthApiPlan.DATA_TYPES) { val c = counts[t] ?: 0; if (c > topRecords) { topRecords = c; topType = t } }
+            GoogleHealthRawCalendarTwentyOneYearTopType(k, daysByYear[k] ?: 0, total, topType, if (topType == null) 0 else topRecords)
         }
         return GoogleHealthRawCalendarTwentyOneYearTopTypes(rows)
     }
-
     fun calendarTwentyOneYearTopTypeText(build: GoogleHealthRawImportBuild, dates: List<String>): String? {
-        val r = analyze(build, dates) ?: return null
-        return "tipo dominante record grezzi per ventunennio di calendario: " +
-            r.rows.joinToString(", ") { "${it.period} ${it.topType ?: "nessuno"} ${it.topTypeRecords}/${it.totalRecords} (${it.days}g)" } +
-            " (dominanza volume record elaborati per ventunennio di calendario presente in finestra, mai valori/qualita'; fuori finestra e fuori piano esclusi)"
+        val s = analyze(build, dates) ?: return null
+        return buildString {
+            append("tipo dominante record grezzi per ventunennio di calendario:")
+            for (row in s.rows) {
+                if (row.topType != null) append(" ${row.period} ${row.topType} ${row.topTypeRecords}/${row.totalRecords} record;")
+                else append(" ${row.period} nessun record;")
+            }
+            append(" (dominanza del volume dei record elaborati per ventunennio di calendario presente in finestra, primo/ultimo possono essere parziali, parita' -> ordine di piano, non valori ne' qualita')")
+        }
     }
 }
