@@ -369,9 +369,9 @@ class MainActivity : ComponentActivity() {
                 val calTotUfficiale = try {
                     client.aggregate(androidx.health.connect.client.request.AggregateRequest(setOf(TotalCaloriesBurnedRecord.ENERGY_TOTAL), range))[TotalCaloriesBurnedRecord.ENERGY_TOTAL]?.inKilocalories ?: oggi(TotalCaloriesBurnedRecord::class).sumOf { it.energy.inKilocalories }
                 } catch (e: Exception) { oggi(TotalCaloriesBurnedRecord::class).sumOf { it.energy.inKilocalories } }
-                val calAttUfficiale = try {
-                    client.aggregate(androidx.health.connect.client.request.AggregateRequest(setOf(ActiveCaloriesBurnedRecord.ENERGY_TOTAL), range))[ActiveCaloriesBurnedRecord.ENERGY_TOTAL]?.inKilocalories ?: oggi(ActiveCaloriesBurnedRecord::class).sumOf { it.energy.inKilocalories }
-                } catch (e: Exception) { oggi(ActiveCaloriesBurnedRecord::class).sumOf { it.energy.inKilocalories } }
+                // Nota: in questa versione della libreria le calorie attive non
+                // hanno una metrica di aggregazione: resta la somma dei record.
+                val calAttUfficiale = oggi(ActiveCaloriesBurnedRecord::class).sumOf { it.energy.inKilocalories }
                 sb.append("Calorie totali: ${Math.round(calTotUfficiale)} kcal · attive: ${Math.round(calAttUfficiale)} kcal\n")
                 val hrSamples = oggi(HeartRateRecord::class).flatMap { it.samples }
                 if (hrSamples.isNotEmpty()) {
