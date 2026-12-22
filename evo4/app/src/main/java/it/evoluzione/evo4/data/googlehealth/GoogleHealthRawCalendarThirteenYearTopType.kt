@@ -1,46 +1,61 @@
 package it.evoluzione.evo4.data.googlehealth
 
-// EVO 4.0 passo 291: tipo dominante per tredicennio civile (Google Health raw, lotto 291).
+import java.time.LocalDate
+
+/**
+ * Tipo dominante per tredicennio di calendario grezzi (passo
+ * 291, logica pura): giorni della finestra raggruppati per
+ * tredicennio di calendario (blocchi allineati); per blocco il tipo del piano con
+ * piu' record elaborati (parita' -> ordine di piano), suoi
+ * record e totale blocco. Diverso da anno/semestre di calendario (282/283): qui blocchi pluriennali allineati, primo/ultimo possono essere parziali. Onesta': dominanza volume record
+ * elaborati per tredicennio di calendario dichiarato, mai valori/qualita'; fuori
+ * finestra e fuori piano esclusi; blocco senza record =
+ * dominante null dichiarato; nessuna data valida = null.
+ */
+data class GoogleHealthRawCalendarThirteenYearTopType(val period: String, val days: Int, val totalRecords: Int, val topType: String?, val topTypeRecords: Int)
+data class GoogleHealthRawCalendarThirteenYearTopTypes(val rows: List<GoogleHealthRawCalendarThirteenYearTopType>)
+
 object GoogleHealthRawCalendarThirteenYearTopTypeLogic {
-
-    data class Block(
-        val period: String,
-        val days: Int,
-        val topType: String,
-        val topTypeRecords: Int,
-        val totalRecords: Int,
+    private val CODE_TO_TYPE: Map<String, String> = mapOf(
+        "steps" to "steps", "distance_km" to "distance", "floors_climbed" to "floors",
+        "resting_hr_bpm" to "daily-resting-heart-rate", "sleep_duration_min" to "sleep",
+        "weight_kg" to "weight", "spo2_percent" to "daily-oxygen-saturation", "hrv_ms" to "daily-heart-rate-variability",
     )
-
-    fun calendarThirteenYearTopTypeText(build: GoogleHealthRawImportLogic.Build?, windowDates: List<String>): String? {
-        val blocks = calendarThirteenYearTopTypeBlocks(build, windowDates)
-        if (blocks.isEmpty()) return null
-        return "tredicennio civile: " + blocks.joinToString(" · ") {
-            "${it.period} ${it.topType} ${it.topTypeRecords}/${it.totalRecords} · ${it.days} giorni"
+    fun analyze(build: GoogleHealthRawImportBuild, dates: List<String>): GoogleHealthRawCalendarThirteenYearTopTypes? {
+        val entries = GoogleHealthRawDayCoverageLogic.entries(build, dates)
+        if (entries.isEmpty()) return null
+        val datesByYear = linkedMapOf<String, MutableSet<String>>()
+        val daysByYear = linkedMapOf<String, Int>()
+        for (e in entries) {
+            val p = runCatching { LocalDate.parse(e.date) }.getOrNull() ?: continue
+            val start = (p.year / 13) * 13; val k = "$start-${start + 12}"
+            datesByYear.getOrPut(k) { mutableSetOf() }.add(e.date)
+            daysByYear[k] = (daysByYear[k] ?: 0) + 1
         }
+        if (datesByYear.isEmpty()) return null
+        val rows = datesByYear.keys.sorted().map { k ->
+            val ds = datesByYear.getValue(k)
+            val counts = mutableMapOf<String, Int>(); var total = 0
+            for (r in build.outcome.mapping.records) {
+                if (r.recordDate !in ds) continue
+                val t = CODE_TO_TYPE[r.parameterCode] ?: continue
+                counts[t] = (counts[t] ?: 0) + 1; total += 1
+            }
+            var topType: String? = null; var topRecords = 0
+            for (t in GoogleHealthApiPlan.DATA_TYPES) { val c = counts[t] ?: 0; if (c > topRecords) { topRecords = c; topType = t } }
+            GoogleHealthRawCalendarThirteenYearTopType(k, daysByYear[k] ?: 0, total, topType, if (topType == null) 0 else topRecords)
+        }
+        return GoogleHealthRawCalendarThirteenYearTopTypes(rows)
     }
-
-    fun calendarThirteenYearTopTypeBlocks(build: GoogleHealthRawImportLogic.Build?, windowDates: List<String>): List<Block> {
-        if (build == null || windowDates.isEmpty()) return emptyList()
-        val inWindow = windowDates.toSet()
-        val byPeriod = sortedMapOf<String, MutableList<GoogleHealthRawImportLogic.Record>>()
-        val daysByPeriod = sortedMapOf<String, MutableSet<String>>()
-        for (record in build.records) {
-            val date = record.date ?: continue
-            if (date !in inWindow) continue
-            val period = thirteenYearPeriod(date) ?: continue
-            byPeriod.getOrPut(period) { mutableListOf() }.add(record)
-            daysByPeriod.getOrPut(period) { mutableSetOf() }.add(date)
+    fun calendarThirteenYearTopTypeText(build: GoogleHealthRawImportBuild, dates: List<String>): String? {
+        val s = analyze(build, dates) ?: return null
+        return buildString {
+            append("tipo dominante record grezzi per tredicennio di calendario:")
+            for (row in s.rows) {
+                if (row.topType != null) append(" ${row.period} ${row.topType} ${row.topTypeRecords}/${row.totalRecords} record;")
+                else append(" ${row.period} nessun record;")
+            }
+            append(" (dominanza del volume dei record elaborati per tredicennio di calendario presente in finestra, primo/ultimo possono essere parziali, parita' -> ordine di piano, non valori ne' qualita')")
         }
-        return byPeriod.map { (period, records) ->
-            val counts = records.groupingBy { it.type }.eachCount()
-            val top = counts.entries.sortedWith(compareByDescending<Map.Entry<String, Int>> { it.value }.thenBy { it.key }).first()
-            Block(period, daysByPeriod[period]?.size ?: 0, top.key, top.value, records.size)
-        }
-    }
-
-    private fun thirteenYearPeriod(date: String): String? {
-        val p = GoogleHealthRawImportLogic.parseDate(date) ?: return null
-        val start = (p.year / 13) * 13
-        return "$start-${start + 12}"
     }
 }
