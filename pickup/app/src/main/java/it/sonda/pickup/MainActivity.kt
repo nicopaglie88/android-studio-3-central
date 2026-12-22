@@ -374,32 +374,31 @@ class MainActivity : ComponentActivity() {
             val counts = JSONObject()
             try {
                 val client = HealthConnectClient.getOrCreate(this@MainActivity)
-                val granted = PermissionController.getInstance(this@MainActivity).getGrantedPermissions()
-                suspend fun add(name: String, perm: KClass<*>, block: suspend () -> Pair<Int, Set<String>>) {
-                    if (!granted.contains(HealthPermission.getReadPermission(perm as KClass<out Record>))) { sb.append("$name: permesso non concesso\n"); return }
+                suspend fun add(name: String, block: suspend () -> Pair<Int, Set<String>>) {
                     try {
                         val (n, src) = block()
                         counts.put(name, n)
                         sb.append("$name: $n record · fonti: ${src.joinToString()}\n")
-                    } catch (e: Exception) { sb.append("$name: ERRORE ${e.message}\n") }
+                    } catch (e: SecurityException) { sb.append("$name: permesso non concesso\n") }
+                    catch (e: Exception) { sb.append("$name: ERRORE ${e.message}\n") }
                 }
-                add("Passi", StepsRecord::class) { countType(client, StepsRecord::class) }
-                add("Battito", HeartRateRecord::class) { countType(client, HeartRateRecord::class) }
-                add("HRV RMSSD", HeartRateVariabilityRmssdRecord::class) { countType(client, HeartRateVariabilityRmssdRecord::class) }
-                add("Sonno", SleepSessionRecord::class) { countType(client, SleepSessionRecord::class) }
-                add("Peso", WeightRecord::class) { countType(client, WeightRecord::class) }
-                add("SpO2", OxygenSaturationRecord::class) { countType(client, OxygenSaturationRecord::class) }
-                add("FC riposo", RestingHeartRateRecord::class) { countType(client, RestingHeartRateRecord::class) }
-                add("Respiro", RespiratoryRateRecord::class) { countType(client, RespiratoryRateRecord::class) }
-                add("Allenamenti", ExerciseSessionRecord::class) { countType(client, ExerciseSessionRecord::class) }
-                add("Calorie totali", TotalCaloriesBurnedRecord::class) { countType(client, TotalCaloriesBurnedRecord::class) }
-                add("Calorie attive", ActiveCaloriesBurnedRecord::class) { countType(client, ActiveCaloriesBurnedRecord::class) }
-                add("Distanza", DistanceRecord::class) { countType(client, DistanceRecord::class) }
-                add("Velocita'", SpeedRecord::class) { countType(client, SpeedRecord::class) }
-                add("Cadenza passi", StepsCadenceRecord::class) { countType(client, StepsCadenceRecord::class) }
-                add("Piani", FloorsClimbedRecord::class) { countType(client, FloorsClimbedRecord::class) }
-                add("Dislivello", ElevationGainedRecord::class) { countType(client, ElevationGainedRecord::class) }
-                add("Grasso corporeo", BodyFatRecord::class) { countType(client, BodyFatRecord::class) }
+                add("Passi") { countType(client, StepsRecord::class) }
+                add("Battito") { countType(client, HeartRateRecord::class) }
+                add("HRV RMSSD") { countType(client, HeartRateVariabilityRmssdRecord::class) }
+                add("Sonno") { countType(client, SleepSessionRecord::class) }
+                add("Peso") { countType(client, WeightRecord::class) }
+                add("SpO2") { countType(client, OxygenSaturationRecord::class) }
+                add("FC riposo") { countType(client, RestingHeartRateRecord::class) }
+                add("Respiro") { countType(client, RespiratoryRateRecord::class) }
+                add("Allenamenti") { countType(client, ExerciseSessionRecord::class) }
+                add("Calorie totali") { countType(client, TotalCaloriesBurnedRecord::class) }
+                add("Calorie attive") { countType(client, ActiveCaloriesBurnedRecord::class) }
+                add("Distanza") { countType(client, DistanceRecord::class) }
+                add("Velocita'") { countType(client, SpeedRecord::class) }
+                add("Cadenza passi") { countType(client, StepsCadenceRecord::class) }
+                add("Piani") { countType(client, FloorsClimbedRecord::class) }
+                add("Dislivello") { countType(client, ElevationGainedRecord::class) }
+                add("Grasso corporeo") { countType(client, BodyFatRecord::class) }
                 hcCounts = counts
             } catch (e: Exception) { sb.append("Errore: ${e.message}") }
             hcAllView.text = sb.toString()
