@@ -80,7 +80,8 @@ object GoogleApi {
             "https://www.googleapis.com/auth/googlehealth.sleep.readonly",
             "https://www.googleapis.com/auth/googlehealth.nutrition.readonly",
             "https://www.googleapis.com/auth/googlehealth.irn.readonly",
-            "https://www.googleapis.com/auth/googlehealth.ecg.readonly"
+            "https://www.googleapis.com/auth/googlehealth.ecg.readonly",
+            "https://www.googleapis.com/auth/googlehealth.location.readonly"
         ).joinToString(" ")
         val redirect = "http://127.0.0.1:8765"
         val url = "https://accounts.google.com/o/oauth2/v2/auth" +
@@ -219,6 +220,46 @@ object GoogleApi {
     )
 
     /** Scarica tutti i tipi; ritorna (testo per l'utente, sommario JSON). */
+    // Tracce TCX degli allenamenti: percorso GPS + battito punto per punto.
+    // Endpoint ufficiale: dataPoints/{id}:exportExerciseTcx?alt=media
+    // (senza alt=media risponde un JSON con il TCX incapsulato).
+    suspend fun exportTcx(ctx: Context): String = withContext(Dispatchers.IO) {
+        if (!refreshAccessToken(ctx)) return@withContext "API non collegata: prima COLLEGA GOOGLE in questa pagina."
+        val token = prefs(ctx).getString("access", "") ?: ""
+        val dir = File(ctx.filesDir, "api_out").apply { mkdirs() }
+        val exFile = File(dir, "exercise.json")
+        if (!exFile.exists()) return@withContext "Nessun elenco allenamenti: prima premi SCARICA TUTTI I DATI API."
+        val raw = try { exFile.readText() } catch (e: Exception) { "" }
+        val ids = Regex("\"name\"\\s*:\\s*\"users/me/dataTypes/exercise/dataPoints/([^\"]+)\"").findAll(raw)
+            .map { it.groupValues[1] }.distinct().take(5).toList()
+        if (ids.isEmpty()) return@withContext "Nessun ID allenamento trovato nel download salvato."
+        val tcxDir = File(dir, "tcx").apply { mkdirs() }
+        val sb = StringBuilder("TRACCE TCX (ultimi ${ids.size} allenamenti)\n")
+        var ok = 0
+        for (id in ids) {
+            try {
+                val u = "https://health.googleapis.com/v4/users/me/dataTypes/exercise/dataPoints/${enc(id)}:exportExerciseTcx?alt=media"
+                val conn = URL(u).openConnection() as HttpURLConnection
+                conn.setRequestProperty("Authorization", "Bearer $token")
+                val code = conn.responseCode
+                val body = (if (code in 200..299) conn.inputStream else conn.errorStream)?.bufferedReader()?.readText() ?: ""
+                if (code in 200..299 && body.contains("<Trackpoint>")) {
+                    File(tcxDir, "$id.tcx").writeText(body)
+                    val punti = Regex("<Trackpoint>").findAll(body).count()
+                    val gps = Regex("<LatitudeDegrees>").findAll(body).count()
+                    sb.append("· ${id.take(14)}…: $punti punti, GPS su $gps\n")
+                    ok++
+                } else {
+                    val breve = body.replace("\n", " ").take(120)
+                    sb.append("· ${id.take(14)}…: HTTP $code ${if (breve.contains("PERMISSION") || code == 403) "(manca lo scope posizione: ricollega Google)" else breve}\n")
+                }
+            } catch (e: Exception) { sb.append("· ${id.take(14)}…: errore ${e.message}\n") }
+        }
+        sb.append(if (ok > 0) "Tracce salvate nell'app (api_out/tcx)." else "Nessuna traccia scaricata.")
+        try { File(dir, "tcx_report.txt").writeText(sb.toString()) } catch (e: Exception) { }
+        sb.toString()
+    }
+
     suspend fun fetchLight(ctx: Context): Pair<String, JSONObject> =
         fetchAll(ctx, setOf("steps", "heart-rate", "oxygen-saturation", "exercise", "sleep", "daily-sleep-temperature-derivations", "daily-resting-heart-rate"))
 

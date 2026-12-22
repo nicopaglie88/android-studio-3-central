@@ -112,6 +112,36 @@ class MonitorService : Service() {
     private var lastApiPoll = 0L
     private var apiTs = 0L
     private var apiInfo = ""
+    private var stopping = false
+    private var syncDelayTxt = ""
+
+    // Misura il ritardo reale della sincronizzazione Google: quando un
+    // allenamento compare in Health Connect per la prima volta, il ritardo
+    // e' (momento della comparsa - fine dell'allenamento).
+    private fun misuraRitardoSync(recs: List<ExerciseSessionRecord>) {
+        try {
+            val f = File(filesDir, "hc_ex_seen.txt")
+            val firstRun = !f.exists()
+            val seen = if (firstRun) mutableSetOf<String>() else f.readLines().filter { it.isNotBlank() }.toMutableSet()
+            val now = System.currentTimeMillis()
+            var changed = false
+            for (r in recs) {
+                val key = r.startTime.toEpochMilli().toString()
+                if (key !in seen) {
+                    seen.add(key); changed = true
+                    if (!firstRun) {
+                        val delayMin = (now - r.endTime.toEpochMilli()) / 60_000
+                        if (delayMin >= 0) {
+                            val hh = java.text.SimpleDateFormat("HH:mm", java.util.Locale.ITALY).format(java.util.Date(r.startTime.toEpochMilli()))
+                            syncDelayTxt = "allenamento delle $hh comparso con ritardo ≈ $delayMin min"
+                            engineLog("Sync Google: $syncDelayTxt")
+                        }
+                    }
+                }
+            }
+            if (changed) f.writeText(seen.takeLast(60).joinToString("\n"))
+        } catch (e: Exception) { }
+    }
 
     // Aggiornamento API forzato dal servizio: scarica i tipi chiave cosi'
     // dashboard e canale trovano dati recenti senza aprire la pagina Dati.
@@ -157,7 +187,8 @@ class MonitorService : Service() {
 
     private val tick = object : Runnable {
         override fun run() {
-            engineTick()
+            // Un errore nel tick non deve mai uccidere la catena dei tick.
+            try { engineTick() } catch (e: Exception) { engineLog("tick: errore contenuto (${e.message})") }
             handler.postDelayed(this, 30_000)
         }
     }
@@ -214,6 +245,7 @@ class MonitorService : Service() {
     }
 
     private fun stopMonitor() {
+        stopping = true
         getSharedPreferences("pickup", Context.MODE_PRIVATE).edit().putBoolean("running", false).apply()
         cleanup()
         try { stopForeground(STOP_FOREGROUND_REMOVE) } catch (e: Exception) { }
@@ -239,7 +271,11 @@ class MonitorService : Service() {
     }
 
     override fun onDestroy() {
-        getSharedPreferences("pickup", Context.MODE_PRIVATE).edit().putBoolean("running", false).apply()
+        // Se la chiusura non e' voluta (sistema), il servizio START_STICKY si
+        // riavvia da solo: non marchiamo "fermo" nelle preferenze.
+        if (stopping) {
+            getSharedPreferences("pickup", Context.MODE_PRIVATE).edit().putBoolean("running", false).apply()
+        }
         if (started) cleanup()
         super.onDestroy()
     }
@@ -506,7 +542,9 @@ class MonitorService : Service() {
                 val stepsRecs = client.readRecords(ReadRecordsRequest(StepsRecord::class, TimeRangeFilter.between(startDay, nowI))).records
                 val steps = stepsRecs.sumOf { it.count }
                 hcStepsTs = stepsRecs.maxOfOrNull { it.endTime.toEpochMilli() } ?: 0L
-                val ex = client.readRecords(ReadRecordsRequest(ExerciseSessionRecord::class, TimeRangeFilter.between(nowI.minusSeconds(86_400), nowI))).records.size
+                val exRecs = client.readRecords(ReadRecordsRequest(ExerciseSessionRecord::class, TimeRangeFilter.between(nowI.minusSeconds(86_400), nowI))).records
+                val ex = exRecs.size
+                misuraRitardoSync(exRecs)
                 hcSnapshot = "HC oggi: passi $steps · allenamenti ultime 24h: $ex"
             } catch (e: Exception) { hcSnapshot = "HC: lettura non riuscita (${e.message})" }
         }
@@ -535,6 +573,7 @@ class MonitorService : Service() {
             o.put("hr_ts", hrLastMs)
             o.put("hc_poll_ts", lastHcPoll); o.put("hc_steps_ts", hcStepsTs)
             o.put("api_ts", apiTs); o.put("api_info", apiInfo)
+            o.put("sync_ritardo_txt", syncDelayTxt)
             o.put("sessioni", sessionsCount()); o.put("candidati_scartati", candidatesDiscarded)
             o.put("hc", hcSnapshot)
             o.put("aggiornato", System.currentTimeMillis())

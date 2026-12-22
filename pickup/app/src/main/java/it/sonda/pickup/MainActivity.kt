@@ -223,6 +223,10 @@ class MainActivity : ComponentActivity() {
                 apiLog.text = txt
             }
         })
+        pageDati.addView(btn("TRACCE TCX (GPS+HR DEGLI ALLENAMENTI)") {
+            apiLog.text = "Scarico le tracce TCX degli ultimi allenamenti…"
+            lifecycleScope.launch { apiLog.text = GoogleApi.exportTcx(this@MainActivity) }
+        })
         apiLog = tv("API: in attesa."); pageDati.addView(apiLog)
         pageDati.addView(tv("SOGLIE DELLA RILEVAZIONE", 16f))
         val eConfirm = et("Minuti di attivita' per confermare la sessione (ora: ${prefs.getInt("thr_confirm_min", 5)})", prefs.getInt("thr_confirm_min", 5).toString())
@@ -374,6 +378,8 @@ class MainActivity : ComponentActivity() {
                     val info = o.optString("api_info")
                     if (info.isNotEmpty()) sb.append(" · $info")
                 }
+                val sd = o.optString("sync_ritardo_txt")
+                if (sd.isNotEmpty()) sb.append("\nSync Google: $sd")
                 statusView.text = sb
             } else statusView.text = "Monitoraggio: ${if (running) "ATTIVO" else "FERMO"}"
         } catch (e: Exception) { statusView.text = "Stato non leggibile: ${e.message}" }
@@ -384,9 +390,11 @@ class MainActivity : ComponentActivity() {
     private var uiTicks = 0
     private val autoRefresh = object : Runnable {
         override fun run() {
-            refreshStatus()
-            uiTicks++
-            if (uiTicks % 3 == 0 && ::pageHome.isInitialized && pageHome.visibility == View.VISIBLE) loadDashboard()
+            try {
+                refreshStatus()
+                uiTicks++
+                if (uiTicks % 3 == 0 && ::pageHome.isInitialized && pageHome.visibility == View.VISIBLE) loadDashboard()
+            } catch (e: Exception) { }
             uiHandler.postDelayed(this, 5_000)
         }
     }
