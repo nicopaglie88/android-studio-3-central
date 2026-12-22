@@ -15,9 +15,14 @@
     <uses-permission android:name="android.permission.health.READ_DISTANCE" />
     <uses-permission android:name="android.permission.BLUETOOTH_SCAN" android:usesPermissionFlags="neverForLocation" />
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+        <!-- Registrazione continua v1.9: servizio in primo piano -->
+        <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+        <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
+        <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
     <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30" />
-    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+        <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-feature android:name="android.hardware.bluetooth_le" android:required="false" />
     <application android:label="Sonda Fitbit 3 vie" android:theme="@android:style/Theme.Material.Light">
         <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask">
@@ -32,6 +37,7 @@
                 <data android:scheme="it.sonda.fitbit3vie" android:host="oauth2redirect" />
             </intent-filter>
         </activity>
+                <service android:name=".HrKeepAliveService" android:exported="false"  android:foregroundServiceType="connectedDevice" />
         <activity-alias
             android:name="ViewPermissionUsageActivity"
             android:exported="true"
