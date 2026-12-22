@@ -2,6 +2,12 @@ package it.evoluzione.evo4.ui.evoluzione
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawQuarterTypeVolumeLogic
+import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawWeekdayTopTypeLogic
+import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawWeekBlockTopTypeLogic
+import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawWeekendTopTypeLogic
+import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawMonthTopTypeLogic
+import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawMonthDecadeTopTypeLogic
 import it.evoluzione.evo4.data.googlehealth.GoogleHealthFetchOutcome
 import it.evoluzione.evo4.data.googlehealth.GoogleHealthImport
 import it.evoluzione.evo4.data.googlehealth.GoogleHealthMappingResult
@@ -308,7 +314,13 @@ class EvoluzioneViewModel(
                     (GoogleHealthRawHalfRecordVolumeLogic.halfRecordVolumeText(result.build, windowDates)?.let { " · $it" } ?: "") +
                     (GoogleHealthRawTypeRecordConcentrationLogic.concentrationText(result.build, windowDates)?.let { " · $it" } ?: "") +
                     (GoogleHealthRawRecordGapStreakLogic.recordGapText(result.build, windowDates)?.let { " · $it" } ?: "") +
-                    (GoogleHealthRawHalfTypeVolumeLogic.halfTypeVolumeText(result.build, windowDates)?.let { " · $it" } ?: "")
+                    (GoogleHealthRawHalfTypeVolumeLogic.halfTypeVolumeText(result.build, windowDates)?.let { " · $it" } ?: "") +
+                    (GoogleHealthRawQuarterTypeVolumeLogic.quarterTypeVolumeText(result.build, windowDates)?.let { " · $it" } ?: "") +
+                    (GoogleHealthRawWeekdayTopTypeLogic.weekdayTopTypeText(result.build, windowDates)?.let { " · $it" } ?: "") +
+                    (GoogleHealthRawWeekBlockTopTypeLogic.weekBlockTopTypeText(result.build, windowDates)?.let { " · $it" } ?: "") +
+                    (GoogleHealthRawWeekendTopTypeLogic.weekendTopTypeText(result.build, windowDates)?.let { " · $it" } ?: "") +
+                    (GoogleHealthRawMonthTopTypeLogic.monthTopTypeText(result.build, windowDates)?.let { " · $it" } ?: "") +
+                    (GoogleHealthRawMonthDecadeTopTypeLogic.monthDecadeTopTypeText(result.build, windowDates)?.let { " · $it" } ?: "")
                 
                 if (result.truncated) {
                     "$base · lettura troncata al tetto pagine: dati oltre il tetto non letti"
