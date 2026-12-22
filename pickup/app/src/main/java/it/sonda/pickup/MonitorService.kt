@@ -139,7 +139,7 @@ class MonitorService : Service() {
                     }
                 }
             }
-            if (changed) f.writeText(seen.takeLast(60).joinToString("\n"))
+            if (changed) f.writeText(seen.toList().takeLast(60).joinToString("\n"))
         } catch (e: Exception) { }
     }
 
