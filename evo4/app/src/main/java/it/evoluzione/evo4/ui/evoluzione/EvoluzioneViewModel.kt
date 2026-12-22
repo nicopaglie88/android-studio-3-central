@@ -2,12 +2,6 @@ package it.evoluzione.evo4.ui.evoluzione
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawQuarterTypeVolumeLogic
-import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawWeekdayTopTypeLogic
-import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawWeekBlockTopTypeLogic
-import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawWeekendTopTypeLogic
-import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawMonthTopTypeLogic
-import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawMonthDecadeTopTypeLogic
 import it.evoluzione.evo4.data.googlehealth.GoogleHealthFetchOutcome
 import it.evoluzione.evo4.data.googlehealth.GoogleHealthImport
 import it.evoluzione.evo4.data.googlehealth.GoogleHealthMappingResult
@@ -35,17 +29,11 @@ import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawTypeFirstSeenLogic
 import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawCumulativeStagnationLogic
 import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawWindowEdgesLogic
 import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawDayCountDistributionLogic
-
-import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawReadResult
-import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawReadState
-import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawTransport
-import it.evoluzione.evo4.data.health.HealthConnectImport
-import it.evoluzione.evo4.data.health.HealthConnectPermissionRequest
-import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawDayToDayChangeLogic
 import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawTypePairOverlapLogic
-import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawTypeWeekdayCrossLogic
+import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawDayToDayChangeLogic
 import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawWeekdayPatternLogic
 import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawTypeFrequencyLogic
+import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawTypeWeekdayCrossLogic
 import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawWeekendSplitLogic
 import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawArchiveRowShareLogic
 import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawCountStabilityLogic
@@ -71,6 +59,23 @@ import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawHalfRecordVolumeLogic
 import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawTypeRecordConcentrationLogic
 import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawRecordGapStreakLogic
 import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawHalfTypeVolumeLogic
+import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawQuarterTypeVolumeLogic
+import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawWeekdayTopTypeLogic
+import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawWeekBlockTopTypeLogic
+import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawWeekendTopTypeLogic
+import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawMonthTopTypeLogic
+import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawMonthDecadeTopTypeLogic
+import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawCalendarWeekTopTypeLogic
+import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawCalendarQuarterTopTypeLogic
+import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawCalendarSemesterTopTypeLogic
+import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawCalendarYearTopTypeLogic
+import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawCalendarFiveYearTopTypeLogic
+import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawCalendarDecadeTopTypeLogic
+import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawReadResult
+import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawReadState
+import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawTransport
+import it.evoluzione.evo4.data.health.HealthConnectImport
+import it.evoluzione.evo4.data.health.HealthConnectPermissionRequest
 import it.evoluzione.evo4.data.health.HealthConnectReader
 import it.evoluzione.evo4.data.health.HcAvailability
 import it.evoluzione.evo4.data.repository.EvoRepository
@@ -320,13 +325,17 @@ class EvoluzioneViewModel(
                     (GoogleHealthRawWeekBlockTopTypeLogic.weekBlockTopTypeText(result.build, windowDates)?.let { " · $it" } ?: "") +
                     (GoogleHealthRawWeekendTopTypeLogic.weekendTopTypeText(result.build, windowDates)?.let { " · $it" } ?: "") +
                     (GoogleHealthRawMonthTopTypeLogic.monthTopTypeText(result.build, windowDates)?.let { " · $it" } ?: "") +
-                    (GoogleHealthRawMonthDecadeTopTypeLogic.monthDecadeTopTypeText(result.build, windowDates)?.let { " · $it" } ?: "")
-                
+                    (GoogleHealthRawMonthDecadeTopTypeLogic.monthDecadeTopTypeText(result.build, windowDates)?.let { " · $it" } ?: "") +
+                    (GoogleHealthRawCalendarWeekTopTypeLogic.calendarWeekTopTypeText(result.build, windowDates)?.let { " · $it" } ?: "") +
+                    (GoogleHealthRawCalendarQuarterTopTypeLogic.calendarQuarterTopTypeText(result.build, windowDates)?.let { " · $it" } ?: "") +
+                    (GoogleHealthRawCalendarSemesterTopTypeLogic.calendarSemesterTopTypeText(result.build, windowDates)?.let { " · $it" } ?: "") +
+                    (GoogleHealthRawCalendarYearTopTypeLogic.calendarYearTopTypeText(result.build, windowDates)?.let { " · $it" } ?: "") +
+                    (GoogleHealthRawCalendarFiveYearTopTypeLogic.calendarFiveYearTopTypeText(result.build, windowDates)?.let { " · $it" } ?: "") +
+                    (GoogleHealthRawCalendarDecadeTopTypeLogic.calendarDecadeTopTypeText(result.build, windowDates)?.let { " · $it" } ?: "")
                 if (result.truncated) {
                     "$base · lettura troncata al tetto pagine: dati oltre il tetto non letti"
                 } else {
                     base
-                    
                 }
             } else {
                 result.summary
