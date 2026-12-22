@@ -95,7 +95,12 @@ import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawCalendarTwentyTwoYear
 import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawCalendarTwentyThreeYearTopTypeLogic
 import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawCalendarTwentyFourYearTopTypeLogic
 import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawCalendarTwentyFiveYearTopTypeLogic
-
+import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawCalendarTwentySixYearTopTypeLogic
+import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawCalendarTwentySevenYearTopTypeLogic
+import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawCalendarTwentyNineYearTopTypeLogic
+import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawCalendarThirtyOneYearTopTypeLogic
+import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawCalendarThirtyYearTopTypeLogic
+import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawCalendarTwentyEightYearTopTypeLogic
 import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawReadResult
 import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawReadState
 import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawTransport
@@ -357,30 +362,36 @@ class EvoluzioneViewModel(
                     (GoogleHealthRawCalendarYearTopTypeLogic.calendarYearTopTypeText(result.build, windowDates)?.let { " · $it" } ?: "") +
                     (GoogleHealthRawCalendarFiveYearTopTypeLogic.calendarFiveYearTopTypeText(result.build, windowDates)?.let { " · $it" } ?: "") +
                     (GoogleHealthRawCalendarDecadeTopTypeLogic.calendarDecadeTopTypeText(result.build, windowDates)?.let { " · $it" } ?: "") +
-            (GoogleHealthRawCalendarTwentyYearTopTypeLogic.calendarTwentyYearTopTypeText(result.build, windowDates)?.let { " · $it" } ?: "") +
-            (GoogleHealthRawCalendarCenturyTopTypeLogic.calendarCenturyTopTypeText(result.build, windowDates)?.let { " · $it" } ?: "") +
-            (GoogleHealthRawCalendarMillenniumTopTypeLogic.calendarMillenniumTopTypeText(result.build, windowDates)?.let { " · $it" } ?: "") +
-            (GoogleHealthRawCalendarTwoYearTopTypeLogic.calendarTwoYearTopTypeText(result.build, windowDates)?.let { " · $it" } ?: "") +
-            (GoogleHealthRawCalendarThreeYearTopTypeLogic.calendarThreeYearTopTypeText(result.build, windowDates)?.let { " · $it" } ?: "") +
-            (GoogleHealthRawCalendarFourYearTopTypeLogic.calendarFourYearTopTypeText(result.build, windowDates)?.let { " · $it" } ?: "") +
+                    (GoogleHealthRawCalendarTwentyYearTopTypeLogic.calendarTwentyYearTopTypeText(result.build, windowDates)?.let { " · $it" } ?: "") +
+                    (GoogleHealthRawCalendarCenturyTopTypeLogic.calendarCenturyTopTypeText(result.build, windowDates)?.let { " · $it" } ?: "") +
+                    (GoogleHealthRawCalendarMillenniumTopTypeLogic.calendarMillenniumTopTypeText(result.build, windowDates)?.let { " · $it" } ?: "") +
+                    (GoogleHealthRawCalendarTwoYearTopTypeLogic.calendarTwoYearTopTypeText(result.build, windowDates)?.let { " · $it" } ?: "") +
+                    (GoogleHealthRawCalendarThreeYearTopTypeLogic.calendarThreeYearTopTypeText(result.build, windowDates)?.let { " · $it" } ?: "") +
+                    (GoogleHealthRawCalendarFourYearTopTypeLogic.calendarFourYearTopTypeText(result.build, windowDates)?.let { " · $it" } ?: "") +
                     (GoogleHealthRawCalendarSixYearTopTypeLogic.calendarSixYearTopTypeText(result.build, windowDates)?.let { " · $it" } ?: "") +
                     (GoogleHealthRawCalendarEightYearTopTypeLogic.calendarEightYearTopTypeText(result.build, windowDates)?.let { " · $it" } ?: "")
                     (GoogleHealthRawCalendarSevenYearTopTypeLogic.calendarSevenYearTopTypeText(result.build, windowDates)?.let { " · $it" } ?: "") +
                     (GoogleHealthRawCalendarNineYearTopTypeLogic.calendarNineYearTopTypeText(result.build, windowDates)?.let { " · $it" } ?: "") +
                     (GoogleHealthRawCalendarElevenYearTopTypeLogic.calendarElevenYearTopTypeText(result.build, windowDates)?.let { " · $it" } ?: "") +
                     (GoogleHealthRawCalendarTwelveYearTopTypeLogic.calendarTwelveYearTopTypeText(result.build, windowDates)?.let { " · $it" } ?: "") +
-            (GoogleHealthRawCalendarThirteenYearTopTypeLogic.calendarThirteenYearTopTypeText(result.build, windowDates)?.let { " · $it" } ?: "") +
-            (GoogleHealthRawCalendarFourteenYearTopTypeLogic.calendarFourteenYearTopTypeText(result.build, windowDates)?.let { " · $it" } ?: "") +
-            (GoogleHealthRawCalendarFifteenYearTopTypeLogic.calendarFifteenYearTopTypeText(result.build, windowDates)?.let { " · $it" } ?: "") +
-            (GoogleHealthRawCalendarSixteenYearTopTypeLogic.calendarSixteenYearTopTypeText(result.build, windowDates)?.let { " · $it" } ?: "") +
-            (GoogleHealthRawCalendarSeventeenYearTopTypeLogic.calendarSeventeenYearTopTypeText(result.build, windowDates)?.let { " · $it" } ?: "") +
-            (GoogleHealthRawCalendarEighteenYearTopTypeLogic.calendarEighteenYearTopTypeText(result.build, windowDates)?.let { " · $it" } ?: "") +
-            (GoogleHealthRawCalendarNineteenYearTopTypeLogic.calendarNineteenYearTopTypeText(result.build, windowDates)?.let { " · $it" } ?: "") +
-            (GoogleHealthRawCalendarTwentyOneYearTopTypeLogic.calendarTwentyOneYearTopTypeText(result.build, windowDates)?.let { " · $it" } ?: "") +
-            (GoogleHealthRawCalendarTwentyTwoYearTopTypeLogic.calendarTwentyTwoYearTopTypeText(result.build, windowDates)?.let { " · $it" } ?: "") +
-            (GoogleHealthRawCalendarTwentyThreeYearTopTypeLogic.calendarTwentyThreeYearTopTypeText(result.build, windowDates)?.let { " · $it" } ?: "") +
-            (GoogleHealthRawCalendarTwentyFourYearTopTypeLogic.calendarTwentyFourYearTopTypeText(result.build, windowDates)?.let { " · $it" } ?: "") +
-            (GoogleHealthRawCalendarTwentyFiveYearTopTypeLogic.calendarTwentyFiveYearTopTypeText(result.build, windowDates)?.let { " · $it" } ?: "")
+                    (GoogleHealthRawCalendarThirteenYearTopTypeLogic.calendarThirteenYearTopTypeText(result.build, windowDates)?.let { " · $it" } ?: "") +
+                    (GoogleHealthRawCalendarFourteenYearTopTypeLogic.calendarFourteenYearTopTypeText(result.build, windowDates)?.let { " · $it" } ?: "") +
+                    (GoogleHealthRawCalendarFifteenYearTopTypeLogic.calendarFifteenYearTopTypeText(result.build, windowDates)?.let { " · $it" } ?: "") +
+                    (GoogleHealthRawCalendarSixteenYearTopTypeLogic.calendarSixteenYearTopTypeText(result.build, windowDates)?.let { " · $it" } ?: "") +
+                    (GoogleHealthRawCalendarSeventeenYearTopTypeLogic.calendarSeventeenYearTopTypeText(result.build, windowDates)?.let { " · $it" } ?: "") +
+                    (GoogleHealthRawCalendarEighteenYearTopTypeLogic.calendarEighteenYearTopTypeText(result.build, windowDates)?.let { " · $it" } ?: "") +
+                    (GoogleHealthRawCalendarNineteenYearTopTypeLogic.calendarNineteenYearTopTypeText(result.build, windowDates)?.let { " · $it" } ?: "") +
+                    (GoogleHealthRawCalendarTwentyOneYearTopTypeLogic.calendarTwentyOneYearTopTypeText(result.build, windowDates)?.let { " · $it" } ?: "") +
+                    (GoogleHealthRawCalendarTwentyTwoYearTopTypeLogic.calendarTwentyTwoYearTopTypeText(result.build, windowDates)?.let { " · $it" } ?: "") +
+                    (GoogleHealthRawCalendarTwentyThreeYearTopTypeLogic.calendarTwentyThreeYearTopTypeText(result.build, windowDates)?.let { " · $it" } ?: "") +
+                    (GoogleHealthRawCalendarTwentyFourYearTopTypeLogic.calendarTwentyFourYearTopTypeText(result.build, windowDates)?.let { " · $it" } ?: "") +
+                    (GoogleHealthRawCalendarTwentyFiveYearTopTypeLogic.calendarTwentyFiveYearTopTypeText(result.build, windowDates)?.let { " · $it" } ?: "") +
+                    (GoogleHealthRawCalendarTwentySixYearTopTypeLogic.calendarTwentySixYearTopTypeText(result.build, windowDates)?.let { " · $it" } ?: "") +
+                    (GoogleHealthRawCalendarTwentySevenYearTopTypeLogic.calendarTwentySevenYearTopTypeText(result.build, windowDates)?.let { " · $it" } ?: "") +
+                    (GoogleHealthRawCalendarTwentyEightYearTopTypeLogic.calendarTwentyEightYearTopTypeText(result.build, windowDates)?.let { " · $it" } ?: "") +
+                    (GoogleHealthRawCalendarTwentyNineYearTopTypeLogic.calendarTwentyNineYearTopTypeText(result.build, windowDates)?.let { " · $it" } ?: "") +
+                    (GoogleHealthRawCalendarThirtyYearTopTypeLogic.calendarThirtyYearTopTypeText(result.build, windowDates)?.let { " · $it" } ?: "") +
+                    (GoogleHealthRawCalendarThirtyOneYearTopTypeLogic.calendarThirtyOneYearTopTypeText(result.build, windowDates)?.let { " · $it" } ?: "")
                 if (result.truncated) {
                     "$base · lettura troncata al tetto pagine: dati oltre il tetto non letti"
                 } else {
