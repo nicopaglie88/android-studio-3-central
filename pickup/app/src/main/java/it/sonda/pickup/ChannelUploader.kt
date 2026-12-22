@@ -19,6 +19,16 @@ class ChannelUploader(private val ctx: Context) {
         root.put("app", "Analisi Fitbit")
         root.put("inviata_il", System.currentTimeMillis())
         try {
+            val t = File(ctx.filesDir, "api_out/tcx_report.txt")
+            if (t.exists()) root.put("report_tcx", t.readText())
+        } catch (e: Exception) { }
+        try {
+            val s = File(ctx.filesDir, "api_out/spo2_last.txt")
+            if (s.exists()) root.put("spo2_api", s.readText().trim())
+            val tp = File(ctx.filesDir, "api_out/temp_last.txt")
+            if (tp.exists()) root.put("temperatura_api", tp.readText().trim())
+        } catch (e: Exception) { }
+        try {
             val s = File(ctx.filesDir, "status.json")
             if (s.exists()) root.put("stato", JSONObject(s.readText()))
         } catch (e: Exception) { }

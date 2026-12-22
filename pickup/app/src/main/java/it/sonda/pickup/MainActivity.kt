@@ -168,12 +168,8 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val prefs = getSharedPreferences("pickup", Context.MODE_PRIVATE)
         val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(24, 24, 24, 24) }
-        root.addView(tv("ANALISI FITBIT", 20f))
-        val tabs = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        tabs.addView(btn("HOME") { showPage(0) })
-        tabs.addView(btn("DATI") { showPage(1) })
-        tabs.addView(btn("CANALE") { showPage(2) })
-        root.addView(tabs)
+        // Titolo e schede stanno nell'intestazione fissa (vedi setContentView
+        // piu' sotto): qui nel contenuto scorrevole restano solo le pagine.
 
         // ---------- HOME ----------
         pageHome = page()
@@ -278,8 +274,21 @@ class MainActivity : ComponentActivity() {
         canaleMsg = tv(canaleStatoTesto()); pageCanale.addView(canaleMsg)
         root.addView(pageCanale)
 
+        // Intestazione FISSA (titolo + schede sempre visibili) e sotto il
+        // contenuto scorrevole: prima tutto scorreva via e le schede si
+        // perdevano (segnalato da Nicola il 22/12 sera).
+        val outer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val header = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(24, 24, 24, 0) }
+        header.addView(tv("ANALISI FITBIT", 20f))
+        val tabs = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        tabs.addView(btn("HOME") { showPage(0) })
+        tabs.addView(btn("DATI") { showPage(1) })
+        tabs.addView(btn("CANALE") { showPage(2) })
+        header.addView(tabs)
+        outer.addView(header)
         val scroll = ScrollView(this); scroll.addView(root)
-        setContentView(scroll)
+        outer.addView(scroll)
+        setContentView(outer)
         GoogleApi.init { msg -> runOnUiThread { if (::apiLog.isInitialized) apiLog.text = msg } }
         showPage(0)
         refreshAll()
