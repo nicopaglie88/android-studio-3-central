@@ -55,6 +55,12 @@ class EvoluzioneViewModel(
      * solo se OK, persiste via applyGoogleHealth.
      */
     private val googleHealthRawReader: (suspend (List<String>) -> GoogleHealthRawReadResult)? = null,
+    /**
+     * Config grezzi effettiva in app (passo 250): da
+     * GoogleHealthRawWiring.configFromBuildKey in MainActivity.
+     * Default = chiave assente (stato onesto di oggi senza setup).
+     */
+    private val googleHealthRawConfig: GoogleHealthRawReadConfig = GoogleHealthRawReadConfig(),
 ) : ViewModel() {
 
     private val _state = MutableStateFlow<EvoluzioneUiState?>(null)
@@ -169,7 +175,7 @@ class EvoluzioneViewModel(
         if (ghRawRunning) return
         val reader = googleHealthRawReader
         if (reader == null) {
-            ghRawResultText = GoogleHealthRawTransport.readinessText(GoogleHealthRawReadConfig())
+            ghRawResultText = GoogleHealthRawTransport.readinessText(googleHealthRawConfig)
             viewModelScope.launch { refresh(today) }
             return
         }
@@ -236,11 +242,11 @@ class EvoluzioneViewModel(
             ghStatusText = GoogleHealthImport.statusText(ghServerConfigured, googleHealthOauthConsentGranted),
             ghSummary = ghSummary,
             ghRunning = ghRunning,
-            // Passi 248-249: esito dell'ultimo giro grezzi se presente;
-            // altrimenti nessuna chiave per-progetto in app oggi (blocco
-            // noto), quindi il testo dichiara la lettura non collegata.
+            // Passi 248-250: esito dell'ultimo giro grezzi se presente;
+            // altrimenti readiness sulla config reale cablata in app
+            // (chiave assente, o presente ma RLS senza percorso dedicato).
             ghRawText = ghRawResultText
-                ?: GoogleHealthRawTransport.readinessText(GoogleHealthRawReadConfig()),
+                ?: GoogleHealthRawTransport.readinessText(googleHealthRawConfig),
             ghRawRunning = ghRawRunning,
             hcCanRequestPermissions = availability != null &&
                 HealthConnectPermissionRequest.canRequest(availability, hcMissing),
