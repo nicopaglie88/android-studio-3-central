@@ -330,8 +330,9 @@ class MainActivity : ComponentActivity() {
         } catch (e: Exception) { statusView.text = "Stato non leggibile: ${e.message}" }
     }
 
-    // ---------- HOME: i dati di oggi da Health Connect ----------
+    // ---------- HOME: dashboard completa (primari + secondari) ----------
     private fun loadDashboard() {
+        dashView.text = "Lettura completa da Health Connect…"
         lifecycleScope.launch {
             val sb = StringBuilder()
             try {
@@ -340,29 +341,84 @@ class MainActivity : ComponentActivity() {
                 val startDay = LocalDate.now().atStartOfDay(zone).toInstant()
                 val now = Instant.now()
                 val range = TimeRangeFilter.between(startDay, now)
-                val steps = client.readRecords(ReadRecordsRequest(StepsRecord::class, range)).records.sumOf { it.count }
-                val dist = client.readRecords(ReadRecordsRequest(DistanceRecord::class, range)).records.sumOf { it.distance.inMeters }
-                val kcal = client.readRecords(ReadRecordsRequest(TotalCaloriesBurnedRecord::class, range)).records.sumOf { it.energy.inKilocalories }
-                val hrRecs = client.readRecords(ReadRecordsRequest(HeartRateRecord::class, range)).records
-                val hrSamples = hrRecs.flatMap { it.samples }
-                val hrLast = hrSamples.maxByOrNull { it.time }?.beatsPerMinute
-                val hrAvg = if (hrSamples.isNotEmpty()) hrSamples.sumOf { it.beatsPerMinute } / hrSamples.size else null
                 val week = TimeRangeFilter.between(now.minusSeconds(7 * 86_400), now)
-                val rest = client.readRecords(ReadRecordsRequest(RestingHeartRateRecord::class, week)).records.maxByOrNull { it.time }?.beatsPerMinute
-                val sleep = client.readRecords(ReadRecordsRequest(SleepSessionRecord::class, TimeRangeFilter.between(now.minusSeconds(36 * 3600), now))).records.maxByOrNull { it.endTime }
-                val weight = client.readRecords(ReadRecordsRequest(WeightRecord::class, TimeRangeFilter.between(now.minusSeconds(30L * 86_400), now))).records.maxByOrNull { it.time }
-                val spo2 = client.readRecords(ReadRecordsRequest(OxygenSaturationRecord::class, week)).records.maxByOrNull { it.time }
-                sb.append("OGGI\n")
-                sb.append("Passi: $steps · Distanza: ${Math.round(dist)} m · Calorie totali: ${Math.round(kcal)} kcal\n")
-                sb.append("Battito: ${hrLast?.toString() ?: "—"} bpm (ultimo) · medio ${hrAvg?.toString() ?: "—"} · a riposo ${rest?.toString() ?: "—"}\n")
+                val month = TimeRangeFilter.between(now.minusSeconds(30L * 86_400), now)
+                val quarter = TimeRangeFilter.between(now.minusSeconds(90L * 86_400), now)
+                suspend fun <T : androidx.health.connect.client.records.Record> oggi(k: kotlin.reflect.KClass<T>) =
+                    client.readRecords(ReadRecordsRequest(k, range)).records
+                suspend fun <T : androidx.health.connect.client.records.Record> ultimi(k: kotlin.reflect.KClass<T>, tr: TimeRangeFilter) =
+                    client.readRecords(ReadRecordsRequest(k, tr)).records
+                fun d(i: Instant) = fmtDay.format(Date.from(i))
+                fun kg(v: Double) = String.format(Locale.ITALY, "%.1f", v)
+
+                sb.append("══ PRIMARI (oggi, salvo data indicata) ══\n")
+                val stepsRec = oggi(StepsRecord::class)
+                sb.append("Passi: ${stepsRec.sumOf { it.count }}\n")
+                val perFonte = stepsRec.groupBy { it.metadata.dataOrigin.packageName }
+                    .entries.map { it.key to it.value.sumOf { r -> r.count } }.sortedByDescending { it.second }
+                if (perFonte.size > 1) sb.append("  per fonte: " + perFonte.joinToString(" · ") { "${it.first.substringAfterLast('.')} ${it.second}" } + "\n")
+                sb.append("Distanza: ${Math.round(oggi(DistanceRecord::class).sumOf { it.distance.inMeters })} m\n")
+                sb.append("Calorie totali: ${Math.round(oggi(TotalCaloriesBurnedRecord::class).sumOf { it.energy.inKilocalories })} kcal · attive: ${Math.round(oggi(ActiveCaloriesBurnedRecord::class).sumOf { it.energy.inKilocalories })} kcal\n")
+                val hrSamples = oggi(HeartRateRecord::class).flatMap { it.samples }
+                if (hrSamples.isNotEmpty()) {
+                    sb.append("Battito: ultimo ${hrSamples.maxByOrNull { it.time }?.beatsPerMinute} · medio ${hrSamples.sumOf { it.beatsPerMinute } / hrSamples.size} · max ${hrSamples.maxOf { it.beatsPerMinute }} bpm (${hrSamples.size} campioni)\n")
+                } else sb.append("Battito: —\n")
+                val rest = ultimi(RestingHeartRateRecord::class, week).maxByOrNull { it.time }
+                sb.append("Battito a riposo: ${rest?.let { "${it.beatsPerMinute} bpm (${d(it.time)})" } ?: "—"}\n")
+                val hrv = ultimi(HeartRateVariabilityRmssdRecord::class, week).maxByOrNull { it.time }
+                sb.append("HRV (RMSSD): ${hrv?.let { "${kg(it.heartRateVariabilityMillis)} ms (${d(it.time)})" } ?: "—"}\n")
+                val spo2 = ultimi(OxygenSaturationRecord::class, week).maxByOrNull { it.time }
+                sb.append("SpO2: ${spo2?.let { "${it.percentage.value}% (${d(it.time)})" } ?: "—"}\n")
+                val resp = ultimi(RespiratoryRateRecord::class, week).maxByOrNull { it.time }
+                sb.append("Frequenza respiratoria: ${resp?.let { "${it.rate} /min (${d(it.time)})" } ?: "—"}\n")
+                val sleep = ultimi(SleepSessionRecord::class, TimeRangeFilter.between(now.minusSeconds(36 * 3600), now)).maxByOrNull { it.endTime }
                 if (sleep != null) {
                     val mins = (sleep.endTime.epochSecond - sleep.startTime.epochSecond) / 60
                     sb.append("Sonno: ${fmt.format(Date.from(sleep.startTime))} → ${fmt.format(Date.from(sleep.endTime))} (${mins / 60}h ${mins % 60}m, ${sleep.stages.size} fasi)\n")
                 } else sb.append("Sonno: nessun dato recente\n")
-                sb.append("Peso: ${weight?.let { String.format(Locale.ITALY, "%.1f kg (%s)", it.weight.inKilograms, fmtDay.format(Date.from(it.time))) } ?: "—"}")
-                sb.append(" · SpO2: ${spo2?.let { "${it.percentage.value}%" } ?: "—"}")
+                val weight = ultimi(WeightRecord::class, quarter).maxByOrNull { it.time }
+                sb.append("Peso: ${weight?.let { "${kg(it.weight.inKilograms)} kg (${d(it.time)})" } ?: "—"}\n")
+                val allen = oggi(ExerciseSessionRecord::class)
+                sb.append("Allenamenti oggi: ${allen.size}\n")
+
+                sb.append("\n══ SECONDARI ══\n")
+                sb.append("Dislivello: ${kg(oggi(ElevationGainedRecord::class).sumOf { it.elevation.inMeters })} m · Piani: ${oggi(FloorsClimbedRecord::class).sumOf { it.floors }.toInt()}\n")
+                val vel = oggi(SpeedRecord::class).flatMap { it.samples }
+                sb.append("Velocità max oggi: ${if (vel.isNotEmpty()) "${kg(vel.maxOf { it.speed.inMetersPerSecond } * 3.6)} km/h" else "—"}\n")
+                val cad = oggi(StepsCadenceRecord::class).flatMap { it.samples }
+                sb.append("Cadenza passi media: ${if (cad.isNotEmpty()) "${cad.sumOf { it.rate } / cad.size} /min" else "—"}\n")
+                val fat = ultimi(BodyFatRecord::class, quarter).maxByOrNull { it.time }
+                sb.append("Grasso corporeo: ${fat?.let { "${it.percentage.value}% (${d(it.time)})" } ?: "—"}\n")
+                val vo2 = ultimi(Vo2MaxRecord::class, month).maxByOrNull { it.time }
+                sb.append("VO2 max: ${vo2?.let { "${it.vo2MillilitersPerMinuteKilogram} ml/kg/min (${d(it.time)})" } ?: "—"}\n")
+                val bmr = ultimi(BasalMetabolicRateRecord::class, month).maxByOrNull { it.time }
+                sb.append("Metabolismo basale: ${bmr?.let { "${it.basalMetabolicRate.inKilocaloriesPerDay} kcal/giorno (${d(it.time)})" } ?: "—"}\n")
+                val height = ultimi(HeightRecord::class, quarter).maxByOrNull { it.time }
+                sb.append("Altezza: ${height?.let { "${it.height.inMeters} m" } ?: "—"}\n")
+                val acqua = ultimi(BodyWaterMassRecord::class, quarter).maxByOrNull { it.time }
+                val ossea = ultimi(BoneMassRecord::class, quarter).maxByOrNull { it.time }
+                val magra = ultimi(LeanBodyMassRecord::class, quarter).maxByOrNull { it.time }
+                sb.append("Acqua corporea: ${acqua?.let { "${kg(it.mass.inKilograms)} kg" } ?: "—"} · Massa ossea: ${ossea?.let { "${kg(it.mass.inKilograms)} kg" } ?: "—"} · Massa magra: ${magra?.let { "${kg(it.mass.inKilograms)} kg" } ?: "—"}\n")
+                val pelle = ultimi(SkinTemperatureRecord::class, month).maxByOrNull { it.endTime }
+                sb.append("Temperatura pelle: ${pelle?.let { "${it.deltas.size} variazioni (${d(it.endTime)})" } ?: "—"}\n")
+                val tcorpo = ultimi(BodyTemperatureRecord::class, month).maxByOrNull { it.time }
+                val tbas = ultimi(BasalBodyTemperatureRecord::class, month).maxByOrNull { it.time }
+                sb.append("Temperatura corpo: ${tcorpo?.let { "${it.temperature.inCelsius} °C" } ?: "—"} · basale: ${tbas?.let { "${it.temperature.inCelsius} °C" } ?: "—"}\n")
+                val idra = oggi(HydrationRecord::class)
+                sb.append("Idratazione oggi: ${String.format(Locale.ITALY, "%.2f", idra.sumOf { it.volume.inLiters })} L (${idra.size} registrazioni)\n")
+                val nutr = oggi(NutritionRecord::class)
+                sb.append("Nutrizione oggi: ${Math.round(nutr.sumOf { it.energy?.inKilocalories ?: 0.0 })} kcal (${nutr.size} pasti)\n")
+                val glic = ultimi(BloodGlucoseRecord::class, month).maxByOrNull { it.time }
+                sb.append("Glicemia: ${glic?.let { "${it.level.inMillimolesPerLiter} mmol/L (${d(it.time)})" } ?: "—"}\n")
+                val press = ultimi(BloodPressureRecord::class, month).maxByOrNull { it.time }
+                sb.append("Pressione: ${press?.let { "${it.systolic.inMillimetersOfMercury}/${it.diastolic.inMillimetersOfMercury} mmHg (${d(it.time)})" } ?: "—"}\n")
+                val pot = oggi(PowerRecord::class).flatMap { it.samples }
+                sb.append("Potenza max oggi: ${if (pot.isNotEmpty()) "${pot.maxOf { it.power.inWatts }.toInt()} W" else "—"}\n")
+                val ped = oggi(CyclingPedalingCadenceRecord::class).flatMap { it.samples }
+                sb.append("Cadenza pedalata max: ${if (ped.isNotEmpty()) "${ped.maxOf { it.revolutionsPerMinute }.toInt()} rpm" else "—"}\n")
+                sb.append("Spinte sedia a rotelle oggi: ${oggi(WheelchairPushesRecord::class).sumOf { it.count }}")
             } catch (e: Exception) {
-                sb.append("Dati di oggi non leggibili: ${e.message}\nConcedi i permessi Health Connect dal pulsante in Home.")
+                sb.append("Dati non leggibili: ${e.message}\nConcedi i permessi Health Connect dal pulsante in Home.")
             }
             dashView.text = sb.toString()
         }
