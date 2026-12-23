@@ -6,6 +6,7 @@ import it.evoluzione.evo4.data.googlehealth.GoogleHealthFetchOutcome
 import it.evoluzione.evo4.data.googlehealth.GoogleHealthImport
 import it.evoluzione.evo4.data.googlehealth.GoogleHealthMappingResult
 import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawAuthBridge
+import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawCrashGuard
 import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawFailureHistory
 import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawFailureHistoryLogic
 import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawReadPolicy
@@ -390,12 +391,28 @@ class EvoluzioneViewModel(
             // (null = base 7 giorni; righe fuori finestra = 30).
             val previousBuild = ghRawLastBuild
             val windowDates = GoogleHealthRawRefetchWindow.windowDates(today.toString(), previousBuild)
-            val result = reader(windowDates)
+            // Passo 406: guardia anti-crash — un'eccezione del giro
+            // diventa un esito fallito DICHIARATO in schermata, mai
+            // un'uscita silenziosa dall'app (la cancellazione no).
+            val result = try {
+                reader(windowDates)
+            } catch (e: Exception) {
+                if (GoogleHealthRawCrashGuard.isCancellation(e)) throw e
+                GoogleHealthRawCrashGuard.guardedFailureResult(e)
+            }
             recordRawRoundTrip(result)
             ghRawResultText = if (result.state == GoogleHealthRawReadState.OK && result.build != null) {
                 ghRawLastBuild = result.build
                 ghRawHistory = GoogleHealthRawSessionHistoryLogic.record(ghRawHistory, result.build)
-                val applied = repository.applyGoogleHealth(result.build.outcome.mapping)
+                // Passo 406: anche la persistenza e' guardata: un
+                // suo fallimento dichiara applied=null (non scritto),
+                // mai un'uscita silenziosa dall'app.
+                val applied = try {
+                    repository.applyGoogleHealth(result.build.outcome.mapping)
+                } catch (e: Exception) {
+                    if (GoogleHealthRawCrashGuard.isCancellation(e)) throw e
+                    null
+                }
                 val base = GoogleHealthRawImport.summarize(
                     result.build, applied,
                     freshnessReferenceIso = java.time.Instant.now().toString(),
@@ -506,12 +523,25 @@ class EvoluzioneViewModel(
         ghRawRunning = true
         _state.value = _state.value?.copy(ghRawRunning = true)
         viewModelScope.launch {
-            val result = reader(windowDates)
+            // Passo 406: guardia anti-crash (vedi giro breve): il
+            // crash provato sul campo 2026-12-23 era su QUESTO tocco.
+            val result = try {
+                reader(windowDates)
+            } catch (e: Exception) {
+                if (GoogleHealthRawCrashGuard.isCancellation(e)) throw e
+                GoogleHealthRawCrashGuard.guardedFailureResult(e)
+            }
             recordRawRoundTrip(result)
             ghRawResultText = if (result.state == GoogleHealthRawReadState.OK && result.build != null) {
                 ghRawLastBuild = result.build
                 ghRawHistory = GoogleHealthRawSessionHistoryLogic.record(ghRawHistory, result.build)
-                val applied = repository.applyGoogleHealth(result.build.outcome.mapping)
+                // Passo 406: persistenza guardata come nel giro breve.
+                val applied = try {
+                    repository.applyGoogleHealth(result.build.outcome.mapping)
+                } catch (e: Exception) {
+                    if (GoogleHealthRawCrashGuard.isCancellation(e)) throw e
+                    null
+                }
                 GoogleHealthRawAuthBridge.historyWindowText(windowDates) + " · " +
                     GoogleHealthRawImport.summarize(
                         result.build, applied,

@@ -184,6 +184,32 @@ import it.evoluzione.evo4.ui.theme.EvoTokens
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Passo 406: registro dell'ultimo crash — un gestore di
+        // default che CONSERVA (commit sincrono) tipo/messaggio/
+        // thread/istante dell'eccezione non catturata nelle prefs
+        // Diagnostica e poi delega al gestore precedente: un nuovo
+        // crash lascia il dato del guasto leggibile in Diagnostica
+        // al riavvio, invece di sparire senza traccia (guasto provato
+        // sul campo il 2026-12-23: chiusura istantanea senza errori).
+        val crashPrefs = getSharedPreferences("evo4_diagnostica", MODE_PRIVATE)
+        val previousCrashHandler = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
+            try {
+                val record = it.evoluzione.evo4.data.googlehealth.GoogleHealthRawCrashGuard.crashRecord(
+                    throwable, thread.name, System.currentTimeMillis())
+                crashPrefs.edit().putString(
+                    "last_crash",
+                    it.evoluzione.evo4.data.googlehealth.GoogleHealthRawCrashGuard.serializeCrashRecord(record),
+                ).commit()
+            } catch (_: Exception) {
+                // Il registro non deve mai impedire la chiusura gestita.
+            }
+            if (previousCrashHandler != null) {
+                previousCrashHandler.uncaughtException(thread, throwable)
+            } else {
+                throw throwable
+            }
+        }
         val db = EvoDatabaseFactory.create(this)
         val repository = EvoRepository(
             dailyDao = db.dailyValueDao(),
@@ -462,6 +488,13 @@ class MainActivity : ComponentActivity() {
                 sdkInt = android.os.Build.VERSION.SDK_INT,
                 localDays = repository.snapshotsBetween("2000-01-01", today.toString()).size,
                 localPlans = repository.allPlans().size,
+                // Passo 406: ultimo crash conservato dal gestore in
+                // onCreate (prefs Diagnostica, chiave «last_crash»):
+                // entra in anteprima come «Ultimo errore» (redatto da
+                // Diagnostica); nessun crash registrato = null.
+                lastErrorText = it.evoluzione.evo4.data.googlehealth.GoogleHealthRawCrashGuard.crashRecordText(
+                    it.evoluzione.evo4.data.googlehealth.GoogleHealthRawCrashGuard.parseCrashRecord(
+                        diagnosticaPrefs.getString("last_crash", null))),
             )
         })
         val registroPrefs = getSharedPreferences("evo4_registro", MODE_PRIVATE)

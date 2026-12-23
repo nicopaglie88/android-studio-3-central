@@ -1,5 +1,8 @@
 package it.evoluzione.evo4.data.googlehealth
 
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
 /**
  * Cablaggio del lettore grezzi in app (passo 250, logica pura):
  * unico punto in cui la chiave per-progetto da build-time diventa la
@@ -48,6 +51,12 @@ object GoogleHealthRawWiring {
     ): (suspend (List<String>) -> GoogleHealthRawReadResult)? {
         if (!config.isConfigured) return null
         val client = GoogleHealthRawHttpClient(config, pageFetcher = pageFetcher)
-        return { dates -> client.read(dates) }
+        // Passo 406 (crash provato sul campo 2026-12-23): client.read
+        // fa rete BLOCCANTE via HttpURLConnection; eseguito sul thread
+        // del chiamante (viewModelScope = Main) sollevava
+        // NetworkOnMainThreadException non catturata e il processo
+        // moriva al tocco. Il giro gira SEMPRE su Dispatchers.IO,
+        // qui, unico punto di creazione del lettore.
+        return { dates -> withContext(Dispatchers.IO) { client.read(dates) } }
     }
 }

@@ -1,0 +1,137 @@
+package it.evoluzione.evo4.data.googlehealth
+
+import java.util.concurrent.CancellationException
+
+/**
+ * Guardia anti-crash dei giri grezzi + registro dell'ultimo crash
+ * (passo 406, guasto PROVATO SUL CAMPO il 2026-12-23 21:14/21:32:
+ * toccando «Sincronizza storico dai grezzi» l'app si chiudeva
+ * istantaneamente, 2 volte su 2, senza dialoghi ne' messaggi).
+ *
+ * DIAGNOSI (letta nel codice, non presunta):
+ * - il lettore di [GoogleHealthRawWiring.createReader] eseguiva
+ *   `client.read(dates)` SUL THREAD DEL CHIAMANTE: il ViewModel lo
+ *   invocava dentro `viewModelScope.launch` (dispatcher Main) senza
+ *   cambio di dispatcher e senza try/catch;
+ * - `client.read` fa rete bloccante via HttpURLConnection: sul thread
+ *   principale Android solleva NetworkOnMainThreadException, che e'
+ *   una RuntimeException — NON viene catturata dal catch (IOException)
+ *   del fetcher — e un'eccezione non catturata in una coroutine di
+ *   viewModelScope chiude il processo all'istante, senza dialogo.
+ *   Coerente col sintomo: chiusura immediata al tocco, nessun errore
+ *   mostrato, sessione valida presente (il lettore c'era e partiva).
+ *
+ * CORREZIONI:
+ * - radice: il lettore gira su Dispatchers.IO (in
+ *   [GoogleHealthRawWiring.createReader], unico punto di creazione);
+ * - guardia: [guardedFailureResult] riduce QUALSIASI eccezione non di
+ *   cancellazione del giro a un esito fallito DICHIARATO in schermata
+ *   (stato NETWORK_ERROR col dettaglio dell'eccezione): mai piu'
+ *   un'uscita silenziosa dall'app per questa via;
+ * - registro: [LastCrashRecord] conserva l'ultima eccezione non
+ *   catturata (tipo, messaggio troncato, thread, istante) in forma
+ *   serializzabile, cosi' un eventuale nuovo crash lascia il dato del
+ *   guasto leggibile in Diagnostica al riavvio (installazione del
+ *   gestore in MainActivity; la redazione finale resta a Diagnostica).
+ *
+ * Nessuna rete, nessun Android API in questo file (solo nomi di
+ * eccezioni e testi): logica pura, provata su host.
+ */
+
+/** Ultima eccezione non catturata conservata per la Diagnostica. */
+data class LastCrashRecord(
+    val atEpochMillis: Long,
+    val threadName: String,
+    val type: String,
+    val message: String,
+)
+
+object GoogleHealthRawCrashGuard {
+
+    /** Tetto dichiarato del messaggio conservato/mostrato: oltre, troncato dichiarato. */
+    const val MAX_MESSAGE_CHARS: Int = 200
+
+    /** La cancellazione di una coroutine NON e' un guasto: va sempre rilanciata. */
+    fun isCancellation(e: Throwable): Boolean = e is CancellationException
+
+    /** Nome breve del tipo di eccezione (mai il messaggio intero qui). */
+    fun exceptionType(e: Throwable): String = e.javaClass.simpleName.ifBlank { "Eccezione" }
+
+    /** Messaggio dell'eccezione ripulito (una riga) e troncato al tetto dichiarato. */
+    fun exceptionMessage(e: Throwable): String {
+        val raw = (e.message ?: "").replace('\n', ' ').replace('\r', ' ').trim()
+        if (raw.isEmpty()) return "nessun messaggio dall'eccezione"
+        return if (raw.length > MAX_MESSAGE_CHARS) raw.take(MAX_MESSAGE_CHARS) + "…" else raw
+    }
+
+    /** Dettaglio dichiarato del giro interrotto da un'eccezione catturata. */
+    fun guardedDetail(e: Throwable): String =
+        "Giro grezzi interrotto da un'eccezione catturata in app " +
+            "(${exceptionType(e)}: ${exceptionMessage(e)}): nessuna uscita silenziosa, " +
+            "nessun dato scritto da questo giro"
+
+    /**
+     * Esito fallito DICHIARATO da mostrare in schermata per un giro
+     * interrotto da un'eccezione catturata: build nulla (nessuna
+     * persistenza da un giro guasto), stato NETWORK_ERROR (il giro non
+     * ha prodotto una lettura valida), dettaglio = [guardedDetail].
+     */
+    fun guardedFailureResult(e: Throwable): GoogleHealthRawReadResult {
+        val detail = guardedDetail(e)
+        return GoogleHealthRawReadResult(
+            state = GoogleHealthRawReadState.NETWORK_ERROR,
+            failure = GoogleHealthRawReadFailure(
+                GoogleHealthRawReadState.NETWORK_ERROR, null, detail),
+            build = null, pagesUsed = 0, truncated = false,
+            summary = detail,
+        )
+    }
+
+    /** Record del crash da conservare: tipo, messaggio troncato, thread e istante reali. */
+    fun crashRecord(e: Throwable, threadName: String, atEpochMillis: Long): LastCrashRecord =
+        LastCrashRecord(
+            atEpochMillis = atEpochMillis,
+            threadName = threadName.trim().ifBlank { "thread ignoto" },
+            type = exceptionType(e),
+            message = exceptionMessage(e),
+        )
+
+    /**
+     * Serializzazione a 4 campi «istante|thread|tipo|messaggio» con
+     * escape di %, | e a-capo: un solo valore, una sola riga, nessuna
+     * chiave o token viaggia qui dentro (solo nomi tecnici).
+     */
+    fun serializeCrashRecord(record: LastCrashRecord): String =
+        listOf(
+            record.atEpochMillis.toString(),
+            escapeField(record.threadName),
+            escapeField(record.type),
+            escapeField(record.message),
+        ).joinToString("|")
+
+    /** Parse tollerante: formato guasto o istante non valido = nessun record, mai un'eccezione. */
+    fun parseCrashRecord(raw: String?): LastCrashRecord? {
+        if (raw.isNullOrBlank()) return null
+        val parts = raw.split("|")
+        if (parts.size != 4) return null
+        val at = parts[0].toLongOrNull() ?: return null
+        if (at <= 0L) return null
+        val thread = unescapeField(parts[1])
+        val type = unescapeField(parts[2])
+        val message = unescapeField(parts[3])
+        if (type.isBlank()) return null
+        return LastCrashRecord(at, thread, type, message)
+    }
+
+    /** Testo per la Diagnostica («Ultimo errore»): record assente = null, mai un errore inventato. */
+    fun crashRecordText(record: LastCrashRecord?): String? {
+        if (record == null) return null
+        return "Crash registrato: ${record.type} su thread «${record.threadName}»: ${record.message}"
+    }
+
+    private fun escapeField(value: String): String =
+        value.replace("%", "%25").replace("|", "%7C").replace("\n", "%0A").replace("\r", "%0D")
+
+    private fun unescapeField(value: String): String =
+        value.replace("%0D", "\r").replace("%0A", "\n").replace("%7C", "|").replace("%25", "%")
+}
