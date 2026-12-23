@@ -31,8 +31,10 @@ data class MonitorState(
     val startedAtSec: Long? = null,
     val ticks: List<DetectionTick> = emptyList(),
     val rejectedPersistedRows: Int = 0,
+    /** Passo 411: base FC a riposo reale (RestingHrBaseLogic) per l'analisi sforzo; null = non calcolabile dichiarata. */
+    val restingHrBaseBpm: Int? = null,
 ) {
-    val result: DetectionResult get() = runDetection(ticks)
+    val result: DetectionResult get() = runDetection(ticks, restingHrBaseBpm = restingHrBaseBpm)
 }
 
 object SessionMonitorLogic {

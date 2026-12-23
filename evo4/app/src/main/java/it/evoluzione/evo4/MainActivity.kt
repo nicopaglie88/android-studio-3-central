@@ -342,6 +342,24 @@ class MainActivity : ComponentActivity() {
         sessionMonitorViewModel.serviceStopHook = { it.evoluzione.evo4.ui.sessioni.SessionMonitorService.stop(this) }
         sessionMonitorViewModel.onDetection = { result, ticks, running -> manualSessionViewModel.setMonitor(result, ticks, running) }
         sessionMonitorViewModel.load()
+        // Passo 411: base FC a riposo REALE per l'analisi sforzo, dai
+        // valori giornalieri locali (Room) dei 28 giorni prima di oggi
+        // (RestingHrBaseLogic: >=7 giorni plausibili, altrimenti nessuna
+        // base dichiarata). Calcolata una volta all'avvio e inoltrata a
+        // entrambi i ViewModel sessioni; un fallimento di lettura lascia
+        // la base assente (n.d.), mai un valore inventato.
+        lifecycleScope.launch {
+            runCatching {
+                val todayBase = java.time.LocalDate.now()
+                val snapsBase = repository.snapshotsBetween(
+                    todayBase.minusDays(28).toString(), todayBase.minusDays(1).toString())
+                val baseBpm = it.evoluzione.evo4.ui.sessioni.RestingHrBaseLogic.baseFromDailyValues(
+                    snapsBase.mapNotNull { s -> s.value("resting_hr_bpm")?.let { v -> s.recordDate to v } },
+                    todayBase.toString())
+                sessionMonitorViewModel.setRestingBase(baseBpm)
+                manualSessionViewModel.setRestingBase(baseBpm)
+            }
+        }
         val sedutaViewModel = SedutaViewModel(repository)
         val planEditViewModel = PlanEditViewModel(repository)
         val diarioViewModel = DiarioViewModel(repository)

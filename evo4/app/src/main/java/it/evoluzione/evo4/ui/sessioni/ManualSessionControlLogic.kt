@@ -42,11 +42,12 @@ fun stopManual(
     autoSessions: List<DetectedSession> = emptyList(),
     hrSamples: List<Pair<Long, Int>> = emptyList(),
     breathSamples: List<Pair<Long, Double>> = emptyList(),
+    restingHrBaseBpm: Int? = null,
 ): ManualControlResult {
     val type = state.activeType ?: return ManualControlResult(state, "nessuna sessione manuale in corso")
     val start = state.activeStartSec ?: return ManualControlResult(state, "nessuna sessione manuale in corso")
     val manual = ManualSession(type, start, nowSec)
-    val merged = mergeManualWithAuto(manual, autoSessions, hrSamples, breathSamples = breathSamples)
+    val merged = mergeManualWithAuto(manual, autoSessions, hrSamples, breathSamples = breathSamples, restingHrBaseBpm = restingHrBaseBpm)
         ?: return ManualControlResult(state, "fine non valida (fine <= inizio): sessione non chiusa")
     return ManualControlResult(
         state.copy(activeType = null, activeStartSec = null, closed = state.closed + merged),

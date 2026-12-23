@@ -223,3 +223,12 @@ strumentato è stato eseguito.
   4-60 atti/min non entra mai nei tick come valore attuale.
   Scenari (11), artefatti schermate chiave (7) e regressioni da
   campo (3) invariati.
+
+## Aggiunto al passo 411
+
+- Scenario `schermate_chiave` esteso (fronte 7): l'analisi sforzo
+  dichiara la base FC a riposo solo se reale — calcolata dai valori
+  giornalieri resting_hr_bpm dei 28 giorni prima del giorno della
+  sessione, almeno 7 giorni plausibili (30-120 bpm), giorno stesso
+  escluso; altrimenti sforzo senza base, mai stimata. Scenari (11),
+  artefatti schermate chiave (7) e regressioni da campo (3) invariati.

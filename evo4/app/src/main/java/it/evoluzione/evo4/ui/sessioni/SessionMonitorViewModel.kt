@@ -43,6 +43,17 @@ class SessionMonitorViewModel(private val store: SessionMonitorStore) : ViewMode
 
     fun attachController(c: SessionMonitorController) { controller = c }
 
+    /**
+     * Passo 411: base FC a riposo reale calcolata da MainActivity dai
+     * valori giornalieri locali (RestingHrBaseLogic); aggiorna lo stato
+     * e reinoltra il risultato del motore, cosi' l'analisi sforzo delle
+     * sessioni automatiche la dichiara. null = base non calcolabile.
+     */
+    fun setRestingBase(baseBpm: Int?) {
+        _state.value = _state.value.copy(restingHrBaseBpm = baseBpm)
+        onDetection?.invoke(_state.value.result, _state.value.ticks, _state.value.running)
+    }
+
     /** Hook del servizio foreground (passo 360): impostati da MainActivity. */
     var serviceStartHook: (() -> Unit)? = null
     var serviceStopHook: (() -> Unit)? = null

@@ -38,6 +38,12 @@ class ManualSessionViewModel(private val store: ManualSessionStore) : ViewModel(
     // lo stop del monitoraggio aggiorna lo stato, mai «attivo» per sempre.
     private var monitorRunning: Boolean = false
 
+    // Passo 411: base FC a riposo reale (RestingHrBaseLogic via
+    // MainActivity) per l'analisi sforzo alla chiusura manuale.
+    private var restingHrBaseBpm: Int? = null
+
+    fun setRestingBase(baseBpm: Int?) { restingHrBaseBpm = baseBpm }
+
     fun load() {
         _control.value = parseManualControl(store.readRaw())
         refreshView()
@@ -72,6 +78,6 @@ class ManualSessionViewModel(private val store: ManualSessionStore) : ViewModel(
         // Passo 409: anche i campioni respiro dei tick alimentano
         // l'analisi sforzo della sessione manuale chiusa.
         val breath = if (start != null) SessionMonitorLogic.breathSamplesIn(monitorTicks, start, nowSec) else emptyList()
-        apply(stopManual(_control.value, nowSec, monitorResult?.sessions ?: emptyList(), hr, breath))
+        apply(stopManual(_control.value, nowSec, monitorResult?.sessions ?: emptyList(), hr, breath, restingHrBaseBpm = restingHrBaseBpm))
     }
 }
