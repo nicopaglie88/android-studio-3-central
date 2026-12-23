@@ -133,6 +133,7 @@ fun OcrScreen(
                                 (c.tempo?.let { " · ${ocrTempoText(it)}" } ?: "") +
                                 (if (c.bodyweight) " · ${ocrBodyweightText()}" else "") +
                                 (if (c.superset) " · ${ocrSupersetText()}" else "") +
+                                (if (c.dropSet) " · ${ocrDropSetText()}" else "") +
                                 (if (c.toFailure) " · ${ocrFailureText()}" else "") +
                                 " · ${ocrStatusLabel(c.status)}",
                             style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim,
