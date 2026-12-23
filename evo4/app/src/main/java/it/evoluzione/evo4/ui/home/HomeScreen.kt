@@ -304,7 +304,13 @@ private fun EvoBottomBarBar(onQuickAdd: () -> Unit, onNavigate: (String) -> Unit
                     selected = item.destination.route == "oggi",
                     onClick = { if (item.destination.route != "oggi") onNavigate(item.destination.route) },
                     icon = { Text("•", color = EvoTokens.Silver) },
-                    label = { Text(item.destination.label) },
+                    // Passo 389: etichetta su UNA riga sola, parola mai spezzata
+                    // (NavLabelLogic) — «Allenamento» non deve piu' spezzarsi.
+                    label = {
+                        val spec = navLabelSpec(item.destination.label)
+                        Text(item.destination.label, maxLines = spec.maxLines, softWrap = spec.softWrap,
+                            style = MaterialTheme.typography.labelSmall.copy(fontSize = spec.fontSizeSp.sp))
+                    },
                 )
                 BottomBarItem.QuickAdd -> Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                     Box(Modifier.size(HomeDensity.QUICK_ADD_SIZE_DP.dp).offset(y = (-10).dp).clip(CircleShape).background(EvoTokens.Primary).clickable { onQuickAdd() }, contentAlignment = Alignment.Center) {

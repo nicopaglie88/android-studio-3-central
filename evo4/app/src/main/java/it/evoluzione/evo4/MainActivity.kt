@@ -1496,7 +1496,7 @@ class MainActivity : ComponentActivity() {
                                     showImpostazioni = true
                                 } else if (route == "aggiornamenti") {
                                     showAltro = false
-                                    aggiornamentiViewModel.load(installedVersionName, installedVersionCode)
+                                    aggiornamentiViewModel.load(installedVersionName, installedVersionCode, BuildConfig.RELEASE_LABEL)
                                     showAggiornamenti = true
                                 } else if (route == "account") {
                                     showAltro = false

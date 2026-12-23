@@ -23,9 +23,15 @@ data class AggiornamentiUiState(
  * @param versionName versionName del pacchetto installato; null/vuoto = non leggibile
  * @param versionCode versionCode del pacchetto installato; <=0 = non leggibile
  */
-fun buildAggiornamenti(versionName: String?, versionCode: Long): AggiornamentiUiState {
+fun buildAggiornamenti(versionName: String?, versionCode: Long, releaseLabel: String? = null): AggiornamentiUiState {
     val name = versionName?.trim().orEmpty()
+    // Passo 389: la release reale (es. «EVO4-703», da BuildConfig.RELEASE_LABEL
+    // alimentato dal numero di run CI) sta in testa, cosi' Nicola distingue le
+    // build a vista; senza etichetta di release resta il comportamento storico.
+    val release = releaseLabel?.trim().orEmpty()
     val versionLabel = when {
+        release.isNotEmpty() && name.isNotEmpty() && versionCode > 0 -> "Release installata: $release · versione $name (build $versionCode)"
+        release.isNotEmpty() -> "Release installata: $release"
         name.isNotEmpty() && versionCode > 0 -> "Versione installata: $name (build $versionCode)"
         name.isNotEmpty() -> "Versione installata: $name"
         versionCode > 0 -> "Versione installata: build $versionCode (nome versione non leggibile)"

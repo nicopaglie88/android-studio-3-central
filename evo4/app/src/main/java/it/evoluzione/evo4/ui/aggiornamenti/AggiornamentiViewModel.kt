@@ -30,19 +30,21 @@ class AggiornamentiViewModel(
     private var deferral: OtaDeferral? = null
     private var declaredPrevious: OtaVersion? = null
     private var referenceAt: String? = null
+    private var installedRelease: String? = null
 
     private fun current(message: String? = null): OtaUiState {
-        val s = buildOtaUiState(installedName, installedCode, declaredAvailable, deferral, declaredPrevious, referenceAt)
+        val s = buildOtaUiState(installedName, installedCode, declaredAvailable, deferral, declaredPrevious, referenceAt, installedRelease)
         return if (message == null) s else s.copy(savedMessage = message)
     }
 
     private fun persist(message: String) {
-        _state.value = persistOtaData(store, installedName, installedCode, declaredAvailable, deferral, declaredPrevious, referenceAt, message)
+        _state.value = persistOtaData(store, installedName, installedCode, declaredAvailable, deferral, declaredPrevious, referenceAt, message, installedRelease)
     }
 
-    fun load(versionName: String?, versionCode: Long) {
+    fun load(versionName: String?, versionCode: Long, releaseLabel: String? = null) {
         installedName = versionName
         installedCode = versionCode
+        installedRelease = releaseLabel
         val (avail, prev) = parseOtaDeclared(store.readDeclaredRaw())
         declaredAvailable = avail
         declaredPrevious = prev

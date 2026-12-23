@@ -150,8 +150,9 @@ fun buildOtaState(
     deferral: OtaDeferral?,
     previous: OtaVersion?,
     referenceAt: String?,
+    releaseLabel: String? = null,
 ): OtaState {
-    val installedLabel = buildAggiornamenti(installedName, installedCode).versionLabel
+    val installedLabel = buildAggiornamenti(installedName, installedCode, releaseLabel).versionLabel
     val declared = validVersion(available?.version)?.let { v ->
         available?.copy(version = v, publishedAt = parseOtaInstant(available.publishedAt))
     }
@@ -278,17 +279,18 @@ fun buildOtaUiState(
     deferral: OtaDeferral?,
     declaredPrevious: OtaVersion?,
     referenceAtRaw: String?,
+    releaseLabel: String? = null,
 ): OtaUiState {
     val referenceAt = parseOtaInstant(referenceAtRaw)
     return OtaUiState(
-        base = buildAggiornamenti(installedName, installedCode),
+        base = buildAggiornamenti(installedName, installedCode, releaseLabel),
         installedName = installedName,
         installedCode = installedCode,
         declaredAvailable = declaredAvailable,
         deferral = deferral,
         declaredPrevious = declaredPrevious,
         referenceAt = referenceAt,
-        ota = buildOtaState(installedName, installedCode, declaredAvailable, deferral, declaredPrevious, referenceAt),
+        ota = buildOtaState(installedName, installedCode, declaredAvailable, deferral, declaredPrevious, referenceAt, releaseLabel),
         channelConnected = false,
     )
 }
@@ -352,11 +354,12 @@ fun persistOtaData(
     declaredPrevious: OtaVersion?,
     referenceAt: String?,
     message: String = "Dati OTA dichiarati salvati su questo dispositivo",
+    releaseLabel: String? = null,
 ): OtaUiState {
     store.writeDeclaredRaw(serializeOtaDeclared(declaredAvailable, declaredPrevious))
     store.writeDeferralRaw(serializeOtaDeferral(deferral))
     store.writeReferenceRaw(referenceAt ?: "")
-    return buildOtaUiState(installedName, installedCode, declaredAvailable, deferral, declaredPrevious, referenceAt)
+    return buildOtaUiState(installedName, installedCode, declaredAvailable, deferral, declaredPrevious, referenceAt, releaseLabel)
         .copy(savedMessage = message)
 }
 
