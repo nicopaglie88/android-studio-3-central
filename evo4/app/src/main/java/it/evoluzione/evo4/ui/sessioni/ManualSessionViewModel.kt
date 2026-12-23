@@ -34,6 +34,9 @@ class ManualSessionViewModel(private val store: ManualSessionStore) : ViewModel(
     private var monitorResult: DetectionResult? = null
     private var monitorTicks: List<DetectionTick> = emptyList()
     private var monitorConnected: Boolean = false
+    // Passo 382: «collegato» non basta — la vista distingue attivo/fermo;
+    // lo stop del monitoraggio aggiorna lo stato, mai «attivo» per sempre.
+    private var monitorRunning: Boolean = false
 
     fun load() {
         _control.value = parseManualControl(store.readRaw())
@@ -41,15 +44,16 @@ class ManualSessionViewModel(private val store: ManualSessionStore) : ViewModel(
     }
 
     /** Il monitoraggio dichiara le sue automatiche: da qui la vista le mostra e lo stop manuale fonde con esse. */
-    fun setMonitor(result: DetectionResult, ticks: List<DetectionTick>) {
+    fun setMonitor(result: DetectionResult, ticks: List<DetectionTick>, running: Boolean = false) {
         monitorResult = result
         monitorTicks = ticks
         monitorConnected = true
+        monitorRunning = running
         refreshView()
     }
 
     private fun refreshView() {
-        _view.value = buildSessionsView(monitorResult, _control.value.closed, monitoringConnected = monitorConnected)
+        _view.value = buildSessionsView(monitorResult, _control.value.closed, monitoringConnected = monitorConnected, monitoringRunning = monitorRunning)
     }
 
     private fun apply(result: ManualControlResult) {

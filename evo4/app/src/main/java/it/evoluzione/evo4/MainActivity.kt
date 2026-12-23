@@ -254,7 +254,7 @@ class MainActivity : ComponentActivity() {
             })
         sessionMonitorViewModel.serviceStartHook = { it.evoluzione.evo4.ui.sessioni.SessionMonitorService.start(this) }
         sessionMonitorViewModel.serviceStopHook = { it.evoluzione.evo4.ui.sessioni.SessionMonitorService.stop(this) }
-        sessionMonitorViewModel.onDetection = { result, ticks -> manualSessionViewModel.setMonitor(result, ticks) }
+        sessionMonitorViewModel.onDetection = { result, ticks, running -> manualSessionViewModel.setMonitor(result, ticks, running) }
         sessionMonitorViewModel.load()
         val sedutaViewModel = SedutaViewModel(repository)
         val planEditViewModel = PlanEditViewModel(repository)

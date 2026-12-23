@@ -3,14 +3,18 @@ package it.evoluzione.evo4.ui.sessioni
 /**
  * Vista «Rilevamenti» (passo 356, fronte 7): righe oneste per sessioni
  * automatiche rilevate, candidati scartati e sessioni manuali fuse.
- * Il monitoraggio reale (sensori AR/cadenza/BLE) NON e' ancora cablato:
- * finche' [monitoringConnected] e' false la vista lo dichiara e non
- * mostra mai rilevamenti come se fossero live. I dati mostrati sono
- * solo quelli passati dal chiamante (registro persistito / motore).
+ * Il monitoraggio reale e' cablato (controller 357, BLE 359, servizio
+ * foreground 360, robustezza BLE 381), ma lo stato dichiarato resta
+ * distinto in tre casi (passo 382): mai collegato, collegato e IN
+ * ESECUZIONE, collegato ma FERMO — in quest'ultimo caso la vista
+ * mostra solo il registro gia' calcolato e dichiara che nessuna
+ * sessione nuova viene rilevata finche' il monitoraggio non riparte;
+ * mai rilevamenti presentati come live quando non lo sono.
  */
 
 data class SessionsViewState(
     val monitoringConnected: Boolean,
+    val monitoringRunning: Boolean,
     val monitoringNote: String,
     val autoRows: List<String>,
     val discardedRows: List<String>,
@@ -29,11 +33,16 @@ fun buildSessionsView(
     detection: DetectionResult?,
     manual: List<MergedSession>,
     monitoringConnected: Boolean,
+    monitoringRunning: Boolean = false,
 ): SessionsViewState {
-    val note = if (monitoringConnected)
-        "monitoraggio collegato: rilevamenti dal motore del passo 355"
-    else
-        "monitoraggio NON ancora collegato: sensori e battito reali entrano col cablaggio del servizio; qui vedi solo il registro manuale e i rilevamenti gia' calcolati"
+    val note = when {
+        monitoringConnected && monitoringRunning ->
+            "monitoraggio collegato e attivo: rilevamenti dal motore sui campioni reali"
+        monitoringConnected ->
+            "monitoraggio collegato ma FERMO: qui vedi solo i rilevamenti gia' calcolati dal registro; nessuna sessione nuova viene rilevata finche' non lo riavvii"
+        else ->
+            "monitoraggio mai avviato: qui vedi solo il registro manuale; le sessioni automatiche arrivano solo con il monitoraggio attivo"
+    }
     val autoRows = detection?.sessions?.map { s ->
         "${s.type} ${hhmm(s.startSec)}–${hhmm(s.endSec)} (${durText(s.durationSec)}) · segnali ${s.signals.joinToString("+")} · congruenza: ${s.congruenceNote}"
     } ?: emptyList()
@@ -44,10 +53,10 @@ fun buildSessionsView(
         "${m.type} ${hhmm(m.startSec)}–${hhmm(m.endSec)} (${durText(m.durationSec)}) · ${verdictText(m)}"
     }
     val empty = if (autoRows.isEmpty() && manualRows.isEmpty())
-        if (monitoringConnected)
-            "nessuna sessione registrata: avvia il monitoraggio o una sessione manuale"
+        if (monitoringConnected && !monitoringRunning)
+            "nessuna sessione registrata: riavvia il monitoraggio o avvia una sessione manuale"
         else
-            "nessuna sessione registrata: avvia una sessione manuale oppure attendi il cablaggio del monitoraggio"
+            "nessuna sessione registrata: avvia il monitoraggio o una sessione manuale"
     else null
-    return SessionsViewState(monitoringConnected, note, autoRows, discardedRows, manualRows, empty)
+    return SessionsViewState(monitoringConnected, monitoringRunning, note, autoRows, discardedRows, manualRows, empty)
 }

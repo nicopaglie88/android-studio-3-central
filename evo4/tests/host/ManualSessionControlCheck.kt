@@ -32,7 +32,7 @@ fun main() {
     ck(junk.closed.size == 1 && junk.isActive && junk.rejectedLines == 1, "tolleranza: $junk")
     // vista rilevamenti: monitoraggio non collegato dichiarato
     val view = buildSessionsView(null, back.closed, monitoringConnected = false)
-    ck(view.monitoringNote.contains("NON ancora collegato"), "nota onesta monitoraggio")
+    ck(view.monitoringNote.contains("mai avviato"), "nota onesta monitoraggio")
     ck(view.manualRows.size == 1 && view.manualRows[0].contains("combacia"), "riga manuale: ${view.manualRows}")
     val det = runDetection(listOf(DetectionTick(0, MovementKind.WALKING, 100), DetectionTick(60, MovementKind.WALKING, 100), DetectionTick(400, null, null)))
     val view2 = buildSessionsView(det, emptyList(), monitoringConnected = false)

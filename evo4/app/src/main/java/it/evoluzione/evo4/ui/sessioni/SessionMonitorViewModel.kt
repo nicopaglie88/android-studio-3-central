@@ -38,8 +38,8 @@ class SessionMonitorViewModel(private val store: SessionMonitorStore) : ViewMode
 
     private var controller: SessionMonitorController? = null
 
-    /** Inoltrato a ogni aggiornamento: (risultato motore, tick correnti). */
-    var onDetection: ((DetectionResult, List<DetectionTick>) -> Unit)? = null
+    /** Inoltrato a ogni aggiornamento: (risultato motore, tick correnti, monitoraggio in esecuzione). */
+    var onDetection: ((DetectionResult, List<DetectionTick>, Boolean) -> Unit)? = null
 
     fun attachController(c: SessionMonitorController) { controller = c }
 
@@ -50,7 +50,11 @@ class SessionMonitorViewModel(private val store: SessionMonitorStore) : ViewMode
     fun load() {
         val (ticks, rejected) = SessionMonitorLogic.parseTicks(store.readRaw() ?: "")
         _state.value = MonitorState(running = store.readRunning(), ticks = ticks, rejectedPersistedRows = rejected)
-        if (ticks.isNotEmpty()) onDetection?.invoke(_state.value.result, ticks)
+        // Passo 382: l'inoltro avviene SEMPRE, anche con registro vuoto:
+        // la vista deve sapere che il monitoraggio e' collegato (e se
+        // e' in esecuzione) anche prima del primo campione, mai restare
+        // allo stato «mai avviato» per un giro reale senza tick.
+        onDetection?.invoke(_state.value.result, ticks, _state.value.running)
     }
 
     /** Callback del controller Android: stato vero, persistenza e inoltro. */
@@ -58,7 +62,7 @@ class SessionMonitorViewModel(private val store: SessionMonitorStore) : ViewMode
         _state.value = newState
         store.writeRaw(SessionMonitorLogic.serializeTicks(newState.ticks))
         store.writeRunning(newState.running)
-        onDetection?.invoke(newState.result, newState.ticks)
+        onDetection?.invoke(newState.result, newState.ticks, newState.running)
     }
 
     fun startMonitor(nowSec: Long) {
