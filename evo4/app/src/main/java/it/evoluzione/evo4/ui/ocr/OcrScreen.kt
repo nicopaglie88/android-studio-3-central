@@ -122,7 +122,9 @@ fun OcrScreen(
                     Row {
                         Text(
                             "${c.name} · " +
-                                (if (c.sets != null && c.reps != null) "${c.sets}×${c.reps}" else "serie/ripetizioni non lette") +
+                                (if (c.sets != null && c.reps != null) "${c.sets}×${c.reps}"
+                                    else if (c.sets != null && c.durationSeconds != null) "${c.sets}×${ocrDurationTargetText(c.durationSeconds)}"
+                                    else "serie/ripetizioni non lette") +
                                 (c.weightKg?.let { " · ${formatOcrWeight(it)} kg" } ?: " · peso non letto") +
                                 " · ${ocrStatusLabel(c.status)}",
                             style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim,
@@ -218,7 +220,7 @@ fun OcrScreen(
                 }
                 state.importable.forEach { ex ->
                     Text(
-                        "${ex.name} · ${ex.sets}×${ex.reps}" +
+                        "${ex.name} · ${ex.sets}×${ocrImportedTargetText(ex)}" +
                             (ex.weightKg?.let { " · ${formatOcrWeight(it)} kg" } ?: " · peso non letto"),
                         style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
                     Spacer(Modifier.height((AppDensity.INNER_GAP_DP / 2).dp))

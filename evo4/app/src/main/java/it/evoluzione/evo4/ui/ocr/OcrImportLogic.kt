@@ -86,7 +86,7 @@ fun buildPlanFromOcrImport(
         }
         for (ex in dayExercises) {
             val before = plan.days[dayIndex].exercises.size
-            plan = addExercise(plan, dayIndex, ex.name, ex.sets, ocrRepsTargetText(ex.reps, ex.repsMax), ex.weightKg, ex.restSeconds, nowIso)
+            plan = addExercise(plan, dayIndex, ex.name, ex.sets, ocrImportedTargetText(ex), ex.weightKg, ex.restSeconds, nowIso)
             if (plan.days[dayIndex].exercises.size != before + 1) {
                 return OcrPlanImportResult(null,
                     "Esercizio «${ex.name}» rifiutato dalle regole scheda: importazione intera rifiutata, nessuna scheda parziale")
