@@ -224,6 +224,10 @@ class MainActivity : ComponentActivity() {
         // = derivazione assente, evidenza mai presunta).
         var aggiornamentiVmRef: AggiornamentiViewModel? = null
         var allegatiVmRef: AllegatiViewModel? = null
+        // Passo 385: riferimenti ai ViewModel Backup/Storici (costruiti
+        // piu' sotto) per le derivazioni checklist INC-03/INC-04.
+        var backupVmRef: BackupViewModel? = null
+        var storiciVmRef: StoriciViewModel? = null
         val evoluzioneViewModel = EvoluzioneViewModel(
             repository, it.evoluzione.evo4.data.health.HealthConnectReader(this),
             googleHealthRawReader = ghRawReader,
@@ -245,6 +249,24 @@ class MainActivity : ComponentActivity() {
                     s.queue.count { it.state == it.evoluzione.evo4.ui.allegati.UploadState.UPLOADED },
                     s.queue.count { it.state == it.evoluzione.evo4.ui.allegati.UploadState.LOCAL_ONLY },
                     s.queue.count { it.state == it.evoluzione.evo4.ui.allegati.UploadState.QUEUED },
+                )
+            },
+            backupChecklistProvider = {
+                val s = backupVmRef?.state?.value
+                if (s == null) null else it.evoluzione.evo4.ui.evoluzione.deriveBackupChecklistEvidence(
+                    exportBuilt = s.exportJson.isNotEmpty(),
+                    countsEmpty = s.counts.isEmpty,
+                    checksumOk = s.exportJson.isNotEmpty() &&
+                        it.evoluzione.evo4.ui.backup.verifyExport(s.exportJson).ok,
+                )
+            },
+            storiciChecklistProvider = {
+                val s = storiciVmRef?.state?.value
+                if (s == null) null else it.evoluzione.evo4.ui.evoluzione.deriveStoriciChecklistEvidence(
+                    built = true,
+                    weightRows = s.sections.getOrNull(0)?.rows?.size ?: 0,
+                    mealRows = s.sections.getOrNull(1)?.rows?.size ?: 0,
+                    workoutRows = s.sections.getOrNull(2)?.rows?.size ?: 0,
                 )
             },
         )
@@ -311,7 +333,9 @@ class MainActivity : ComponentActivity() {
         val misuraViewModel = MisuraViewModel(repository)
         val altroViewModel = AltroViewModel(repository)
         val storiciViewModel = StoriciViewModel(repository)
+        storiciVmRef = storiciViewModel
         val backupViewModel = BackupViewModel(repository)
+        backupVmRef = backupViewModel
         val excelExportPrefs = getSharedPreferences("evo4_excel", MODE_PRIVATE)
         val excelExportViewModel = it.evoluzione.evo4.ui.backup.ExcelExportViewModel(object : it.evoluzione.evo4.ui.backup.ExcelExportStore {
             override fun readRaw(): String? = excelExportPrefs.getString("sheets", null)

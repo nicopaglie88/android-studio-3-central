@@ -143,6 +143,13 @@ class EvoluzioneViewModel(
      */
     private val otaChecklistProvider: (() -> ChecklistDerivation?)? = null,
     private val attachmentChecklistProvider: (() -> ChecklistDerivation?)? = null,
+    /**
+     * Derivazioni checklist INC-03/INC-04 (passo 385): provider
+     * valutati a ogni refresh sugli stati REALI delle schermate
+     * Backup/Storici. Null = ripiego 383 sui giorni locali.
+     */
+    private val backupChecklistProvider: (() -> ChecklistDerivation?)? = null,
+    private val storiciChecklistProvider: (() -> ChecklistDerivation?)? = null,
 ) : ViewModel() {
 
     /** Lettore grezzi effettivo per questo giro: provider di sessione se presente, altrimenti quello fisso. */
@@ -466,6 +473,8 @@ class EvoluzioneViewModel(
     private suspend fun refresh(today: LocalDate) {
         val otaDerivation = otaChecklistProvider?.invoke()
         val attachmentDerivation = attachmentChecklistProvider?.invoke()
+        val backupDerivation = backupChecklistProvider?.invoke()
+        val storiciDerivation = storiciChecklistProvider?.invoke()
         val watermark = repository.watermark()
         val localDays = repository.snapshotsBetween("2000-01-01", today.toString()).size
         val reader = healthConnectReader
@@ -511,6 +520,10 @@ class EvoluzioneViewModel(
                     attachmentTransferOk = attachmentDerivation?.ok ?: false,
                     otaMissingDetail = otaDerivation?.missingDetail,
                     attachmentMissingDetail = attachmentDerivation?.missingDetail,
+                    backupOk = backupDerivation?.ok,
+                    storiciOk = storiciDerivation?.ok,
+                    backupMissingDetail = backupDerivation?.missingDetail,
+                    storiciMissingDetail = storiciDerivation?.missingDetail,
                 )
             ),
             hcCanRequestPermissions = availability != null &&

@@ -39,6 +39,14 @@ data class ChecklistEvidence(
     val otaMissingDetail: String? = null,
     /** Dettaglio del mancante INC-10 dalla derivazione 384; null = testo generico. */
     val attachmentMissingDetail: String? = null,
+    /** Esito derivazione INC-03 (passo 385); null = ripiego su localDataPresent (383). */
+    val backupOk: Boolean? = null,
+    /** Esito derivazione INC-04 (passo 385); null = ripiego su localDataPresent (383). */
+    val storiciOk: Boolean? = null,
+    /** Dettaglio del mancante INC-03 dalla derivazione 385; null = testo generico. */
+    val backupMissingDetail: String? = null,
+    /** Dettaglio del mancante INC-04 dalla derivazione 385; null = testo generico. */
+    val storiciMissingDetail: String? = null,
 )
 
 enum class ChecklistReadiness { PREREQUISITO_OK, IN_ATTESA, PARZIALE }
@@ -73,15 +81,17 @@ fun buildDeviceChecklist(evidence: ChecklistEvidence): DeviceChecklistState {
         ),
         item(
             "INC-03", "Backup/Export (backup gestito)",
-            evidence.localDataPresent,
-            "archivio locale con giorni di dati da includere nel backup: prerequisito presente, backup gestito integrale resta da collaudare sul dispositivo",
-            "archivio locale senza giorni di dati: nessun contenuto reale da sottoporre a backup in questa sessione",
+            evidence.backupOk ?: evidence.localDataPresent,
+            "export non vuoto costruito e checksum riverificato in questa sessione: prerequisito presente, backup gestito integrale resta da collaudare sul dispositivo",
+            evidence.backupMissingDetail
+                ?: "archivio locale senza giorni di dati: nessun contenuto reale da sottoporre a backup in questa sessione",
         ),
         item(
             "INC-04", "Storici (parita' e storico legacy locale)",
-            evidence.localDataPresent,
-            "storico locale presente in questa sessione: prerequisito presente, parita' col legacy resta da collaudare sul dispositivo",
-            "nessuno storico locale presente in questa sessione per il confronto di parita'",
+            evidence.storiciOk ?: evidence.localDataPresent,
+            "storico locale reale letto in questa sessione: prerequisito presente, parita' col legacy resta da collaudare sul dispositivo",
+            evidence.storiciMissingDetail
+                ?: "nessuno storico locale presente in questa sessione per il confronto di parita'",
         ),
         item(
             "INC-09", "Evoluzione/Fonti (motore, storico metadati e Health Connect)",
