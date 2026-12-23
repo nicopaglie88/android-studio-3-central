@@ -91,6 +91,10 @@ class MonitorService : Service() {
     private var sawWalk = false
     private var sawHr = false
     private var candidatesDiscarded = 0
+    // Sorgenti di segnale viste nel candidato/sessione corrente (2.18):
+    // finiscono nella sessione e nei candidati scartati, per la verifica
+    // di congruenza nella pagina Rilevamenti.
+    private val sigSources = mutableSetOf<String>()
     // Analisi sforzo (2.14): campioni respiro da Health Connect e FC a riposo.
     private val respSamples = ArrayList<Pair<Long, Double>>()
     private var restingHrCache = 0
@@ -344,6 +348,7 @@ class MonitorService : Service() {
         if (source == "BICICLETTA") sawBicycle = true
         if (source == "WALKING" || source == "ON_FOOT" || source == "CADENZA") sawWalk = true
         if (source == "BATTITO") sawHr = true
+        sigSources.add(source)
         if (sessionOpen) { sessionLastSignal = t; return }
         if (candidateStart == 0L) { candidateStart = t; engineLog("Candidato iniziato ($source)") }
         candidateLastSignal = t
@@ -396,7 +401,18 @@ class MonitorService : Service() {
         if (!sessionOpen && candidateStart > 0 && now - candidateLastSignal > 90_000) {
             engineLog("Candidato scartato (segnale perso prima dei 5 minuti)")
             candidatesDiscarded++
-            candidateStart = 0; sawRunning = false; sawBicycle = false; sawWalk = false; sawHr = false
+            // Registro scartati (2.18): quanto e' durato, con quali segnali,
+            // perche' non e' diventato sessione — serve a giudicare i falsi
+            // negativi nella pagina Rilevamenti.
+            try {
+                val c = JSONObject()
+                c.put("inizio", candidateStart); c.put("ultimo_segnale", candidateLastSignal)
+                c.put("durata_s", (candidateLastSignal - candidateStart) / 1000)
+                c.put("segnali", org.json.JSONArray(sigSources.toList()))
+                c.put("motivo", "segnale perso prima dei ${thrConfirmMs() / 60000} minuti di conferma")
+                File(filesDir, "candidati.jsonl").appendText(c.toString() + "\n")
+            } catch (e: Exception) { }
+            candidateStart = 0; sawRunning = false; sawBicycle = false; sawWalk = false; sawHr = false; sigSources.clear()
         }
         // chiusura: nessun segnale da troppo tempo (default 3 minuti)
         if (sessionOpen && now - sessionLastSignal >= thrCloseMs()) closeSession()
@@ -471,6 +487,7 @@ class MonitorService : Service() {
         for (s in respSamples) if (s.first in sessionStart..(end + 60_000)) { respSum += s.second; respN++ }
         val o = JSONObject()
         o.put("tipo", type); o.put("luogo", place)
+        o.put("segnali", org.json.JSONArray(sigSources.toList()))
         o.put("inizio", sessionStart); o.put("fine", end)
         o.put("durata_min", (end - sessionStart) / 60_000)
         o.put("passi", steps); o.put("percorso_m", Math.round(path))
@@ -489,7 +506,7 @@ class MonitorService : Service() {
         o.put("respiro_medio", if (respN > 0) Math.round(respSum / respN * 10) / 10.0 else -1.0); o.put("respiro_campioni", respN)
         try { File(filesDir, "sessions.jsonl").appendText(o.toString() + "\n") } catch (e: Exception) { }
         engineLog("SESSIONE CHIUSA: $type $place, ${(end - sessionStart) / 60_000} min, $steps passi, percorso ${Math.round(path)} m, HR medio ${if (hrN > 0) (hrSum / hrN).toString() else "—"}, carico ${Math.round(carico)}")
-        sessionOpen = false; candidateStart = 0; sawRunning = false; sawBicycle = false; sawWalk = false; sawHr = false
+        sessionOpen = false; candidateStart = 0; sawRunning = false; sawBicycle = false; sawWalk = false; sawHr = false; sigSources.clear()
         gpsFixes.clear()
         // Canale: invio automatico dell'istantanea a fine sessione, se attivo.
         val pp = getSharedPreferences("pickup", Context.MODE_PRIVATE)

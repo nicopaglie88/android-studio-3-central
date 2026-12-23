@@ -90,6 +90,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var dashView: TextView
     private lateinit var statusView: TextView
     private lateinit var sessionsView: TextView
+    private lateinit var candidatiView: TextView
     private lateinit var hcView: TextView
     private lateinit var markerView: TextView
     private lateinit var controlliView: TextView
@@ -188,8 +189,12 @@ class MainActivity : ComponentActivity() {
 
         // ---------- DATI ----------
         pageDati = page()
-        pageDati.addView(tv("SESSIONI RILEVATE IN AUTOMATICO", 16f))
+        pageDati.addView(tv("RILEVAMENTI AUTOMATICI — verifica di congruenza", 16f))
+        pageDati.addView(tv("Le sessioni che il motore ha rilevato da solo, con gli indizi che le hanno prodotte e una lettura di congruenza: servono a capire se una «camminata» era una camminata vera e uno «sforzo» una sala pesi vera. La lettura è automatica, dagli indizi: la parola finale è la tua."))
         sessionsView = tv("—"); pageDati.addView(sessionsView)
+        pageDati.addView(tv("CANDIDATI SCARTATI (iniziati e non confermati)", 16f))
+        pageDati.addView(tv("Rilevamenti partiti ma morti prima dei minuti di conferma: se qui c'è un tuo allenamento vero, la soglia va rivista."))
+        candidatiView = tv("—"); pageDati.addView(candidatiView)
         pageDati.addView(btn("CONFRONTO: COSA HA REGISTRATO GOOGLE HEALTH (7 giorni)") { confrontoHc() })
         hcView = tv(""); pageDati.addView(hcView)
         pageDati.addView(tv("CONTROLLO MANUALE (solo verifica dell'automatico)", 16f))
@@ -338,7 +343,7 @@ class MainActivity : ComponentActivity() {
         pageHome.visibility = if (i == 0) View.VISIBLE else View.GONE
         pageDati.visibility = if (i == 1) View.VISIBLE else View.GONE
         pageCanale.visibility = if (i == 2) View.VISIBLE else View.GONE
-        if (i == 1) { renderSessions(); renderLogs(); renderMarkers(); renderControlli() }
+        if (i == 1) { renderSessions(); renderCandidati(); renderLogs(); renderMarkers(); renderControlli() }
     }
 
     override fun onResume() {
@@ -380,6 +385,7 @@ class MainActivity : ComponentActivity() {
     private fun refreshAll() {
         refreshStatus()
         renderSessions()
+        renderCandidati()
         loadDashboard()
     }
 
@@ -591,22 +597,74 @@ class MainActivity : ComponentActivity() {
             val lines = f.readLines().filter { it.isNotBlank() }
             if (lines.isEmpty()) { sessionsView.text = "(nessuna sessione rilevata finora)"; return }
             val sb = StringBuilder()
-            for (line in lines.asReversed()) {
+            for (line in lines.asReversed().take(12)) {
                 val o = JSONObject(line)
-                sb.append("• ").append(o.optString("tipo")).append(" · ").append(o.optString("luogo"))
+                val tipo = o.optString("tipo"); val durata = o.optLong("durata_min")
+                val passi = o.optInt("passi"); val percorso = o.optInt("percorso_m")
+                val hrMedio = o.optInt("hr_medio"); val hrN = o.optInt("hr_campioni")
+                sb.append("• ").append(tipo).append(" · ").append(o.optString("luogo"))
                     .append(" · ").append(fmt.format(Date(o.optLong("inizio")))).append(" → ").append(fmt.format(Date(o.optLong("fine"))))
-                    .append(" · ").append(o.optLong("durata_min")).append(" min · ").append(o.optInt("passi")).append(" passi")
-                if (o.optInt("hr_campioni") > 0) sb.append(" · HR medio ").append(o.optInt("hr_medio")).append(", max ").append(o.optInt("hr_max"))
-                sb.append(" · percorso ").append(o.optInt("percorso_m")).append(" m\n")
+                    .append(" · ").append(durata).append(" min · ").append(passi).append(" passi")
+                if (hrN > 0) sb.append(" · HR medio ").append(hrMedio).append(", max ").append(o.optInt("hr_max"))
+                sb.append(" · percorso ").append(percorso).append(" m\n")
                 val zone = o.optJSONObject("zone")
                 if (zone != null) {
                     sb.append("    Sforzo: 100-119 ").append(zone.optDouble("f100_119_min")).append(" min · 120-139 ").append(zone.optDouble("f120_139_min")).append(" min · ≥140 ").append(zone.optDouble("sopra140_min")).append(" min · carico ").append(o.optLong("carico"))
                     if (o.optDouble("respiro_medio", -1.0) > 0) sb.append(" · respiro medio ").append(o.optDouble("respiro_medio")).append("/min")
                     sb.append("\n")
                 }
+                // Indizi + lettura di congruenza (2.18)
+                val cadenza = if (durata > 0 && passi >= 0) passi / durata else -1
+                val sig = o.optJSONArray("segnali")
+                val sigTxt = if (sig != null && sig.length() > 0) (0 until sig.length()).joinToString("+") { sig.optString(it) } else "n.d. (sessione di versione precedente)"
+                sb.append("    Indizi: segnali ").append(sigTxt)
+                if (cadenza >= 0) sb.append(" · cadenza media ").append(cadenza).append(" passi/min")
+                sb.append("\n")
+                val lettura = when (tipo) {
+                    "CAMMINATA" -> when {
+                        cadenza in 70..140 && percorso >= 150 -> "congruente con una camminata vera (passi e percorso coerenti)"
+                        cadenza in 70..140 -> "congruente con camminata (cadenza giusta; percorso GPS corto o assente: al chiuso o segnale debole)"
+                        cadenza in 0..49 -> "POCHI passi per una camminata: possibile falso positivo (telefono mosso senza camminare?)"
+                        cadenza > 150 -> "cadenza da corsa: forse era corsa, non camminata"
+                        else -> "congruenza non valutabile (passi non misurati)"
+                    }
+                    "CORSA" -> when {
+                        cadenza >= 140 -> "congruente con una corsa vera"
+                        cadenza in 0..139 -> "cadenza bassa per una corsa: forse camminata veloce"
+                        else -> "congruenza non valutabile (passi non misurati)"
+                    }
+                    "SFORZO" -> when {
+                        hrMedio >= 100 && cadenza in 0..49 -> "congruente con sala pesi: battito alto e telefono quasi fermo"
+                        hrMedio >= 100 -> "battito alto ma anche passi: piu' simile a cardio che a pesi"
+                        hrMedio in 1..99 -> "battito medio basso per uno sforzo: possibile falso positivo"
+                        else -> "congruenza non valutabile (battito assente)"
+                    }
+                    "BICICLETTA" -> if (percorso >= 500) "congruente (percorso lungo da bici)" else "pochi dati GPS: congruenza non valutabile"
+                    else -> "congruenza non valutabile"
+                }
+                sb.append("    Lettura: ").append(lettura).append("\n")
             }
             sessionsView.text = sb.toString()
         } catch (e: Exception) { sessionsView.text = "Sessioni non leggibili: ${e.message}" }
+    }
+
+    private fun renderCandidati() {
+        try {
+            val f = File(filesDir, "candidati.jsonl")
+            if (!f.exists()) { candidatiView.text = "(nessun candidato scartato finora)"; return }
+            val lines = f.readLines().filter { it.isNotBlank() }
+            if (lines.isEmpty()) { candidatiView.text = "(nessun candidato scartato finora)"; return }
+            val sb = StringBuilder()
+            for (line in lines.asReversed().take(8)) {
+                val o = JSONObject(line)
+                val sig = o.optJSONArray("segnali")
+                val sigTxt = if (sig != null && sig.length() > 0) (0 until sig.length()).joinToString("+") { sig.optString(it) } else "n.d."
+                sb.append("• ").append(fmt.format(Date(o.optLong("inizio"))))
+                    .append(" · durato ").append(String.format(java.util.Locale.ITALY, "%.1f", o.optLong("durata_s") / 60.0)).append(" min · segnali ").append(sigTxt)
+                    .append(" · ").append(o.optString("motivo")).append("\n")
+            }
+            candidatiView.text = sb.toString()
+        } catch (e: Exception) { candidatiView.text = "Candidati non leggibili: ${e.message}" }
     }
 
     // ---------- CONTROLLO MANUALE: verifica dell'automatico ----------

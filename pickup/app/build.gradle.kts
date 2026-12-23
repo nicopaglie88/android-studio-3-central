@@ -8,8 +8,8 @@ android {
         applicationId = "it.sonda.pickup"
         minSdk = 28
         targetSdk = 36
-        versionCode = 19
-        versionName = "2.17"
+        versionCode = 20
+        versionName = "2.18"
     }
     signingConfigs {
         create("sonda") {

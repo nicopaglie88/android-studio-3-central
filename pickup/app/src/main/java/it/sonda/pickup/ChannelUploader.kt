@@ -44,6 +44,12 @@ class ChannelUploader(private val ctx: Context) {
             root.put("sessioni", arr)
         } catch (e: Exception) { }
         try {
+            val arr = JSONArray()
+            val f = File(ctx.filesDir, "candidati.jsonl")
+            if (f.exists()) f.readLines().filter { it.isNotBlank() }.forEach { arr.put(JSONObject(it)) }
+            root.put("candidati_scartati", arr)
+        } catch (e: Exception) { }
+        try {
             val f = File(ctx.filesDir, "engine_log.txt")
             if (f.exists()) root.put("log_motore", f.readLines().takeLast(120).joinToString("\n"))
         } catch (e: Exception) { }
