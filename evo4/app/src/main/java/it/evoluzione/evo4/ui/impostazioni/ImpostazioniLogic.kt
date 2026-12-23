@@ -141,8 +141,7 @@ fun buildImpostazioni(settings: EvoSettings, savedMessage: String? = null): Impo
         weeklyWorkoutsText = "Obiettivo allenamenti a settimana: ${settings.weeklyWorkoutsGoal}",
         weightGoalText = "Obiettivo peso: $weightText" + if (settings.weightGoalKg != null) " kg" else "",
         summaryText = "Obiettivi personali salvati su questo dispositivo",
-        noteText = "Questi obiettivi sono locali: non modificano il fabbisogno " +
-            "calcolato dai tuoi dati reali né alcun dato sul server.",
+        noteText = "Obiettivi locali: non cambiano i dati sul server.",
         savedMessage = savedMessage,
     )
 }

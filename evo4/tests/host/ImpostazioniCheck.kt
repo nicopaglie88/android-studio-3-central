@@ -49,7 +49,7 @@ fun main() {
         "testi IT: $state"
     }
     check(buildImpostazioni(defaults).weightGoalText.contains("non impostato")) { "peso assente onesto" }
-    check(state.noteText.contains("non modificano il fabbisogno")) { "nota onesta locale: ${state.noteText}" }
+    check(state.noteText.contains("non cambiano i dati sul server")) { "nota onesta locale: ${state.noteText}" }
 
     // saveSettings + store in memoria: salvataggio valido persiste, rifiutato non tocca nulla.
     val store = MemStore()

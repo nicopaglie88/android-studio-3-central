@@ -112,18 +112,18 @@ private fun SettingsGroupsSection(
     onRemoveEntryState: (String) -> Unit,
 ) {
     var query by remember(state.query) { mutableStateOf(state.query) }
+    var showOther by remember { mutableStateOf(false) }
+    val layout = remember { buildSettingsLayout() }
     Column(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.Surface).padding(AppDensity.CARD_PADDING_DP.dp),
     ) {
-        Text("Gruppi Impostazioni (P1-35)", style = MaterialTheme.typography.titleMedium,
+        Text("Impostazioni quotidiane", style = MaterialTheme.typography.titleMedium,
             color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
-        Text(state.statusText, style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Gold)
+        Text(layout.statusText, style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
         Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
         Text(
-            "Gli stati mostrati sono solo quelli DICHIARATI qui e salvati in locale su questo dispositivo. " +
-                "Una voce senza stato dichiarato resta NON dichiarata, mai presunta impostata o predefinita. " +
-                "Questa vista dichiara gli stati e non applica modifiche: le impostazioni reali delle singole voci restano nelle loro schermate.",
+            "Stati solo dichiarati qui, salvati in locale. Le voci senza stato restano non dichiarate.",
             style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
         state.savedMessage?.let { msg ->
             Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
@@ -143,27 +143,46 @@ private fun SettingsGroupsSection(
         Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
         Text(state.search.statusText, style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
     }
-    state.search.groups.forEach { gr ->
-        Column(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.Surface).padding(AppDensity.CARD_PADDING_DP.dp),
-        ) {
-            Text("${gr.group.title} (${gr.group.checklistId})", style = MaterialTheme.typography.titleMedium,
-                color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
-            Text(gr.statusText, style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
-            gr.entries.forEach { r ->
-                Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
-                Text(r.statusText, style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver)
-                Row(horizontalArrangement = Arrangement.spacedBy(AppDensity.SCREEN_V_PADDING_DP.dp)) {
-                    SettingsEntryState.entries.forEach { st ->
-                        Text(st.label, style = MaterialTheme.typography.labelLarge,
-                            color = if (r.state == st) EvoTokens.Gold else EvoTokens.Primary,
-                            modifier = Modifier.clickable { onSetEntryState("${gr.group.id}/${r.entry.id}", st) })
-                    }
-                    if (r.state != null) {
-                        Text("Rimuovi stato", style = MaterialTheme.typography.labelLarge, color = EvoTokens.Primary,
-                            modifier = Modifier.clickable { onRemoveEntryState("${gr.group.id}/${r.entry.id}") })
-                    }
+    dailyGroupResults(layout, state.search.groups).forEach { gr ->
+        SettingsGroupCard(gr, onSetEntryState, onRemoveEntryState)
+    }
+    Text(
+        if (showOther) "Nascondi ${layout.otherHeaderText}" else layout.otherHeaderText,
+        style = MaterialTheme.typography.titleMedium, color = EvoTokens.Primary,
+        fontWeight = FontWeight.Bold,
+        modifier = Modifier.clickable { showOther = !showOther })
+    if (showOther) {
+        otherGroupResults(layout, state.search.groups).forEach { gr ->
+            SettingsGroupCard(gr, onSetEntryState, onRemoveEntryState)
+        }
+    }
+}
+
+@Composable
+private fun SettingsGroupCard(
+    gr: SettingsGroupResult,
+    onSetEntryState: (String, SettingsEntryState) -> Unit,
+    onRemoveEntryState: (String) -> Unit,
+) {
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.Surface).padding(AppDensity.CARD_PADDING_DP.dp),
+    ) {
+        Text("${gr.group.title} (${gr.group.checklistId})", style = MaterialTheme.typography.titleMedium,
+            color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
+        Text(gr.statusText, style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
+        gr.entries.forEach { r ->
+            Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
+            Text(r.statusText, style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver)
+            Row(horizontalArrangement = Arrangement.spacedBy(AppDensity.SCREEN_V_PADDING_DP.dp)) {
+                SettingsEntryState.entries.forEach { st ->
+                    Text(st.label, style = MaterialTheme.typography.labelLarge,
+                        color = if (r.state == st) EvoTokens.Gold else EvoTokens.Primary,
+                        modifier = Modifier.clickable { onSetEntryState("${gr.group.id}/${r.entry.id}", st) })
+                }
+                if (r.state != null) {
+                    Text("Rimuovi stato", style = MaterialTheme.typography.labelLarge, color = EvoTokens.Primary,
+                        modifier = Modifier.clickable { onRemoveEntryState("${gr.group.id}/${r.entry.id}") })
                 }
             }
         }
