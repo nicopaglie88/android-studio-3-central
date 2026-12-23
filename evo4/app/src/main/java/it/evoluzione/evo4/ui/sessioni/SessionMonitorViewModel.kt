@@ -20,9 +20,9 @@ interface SessionMonitorStore {
  *
  * Onesta': il monitoraggio parte SOLO da avvio esplicito in
  * Allenamento; non e' un servizio foreground 24/7 (non costruito,
- * dichiarato in work-state). Il client BLE HR non e' agganciato a
- * questo controller: i tick portano la cadenza del contapassi e l'HR
- * solo se un giorno il client sara' condiviso; mai campioni inventati.
+ * dichiarato in work-state). Dal passo 359 il controller ha un client
+ * BLE HR dedicato: i tick portano cadenza e HR solo se fresco
+ * (ponte BleHrMonitorBridge); mai campioni inventati.
  */
 class SessionMonitorViewModel(private val store: SessionMonitorStore) : ViewModel() {
 

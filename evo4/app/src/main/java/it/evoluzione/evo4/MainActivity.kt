@@ -240,15 +240,17 @@ class MainActivity : ComponentActivity() {
         // persistiti in «evo4_monitor», risultato del motore inoltrato
         // al ManualSessionViewModel (vista Rilevamenti + combacio allo
         // stop manuale). Avvio SOLO esplicito dalla schermata; NON e'
-        // un servizio foreground 24/7. Client BLE non agganciato qui:
-        // i tick portano la cadenza del contapassi (HR dichiarato assente).
+        // un servizio foreground 24/7. Client BLE HR agganciato dal
+        // passo 359 (client dedicato al monitoraggio, ponte puro con
+        // freschezza/watchdog): i tick portano cadenza e HR fresco.
         val monitorPrefs = getSharedPreferences("evo4_monitor", MODE_PRIVATE)
         val sessionMonitorViewModel = it.evoluzione.evo4.ui.sessioni.SessionMonitorViewModel(
             object : it.evoluzione.evo4.ui.sessioni.SessionMonitorStore {
                 override fun readRaw(): String? = monitorPrefs.getString("ticks", null)
                 override fun writeRaw(raw: String) { monitorPrefs.edit().putString("ticks", raw).apply() }
             })
-        val sessionMonitorController = it.evoluzione.evo4.ui.sessioni.SessionMonitorController(this, null) { s ->
+        val sessionMonitorController = it.evoluzione.evo4.ui.sessioni.SessionMonitorController(
+            this, it.evoluzione.evo4.data.ble.AndroidBleHeartRateClient(this)) { s ->
             sessionMonitorViewModel.onControllerState(s)
         }
         sessionMonitorViewModel.attachController(sessionMonitorController)

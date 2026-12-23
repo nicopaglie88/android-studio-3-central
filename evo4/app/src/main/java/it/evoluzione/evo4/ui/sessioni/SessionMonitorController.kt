@@ -6,6 +6,14 @@ import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import it.evoluzione.evo4.data.ble.AndroidBleHeartRateClient
+import it.evoluzione.evo4.data.ble.BleHrMonitorBridge
+import it.evoluzione.evo4.data.ble.BleHrMonitorState
+import it.evoluzione.evo4.data.ble.BlePhase
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.launch
 
 /**
  * Campionamento Android del monitoraggio sessioni (passo 357):
@@ -33,24 +41,49 @@ class SessionMonitorController(
 
     private var state = MonitorState()
     private val stepSamples = mutableListOf<Pair<Long, Long>>()
-    private var lastHrBpm: Int? = null
-    private var lastHrAtSec: Long = Long.MIN_VALUE
+    private var hrBridge = BleHrMonitorState()
+    private var lastCadence: Int? = null
+    private val scope = CoroutineScope(Dispatchers.Main)
+    private var phaseJob: Job? = null
 
     fun hasStepSensor(): Boolean = stepSensor != null
 
     fun start(nowSec: Long) {
         state = SessionMonitorLogic.start(state, nowSec)
         stepSensor?.let { sensorManager.registerListener(this, it, SensorManager.SENSOR_DELAY_NORMAL) }
-        bleClient?.onSample = { sample ->
-            lastHrBpm = sample.heartRateBpm
-            lastHrAtSec = System.currentTimeMillis() / 1000
+        // Passo 359: client BLE HR agganciato davvero — i campioni
+        // passano dal ponte puro (freschezza + watchdog) e ogni
+        // campione emette subito un tick con la cadenza corrente.
+        bleClient?.let { client ->
+            client.onSample = { sample ->
+                val atSec = System.currentTimeMillis() / 1000
+                hrBridge = BleHrMonitorBridge.onSample(hrBridge, sample.heartRateBpm, atSec)
+                emitTick(atSec)
+            }
+            phaseJob = scope.launch {
+                client.phase.collectLatest { phase ->
+                    if (phase == BlePhase.NOTIFYING) {
+                        hrBridge = BleHrMonitorBridge.onNotifying(hrBridge, System.currentTimeMillis() / 1000)
+                    }
+                }
+            }
+            client.start()
         }
         onState(state)
     }
 
     fun stop() {
         sensorManager.unregisterListener(this)
+        phaseJob?.cancel(); phaseJob = null
+        bleClient?.stop()
+        hrBridge = BleHrMonitorBridge.onStopped(hrBridge)
         state = SessionMonitorLogic.stop(state)
+        onState(state)
+    }
+
+    private fun emitTick(nowSec: Long) {
+        val hr = BleHrMonitorBridge.hrForTick(hrBridge, nowSec)
+        state = SessionMonitorLogic.onTick(state, SessionMonitorLogic.buildTick(nowSec, null, lastCadence, hr))
         onState(state)
     }
 
@@ -59,10 +92,8 @@ class SessionMonitorController(
         val nowSec = System.currentTimeMillis() / 1000
         stepSamples += nowSec to event.values[0].toLong()
         stepSamples.removeAll { it.first < nowSec - SessionMonitorLogic.CADENCE_WINDOW_SEC }
-        val cadence = SessionMonitorLogic.cadencePerMin(stepSamples, nowSec)
-        val hr = if (nowSec - lastHrAtSec <= 10) lastHrBpm else null
-        state = SessionMonitorLogic.onTick(state, SessionMonitorLogic.buildTick(nowSec, null, cadence, hr))
-        onState(state)
+        lastCadence = SessionMonitorLogic.cadencePerMin(stepSamples, nowSec)
+        emitTick(nowSec)
     }
 
     override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
