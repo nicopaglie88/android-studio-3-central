@@ -309,6 +309,10 @@ class EvoluzioneViewModel(
         } else {
             null
         }
+        // Passo 424: da questo giro in poi l'esito e' quello della
+        // sessione corrente (anche null): il ripristino all'apertura
+        // non deve mai resuscitare il record persistito.
+        ghRawResumeOutcomeSessionTouched = true
         // Passo 423: l'esito dichiarato si PERSISTE per slot, cosi'
         // sopravvive alla chiusura dell'app; nessun esito = record
         // cancellato, mai un esito stantio di un giro precedente.
@@ -342,6 +346,39 @@ class EvoluzioneViewModel(
     private var ghRawResumeNoticeText: String? = null
     /** Passo 422: esito della ripresa grezzi dichiarato in schermata (null = nessuna ripresa tentata). */
     private var ghRawResumeOutcomeText: String? = null
+    /** Passo 424: ripristino all'apertura dell'esito persistito (423) gia' tentato in questa sessione. */
+    private var ghRawResumeOutcomeRestoredAtOpen: Boolean = false
+    /** Passo 424: un giro di questa sessione ha gia' fissato/cancellato l'esito: il persistito non resuscita. */
+    private var ghRawResumeOutcomeSessionTouched: Boolean = false
+
+    /**
+     * Passo 424: all'apertura di Evoluzione (refresh) l'esito di
+     * ripresa persistito dal passo 423 torna visibile SENZA dover
+     * lanciare un giro: prima del 424 si ripristinava solo dentro
+     * il primo giro della sessione. La scelta tra i due slot e la
+     * precedenza della sessione sono nella logica pura
+     * GoogleHealthRawResumeOutcomeRestore; i record guasti sono
+     * gia' null dopo il parse del passo 423.
+     */
+    private fun ensureRawResumeOutcomeRestoredAtOpen() {
+        if (ghRawResumeOutcomeRestoredAtOpen) return
+        ghRawResumeOutcomeRestoredAtOpen = true
+        if (ghRawResumeOutcomeSessionTouched) return
+        val loader = rawResumeOutcomeLoader ?: return
+        runCatching {
+            val shortText = it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeOutcomeStore
+                .parseOutcomeText(loader(it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeStore.SLOT_SHORT))
+            val historyText = it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeOutcomeStore
+                .parseOutcomeText(loader(it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeStore.SLOT_HISTORY))
+            val picked = it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeOutcomeRestore.pick(
+                sessionTouched = ghRawResumeOutcomeSessionTouched,
+                sessionText = ghRawResumeOutcomeText,
+                shortText = shortText,
+                historyText = historyText,
+            )
+            if (picked != null && ghRawResumeOutcomeText == null) ghRawResumeOutcomeText = picked
+        }
+    }
     private var ghRawRunning: Boolean = false
     /**
      * Ultimo giro grezzi OK (passo 253): guida la finestra del giro
@@ -750,6 +787,8 @@ class EvoluzioneViewModel(
 
     private suspend fun refresh(today: LocalDate) {
         ensureRawFailureHistoryLoaded()
+        // Passo 424: esito ripresa persistito visibile gia' all'apertura.
+        ensureRawResumeOutcomeRestoredAtOpen()
         val otaDerivation = otaChecklistProvider?.invoke()
         val attachmentDerivation = attachmentChecklistProvider?.invoke()
         val backupDerivation = backupChecklistProvider?.invoke()

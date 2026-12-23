@@ -358,3 +358,15 @@ strumentato è stato eseguito.
   cancella il record (mai esiti stanti); un record guasto non
   mostra nessun esito. Scenari (11), artefatti schermate chiave
   (7) e regressioni da campo (3) invariati.
+
+## Aggiunto al passo 424
+
+- Scenario `schermate_chiave` esteso (fronte 1): l'esito della
+  ripresa grezzi persistito al passo 423 e' visibile gia'
+  ALL'APERTURA di Evoluzione, senza lanciare nessun giro (prima
+  si ripristinava solo dentro il primo giro della sessione);
+  con esiti su entrambi gli slot vince lo slot storico; un giro
+  della sessione corrente che ha fissato o cancellato l'esito
+  non viene mai scavalcato dal record persistito; record guasti
+  = nessun esito. Scenari (11), artefatti schermate chiave (7)
+  e regressioni da campo (3) invariati.
