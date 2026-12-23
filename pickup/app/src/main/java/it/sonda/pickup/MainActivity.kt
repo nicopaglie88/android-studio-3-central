@@ -296,6 +296,20 @@ class MainActivity : ComponentActivity() {
         barLp.gravity = android.view.Gravity.BOTTOM
         frame.addView(bar, barLp)
         setContentView(frame)
+        // Margini di sistema (2.11): con targetSdk 35+ Android disegna
+        // l'app a tutto schermo DIETRO la barra di stato e la barra di
+        // navigazione Samsung: era questa la causa di tutto — l'intestazione
+        // fissa della 2.9 finiva coperta in alto, la barra della 2.10
+        // coperta in basso e la prima riga della dashboard tagliata.
+        // Applicando gli insets come padding del contenitore, tutta
+        // l'interfaccia sta dentro l'area visibile.
+        frame.setOnApplyWindowInsetsListener { v, insets ->
+            v.setPadding(
+                insets.systemWindowInsetLeft, insets.systemWindowInsetTop,
+                insets.systemWindowInsetRight, insets.systemWindowInsetBottom
+            )
+            insets
+        }
         GoogleApi.init { msg -> runOnUiThread { if (::apiLog.isInitialized) apiLog.text = msg } }
         showPage(0)
         refreshAll()
@@ -436,7 +450,7 @@ class MainActivity : ComponentActivity() {
                 fun d(i: Instant) = fmtDay.format(Date.from(i))
                 fun kg(v: Double) = String.format(Locale.ITALY, "%.1f", v)
 
-                sb.append("══ ANALISI FITBIT 2.10 · PRIMARI (oggi, salvo data indicata) ══\n")
+                sb.append("══ ANALISI FITBIT 2.11 · PRIMARI (oggi, salvo data indicata) ══\n")
                 val stepsRec = oggi(StepsRecord::class)
                 // Totale ufficiale Health Connect (deduplicato: niente doppi
                 // conteggi da record sovrapposti), come fa Google Health.
