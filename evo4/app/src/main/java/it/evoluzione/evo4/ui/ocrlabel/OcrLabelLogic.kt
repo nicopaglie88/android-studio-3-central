@@ -51,9 +51,11 @@ data class LabelNutrients(
     val fiberG: Double?,
     val saltG: Double?,
     val portionGrams: Double?,
+    /** Colesterolo scritto in etichetta in mg per 100 g (passo 372); null = non scritto, mai stimato. */
+    val cholesterolMg: Double? = null,
 ) {
     val presentCount: Int get() = listOf(
-        kcalPer100, proteinG, carbsG, sugarsG, fatG, saturatedFatG, fiberG, saltG,
+        kcalPer100, proteinG, carbsG, sugarsG, fatG, saturatedFatG, fiberG, saltG, cholesterolMg,
     ).count { it != null }
 }
 
@@ -79,6 +81,7 @@ fun validateLabelNutrients(n: LabelNutrients): String? {
     if (n.portionGrams != null && (n.portionGrams.isNaN() || n.portionGrams.isInfinite() ||
             n.portionGrams < 1.0 || n.portionGrams > 2000.0)
     ) return "Porzione fuori intervallo (1-2000 g)"
+    if (bad(n.cholesterolMg, 2000.0)) return "Colesterolo fuori intervallo (0-2000 mg)"
     return null
 }
 
@@ -121,6 +124,7 @@ private val NUTRIENT_RULES = listOf(
     NutrientRule("sodium", listOf("sodio", "sodium")),
     NutrientRule("salt", listOf("sale", "salt")),
     NutrientRule("portion", listOf("porzione", "portion", "per porzione")),
+    NutrientRule("cholesterol", listOf("colesterolo", "cholesterol")),
 )
 
 /**
@@ -168,7 +172,15 @@ fun parseLabelLines(lines: List<String>): LabelParseResult {
         // Sale scritto in mg: dichiarato in g solo se l'unita' scritta e' mg (conversione di unita', non stima).
         // Sodio (passo 368): convertito in sale equivalente col fattore UE sodio x 2,5 (conversione
         // dichiarata, non stima); se l'etichetta scrive anche il sale, vale il sale scritto.
+        // Colesterolo (passo 372): conservato in mg come scritto; se l'unita' scritta e' g,
+        // conversione di unita' dichiarata (g x 1000); senza unita' scritta la riga resta
+        // non riconosciuta, mai un'unita' inventata.
+        if (rule.key == "cholesterol" && !lower.contains("mg") && !lower.contains(" g")) {
+            unrecognized += line
+            return@forEach
+        }
         val v = when {
+            rule.key == "cholesterol" && lower.contains(" g") && !lower.contains("mg") -> number * 1000.0
             rule.key == "sodium" -> {
                 val grams = if (lower.contains("mg") && !lower.contains(" g")) number / 1000.0 else number
                 labelSodiumToSalt(grams)
@@ -205,6 +217,7 @@ fun parseLabelLines(lines: List<String>): LabelParseResult {
         fiberG = values["fiber"],
         saltG = values["salt"] ?: values["sodium"],
         portionGrams = values["portion"],
+        cholesterolMg = values["cholesterol"],
     )
     val invalid = validateLabelNutrients(nutrients)
     if (nutrients.presentCount == 0) {
@@ -374,8 +387,10 @@ private fun num(v: Double?): String = v?.toString() ?: ""
 
 /**
  * Serializzazione deterministica del candidato, una riga:
- * nome|kcal|proteine|carboidrati|zuccheri|grassi|saturi|fibre|sale|porzione|stato
- * (vuoto = non scritto in etichetta; nome vuoto = non letto).
+ * nome|kcal|proteine|carboidrati|zuccheri|grassi|saturi|fibre|sale|porzione|stato|colesteroloMg
+ * (vuoto = non scritto in etichetta; nome vuoto = non letto; il campo
+ * colesterolo e' in coda dal passo 372, i formati legacy a 11 campi
+ * restano leggibili).
  */
 fun serializeLabelCandidate(candidate: LabelCandidate?): String {
     if (candidate == null) return ""
@@ -384,7 +399,7 @@ fun serializeLabelCandidate(candidate: LabelCandidate?): String {
         (candidate.name ?: "").replace("|", " ").replace("\n", " ").trim(),
         num(n.kcalPer100), num(n.proteinG), num(n.carbsG), num(n.sugarsG), num(n.fatG),
         num(n.saturatedFatG), num(n.fiberG), num(n.saltG), num(n.portionGrams),
-        candidate.status.name,
+        candidate.status.name, num(n.cholesterolMg),
     ).joinToString("|")
 }
 
@@ -397,13 +412,15 @@ fun serializeLabelCandidate(candidate: LabelCandidate?): String {
 fun parseLabelCandidate(raw: String?): LabelCandidate? {
     if (raw.isNullOrBlank()) return null
     val p = raw.split("|")
-    if (p.size != 11) return null
+    if (p.size !in 11..12) return null
     fun optDouble(i: Int): Double? = if (p[i].trim().isEmpty()) null else p[i].trim().toDoubleOrNull()
     for (i in 1..9) if (p[i].trim().isNotEmpty() && optDouble(i) == null) return null
+    if (p.size >= 12 && p[11].trim().isNotEmpty() && optDouble(11) == null) return null
     val status = runCatching { LabelReviewStatus.valueOf(p[10].trim()) }.getOrNull() ?: return null
     val nutrients = LabelNutrients(
         optDouble(1), optDouble(2), optDouble(3), optDouble(4), optDouble(5),
         optDouble(6), optDouble(7), optDouble(8), optDouble(9),
+        if (p.size >= 12) optDouble(11) else null,
     )
     if (validateLabelNutrients(nutrients) != null) return null
     if (nutrients.presentCount == 0) return null

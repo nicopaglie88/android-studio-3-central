@@ -67,6 +67,8 @@ data class OcrCandidate(
     val tempo: String? = null,
     /** Esercizio a corpo libero scritto in riga («corpo libero»/«BW», passo 371); false = non scritto, mai stimato. */
     val bodyweight: Boolean = false,
+    /** Esercizio «in superserie»/«superset» scritto in riga (passo 372); false = non scritto, mai stimato. */
+    val superset: Boolean = false,
 )
 
 /** Rifiuto dichiarato se un candidato non e' valido, altrimenti null. */
@@ -121,6 +123,9 @@ fun ocrTempoText(tempo: String): String = "tempo ${tempo.trim()}"
 /** Testo corpo libero per scheda/schermata (passo 371). */
 fun ocrBodyweightText(): String = "corpo libero"
 
+/** Testo superserie per scheda/schermata (passo 372). */
+fun ocrSupersetText(): String = "in superserie"
+
 /** Testo RIR per scheda/schermata: «RIR 2» (passo 370). */
 fun ocrRirText(rir: Int): String = "RIR $rir"
 
@@ -150,6 +155,7 @@ private val FAILURE_REGEX = Regex("""\b(?:a|al)\s+cedimento\b""", RegexOption.IG
 private val TEMPO_REGEX = Regex("""\btempo\s*:?\s*(\d{1,2}(?:\s*-\s*\d{1,2}){2,3})\b""", RegexOption.IGNORE_CASE)
 private val BODYWEIGHT_REGEX = Regex("""\b(?:corpo\s+libero|body\s*weight)\b""", RegexOption.IGNORE_CASE)
 private val BODYWEIGHT_BW_REGEX = Regex("""\bBW\b""")
+private val SUPERSET_REGEX = Regex("""\b(?:in\s+superset|in\s+superserie|superset|superserie)\b""", RegexOption.IGNORE_CASE)
 
 /** Testo target AMRAP per la scheda (passo 369). */
 fun ocrAmrapTargetText(): String = "AMRAP"
@@ -280,6 +286,9 @@ fun parseOcrLines(lines: List<String>): OcrParseResult {
         var bodyweight = false
         val bwMatch = BODYWEIGHT_REGEX.find(rest) ?: BODYWEIGHT_BW_REGEX.find(rest)
         if (bwMatch != null) { bodyweight = true; rest = rest.removeRange(bwMatch.range) }
+        var superset = false
+        val ssMatch = SUPERSET_REGEX.find(rest)
+        if (ssMatch != null) { superset = true; rest = rest.removeRange(ssMatch.range) }
         var rir: Int? = null
         val rirMatch = RIR_REGEX.find(rest)
         if (rirMatch != null) {
@@ -293,7 +302,7 @@ fun parseOcrLines(lines: List<String>): OcrParseResult {
             unrecognized += line
             return@forEach
         }
-        val candidate = OcrCandidate(name, sets, reps, weight, OcrReviewStatus.PROPOSTA, line, currentDay, restSeconds, repsMax, durationSeconds, rpe, amrap, toFailure, rir, tempo, bodyweight)
+        val candidate = OcrCandidate(name, sets, reps, weight, OcrReviewStatus.PROPOSTA, line, currentDay, restSeconds, repsMax, durationSeconds, rpe, amrap, toFailure, rir, tempo, bodyweight, superset)
         if (validateOcrCandidate(candidate) != null) unrecognized += line else candidates += candidate
     }
     return OcrParseResult(
@@ -336,6 +345,8 @@ data class OcrImportedExercise(
     val tempo: String? = null,
     /** Corpo libero scritto in riga (passo 371); all'import finisce nelle note dell'esercizio in scheda. */
     val bodyweight: Boolean = false,
+    /** Superserie scritta in riga (passo 372); all'import finisce nelle note dell'esercizio in scheda. */
+    val superset: Boolean = false,
 )
 
 /** Testo target completo di un esercizio importabile: ripetizioni (con intervallo) o durata a tempo. */
@@ -349,7 +360,8 @@ fun ocrImportedNotesText(ex: OcrImportedExercise): String? {
     val parts = listOfNotNull(ex.rpe?.let { ocrRpeText(it) }, ex.rir?.let { ocrRirText(it) },
         ex.tempo?.let { ocrTempoText(it) },
         if (ex.toFailure) ocrFailureText() else null,
-        if (ex.bodyweight) ocrBodyweightText() else null)
+        if (ex.bodyweight) ocrBodyweightText() else null,
+        if (ex.superset) ocrSupersetText() else null)
     return parts.takeIf { it.isNotEmpty() }?.joinToString(" · ")
 }
 
@@ -409,7 +421,7 @@ fun importableExercises(candidates: List<OcrCandidate>): List<OcrImportedExercis
     candidates.filter {
         (it.status == OcrReviewStatus.CONFERMATA || it.status == OcrReviewStatus.CORRETTA) &&
             validateOcrCandidate(it) == null && it.sets != null && (it.reps != null || it.durationSeconds != null || it.amrap)
-    }.map { OcrImportedExercise(it.name.trim(), it.sets!!, it.reps, it.weightKg, it.dayLabel, it.restSeconds, it.repsMax, it.durationSeconds, it.rpe, it.amrap, it.toFailure, it.rir, it.tempo, it.bodyweight) }
+    }.map { OcrImportedExercise(it.name.trim(), it.sets!!, it.reps, it.weightKg, it.dayLabel, it.restSeconds, it.repsMax, it.durationSeconds, it.rpe, it.amrap, it.toFailure, it.rir, it.tempo, it.bodyweight, it.superset) }
 
 data class OcrReviewState(
     val candidates: List<OcrCandidate>,
@@ -528,6 +540,7 @@ fun serializeOcrCandidates(candidates: List<OcrCandidate>): String =
             c.rir?.toString() ?: "",
             c.tempo ?: "",
             if (c.bodyweight) "1" else "",
+            if (c.superset) "1" else "",
         ).joinToString("|")
     }
 
@@ -541,7 +554,7 @@ fun parseOcrCandidates(raw: String?): List<OcrCandidate> {
     val out = mutableListOf<OcrCandidate>()
     raw.split("\n").forEach { line ->
         val p = line.split("|")
-        if (p.size !in 6..16) return@forEach
+        if (p.size !in 6..17) return@forEach
         fun optInt(i: Int): Int? = if (p[i].trim().isEmpty()) null else p[i].trim().toIntOrNull()
         fun optDouble(i: Int): Double? = if (p[i].trim().isEmpty()) null else p[i].trim().toDoubleOrNull()
         if (p[1].trim().isNotEmpty() && optInt(1) == null) return@forEach
@@ -554,6 +567,7 @@ fun parseOcrCandidates(raw: String?): List<OcrCandidate> {
         if (p.size == 13 && p[12].trim().isNotEmpty() && p[12].trim() != "1") return@forEach
         if (p.size == 14 && p[13].trim().isNotEmpty() && optInt(13) == null) return@forEach
         if (p.size >= 16 && p[15].trim().isNotEmpty() && p[15].trim() != "1") return@forEach
+        if (p.size >= 17 && p[16].trim().isNotEmpty() && p[16].trim() != "1") return@forEach
         val weight = if (p[3].trim().isEmpty()) null else p[3].trim().toDoubleOrNull()
         if (p[3].trim().isNotEmpty() && weight == null) return@forEach
         val status = runCatching { OcrReviewStatus.valueOf(p[4].trim()) }.getOrNull() ?: return@forEach
@@ -567,7 +581,8 @@ fun parseOcrCandidates(raw: String?): List<OcrCandidate> {
             if (p.size >= 13) p[12].trim() == "1" else false,
             if (p.size >= 14) optInt(13) else null,
             if (p.size >= 15) p[14].trim().takeIf { it.isNotEmpty() } else null,
-            if (p.size >= 16) p[15].trim() == "1" else false)
+            if (p.size >= 16) p[15].trim() == "1" else false,
+            if (p.size >= 17) p[16].trim() == "1" else false)
         if (validateOcrCandidate(candidate) != null) return@forEach
         out += candidate
     }
