@@ -33,6 +33,11 @@ fun AllenamentoScreen(
     onStartDay: (planId: String, dayPosition: Int) -> Unit = { _, _ -> },
     onResume: (sessionId: String) -> Unit = {},
     onEditPlans: () -> Unit = {},
+    manualControl: it.evoluzione.evo4.ui.sessioni.ManualControlState? = null,
+    sessionsView: it.evoluzione.evo4.ui.sessioni.SessionsViewState? = null,
+    manualMessage: String? = null,
+    onManualStart: (it.evoluzione.evo4.ui.sessioni.ManualSessionType) -> Unit = {},
+    onManualStop: () -> Unit = {},
 ) {
     Scaffold(containerColor = EvoTokens.Bg) { padding ->
         Column(
@@ -50,6 +55,48 @@ fun AllenamentoScreen(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.SurfaceAlt).padding(AppDensity.CARD_PADDING_DP.dp),
             ) {
                 Text(state.header, style = MaterialTheme.typography.titleMedium.copy(fontSize = AppDensity.ENTRY_TITLE_SP.sp), color = EvoTokens.Silver)
+            }
+            if (manualControl != null && sessionsView != null) {
+                Column(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.Surface).padding(AppDensity.CARD_PADDING_DP.dp),
+                ) {
+                    Text("Sessione manuale", style = MaterialTheme.typography.titleMedium.copy(fontSize = AppDensity.ENTRY_TITLE_SP.sp), color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
+                    if (manualControl.isActive) {
+                        Text("In corso: ${manualControl.activeType} — tocca STOP per chiudere e confrontare con l'automatica",
+                            style = MaterialTheme.typography.bodyMedium.copy(fontSize = AppDensity.BODY_SP.sp), color = EvoTokens.Primary)
+                        Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
+                        Text("STOP", style = MaterialTheme.typography.bodyMedium.copy(fontSize = AppDensity.BODY_SP.sp), color = EvoTokens.Primary,
+                            fontWeight = FontWeight.Bold, modifier = Modifier.clickable { onManualStop() })
+                    } else {
+                        Row(horizontalArrangement = Arrangement.spacedBy(AppDensity.CARD_SPACING_DP.dp)) {
+                            it.evoluzione.evo4.ui.sessioni.ManualSessionType.values().forEach { t ->
+                                Text("Avvia $t", style = MaterialTheme.typography.bodyMedium.copy(fontSize = AppDensity.BODY_SP.sp),
+                                    color = EvoTokens.Primary, fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.clickable { onManualStart(t) })
+                            }
+                        }
+                    }
+                    manualMessage?.let {
+                        Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
+                        Text(it, style = MaterialTheme.typography.bodySmall.copy(fontSize = AppDensity.SMALL_SP.sp), color = EvoTokens.SilverDim)
+                    }
+                }
+                Column(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.SurfaceAlt).padding(AppDensity.CARD_PADDING_DP.dp),
+                ) {
+                    Text("Rilevamenti", style = MaterialTheme.typography.titleMedium.copy(fontSize = AppDensity.ENTRY_TITLE_SP.sp), color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
+                    Text(sessionsView.monitoringNote, style = MaterialTheme.typography.bodySmall.copy(fontSize = AppDensity.SMALL_SP.sp), color = EvoTokens.SilverDim)
+                    sessionsView.emptyText?.let {
+                        Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
+                        Text(it, style = MaterialTheme.typography.bodySmall.copy(fontSize = AppDensity.SMALL_SP.sp), color = EvoTokens.Silver)
+                    }
+                    (sessionsView.manualRows + sessionsView.autoRows + sessionsView.discardedRows).forEach { row ->
+                        Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
+                        Text(row, style = MaterialTheme.typography.bodySmall.copy(fontSize = AppDensity.SMALL_SP.sp), color = EvoTokens.Silver)
+                    }
+                }
             }
             state.emptyText?.let {
                 Text(it, style = MaterialTheme.typography.bodyMedium.copy(fontSize = AppDensity.BODY_SP.sp), color = EvoTokens.Silver)

@@ -228,6 +228,13 @@ class MainActivity : ComponentActivity() {
         )
         val detailViewModel = DetailViewModel(repository)
         val allenamentoViewModel = AllenamentoViewModel(repository)
+        val manualSessionPrefs = getSharedPreferences("evo4_sessioni", MODE_PRIVATE)
+        val manualSessionViewModel = it.evoluzione.evo4.ui.sessioni.ManualSessionViewModel(
+            object : it.evoluzione.evo4.ui.sessioni.ManualSessionStore {
+                override fun readRaw(): String? = manualSessionPrefs.getString("registro", null)
+                override fun writeRaw(raw: String) { manualSessionPrefs.edit().putString("registro", raw).apply() }
+            })
+        manualSessionViewModel.load()
         val sedutaViewModel = SedutaViewModel(repository)
         val planEditViewModel = PlanEditViewModel(repository)
         val diarioViewModel = DiarioViewModel(repository)
@@ -1613,7 +1620,15 @@ class MainActivity : ComponentActivity() {
                             Text("Caricamento dati locali…", color = EvoTokens.Silver)
                         }
                     } else {
+                        val manualControl by manualSessionViewModel.control.collectAsState()
+                        val sessionsView by manualSessionViewModel.view.collectAsState()
+                        val manualMessage by manualSessionViewModel.message.collectAsState()
                         AllenamentoScreen(currentAllenamento,
+                            manualControl = manualControl,
+                            sessionsView = sessionsView,
+                            manualMessage = manualMessage,
+                            onManualStart = { t -> manualSessionViewModel.start(t, System.currentTimeMillis() / 1000) },
+                            onManualStop = { manualSessionViewModel.stop(System.currentTimeMillis() / 1000) },
                             onBack = { showAllenamento = false },
                             onStartDay = { planId, dayPos ->
                                 allenamentoViewModel.startDay(planId, dayPos) { sessionId ->
