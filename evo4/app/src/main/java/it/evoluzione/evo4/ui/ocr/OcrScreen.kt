@@ -134,6 +134,8 @@ fun OcrScreen(
                                 (if (c.bodyweight) " · ${ocrBodyweightText()}" else "") +
                                 (if (c.superset) " · ${ocrSupersetText()}" else "") +
                                 (if (c.dropSet) " · ${ocrDropSetText()}" else "") +
+                                (if (c.restPause) " · ${ocrRestPauseText()}" else "") +
+                                (if (c.pyramid) " · ${ocrPyramidText()}" else "") +
                                 (if (c.toFailure) " · ${ocrFailureText()}" else "") +
                                 " · ${ocrStatusLabel(c.status)}",
                             style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim,
