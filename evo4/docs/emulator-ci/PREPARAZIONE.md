@@ -212,3 +212,14 @@ strumentato è stato eseguito.
   conteggiata. Alla chiusura manuale l'analisi sforzo usa i campioni
   respiro dei tick nella finestra. Scenari (11), artefatti schermate
   chiave (7) e regressioni da campo (3) invariati.
+
+## Aggiunto al passo 410
+
+- Scenario `schermate_chiave` esteso (fronte 7): il respiro nei tick
+  arriva dal poll Health Connect del servizio di monitoraggio —
+  permesso READ_RESPIRATORY_RATE tra quelli richiesti (11 in
+  totale); senza permesso o senza campioni i tick portano respiro
+  n.d.; un campione piu' vecchio di 5 minuti o fuori banda
+  4-60 atti/min non entra mai nei tick come valore attuale.
+  Scenari (11), artefatti schermate chiave (7) e regressioni da
+  campo (3) invariati.

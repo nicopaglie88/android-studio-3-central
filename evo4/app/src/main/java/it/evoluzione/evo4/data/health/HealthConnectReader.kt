@@ -9,6 +9,7 @@ import androidx.health.connect.client.records.HeartRateRecord
 import androidx.health.connect.client.records.HeartRateVariabilityRmssdRecord
 import androidx.health.connect.client.records.OxygenSaturationRecord
 import androidx.health.connect.client.records.RestingHeartRateRecord
+import androidx.health.connect.client.records.RespiratoryRateRecord
 import androidx.health.connect.client.records.SleepSessionRecord
 import androidx.health.connect.client.records.StepsRecord
 import androidx.health.connect.client.records.WeightRecord
@@ -135,6 +136,26 @@ class HealthConnectReader(private val context: Context) {
             latestMeasuredAtIso = measuredInstants.maxOrNull()?.toString(),
             weightMeasuredAtIso = lastWeightRecord?.time?.toString(),
         )
+    }
+
+    /**
+     * Ultimo respiro reale da Health Connect (passo 410): legge i
+     * RespiratoryRateRecord nella finestra a ritroso dichiarata in
+     * [HealthConnectPlan] e delega alla logica pura la selezione
+     * (freschezza <= 5 min, banda plausibile). HC non disponibile,
+     * permesso respiro non concesso o nessun campione valido = null
+     * («respiro n.d.» nel monitoraggio), mai un valore inventato.
+     * Un errore di lettura si propaga al chiamante, che lo dichiara.
+     */
+    suspend fun readLatestBreathRate(nowSec: Long = System.currentTimeMillis() / 1000): Double? {
+        val client = clientOrNull() ?: return null
+        val end = java.time.Instant.ofEpochSecond(nowSec)
+        val start = java.time.Instant.ofEpochSecond(nowSec - HealthConnectPlan.BREATH_LOOKBACK_SEC)
+        val records = client.readRecords(
+            ReadRecordsRequest(RespiratoryRateRecord::class, TimeRangeFilter.between(start, end))
+        ).records
+        val samples = records.map { HealthConnectPlan.HcBreathSample(it.time.epochSecond, it.rate) }
+        return HealthConnectPlan.latestBreathRate(samples, nowSec)
     }
 
     /** Aggregati REALI dell'ultima finestra letta da [readWindow] (passo 380): vuoti prima di ogni giro. */

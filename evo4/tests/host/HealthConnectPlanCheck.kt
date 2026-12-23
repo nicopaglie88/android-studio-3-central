@@ -9,12 +9,12 @@ import it.evoluzione.evo4.data.health.SleepStageSegment
  * OUT_OF_BED/UNKNOWN in nessun totale, vuoto = null mai zero).
  */
 fun main() {
-    // Permessi: 10, sola lettura, prefisso reale, includono i campi mappati chiave.
+    // Permessi: 11, sola lettura, prefisso reale, includono i campi mappati chiave.
     val perms = HealthConnectPlan.READ_PERMISSIONS
-    check(perms.size == 10 && perms.all { it.startsWith("android.permission.health.READ_") }) { "permessi: $perms" }
+    check(perms.size == 11 && perms.all { it.startsWith("android.permission.health.READ_") }) { "permessi: $perms" }
     check("android.permission.health.READ_STEPS" in perms && "android.permission.health.READ_SLEEP" in perms && "android.permission.health.READ_WEIGHT" in perms) { "permessi chiave presenti" }
     check(HealthConnectPlan.missingPermissions(perms).isEmpty()) { "tutti concessi = nessun mancante" }
-    check(HealthConnectPlan.missingPermissions(setOf("android.permission.health.READ_STEPS")).size == 9) { "mancanti calcolati" }
+    check(HealthConnectPlan.missingPermissions(setOf("android.permission.health.READ_STEPS")).size == 10) { "mancanti calcolati" }
 
     // Disponibilità dagli stati SDK reali (1/2/3 verificati con javap sulla 1.1.0).
     check(HealthConnectPlan.availabilityFromSdkStatus(3) == HcAvailability.AVAILABLE) { "SDK_AVAILABLE" }
@@ -55,5 +55,5 @@ fun main() {
     check(HealthConnectPlan.meanRounded(emptyList()) == null && HealthConnectPlan.mean(emptyList()) == null) { "medie vuote null" }
     check(HealthConnectPlan.mean(listOf(97.0, 99.0)) == 98.0) { "media SpO2" }
 
-    println("HealthConnectPlanCheck OK: 10 permessi sola lettura 1.1.0, disponibilita' da stati SDK reali, finestra 7g con cavallo d'anno e rifiuti, sonno 330 (60/180/90) veglia 40 separata, generico 370 senza fasi inventate, vuoto mai zero")
+    println("HealthConnectPlanCheck OK: 11 permessi sola lettura 1.1.0, disponibilita' da stati SDK reali, finestra 7g con cavallo d'anno e rifiuti, sonno 330 (60/180/90) veglia 40 separata, generico 370 senza fasi inventate, vuoto mai zero")
 }

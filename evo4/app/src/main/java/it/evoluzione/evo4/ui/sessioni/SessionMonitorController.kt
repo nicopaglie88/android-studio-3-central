@@ -43,11 +43,12 @@ class SessionMonitorController(
     private val stepSamples = mutableListOf<Pair<Long, Long>>()
     private var hrBridge = BleHrMonitorState()
     private var lastCadence: Int? = null
-    // Passo 409: ultimo respiro REALE ricevuto dalla sorgente Health
-    // Connect (cucitura: la lettura RespiratoryRateRecord del reader HC
-    // e' il passo successivo dichiarato in work-state). Nessun valore
-    // ricevuto = null: i tick portano respiro nullo = «respiro n.d.»
-    // nell'analisi sforzo, mai un valore inventato.
+    // Passo 409/410: ultimo respiro REALE ricevuto dalla sorgente
+    // Health Connect: dal passo 410 il servizio di monitoraggio lo
+    // alimenta col poll del reader HC (RespiratoryRateRecord, solo
+    // campioni freschi e in banda, selezione in HealthConnectPlan).
+    // Nessun valore ricevuto = null: i tick portano respiro nullo =
+    // «respiro n.d.» nell'analisi sforzo, mai un valore inventato.
     @Volatile private var lastBreathPerMin: Double? = null
 
     /** Aggiorna l'ultimo respiro reale (atti/min); null lo dichiara ignoto. */

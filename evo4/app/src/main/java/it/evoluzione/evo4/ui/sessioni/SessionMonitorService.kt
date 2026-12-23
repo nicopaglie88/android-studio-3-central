@@ -14,6 +14,14 @@ import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import it.evoluzione.evo4.MainActivity
 import it.evoluzione.evo4.data.ble.AndroidBleHeartRateClient
+import it.evoluzione.evo4.data.health.HealthConnectPlan
+import it.evoluzione.evo4.data.health.HealthConnectReader
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 
 /**
  * Servizio foreground che ospita il monitoraggio sessioni (passo 360,
@@ -36,6 +44,8 @@ class SessionMonitorService : Service() {
 
     private var controller: SessionMonitorController? = null
     private var serviceState = SessionServiceState()
+    private val breathScope = CoroutineScope(Dispatchers.IO)
+    private var breathJob: Job? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -80,9 +90,31 @@ class SessionMonitorService : Service() {
         }
         controller = c
         c.start(nowSec)
+        startBreathPoll(c)
+    }
+
+    /**
+     * Poll respiro Health Connect (passo 410): ogni
+     * [HealthConnectPlan.BREATH_POLL_INTERVAL_SEC] secondi legge
+     * l'ultimo respiro reale e lo passa alla cucitura del controller
+     * (passo 409). Lettura fallita o nessun campione valido = respiro
+     * dichiarato ignoto (null), mai l'ultimo valore tenuto per buono
+     * oltre la sua freschezza.
+     */
+    private fun startBreathPoll(c: SessionMonitorController) {
+        breathJob?.cancel()
+        val reader = HealthConnectReader(this)
+        breathJob = breathScope.launch {
+            while (isActive) {
+                val breath = runCatching { reader.readLatestBreathRate() }.getOrNull()
+                c.updateBreathRate(breath)
+                delay(HealthConnectPlan.BREATH_POLL_INTERVAL_SEC * 1000)
+            }
+        }
     }
 
     private fun stopMonitoring() {
+        breathJob?.cancel(); breathJob = null
         controller?.stop()
         controller = null
         getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean(KEY_RUNNING, false).apply()
@@ -91,6 +123,7 @@ class SessionMonitorService : Service() {
     }
 
     override fun onDestroy() {
+        breathJob?.cancel(); breathJob = null
         controller?.stop()
         controller = null
         super.onDestroy()

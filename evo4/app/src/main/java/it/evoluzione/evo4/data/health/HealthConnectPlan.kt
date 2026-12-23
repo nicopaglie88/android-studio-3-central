@@ -64,6 +64,7 @@ object HealthConnectPlan {
         "android.permission.health.READ_OXYGEN_SATURATION",
         "android.permission.health.READ_HEART_RATE_VARIABILITY",
         "android.permission.health.READ_WEIGHT",
+        "android.permission.health.READ_RESPIRATORY_RATE",
     )
 
     fun availabilityFromSdkStatus(status: Int): HcAvailability = when (status) {
@@ -116,4 +117,35 @@ object HealthConnectPlan {
     /** Media di campioni decimali; lista vuota = null, mai zero. */
     fun mean(values: List<Double>): Double? =
         if (values.isEmpty()) null else values.average()
+
+    // --- Respiro da Health Connect (passo 410) ---
+
+    /** Campione di frequenza respiratoria reale: istante (epoch secondi) e atti/min. */
+    data class HcBreathSample(val atEpochSec: Long, val ratePerMin: Double)
+
+    /** Un respiro piu' vecchio di cosi' non e' «live»: nei tick va nullo = n.d. */
+    const val BREATH_MAX_AGE_SEC: Long = 300L
+
+    /** Finestra di ricerca a ritroso del lettore: piu' ampia della freschezza, la selezione applica il limite vero. */
+    const val BREATH_LOOKBACK_SEC: Long = 900L
+
+    /** Intervallo del poll del servizio di monitoraggio. */
+    const val BREATH_POLL_INTERVAL_SEC: Long = 60L
+
+    /** Banda plausibile degli atti/min a riposo/sforzo moderato: fuori banda = campione scartato, mai corretto. */
+    const val BREATH_MIN_RATE: Double = 4.0
+    const val BREATH_MAX_RATE: Double = 60.0
+
+    /**
+     * Ultimo respiro REALE utilizzabile: il campione piu' recente con
+     * istante <= [nowSec], eta' <= [BREATH_MAX_AGE_SEC] e valore in banda
+     * plausibile. Nessun campione valido = null («respiro n.d.»), mai un
+     * valore vecchio, futuro o fuori banda presentato come attuale.
+     */
+    fun latestBreathRate(samples: List<HcBreathSample>, nowSec: Long): Double? =
+        samples
+            .filter { it.atEpochSec <= nowSec && nowSec - it.atEpochSec <= BREATH_MAX_AGE_SEC }
+            .filter { it.ratePerMin.isFinite() && it.ratePerMin in BREATH_MIN_RATE..BREATH_MAX_RATE }
+            .maxByOrNull { it.atEpochSec }
+            ?.ratePerMin
 }

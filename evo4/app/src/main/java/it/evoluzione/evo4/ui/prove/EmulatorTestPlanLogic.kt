@@ -76,6 +76,7 @@ val EmulatorTestPlan: List<EmulatorScenario> = listOf(
             "La freschezza dei dati live si dichiara a colori con le soglie della sonda (passo 408): verde <= 10 s, giallo <= 30 s, rosso oltre 30 s; eta' non nota = «freschezza n.d.», mai un colore inventato",
             "Il respiro dei tick di monitoraggio persiste e sopravvive al riavvio del processo (passo 409): dopo il riavvio i tick riletti conservano il respiro reale e l'analisi sforzo lo usa; i tick salvati prima del passo 409 (righe a 4 campi) si rileggono con respiro n.d. dichiarato, mai inventato; una riga col respiro illeggibile e' scartata e conteggiata, mai corretta in silenzio",
             "Alla chiusura di una sessione manuale (passo 409) l'analisi sforzo usa i campioni respiro dei tick nella finestra manuale: respiro medio solo con campioni reali sufficienti, altrimenti «respiro n.d.» anche per la sessione manuale",
+            "Il respiro nei tick arriva dal poll Health Connect del servizio di monitoraggio (passo 410): il permesso READ_RESPIRATORY_RATE e' tra quelli richiesti (11 in totale); senza permesso o senza campioni, i tick portano respiro n.d.; un campione piu' vecchio di 5 minuti o fuori banda 4-60 atti/min non entra mai nei tick come valore attuale",
         ),
         artifactIds = listOf("logcat", "screenshot_allenamento", "screenshot_diario", "screenshot_altro", "screenshot_evoluzione"),
     ),
