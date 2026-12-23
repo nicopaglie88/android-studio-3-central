@@ -72,6 +72,8 @@ val EmulatorTestPlan: List<EmulatorScenario> = listOf(
             "La provenienza «ripristinato da sessioni precedenti» compare SOLO con uno storico davvero ripristinato dalla persistenza: uno storico nato nella sessione corrente, anche con fallimenti, non mostra mai una provenienza da ripristino (passo 403)",
             "L'eta' dell'ultimo fallimento grezzi si dichiara SOLO con un istante reale registrato (passo 404): storico persistito prima del passo 404 o senza istante = nessuna eta' dichiarata, mai inventata; con istante, la fascia dichiarata (meno di un'ora / N ore / N giorni fa) corrisponde all'istante reale",
             "Le fasce di eta' dell'ultimo fallimento usano il singolare corretto (passo 405): 60-119 minuti = «1 ora fa» e 24-47 ore = «1 giorno fa», mai «1 ore fa» o «1 giorni fa»",
+            "Nella vista Rilevamenti ogni sessione (automatica e manuale) mostra l'analisi sforzo (passo 408): il respiro medio compare SOLO con campioni reali nella finestra (>= 3 campioni su >= 60 s), altrimenti «respiro n.d.» dichiarato, mai stimato; la FC a riposo di base compare solo se dichiarata",
+            "La freschezza dei dati live si dichiara a colori con le soglie della sonda (passo 408): verde <= 10 s, giallo <= 30 s, rosso oltre 30 s; eta' non nota = «freschezza n.d.», mai un colore inventato",
         ),
         artifactIds = listOf("logcat", "screenshot_allenamento", "screenshot_diario", "screenshot_altro", "screenshot_evoluzione"),
     ),

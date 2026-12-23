@@ -35,6 +35,8 @@ data class DetectionTick(
     val movement: MovementKind? = null,
     val cadencePerMin: Int? = null,
     val hrBpm: Int? = null,
+    /** Respiro (atti/min) da Health Connect, se il tick lo porta (passo 408). */
+    val breathPerMin: Double? = null,
 )
 
 data class SessionThresholds(
@@ -56,6 +58,10 @@ data class EffortAnalysis(
     val zoneMinutes: List<Double>,
     /** Carico Edwards: somma minuti in banda x peso (bande 1-5). */
     val edwardsLoad: Double,
+    /** Respiro medio nella finestra (atti/min); null = nessun campione valido (passo 408). */
+    val avgBreathPerMin: Double? = null,
+    /** FC a riposo di base dichiarata dal chiamante; null = non nota (passo 408). */
+    val restingHrBaseBpm: Int? = null,
 )
 
 enum class Congruence { CONGRUENTE, CONGRUENTE_PESI, PIU_CARDIO_CHE_PESI, POSSIBILE_FALSO_POSITIVO, DA_VALUTARE }
@@ -98,9 +104,26 @@ fun hrElevated(samples: List<Pair<Long, Int>>, nowSec: Long, th: SessionThreshol
     return win.sumOf { it.second }.toDouble() / win.size >= th.hrThresholdBpm
 }
 
-/** Analisi sforzo dai campioni HR nella finestra (intervalli cappati 30 s). */
-fun effortAnalysis(samples: List<Pair<Long, Int>>): EffortAnalysis {
-    if (samples.isEmpty()) return EffortAnalysis(0, null, null, listOf(0.0, 0.0, 0.0, 0.0), 0.0)
+/** Minimo campioni respiro e arco per dichiarare un respiro medio (passo 408). */
+const val BREATH_MIN_SAMPLES: Int = 3
+const val BREATH_MIN_SPAN_SEC: Long = 60L
+
+/**
+ * Analisi sforzo dai campioni HR nella finestra (intervalli cappati 30 s).
+ * Passo 408 (porting sonda v2.14): respiro medio SOLO da campioni reali
+ * nella finestra (>= [BREATH_MIN_SAMPLES] campioni su >= [BREATH_MIN_SPAN_SEC] s),
+ * altrimenti null = dichiarato n.d. dal testo, mai stimato; la FC a riposo
+ * di base e' quella dichiarata dal chiamante, mai calcolata qui.
+ */
+fun effortAnalysis(
+    samples: List<Pair<Long, Int>>,
+    breathSamples: List<Pair<Long, Double>> = emptyList(),
+    restingHrBaseBpm: Int? = null,
+): EffortAnalysis {
+    val breathAvg = if (breathSamples.size >= BREATH_MIN_SAMPLES &&
+        breathSamples.maxOf { it.first } - breathSamples.minOf { it.first } >= BREATH_MIN_SPAN_SEC
+    ) breathSamples.sumOf { it.second } / breathSamples.size else null
+    if (samples.isEmpty()) return EffortAnalysis(0, null, null, listOf(0.0, 0.0, 0.0, 0.0), 0.0, breathAvg, restingHrBaseBpm)
     val sorted = samples.sortedBy { it.first }
     val zones = DoubleArray(4)
     var load = 0.0
@@ -131,7 +154,20 @@ fun effortAnalysis(samples: List<Pair<Long, Int>>): EffortAnalysis {
         maxHr = sorted.maxOf { it.second },
         zoneMinutes = zones.toList(),
         edwardsLoad = load,
+        avgBreathPerMin = breathAvg,
+        restingHrBaseBpm = restingHrBaseBpm,
     )
+}
+
+/** Testo onesto dell'analisi sforzo per la vista Rilevamenti (passo 408). */
+fun effortSummaryText(e: EffortAnalysis): String {
+    if (e.samples == 0 || e.avgHr == null) return "sforzo n.d. (nessun campione HR nella finestra)"
+    val it_loc = java.util.Locale.ITALY
+    val zones = e.zoneMinutes.joinToString("/") { "%.0f".format(it_loc, it) }
+    val breath = e.avgBreathPerMin?.let { "respiro medio %.1f/min".format(it_loc, it) }
+        ?: "respiro n.d. (nessun campione nella finestra)"
+    val base = e.restingHrBaseBpm?.let { " · FC riposo base $it bpm" } ?: ""
+    return "sforzo: FC media ${e.avgHr}, max ${e.maxHr} · carico %.0f · zone $zones min · $breath$base".format(it_loc, e.edwardsLoad)
 }
 
 /** Lettura di congruenza dagli indizi (regole v2.18), mai un verdetto. */
@@ -167,9 +203,11 @@ fun runDetection(
     ticks: List<DetectionTick>,
     th: SessionThresholds = SessionThresholds(),
     distanceMeters: Double? = null,
+    restingHrBaseBpm: Int? = null,
 ): DetectionResult {
     val ordered = ticks.sortedBy { it.atSec }
     val hrSamples = mutableListOf<Pair<Long, Int>>()
+    val breathSamples = mutableListOf<Pair<Long, Double>>()
     val sessions = mutableListOf<DetectedSession>()
     val discarded = mutableListOf<DiscardedCandidate>()
 
@@ -183,7 +221,11 @@ fun runDetection(
         val start = candStart ?: return
         if (confirmed) {
             val winSamples = hrSamples.filter { it.first in start..endSec }
-            val effort = effortAnalysis(winSamples)
+            val effort = effortAnalysis(
+                winSamples,
+                breathSamples.filter { it.first in start..endSec },
+                restingHrBaseBpm,
+            )
             val type = when {
                 "BICICLETTA" in candSignals -> DetectedSessionType.BICICLETTA
                 "CORSA" in candSignals -> DetectedSessionType.CORSA
@@ -204,6 +246,7 @@ fun runDetection(
 
     for (tick in ordered) {
         if (tick.hrBpm != null) hrSamples += tick.atSec to tick.hrBpm
+        if (tick.breathPerMin != null) breathSamples += tick.atSec to tick.breathPerMin
         val movementSignal = tick.movement != null || (tick.cadencePerMin ?: 0) >= th.cadenceSignalPerMin
         val hrSignal = tick.hrBpm != null && hrElevated(hrSamples, tick.atSec, th)
         val anySignal = movementSignal || hrSignal

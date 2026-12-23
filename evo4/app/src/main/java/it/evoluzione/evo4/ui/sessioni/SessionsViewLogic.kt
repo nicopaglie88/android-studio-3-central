@@ -44,13 +44,13 @@ fun buildSessionsView(
             "monitoraggio mai avviato: qui vedi solo il registro manuale; le sessioni automatiche arrivano solo con il monitoraggio attivo"
     }
     val autoRows = detection?.sessions?.map { s ->
-        "${s.type} ${hhmm(s.startSec)}–${hhmm(s.endSec)} (${durText(s.durationSec)}) · segnali ${s.signals.joinToString("+")} · congruenza: ${s.congruenceNote}"
+        "${s.type} ${hhmm(s.startSec)}–${hhmm(s.endSec)} (${durText(s.durationSec)}) · segnali ${s.signals.joinToString("+")} · congruenza: ${s.congruenceNote} · ${effortSummaryText(s.effort)}"
     } ?: emptyList()
     val discardedRows = detection?.discarded?.map { d ->
         "candidato scartato ${hhmm(d.startSec)} (${durText(d.durationSec)}): ${d.reason}"
     } ?: emptyList()
     val manualRows = manual.map { m ->
-        "${m.type} ${hhmm(m.startSec)}–${hhmm(m.endSec)} (${durText(m.durationSec)}) · ${verdictText(m)}"
+        "${m.type} ${hhmm(m.startSec)}–${hhmm(m.endSec)} (${durText(m.durationSec)}) · ${verdictText(m)} · ${effortSummaryText(m.effort)}"
     }
     val empty = if (autoRows.isEmpty() && manualRows.isEmpty())
         if (monitoringConnected && !monitoringRunning)

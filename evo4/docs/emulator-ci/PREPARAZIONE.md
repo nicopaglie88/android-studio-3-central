@@ -191,3 +191,14 @@ strumentato è stato eseguito.
   «1 ore fa» o «1 giorni fa» (passo 405; difetto presente nel testo
   introdotto al passo 404). Scenari (11), artefatti schermate chiave
   (7) e regressioni da campo (3) invariati.
+
+## Aggiunto al passo 408
+
+- Scenario `schermate_chiave` esteso (fronte 7): nella vista
+  Rilevamenti l'analisi sforzo dichiara il respiro medio SOLO da
+  campioni reali nella finestra (>= 3 su >= 60 s), altrimenti
+  «respiro n.d.»; la FC a riposo di base compare solo se dichiarata.
+  La freschezza dei dati live usa le soglie a colori della sonda
+  (verde <= 10 s, giallo <= 30 s, rosso oltre; eta' ignota = n.d.).
+  Scenari (11), artefatti schermate chiave (7) e regressioni da
+  campo (3) invariati.

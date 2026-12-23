@@ -65,9 +65,15 @@ fun mergeManualWithAuto(
     autoSessions: List<DetectedSession>,
     hrSamples: List<Pair<Long, Int>> = emptyList(),
     coverageThreshold: Double = 0.5,
+    breathSamples: List<Pair<Long, Double>> = emptyList(),
+    restingHrBaseBpm: Int? = null,
 ): MergedSession? {
     if (!manual.isValid) return null
-    val effort = effortAnalysis(hrSamples.filter { it.first in manual.startSec..manual.endSec })
+    val effort = effortAnalysis(
+        hrSamples.filter { it.first in manual.startSec..manual.endSec },
+        breathSamples.filter { it.first in manual.startSec..manual.endSec },
+        restingHrBaseBpm,
+    )
     val overlapping = autoSessions
         .map { it to overlapSec(manual.startSec, manual.endSec, it.startSec, it.endSec) }
         .filter { it.second > 0 }
