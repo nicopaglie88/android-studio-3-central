@@ -129,6 +129,7 @@ fun OcrScreen(
                                 (c.weightKg?.let { " · ${formatOcrWeight(it)} kg" } ?: " · peso non letto") +
                                 (if (c.amrap) " · AMRAP" else "") +
                                 (c.rpe?.let { " · ${ocrRpeText(it)}" } ?: "") +
+                                (c.rir?.let { " · ${ocrRirText(it)}" } ?: "") +
                                 (if (c.toFailure) " · ${ocrFailureText()}" else "") +
                                 " · ${ocrStatusLabel(c.status)}",
                             style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim,

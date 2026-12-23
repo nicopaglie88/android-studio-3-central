@@ -61,6 +61,8 @@ data class OcrCandidate(
     val amrap: Boolean = false,
     /** Ultima serie «a cedimento» scritta in riga (passo 369); false = non scritto, mai stimato. */
     val toFailure: Boolean = false,
+    /** Ripetizioni in riserva scritte in riga («RIR 2», passo 370), scala 0-10; null = non scritto, mai stimato. */
+    val rir: Int? = null,
 )
 
 /** Rifiuto dichiarato se un candidato non e' valido, altrimenti null. */
@@ -92,8 +94,12 @@ fun validateOcrCandidate(candidate: OcrCandidate): String? {
     if (candidate.amrap && (candidate.reps != null || candidate.durationSeconds != null)) {
         return "AMRAP insieme a ripetizioni/durata per $name: va dichiarato uno solo dei modi"
     }
+    if (candidate.rir != null && candidate.rir !in 0..10) return "RIR fuori intervallo (0-10) per $name"
     return null
 }
+
+/** Testo RIR per scheda/schermata: «RIR 2» (passo 370). */
+fun ocrRirText(rir: Int): String = "RIR $rir"
 
 /** Testo RPE per scheda/schermata: «RPE 8», «RPE 8,5» (virgola italiana, passo 368). */
 fun ocrRpeText(rpe: Double): String = "RPE ${formatOcrWeight(rpe)}"
@@ -115,6 +121,7 @@ private val SETS_REPS_REGEX = Regex("""(\d{1,2})\s*[xX×]\s*(\d{1,3})(?:\s*[-–
 private val SETS_DURATION_REGEX = Regex("""(\d{1,2})\s*[xX×]\s*(\d{1,3})\s*(min|s|sec)\b""", RegexOption.IGNORE_CASE)
 private val WEIGHT_REGEX = Regex("""(\d+(?:[.,]\d+)?)\s*(kg|lbs?|libbre)\b""", RegexOption.IGNORE_CASE)
 private val RPE_REGEX = Regex("""\brpe\s*:?\s*(\d{1,2}(?:[.,]\d)?)""", RegexOption.IGNORE_CASE)
+private val RIR_REGEX = Regex("""\brir\s*:?\s*(\d{1,2})\b""", RegexOption.IGNORE_CASE)
 private val SETS_AMRAP_REGEX = Regex("""(\d{1,2})\s*[xX×]\s*amrap\b""", RegexOption.IGNORE_CASE)
 private val FAILURE_REGEX = Regex("""\b(?:a|al)\s+cedimento\b""", RegexOption.IGNORE_CASE)
 
@@ -237,13 +244,20 @@ fun parseOcrLines(lines: List<String>): OcrParseResult {
             if (parsedRpe == null || parsedRpe < 1.0 || parsedRpe > 10.0) outOfRange = true else rpe = parsedRpe
             rest = rest.removeRange(rpeMatch.range)
         }
+        var rir: Int? = null
+        val rirMatch = RIR_REGEX.find(rest)
+        if (rirMatch != null) {
+            val parsedRir = rirMatch.groupValues[1].toIntOrNull()
+            if (parsedRir == null || parsedRir !in 0..10) outOfRange = true else rir = parsedRir
+            rest = rest.removeRange(rirMatch.range)
+        }
         val name = rest.replace(Regex("""\s+"""), " ")
             .trim(' ', '-', '–', ':', ';', ',', '.')
         if (outOfRange || name.length < 2 || name.none { it.isLetter() }) {
             unrecognized += line
             return@forEach
         }
-        val candidate = OcrCandidate(name, sets, reps, weight, OcrReviewStatus.PROPOSTA, line, currentDay, restSeconds, repsMax, durationSeconds, rpe, amrap, toFailure)
+        val candidate = OcrCandidate(name, sets, reps, weight, OcrReviewStatus.PROPOSTA, line, currentDay, restSeconds, repsMax, durationSeconds, rpe, amrap, toFailure, rir)
         if (validateOcrCandidate(candidate) != null) unrecognized += line else candidates += candidate
     }
     return OcrParseResult(
@@ -280,6 +294,8 @@ data class OcrImportedExercise(
     val amrap: Boolean = false,
     /** «A cedimento» scritto in riga (passo 369); all'import finisce nelle note dell'esercizio in scheda. */
     val toFailure: Boolean = false,
+    /** RIR scritto in riga (passo 370); all'import finisce nelle note dell'esercizio in scheda. */
+    val rir: Int? = null,
 )
 
 /** Testo target completo di un esercizio importabile: ripetizioni (con intervallo) o durata a tempo. */
@@ -288,9 +304,10 @@ fun ocrImportedTargetText(ex: OcrImportedExercise): String =
     else if (ex.durationSeconds != null) ocrDurationTargetText(ex.durationSeconds)
     else ocrRepsTargetText(ex.reps ?: 0, ex.repsMax)
 
-/** Note import scheda dai marcatori scritti: RPE e/o «a cedimento», uniti e mai inventati (passi 368-369). */
+/** Note import scheda dai marcatori scritti: RPE, RIR e/o «a cedimento», uniti e mai inventati (passi 368-370). */
 fun ocrImportedNotesText(ex: OcrImportedExercise): String? {
-    val parts = listOfNotNull(ex.rpe?.let { ocrRpeText(it) }, if (ex.toFailure) ocrFailureText() else null)
+    val parts = listOfNotNull(ex.rpe?.let { ocrRpeText(it) }, ex.rir?.let { ocrRirText(it) },
+        if (ex.toFailure) ocrFailureText() else null)
     return parts.takeIf { it.isNotEmpty() }?.joinToString(" · ")
 }
 
@@ -350,7 +367,7 @@ fun importableExercises(candidates: List<OcrCandidate>): List<OcrImportedExercis
     candidates.filter {
         (it.status == OcrReviewStatus.CONFERMATA || it.status == OcrReviewStatus.CORRETTA) &&
             validateOcrCandidate(it) == null && it.sets != null && (it.reps != null || it.durationSeconds != null || it.amrap)
-    }.map { OcrImportedExercise(it.name.trim(), it.sets!!, it.reps, it.weightKg, it.dayLabel, it.restSeconds, it.repsMax, it.durationSeconds, it.rpe, it.amrap, it.toFailure) }
+    }.map { OcrImportedExercise(it.name.trim(), it.sets!!, it.reps, it.weightKg, it.dayLabel, it.restSeconds, it.repsMax, it.durationSeconds, it.rpe, it.amrap, it.toFailure, it.rir) }
 
 data class OcrReviewState(
     val candidates: List<OcrCandidate>,
@@ -466,6 +483,7 @@ fun serializeOcrCandidates(candidates: List<OcrCandidate>): String =
             c.rpe?.toString() ?: "",
             if (c.amrap) "1" else "",
             if (c.toFailure) "1" else "",
+            c.rir?.toString() ?: "",
         ).joinToString("|")
     }
 
@@ -479,7 +497,7 @@ fun parseOcrCandidates(raw: String?): List<OcrCandidate> {
     val out = mutableListOf<OcrCandidate>()
     raw.split("\n").forEach { line ->
         val p = line.split("|")
-        if (p.size !in 6..13) return@forEach
+        if (p.size !in 6..14) return@forEach
         fun optInt(i: Int): Int? = if (p[i].trim().isEmpty()) null else p[i].trim().toIntOrNull()
         fun optDouble(i: Int): Double? = if (p[i].trim().isEmpty()) null else p[i].trim().toDoubleOrNull()
         if (p[1].trim().isNotEmpty() && optInt(1) == null) return@forEach
@@ -490,6 +508,7 @@ fun parseOcrCandidates(raw: String?): List<OcrCandidate> {
         if (p.size >= 11 && p[10].trim().isNotEmpty() && optDouble(10) == null) return@forEach
         if (p.size >= 12 && p[11].trim().isNotEmpty() && p[11].trim() != "1") return@forEach
         if (p.size == 13 && p[12].trim().isNotEmpty() && p[12].trim() != "1") return@forEach
+        if (p.size == 14 && p[13].trim().isNotEmpty() && optInt(13) == null) return@forEach
         val weight = if (p[3].trim().isEmpty()) null else p[3].trim().toDoubleOrNull()
         if (p[3].trim().isNotEmpty() && weight == null) return@forEach
         val status = runCatching { OcrReviewStatus.valueOf(p[4].trim()) }.getOrNull() ?: return@forEach
@@ -500,7 +519,8 @@ fun parseOcrCandidates(raw: String?): List<OcrCandidate> {
             if (p.size >= 10) optInt(9) else null,
             if (p.size >= 11) optDouble(10) else null,
             if (p.size >= 12) p[11].trim() == "1" else false,
-            if (p.size == 13) p[12].trim() == "1" else false)
+            if (p.size >= 13) p[12].trim() == "1" else false,
+            if (p.size == 14) optInt(13) else null)
         if (validateOcrCandidate(candidate) != null) return@forEach
         out += candidate
     }

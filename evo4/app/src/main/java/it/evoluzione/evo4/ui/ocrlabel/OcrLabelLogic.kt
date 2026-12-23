@@ -85,6 +85,10 @@ fun validateLabelNutrients(n: LabelNutrients): String? {
 /** Conversione sodio -> sale equivalente (passo 368): fattore UE x 2,5, arrotondata a 0,001 g e dichiarata. */
 fun labelSodiumToSalt(sodiumG: Double): Double = kotlin.math.round(sodiumG * 2.5 * 1000.0) / 1000.0
 
+/** Conversione valore per porzione -> per 100 g (passo 370): valore x 100 / grammi porzione, arrotondata a 0,1 e dichiarata. */
+fun labelPerPortionToPer100(value: Double, portionGrams: Double): Double =
+    kotlin.math.round(value * 100.0 / portionGrams * 10.0) / 10.0
+
 /** Incoerenza dichiarata tra valori scritti correlati, altrimenti null. */
 fun labelIncoherence(n: LabelNutrients): String? {
     if (n.sugarsG != null && n.carbsG != null && n.sugarsG > n.carbsG) {
@@ -129,6 +133,9 @@ fun parseLabelLines(lines: List<String>): LabelParseResult {
     val unrecognized = mutableListOf<String>()
     var name: String? = null
     val values = mutableMapOf<String, Double>()
+    // Passo 370: valori dichiarati «per porzione» tenuti a parte (chiave -> valore e riga):
+    // diventano per-100g solo se la porzione in grammi e' scritta in etichetta.
+    val portionValues = mutableMapOf<String, Pair<Double, String>>()
     var outOfRangeLine = false
     lines.forEach { raw ->
         val line = raw.trim()
@@ -169,7 +176,24 @@ fun parseLabelLines(lines: List<String>): LabelParseResult {
             rule.key == "salt" && lower.contains("mg") && !lower.contains(" g") -> number / 1000.0
             else -> number
         }
-        values.putIfAbsent(rule.key, v)
+        if (rule.key != "portion" && lower.contains("per porzione")) {
+            portionValues.putIfAbsent(rule.key, v to line)
+        } else {
+            values.putIfAbsent(rule.key, v)
+        }
+    }
+    // Passo 370: conversione dei valori per porzione, solo con porzione scritta;
+    // un valore scritto per-100g vince sempre; senza porzione le righe per porzione
+    // restano non riconosciute, mai convertite a fantasia.
+    val portionGrams = values["portion"]
+    if (portionValues.isNotEmpty()) {
+        if (portionGrams != null && portionGrams > 0.0) {
+            for ((key, valueAndLine) in portionValues) {
+                values.putIfAbsent(key, labelPerPortionToPer100(valueAndLine.first, portionGrams))
+            }
+        } else {
+            portionValues.values.forEach { unrecognized += it.second }
+        }
     }
     val nutrients = LabelNutrients(
         kcalPer100 = values["kcal"],
