@@ -91,13 +91,14 @@ fun buildPlanFromOcrImport(
                 return OcrPlanImportResult(null,
                     "Esercizio «${ex.name}» rifiutato dalle regole scheda: importazione intera rifiutata, nessuna scheda parziale")
             }
-            // Passo 368: l'RPE letto non ha un campo dedicato nel modello scheda:
-            // finisce nelle note dell'esercizio appena aggiunto («RPE 8»), mai perso in silenzio.
-            if (ex.rpe != null) {
-                val rpeText = ocrRpeText(ex.rpe)
+            // Passi 368-369: RPE e «a cedimento» letti non hanno un campo dedicato nel
+            // modello scheda: finiscono nelle note dell'esercizio appena aggiunto
+            // («RPE 8 · a cedimento»), mai persi in silenzio.
+            val notesText = ocrImportedNotesText(ex)
+            if (notesText != null) {
                 plan = plan.copy(days = plan.days.mapIndexed { di, d ->
                     if (di != dayIndex) d else d.copy(exercises = d.exercises.mapIndexed { ei, e ->
-                        if (ei == before) e.copy(notes = rpeText) else e
+                        if (ei == before) e.copy(notes = notesText) else e
                     })
                 })
             }

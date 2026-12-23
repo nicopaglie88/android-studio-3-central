@@ -122,11 +122,14 @@ fun OcrScreen(
                     Row {
                         Text(
                             "${c.name} · " +
-                                (if (c.sets != null && c.reps != null) "${c.sets}×${c.reps}"
+                                (if (c.sets != null && c.amrap) "${c.sets}×AMRAP"
+                                    else if (c.sets != null && c.reps != null) "${c.sets}×${c.reps}"
                                     else if (c.sets != null && c.durationSeconds != null) "${c.sets}×${ocrDurationTargetText(c.durationSeconds)}"
                                     else "serie/ripetizioni non lette") +
                                 (c.weightKg?.let { " · ${formatOcrWeight(it)} kg" } ?: " · peso non letto") +
+                                (if (c.amrap) " · AMRAP" else "") +
                                 (c.rpe?.let { " · ${ocrRpeText(it)}" } ?: "") +
+                                (if (c.toFailure) " · ${ocrFailureText()}" else "") +
                                 " · ${ocrStatusLabel(c.status)}",
                             style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim,
                             modifier = Modifier.weight(1f))
