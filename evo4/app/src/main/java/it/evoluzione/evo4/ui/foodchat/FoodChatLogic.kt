@@ -1,0 +1,316 @@
+package it.evoluzione.evo4.ui.foodchat
+
+import it.evoluzione.evo4.data.model.FoodItemRecord
+import it.evoluzione.evo4.data.model.FoodMealRecord
+import it.evoluzione.evo4.ui.diario.MEAL_TYPES
+import it.evoluzione.evo4.ui.diario.addItem
+import it.evoluzione.evo4.ui.diario.createMeal
+import it.evoluzione.evo4.ui.foodsearch.normalizeFoodText
+import it.evoluzione.evo4.ui.foodsearch.searchFoods
+import it.evoluzione.evo4.ui.home.fmtDecIT
+import it.evoluzione.evo4.ui.home.fmtIntIT
+
+/**
+ * Logica pura della CHAT ALIMENTI nel Diario (obiettivo serale 2026-12-23,
+ * punto 3). Nicola scrive (o detta, via tastiera) i cibi in testo libero;
+ * l'app li cerca PRIMA nel database alimenti integrato:
+ *  1. alimenti storici del backend (voci dei pasti gia' in locale, ridotte
+ *     a valori PER 100 g dalle quantita' reali dichiarate);
+ *  2. catalogo locale (barcode + alimenti nuovi salvati dalla chat).
+ * Nessuna ricerca in rete in questo lotto, dichiarato: un cibo assente e'
+ * dichiarato NON TROVATO e puo' essere inserito a mano con i suoi valori
+ * per 100 g; alla conferma viene salvato nel database alimenti locale e
+ * riusato dalle chat successive.
+ *
+ * Regole:
+ * - catalogo per-100g: solo voci con quantita' in g/ml > 0 e almeno la kcal
+ *   nota producono valori per 100 g (scalati); dedup per nome normalizzato,
+ *   vince la voce con piu' macro note, a parita' la prima;
+ * - parsing del testo: segmenti separati da virgola, " e ", "+" o a capo;
+ *   quantita' all'inizio o alla fine del segmento («200 g riso», «riso 200g»,
+ *   «riso 200»); kg convertiti in g; senza quantita' si propone 100 g
+ *   dichiarato come proposta, mai come dato;
+ * - proposta trovata: valori scalati quantita'/100 dai valori per 100 g del
+ *   catalogo; proposta non trovata: valori null (N/D) finche' Nicola non
+ *   inserisce i valori a mano — nessun valore inventato;
+ * - pasto da chat: creato con le regole del Diario (createMeal) e source
+ *   «chat» (fonte reale dei pasti storici da chat del backend); le voci
+ *   entrano solo se complete (nome + quantita' + kcal note): una proposta
+ *   senza valori NON entra nel pasto, resta dichiarata fuori;
+ * - alimenti nuovi da salvare: solo proposte non trovate a cui Nicola ha
+ *   dato valori per 100 g validi (kcal obbligatoria >= 0, macro >= 0).
+ * Nessuna rete, nessun Android API in questo file.
+ */
+
+const val DEFAULT_PROPOSAL_GRAMS: Double = 100.0
+
+private fun per100(value: Double?, quantity: Double): Double? =
+    value?.let { it * 100.0 / quantity }
+
+private fun macroScore(item: FoodItemRecord): Int =
+    listOf(item.proteinG, item.carbohydrateG, item.fatG, item.fiberG).count { it != null }
+
+/** Riduce una voce storica a valori per 100 g; null se non riducibile onestamente. */
+fun toPer100(item: FoodItemRecord): FoodItemRecord? {
+    val q = item.quantity ?: return null
+    if (q <= 0.0 || q.isNaN()) return null
+    val unit = item.quantityUnit?.trim()?.lowercase()
+    if (unit != null && unit.isNotEmpty() && unit != "g" && unit != "ml" && unit != "grammi") return null
+    if (item.caloriesKcal == null) return null
+    return FoodItemRecord(
+        foodName = item.foodName.trim(),
+        quantity = 100.0, quantityUnit = "g",
+        caloriesKcal = per100(item.caloriesKcal, q),
+        proteinG = per100(item.proteinG, q),
+        carbohydrateG = per100(item.carbohydrateG, q),
+        fatG = per100(item.fatG, q),
+        fiberG = per100(item.fiberG, q),
+        brand = item.brand,
+    )
+}
+
+/**
+ * Catalogo per-100g del database integrato: storici prima (sono i cibi veri
+ * di Nicola), poi il catalogo locale; dedup per nome normalizzato, a parita'
+ * di nome vince la voce con piu' macro note.
+ */
+fun buildIntegratedCatalog(historyMeals: List<FoodMealRecord>, localCatalog: List<FoodItemRecord>): List<FoodItemRecord> {
+    val byKey = linkedMapOf<String, FoodItemRecord>()
+    fun offer(raw: FoodItemRecord) {
+        val per = toPer100(raw) ?: return
+        if (per.foodName.isEmpty()) return
+        val key = normalizeFoodText(per.foodName)
+        if (key.isEmpty()) return
+        val existing = byKey[key]
+        if (existing == null || macroScore(per) > macroScore(existing)) byKey[key] = per
+    }
+    for (meal in historyMeals) for (item in meal.items) offer(item)
+    for (item in localCatalog) offer(item)
+    return byKey.values.toList()
+}
+
+/** Una riga della proposta chat: cibo riconosciuto o dichiarato non trovato. */
+data class FoodChatLine(
+    val requestedName: String,
+    val quantityG: Double,
+    val quantityWasProposed: Boolean,
+    /** Voce di catalogo per-100g abbinata; null = non trovato, dichiarato. */
+    val matched: FoodItemRecord?,
+    /** Valori per 100 g inseriti a mano per un cibo non trovato; null finche' assenti. */
+    val manualPer100: FoodItemRecord? = null,
+) {
+    val found: Boolean get() = matched != null
+    val per100: FoodItemRecord? get() = matched ?: manualPer100
+    val ready: Boolean get() = per100 != null
+    private fun scaled(v: Double?): Double? = per100?.let { p -> v?.let { it * quantityG / 100.0 } }
+    val caloriesKcal: Double? get() = scaled(per100?.caloriesKcal)
+    val proteinG: Double? get() = scaled(per100?.proteinG)
+    val carbohydrateG: Double? get() = scaled(per100?.carbohydrateG)
+    val fatG: Double? get() = scaled(per100?.fatG)
+    val statusText: String get() = when {
+        matched != null -> "trovato nel database · ${fmtDecIT(quantityG)} g" +
+            (if (quantityWasProposed) " (quantita' proposta)" else "")
+        manualPer100 != null -> "inserito a mano · ${fmtDecIT(quantityG)} g"
+        else -> "NON trovato nel database: inserisci i valori per 100 g o rimuovilo"
+    }
+}
+
+data class FoodChatParse(
+    val lines: List<FoodChatLine>,
+    /** Segmenti vuoti o senza nome, contati e dichiarati. */
+    val rejectedSegments: Int,
+    val statusText: String,
+)
+
+private val QTY_REGEX = Regex("""(\d+(?:[.,]\d+)?)\s*(kg|g|gr|ml)?""")
+
+private data class SegmentParts(val name: String, val quantityG: Double?, val proposed: Boolean)
+
+private fun parseSegment(raw: String): SegmentParts? {
+    var text = raw.trim()
+    if (text.isEmpty()) return null
+    var qty: Double? = null
+    // quantita' in testa: «200 g riso» / «200g riso» / «0,2 kg riso»
+    val head = QTY_REGEX.find(text)
+    if (head != null && head.range.first == 0) {
+        val v = head.groupValues[1].replace(',', '.').toDoubleOrNull()
+        val unit = head.groupValues[2]
+        if (v != null && v > 0.0 && (unit.isNotEmpty() || text.length > head.range.last + 1)) {
+            qty = if (unit == "kg") v * 1000.0 else v
+            text = text.substring(head.range.last + 1).trim()
+        }
+    }
+    if (qty == null) {
+        // quantita' in coda: «riso 200 g» / «riso 200g» / «riso 200»
+        val tail = QTY_REGEX.findAll(text).lastOrNull()
+        if (tail != null && tail.range.last == text.length - 1 && tail.range.first > 0) {
+            val v = tail.groupValues[1].replace(',', '.').toDoubleOrNull()
+            if (v != null && v > 0.0) {
+                qty = if (tail.groupValues[2] == "kg") v * 1000.0 else v
+                text = text.substring(0, tail.range.first).trim()
+            }
+        }
+    }
+    val name = text.trim().trim(',', ';').trim()
+    if (name.isEmpty()) return null
+    return SegmentParts(name, qty, qty == null)
+}
+
+/** Analizza il testo libero della chat contro il catalogo integrato. */
+fun parseFoodChat(text: String, catalog: List<FoodItemRecord>): FoodChatParse {
+    if (text.isBlank()) {
+        return FoodChatParse(emptyList(), 0, "Testo vuoto: scrivi i cibi, es. «200 g riso, 150 g pollo»")
+    }
+    // virgole decimali italiane («0,1 kg») protette prima di spezzare sui separatori
+    val protectedText = text.replace(Regex("""(\d),(\d)"""), "$1.$2")
+    val segments = protectedText.split(',', '\n', '+', ';')
+        .flatMap { it.split(Regex("""\s+e\s+""")) }
+    val lines = mutableListOf<FoodChatLine>()
+    var rejected = 0
+    for (seg in segments) {
+        if (seg.isBlank()) continue
+        val parts = parseSegment(seg)
+        if (parts == null) { rejected++; continue }
+        val match = searchFoods(catalog, parts.name).results.firstOrNull()
+        lines += FoodChatLine(
+            requestedName = parts.name,
+            quantityG = parts.quantityG ?: DEFAULT_PROPOSAL_GRAMS,
+            quantityWasProposed = parts.proposed,
+            matched = match,
+        )
+    }
+    val found = lines.count { it.found }
+    val status = when {
+        lines.isEmpty() -> "Nessun cibo riconosciuto nel testo: $rejected segmenti senza nome"
+        found == lines.size -> "${lines.size} cibi, tutti trovati nel database integrato · totale ${fmtIntIT(chatTotalKcal(lines))} kcal"
+        found == 0 -> "${lines.size} cibi, nessuno nel database integrato: inserimento a mano con valori per 100 g, nessuna ricerca in rete"
+        else -> "${lines.size} cibi: $found trovati nel database, ${lines.size - found} da inserire a mano (nessuna ricerca in rete)"
+    }
+    return FoodChatParse(lines, rejected, status)
+}
+
+fun chatTotalKcal(lines: List<FoodChatLine>): Double = lines.sumOf { it.caloriesKcal ?: 0.0 }
+fun chatTotalProtein(lines: List<FoodChatLine>): Double = lines.sumOf { it.proteinG ?: 0.0 }
+fun chatTotalCarbs(lines: List<FoodChatLine>): Double = lines.sumOf { it.carbohydrateG ?: 0.0 }
+fun chatTotalFat(lines: List<FoodChatLine>): Double = lines.sumOf { it.fatG ?: 0.0 }
+
+/** Testo totali della proposta: kcal sempre, macro dai soli valori noti. */
+fun chatTotalsText(lines: List<FoodChatLine>): String {
+    val notReady = lines.count { !it.ready }
+    val base = "Totale proposta: ${fmtIntIT(chatTotalKcal(lines))} kcal · " +
+        "P ${fmtIntIT(chatTotalProtein(lines))}g · C ${fmtIntIT(chatTotalCarbs(lines))}g · G ${fmtIntIT(chatTotalFat(lines))}g"
+    return if (notReady > 0) "$base · $notReady cibi senza valori (fuori dal totale)" else base
+}
+
+private fun validNonNegative(v: Double?): Boolean = v == null || (!v.isNaN() && v >= 0.0)
+
+/** Valori per 100 g inseriti a mano: nome e kcal obbligatori, macro >= 0. Null = rifiutato. */
+fun manualPer100Food(name: String, kcal: Double?, protein: Double?, carbs: Double?, fat: Double?): FoodItemRecord? {
+    val clean = name.trim()
+    if (clean.isEmpty() || kcal == null || kcal.isNaN() || kcal < 0.0) return null
+    if (!validNonNegative(protein) || !validNonNegative(carbs) || !validNonNegative(fat)) return null
+    return FoodItemRecord(clean, 100.0, "g", kcal, protein, carbs, fat, null, null)
+}
+
+/** Applica i valori a mano a una riga non trovata; righe trovate o valori invalidi = invariata. */
+fun withManualValues(line: FoodChatLine, per100: FoodItemRecord?): FoodChatLine {
+    if (per100 == null || line.found) return line
+    if (normalizeFoodText(per100.foodName) != normalizeFoodText(line.requestedName) &&
+        per100.foodName.trim() != line.requestedName.trim()) {
+        // il nome dichiarato resta quello richiesto: i valori sono di quel cibo
+        return line.copy(manualPer100 = per100.copy(foodName = line.requestedName.trim()))
+    }
+    return line.copy(manualPer100 = per100)
+}
+
+/** Cambia la quantita' di una riga: quantita' <= 0 o NaN = riga invariata. */
+fun withQuantity(line: FoodChatLine, quantityG: Double?): FoodChatLine {
+    if (quantityG == null || quantityG.isNaN() || quantityG <= 0.0) return line
+    return line.copy(quantityG = quantityG, quantityWasProposed = false)
+}
+
+data class FoodChatMealResult(
+    /** Pasto pronto da salvare nel diario; null se nessuna riga e' completa. */
+    val meal: FoodMealRecord?,
+    /** Righe escluse dal pasto perche' senza valori (dichiarate, mai inventate). */
+    val excludedLines: List<FoodChatLine>,
+    /** Alimenti nuovi (valori a mano confermati) da salvare nel database locale. */
+    val newFoods: List<FoodItemRecord>,
+    val statusText: String,
+)
+
+/**
+ * Costruisce il pasto da salvare: solo righe pronte (trovate o con valori a
+ * mano); source «chat». I nuovi alimenti a mano tornano in [newFoods] per il
+ * salvataggio nel database alimenti locale.
+ */
+fun buildChatMeal(id: String, mealDate: String, mealType: String, lines: List<FoodChatLine>): FoodChatMealResult {
+    if (MEAL_TYPES.none { it.first == mealType }) {
+        return FoodChatMealResult(null, lines, emptyList(), "Tipo pasto non valido: pasto non creato")
+    }
+    var meal = createMeal(id, mealDate, mealType)
+        ?: return FoodChatMealResult(null, lines, emptyList(), "Pasto non creato: dati non validi")
+    meal = meal.copy(source = "chat")
+    val excluded = mutableListOf<FoodChatLine>()
+    val newFoods = mutableListOf<FoodItemRecord>()
+    for (line in lines) {
+        val per = line.per100
+        if (per == null || line.caloriesKcal == null) { excluded += line; continue }
+        meal = addItem(meal, line.requestedName.trim(), line.quantityG, "g",
+            line.caloriesKcal, line.proteinG, line.carbohydrateG, line.fatG)
+        if (line.matched == null && line.manualPer100 != null) newFoods += line.manualPer100
+    }
+    if (meal.items.isEmpty()) {
+        return FoodChatMealResult(null, excluded, emptyList(),
+            "Nessun cibo con valori completi: pasto non salvato, nessun valore inventato")
+    }
+    val status = buildString {
+        append("Pasto da chat: ${meal.items.size} cibi · ${fmtIntIT(meal.totalCaloriesKcal)} kcal")
+        if (excluded.isNotEmpty()) append(" · ${excluded.size} esclusi senza valori")
+        if (newFoods.isNotEmpty()) append(" · ${newFoods.size} nuovi alimenti salvati nel database")
+    }
+    return FoodChatMealResult(meal, excluded, newFoods, status)
+}
+
+// ---- Persistenza del database alimenti locale della chat (una riga per alimento) ----
+// Formato: C|nome|kcal|proteine|carboidrati|grassi  (valori per 100 g; vuoto = N/D)
+
+private fun numField(v: Double?): String = v?.let { fmtDecIT(it).replace(',', '.') } ?: ""
+
+fun serializeChatFoods(foods: List<FoodItemRecord>): String {
+    val seen = mutableSetOf<String>()
+    return foods.mapNotNull { f ->
+        val per = toPer100(f) ?: return@mapNotNull null
+        val key = normalizeFoodText(per.foodName)
+        if (key.isEmpty() || !seen.add(key)) return@mapNotNull null
+        "C|${per.foodName.trim()}|${numField(per.caloriesKcal)}|${numField(per.proteinG)}|${numField(per.carbohydrateG)}|${numField(per.fatG)}"
+    }.joinToString("\n")
+}
+
+fun parseChatFoods(raw: String?): List<FoodItemRecord> {
+    if (raw.isNullOrBlank()) return emptyList()
+    val result = mutableListOf<FoodItemRecord>()
+    for (line in raw.lines()) {
+        val parts = line.split("|")
+        if (parts.size != 6 || parts[0] != "C") continue
+        val name = parts[1].trim()
+        val kcal = parts[2].trim().toDoubleOrNull()
+        if (name.isEmpty() || kcal == null || kcal < 0.0) continue
+        if (result.any { normalizeFoodText(it.foodName) == normalizeFoodText(name) }) continue
+        result += FoodItemRecord(name, 100.0, "g", kcal,
+            parts[3].trim().toDoubleOrNull(), parts[4].trim().toDoubleOrNull(),
+            parts[5].trim().toDoubleOrNull(), null, null)
+    }
+    return result
+}
+
+/** Unione catalogo esistente + nuovi alimenti confermati (dedup per nome, i nuovi aggiornano). */
+fun mergeChatFoods(existing: List<FoodItemRecord>, newFoods: List<FoodItemRecord>): List<FoodItemRecord> {
+    val byKey = linkedMapOf<String, FoodItemRecord>()
+    for (f in existing) byKey[normalizeFoodText(f.foodName)] = f
+    for (f in newFoods) {
+        val per = toPer100(f) ?: continue
+        byKey[normalizeFoodText(per.foodName)] = per
+    }
+    return byKey.values.toList()
+}

@@ -156,6 +156,8 @@ import it.evoluzione.evo4.ui.backup.BackupViewModel
 import it.evoluzione.evo4.ui.storici.StoriciViewModel
 import it.evoluzione.evo4.ui.diario.DiarioScreen
 import it.evoluzione.evo4.ui.diario.DiarioViewModel
+import it.evoluzione.evo4.ui.foodchat.FoodChatStore
+import it.evoluzione.evo4.ui.foodchat.FoodChatViewModel
 import it.evoluzione.evo4.ui.misura.MisuraScreen
 import it.evoluzione.evo4.ui.misura.MisuraViewModel
 import it.evoluzione.evo4.ui.scheda.PlanEditScreen
@@ -229,6 +231,20 @@ class MainActivity : ComponentActivity() {
         val sedutaViewModel = SedutaViewModel(repository)
         val planEditViewModel = PlanEditViewModel(repository)
         val diarioViewModel = DiarioViewModel(repository)
+        val foodChatPrefs = getSharedPreferences("evo4_foodchat", MODE_PRIVATE)
+        lateinit var foodChatViewModel: FoodChatViewModel
+        foodChatViewModel = FoodChatViewModel(repository, object : FoodChatStore {
+            override fun readRaw(): String? = foodChatPrefs.getString("foods", null)
+            override fun writeRaw(raw: String) { foodChatPrefs.edit().putString("foods", raw).apply() }
+        }, localCatalogProvider = {
+            parseBarcodeCatalog(getSharedPreferences("evo4_barcode", MODE_PRIVATE).getString("catalog", null)).map { f ->
+                it.evoluzione.evo4.data.model.FoodItemRecord(
+                    foodName = f.name, quantity = 100.0, quantityUnit = "g",
+                    caloriesKcal = f.nutrients.kcalPer100, proteinG = f.nutrients.proteinG,
+                    carbohydrateG = f.nutrients.carbsG, fatG = f.nutrients.fatG,
+                    fiberG = f.nutrients.fiberG, brand = null)
+            }
+        }, onMealSaved = { diarioViewModel.load() })
         val misuraViewModel = MisuraViewModel(repository)
         val altroViewModel = AltroViewModel(repository)
         val storiciViewModel = StoriciViewModel(repository)
@@ -1507,6 +1523,7 @@ class MainActivity : ComponentActivity() {
                     }
                 } else if (showDiario) {
                     val diarioState by diarioViewModel.state.collectAsState()
+                    val foodChatState by foodChatViewModel.state.collectAsState()
                     val currentDiario = diarioState
                     if (currentDiario == null) {
                         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -1515,6 +1532,12 @@ class MainActivity : ComponentActivity() {
                     } else {
                         DiarioScreen(currentDiario,
                             selectedMealId = diarioViewModel.selectedMeal()?.backendId,
+                            foodChatState = foodChatState,
+                            onFoodChatAnalyze = { foodChatViewModel.analyze(it) },
+                            onFoodChatQuantity = { idx, q -> foodChatViewModel.setQuantity(idx, q) },
+                            onFoodChatManual = { idx, k, pr, c, f -> foodChatViewModel.setManualValues(idx, k, pr, c, f) },
+                            onFoodChatRemove = { foodChatViewModel.removeLine(it) },
+                            onFoodChatConfirm = { foodChatViewModel.confirm(it) },
                             onBack = { showDiario = false; viewModel.load() },
                             onAddMeal = { diarioViewModel.addMeal(it) },
                             onSelectMeal = { diarioViewModel.selectMeal(it) },
@@ -1646,6 +1669,7 @@ class MainActivity : ComponentActivity() {
                                 showAllenamento = true
                             } else if (route == "diario") {
                                 diarioViewModel.load()
+                                foodChatViewModel.load()
                                 showDiario = true
                             } else if (route == "misura" || route == "acqua") {
                                 misuraFocusWater = route == "acqua"

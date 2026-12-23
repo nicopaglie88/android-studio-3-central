@@ -233,6 +233,21 @@ class EvoRepository(
         return DayDiary(mealDate, meals)
     }
 
+    /**
+     * Pasti locali degli ultimi [days] giorni fino a oggi (per il catalogo
+     * alimenti storico della chat): letti per data via diary(), nessun remoto.
+     * Giorni/dates non validi = lista vuota dichiarata dal chiamante.
+     */
+    suspend fun recentMeals(days: Int): List<FoodMealRecord> {
+        if (days <= 0) return emptyList()
+        val today = java.time.LocalDate.now()
+        val result = mutableListOf<FoodMealRecord>()
+        for (back in 0 until days) {
+            result += diary(today.minusDays(back.toLong()).toString()).meals
+        }
+        return result
+    }
+
     // --- Letture locali per la Home (solo Room, nessun remoto) ---
 
     /** Snapshot giornalieri in [fromIso, toIso] inclusi, in ordine di data. */

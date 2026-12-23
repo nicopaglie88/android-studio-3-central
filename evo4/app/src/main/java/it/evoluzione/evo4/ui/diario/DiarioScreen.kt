@@ -29,6 +29,12 @@ import it.evoluzione.evo4.ui.theme.EvoTokens
 fun DiarioScreen(
     state: DiarioState,
     selectedMealId: String?,
+    foodChatState: it.evoluzione.evo4.ui.foodchat.FoodChatUiState? = null,
+    onFoodChatAnalyze: (String) -> Unit = {},
+    onFoodChatQuantity: (Int, Double?) -> Unit = { _, _ -> },
+    onFoodChatManual: (Int, Double?, Double?, Double?, Double?) -> Unit = { _, _, _, _, _ -> },
+    onFoodChatRemove: (Int) -> Unit = {},
+    onFoodChatConfirm: (String) -> Unit = {},
     onBack: () -> Unit = {},
     onAddMeal: (String) -> Unit = {},
     onSelectMeal: (String) -> Unit = {},
@@ -61,6 +67,15 @@ fun DiarioScreen(
             state.totalsText?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = EvoTokens.SilverDim) }
             state.residualText?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = EvoTokens.SilverDim) }
             state.emptyText?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver) }
+
+            foodChatState?.let { chat ->
+                it.evoluzione.evo4.ui.foodchat.FoodChatCard(chat,
+                    onAnalyze = onFoodChatAnalyze,
+                    onSetQuantity = onFoodChatQuantity,
+                    onSetManual = onFoodChatManual,
+                    onRemoveLine = onFoodChatRemove,
+                    onConfirm = onFoodChatConfirm)
+            }
 
             state.meals.forEach { meal ->
                 val isSelected = meal.backendId == selectedMealId
