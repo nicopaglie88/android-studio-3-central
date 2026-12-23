@@ -43,11 +43,12 @@ class OcrLabelViewModel(
         mealDate: String,
         mealType: String,
         declaredGrams: Double? = null,
+        existingMeals: List<it.evoluzione.evo4.data.model.FoodMealRecord> = emptyList(),
         onCatalogEntry: ((it.evoluzione.evo4.data.model.FoodItemRecord) -> Unit)? = null,
         save: (it.evoluzione.evo4.data.model.FoodMealRecord) -> Unit,
     ) {
         val result = buildMealFromOcrLabel(
-            candidate, java.util.UUID.randomUUID().toString(), mealDate, mealType, declaredGrams)
+            candidate, java.util.UUID.randomUUID().toString(), mealDate, mealType, declaredGrams, existingMeals)
         if (result.meal == null) {
             _state.value = current(result.reason ?: "Importazione rifiutata: nessun pasto creato")
             return

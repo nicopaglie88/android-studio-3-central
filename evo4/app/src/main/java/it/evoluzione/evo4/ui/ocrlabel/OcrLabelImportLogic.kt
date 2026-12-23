@@ -36,12 +36,35 @@ fun ocrLabelEffectiveQuantityGrams(candidate: LabelCandidate?, declaredGrams: Do
     return if (q.isNaN() || q.isInfinite() || q < 1.0 || q > 2000.0) null else q
 }
 
+/**
+ * Guardia anti-doppione (passo 364): un pasto gia' presente con stessa
+ * data, stesso tipo, stesso alimento (nome normalizzato) e stessa
+ * quantita' rende la nuova importazione un doppione dichiarato.
+ * Quantita' o tipo diversi = pasto diverso, mai bloccato.
+ */
+fun labelMealAlreadyImported(
+    existingMeals: List<FoodMealRecord>,
+    mealDate: String,
+    mealType: String,
+    foodName: String,
+    quantityGrams: Double,
+): Boolean {
+    val wanted = foodName.trim().lowercase()
+    return existingMeals.any { meal ->
+        meal.mealDate == mealDate && meal.mealType.equals(mealType, ignoreCase = true) &&
+            meal.items.any {
+                it.foodName.trim().lowercase() == wanted && it.quantity == quantityGrams
+            }
+    }
+}
+
 fun buildMealFromOcrLabel(
     candidate: LabelCandidate?,
     mealId: String,
     mealDate: String,
     mealType: String,
     declaredGrams: Double? = null,
+    existingMeals: List<FoodMealRecord> = emptyList(),
 ): OcrLabelImportResult {
     val food = importableLabelFood(candidate)
         ?: return OcrLabelImportResult(null,
@@ -49,6 +72,11 @@ fun buildMealFromOcrLabel(
     val quantity = ocrLabelEffectiveQuantityGrams(candidate, declaredGrams)
         ?: return OcrLabelImportResult(null,
             "Quantita' fuori intervallo (1-2000 g): importazione rifiutata, nessun pasto creato")
+    if (labelMealAlreadyImported(existingMeals, mealDate, mealType, food.name, quantity)) {
+        return OcrLabelImportResult(null,
+            "«${food.name}» a ${quantity} g e' gia' nel diario per questa data e tipo pasto: " +
+                "importazione rifiutata per evitare un doppione; se e' un secondo pasto uguale, cambia quantita' o tipo")
+    }
     var meal = createMeal(mealId, mealDate, mealType)
         ?: return OcrLabelImportResult(null,
             "Data o tipo pasto non validi: importazione rifiutata, nessun pasto creato")

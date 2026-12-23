@@ -49,6 +49,8 @@ data class OcrCandidate(
     val rawLine: String,
     /** Giornata dichiarata da un'intestazione «Giornata/Giorno/Day/Seduta …» (passo 363); null = nessuna intestazione letta. */
     val dayLabel: String? = null,
+    /** Recupero scritto in riga («recupero 90», «pausa 1 min», passo 364); null = non scritto, mai stimato. */
+    val restSeconds: Int? = null,
 )
 
 /** Rifiuto dichiarato se un candidato non e' valido, altrimenti null. */
@@ -60,6 +62,9 @@ fun validateOcrCandidate(candidate: OcrCandidate): String? {
     if (candidate.weightKg != null && (candidate.weightKg.isNaN() || candidate.weightKg.isInfinite() ||
             candidate.weightKg < 0.0 || candidate.weightKg > 500.0)
     ) return "Peso fuori intervallo (0-500 kg) per $name"
+    if (candidate.restSeconds != null && candidate.restSeconds !in 10..900) {
+        return "Recupero fuori intervallo (10-900 s) per $name"
+    }
     return null
 }
 
@@ -71,6 +76,27 @@ data class OcrParseResult(
 
 private val SETS_REPS_REGEX = Regex("""(\d{1,2})\s*[xX×]\s*(\d{1,3})""")
 private val WEIGHT_REGEX = Regex("""(\d+(?:[.,]\d+)?)\s*kg\b""", RegexOption.IGNORE_CASE)
+
+/**
+ * Recupero scritto in riga (passo 364): «recupero 90», «pausa 90 s»,
+ * «rest 1 min» (minuti convertiti in secondi: conversione di unita',
+ * non stima) oppure «90"» accanto a recupero/pausa. Solo cio' che e'
+ * scritto: assente = null dichiarato. Intervallo valido 10-900 s.
+ */
+private val REST_KEYWORD_REGEX = Regex("""(?:recupero|pausa|rest)\s*:?\s*(\d{1,3})\s*(min|s|sec)?\b""", RegexOption.IGNORE_CASE)
+private val REST_QUOTE_REGEX = Regex("""(\d{1,3})\s*"\s*(?:di\s*)?(?:recupero|pausa)?""", RegexOption.IGNORE_CASE)
+
+fun parseOcrRestSeconds(line: String): Pair<Int, IntRange>? {
+    val kw = REST_KEYWORD_REGEX.find(line)
+    if (kw != null) {
+        val n = kw.groupValues[1].toIntOrNull() ?: return null
+        val seconds = if (kw.groupValues[2].equals("min", ignoreCase = true)) n * 60 else n
+        return seconds to kw.range
+    }
+    val q = REST_QUOTE_REGEX.find(line) ?: return null
+    val n = q.groupValues[1].toIntOrNull() ?: return null
+    return n to q.range
+}
 
 /**
  * Intestazione di giornata (passo 363): una riga che e' SOLO
@@ -121,13 +147,19 @@ fun parseOcrLines(lines: List<String>): OcrParseResult {
             else weight = parsed
             rest = rest.removeRange(w.range)
         }
+        var restSeconds: Int? = null
+        val restMatch = parseOcrRestSeconds(rest)
+        if (restMatch != null) {
+            if (restMatch.first !in 10..900) outOfRange = true else restSeconds = restMatch.first
+            rest = rest.removeRange(restMatch.second)
+        }
         val name = rest.replace(Regex("""\s+"""), " ")
             .trim(' ', '-', '–', ':', ';', ',', '.')
         if (outOfRange || name.length < 2 || name.none { it.isLetter() }) {
             unrecognized += line
             return@forEach
         }
-        val candidate = OcrCandidate(name, sets, reps, weight, OcrReviewStatus.PROPOSTA, line, currentDay)
+        val candidate = OcrCandidate(name, sets, reps, weight, OcrReviewStatus.PROPOSTA, line, currentDay, restSeconds)
         if (validateOcrCandidate(candidate) != null) unrecognized += line else candidates += candidate
     }
     return OcrParseResult(
@@ -151,6 +183,8 @@ data class OcrImportedExercise(
     val weightKg: Double?,
     /** Giornata dall'intestazione OCR, se letta (passo 363). */
     val dayLabel: String? = null,
+    /** Recupero scritto in riga, se letto (passo 364). */
+    val restSeconds: Int? = null,
 )
 
 data class OcrActionResult(val candidates: List<OcrCandidate>, val reason: String?)
@@ -201,7 +235,7 @@ fun importableExercises(candidates: List<OcrCandidate>): List<OcrImportedExercis
     candidates.filter {
         (it.status == OcrReviewStatus.CONFERMATA || it.status == OcrReviewStatus.CORRETTA) &&
             validateOcrCandidate(it) == null && it.sets != null && it.reps != null
-    }.map { OcrImportedExercise(it.name.trim(), it.sets!!, it.reps!!, it.weightKg, it.dayLabel) }
+    }.map { OcrImportedExercise(it.name.trim(), it.sets!!, it.reps!!, it.weightKg, it.dayLabel, it.restSeconds) }
 
 data class OcrReviewState(
     val candidates: List<OcrCandidate>,
@@ -311,6 +345,7 @@ fun serializeOcrCandidates(candidates: List<OcrCandidate>): String =
             c.status.name,
             c.rawLine.replace("|", " ").replace("\n", " ").trim(),
             c.dayLabel?.replace("|", " ")?.replace("\n", " ")?.trim() ?: "",
+            c.restSeconds?.toString() ?: "",
         ).joinToString("|")
     }
 
@@ -324,15 +359,17 @@ fun parseOcrCandidates(raw: String?): List<OcrCandidate> {
     val out = mutableListOf<OcrCandidate>()
     raw.split("\n").forEach { line ->
         val p = line.split("|")
-        if (p.size != 6 && p.size != 7) return@forEach
+        if (p.size != 6 && p.size != 7 && p.size != 8) return@forEach
         fun optInt(i: Int): Int? = if (p[i].trim().isEmpty()) null else p[i].trim().toIntOrNull()
         if (p[1].trim().isNotEmpty() && optInt(1) == null) return@forEach
         if (p[2].trim().isNotEmpty() && optInt(2) == null) return@forEach
+        if (p.size == 8 && p[7].trim().isNotEmpty() && optInt(7) == null) return@forEach
         val weight = if (p[3].trim().isEmpty()) null else p[3].trim().toDoubleOrNull()
         if (p[3].trim().isNotEmpty() && weight == null) return@forEach
         val status = runCatching { OcrReviewStatus.valueOf(p[4].trim()) }.getOrNull() ?: return@forEach
         val candidate = OcrCandidate(p[0].trim(), optInt(1), optInt(2), weight, status, p[5].trim(),
-            if (p.size == 7) p[6].trim().takeIf { it.isNotEmpty() } else null)
+            if (p.size >= 7) p[6].trim().takeIf { it.isNotEmpty() } else null,
+            if (p.size == 8) optInt(7) else null)
         if (validateOcrCandidate(candidate) != null) return@forEach
         out += candidate
     }
