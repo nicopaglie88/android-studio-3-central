@@ -278,3 +278,14 @@ strumentato è stato eseguito.
   di import diretto dichiara che i dati arrivano dall'archivio
   grezzi. Scenari (11), artefatti schermate chiave (7) e
   regressioni da campo (3) invariati.
+
+## Aggiunto al passo 416
+
+- Scenario `schermate_chiave` esteso (fronte 1): un giro grezzi
+  interrotto dopo pagine valide conserva il progresso — le pagine
+  lette sono persistite e la schermata dichiara «PARZIALE» con
+  pagine conservate e pagina del fallimento, mai un giro completo;
+  fallimento alla prima pagina = nulla persistito; il giro
+  successivo completa senza duplicati (persistenza idempotente).
+  Scenari (11), artefatti schermate chiave (7) e regressioni da
+  campo (3) invariati.

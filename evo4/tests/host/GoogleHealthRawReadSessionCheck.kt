@@ -34,10 +34,12 @@ fun main() {
     check(noPages.state == GoogleHealthRawReadState.NETWORK_ERROR && noPages.build == null) { "zero pagine: $noPages" }
 
     // 403 sulla seconda pagina: giro fallito RLS, pagina dichiarata.
+    // Passo 416: la pagina 1 valida resta come progresso PARZIALE
+    // (build presente, stato resta il fallimento, mai OK).
     val denied = GoogleHealthRawReadSession.evaluate(cfg, listOf(
         GoogleHealthRawPageOutcome(200, page1),
         GoogleHealthRawPageOutcome(403, """{"code":"42501"}""")), dates)
-    check(denied.state == GoogleHealthRawReadState.ACCESS_DENIED_RLS && denied.build == null) { "403 pagina 2: $denied" }
+    check(denied.state == GoogleHealthRawReadState.ACCESS_DENIED_RLS && denied.partial && denied.build != null) { "403 pagina 2: $denied" }
     check(denied.summary.contains("pagina 2") && denied.summary.contains("service role")) { "403 testo: ${denied.summary}" }
     check(denied.pagesUsed == 1) { "pagine prima del fallimento: ${denied.pagesUsed}" }
 

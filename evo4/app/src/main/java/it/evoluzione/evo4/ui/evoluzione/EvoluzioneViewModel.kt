@@ -254,11 +254,19 @@ class EvoluzioneViewModel(
     /** Passo 387: registra l'esito reale di un giro grezzi per il cancello del passo 350. */
     private fun recordRawRoundTrip(result: GoogleHealthRawReadResult) {
         ensureRawFailureHistoryLoaded()
-        if (result.state == GoogleHealthRawReadState.OK && result.build != null) {
+        if (result.state == GoogleHealthRawReadState.OK && result.build != null && !result.partial) {
             ghRawLastRoundTrip = RawReadRoundTrip.OK
             ghRawLastRoundTripRows = result.build.rawRowsUsed
             ghRawLastRoundTripDetail = null
             ghRawFailureHistory = GoogleHealthRawFailureHistoryLogic.recordSuccess(ghRawFailureHistory)
+        } else if (result.partial && result.build != null) {
+            // Passo 416: giro parziale = NON un giro riuscito per il
+            // cancello (resta FAILED col dettaglio), ma le righe delle
+            // pagine conservate sono un fatto reale e si registrano.
+            ghRawLastRoundTrip = RawReadRoundTrip.FAILED
+            ghRawLastRoundTripRows = result.build.rawRowsUsed
+            ghRawLastRoundTripDetail = result.summary
+            ghRawFailureHistory = GoogleHealthRawFailureHistoryLogic.recordFailure(ghRawFailureHistory, result.summary, System.currentTimeMillis())
         } else {
             ghRawLastRoundTrip = RawReadRoundTrip.FAILED
             ghRawLastRoundTripRows = null
@@ -417,7 +425,7 @@ class EvoluzioneViewModel(
                 GoogleHealthRawCrashGuard.guardedFailureResult(e)
             }
             recordRawRoundTrip(result)
-            ghRawResultText = if (result.state == GoogleHealthRawReadState.OK && result.build != null) {
+            ghRawResultText = if (result.build != null) {
                 ghRawLastBuild = result.build
                 ghRawHistory = GoogleHealthRawSessionHistoryLogic.record(ghRawHistory, result.build)
                 // Passo 406: anche la persistenza e' guardata: un
@@ -495,10 +503,11 @@ class EvoluzioneViewModel(
                     (GoogleHealthRawCalendarSemesterTopTypeLogic.calendarSemesterTopTypeText(result.build, windowDates)?.let { " · $it" } ?: "") +
                     (GoogleHealthRawCalendarYearTopTypeLogic.calendarYearTopTypeText(result.build, windowDates)?.let { " · $it" } ?: "") +
                     (GoogleHealthRawRealWindowSummaryLogic.realWindowSummaryText(result.build, windowDates)?.let { " · $it" } ?: "")
-                if (result.truncated) {
-                    "$base · lettura troncata al tetto pagine: dati oltre il tetto non letti"
-                } else {
-                    base
+                when {
+                    // Passo 416: parziale dichiarato in coda, mai spacciato per giro completo.
+                    result.partial -> "$base · ${result.summary}"
+                    result.truncated -> "$base · lettura troncata al tetto pagine: dati oltre il tetto non letti"
+                    else -> base
                 }
             } else {
                 result.summary
@@ -548,7 +557,7 @@ class EvoluzioneViewModel(
                 GoogleHealthRawCrashGuard.guardedFailureResult(e)
             }
             recordRawRoundTrip(result)
-            ghRawResultText = if (result.state == GoogleHealthRawReadState.OK && result.build != null) {
+            ghRawResultText = if (result.build != null) {
                 ghRawLastBuild = result.build
                 ghRawHistory = GoogleHealthRawSessionHistoryLogic.record(ghRawHistory, result.build)
                 // Passo 406: persistenza guardata come nel giro breve.
@@ -563,7 +572,12 @@ class EvoluzioneViewModel(
                         result.build, applied,
                         freshnessReferenceIso = java.time.Instant.now().toString(),
                     ) +
-                    if (result.truncated) " · lettura troncata al tetto pagine: dati oltre il tetto non letti" else ""
+                    when {
+                        // Passo 416: lo storico parziale persiste le pagine lette e lo dichiara.
+                        result.partial -> " · ${result.summary}"
+                        result.truncated -> " · lettura troncata al tetto pagine: dati oltre il tetto non letti"
+                        else -> ""
+                    }
             } else {
                 GoogleHealthRawAuthBridge.historyWindowText(windowDates) + " · " + result.summary
             }

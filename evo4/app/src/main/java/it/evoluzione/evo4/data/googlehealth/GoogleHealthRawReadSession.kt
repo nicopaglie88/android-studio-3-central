@@ -13,6 +13,9 @@ package it.evoluzione.evo4.data.googlehealth
  * - un fallimento HTTP su QUALSIASI pagina fa fallire il giro con
  *   quello stato (403 RLS atteso finche' manca il percorso di
  *   lettura dedicato): mai «archivio vuoto» per un rifiuto;
+ *   dal passo 416, se pagine valide sono gia' state lette, la
+ *   build di QUELLE pagine accompagna l'esito come giro PARZIALE
+ *   dichiarato (progresso conservato, mai giro completo presunto);
  * - una pagina malformata fa fallire il giro dichiarandola
  *   (HTTP_ERROR con dettaglio), mai assorbita in silenzio;
  * - tetto pagine raggiunto con pagina piena = lettura TRONCATA
@@ -33,11 +36,21 @@ data class GoogleHealthRawReadResult(
     val pagesUsed: Int,
     val truncated: Boolean,
     val summary: String,
+    /** Passo 416: giro parziale — pagine valide lette prima del fallimento, build presente ma giro NON completo. */
+    val partial: Boolean = false,
+    /** Passo 416: pagina (1-based) in cui il giro si e' interrotto, se parziale. */
+    val failedPage: Int? = null,
     /** Sempre false: un giro di lettura non e' un collegamento fonte (vedi file). */
     val sourceConnectedDeclared: Boolean = false,
 )
 
 object GoogleHealthRawReadSession {
+
+    /** Passo 416: testo onesto del giro parziale (pagine conservate + pagina del fallimento). */
+    fun partialSummary(pagesRead: Int, failedPage: Int, detail: String): String =
+        "Lettura grezzi PARZIALE: $pagesRead pagine lette e conservate, " +
+            "interrotta alla pagina $failedPage: $detail — " +
+            "i dati delle pagine lette sono utilizzabili, il resto resta non letto"
 
     fun evaluate(
         config: GoogleHealthRawReadConfig,
@@ -65,12 +78,34 @@ object GoogleHealthRawReadSession {
         }
         val bodies = mutableListOf<String>()
         var rowsInLastPage = 0
-        for ((index, page) in pages.withIndex()) {
-            val failure = GoogleHealthRawTransport.classifyHttp(page.httpStatus, page.body)
-            if (failure != null) {
+        // Passo 416: progresso parziale conservato — se il giro si
+        // interrompe DOPO almeno una pagina valida, le pagine lette
+        // producono comunque la build (persistibile, idempotente) e
+        // l'esito dichiara «parziale» con pagina del fallimento: mai
+        // piu' tutto-o-niente come prima del passo 365 per i pasti.
+        // Fallimento alla prima pagina = nessun progresso, esito
+        // invariato (build nulla).
+        fun partialOrFailure(
+            failure: GoogleHealthRawReadFailure, index: Int,
+        ): GoogleHealthRawReadResult {
+            if (index == 0 || bodies.isEmpty()) {
                 return GoogleHealthRawReadResult(
                     failure.state, failure, null, index, false,
                     "Lettura grezzi interrotta alla pagina ${index + 1}: ${failure.detail}")
+            }
+            val partialBuild = GoogleHealthRawImport.build(
+                GoogleHealthRawTransport.mergePages(bodies), dates)
+            return GoogleHealthRawReadResult(
+                state = failure.state, failure = failure, build = partialBuild,
+                pagesUsed = index, truncated = false,
+                summary = partialSummary(index, index + 1, failure.detail),
+                partial = true, failedPage = index + 1,
+            )
+        }
+        for ((index, page) in pages.withIndex()) {
+            val failure = GoogleHealthRawTransport.classifyHttp(page.httpStatus, page.body)
+            if (failure != null) {
+                return partialOrFailure(failure, index)
             }
             val body = page.body ?: ""
             rowsInLastPage = try {
@@ -81,9 +116,7 @@ object GoogleHealthRawReadSession {
                     GoogleHealthRawReadState.HTTP_ERROR, page.httpStatus,
                     "Pagina ${index + 1} malformata: ${e.message}",
                 )
-                return GoogleHealthRawReadResult(
-                    GoogleHealthRawReadState.HTTP_ERROR, malformed, null, index, false,
-                    "Lettura grezzi interrotta: ${malformed.detail}")
+                return partialOrFailure(malformed, index)
             }
             bodies += body
         }
