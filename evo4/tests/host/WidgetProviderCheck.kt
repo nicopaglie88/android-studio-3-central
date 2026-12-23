@@ -1,6 +1,7 @@
 import it.evoluzione.evo4.ui.widget.DeclaredWidgetData
 import it.evoluzione.evo4.ui.widget.EvoWidgetUpdateSpec
 import it.evoluzione.evo4.ui.widget.WidgetShortcutRoutes
+import it.evoluzione.evo4.ui.widget.buildWidgetShortcutsState
 import it.evoluzione.evo4.ui.widget.widgetRenderLines
 
 fun main() {
@@ -27,5 +28,11 @@ fun main() {
     val badRoute = widgetRenderLines(full.copy(nextActionRoute = "boh"), WidgetShortcutRoutes)
     check(badRoute.clickRoute == "oggi" && !badRoute.contentComplete) {
         "rotta azione sconosciuta: mai mappata, tocco ripiega su oggi dichiarato" }
+    // Allineamento passo 345: logica contenuti e provider dichiarano lo stesso stato.
+    val s = buildWidgetShortcutsState(full, WidgetShortcutRoutes)
+    check(s.widgetProviderConnected && s.widgetProviderConnected == r.providerConnected &&
+        s.statusText.contains("provider widget Android reale collegato dal passo 343") &&
+        !r.statusText.contains("NON collegato")) {
+        "allineamento 345: stato provider coerente tra logica contenuti, schermata e provider reale" }
     println("WidgetProviderCheck OK: provider widget Android reale collegato con spec verificata (classe, fonte prefs condivisa, periodo 30 min), righe RemoteViews dai soli contenuti dichiarati, valori mancanti NON dichiarati anche sul widget, tocco sulla rotta reale dell'azione o su oggi")
 }

@@ -28,8 +28,8 @@ fun main() {
         "struttura: 4 scorciatoie ancorate a rotte reali della barra principale" }
 
     val full = buildWidgetShortcutsState(fullData(), allRoutes)
-    check(full.contentComplete && !full.widgetProviderConnected) {
-        "scenario completo dichiarato: contenuti completi ma provider widget reale mai presunto collegato: ${full.statusText}" }
+    check(full.contentComplete && full.widgetProviderConnected) {
+        "scenario completo dichiarato: contenuti completi e provider widget reale collegato dal passo 343: ${full.statusText}" }
     check(full.deltaReady && full.stepsReady && full.nextActionReady && full.readyShortcuts == 4 && full.rejectedCount == 0) {
         "completo: delta, passi con fonte/ora, prossima azione e 4/4 scorciatoie pronti" }
     check(full.items.first { it.id == "delta" }.statusText.contains("−350 kcal")) {
@@ -37,8 +37,8 @@ fun main() {
     check(full.items.first { it.id == "passi" }.statusText.contains("cardio 4.000") &&
         full.items.first { it.id == "passi" }.statusText.contains("Health Connect")) {
         "completo: split cardio/quotidiani dichiarato e fonte visibile" }
-    check(full.statusText.contains("provider widget Android reale NON collegato")) {
-        "completo: lo stato dichiara che il provider reale non e' collegato" }
+    check(full.statusText.contains("provider widget Android reale collegato dal passo 343")) {
+        "completo: lo stato dichiara il provider reale collegato (EvoWidgetProvider)" }
 
     val noSplit = buildWidgetShortcutsState(fullData().copy(cardioSteps = null, dailySteps = null), allRoutes)
     check(noSplit.stepsReady && noSplit.contentComplete &&
@@ -76,12 +76,12 @@ fun main() {
     check(parseDeclaredRoutes("oggi,boh,diario") == setOf("oggi", "diario")) {
         "parse rotte tollerante: sconosciute saltate, mai mappate" }
 
-    println("WidgetShortcutsCheck OK: contenuti widget (delta con segno unico, passi con fonte/ora e split solo se dichiarato, prossima azione) e 4 scorciatoie su rotte reali derivati dai soli dati dichiarati, valori non finiti/negativi/incoerenti e rotte sconosciute rifiutati conteggiati mai corretti ne' mappati, provider widget Android reale dichiarato NON collegato e mai presunto")
+    println("WidgetShortcutsCheck OK: contenuti widget (delta con segno unico, passi con fonte/ora e split solo se dichiarato, prossima azione) e 4 scorciatoie su rotte reali derivati dai soli dati dichiarati, valori non finiti/negativi/incoerenti e rotte sconosciute rifiutati conteggiati mai corretti ne' mappati, provider widget Android reale collegato dal passo 343 (EvoWidgetProvider)")
 
     // --- Stato schermata (passo 188) ---
     val uiFull = buildWidgetShortcutsUiState(fullData(), allRoutes)
-    check(uiFull.widget.contentComplete && !uiFull.widgetProviderConnected && !uiFull.widget.widgetProviderConnected) {
-        "schermata: contenuti dichiarati completi con provider widget reale dichiarato NON collegato" }
+    check(uiFull.widget.contentComplete && uiFull.widgetProviderConnected && uiFull.widget.widgetProviderConnected) {
+        "schermata: contenuti dichiarati completi con provider widget reale collegato dal passo 343" }
     val sep = setDeclaredWidgetData(fullData(), fullData().copy(stepsSource = "Health|Connect"))
     check(sep.reason != null && sep.data == fullData()) { "schermata: campo con separatore rifiutato senza modifiche, mai riscritto" }
     val routeUnk = setDeclaredWidgetRoute(allRoutes, "boh", true)
@@ -105,5 +105,5 @@ fun main() {
     check(persisted.savedMessage != null && parseWidgetData(fakeStore.readDataRaw()) == fullData() &&
         parseDeclaredRoutes(fakeStore.readRoutesRaw()) == allRoutes) {
         "schermata: salvataggio via store con rilettura esatta di dati e rotte" }
-    println("WidgetShortcutsScreenCheck OK: stato schermata con contenuti derivati dai soli dati dichiarati e provider widget reale dichiarato NON collegato, campi con separatore e rotte sconosciute rifiutati senza modifiche, salvataggio via store con rilettura esatta")
+    println("WidgetShortcutsScreenCheck OK: stato schermata con contenuti derivati dai soli dati dichiarati e provider widget reale collegato dal passo 343, campi con separatore e rotte sconosciute rifiutati senza modifiche, salvataggio via store con rilettura esatta")
 }

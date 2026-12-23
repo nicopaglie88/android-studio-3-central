@@ -9,8 +9,9 @@ import kotlinx.coroutines.flow.StateFlow
  * widget (delta, passi con fonte/ora, prossima azione) e rotte delle
  * scorciatoie sono DICHIARATI in questa schermata e persistiti in
  * locale (WidgetShortcutsStore, in app SharedPreferences). Il
- * provider widget Android reale NON e' collegato ne' presunto:
- * questa vista prepara solo contenuti dichiarati. Rifiuto = nessun
+ * provider widget Android reale e' collegato dal passo 343
+ * (EvoWidgetProvider, che legge le stesse SharedPreferences):
+ * questa vista prepara i contenuti dichiarati. Rifiuto = nessun
  * salvataggio e motivo mostrato.
  */
 class WidgetShortcutsViewModel(

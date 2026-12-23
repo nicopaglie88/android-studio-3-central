@@ -28,8 +28,9 @@ import it.evoluzione.evo4.ui.theme.EvoTokens
  * widget (delta con segno unico, passi con fonte e ora e split solo
  * se dichiarato, prossima azione) e 4 scorciatoie su rotte reali,
  * tutti DICHIARATI in questa schermata. Il provider widget Android
- * reale NON e' collegato: nessun AppWidgetProvider e nessuna
- * scorciatoia dinamica vengono registrati da questa schermata.
+ * reale e' collegato dal passo 343: EvoWidgetProvider disegna questi
+ * contenuti sul launcher; nessuna scorciatoia dinamica viene
+ * registrata da questa schermata.
  */
 @Composable
 fun WidgetShortcutsScreen(
@@ -66,8 +67,8 @@ fun WidgetShortcutsScreen(
                 Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
                 Text(
                     "Tutto cio' che questa schermata mostra e' DICHIARATO qui e salvato in locale su questo " +
-                        "dispositivo. Il provider widget Android reale NON e' collegato: nessun widget " +
-                        "viene registrato sul launcher e nessuna scorciatoia dinamica viene creata; " +
+                        "dispositivo. Il provider widget Android reale e' collegato dal passo 343 " +
+                        "(EvoWidgetProvider): disegna questi contenuti sul launcher, nessuna scorciatoia dinamica viene creata; " +
                         "un valore assente resta NON dichiarato, mai inventato.",
                     style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
                 state.savedMessage?.let { msg ->

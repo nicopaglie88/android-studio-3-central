@@ -26,11 +26,11 @@ import kotlin.math.roundToLong
  *   le voci della barra principale SPEC-HOME); una scorciatoia
  *   e' «pronta» solo se la sua rotta e' dichiarata presente dal
  *   chiamante, mai presunta;
- * - WIDGET ANDROID REALE dichiarato NON collegato
- *   (widgetProviderConnected=false): questa logica prepara solo
- *   i contenuti dichiarati; nessun AppWidgetProvider, nessuna
- *   registrazione di scorciatoie dinamiche e nessun aggiornamento
- *   periodico sono eseguiti da questa logica;
+ * - WIDGET ANDROID REALE collegato dal passo 343
+ *   (widgetProviderConnected=true): EvoWidgetProvider
+ *   (AppWidgetProvider registrato nel manifest, aggiornamento
+ *   periodico 30 minuti) disegna questi contenuti dichiarati con
+ *   RemoteViews; le scorciatoie dinamiche restano NON registrate;
  * - contenuti widget completi solo con delta, passi (con fonte)
  *   e prossima azione tutti dichiarati validi e zero rifiuti.
  */
@@ -73,8 +73,8 @@ data class WidgetShortcutsState(
     val readyShortcuts: Int,
     val totalShortcuts: Int,
     val rejectedCount: Int,
-    /** Provider widget Android reale NON collegato, dichiarato. */
-    val widgetProviderConnected: Boolean = false,
+    /** Provider widget Android reale collegato dal passo 343 (EvoWidgetProvider). */
+    val widgetProviderConnected: Boolean = true,
     /** Contenuti completi: solo dai dati dichiarati validi, zero rifiuti. */
     val contentComplete: Boolean,
     val statusText: String,
@@ -145,12 +145,12 @@ fun buildWidgetShortcutsState(
         append("; scorciatoie con rotta reale dichiarata $readyShortcuts/${WidgetShortcutsSpec.size}")
         if (rejected > 0) append("; $rejected valori dichiarati rifiutati (non finiti, negativi, incoerenti o rotte sconosciute), mai corretti ne' mappati")
         append(if (contentComplete) "; contenuti widget completi DICHIARATI" else "; contenuti widget completi NON dichiarati")
-        append("; provider widget Android reale NON collegato e mai presunto: questa logica prepara solo contenuti dichiarati, non registra widget ne' scorciatoie dinamiche")
+        append("; provider widget Android reale collegato dal passo 343 (EvoWidgetProvider): questa logica prepara i contenuti dichiarati che il provider disegna, scorciatoie dinamiche NON registrate")
     }
     return WidgetShortcutsState(
         items = items, deltaReady = deltaValid, stepsReady = stepsValid, nextActionReady = nextValid,
         readyShortcuts = readyShortcuts, totalShortcuts = WidgetShortcutsSpec.size,
-        rejectedCount = rejected, widgetProviderConnected = false,
+        rejectedCount = rejected, widgetProviderConnected = true,
         contentComplete = contentComplete, statusText = statusText,
     )
 }
@@ -197,8 +197,8 @@ data class WidgetShortcutsUiState(
     val data: DeclaredWidgetData,
     val declaredRoutes: Set<String>,
     val widget: WidgetShortcutsState,
-    /** Provider widget Android reale NON collegato, dichiarato: mai presunto da questa schermata. */
-    val widgetProviderConnected: Boolean = false,
+    /** Provider widget Android reale collegato dal passo 343 (EvoWidgetProvider). */
+    val widgetProviderConnected: Boolean = true,
     val savedMessage: String? = null,
 ) {
     val statusText: String get() = widget.statusText
@@ -211,7 +211,7 @@ fun buildWidgetShortcutsUiState(
     data = data,
     declaredRoutes = declaredRoutes,
     widget = buildWidgetShortcutsState(data, declaredRoutes),
-    widgetProviderConnected = false,
+    widgetProviderConnected = true,
 )
 
 data class WidgetDataOpResult(val data: DeclaredWidgetData, val reason: String?)
