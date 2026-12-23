@@ -130,6 +130,8 @@ fun OcrScreen(
                                 (if (c.amrap) " · AMRAP" else "") +
                                 (c.rpe?.let { " · ${ocrRpeText(it)}" } ?: "") +
                                 (c.rir?.let { " · ${ocrRirText(it)}" } ?: "") +
+                                (c.tempo?.let { " · ${ocrTempoText(it)}" } ?: "") +
+                                (if (c.bodyweight) " · ${ocrBodyweightText()}" else "") +
                                 (if (c.toFailure) " · ${ocrFailureText()}" else "") +
                                 " · ${ocrStatusLabel(c.status)}",
                             style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim,
