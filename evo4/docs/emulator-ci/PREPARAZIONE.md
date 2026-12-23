@@ -350,12 +350,11 @@ strumentato è stato eseguito.
   Scenari (11), artefatti schermate chiave (7) e regressioni da
   campo (3) invariati.
 
-## Aggiunto al passo 422
+## Aggiunto al passo 423
 
-- Scenario `schermate_chiave` esteso (fronte 1): dopo un giro
-  ripreso, l'ESITO della ripresa grezzi e' dichiarato in
-  Evoluzione — completata con pagine totali, di nuovo parziale
-  alla nuova pagina assoluta, o fallita senza progresso nuovo;
-  senza ripresa tentata nessun esito compare. Scenari (11),
-  artefatti schermate chiave (7) e regressioni da campo (3)
-  invariati.
+- Scenario `schermate_chiave` esteso (fronte 1): l'esito della
+  ripresa grezzi dichiarato al passo 422 e' PERSISTITO per slot e
+  torna visibile dopo un riavvio dell'app; un giro senza ripresa
+  cancella il record (mai esiti stanti); un record guasto non
+  mostra nessun esito. Scenari (11), artefatti schermate chiave
+  (7) e regressioni da campo (3) invariati.

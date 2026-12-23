@@ -349,6 +349,16 @@ class MainActivity : ComponentActivity() {
                 if (record == null) edit.remove("resume_$slot") else edit.putString("resume_$slot", record)
                 edit.apply()
             },
+            // Passo 423: persistenza dell'esito della ripresa grezzi
+            // nelle stesse SharedPreferences (chiave per slot).
+            rawResumeOutcomeLoader = { slot ->
+                getSharedPreferences("evo4_ghraw", MODE_PRIVATE).getString("resume_outcome_$slot", null)
+            },
+            rawResumeOutcomeSaver = { slot, record ->
+                val edit = getSharedPreferences("evo4_ghraw", MODE_PRIVATE).edit()
+                if (record == null) edit.remove("resume_outcome_$slot") else edit.putString("resume_outcome_$slot", record)
+                edit.apply()
+            },
         )
         val detailViewModel = DetailViewModel(repository)
         val allenamentoViewModel = AllenamentoViewModel(repository)

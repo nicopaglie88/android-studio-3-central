@@ -201,6 +201,9 @@ class EvoluzioneViewModel(
      */
     private val rawResumeLoader: ((String) -> String?)? = null,
     private val rawResumeSaver: ((String, String?) -> Unit)? = null,
+    /** Passo 423: persistenza dell'ESITO della ripresa (stesso schema del passo 419). */
+    private val rawResumeOutcomeLoader: ((String) -> String?)? = null,
+    private val rawResumeOutcomeSaver: ((String, String?) -> Unit)? = null,
 ) : ViewModel() {
 
     /** Lettore grezzi effettivo per questo giro: provider di sessione se presente, altrimenti quello fisso. */
@@ -249,6 +252,16 @@ class EvoluzioneViewModel(
         } else {
             ghRawResumeRestoredShort = true
         }
+        // Passo 423: al primo giro per slot, l'esito persistito torna
+        // visibile se in questa sessione non ce n'e' ancora uno.
+        if (ghRawResumeOutcomeText == null) {
+            rawResumeOutcomeLoader?.let { loader ->
+                runCatching {
+                    ghRawResumeOutcomeText =
+                        it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeOutcomeStore.parseOutcomeText(loader(slot))
+                }
+            }
+        }
         if (holder.hasStoredPartial()) return
         val loader = rawResumeLoader ?: return
         // Un record guasto non riprende nulla (restoreFrom lo rifiuta);
@@ -295,6 +308,14 @@ class EvoluzioneViewModel(
             it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeOutcome.outcomeFor(candidate, roundResult)
         } else {
             null
+        }
+        // Passo 423: l'esito dichiarato si PERSISTE per slot, cosi'
+        // sopravvive alla chiusura dell'app; nessun esito = record
+        // cancellato, mai un esito stantio di un giro precedente.
+        rawResumeOutcomeSaver?.let { saver ->
+            runCatching {
+                saver(slot, it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeOutcomeStore.serializeOutcome(candidate, roundResult))
+            }
         }
         return roundResult
     }

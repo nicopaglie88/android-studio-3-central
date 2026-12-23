@@ -136,10 +136,10 @@ object GoogleHealthRawResumeStore {
         return record
     }
 
-    private fun escapeField(value: String): String =
+    fun escapeField(value: String): String =
         value.replace("%", "%25").replace("|", "%7C").replace("\n", "%0A").replace("\r", "%0D")
 
-    private fun unescapeField(value: String): String =
+    fun unescapeField(value: String): String =
         value.replace("%0D", "\r").replace("%0A", "\n").replace("%7C", "|").replace("%25", "%")
 }
 
@@ -259,5 +259,56 @@ object GoogleHealthRawResumeOutcome {
             result.state == GoogleHealthRawReadState.OK -> "Esito ripresa grezzi dichiarato: ripresa dalla pagina ${startPage + 1} COMPLETATA, ${result.pagesUsed} pagine totali nel giro"
             else -> "Esito ripresa grezzi dichiarato: ripresa dalla pagina ${startPage + 1} FALLITA senza progresso nuovo (stato ${result.state}); le pagine gia' conservate restano, mai un successo presunto"
         }
+    }
+}
+
+/**
+ * Persistenza dell'ESITO della ripresa grezzi (passo 423, fronte 1:
+ * anello residuo del passo 422). L'esito dichiarato viveva solo in
+ * memoria nel ViewModel: chiudendo l'app si perdeva la dichiarazione
+ * (completata / di nuovo parziale / fallita) e al riavvio la schermata
+ * non diceva piu' come era finito l'ultimo giro ripreso.
+ * Regole oneste: si serializza SOLO un esito reale (outcomeFor non
+ * nullo); il parse rivalida versione, tipo, conteggi e che il testo
+ * contenga il tipo dichiarato — record guasto o incoerente = null,
+ * mai un esito inventato; nessun token nel record.
+ */
+object GoogleHealthRawResumeOutcomeStore {
+
+    private const val VERSION: String = "v1"
+
+    fun serializeOutcome(
+        resumeFrom: GoogleHealthRawReadResult?,
+        result: GoogleHealthRawReadResult,
+    ): String? {
+        val text = GoogleHealthRawResumeOutcome.outcomeFor(resumeFrom, result) ?: return null
+        val from = resumeFrom ?: return null
+        val startPage = GoogleHealthRawResumePlan.resumeStartPage(from) ?: return null
+        val kind = when {
+            result.partial -> "PARZIALE"
+            result.state == GoogleHealthRawReadState.OK -> "COMPLETATA"
+            else -> "FALLITA"
+        }
+        val failed = if (kind == "PARZIALE") (result.failedPage ?: return null) else 0
+        return listOf(VERSION, kind, (startPage + 1).toString(), result.pagesUsed.toString(),
+            failed.toString(), GoogleHealthRawResumeStore.escapeField(text)).joinToString("|")
+    }
+
+    /** Testo dell'esito persistito, o null se il record e' guasto/incoerente. */
+    fun parseOutcomeText(raw: String?): String? {
+        if (raw.isNullOrBlank()) return null
+        val parts = raw.split("|")
+        if (parts.size != 6 || parts[0] != VERSION) return null
+        val kind = parts[1]
+        if (kind !in setOf("COMPLETATA", "PARZIALE", "FALLITA")) return null
+        val startPage = parts[2].toIntOrNull() ?: return null
+        val pagesUsed = parts[3].toIntOrNull() ?: return null
+        val failed = parts[4].toIntOrNull() ?: return null
+        if (startPage < 1 || pagesUsed < 0) return null
+        if (kind == "PARZIALE" && failed < 1) return null
+        if (kind != "PARZIALE" && failed != 0) return null
+        val text = GoogleHealthRawResumeStore.unescapeField(parts[5])
+        if (text.isBlank() || !text.contains(kind)) return null
+        return text
     }
 }
