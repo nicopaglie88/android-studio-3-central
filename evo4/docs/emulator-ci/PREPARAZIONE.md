@@ -73,3 +73,12 @@ strumentato è stato eseguito.
   dichiarati; artefatto `screenshot_analisi_mattino`, ora tra gli
   artefatti delle schermate chiave (7 in totale). Gli scenari di
   regressione da campo restano 3.
+
+## Aggiunto al passo 393
+
+- Scenario `analisi_mattino` esteso (fronte 5): la card deve mostrare
+  anche la riga «FC a riposo (trend)» come media di 7 giorni contro
+  baseline personale, mai il singolo valore di oggi giudicato da solo
+  come trend; i NON calcolabile restano dichiarati col motivo.
+  Scenari (9), artefatti schermate chiave (7) e regressioni da campo
+  (3) invariati.
