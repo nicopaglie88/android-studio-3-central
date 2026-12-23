@@ -93,7 +93,37 @@ class ChannelUploader(private val ctx: Context) {
      *  inoltra a Supabase lato server (prova completa il 23/12: HTTP 201 e
      *  riga in tabella). Gli errori HTTP del server tornano subito: non
      *  sono di trasporto e ritentare non li cambia. */
+    /** Percorso ATTIVO (2.20): primario Cloudflare Workers+D1.
+     *  Il canale si e' spostato da Supabase a Cloudflare (decisione di Nicola
+     *  2026-12-23: Supabase gratuito si e' impallato sulle scritture 3 volte
+     *  in 2 giorni). Il Worker verifica lo stesso codice canale (header
+     *  x-pickup-token) e scrive in D1. 3 tentativi, timeout 20 s, attese
+     *  3/6 s; gli errori HTTP tornano subito (non sono di trasporto),
+     *  quelli di trasporto finiscono nella coda outbox come prima. */
     private fun tenta(body: String, diretti: Int, ponte: Int): Esito {
+        val p = ctx.getSharedPreferences("pickup", Context.MODE_PRIVATE)
+        val token = (p.getString("sb_token", "") ?: "").trim()
+        var ultimoErrore = ""
+        for (t in 1..3) {
+            try {
+                val (code, resp) = postFull(CF_URL, body, 20_000, 20_000, mapOf("x-pickup-token" to token))
+                if (code in 200..299) {
+                    p.edit().putLong("sb_last_ok", System.currentTimeMillis()).apply()
+                    return Esito(true, false, "Inviata (HTTP $code, Cloudflare, tentativo $t): Yoghi puo' leggerla dal canale.")
+                }
+                return Esito(false, false, "Invio fallito: HTTP $code ${resp.take(200)}")
+            } catch (e: Exception) {
+                ultimoErrore = "${e.javaClass.simpleName}: ${e.message}"
+            }
+            if (t < 3) try { Thread.sleep(t * 3000L) } catch (e: Exception) { }
+        }
+        return Esito(false, true, "Invio fallito: $ultimoErrore")
+    }
+
+    /** Percorso SPENTO (tenuto una versione per reversibilita', rimosso in
+     *  2.21): diretti Supabase + ponte Vercel delle versioni <= 2.19. */
+    @Suppress("unused")
+    private fun tentaLegacy(body: String, diretti: Int, ponte: Int): Esito {
         val p = ctx.getSharedPreferences("pickup", Context.MODE_PRIVATE)
         val url = (p.getString("sb_url", "") ?: "").trim().trimEnd('/')
         val anon = (p.getString("sb_anon", "") ?: "").trim()
@@ -155,11 +185,9 @@ class ChannelUploader(private val ctx: Context) {
      *  Ritorna l'esito leggibile. Va chiamata fuori dal thread UI. */
     fun send(): String {
         val p = ctx.getSharedPreferences("pickup", Context.MODE_PRIVATE)
-        val url = (p.getString("sb_url", "") ?: "").trim()
-        val anon = (p.getString("sb_anon", "") ?: "").trim()
         val token = (p.getString("sb_token", "") ?: "").trim()
-        if (url.isEmpty() || anon.isEmpty() || token.isEmpty())
-            return "Canale non configurato: servono indirizzo, chiave anon e codice canale (pagina Canale)."
+        if (token.isEmpty())
+            return "Canale non configurato: serve il codice canale (pagina Canale)."
         val body = JSONObject().put("payload", buildSnapshot()).toString()
         val e = tenta(body, 2, 3)
         if (e.ok) return e.msg
@@ -186,5 +214,7 @@ class ChannelUploader(private val ctx: Context) {
     companion object {
         // Ponte del canale su Vercel (inoltro server-side verso Supabase).
         const val RELAY_URL = "https://pickup-relay-nicopaglie-2124.vercel.app/api/snapshot"
+        // Canale su Cloudflare Workers + D1 (primario da 2.20).
+        const val CF_URL = "https://pickup-channel.nicopaglie.workers.dev/api/snapshot"
     }
 }
