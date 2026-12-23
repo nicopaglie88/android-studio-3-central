@@ -22,13 +22,13 @@ import kotlinx.coroutines.launch
  * produce un tick per SessionMonitorLogic e il motore del passo 355.
  * Le decisioni (cadenza, tick, stato) restano nella logica pura.
  *
- * Onesta': questo controller NON e' un servizio in background e NON
- * viene avviato automaticamente: vive finche' l'app lo tiene attivo
- * (avvio esplicito). Il servizio foreground 24/7 stile sonda resta
- * dichiarato NON collegato in work-state finche' non e' costruito e
- * provato; l'Activity Recognition non e' collegata (nessuna
- * dipendenza Play Services aggiunta): il movimento arriva dalla
- * cadenza, come nel canale provato dalla sonda.
+ * Onesta': questo controller NON viene avviato automaticamente:
+ * dal passo 360 vive dentro SessionMonitorService (foreground,
+ * tipo «health» come la sonda), avviato solo esplicitamente da
+ * Allenamento; il comportamento reale del servizio sul dispositivo
+ * resta NON provato (work-state). L'Activity Recognition non e'
+ * collegata (nessuna dipendenza Play Services aggiunta): il
+ * movimento arriva dalla cadenza, come nel canale provato dalla sonda.
  */
 class SessionMonitorController(
     context: Context,

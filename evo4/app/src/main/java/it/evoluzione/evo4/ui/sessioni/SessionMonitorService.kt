@@ -1,0 +1,146 @@
+package it.evoluzione.evo4.ui.sessioni
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.os.Build
+import android.os.IBinder
+import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
+import it.evoluzione.evo4.MainActivity
+import it.evoluzione.evo4.data.ble.AndroidBleHeartRateClient
+
+/**
+ * Servizio foreground che ospita il monitoraggio sessioni (passo 360,
+ * fronte 7): equivalente EVO del MonitorService PROVATO dalla sonda
+ * «Analisi Fitbit» (foreground, tipo «health», startForeground con
+ * tipo esplicito da API 34). Ospita il SessionMonitorController
+ * (contapassi + client BLE HR dedicato, passi 357/359): i tick sono
+ * persistiti nello stesso store dell'app («evo4_monitor»/«ticks» +
+ * flag «running»), cosi' la vista Rilevamenti li rilegge al load.
+ *
+ * Onesta': le decisioni (comandi, ripartenza, testi) sono nella
+ * logica pura SessionServiceLogic, provata su host. Il comportamento
+ * reale del servizio sul dispositivo (sopravvivenza alle kill di
+ * sistema/Samsung, notifica visibile, consumo) NON e' provato in
+ * questo lotto: dichiarato in work-state, prova sul campo concordata.
+ * Avvio SOLO esplicito da Allenamento; alla kill di sistema riparte
+ * (START_STICKY) solo se il flag persistito dice che era attivo.
+ */
+class SessionMonitorService : Service() {
+
+    private var controller: SessionMonitorController? = null
+    private var serviceState = SessionServiceState()
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        val nowSec = System.currentTimeMillis() / 1000
+        val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
+        if (intent == null) {
+            // Riavvio di sistema dopo kill: riparte solo se era attivo.
+            val wasRunning = prefs.getBoolean(KEY_RUNNING, false)
+            if (!SessionServiceLogic.shouldRestartAfterKill(wasRunning)) {
+                stopSelf()
+                return START_NOT_STICKY
+            }
+            startMonitoring(nowSec)
+            return START_STICKY
+        }
+        serviceState = SessionServiceLogic.onCommand(serviceState, intent.action, nowSec)
+        prefs.edit().putString(KEY_SERVICE_STATE, SessionServiceLogic.serialize(serviceState)).apply()
+        return if (serviceState.running) {
+            startMonitoring(nowSec)
+            START_STICKY
+        } else {
+            stopMonitoring()
+            START_NOT_STICKY
+        }
+    }
+
+    private fun startMonitoring(nowSec: Long) {
+        if (controller != null) return
+        ensureChannel()
+        startForegroundWith(buildNotification("Monitoraggio attivo: in attesa dei primi campioni"))
+        val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
+        val c = SessionMonitorController(this, AndroidBleHeartRateClient(this)) { s ->
+            prefs.edit()
+                .putString(KEY_TICKS, SessionMonitorLogic.serializeTicks(s.ticks))
+                .putBoolean(KEY_RUNNING, s.running)
+                .apply()
+            if (s.running) {
+                val nm = getSystemService(NotificationManager::class.java)
+                nm?.notify(SessionServiceLogic.NOTIFICATION_ID, buildNotification(SessionServiceLogic.notificationText(s)))
+            }
+        }
+        controller = c
+        c.start(nowSec)
+    }
+
+    private fun stopMonitoring() {
+        controller?.stop()
+        controller = null
+        getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean(KEY_RUNNING, false).apply()
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        stopSelf()
+    }
+
+    override fun onDestroy() {
+        controller?.stop()
+        controller = null
+        super.onDestroy()
+    }
+
+    private fun ensureChannel() {
+        val nm = getSystemService(NotificationManager::class.java) ?: return
+        if (nm.getNotificationChannel(SessionServiceLogic.CHANNEL_ID) == null) {
+            nm.createNotificationChannel(
+                NotificationChannel(SessionServiceLogic.CHANNEL_ID, SessionServiceLogic.CHANNEL_NAME, NotificationManager.IMPORTANCE_LOW)
+            )
+        }
+    }
+
+    private fun buildNotification(text: String): Notification {
+        val open = PendingIntent.getActivity(
+            this, 0, Intent(this, MainActivity::class.java),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        return NotificationCompat.Builder(this, SessionServiceLogic.CHANNEL_ID)
+            .setSmallIcon(android.R.drawable.ic_dialog_info)
+            .setContentTitle(SessionServiceLogic.notificationTitle())
+            .setContentText(text)
+            .setContentIntent(open)
+            .setOngoing(true)
+            .build()
+    }
+
+    private fun startForegroundWith(notification: Notification) {
+        if (Build.VERSION.SDK_INT >= 34) {
+            startForeground(SessionServiceLogic.NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_HEALTH)
+        } else {
+            startForeground(SessionServiceLogic.NOTIFICATION_ID, notification)
+        }
+    }
+
+    companion object {
+        private const val PREFS = "evo4_monitor"
+        private const val KEY_TICKS = "ticks"
+        private const val KEY_RUNNING = "running"
+        private const val KEY_SERVICE_STATE = "service_state"
+
+        fun start(context: Context) {
+            ContextCompat.startForegroundService(
+                context, Intent(context, SessionMonitorService::class.java).setAction(SessionServiceLogic.ACTION_START)
+            )
+        }
+
+        fun stop(context: Context) {
+            context.startService(Intent(context, SessionMonitorService::class.java).setAction(SessionServiceLogic.ACTION_STOP))
+        }
+    }
+}

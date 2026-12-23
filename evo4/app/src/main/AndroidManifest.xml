@@ -20,6 +20,12 @@
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
     <uses-feature android:name="android.hardware.bluetooth_le" android:required="false" />
 
+    <!-- Servizio foreground monitoraggio sessioni (passo 360): stessi
+         permessi e tipo «health» del MonitorService provato dalla sonda. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_HEALTH" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
     <queries>
         <package android:name="com.google.android.apps.healthdata" />
     </queries>
@@ -31,6 +37,9 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <!-- Servizio foreground monitoraggio sessioni (passo 360). -->
+        <service android:name=".ui.sessioni.SessionMonitorService" android:exported="false"
+            android:foregroundServiceType="health" />
         <!-- Widget Android reale (passo 343): provider RemoteViews sui
              contenuti dichiarati in «Widget e scorciatoie». -->
         <receiver android:name=".widget.EvoWidgetProvider" android:exported="false"

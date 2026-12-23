@@ -235,25 +235,25 @@ class MainActivity : ComponentActivity() {
                 override fun writeRaw(raw: String) { manualSessionPrefs.edit().putString("registro", raw).apply() }
             })
         manualSessionViewModel.load()
-        // Passo 358 (fronte 7): cablaggio del controller di monitoraggio
-        // (passo 357) in Allenamento. Stato vero dal controller, tick
-        // persistiti in «evo4_monitor», risultato del motore inoltrato
-        // al ManualSessionViewModel (vista Rilevamenti + combacio allo
-        // stop manuale). Avvio SOLO esplicito dalla schermata; NON e'
-        // un servizio foreground 24/7. Client BLE HR agganciato dal
-        // passo 359 (client dedicato al monitoraggio, ponte puro con
-        // freschezza/watchdog): i tick portano cadenza e HR fresco.
+        // Passi 358/359/360 (fronte 7): monitoraggio in Allenamento.
+        // Stato vero, tick persistiti in «evo4_monitor», risultato del
+        // motore inoltrato al ManualSessionViewModel (vista
+        // Rilevamenti + combacio allo stop manuale). Dal passo 360
+        // l'host e' il servizio foreground SessionMonitorService
+        // (tipo «health» come la sonda provata): ospita lui il
+        // controller 357/359 (contapassi + client BLE HR dedicato,
+        // ponte freschezza/watchdog) e persiste i tick; qui restano
+        // gli hook di avvio/stop, SOLO espliciti dalla schermata.
         val monitorPrefs = getSharedPreferences("evo4_monitor", MODE_PRIVATE)
         val sessionMonitorViewModel = it.evoluzione.evo4.ui.sessioni.SessionMonitorViewModel(
             object : it.evoluzione.evo4.ui.sessioni.SessionMonitorStore {
                 override fun readRaw(): String? = monitorPrefs.getString("ticks", null)
                 override fun writeRaw(raw: String) { monitorPrefs.edit().putString("ticks", raw).apply() }
+                override fun readRunning(): Boolean = monitorPrefs.getBoolean("running", false)
+                override fun writeRunning(running: Boolean) { monitorPrefs.edit().putBoolean("running", running).apply() }
             })
-        val sessionMonitorController = it.evoluzione.evo4.ui.sessioni.SessionMonitorController(
-            this, it.evoluzione.evo4.data.ble.AndroidBleHeartRateClient(this)) { s ->
-            sessionMonitorViewModel.onControllerState(s)
-        }
-        sessionMonitorViewModel.attachController(sessionMonitorController)
+        sessionMonitorViewModel.serviceStartHook = { it.evoluzione.evo4.ui.sessioni.SessionMonitorService.start(this) }
+        sessionMonitorViewModel.serviceStopHook = { it.evoluzione.evo4.ui.sessioni.SessionMonitorService.stop(this) }
         sessionMonitorViewModel.onDetection = { result, ticks -> manualSessionViewModel.setMonitor(result, ticks) }
         sessionMonitorViewModel.load()
         val sedutaViewModel = SedutaViewModel(repository)

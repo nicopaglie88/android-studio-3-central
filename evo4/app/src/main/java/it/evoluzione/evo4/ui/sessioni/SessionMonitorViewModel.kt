@@ -8,6 +8,9 @@ import kotlinx.coroutines.flow.StateFlow
 interface SessionMonitorStore {
     fun readRaw(): String?
     fun writeRaw(raw: String)
+    /** Flag «monitoraggio attivo» persistito (passo 360): scritto da controller/servizio. */
+    fun readRunning(): Boolean = false
+    fun writeRunning(running: Boolean) = Unit
 }
 
 /**
@@ -19,10 +22,14 @@ interface SessionMonitorStore {
  * la vista Rilevamenti dichiara il monitoraggio collegato.
  *
  * Onesta': il monitoraggio parte SOLO da avvio esplicito in
- * Allenamento; non e' un servizio foreground 24/7 (non costruito,
- * dichiarato in work-state). Dal passo 359 il controller ha un client
- * BLE HR dedicato: i tick portano cadenza e HR solo se fresco
- * (ponte BleHrMonitorBridge); mai campioni inventati.
+ * Allenamento. Dal passo 360 l'host e' il servizio foreground
+ * SessionMonitorService (hook di avvio/stop qui sotto): il servizio
+ * ospita il controller (passi 357/359, client BLE HR dedicato, HR
+ * solo se fresco) e persiste i tick; questa vista li rilegge al
+ * load e il suo stato «attivo» viene dal flag persistito, mai
+ * dichiarato a vuoto. Senza hook ne' controller (test host) resta
+ * la sola logica. Comportamento reale del servizio sul dispositivo
+ * NON provato: dichiarato in work-state.
  */
 class SessionMonitorViewModel(private val store: SessionMonitorStore) : ViewModel() {
 
@@ -36,9 +43,13 @@ class SessionMonitorViewModel(private val store: SessionMonitorStore) : ViewMode
 
     fun attachController(c: SessionMonitorController) { controller = c }
 
+    /** Hook del servizio foreground (passo 360): impostati da MainActivity. */
+    var serviceStartHook: (() -> Unit)? = null
+    var serviceStopHook: (() -> Unit)? = null
+
     fun load() {
         val (ticks, rejected) = SessionMonitorLogic.parseTicks(store.readRaw() ?: "")
-        _state.value = MonitorState(running = false, ticks = ticks, rejectedPersistedRows = rejected)
+        _state.value = MonitorState(running = store.readRunning(), ticks = ticks, rejectedPersistedRows = rejected)
         if (ticks.isNotEmpty()) onDetection?.invoke(_state.value.result, ticks)
     }
 
@@ -46,18 +57,21 @@ class SessionMonitorViewModel(private val store: SessionMonitorStore) : ViewMode
     fun onControllerState(newState: MonitorState) {
         _state.value = newState
         store.writeRaw(SessionMonitorLogic.serializeTicks(newState.ticks))
+        store.writeRunning(newState.running)
         onDetection?.invoke(newState.result, newState.ticks)
     }
 
     fun startMonitor(nowSec: Long) {
         val c = controller
-        if (c != null) c.start(nowSec)
-        else onControllerState(SessionMonitorLogic.start(_state.value, nowSec))
+        if (c != null) { c.start(nowSec); return }
+        serviceStartHook?.invoke()
+        onControllerState(SessionMonitorLogic.start(_state.value, nowSec))
     }
 
     fun stopMonitor() {
         val c = controller
-        if (c != null) c.stop()
-        else onControllerState(SessionMonitorLogic.stop(_state.value))
+        if (c != null) { c.stop(); return }
+        serviceStopHook?.invoke()
+        onControllerState(SessionMonitorLogic.stop(_state.value))
     }
 }
