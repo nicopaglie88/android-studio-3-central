@@ -82,6 +82,9 @@ class SessionMonitorController(
     }
 
     private fun emitTick(nowSec: Long) {
+        // Passo 381: watchdog reale — flusso morto = il client
+        // ricostruisce la connessione con attesa crescente.
+        bleClient?.rebuildIfFlowDead(nowSec)
         val hr = BleHrMonitorBridge.hrForTick(hrBridge, nowSec)
         state = SessionMonitorLogic.onTick(state, SessionMonitorLogic.buildTick(nowSec, null, lastCadence, hr))
         onState(state)

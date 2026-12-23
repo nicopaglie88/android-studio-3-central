@@ -13,6 +13,8 @@ import android.bluetooth.le.ScanResult
 import android.bluetooth.le.ScanSettings
 import android.content.Context
 import android.content.pm.PackageManager
+import android.os.Handler
+import android.os.Looper
 import android.os.ParcelUuid
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -49,6 +51,15 @@ class AndroidBleHeartRateClient(private val context: Context) {
     private var gatt: BluetoothGatt? = null
     private var scanning = false
 
+    // Passo 381: riconnessione decisa da BleReconnectLogic (logica
+    // pura): codici GATT registrati, attesa crescente, generazione.
+    private val _reconnect = MutableStateFlow(BleReconnectState())
+    val reconnect: StateFlow<BleReconnectState> = _reconnect
+    private val retryHandler = Handler(Looper.getMainLooper())
+    private var pendingRetry: Runnable? = null
+    private var notifyingSinceSec: Long? = null
+    private var lastSampleSec: Long? = null
+
     private val adapter: BluetoothAdapter? by lazy {
         (context.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager)?.adapter
     }
@@ -63,7 +74,8 @@ class AndroidBleHeartRateClient(private val context: Context) {
         override fun onScanResult(callbackType: Int, result: ScanResult) {
             stopScan()
             _phase.value = BleTransportLogic.onDeviceFound()
-            gatt = result.device.connectGatt(context, false, gattCallback)
+            val auto = BleRobustnessLogic.useAutoConnect(maxOf(_reconnect.value.attempt, 1))
+            gatt = result.device.connectGatt(context, auto, gattCallback)
         }
 
         override fun onScanFailed(errorCode: Int) {
@@ -75,12 +87,20 @@ class AndroidBleHeartRateClient(private val context: Context) {
 
     private val gattCallback = object : BluetoothGattCallback() {
         override fun onConnectionStateChange(g: BluetoothGatt, status: Int, newState: Int) {
+            if (gatt !== g) return // guardia generazione: GATT non piu' corrente, callback ignorata
             if (newState == BluetoothProfile.STATE_CONNECTED) {
                 _phase.value = BleTransportLogic.onGattConnected()
                 g.discoverServices()
             } else if (newState == BluetoothProfile.STATE_DISCONNECTED) {
                 _phase.value = BleTransportLogic.onDisconnected()
-                g.close(); if (gatt === g) gatt = null
+                g.close(); gatt = null
+                notifyingSinceSec = null
+                // Passo 381: codice registrato e riconnessione decisa
+                // dalla logica pura (mai dopo uno stop dell'utente).
+                val (next, decision) = BleReconnectLogic.onDisconnected(
+                    _reconnect.value, status, System.currentTimeMillis() / 1000)
+                _reconnect.value = next
+                if (decision.shouldRetry) scheduleRetry(next.generation, decision.delaySec)
             }
         }
 
@@ -116,6 +136,10 @@ class AndroidBleHeartRateClient(private val context: Context) {
                 _phase.value = if (status == BluetoothGatt.GATT_SUCCESS)
                     BleTransportLogic.onServicesDiscovered(true)
                 else BleTransportLogic.onServicesDiscovered(false)
+                if (status == BluetoothGatt.GATT_SUCCESS) {
+                    notifyingSinceSec = System.currentTimeMillis() / 1000
+                    _reconnect.value = BleReconnectLogic.onConnected(_reconnect.value)
+                }
             }
         }
 
@@ -131,12 +155,47 @@ class AndroidBleHeartRateClient(private val context: Context) {
                 return
             }
             _stats.value = BleHeartRateSession.accept(_stats.value, sample, System.currentTimeMillis())
+            lastSampleSec = System.currentTimeMillis() / 1000
             onSample?.invoke(sample)
         }
     }
 
+    private fun scheduleRetry(generation: Int, delaySec: Long) {
+        pendingRetry?.let { retryHandler.removeCallbacks(it) }
+        val runnable = Runnable {
+            if (BleReconnectLogic.retryDue(_reconnect.value, generation, System.currentTimeMillis() / 1000)) {
+                beginScan()
+            }
+        }
+        pendingRetry = runnable
+        retryHandler.postDelayed(runnable, delaySec * 1000)
+    }
+
+    /**
+     * Passo 381: watchdog del flusso — se le notifiche sono attive
+     * ma il battito tace oltre soglia, la connessione si ricostruisce
+     * con la disciplina di BleReconnectLogic. Chiamato dai tick del
+     * monitoraggio; ritorna vero se ha deciso la ricostruzione.
+     */
+    fun rebuildIfFlowDead(nowSec: Long): Boolean {
+        if (_reconnect.value.stoppedByUser) return false
+        if (!BleRobustnessLogic.flowDead(nowSec, notifyingSinceSec, lastSampleSec)) return false
+        val (next, decision) = BleReconnectLogic.onFlowDead(_reconnect.value, nowSec)
+        _reconnect.value = next
+        notifyingSinceSec = null
+        gatt?.disconnect(); gatt?.close(); gatt = null
+        _phase.value = BleTransportLogic.onDisconnected()
+        if (decision.shouldRetry) scheduleRetry(next.generation, decision.delaySec)
+        return decision.shouldRetry
+    }
+
     /** Avvia scan+connessione se prerequisiti ok; altrimenti dichiara la fase mancante. */
     fun start() {
+        _reconnect.value = BleReconnectLogic.onStart(_reconnect.value)
+        beginScan()
+    }
+
+    private fun beginScan() {
         if (!hasPermissions()) { _phase.value = BlePhase.NO_PERMISSION; return }
         val ad = adapter
         if (ad == null || !ad.isEnabled) { _phase.value = BlePhase.BLUETOOTH_OFF; return }
@@ -153,6 +212,9 @@ class AndroidBleHeartRateClient(private val context: Context) {
     }
 
     fun stop() {
+        _reconnect.value = BleReconnectLogic.onStopByUser(_reconnect.value)
+        pendingRetry?.let { retryHandler.removeCallbacks(it) }; pendingRetry = null
+        notifyingSinceSec = null
         stopScan()
         gatt?.disconnect(); gatt?.close(); gatt = null
         _phase.value = BlePhase.IDLE
