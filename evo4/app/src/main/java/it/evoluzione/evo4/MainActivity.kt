@@ -984,8 +984,11 @@ class MainActivity : ComponentActivity() {
                             onDiscard = { ocrViewModel.discard(it) },
                             onEngineResult = { blocks, error -> ocrViewModel.interpretFromEngine(blocks, error) },
                             onImportPlan = { name, day ->
-                                ocrViewModel.importPlan(name, day) { plan ->
-                                    lifecycleScope.launch { repository.savePlan(plan) }
+                                lifecycleScope.launch {
+                                    val existingPlans = repository.allPlans()
+                                    ocrViewModel.importPlan(name, day, existingPlans) { plan ->
+                                        lifecycleScope.launch { repository.savePlan(plan) }
+                                    }
                                 }
                             })
                     }

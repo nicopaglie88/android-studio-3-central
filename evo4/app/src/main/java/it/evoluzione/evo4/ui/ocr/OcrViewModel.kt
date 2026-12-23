@@ -54,10 +54,12 @@ class OcrViewModel(
     }
 
     /** Importa gli esercizi revisionati in una scheda vera: rifiuto dichiarato = nessuna scheda. */
-    fun importPlan(planName: String, dayLabel: String, save: (it.evoluzione.evo4.data.model.WorkoutPlanRecord) -> Unit) {
+    fun importPlan(planName: String, dayLabel: String,
+                   existingPlans: List<it.evoluzione.evo4.data.model.WorkoutPlanRecord> = emptyList(),
+                   save: (it.evoluzione.evo4.data.model.WorkoutPlanRecord) -> Unit) {
         val result = buildPlanFromOcrImport(
             candidates, java.util.UUID.randomUUID().toString(), planName, dayLabel,
-            java.time.Instant.now().toString())
+            java.time.Instant.now().toString(), existingPlans)
         if (result.plan == null) {
             _state.value = current(result.reason ?: "Importazione rifiutata: nessuna scheda creata")
             return

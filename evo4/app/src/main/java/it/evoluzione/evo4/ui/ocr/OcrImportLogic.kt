@@ -26,12 +26,36 @@ import it.evoluzione.evo4.ui.scheda.createPlan
 
 data class OcrPlanImportResult(val plan: WorkoutPlanRecord?, val reason: String?)
 
+/**
+ * Firma confrontabile di una scheda (passo 366): nome normalizzato +
+ * giornate (etichette normalizzate, in ordine) + esercizi (nome
+ * normalizzato, serie, testo ripetizioni, peso, recupero). Id, date e
+ * stato attiva NON contano: due importazioni OCR identiche della
+ * stessa scheda cartacea producono la stessa firma.
+ */
+fun ocrPlanSignature(plan: WorkoutPlanRecord): String {
+    fun norm(s: String?): String = s?.trim()?.lowercase()?.replace(Regex("""\s+"""), " ") ?: ""
+    val days = plan.days.joinToString(";") { day ->
+        norm(day.label) + ":" + day.exercises.joinToString(",") { ex ->
+            "${norm(ex.exerciseName)}|${ex.targetSets}|${norm(ex.targetReps)}|${ex.targetWeightKg ?: ""}|${ex.restSeconds ?: ""}"
+        }
+    }
+    return norm(plan.name) + "#" + days
+}
+
+/** Guardia anti-doppione import scheda (passo 366): stessa firma di una scheda gia' presente = doppione. */
+fun ocrPlanAlreadyImported(existingPlans: List<WorkoutPlanRecord>, candidate: WorkoutPlanRecord): Boolean {
+    val signature = ocrPlanSignature(candidate)
+    return existingPlans.any { ocrPlanSignature(it) == signature }
+}
+
 fun buildPlanFromOcrImport(
     candidates: List<OcrCandidate>,
     planId: String,
     planName: String,
     dayLabel: String,
     nowIso: String,
+    existingPlans: List<WorkoutPlanRecord> = emptyList(),
 ): OcrPlanImportResult {
     val exercises = importableExercises(candidates)
     if (exercises.isEmpty()) {
@@ -62,12 +86,17 @@ fun buildPlanFromOcrImport(
         }
         for (ex in dayExercises) {
             val before = plan.days[dayIndex].exercises.size
-            plan = addExercise(plan, dayIndex, ex.name, ex.sets, ex.reps.toString(), ex.weightKg, ex.restSeconds, nowIso)
+            plan = addExercise(plan, dayIndex, ex.name, ex.sets, ocrRepsTargetText(ex.reps, ex.repsMax), ex.weightKg, ex.restSeconds, nowIso)
             if (plan.days[dayIndex].exercises.size != before + 1) {
                 return OcrPlanImportResult(null,
                     "Esercizio «${ex.name}» rifiutato dalle regole scheda: importazione intera rifiutata, nessuna scheda parziale")
             }
         }
+    }
+    if (ocrPlanAlreadyImported(existingPlans, plan)) {
+        return OcrPlanImportResult(null,
+            "Una scheda identica a «${plan.name}» (stesse giornate ed esercizi) e' gia' presente: " +
+                "importazione rifiutata per evitare un doppione; se vuoi una seconda copia, cambia il nome della scheda")
     }
     return OcrPlanImportResult(plan, null)
 }
