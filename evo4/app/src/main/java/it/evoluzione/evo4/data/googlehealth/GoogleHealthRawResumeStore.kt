@@ -192,3 +192,40 @@ object GoogleHealthRawResumeAge {
         return "record di ripresa grezzi STANTIO dichiarato: salvato oltre 7 giorni fa, non ripreso; il giro riparte da zero, mai una ripresa vecchia presunta fresca"
     }
 }
+
+/**
+ * Passo 421: AVVISO DI RIPRESA dichiarato in Evoluzione. I passi
+ * 417-420 decidevano la ripresa (candidato, persistenza, stantio)
+ * ma la decisione non arrivava mai in schermata: l'eta' del record
+ * e lo scarto per stantio restavano invisibili. Regole oneste:
+ * - nessun parziale conservato = nessun avviso (null), mai un
+ *   testo di ripresa senza un parziale reale;
+ * - parziale STANTIO (passo 420) = avviso di scarto dichiarato,
+ *   mai una ripresa silenziosamente saltata;
+ * - parziale di un'ALTRA finestra = avviso dichiarato (il giro
+ *   parte da zero), mai una ripresa su dati altrui presunta;
+ * - parziale valido sulla stessa finestra = avviso con pagine
+ *   conservate, pagina di ripresa ed eta' SOLO se l'istante e'
+ *   noto (record in sessione o pre-420 = «eta' non nota»).
+ */
+object GoogleHealthRawResumeNotice {
+
+    fun noticeFor(
+        stored: GoogleHealthRawReadResult?,
+        storedDates: List<String>?,
+        dates: List<String>,
+        createdEpochMillis: Long,
+        nowEpochMillis: Long,
+    ): String? {
+        val current = stored ?: return null
+        GoogleHealthRawResumeAge.staleText(createdEpochMillis, nowEpochMillis)?.let { return it }
+        if (storedDates != dates) {
+            return "Ripresa grezzi NON usata, dichiarato: il parziale conservato riguarda un'altra finestra; il giro parte da zero"
+        }
+        val startPage = GoogleHealthRawResumePlan.resumeStartPage(current) ?: return null
+        val age = GoogleHealthRawResumeAge.ageText(createdEpochMillis, nowEpochMillis)
+            ?: "eta' del record di ripresa grezzi non nota"
+        // resumeStartPage e' l'indice 0-based del piano (passo 417): in schermata si dichiara la pagina 1-based.
+        return "Ripresa grezzi dichiarata: parziale di ${current.pagesUsed} pagine conservate ($age); il giro riprende dalla pagina ${startPage + 1}"
+    }
+}

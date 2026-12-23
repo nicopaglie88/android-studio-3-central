@@ -339,3 +339,13 @@ strumentato è stato eseguito.
   al ripristino e come candidato, custode svuotato, giro da zero.
   Scenari (11), artefatti schermate chiave (7) e regressioni da
   campo (3) invariati.
+
+## Aggiunto al passo 421
+
+- Scenario `schermate_chiave` esteso (fronte 1): la decisione di
+  ripresa grezzi e' dichiarata in Evoluzione — avviso con pagine
+  conservate, pagina di ripresa ed eta' del record (o «eta' non
+  nota»); scarto per stantio o per altra finestra dichiarato in
+  schermata, mai silenzioso; nessun avviso senza parziale reale.
+  Scenari (11), artefatti schermate chiave (7) e regressioni da
+  campo (3) invariati.

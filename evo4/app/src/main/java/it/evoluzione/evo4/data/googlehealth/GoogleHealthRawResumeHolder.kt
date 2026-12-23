@@ -106,4 +106,9 @@ class GoogleHealthRawResumeHolder {
         storedEpochMillis = parsed.createdEpochMillis
         return true
     }
+
+    /** Passo 421: avviso di ripresa per la schermata (vedi GoogleHealthRawResumeNotice):
+     *  calcolato PRIMA di candidateFor, cosi' anche lo scarto per stantio resta dichiarato. */
+    fun noticeFor(dates: List<String>, nowEpochMillis: Long): String? =
+        GoogleHealthRawResumeNotice.noticeFor(stored, storedDates, dates, storedEpochMillis, nowEpochMillis)
 }

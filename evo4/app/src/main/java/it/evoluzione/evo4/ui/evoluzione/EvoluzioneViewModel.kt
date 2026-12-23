@@ -276,6 +276,10 @@ class EvoluzioneViewModel(
         slot: String = it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeStore.SLOT_SHORT,
     ): GoogleHealthRawReadResult {
         ensureRawResumeRestored(holder, slot)
+        // Passo 421: l'avviso di ripresa si calcola PRIMA del candidato
+        // (che puo' svuotare il custode per stantio): la decisione del
+        // passo 420 diventa cosi' visibile in schermata, mai silenziosa.
+        ghRawResumeNoticeText = holder.noticeFor(dates, System.currentTimeMillis())
         // Passo 420: candidato con controllo di stantio sull'orologio reale.
         val candidate = holder.candidateFor(dates, System.currentTimeMillis())
         val resumeReader = if (candidate != null) resolveRawResumeReader() else null
@@ -304,6 +308,8 @@ class EvoluzioneViewModel(
     private var ghSummary: String? = null
     private var ghRunning: Boolean = false
     private var ghRawResultText: String? = null
+    /** Passo 421: avviso di ripresa grezzi dichiarato in schermata (null = nessun parziale). */
+    private var ghRawResumeNoticeText: String? = null
     private var ghRawRunning: Boolean = false
     /**
      * Ultimo giro grezzi OK (passo 253): guida la finestra del giro
@@ -796,6 +802,7 @@ class EvoluzioneViewModel(
             ghRawText = (ghRawResultText
                 ?: GoogleHealthRawTransport.readinessText(resolveRawConfig())) +
                 " · Cancello lettura: " + rawGateText() +
+                (ghRawResumeNoticeText?.let { " · $it" } ?: "") +
                 (GoogleHealthRawFailureHistoryLogic.failureText(ghRawFailureHistory)?.let { " · $it" } ?: "") +
                 (GoogleHealthRawFailureHistoryLogic.recurrenceText(ghRawFailureHistory)?.let { " · $it" } ?: "") +
                 (GoogleHealthRawFailureHistoryLogic.lastFailureAgeText(ghRawFailureHistory, System.currentTimeMillis())?.let { " · $it" } ?: "") +
