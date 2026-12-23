@@ -40,6 +40,7 @@ import it.evoluzione.evo4.ui.aggiornamenti.AggiornamentiScreen
 import it.evoluzione.evo4.ui.aggiornamenti.AggiornamentiViewModel
 import it.evoluzione.evo4.ui.account.AccountScreen
 import it.evoluzione.evo4.ui.account.AccountViewModel
+import it.evoluzione.evo4.ui.account.AuthSessionStore
 import it.evoluzione.evo4.ui.account.SessionStore
 import it.evoluzione.evo4.ui.allegati.AllegatiScreen
 import it.evoluzione.evo4.ui.allegati.AllegatiViewModel
@@ -607,12 +608,24 @@ class MainActivity : ComponentActivity() {
             }
         })
         val accountPrefs = getSharedPreferences("evo4_account", MODE_PRIVATE)
+        val authPrefs = getSharedPreferences("evo4_auth", MODE_PRIVATE)
+        val supabaseAuthClient = it.evoluzione.evo4.data.remote.SupabaseAuthHttpClient(
+            baseUrl = it.evoluzione.evo4.data.remote.supabaseAuthBaseUrl(
+                AppRemoteConfig.fromBuildKey(BuildConfig.SUPABASE_API_KEY).baseUrl),
+            apiKey = BuildConfig.SUPABASE_API_KEY,
+        )
         val accountViewModel = AccountViewModel(object : SessionStore {
             override fun readRaw(): String? = accountPrefs.getString("session", null)
             override fun writeRaw(raw: String) {
                 accountPrefs.edit().putString("session", raw).apply()
             }
-        })
+        }, authStore = object : AuthSessionStore {
+            override fun readRaw(): String? = authPrefs.getString("session", null)
+            override fun writeRaw(raw: String) {
+                authPrefs.edit().putString("session", raw).apply()
+            }
+        }, apiKeyPresent = BuildConfig.SUPABASE_API_KEY.isNotBlank(),
+            signInFn = { email, password, now -> supabaseAuthClient.signIn(email, password, now) })
         val settingsPrefs = getSharedPreferences("evo4_settings", MODE_PRIVATE)
         val impostazioniViewModel = ImpostazioniViewModel(object : SettingsStore {
             override fun readRaw(): String? = settingsPrefs.getString("settings", null)
@@ -1239,8 +1252,12 @@ class MainActivity : ComponentActivity() {
                             Text("Caricamento dati locali…", color = EvoTokens.Silver)
                         }
                     } else {
+                        val accountAuthState by accountViewModel.authState.collectAsState()
                         AccountScreen(currentAccount,
-                            onBack = { showAccount = false; altroViewModel.load(); showAltro = true })
+                            onBack = { showAccount = false; altroViewModel.load(); showAltro = true },
+                            authState = accountAuthState,
+                            onSignIn = { email, password -> accountViewModel.signIn(email, password) },
+                            onSignOut = { accountViewModel.signOut() })
                     }
                 } else if (showAggiornamenti) {
                     val aggiornamentiState by aggiornamentiViewModel.state.collectAsState()
