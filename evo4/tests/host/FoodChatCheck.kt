@@ -34,7 +34,7 @@ fun main() {
     // Non trovato: dichiarato, nessun valore inventato, fuori dal pasto finche' senza valori
     val parse3 = parseFoodChat("150 g quinoa andina", catalog)
     check(parse3.lines.size == 1 && !parse3.lines[0].found && parse3.lines[0].caloriesKcal == null) { "non trovato onesto: $parse3" }
-    check(parse3.statusText.contains("nessuna ricerca in rete")) { "dichiarazione no-rete: ${parse3.statusText}" }
+    check(parse3.statusText.contains("Open Food Facts")) { "riserva rete dichiarata (correzione 361): ${parse3.statusText}" }
     val emptyMeal = buildChatMeal("c1", "2026-12-23", "lunch", parse3.lines)
     check(emptyMeal.meal == null && emptyMeal.excludedLines.size == 1) { "pasto senza valori non salvato: $emptyMeal" }
 

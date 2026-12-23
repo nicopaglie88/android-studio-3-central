@@ -17,10 +17,14 @@ import it.evoluzione.evo4.ui.home.fmtIntIT
  *  1. alimenti storici del backend (voci dei pasti gia' in locale, ridotte
  *     a valori PER 100 g dalle quantita' reali dichiarate);
  *  2. catalogo locale (barcode + alimenti nuovi salvati dalla chat).
- * Nessuna ricerca in rete in questo lotto, dichiarato: un cibo assente e'
- * dichiarato NON TROVATO e puo' essere inserito a mano con i suoi valori
- * per 100 g; alla conferma viene salvato nel database alimenti locale e
- * riusato dalle chat successive.
+ * Correzione passo 361 (collaudo reale 2026-12-23): il catalogo nasce dallo
+ * STORICO COMPLETO scaricato dal backend dopo l'accesso (non dai soli pasti
+ * locali recenti: restava 0 pur con 75 voci storiche presenti). Un cibo
+ * assente e' dichiarato NON TROVATO: puo' essere cercato in rete su Open
+ * Food Facts (riserva, solo su richiesta) e i valori proposti valgono SOLO
+ * dopo la conferma esplicita di Nicola; in alternativa inserimento a mano
+ * con valori per 100 g. Confermato (rete o mano), il cibo entra nel
+ * database alimenti locale e la volta dopo si trova senza rete.
  *
  * Regole:
  * - catalogo per-100g: solo voci con quantita' in g/ml > 0 e almeno la kcal
@@ -98,9 +102,17 @@ data class FoodChatLine(
     val matched: FoodItemRecord?,
     /** Valori per 100 g inseriti a mano per un cibo non trovato; null finche' assenti. */
     val manualPer100: FoodItemRecord? = null,
+    /**
+     * Proposta dalla rete (Open Food Facts) IN ATTESA di conferma: non
+     * rende MAI la riga pronta e non entra in nessun totale finche' Nicola
+     * non conferma (passo 361).
+     */
+    val webProposal: FoodItemRecord? = null,
+    /** Valori per 100 g dalla rete CONFERMATI da Nicola: valgono come inseriti a mano. */
+    val webPer100: FoodItemRecord? = null,
 ) {
     val found: Boolean get() = matched != null
-    val per100: FoodItemRecord? get() = matched ?: manualPer100
+    val per100: FoodItemRecord? get() = matched ?: webPer100 ?: manualPer100
     val ready: Boolean get() = per100 != null
     private fun scaled(v: Double?): Double? = per100?.let { p -> v?.let { it * quantityG / 100.0 } }
     val caloriesKcal: Double? get() = scaled(per100?.caloriesKcal)
@@ -110,8 +122,10 @@ data class FoodChatLine(
     val statusText: String get() = when {
         matched != null -> "trovato nel database · ${fmtDecIT(quantityG)} g" +
             (if (quantityWasProposed) " (quantita' proposta)" else "")
+        webPer100 != null -> "valori da Open Food Facts confermati da te · ${fmtDecIT(quantityG)} g"
         manualPer100 != null -> "inserito a mano · ${fmtDecIT(quantityG)} g"
-        else -> "NON trovato nel database: inserisci i valori per 100 g o rimuovilo"
+        webProposal != null -> "trovato in rete (Open Food Facts): valori PROPOSTI, confermali o rifiutali — senza conferma non entrano nel pasto"
+        else -> "NON trovato nel database: cercalo in rete (Open Food Facts), inserisci i valori per 100 g o rimuovilo"
     }
 }
 
@@ -183,8 +197,8 @@ fun parseFoodChat(text: String, catalog: List<FoodItemRecord>): FoodChatParse {
     val status = when {
         lines.isEmpty() -> "Nessun cibo riconosciuto nel testo: $rejected segmenti senza nome"
         found == lines.size -> "${lines.size} cibi, tutti trovati nel database integrato · totale ${fmtIntIT(chatTotalKcal(lines))} kcal"
-        found == 0 -> "${lines.size} cibi, nessuno nel database integrato: inserimento a mano con valori per 100 g, nessuna ricerca in rete"
-        else -> "${lines.size} cibi: $found trovati nel database, ${lines.size - found} da inserire a mano (nessuna ricerca in rete)"
+        found == 0 -> "${lines.size} cibi, nessuno nel database integrato: per ciascuno puoi cercare in rete (Open Food Facts, con conferma) o inserire i valori a mano"
+        else -> "${lines.size} cibi: $found trovati nel database, ${lines.size - found} da cercare in rete (con conferma) o inserire a mano"
     }
     return FoodChatParse(lines, rejected, status)
 }
@@ -223,6 +237,27 @@ fun withManualValues(line: FoodChatLine, per100: FoodItemRecord?): FoodChatLine 
     return line.copy(manualPer100 = per100)
 }
 
+/**
+ * Proposta web (Open Food Facts) per una riga NON trovata: resta IN ATTESA
+ * di conferma — la riga non diventa pronta e nessun valore entra nei
+ * totali. Righe trovate o proposta nulla/invalida = riga invariata.
+ */
+fun withWebProposal(line: FoodChatLine, proposal: FoodItemRecord?): FoodChatLine {
+    if (proposal == null || line.found || line.webPer100 != null) return line
+    val per = toPer100(proposal) ?: return line
+    return line.copy(webProposal = per.copy(foodName = proposal.foodName.trim().ifEmpty { line.requestedName.trim() }))
+}
+
+/** Conferma esplicita della proposta web: solo da qui i valori valgono e il cibo entra nel database locale. */
+fun confirmWebProposal(line: FoodChatLine): FoodChatLine {
+    val proposal = line.webProposal ?: return line
+    return line.copy(webProposal = null, webPer100 = proposal)
+}
+
+/** Rifiuto della proposta web: la riga torna non trovata, nessun valore trattenuto. */
+fun rejectWebProposal(line: FoodChatLine): FoodChatLine =
+    if (line.webProposal == null) line else line.copy(webProposal = null)
+
 /** Cambia la quantita' di una riga: quantita' <= 0 o NaN = riga invariata. */
 fun withQuantity(line: FoodChatLine, quantityG: Double?): FoodChatLine {
     if (quantityG == null || quantityG.isNaN() || quantityG <= 0.0) return line
@@ -259,6 +294,7 @@ fun buildChatMeal(id: String, mealDate: String, mealType: String, lines: List<Fo
         meal = addItem(meal, line.requestedName.trim(), line.quantityG, "g",
             line.caloriesKcal, line.proteinG, line.carbohydrateG, line.fatG)
         if (line.matched == null && line.manualPer100 != null) newFoods += line.manualPer100
+        if (line.matched == null && line.webPer100 != null) newFoods += line.webPer100
     }
     if (meal.items.isEmpty()) {
         return FoodChatMealResult(null, excluded, emptyList(),

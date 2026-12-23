@@ -272,7 +272,20 @@ class MainActivity : ComponentActivity() {
                     carbohydrateG = f.nutrients.carbsG, fatG = f.nutrients.fatG,
                     fiberG = f.nutrients.fiberG, brand = null)
             }
-        }, onMealSaved = { diarioViewModel.load() })
+        }, onMealSaved = { diarioViewModel.load() },
+        webFetcher = it.evoluzione.evo4.ui.foodchat.OpenFoodFactsFetcher { query ->
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching {
+                    val conn = java.net.URL(
+                        it.evoluzione.evo4.ui.foodchat.openFoodFactsSearchUrl(query)
+                    ).openConnection() as java.net.HttpURLConnection
+                    conn.connectTimeout = 10_000
+                    conn.readTimeout = 15_000
+                    conn.setRequestProperty("User-Agent", "EVO4/361 Android")
+                    conn.inputStream.bufferedReader().use { it.readText() }
+                }.getOrNull()
+            }
+        })
         val misuraViewModel = MisuraViewModel(repository)
         val altroViewModel = AltroViewModel(repository)
         val storiciViewModel = StoriciViewModel(repository)
@@ -1566,6 +1579,9 @@ class MainActivity : ComponentActivity() {
                             onFoodChatManual = { idx, k, pr, c, f -> foodChatViewModel.setManualValues(idx, k, pr, c, f) },
                             onFoodChatRemove = { foodChatViewModel.removeLine(it) },
                             onFoodChatConfirm = { foodChatViewModel.confirm(it) },
+                            onFoodChatSearchWeb = { foodChatViewModel.searchWeb(it) },
+                            onFoodChatConfirmWeb = { foodChatViewModel.confirmWeb(it) },
+                            onFoodChatRejectWeb = { foodChatViewModel.rejectWeb(it) },
                             onBack = { showDiario = false; viewModel.load() },
                             onAddMeal = { diarioViewModel.addMeal(it) },
                             onSelectMeal = { diarioViewModel.selectMeal(it) },

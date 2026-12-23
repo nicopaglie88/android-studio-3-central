@@ -35,6 +35,9 @@ fun DiarioScreen(
     onFoodChatManual: (Int, Double?, Double?, Double?, Double?) -> Unit = { _, _, _, _, _ -> },
     onFoodChatRemove: (Int) -> Unit = {},
     onFoodChatConfirm: (String) -> Unit = {},
+    onFoodChatSearchWeb: (Int) -> Unit = {},
+    onFoodChatConfirmWeb: (Int) -> Unit = {},
+    onFoodChatRejectWeb: (Int) -> Unit = {},
     onBack: () -> Unit = {},
     onAddMeal: (String) -> Unit = {},
     onSelectMeal: (String) -> Unit = {},
@@ -74,7 +77,10 @@ fun DiarioScreen(
                     onSetQuantity = onFoodChatQuantity,
                     onSetManual = onFoodChatManual,
                     onRemoveLine = onFoodChatRemove,
-                    onConfirm = onFoodChatConfirm)
+                    onConfirm = onFoodChatConfirm,
+                    onSearchWeb = onFoodChatSearchWeb,
+                    onConfirmWeb = onFoodChatConfirmWeb,
+                    onRejectWeb = onFoodChatRejectWeb)
             }
 
             state.meals.forEach { meal ->

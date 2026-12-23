@@ -181,7 +181,18 @@ class EvoluzioneViewModel(
         _state.value = _state.value?.copy(syncRunning = true)
         viewModelScope.launch {
             val totals = repository.syncRecent(today.toString(), MANUAL_SYNC_DAYS)
-            lastSyncSummary = SyncCoordinator.summarize(totals, repository.isRemoteConnected())
+            // Storico pasti completo per il catalogo chat alimenti (passo 361):
+            // la finestra di 7 giorni non lo raggiungeva; esito dichiarato a parte.
+            val historyText = try {
+                val h = repository.syncMealsHistory()
+                if (repository.isRemoteConnected()) {
+                    "Storico pasti dal backend: ${h.inserted} nuovi, ${h.updated} aggiornati, ${h.skipped} gia' presenti"
+                } else null
+            } catch (e: Exception) {
+                "Storico pasti non sincronizzato: ${e.message ?: "errore di rete"}"
+            }
+            lastSyncSummary = SyncCoordinator.summarize(totals, repository.isRemoteConnected()) +
+                (historyText?.let { " · $it" } ?: "")
             syncRunning = false
             refresh(today)
         }

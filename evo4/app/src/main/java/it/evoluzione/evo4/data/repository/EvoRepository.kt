@@ -56,8 +56,27 @@ class EvoRepository(
     }
 
     /** Scarica i pasti di [mealDate] dal remoto e li applica in Room con dedup externalRequestId. */
-    suspend fun syncMeals(mealDate: String): ApplyResult {
-        val incoming = remote.fetchFoodMeals(mealDate)
+    suspend fun syncMeals(mealDate: String): ApplyResult =
+        applyRemoteMeals(remote.fetchFoodMeals(mealDate))
+
+    /**
+     * Scarica lo STORICO pasti completo dal remoto (passo 361, correzione
+     * chat alimenti da collaudo reale): la sync a finestra di 7 giorni non
+     * raggiungeva i pasti storici e il catalogo integrato restava a 0 pur
+     * con 75 voci storiche sul backend. Stessa applicazione idempotente di
+     * [syncMeals]; replay = tutto skipped, nessun duplicato. Senza remoto
+     * collegato non scarica nulla e lo dichiara (totale a zero).
+     */
+    suspend fun syncMealsHistory(limit: Int = 500): ApplyResult {
+        if (!isRemoteConnected()) return ApplyResult(0, 0, 0)
+        return applyRemoteMeals(remote.fetchAllFoodMeals(limit))
+    }
+
+    /** Tutti i pasti locali (storico completo in Room), per il catalogo chat. */
+    suspend fun allLocalMeals(): List<FoodMealRecord> =
+        foodDao.mealsAll().map { entity -> entity.toRecord(foodDao.itemsOf(entity.backendId)) }
+
+    private suspend fun applyRemoteMeals(incoming: List<FoodMealRecord>): ApplyResult {
         var inserted = 0; var updated = 0; var skipped = 0
         for (meal in incoming) {
             val byId = foodDao.mealById(meal.backendId)

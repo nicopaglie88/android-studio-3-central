@@ -39,6 +39,7 @@ class FakeFoodDao : FoodDao {
     override suspend fun mealsByDate(date: String) = meals.values.filter { it.mealDate == date }.sortedBy { it.mealType }
     override suspend fun itemsOf(mealId: String) = (items[mealId] ?: emptyList()).sortedBy { it.position }
     override suspend fun mealCount() = meals.size
+    override suspend fun mealsAll() = meals.values.sortedWith(compareBy({ it.mealDate }, { it.mealType }))
 }
 
 class FakeSyncStateDao : SyncStateDao {
@@ -70,6 +71,7 @@ class FakeRemote : RemoteDataSource {
 
     override suspend fun fetchDailyValues(recordDate: String) = daily1812.filter { it.recordDate == recordDate }
     override suspend fun fetchFoodMeals(mealDate: String) = listOf(lunch).filter { it.mealDate == mealDate }
+    override suspend fun fetchAllFoodMeals(limit: Int) = listOf(lunch).take(limit)
     override suspend fun fetchChangeLogAfter(watermark: Watermark, limit: Int) =
         changeLog.filter { it.id > watermark.lastId }.take(limit)
 }
@@ -118,5 +120,20 @@ fun main() = runBlocking {
     check(repo.watermark().lastId == 14661L) { "watermark: ${repo.watermark()}" }
     check(repo.advanceWatermarkFromRemote() == 0)
 
-    println("RepositoryCheck OK: daily reali 2026-12-18 (passi 24110, replay skipped), pranzo reale 472,0 kcal senza duplicati, dedup externalRequestId bozza->server, watermark persistito id=14661")
+    // Storico pasti completo (passo 361): syncMealsHistory su repo vuoto
+    // inserisce il pasto storico fuori finestra 7 giorni; replay = skipped;
+    // allLocalMeals lo restituisce tutto per il catalogo chat.
+    val hDao = FakeDailyDao(); val hFood = FakeFoodDao(); val hSync = FakeSyncStateDao()
+    val repoH = EvoRepository(hDao, hFood, hSync, FakeRemote())
+    val h1 = repoH.syncMealsHistory()
+    check(h1.inserted == 1 && h1.skipped == 0) { "syncMealsHistory 1: $h1" }
+    val h2 = repoH.syncMealsHistory()
+    check(h2.inserted == 0 && h2.skipped == 1) { "syncMealsHistory replay: $h2" }
+    check(repoH.allLocalMeals().size == 1 && repoH.allLocalMeals()[0].items.size == 4) { "allLocalMeals: ${repoH.allLocalMeals()}" }
+    // Remoto non collegato: sync storico dichiara zero e non scrive nulla.
+    val repoNC = EvoRepository(hDao, FakeFoodDao(), hSync, it.evoluzione.evo4.data.remote.NotConnectedRemoteDataSource)
+    val hNC = repoNC.syncMealsHistory()
+    check(hNC.inserted == 0 && hNC.updated == 0 && hNC.skipped == 0) { "storico non collegato: $hNC" }
+
+    println("RepositoryCheck OK: daily reali 2026-12-18 (passi 24110, replay skipped), pranzo reale 472,0 kcal senza duplicati, dedup externalRequestId bozza->server, watermark persistito id=14661, storico pasti completo 361 idempotente")
 }

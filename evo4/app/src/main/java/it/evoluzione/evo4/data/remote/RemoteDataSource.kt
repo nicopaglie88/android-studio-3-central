@@ -21,6 +21,14 @@ interface RemoteDataSource {
     /** Pasti di una data con le loro voci, ordine voci = ordine di inserimento backend. */
     suspend fun fetchFoodMeals(mealDate: String): List<FoodMealRecord>
 
+    /**
+     * Storico pasti COMPLETO (tutte le date, al massimo [limit] pasti, ordine
+     * per data): serve al catalogo alimenti storico della chat (passo 361) —
+     * la sync a finestra di 7 giorni non scaricava mai i pasti storici e il
+     * catalogo restava a 0 pur con lo storico presente sul backend.
+     */
+    suspend fun fetchAllFoodMeals(limit: Int): List<FoodMealRecord>
+
     /** Eventi change_log con id > watermark.lastId, in ordine di id, al massimo [limit]. */
     suspend fun fetchChangeLogAfter(watermark: Watermark, limit: Int = 500): List<ChangeLogEntry>
 }
@@ -40,6 +48,14 @@ object RemoteQueries {
             "FROM evoluzione.food_meals m " +
             "JOIN evoluzione.food_items i ON i.meal_id = m.id " +
             "WHERE m.meal_date = :mealDate ORDER BY m.meal_type, i.created_at"
+
+    const val MEALS_HISTORY: String =
+        "SELECT m.id, m.meal_date, m.meal_type, m.source, m.notes, m.external_request_id, " +
+            "i.food_name, i.quantity, i.quantity_unit, i.calories_kcal, i.protein_g, " +
+            "i.carbohydrate_g, i.fat_g, i.fiber_g, i.brand " +
+            "FROM evoluzione.food_meals m " +
+            "JOIN evoluzione.food_items i ON i.meal_id = m.id " +
+            "ORDER BY m.meal_date, m.meal_type, i.created_at LIMIT :limit"
 
     const val CHANGE_LOG_AFTER: String =
         "SELECT id, changed_at, table_name, operation, row_id " +

@@ -21,10 +21,12 @@ import it.evoluzione.evo4.ui.theme.EvoTokens
 
 /**
  * Card CHAT ALIMENTI dentro il Diario: testo libero (scritto o dettato con
- * la tastiera), analisi contro il database integrato, proposta con quantita'
- * modificabili, valori a mano per i cibi non trovati, conferma che salva il
- * pasto nel diario e i nuovi alimenti nel database locale. Nessuna ricerca
- * in rete, dichiarato. Logica pura in FoodChatLogic (verificata su host).
+ * la tastiera), analisi contro il database integrato (storico backend
+ * completo, passo 361), proposta con quantita' modificabili, ricerca in
+ * rete di riserva su Open Food Facts per i cibi non trovati (valori
+ * proposti, mai usati senza conferma), valori a mano in alternativa,
+ * conferma che salva il pasto nel diario e i nuovi alimenti nel database
+ * locale. Logica pura in FoodChatLogic/OpenFoodFactsLogic (host).
  */
 @Composable
 fun FoodChatCard(
@@ -34,6 +36,9 @@ fun FoodChatCard(
     onSetManual: (Int, Double?, Double?, Double?, Double?) -> Unit = { _, _, _, _, _ -> },
     onRemoveLine: (Int) -> Unit = {},
     onConfirm: (String) -> Unit = {},
+    onSearchWeb: (Int) -> Unit = {},
+    onConfirmWeb: (Int) -> Unit = {},
+    onRejectWeb: (Int) -> Unit = {},
 ) {
     var text by remember { mutableStateOf("") }
     var mealType by remember { mutableStateOf("lunch") }
@@ -45,9 +50,13 @@ fun FoodChatCard(
     ) {
         Text("Chat alimenti", style = MaterialTheme.typography.titleMedium,
             color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
-        Text("Database integrato: ${state.catalogSize} alimenti (storico + catalogo locale). " +
-            "Nessuna ricerca in rete: i cibi nuovi si inseriscono a mano e restano salvati.",
+        Text("Database integrato: ${state.catalogSize} alimenti (storico backend + catalogo locale). " +
+            "Se un cibo manca, lo cerco su Open Food Facts e ti propongo i valori: li usi solo se li confermi. " +
+            "In alternativa inseriscili a mano: restano salvati.",
             style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
+        state.historySyncText?.let {
+            Text(it, style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
+        }
         Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
         OutlinedTextField(text, { text = it },
             label = { Text("Cibi, es. 200 g riso, 150 g pollo, 10 g olio") },
@@ -79,6 +88,29 @@ fun FoodChatCard(
                     label = { Text("Quantita' g") }, singleLine = true, modifier = Modifier.weight(1f))
                 Text("Applica", style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Primary,
                     modifier = Modifier.clickable { onSetQuantity(index, num(qtyText)) })
+            }
+            if (!line.ready && line.webProposal == null) {
+                Text(
+                    if (state.webSearchingIndex == index) "Ricerca in rete in corso…"
+                    else "Cerca in rete (Open Food Facts)",
+                    style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Primary,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.clickable { if (state.webSearchingIndex < 0) onSearchWeb(index) })
+            }
+            line.webProposal?.let { proposal ->
+                Text("Proposta Open Food Facts: ${proposal.foodName} · " +
+                    "${fmtIntIT(proposal.caloriesKcal ?: 0.0)} kcal/100g · " +
+                    "P ${fmtIntIT(proposal.proteinG ?: 0.0)}g · C ${fmtIntIT(proposal.carbohydrateG ?: 0.0)}g · " +
+                    "G ${fmtIntIT(proposal.fatG ?: 0.0)}g",
+                    style = MaterialTheme.typography.bodySmall, color = EvoTokens.Silver)
+                Row(horizontalArrangement = Arrangement.spacedBy(AppDensity.CARD_SPACING_DP.dp)) {
+                    Text("Conferma valori", style = MaterialTheme.typography.bodyMedium,
+                        color = EvoTokens.Primary, fontWeight = FontWeight.Bold,
+                        modifier = Modifier.clickable { onConfirmWeb(index) })
+                    Text("Rifiuta", style = MaterialTheme.typography.bodyMedium,
+                        color = EvoTokens.SilverDim,
+                        modifier = Modifier.clickable { onRejectWeb(index) })
+                }
             }
             if (!line.ready) {
                 var mKcal by remember(index) { mutableStateOf("") }

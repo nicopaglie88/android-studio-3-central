@@ -61,6 +61,10 @@ interface FoodDao {
 
     @Query("SELECT COUNT(*) FROM food_meals_local")
     suspend fun mealCount(): Int
+
+    /** Tutti i pasti locali in ordine di data (catalogo storico chat, passo 361). */
+    @Query("SELECT * FROM food_meals_local ORDER BY mealDate, mealType")
+    suspend fun mealsAll(): List<FoodMealEntity>
 }
 
 @Dao

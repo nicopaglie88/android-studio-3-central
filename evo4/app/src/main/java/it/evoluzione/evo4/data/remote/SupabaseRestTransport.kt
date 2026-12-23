@@ -75,6 +75,20 @@ object SupabaseRestRequests {
         return RestRequest(url, headers(config))
     }
 
+    /**
+     * Storico pasti completo per il catalogo alimenti (passo 361): nessuna
+     * data, ordine per data/tipo, tetto [limit] pasti dichiarato.
+     */
+    fun mealsHistory(config: SupabaseRestConfig, limit: Int = 500): RestRequest {
+        require(limit in 1..2000) { "Limite storico pasti fuori range: $limit" }
+        val select = "id,meal_date,meal_type,source,notes,external_request_id," +
+            "food_items(food_name,quantity,quantity_unit,calories_kcal,protein_g," +
+            "carbohydrate_g,fat_g,fiber_g,brand)"
+        val url = "${base(config)}/food_meals?select=$select" +
+            "&order=meal_date,meal_type&limit=$limit"
+        return RestRequest(url, headers(config))
+    }
+
     fun changeLogAfter(config: SupabaseRestConfig, watermark: Watermark, limit: Int = 500): RestRequest {
         require(limit in 1..5000) { "Limite change_log fuori range: $limit" }
         val select = "id,changed_at,table_name,operation,row_id"
@@ -164,6 +178,11 @@ class SupabaseRestTransport(
 
     override suspend fun fetchFoodMeals(mealDate: String): List<FoodMealRecord> {
         val req = SupabaseRestRequests.mealsByDate(config, mealDate)
+        return SupabaseRestParsing.foodMeals(http.get(req.url, req.headers))
+    }
+
+    override suspend fun fetchAllFoodMeals(limit: Int): List<FoodMealRecord> {
+        val req = SupabaseRestRequests.mealsHistory(config, limit)
         return SupabaseRestParsing.foodMeals(http.get(req.url, req.headers))
     }
 
