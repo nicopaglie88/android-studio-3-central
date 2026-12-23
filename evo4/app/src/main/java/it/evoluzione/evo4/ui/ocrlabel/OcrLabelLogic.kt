@@ -59,9 +59,13 @@ data class LabelNutrients(
     val calciumMg: Double? = null,
     /** Ferro scritto in etichetta in mg per 100 g (passo 375); null = non scritto, mai stimato. */
     val ironMg: Double? = null,
+    /** Magnesio scritto in etichetta in mg per 100 g (passo 376); null = non scritto, mai stimato. */
+    val magnesiumMg: Double? = null,
+    /** Zinco scritto in etichetta in mg per 100 g (passo 376); null = non scritto, mai stimato. */
+    val zincMg: Double? = null,
 ) {
     val presentCount: Int get() = listOf(
-        kcalPer100, proteinG, carbsG, sugarsG, fatG, saturatedFatG, fiberG, saltG, cholesterolMg, potassiumMg, calciumMg, ironMg,
+        kcalPer100, proteinG, carbsG, sugarsG, fatG, saturatedFatG, fiberG, saltG, cholesterolMg, potassiumMg, calciumMg, ironMg, magnesiumMg, zincMg,
     ).count { it != null }
 }
 
@@ -91,6 +95,8 @@ fun validateLabelNutrients(n: LabelNutrients): String? {
     if (bad(n.potassiumMg, 10000.0)) return "Potassio fuori intervallo (0-10000 mg)"
     if (bad(n.calciumMg, 5000.0)) return "Calcio fuori intervallo (0-5000 mg)"
     if (bad(n.ironMg, 200.0)) return "Ferro fuori intervallo (0-200 mg)"
+    if (bad(n.magnesiumMg, 2000.0)) return "Magnesio fuori intervallo (0-2000 mg)"
+    if (bad(n.zincMg, 100.0)) return "Zinco fuori intervallo (0-100 mg)"
     return null
 }
 
@@ -137,6 +143,8 @@ private val NUTRIENT_RULES = listOf(
     NutrientRule("potassium", listOf("potassio", "potassium")),
     NutrientRule("calcium", listOf("calcio", "calcium")),
     NutrientRule("iron", listOf("ferro", "iron")),
+    NutrientRule("magnesium", listOf("magnesio", "magnesium")),
+    NutrientRule("zinc", listOf("zinco", "zinc")),
 )
 
 /**
@@ -187,12 +195,12 @@ fun parseLabelLines(lines: List<String>): LabelParseResult {
         // Colesterolo (passo 372): conservato in mg come scritto; se l'unita' scritta e' g,
         // conversione di unita' dichiarata (g x 1000); senza unita' scritta la riga resta
         // non riconosciuta, mai un'unita' inventata.
-        if ((rule.key == "cholesterol" || rule.key == "potassium" || rule.key == "calcium" || rule.key == "iron") && !lower.contains("mg") && !lower.contains(" g")) {
+        if ((rule.key == "cholesterol" || rule.key == "potassium" || rule.key == "calcium" || rule.key == "iron" || rule.key == "magnesium" || rule.key == "zinc") && !lower.contains("mg") && !lower.contains(" g")) {
             unrecognized += line
             return@forEach
         }
         val v = when {
-            (rule.key == "cholesterol" || rule.key == "potassium" || rule.key == "calcium" || rule.key == "iron") && lower.contains(" g") && !lower.contains("mg") -> number * 1000.0
+            (rule.key == "cholesterol" || rule.key == "potassium" || rule.key == "calcium" || rule.key == "iron" || rule.key == "magnesium" || rule.key == "zinc") && lower.contains(" g") && !lower.contains("mg") -> number * 1000.0
             rule.key == "sodium" -> {
                 val grams = if (lower.contains("mg") && !lower.contains(" g")) number / 1000.0 else number
                 labelSodiumToSalt(grams)
@@ -233,6 +241,8 @@ fun parseLabelLines(lines: List<String>): LabelParseResult {
         potassiumMg = values["potassium"],
         calciumMg = values["calcium"],
         ironMg = values["iron"],
+        magnesiumMg = values["magnesium"],
+        zincMg = values["zinc"],
     )
     val invalid = validateLabelNutrients(nutrients)
     if (nutrients.presentCount == 0) {
@@ -402,10 +412,11 @@ private fun num(v: Double?): String = v?.toString() ?: ""
 
 /**
  * Serializzazione deterministica del candidato, una riga:
- * nome|kcal|proteine|carboidrati|zuccheri|grassi|saturi|fibre|sale|porzione|stato|colesteroloMg|potassioMg|calcioMg|ferroMg
+ * nome|kcal|proteine|carboidrati|zuccheri|grassi|saturi|fibre|sale|porzione|stato|colesteroloMg|potassioMg|calcioMg|ferroMg|magnesioMg|zincoMg
  * (vuoto = non scritto in etichetta; nome vuoto = non letto; i campi
  * colesterolo, potassio, calcio e ferro sono in coda dai passi
- * 372/373/374/375, i formati legacy a 11-14 campi restano leggibili).
+ * 372/373/374/375, magnesio e zinco dal passo 376; i formati legacy
+ * a 11-15 campi restano leggibili).
  */
 fun serializeLabelCandidate(candidate: LabelCandidate?): String {
     if (candidate == null) return ""
@@ -414,7 +425,7 @@ fun serializeLabelCandidate(candidate: LabelCandidate?): String {
         (candidate.name ?: "").replace("|", " ").replace("\n", " ").trim(),
         num(n.kcalPer100), num(n.proteinG), num(n.carbsG), num(n.sugarsG), num(n.fatG),
         num(n.saturatedFatG), num(n.fiberG), num(n.saltG), num(n.portionGrams),
-        candidate.status.name, num(n.cholesterolMg), num(n.potassiumMg), num(n.calciumMg), num(n.ironMg),
+        candidate.status.name, num(n.cholesterolMg), num(n.potassiumMg), num(n.calciumMg), num(n.ironMg), num(n.magnesiumMg), num(n.zincMg),
     ).joinToString("|")
 }
 
@@ -427,13 +438,15 @@ fun serializeLabelCandidate(candidate: LabelCandidate?): String {
 fun parseLabelCandidate(raw: String?): LabelCandidate? {
     if (raw.isNullOrBlank()) return null
     val p = raw.split("|")
-    if (p.size !in 11..15) return null
+    if (p.size !in 11..17) return null
     fun optDouble(i: Int): Double? = if (p[i].trim().isEmpty()) null else p[i].trim().toDoubleOrNull()
     for (i in 1..9) if (p[i].trim().isNotEmpty() && optDouble(i) == null) return null
     if (p.size >= 12 && p[11].trim().isNotEmpty() && optDouble(11) == null) return null
     if (p.size >= 13 && p[12].trim().isNotEmpty() && optDouble(12) == null) return null
     if (p.size >= 14 && p[13].trim().isNotEmpty() && optDouble(13) == null) return null
     if (p.size >= 15 && p[14].trim().isNotEmpty() && optDouble(14) == null) return null
+    if (p.size >= 16 && p[15].trim().isNotEmpty() && optDouble(15) == null) return null
+    if (p.size >= 17 && p[16].trim().isNotEmpty() && optDouble(16) == null) return null
     val status = runCatching { LabelReviewStatus.valueOf(p[10].trim()) }.getOrNull() ?: return null
     val nutrients = LabelNutrients(
         optDouble(1), optDouble(2), optDouble(3), optDouble(4), optDouble(5),
@@ -442,6 +455,8 @@ fun parseLabelCandidate(raw: String?): LabelCandidate? {
         if (p.size >= 13) optDouble(12) else null,
         if (p.size >= 14) optDouble(13) else null,
         if (p.size >= 15) optDouble(14) else null,
+        if (p.size >= 16) optDouble(15) else null,
+        if (p.size >= 17) optDouble(16) else null,
     )
     if (validateLabelNutrients(nutrients) != null) return null
     if (nutrients.presentCount == 0) return null
