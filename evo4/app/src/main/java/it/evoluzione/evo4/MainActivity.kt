@@ -242,6 +242,10 @@ class MainActivity : ComponentActivity() {
         // la lettura; senza sessione valida resta la sola chiave e
         // l'esito reale dichiarato.
         val authPrefsEarly = getSharedPreferences("evo4_auth", MODE_PRIVATE)
+        // Passo 414: rinnovo per il lettore grezzi assegnato piu'
+        // sotto, quando il client Auth esiste (il provider del
+        // lettore lo legge a ogni giro, mai alla costruzione).
+        var ghRawSessionRefresherRef: ((it.evoluzione.evo4.data.remote.SupabaseAuthSession) -> String?)? = null
         val ghRawSessionConfig: () -> it.evoluzione.evo4.data.googlehealth.GoogleHealthRawReadConfig = {
             it.evoluzione.evo4.data.googlehealth.GoogleHealthRawAuthBridge.configForSession(
                 BuildConfig.SUPABASE_API_KEY,
@@ -265,7 +269,14 @@ class MainActivity : ComponentActivity() {
             googleHealthRawReader = ghRawReader,
             googleHealthRawConfig = ghRawConfig,
             googleHealthRawReaderProvider = {
-                it.evoluzione.evo4.data.googlehealth.GoogleHealthRawWiring.createReader(ghRawSessionConfig())
+                it.evoluzione.evo4.data.googlehealth.GoogleHealthRawWiring.createReader(
+                    ghRawSessionConfig(),
+                    sessionProvider = {
+                        it.evoluzione.evo4.data.remote.deserializeAuthSession(
+                            authPrefsEarly.getString("session", null))
+                    },
+                    sessionRefresher = { session -> ghRawSessionRefresherRef?.invoke(session) },
+                )
             },
             googleHealthRawConfigProvider = ghRawSessionConfig,
             otaChecklistProvider = {
@@ -809,6 +820,20 @@ class MainActivity : ComponentActivity() {
                 AppRemoteConfig.fromBuildKey(BuildConfig.SUPABASE_API_KEY).baseUrl),
             apiKey = BuildConfig.SUPABASE_API_KEY,
         )
+        // Passo 414: rinnovo per i giri grezzi — stesso client Auth
+        // dell'Account; a rinnovo riuscito la sessione aggiornata
+        // viene PERSISTITA nello store condiviso e il nuovo access
+        // token torna al lettore, che ripete il giro una sola volta.
+        ghRawSessionRefresherRef = { session ->
+            when (val refreshed = supabaseAuthClient.refreshSession(session, System.currentTimeMillis())) {
+                is it.evoluzione.evo4.data.remote.SupabaseSignInResult.Success -> {
+                    authPrefs.edit().putString("session",
+                        it.evoluzione.evo4.data.remote.serializeAuthSession(refreshed.session)).apply()
+                    refreshed.session.accessToken
+                }
+                is it.evoluzione.evo4.data.remote.SupabaseSignInResult.Failure -> null
+            }
+        }
         val accountViewModel = AccountViewModel(object : SessionStore {
             override fun readRaw(): String? = accountPrefs.getString("session", null)
             override fun writeRaw(raw: String) {

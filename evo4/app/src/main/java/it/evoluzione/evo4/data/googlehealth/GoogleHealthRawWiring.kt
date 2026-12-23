@@ -48,15 +48,33 @@ object GoogleHealthRawWiring {
     fun createReader(
         config: GoogleHealthRawReadConfig,
         pageFetcher: GoogleHealthRawPageFetcher = HttpUrlConnectionRawPageFetcher,
+        sessionProvider: (() -> it.evoluzione.evo4.data.remote.SupabaseAuthSession?)? = null,
+        sessionRefresher: ((it.evoluzione.evo4.data.remote.SupabaseAuthSession) -> String?)? = null,
     ): (suspend (List<String>) -> GoogleHealthRawReadResult)? {
         if (!config.isConfigured) return null
-        val client = GoogleHealthRawHttpClient(config, pageFetcher = pageFetcher)
         // Passo 406 (crash provato sul campo 2026-12-23): client.read
         // fa rete BLOCCANTE via HttpURLConnection; eseguito sul thread
         // del chiamante (viewModelScope = Main) sollevava
         // NetworkOnMainThreadException non catturata e il processo
         // moriva al tocco. Il giro gira SEMPRE su Dispatchers.IO,
         // qui, unico punto di creazione del lettore.
-        return { dates -> withContext(Dispatchers.IO) { client.read(dates) } }
+        // Passo 414: se il cablaggio fornisce sessione e rinnovo, un
+        // 401 a giro in corso tenta il rinnovo UNA sola volta e
+        // ripete il giro col token nuovo (GoogleHealthRawAuthRetry);
+        // senza cablaggio il comportamento resta quello storico.
+        return { dates ->
+            withContext(Dispatchers.IO) {
+                if (sessionProvider != null && sessionRefresher != null) {
+                    GoogleHealthRawAuthRetry.readWithSingleAuthRefresh(
+                        read = { cfg -> GoogleHealthRawHttpClient(cfg, pageFetcher = pageFetcher).read(dates) },
+                        config = config,
+                        session = sessionProvider(),
+                        refresh = sessionRefresher,
+                    )
+                } else {
+                    GoogleHealthRawHttpClient(config, pageFetcher = pageFetcher).read(dates)
+                }
+            }
+        }
     }
 }

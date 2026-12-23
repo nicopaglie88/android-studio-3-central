@@ -253,3 +253,15 @@ strumentato è stato eseguito.
   rinnovo; senza refresh token nessun rinnovo tentato ne' presunto.
   Scenari (11), artefatti schermate chiave (7) e regressioni da
   campo (3) invariati.
+
+## Aggiunto al passo 414
+
+- Scenario `schermate_chiave` esteso (fronte 1 + gestione login): il
+  giro di lettura grezzi in Evoluzione applica la regola del passo
+  413 nel punto del rifiuto — un 401 a giro in corso rinnova la
+  sessione col refresh token salvato e ripete il giro una sola volta
+  col token nuovo; un secondo 401 e' un fallimento dichiarato, mai
+  un ciclo; un 403 non rinnova; rinnovo fallito = fallimento
+  originale dichiarato, mai un rinnovo presunto. Scenari (11),
+  artefatti schermate chiave (7) e regressioni da campo (3)
+  invariati.
