@@ -450,7 +450,7 @@ class MainActivity : ComponentActivity() {
                 fun d(i: Instant) = fmtDay.format(Date.from(i))
                 fun kg(v: Double) = String.format(Locale.ITALY, "%.1f", v)
 
-                sb.append("══ ANALISI FITBIT 2.12 · PRIMARI (oggi, salvo data indicata) ══\n")
+                sb.append("══ ANALISI FITBIT 2.13 · PRIMARI (oggi, salvo data indicata) ══\n")
                 val stepsRec = oggi(StepsRecord::class)
                 // Totale ufficiale Health Connect (deduplicato: niente doppi
                 // conteggi da record sovrapposti), come fa Google Health.
