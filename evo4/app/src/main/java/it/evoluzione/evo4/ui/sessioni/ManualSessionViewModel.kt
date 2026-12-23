@@ -69,6 +69,9 @@ class ManualSessionViewModel(private val store: ManualSessionStore) : ViewModel(
     fun stop(nowSec: Long) {
         val start = _control.value.activeStartSec
         val hr = if (start != null) SessionMonitorLogic.hrSamplesIn(monitorTicks, start, nowSec) else emptyList()
-        apply(stopManual(_control.value, nowSec, monitorResult?.sessions ?: emptyList(), hr))
+        // Passo 409: anche i campioni respiro dei tick alimentano
+        // l'analisi sforzo della sessione manuale chiusa.
+        val breath = if (start != null) SessionMonitorLogic.breathSamplesIn(monitorTicks, start, nowSec) else emptyList()
+        apply(stopManual(_control.value, nowSec, monitorResult?.sessions ?: emptyList(), hr, breath))
     }
 }

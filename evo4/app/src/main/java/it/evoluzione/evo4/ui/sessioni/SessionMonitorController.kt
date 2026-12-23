@@ -43,6 +43,17 @@ class SessionMonitorController(
     private val stepSamples = mutableListOf<Pair<Long, Long>>()
     private var hrBridge = BleHrMonitorState()
     private var lastCadence: Int? = null
+    // Passo 409: ultimo respiro REALE ricevuto dalla sorgente Health
+    // Connect (cucitura: la lettura RespiratoryRateRecord del reader HC
+    // e' il passo successivo dichiarato in work-state). Nessun valore
+    // ricevuto = null: i tick portano respiro nullo = «respiro n.d.»
+    // nell'analisi sforzo, mai un valore inventato.
+    @Volatile private var lastBreathPerMin: Double? = null
+
+    /** Aggiorna l'ultimo respiro reale (atti/min); null lo dichiara ignoto. */
+    fun updateBreathRate(breathPerMin: Double?) {
+        lastBreathPerMin = breathPerMin
+    }
     private val scope = CoroutineScope(Dispatchers.Main)
     private var phaseJob: Job? = null
 
@@ -86,7 +97,7 @@ class SessionMonitorController(
         // ricostruisce la connessione con attesa crescente.
         bleClient?.rebuildIfFlowDead(nowSec)
         val hr = BleHrMonitorBridge.hrForTick(hrBridge, nowSec)
-        state = SessionMonitorLogic.onTick(state, SessionMonitorLogic.buildTick(nowSec, null, lastCadence, hr))
+        state = SessionMonitorLogic.onTick(state, SessionMonitorLogic.buildTick(nowSec, null, lastCadence, hr, lastBreathPerMin))
         onState(state)
     }
 

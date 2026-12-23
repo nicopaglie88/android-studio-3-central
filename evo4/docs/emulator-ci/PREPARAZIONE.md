@@ -202,3 +202,13 @@ strumentato è stato eseguito.
   (verde <= 10 s, giallo <= 30 s, rosso oltre; eta' ignota = n.d.).
   Scenari (11), artefatti schermate chiave (7) e regressioni da
   campo (3) invariati.
+
+## Aggiunto al passo 409
+
+- Scenario `schermate_chiave` esteso (fronte 7): il respiro dei tick
+  di monitoraggio persiste nel registro (5° campo) e sopravvive al
+  riavvio; le righe legacy a 4 campi si rileggono con respiro n.d.
+  dichiarato; una riga col respiro illeggibile e' scartata e
+  conteggiata. Alla chiusura manuale l'analisi sforzo usa i campioni
+  respiro dei tick nella finestra. Scenari (11), artefatti schermate
+  chiave (7) e regressioni da campo (3) invariati.

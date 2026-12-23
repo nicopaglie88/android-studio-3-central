@@ -74,6 +74,8 @@ val EmulatorTestPlan: List<EmulatorScenario> = listOf(
             "Le fasce di eta' dell'ultimo fallimento usano il singolare corretto (passo 405): 60-119 minuti = «1 ora fa» e 24-47 ore = «1 giorno fa», mai «1 ore fa» o «1 giorni fa»",
             "Nella vista Rilevamenti ogni sessione (automatica e manuale) mostra l'analisi sforzo (passo 408): il respiro medio compare SOLO con campioni reali nella finestra (>= 3 campioni su >= 60 s), altrimenti «respiro n.d.» dichiarato, mai stimato; la FC a riposo di base compare solo se dichiarata",
             "La freschezza dei dati live si dichiara a colori con le soglie della sonda (passo 408): verde <= 10 s, giallo <= 30 s, rosso oltre 30 s; eta' non nota = «freschezza n.d.», mai un colore inventato",
+            "Il respiro dei tick di monitoraggio persiste e sopravvive al riavvio del processo (passo 409): dopo il riavvio i tick riletti conservano il respiro reale e l'analisi sforzo lo usa; i tick salvati prima del passo 409 (righe a 4 campi) si rileggono con respiro n.d. dichiarato, mai inventato; una riga col respiro illeggibile e' scartata e conteggiata, mai corretta in silenzio",
+            "Alla chiusura di una sessione manuale (passo 409) l'analisi sforzo usa i campioni respiro dei tick nella finestra manuale: respiro medio solo con campioni reali sufficienti, altrimenti «respiro n.d.» anche per la sessione manuale",
         ),
         artifactIds = listOf("logcat", "screenshot_allenamento", "screenshot_diario", "screenshot_altro", "screenshot_evoluzione"),
     ),

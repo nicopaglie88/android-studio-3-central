@@ -15,7 +15,8 @@ package it.evoluzione.evo4.ui.sessioni
  * - STATO DEL MONITORAGGIO dichiarato onesto: attivo solo se avviato
  *   esplicitamente; i tick si accumulano in un registro limitato
  *   (ultimi 2.880 = 24 h a 30 s) e si persistono in modo tollerante
- *   (righe «atSec|movimento|cadenza|hr», corrotte conteggiate);
+ *   (righe «atSec|movimento|cadenza|hr|respiro» dal passo 409, righe
+ *   legacy a 4 campi ancora leggibili; corrotte conteggiate);
  * - a ogni nuovo tick il motore ricalcola sessioni e candidati
  *   scartati sull'intero registro: la vista Rilevamenti (passo 356)
  *   legge da qui, mai da stati inventati.
@@ -61,14 +62,19 @@ object SessionMonitorLogic {
         return state.copy(ticks = if (kept.size > MAX_TICKS) kept.takeLast(MAX_TICKS) else kept)
     }
 
-    /** Tick costruito dai campioni grezzi correnti (cadenza gia' calcolata). */
-    fun buildTick(atSec: Long, movement: MovementKind?, cadencePerMin: Int?, hrBpm: Int?): DetectionTick =
-        DetectionTick(atSec = atSec, movement = movement, cadencePerMin = cadencePerMin, hrBpm = hrBpm)
+    /** Tick costruito dai campioni grezzi correnti (cadenza gia' calcolata; respiro solo se un campione reale lo porta, passo 409). */
+    fun buildTick(atSec: Long, movement: MovementKind?, cadencePerMin: Int?, hrBpm: Int?, breathPerMin: Double? = null): DetectionTick =
+        DetectionTick(atSec = atSec, movement = movement, cadencePerMin = cadencePerMin, hrBpm = hrBpm, breathPerMin = breathPerMin)
 
     // ---- Persistenza tollerante del registro tick ----
+    // Formato passo 409: «atSec|movimento|cadenza|hr|respiro» (respiro
+    // con punto decimale, mai virgola: indipendente dalla lingua).
+    // Le righe legacy a 4 campi (prima del passo 409) restano leggibili:
+    // respiro assente = null dichiarato, mai inventato. Un 5° campo
+    // presente ma illeggibile scarta la riga, come gli altri campi.
 
     fun serializeTicks(ticks: List<DetectionTick>): String = ticks.joinToString("\n") { t ->
-        "${t.atSec}|${t.movement?.name ?: ""}|${t.cadencePerMin ?: ""}|${t.hrBpm ?: ""}"
+        "${t.atSec}|${t.movement?.name ?: ""}|${t.cadencePerMin ?: ""}|${t.hrBpm ?: ""}|${t.breathPerMin ?: ""}"
     }
 
     fun parseTicks(text: String): Pair<List<DetectionTick>, Int> {
@@ -79,14 +85,17 @@ object SessionMonitorLogic {
             if (line.isBlank()) continue
             val p = line.split("|")
             val at = p.getOrNull(0)?.toLongOrNull()
-            if (p.size != 4 || at == null) { rejected++; continue }
+            if ((p.size != 4 && p.size != 5) || at == null) { rejected++; continue }
             val mv = p[1].takeIf { it.isNotEmpty() }?.let { runCatching { MovementKind.valueOf(it) }.getOrNull() }
             if (p[1].isNotEmpty() && mv == null) { rejected++; continue }
             val cad = p[2].takeIf { it.isNotEmpty() }?.toIntOrNull()
             if (p[2].isNotEmpty() && cad == null) { rejected++; continue }
             val hr = p[3].takeIf { it.isNotEmpty() }?.toIntOrNull()
             if (p[3].isNotEmpty() && hr == null) { rejected++; continue }
-            out += DetectionTick(at, mv, cad, hr)
+            val breathRaw = p.getOrNull(4) ?: ""
+            val breath = breathRaw.takeIf { it.isNotEmpty() }?.toDoubleOrNull()
+            if (breathRaw.isNotEmpty() && breath == null) { rejected++; continue }
+            out += DetectionTick(at, mv, cad, hr, breath)
         }
         return out to rejected
     }
@@ -94,6 +103,10 @@ object SessionMonitorLogic {
     /** Campioni HR (istante, bpm) del registro nella finestra [fromSec, toSec]: alimentano l'analisi sforzo alla chiusura manuale (passo 358). */
     fun hrSamplesIn(ticks: List<DetectionTick>, fromSec: Long, toSec: Long): List<Pair<Long, Int>> =
         ticks.filter { it.atSec in fromSec..toSec }.mapNotNull { t -> t.hrBpm?.let { t.atSec to it } }
+
+    /** Campioni respiro (istante, atti/min) del registro nella finestra [fromSec, toSec]: alimentano l'analisi sforzo (passi 408/409). */
+    fun breathSamplesIn(ticks: List<DetectionTick>, fromSec: Long, toSec: Long): List<Pair<Long, Double>> =
+        ticks.filter { it.atSec in fromSec..toSec }.mapNotNull { t -> t.breathPerMin?.let { t.atSec to it } }
 
     /** Testo di stato onesto per la vista: mai «attivo» senza avvio esplicito. */
     fun statusText(state: MonitorState): String = when {
