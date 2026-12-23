@@ -14,3 +14,4 @@ java -cp $OUT:$KC ChecklistEvidenceExport387CheckKt
 java -cp $OUT:$KC ChecklistFontiEvidence386CheckKt
 java -cp $OUT:$KC DeviceChecklist383CheckKt
 echo ALL388DONE
+# passo 388: retrigger CI dopo fallimento di rete run 701 (plugin non risolto)
