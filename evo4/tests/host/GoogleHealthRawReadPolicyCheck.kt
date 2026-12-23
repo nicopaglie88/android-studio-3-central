@@ -27,8 +27,9 @@ fun main() {
     val full = GoogleHealthRawReadConfig(apiKey = "CHIAVE-DI-PROVA", accessToken = "TOKEN-UTENTE")
     check(GoogleHealthRawReadPolicy.statusText(noKey, false).contains("chiave per-progetto assente")) { "stato senza chiave" }
     check(GoogleHealthRawReadPolicy.statusText(keyOnly, false).contains("ruolo authenticated")) { "stato senza utente" }
-    check(GoogleHealthRawReadPolicy.statusText(full, false).contains("non ancora applicata")) { "stato policy non applicata" }
-    check(GoogleHealthRawReadPolicy.statusText(full, false).contains("ok di Nicola")) { "stato dichiara ok Nicola" }
+    check(GoogleHealthRawReadPolicy.statusText(full, false).contains("applicata e verificata")) { "stato policy applicata verificata" }
+    check(GoogleHealthRawReadPolicy.statusText(full, false).contains("giro di lettura reale")) { "stato dichiara giro reale mancante" }
+    check(GoogleHealthRawReadPolicy.POLICY_APPLIED_VERIFIED) { "policy applicata verificata 2026-12-23" }
     check(GoogleHealthRawReadPolicy.statusText(full, true).contains("giro reale")) { "stato applicata: dichiara solo il giro" }
 
     // Trasporto: con token il Bearer e' il token, apikey resta la chiave, token mai in URL.
@@ -49,5 +50,5 @@ fun main() {
     // Mai dichiarata collegata, in nessun caso.
     check(!GoogleHealthRawTransport.declaredReadable()) { "lettura mai dichiarata senza giro reale provato" }
 
-    println("GoogleHealthRawReadPolicyCheck OK: policy preparata SELECT-only authenticated (non applicata, ok Nicola dichiarato), Bearer=token utente con apikey chiave e token mai in URL, stati onesti chiave/utente/policy, lettura mai dichiarata")
+    println("GoogleHealthRawReadPolicyCheck OK: policy SELECT-only authenticated applicata e verificata sul backend 2026-12-23, Bearer=token utente con apikey chiave e token mai in URL, stati onesti chiave/utente/policy, lettura mai dichiarata senza giro reale")
 }

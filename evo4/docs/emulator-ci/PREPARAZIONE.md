@@ -15,11 +15,21 @@ strumentato è stato eseguito.
 - Bozza workflow: `docs/emulator-ci/WORKFLOW-DRAFT-emulator.yml`
   (emulatore API 35, `connectedDebugAndroidTest`, artefatti).
 
+## Aggiunto al passo 350
+
+- Test marcatore: `app/src/androidTest/java/it/evoluzione/evo4/EmulatorMarkerTest.kt`
+  (`EmulatorMarkerWriteTest` scrive il marcatore di sessione;
+  `EmulatorMarkerVerifyTest` lo rilegge dopo l'aggiornamento, con
+  JUnit Assume fuori sequenza: saltato, mai verde a vuoto).
+- Bozza workflow aggiornata: sequenza a due APK in UNA sessione
+  emulatore (release precedente da input `previous_tag` → marcatore
+  → `adb install -r` della build corrente → verifica marcatore →
+  smoke test). Sempre bozza fuori da `.github/workflows`, mai
+  eseguita.
+
 ## Resta da fare (NON in questo lotto)
 
 - Attivazione del workflow: la chat principale via web copia la
   bozza in `.github/workflows/emulator-evo4.yml` (i file workflow
   non sono scrivibili via git da questi blocchi).
 - Prima esecuzione reale in CI e lettura dei suoi artefatti.
-- Scenario install-over completo in CI (due APK in sequenza):
-  descritto nel piano, da cucire nel workflow all'attivazione.

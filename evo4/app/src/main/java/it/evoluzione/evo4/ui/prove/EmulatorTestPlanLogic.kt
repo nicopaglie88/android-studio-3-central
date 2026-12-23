@@ -29,9 +29,9 @@ val EmulatorTestPlan: List<EmulatorScenario> = listOf(
         title = "Installazione sopra la versione precedente",
         steps = listOf(
             "Installare sull'emulatore l'APK della release precedente",
-            "Avviare l'app e scrivere il marcatore di sessione dei test",
-            "Installare sopra l'APK della build corrente senza disinstallare",
-            "Riaprire l'app e leggere il marcatore",
+            "Eseguire EmulatorMarkerWriteTest: scrive il marcatore di sessione",
+            "Installare sopra l'APK della build corrente (adb install -r, senza disinstallare)",
+            "Eseguire EmulatorMarkerVerifyTest: il marcatore deve esserci ancora",
         ),
         assertions = listOf(
             "Installazione sopra riuscita (firma identica)",

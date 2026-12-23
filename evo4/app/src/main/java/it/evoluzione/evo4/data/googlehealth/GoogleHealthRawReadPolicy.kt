@@ -6,14 +6,16 @@ package it.evoluzione.evo4.data.googlehealth
  * SOLA LETTURA preparata per il ruolo authenticated e lo stato
  * onesto della sua applicazione.
  *
- * Stato reale dichiarato:
+ * Stato reale dichiarato (aggiornato al passo 350):
  * - la migrazione con la policy e' PREPARATA nel repo
  *   (supabase/migrations/20261223_google_health_raw_read_policy_PREPARED.sql)
- *   ma NON applicata: applicarla e' una scrittura sul backend e
- *   richiede l'ok esplicito di Nicola (regola del blocco di lavoro);
- * - finche' non e' applicata E provata con una lettura reale da app,
- *   [GoogleHealthRawTransport.declaredReadable] resta false e nessun
- *   livello dichiara la fonte collegata;
+ *   ed e' stata APPLICATA sul backend il 2026-12-23 con l'ok di
+ *   Nicola (sblocco della chat principale) e VERIFICATA in
+ *   pg_policies: [POLICY_APPLIED_VERIFIED] = true;
+ * - applicata non vuol dire letta: finche' un giro di lettura reale
+ *   da app autenticata non riesce (cancello in
+ *   GoogleHealthRawReadGate), [GoogleHealthRawTransport.declaredReadable]
+ *   resta false e nessun livello dichiara la fonte collegata;
  * - la policy e' SELECT-only per authenticated: nessuna scrittura
  *   da app sui grezzi (li scrive solo il fetcher con service role,
  *   che bypassa RLS); la tabella non ha una colonna utente, quindi
@@ -45,6 +47,14 @@ object GoogleHealthRawReadPolicy {
     const val GRANT_SQL: String =
         "grant select on public.google_health_raw to authenticated;"
 
+    /**
+     * La policy e' stata applicata sul backend e verificata in
+     * pg_policies il 2026-12-23 (sblocco, ok di Nicola). Questo dice
+     * che la policy ESISTE, non che l'app ha gia' letto: la lettura
+     * si dichiara solo dal giro reale (GoogleHealthRawReadGate).
+     */
+    const val POLICY_APPLIED_VERIFIED: Boolean = true
+
     /** La policy risulta applicata solo se un giro reale lo ha provato: qui mai presunto. */
     fun isAppliedProven(policyAppliedAndProven: Boolean): Boolean = policyAppliedAndProven
 
@@ -64,9 +74,9 @@ object GoogleHealthRawReadPolicy {
             "Grezzi Google Health: serve l'accesso con l'utente di Nicola " +
                 "(la policy di lettura preparata e' per il ruolo authenticated)"
         !policyAppliedAndProven ->
-            "Grezzi Google Health: policy di sola lettura preparata ($POLICY_NAME, " +
-                "ruolo $POLICY_ROLE) ma non ancora applicata: serve l'ok di Nicola " +
-                "per la scrittura sul backend; lettura non dichiarata collegata"
+            "Grezzi Google Health: policy di sola lettura applicata e verificata sul " +
+                "backend ($POLICY_NAME, ruolo $POLICY_ROLE, 2026-12-23); manca il giro " +
+                "di lettura reale dall'app autenticata: lettura non dichiarata collegata"
         else ->
             "Grezzi Google Health: policy di sola lettura applicata; la lettura " +
                 "si dichiara solo dal giro reale, mai da questo stato"

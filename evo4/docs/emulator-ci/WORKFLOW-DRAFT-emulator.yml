@@ -1,4 +1,5 @@
-# BOZZA — NON ATTIVA (passo 349, fronte 6, 2026-12-23)
+# BOZZA — NON ATTIVA (passo 349, fronte 6, 2026-12-23; scenario
+# install-over a due APK cucito al passo 350)
 # Questo file e' una PREPARAZIONE fuori da .github/workflows.
 # L'attivazione la fa la chat principale via web: copiare questo
 # contenuto in .github/workflows/emulator-evo4.yml sul ramo evo4.
@@ -7,6 +8,10 @@
 name: emulator-evo4
 on:
   workflow_dispatch:
+    inputs:
+      previous_tag:
+        description: 'Tag della release precedente per lo scenario install-over (es. evo4-660)'
+        required: true
 jobs:
   emulator:
     runs-on: macos-latest
@@ -16,15 +21,32 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-      # Scenario install-over: prima la release precedente, poi sopra
-      # la build corrente (stessa firma fissa), dentro l'emulatore.
-      - name: Test strumentati su emulatore (API 35)
+      - name: Scarica APK release precedente
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download "${{ inputs.previous_tag }}" --pattern '*app*.apk' --dir /tmp/prev
+          ls -la /tmp/prev
+      - name: Build APK corrente e test APK
+        run: |
+          ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest
+          cp app/build/outputs/apk/debug/*app*.apk /tmp/current.apk
+          cp app/build/outputs/apk/androidTest/debug/*androidTest*.apk /tmp/test.apk
+      # UNA sessione emulatore per tutto: smoke test sulla build
+      # corrente, poi install-over a due APK (precedente -> marcatore
+      # -> sopra la corrente con install -r -> marcatore ancora li').
+      - name: Test strumentati + install-over su emulatore (API 35)
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
           arch: x86_64
           script: |
-            ./gradlew :app:connectedDebugAndroidTest
+            adb install /tmp/prev/*.apk
+            adb install -r /tmp/test.apk
+            adb shell am instrument -w -e class it.evoluzione.evo4.EmulatorMarkerWriteTest it.evoluzione.evo4.test/androidx.test.runner.AndroidJUnitRunner
+            adb install -r /tmp/current.apk
+            adb shell am instrument -w -e class it.evoluzione.evo4.EmulatorMarkerVerifyTest it.evoluzione.evo4.test/androidx.test.runner.AndroidJUnitRunner
+            adb shell am instrument -w -e class it.evoluzione.evo4.EmulatorSmokeTest it.evoluzione.evo4.test/androidx.test.runner.AndroidJUnitRunner
       - name: Artefatti (logcat e screenshot)
         if: always()
         uses: actions/upload-artifact@v4
