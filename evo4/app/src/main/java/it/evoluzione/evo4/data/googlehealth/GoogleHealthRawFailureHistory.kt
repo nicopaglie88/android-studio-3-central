@@ -23,6 +23,10 @@ data class GoogleHealthRawFailureHistory(
     val failuresTotal: Int = 0,
     val consecutiveFailures: Int = 0,
     val lastFailureDetail: String? = null,
+    /** Passo 402: true solo per uno storico letto dalla persistenza
+     *  (parse): i conteggi includono sessioni precedenti e i testi
+     *  devono dichiararlo, mai «in questa sessione» da soli. */
+    val restored: Boolean = false,
 ) {
     companion object {
         val EMPTY: GoogleHealthRawFailureHistory = GoogleHealthRawFailureHistory()
@@ -39,6 +43,7 @@ object GoogleHealthRawFailureHistoryLogic {
         failuresTotal = history.failuresTotal + 1,
         consecutiveFailures = history.consecutiveFailures + 1,
         lastFailureDetail = detail?.trim()?.takeIf { it.isNotEmpty() } ?: "motivo non dichiarato dal giro",
+        restored = history.restored,
     )
 
     /** Un giro OK azzera solo i consecutivi: totale e ultimo motivo restano fatti di sessione. */
@@ -53,15 +58,29 @@ object GoogleHealthRawFailureHistoryLogic {
      * motivo resta quello dichiarato dall'ultimo giro, mai una causa
      * inventata da questa logica). Nessun fallimento = null.
      */
+    /**
+     * Ambito dichiarato dei conteggi (passo 402): uno storico
+     * RIPRISTINATO dalla persistenza (passo 399) include fallimenti
+     * di sessioni precedenti, quindi i testi del passo 397/398 che
+     * dicevano solo «in questa sessione» lo dichiaravano male. Ora
+     * l'ambito segue la provenienza reale: sessione corrente per uno
+     * storico nato in sessione, «storico persistito (sessione
+     * corrente e sessioni precedenti)» per uno ripristinato.
+     */
+    private fun scopeText(history: GoogleHealthRawFailureHistory): String =
+        if (history.restored) "nello storico persistito (sessione corrente e sessioni precedenti)"
+        else "in questa sessione"
+
     fun recurrenceText(history: GoogleHealthRawFailureHistory): String? {
         if (history.failuresTotal == 0) return null
+        val scope = scopeText(history)
         return when {
             history.consecutiveFailures >= 3 ->
-                "diagnosi fallimenti grezzi: BLOCCO RICORRENTE dichiarato — ${history.consecutiveFailures} giri falliti di fila in questa sessione; ultimo motivo dichiarato: ${history.lastFailureDetail}; un episodio isolato non si presenta cosi': la causa va cercata nel motivo dichiarato, non presunta"
+                "diagnosi fallimenti grezzi: BLOCCO RICORRENTE dichiarato — ${history.consecutiveFailures} giri falliti di fila $scope; ultimo motivo dichiarato: ${history.lastFailureDetail}; un episodio isolato non si presenta cosi': la causa va cercata nel motivo dichiarato, non presunta"
             history.consecutiveFailures > 0 ->
-                "diagnosi fallimenti grezzi: episodio in corso — ${history.consecutiveFailures} giri falliti di fila in questa sessione, nessun giro OK dopo l'ultimo fallimento"
+                "diagnosi fallimenti grezzi: episodio in corso — ${history.consecutiveFailures} giri falliti di fila $scope, nessun giro OK dopo l'ultimo fallimento"
             else ->
-                "diagnosi fallimenti grezzi: fallimenti alle spalle in questa sessione — l'ultimo giro e' riuscito dopo ${history.failuresTotal} fallimenti; nessun blocco in corso dichiarato"
+                "diagnosi fallimenti grezzi: fallimenti alle spalle $scope — l'ultimo giro e' riuscito dopo ${history.failuresTotal} fallimenti; nessun blocco in corso dichiarato"
         }
     }
 
@@ -92,7 +111,10 @@ object GoogleHealthRawFailureHistoryLogic {
         if (total < 0 || consecutive < 0 || consecutive > total) return GoogleHealthRawFailureHistory.EMPTY
         if (total == 0) return GoogleHealthRawFailureHistory.EMPTY
         val detail = parts[2].trim().takeIf { it.isNotEmpty() } ?: "motivo non dichiarato dal giro"
-        return GoogleHealthRawFailureHistory(total, consecutive, detail)
+        // Passo 402: cio' che arriva dalla persistenza e' per definizione
+        // ripristinato: la provenienza entra nello storico stesso, cosi'
+        // ogni testo derivato dichiara l'ambito reale dei conteggi.
+        return GoogleHealthRawFailureHistory(total, consecutive, detail, restored = true)
     }
 
     /**
@@ -111,7 +133,7 @@ object GoogleHealthRawFailureHistoryLogic {
     fun failureText(history: GoogleHealthRawFailureHistory): String? {
         if (history.failuresTotal == 0) return null
         return buildString {
-            append("giri grezzi falliti in questa sessione: ${history.failuresTotal}")
+            append("giri grezzi falliti ${scopeText(history)}: ${history.failuresTotal}")
             append(" (consecutivi: ${history.consecutiveFailures})")
             append("; ultimo motivo dichiarato: ${history.lastFailureDetail}")
             append("; i fallimenti non sono giri completati e non entrano nello storico di copertura")

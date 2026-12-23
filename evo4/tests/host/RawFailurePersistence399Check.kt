@@ -6,7 +6,8 @@ fun main() {
     val h = GoogleHealthRawFailureHistory(5, 3, "timeout di rete")
     val raw = GoogleHealthRawFailureHistoryLogic.serializeFailureHistory(h)
     check(raw == "5|3|timeout di rete") { "serializzazione deterministica: $raw" }
-    check(GoogleHealthRawFailureHistoryLogic.parseFailureHistory(raw) == h) { "round-trip esatto" }
+    // Passo 402: il parse dichiara la provenienza (restored=true); i conteggi restano esatti.
+    check(GoogleHealthRawFailureHistoryLogic.parseFailureHistory(raw) == h.copy(restored = true)) { "round-trip esatto con provenienza" }
     // Motivo con separatori/a-capo: ripulito in serializzazione, mai spezzato in campi extra.
     val dirty = GoogleHealthRawFailureHistory(2, 1, "errore | rete\ncaduta")
     val parsedDirty = GoogleHealthRawFailureHistoryLogic.parseFailureHistory(

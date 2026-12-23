@@ -152,3 +152,14 @@ strumentato è stato eseguito.
   pasto, un'importazione rifiutata non consuma la revisione, e la
   voce di catalogo chat è letta prima del consumo. Scenari ora 11;
   artefatti schermate chiave (7) e regressioni da campo (3) invariati.
+
+## Aggiunto al passo 402
+
+- Scenario `schermate_chiave` esteso (fronti 1+6): dopo il riavvio
+  del processo, con lo storico fallimenti grezzi ripristinato, i
+  testi di conteggio e diagnosi devono dichiarare l'ambito «storico
+  persistito (sessione corrente e sessioni precedenti)», mai «in
+  questa sessione» da solo (passo 402); uno storico nato nella
+  sessione corrente dichiara invece «in questa sessione». Scenari
+  (11), artefatti schermate chiave (7) e regressioni da campo (3)
+  invariati.
