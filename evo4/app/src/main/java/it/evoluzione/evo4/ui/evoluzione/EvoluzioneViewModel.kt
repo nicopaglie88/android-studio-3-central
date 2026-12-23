@@ -894,7 +894,7 @@ class EvoluzioneViewModel(
                 (ghRawResumeOutcomeText?.let { " · $it" } ?: "") +
                 (GoogleHealthRawFailureHistoryLogic.failureTextFresh(ghRawFailureHistory, System.currentTimeMillis())?.let { " · $it" } ?: "") +
                 (GoogleHealthRawFailureHistoryLogic.recurrenceTextFresh(ghRawFailureHistory, System.currentTimeMillis())?.let { " · $it" } ?: "") +
-                (GoogleHealthRawFailureHistoryLogic.lastFailureAgeText(ghRawFailureHistory, System.currentTimeMillis())?.let { " · $it" } ?: "") +
+                (GoogleHealthRawFailureHistoryLogic.lastFailureAgeTextFresh(ghRawFailureHistory, System.currentTimeMillis())?.let { " · $it" } ?: "") +
                 (if (ghRawFailureHistoryRestored) GoogleHealthRawFailureHistoryLogic.restoredText(ghRawFailureHistory)?.let { " · $it" } ?: "" else ""),
             ghRawRunning = ghRawRunning,
             // Passo 254: l'etichetta dichiara la finestra del prossimo giro.

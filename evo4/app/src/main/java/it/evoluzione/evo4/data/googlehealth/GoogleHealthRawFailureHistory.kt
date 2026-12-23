@@ -243,6 +243,29 @@ object GoogleHealthRawFailureHistoryLogic {
         return base + if (history.consecutiveFailures == 0) STALE_RESOLVED_COUNTS_SUFFIX else STALE_COUNTS_SUFFIX
     }
 
+    const val STALE_AGE_SUFFIX: String =
+        "; eta' STANTIA dichiarata (passo 430): fatto storico, non un fallimento recente ne' un blocco in corso"
+
+    const val STALE_RESOLVED_AGE_SUFFIX: String =
+        "; eta' STANTIA e RISOLTA dichiarata (passo 430): fatto storico alle spalle, nessun blocco in corso"
+
+    /**
+     * Passo 430: testo ETA' dell'ultimo fallimento CON scadenza.
+     * Era l'ultimo testo della riga Evoluzione senza qualifica
+     * temporale: conteggi (passo 429) e diagnosi (passi 427/428)
+     * dichiarano lo stantio, ma l'eta' da sola («N giorni fa»)
+     * restava leggibile come un fallimento recente. Ora: stantio +
+     * sequenza aperta = [STALE_AGE_SUFFIX]; stantio + risolta (0
+     * consecutivi) = [STALE_RESOLVED_AGE_SUFFIX]; fresco, istante
+     * ignoto o orologio incoerente = testo eta' dei passi 404/405
+     * invariato (null compreso), mai uno stantio inventato.
+     */
+    fun lastFailureAgeTextFresh(history: GoogleHealthRawFailureHistory, nowEpochMillis: Long): String? {
+        val base = lastFailureAgeText(history, nowEpochMillis) ?: return null
+        if (!isStaleFailureHistory(history, nowEpochMillis)) return base
+        return base + if (history.consecutiveFailures == 0) STALE_RESOLVED_AGE_SUFFIX else STALE_AGE_SUFFIX
+    }
+
     /** Testo onesto per il riepilogo Evoluzione; nessun fallimento = null (niente da dichiarare). */
     fun failureText(history: GoogleHealthRawFailureHistory): String? {
         if (history.failuresTotal == 0) return null

@@ -429,3 +429,15 @@ strumentato è stato eseguito.
   ignoto = testo ordinario, mai uno stantio inventato. Scenari
   (11), artefatti schermate chiave (7) e regressioni da campo
   (3) invariati.
+
+## Aggiunto al passo 430
+
+- Scenario `schermate_chiave` esteso (fronte 1): anche il testo
+  dell'ETA' dell'ultimo fallimento grezzi porta la scadenza
+  onesta — con ultimo fallimento oltre 7 giorni l'eta' si
+  dichiara «STANTIA» (sequenza aperta) o «STANTIA e RISOLTA»
+  (0 consecutivi) dentro lo stesso testo eta', mai un
+  fallimento vecchio leggibile come recente; cronologia fresca,
+  istante ignoto o orologio incoerente = testo eta' ordinario
+  o assente, mai uno stantio inventato. Scenari (11), artefatti
+  schermate chiave (7) e regressioni da campo (3) invariati.
