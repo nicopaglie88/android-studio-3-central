@@ -370,3 +370,15 @@ strumentato è stato eseguito.
   non viene mai scavalcato dal record persistito; record guasti
   = nessun esito. Scenari (11), artefatti schermate chiave (7)
   e regressioni da campo (3) invariati.
+
+## Aggiunto al passo 425
+
+- Scenario `schermate_chiave` esteso (fronte 1): l'esito della
+  ripresa grezzi persistito porta l'istante di salvataggio
+  (campo finale opzionale, formato del passo 423 leggibile);
+  un esito vecchio oltre 7 giorni e' STANTIO dichiarato
+  all'apertura di Evoluzione e non viene mostrato come attuale
+  ne' ripristinato dentro un giro; record pre-425 = istante
+  ignoto, mai stantio inventato; uno slot fresco vince su uno
+  stantio. Scenari (11), artefatti schermate chiave (7) e
+  regressioni da campo (3) invariati.

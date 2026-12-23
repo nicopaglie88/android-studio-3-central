@@ -257,8 +257,12 @@ class EvoluzioneViewModel(
         if (ghRawResumeOutcomeText == null) {
             rawResumeOutcomeLoader?.let { loader ->
                 runCatching {
-                    ghRawResumeOutcomeText =
-                        it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeOutcomeStore.parseOutcomeText(loader(slot))
+                    // Passo 425: un esito persistito STANTIO (oltre 7 giorni,
+                    // istante noto) non si ripristina nemmeno dentro il giro.
+                    val rec = it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeOutcomeStore.parseOutcomeRecord(loader(slot))
+                    if (rec != null && !it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeAge.isStale(rec.createdEpochMillis, System.currentTimeMillis())) {
+                        ghRawResumeOutcomeText = rec.text
+                    }
                 }
             }
         }
@@ -318,7 +322,7 @@ class EvoluzioneViewModel(
         // cancellato, mai un esito stantio di un giro precedente.
         rawResumeOutcomeSaver?.let { saver ->
             runCatching {
-                saver(slot, it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeOutcomeStore.serializeOutcome(candidate, roundResult))
+                saver(slot, it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeOutcomeStore.serializeOutcome(candidate, roundResult, System.currentTimeMillis()))
             }
         }
         return roundResult
@@ -366,15 +370,20 @@ class EvoluzioneViewModel(
         if (ghRawResumeOutcomeSessionTouched) return
         val loader = rawResumeOutcomeLoader ?: return
         runCatching {
-            val shortText = it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeOutcomeStore
-                .parseOutcomeText(loader(it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeStore.SLOT_SHORT))
-            val historyText = it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeOutcomeStore
-                .parseOutcomeText(loader(it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeStore.SLOT_HISTORY))
-            val picked = it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeOutcomeRestore.pick(
+            val shortRec = it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeOutcomeStore
+                .parseOutcomeRecord(loader(it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeStore.SLOT_SHORT))
+            val historyRec = it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeOutcomeStore
+                .parseOutcomeRecord(loader(it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeStore.SLOT_HISTORY))
+            // Passo 425: all'apertura vale la scelta con scadenza onesta:
+            // uno slot stantio non si mostra come attuale, lo stantio si dichiara.
+            val picked = it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeOutcomeRestore.pickFresh(
                 sessionTouched = ghRawResumeOutcomeSessionTouched,
                 sessionText = ghRawResumeOutcomeText,
-                shortText = shortText,
-                historyText = historyText,
+                shortText = shortRec?.text,
+                shortEpochMillis = shortRec?.createdEpochMillis ?: 0,
+                historyText = historyRec?.text,
+                historyEpochMillis = historyRec?.createdEpochMillis ?: 0,
+                nowEpochMillis = System.currentTimeMillis(),
             )
             if (picked != null && ghRawResumeOutcomeText == null) ghRawResumeOutcomeText = picked
         }

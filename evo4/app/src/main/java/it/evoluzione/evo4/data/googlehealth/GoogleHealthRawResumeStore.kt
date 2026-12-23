@@ -273,6 +273,12 @@ object GoogleHealthRawResumeOutcome {
  * contenga il tipo dichiarato — record guasto o incoerente = null,
  * mai un esito inventato; nessun token nel record.
  */
+data class GoogleHealthRawResumeOutcomeRecord(
+    val text: String,
+    /** Passo 425: istante di salvataggio (epoch ms); 0 = NON noto (record pre-425). */
+    val createdEpochMillis: Long = 0,
+)
+
 object GoogleHealthRawResumeOutcomeStore {
 
     private const val VERSION: String = "v1"
@@ -280,6 +286,7 @@ object GoogleHealthRawResumeOutcomeStore {
     fun serializeOutcome(
         resumeFrom: GoogleHealthRawReadResult?,
         result: GoogleHealthRawReadResult,
+        nowEpochMillis: Long = 0,
     ): String? {
         val text = GoogleHealthRawResumeOutcome.outcomeFor(resumeFrom, result) ?: return null
         val from = resumeFrom ?: return null
@@ -290,15 +297,28 @@ object GoogleHealthRawResumeOutcomeStore {
             else -> "FALLITA"
         }
         val failed = if (kind == "PARZIALE") (result.failedPage ?: return null) else 0
-        return listOf(VERSION, kind, (startPage + 1).toString(), result.pagesUsed.toString(),
-            failed.toString(), GoogleHealthRawResumeStore.escapeField(text)).joinToString("|")
+        val fields = mutableListOf(VERSION, kind, (startPage + 1).toString(), result.pagesUsed.toString(),
+            failed.toString(), GoogleHealthRawResumeStore.escapeField(text))
+        // Passo 425: campo finale opzionale con l'istante di salvataggio,
+        // scritto SOLO se noto (>0): il formato a 6 campi del passo 423
+        // resta invariato e leggibile (istante ignoto, mai stantio inventato).
+        if (nowEpochMillis > 0) fields += nowEpochMillis.toString()
+        return fields.joinToString("|")
+    }
+
+    /** Passo 425: esito persistito con l'istante di salvataggio (0 = ignoto, record pre-425). */
+    fun parseOutcomeRecord(raw: String?): GoogleHealthRawResumeOutcomeRecord? {
+        val text = parseOutcomeText(raw) ?: return null
+        val parts = raw!!.split("|")
+        val epoch = if (parts.size == 7) parts[6].trim().toLongOrNull()?.takeIf { it > 0 } ?: 0 else 0
+        return GoogleHealthRawResumeOutcomeRecord(text, epoch)
     }
 
     /** Testo dell'esito persistito, o null se il record e' guasto/incoerente. */
     fun parseOutcomeText(raw: String?): String? {
         if (raw.isNullOrBlank()) return null
         val parts = raw.split("|")
-        if (parts.size != 6 || parts[0] != VERSION) return null
+        if ((parts.size != 6 && parts.size != 7) || parts[0] != VERSION) return null
         val kind = parts[1]
         if (kind !in setOf("COMPLETATA", "PARZIALE", "FALLITA")) return null
         val startPage = parts[2].toIntOrNull() ?: return null

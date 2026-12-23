@@ -25,6 +25,39 @@ package it.evoluzione.evo4.data.googlehealth
  */
 object GoogleHealthRawResumeOutcomeRestore {
 
+    const val STALE_TEXT: String =
+        "Esito ripresa grezzi STANTIO dichiarato (passo 425): l'ultimo esito salvato ha oltre 7 giorni, non viene mostrato come attuale; vale solo un nuovo giro, mai un esito vecchio presunto fresco"
+
+    /**
+     * Passo 425: come [pick] ma con la scadenza onesta dell'esito
+     * persistito (stessa soglia di 7 giorni del record di ripresa,
+     * passo 420, via [GoogleHealthRawResumeAge.isStale]): uno slot
+     * STANTIO non viene mostrato come esito attuale; se entrambi
+     * gli slot sono stanti si dichiara lo stantio, mai silenzio ne'
+     * un esito vecchio spacciato per fresco; istante ignoto
+     * (record pre-425) = mai stantio inventato; uno slot fresco
+     * vince su uno stantio.
+     */
+    fun pickFresh(
+        sessionTouched: Boolean,
+        sessionText: String?,
+        shortText: String?,
+        shortEpochMillis: Long,
+        historyText: String?,
+        historyEpochMillis: Long,
+        nowEpochMillis: Long,
+    ): String? {
+        if (sessionTouched) return sessionText
+        val shortStale = shortText != null && GoogleHealthRawResumeAge.isStale(shortEpochMillis, nowEpochMillis)
+        val historyStale = historyText != null && GoogleHealthRawResumeAge.isStale(historyEpochMillis, nowEpochMillis)
+        val freshShort = if (shortStale) null else shortText
+        val freshHistory = if (historyStale) null else historyText
+        val picked = pick(false, null, freshShort, freshHistory)
+        if (picked != null) return picked
+        if (shortStale || historyStale) return STALE_TEXT
+        return null
+    }
+
     fun pick(
         sessionTouched: Boolean,
         sessionText: String?,
