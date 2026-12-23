@@ -64,3 +64,12 @@ strumentato è stato eseguito.
   bozza in `.github/workflows/emulator-evo4.yml` (i file workflow
   non sono scrivibili via git da questi blocchi).
 - Prima esecuzione reale in CI e lettura dei suoi artefatti.
+
+## Aggiunto al passo 392
+
+- Scenario `analisi_mattino` (fronte 5): la card «Analisi del mattino»
+  in Home deve mostrare le letture di trend peso/passi/sonno come medie
+  di 7 giorni contro baseline personale, con i NON calcolabile
+  dichiarati; artefatto `screenshot_analisi_mattino`, ora tra gli
+  artefatti delle schermate chiave (7 in totale). Gli scenari di
+  regressione da campo restano 3.

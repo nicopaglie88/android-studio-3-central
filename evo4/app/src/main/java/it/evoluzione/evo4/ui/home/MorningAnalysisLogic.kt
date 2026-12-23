@@ -72,6 +72,9 @@ data class MorningAnalysisState(
     /** Passo 391: media passi ultimi 7 giorni completi (null = NON calcolabile dichiarato in [stepsText]). */
     val stepsAvg7: Double? = null,
     val stepsText: String = "",
+    /** Passo 392: media sonno ultimi 7 giorni completi (null = NON calcolabile dichiarato in [sleepTrendText]). */
+    val sleepAvg7Min: Double? = null,
+    val sleepTrendText: String = "",
     val lines: List<String>,
     val statusText: String,
 )
@@ -239,12 +242,34 @@ fun buildMorningAnalysis(
     val stepsAvg7 = stepsResult.first
     val stepsText = stepsResult.second
 
-    val lines = metrics.map { it.text } + listOf(loadText, energyText, weightText, stepsText)
+    // Sonno trend (passo 392): media delle notti degli ultimi 7 giorni
+    // completi contro baseline 28 giorni, mai la singola notte di oggi
+    // (che resta il segnale di recupero sopra). Servono >=5 notti sui 7
+    // e >=7 sulla baseline; notti assenti = ignote, mai zero. Bande
+    // assolute: <=-30 min in calo, >=+30 min in aumento, altrimenti
+    // stabile. Lettura di trend dichiarata a parte, fuori dal verdetto.
+    val sleep7 = last7.mapNotNull { it.value("sleep_duration_min") }
+    val sleepBase7 = baseline.mapNotNull { it.value("sleep_duration_min") }
+    val sleepResult: Pair<Double?, String> = when {
+        sleep7.size < 5 || sleepBase7.size < MIN_BASELINE_DAYS ->
+            null to "Sonno (trend): media 7 giorni NON calcolabile: ${sleep7.size} notti negli ultimi 7 giorni (minimo 5) e ${sleepBase7.size} nella baseline di 28 (minimo $MIN_BASELINE_DAYS); la singola notte non viene mai giudicata da sola come trend"
+        else -> {
+            val avg7 = sleep7.average()
+            val baseAvg = sleepBase7.average()
+            val diff = avg7 - baseAvg
+            val trend = when { diff <= -30.0 -> "in calo"; diff >= 30.0 -> "in aumento"; else -> "stabile" }
+            avg7 to "Sonno (trend): media ultimi 7 giorni ${fmtDurationMin(avg7)} (${sleep7.size} notti) contro baseline ${fmtDurationMin(baseAvg)}: ${if (diff >= 0) "+" else "−"}${fmtIntIT(abs(diff))} min, $trend"
+        }
+    }
+    val sleepAvg7Min = sleepResult.first
+    val sleepTrendText = sleepResult.second
+
+    val lines = metrics.map { it.text } + listOf(loadText, energyText, weightText, stepsText, sleepTrendText)
     val statusText = buildString {
         append("Analisi del mattino: ${verdict.label}")
         append(if (signals.size < 2) " — metriche con baseline e valore di oggi: ${signals.size} (minimo 2): verdetto NON calcolabile, mai inventato"
             else " — segnali negativi $negatives su ${signals.size} metriche con baseline personale di $BASELINE_DAYS giorni")
         append("; baseline = 28 giorni prima di oggi, ricalcolata dai dati locali; nessun totale esterno")
     }
-    return MorningAnalysisState(verdict, metrics, loadRatio, loadText, energyAvg, energyText, weightAvg7, weightText, stepsAvg7, stepsText, lines, statusText)
+    return MorningAnalysisState(verdict, metrics, loadRatio, loadText, energyAvg, energyText, weightAvg7, weightText, stepsAvg7, stepsText, sleepAvg7Min, sleepTrendText, lines, statusText)
 }

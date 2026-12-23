@@ -126,6 +126,20 @@ val EmulatorTestPlan: List<EmulatorScenario> = listOf(
         artifactIds = listOf("screenshot_impostazioni"),
     ),
     EmulatorScenario(
+        id = "analisi_mattino",
+        title = "Analisi del mattino visibile in Home con le letture di trend",
+        steps = listOf(
+            "Aprire la schermata Oggi sulla build corrente con dati locali presenti",
+            "Controllare a vista la card «Analisi del mattino»: verdetto e righe carico, energia, peso, passi e trend sonno",
+            "Catturare screenshot_analisi_mattino con la card visibile",
+        ),
+        assertions = listOf(
+            "La card mostra le letture di trend (peso, passi, sonno) come medie di 7 giorni contro baseline personale, mai il singolo giorno giudicato da solo (fronte 5, passi 390-392)",
+            "Le letture non calcolabili sono dichiarate NON calcolabile col motivo, mai stimate",
+        ),
+        artifactIds = listOf("screenshot_analisi_mattino"),
+    ),
+    EmulatorScenario(
         id = "widget",
         title = "Provider widget registrato",
         steps = listOf(
@@ -182,7 +196,7 @@ fun buildEmulatorPreparationState(declaredIds: List<String>): EmulatorPreparatio
 
 /** Artefatti screenshot attesi per le schermate chiave (passo 390). */
 val EmulatorKeyScreenArtifacts: List<String> = listOf(
-    "screenshot_oggi", "screenshot_allenamento", "screenshot_diario", "screenshot_altro", "screenshot_evoluzione", "screenshot_impostazioni",
+    "screenshot_oggi", "screenshot_allenamento", "screenshot_diario", "screenshot_altro", "screenshot_evoluzione", "screenshot_impostazioni", "screenshot_analisi_mattino",
 )
 
 /** Scenari di regressione dai difetti provati sul campo (passi 390-391): mai rimovibili dal piano in silenzio. */
