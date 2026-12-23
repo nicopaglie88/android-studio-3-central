@@ -183,14 +183,12 @@ class EvoluzioneViewModel(
             val totals = repository.syncRecent(today.toString(), MANUAL_SYNC_DAYS)
             // Storico pasti completo per il catalogo chat alimenti (passo 361):
             // la finestra di 7 giorni non lo raggiungeva; esito dichiarato a parte.
-            val historyText = try {
-                val h = repository.syncMealsHistory()
-                if (repository.isRemoteConnected()) {
-                    "Storico pasti dal backend: ${h.inserted} nuovi, ${h.updated} aggiornati, ${h.skipped} gia' presenti"
-                } else null
-            } catch (e: Exception) {
-                "Storico pasti non sincronizzato: ${e.message ?: "errore di rete"}"
-            }
+            // Sync storico PAGINATA (passo 365): progresso conservato per
+            // pagina, parziale dichiarato, mai eccezione che azzera tutto.
+            val historyText = if (repository.isRemoteConnected()) {
+                it.evoluzione.evo4.data.sync.PagedHistoryStatusText
+                    .forEvoluzione(repository.syncMealsHistoryPaged())
+            } else null
             lastSyncSummary = SyncCoordinator.summarize(totals, repository.isRemoteConnected()) +
                 (historyText?.let { " · $it" } ?: "")
             syncRunning = false

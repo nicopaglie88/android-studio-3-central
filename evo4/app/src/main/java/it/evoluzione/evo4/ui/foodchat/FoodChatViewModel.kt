@@ -83,16 +83,13 @@ class FoodChatViewModel(
                 rebuildCatalog()
                 "Backend non collegato: catalogo dai soli dati gia' sul telefono (${catalog.size} alimenti)"
             } else {
-                try {
-                    val applied = repository.syncMealsHistory()
-                    rebuildCatalog()
-                    val meals = repository.mealCount()
-                    "Storico backend sincronizzato: $meals pasti sul telefono · ${catalog.size} alimenti nel database integrato" +
-                        " (nuovi ${applied.inserted}, aggiornati ${applied.updated}, gia' presenti ${applied.skipped})"
-                } catch (e: Exception) {
-                    rebuildCatalog()
-                    "Sync storico non riuscita (${e.message ?: "errore di rete"}): catalogo dai dati gia' sul telefono (${catalog.size} alimenti)"
-                }
+                // Sync storico PAGINATA (passo 365): mai piu' tutto-o-niente —
+                // le pagine arrivate restano sul telefono e il catalogo nasce
+                // anche da uno scarico parziale, dichiarato in card.
+                val result = repository.syncMealsHistoryPaged()
+                rebuildCatalog()
+                val meals = repository.mealCount()
+                it.evoluzione.evo4.data.sync.PagedHistoryStatusText.forChat(result, meals, catalog.size)
             }
             lines = emptyList()
             parseStatus = null

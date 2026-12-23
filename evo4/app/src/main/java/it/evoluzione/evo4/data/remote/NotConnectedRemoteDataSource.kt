@@ -18,5 +18,6 @@ object NotConnectedRemoteDataSource : RemoteDataSource {
     override suspend fun fetchDailyValues(recordDate: String): List<DailyValueRecord> = emptyList()
     override suspend fun fetchFoodMeals(mealDate: String): List<FoodMealRecord> = emptyList()
     override suspend fun fetchAllFoodMeals(limit: Int): List<FoodMealRecord> = emptyList()
+    override suspend fun fetchFoodMealsPage(limit: Int, offset: Int): List<FoodMealRecord> = emptyList()
     override suspend fun fetchChangeLogAfter(watermark: Watermark, limit: Int): List<ChangeLogEntry> = emptyList()
 }

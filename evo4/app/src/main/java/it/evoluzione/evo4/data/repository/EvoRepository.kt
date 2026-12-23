@@ -72,6 +72,71 @@ class EvoRepository(
         return applyRemoteMeals(remote.fetchAllFoodMeals(limit))
     }
 
+    /**
+     * Sync storico pasti PAGINATA e resiliente (passo 365, correzione da
+     * collaudo reale 2026-12-23 15:38: lo scarico monolitico andava in
+     * timeout sul telefono). Pagine da [PagedHistorySyncLogic.PAGE_SIZE]
+     * pasti via limit/offset; ogni pagina e' ritentata fino a
+     * [PagedHistorySyncLogic.MAX_ATTEMPTS] tentativi con attesa crescente
+     * ([delayer] iniettato: in app attende davvero, nei test host no) e
+     * viene applicata in Room SUBITO, appena arriva — il progresso resta
+     * anche se una pagina successiva fallisce: l'esito dichiara
+     * complete/parziale e l'offset fallito, mai un'eccezione che azzera
+     * tutto. Alla sync successiva si riparte da offset 0 e l'applicazione
+     * idempotente (UUID backend / externalRequestId) completa senza
+     * duplicati. Senza remoto collegato: esito NOT_CONNECTED dichiarato.
+     */
+    suspend fun syncMealsHistoryPaged(
+        delayer: suspend (Long) -> Unit = { kotlinx.coroutines.delay(it) },
+    ): it.evoluzione.evo4.data.sync.PagedHistoryResult {
+        if (!isRemoteConnected()) return it.evoluzione.evo4.data.sync.PagedHistoryResult.NOT_CONNECTED
+        var downloaded = 0; var inserted = 0; var updated = 0; var skipped = 0
+        var pages = 0
+        while (pages < it.evoluzione.evo4.data.sync.PagedHistorySyncLogic.MAX_PAGES) {
+            val offset = it.evoluzione.evo4.data.sync.PagedHistorySyncLogic.offsetOf(pages)
+            var page: List<FoodMealRecord>? = null
+            var attempts = 0
+            while (page == null && attempts < it.evoluzione.evo4.data.sync.PagedHistorySyncLogic.MAX_ATTEMPTS) {
+                attempts++
+                try {
+                    page = remote.fetchFoodMealsPage(
+                        it.evoluzione.evo4.data.sync.PagedHistorySyncLogic.PAGE_SIZE, offset,
+                    )
+                } catch (e: Exception) {
+                    if (attempts < it.evoluzione.evo4.data.sync.PagedHistorySyncLogic.MAX_ATTEMPTS) {
+                        delayer(it.evoluzione.evo4.data.sync.PagedHistorySyncLogic.retryDelayMs(attempts))
+                    }
+                }
+            }
+            if (page == null) {
+                // Pagina fallita dopo tutti i ritentativi: progresso conservato, parziale dichiarato.
+                return it.evoluzione.evo4.data.sync.PagedHistoryResult(
+                    downloadedMeals = downloaded, inserted = inserted, updated = updated,
+                    skipped = skipped, pagesCompleted = pages, complete = false,
+                    failedOffset = offset, attemptsOnFailedPage = attempts,
+                )
+            }
+            val applied = applyRemoteMeals(page)
+            downloaded += page.size
+            inserted += applied.inserted; updated += applied.updated; skipped += applied.skipped
+            pages++
+            if (it.evoluzione.evo4.data.sync.PagedHistorySyncLogic.isLastPage(page.size)) {
+                return it.evoluzione.evo4.data.sync.PagedHistoryResult(
+                    downloadedMeals = downloaded, inserted = inserted, updated = updated,
+                    skipped = skipped, pagesCompleted = pages, complete = true,
+                    failedOffset = null, attemptsOnFailedPage = 0,
+                )
+            }
+        }
+        // Tetto pagine dichiarato raggiunto senza pagina corta: parziale onesto.
+        return it.evoluzione.evo4.data.sync.PagedHistoryResult(
+            downloadedMeals = downloaded, inserted = inserted, updated = updated,
+            skipped = skipped, pagesCompleted = pages, complete = false,
+            failedOffset = it.evoluzione.evo4.data.sync.PagedHistorySyncLogic.offsetOf(pages),
+            attemptsOnFailedPage = 0,
+        )
+    }
+
     /** Tutti i pasti locali (storico completo in Room), per il catalogo chat. */
     suspend fun allLocalMeals(): List<FoodMealRecord> =
         foodDao.mealsAll().map { entity -> entity.toRecord(foodDao.itemsOf(entity.backendId)) }

@@ -29,6 +29,15 @@ interface RemoteDataSource {
      */
     suspend fun fetchAllFoodMeals(limit: Int): List<FoodMealRecord>
 
+    /**
+     * UNA pagina dello storico pasti (passo 365, correzione timeout da
+     * collaudo reale): al massimo [limit] pasti a partire da [offset],
+     * ordine per data/tipo come [fetchAllFoodMeals]. Pagina corta o vuota
+     * = fine storico. Richiesta piccola e breve, lontana dal timeout che
+     * colpiva lo scarico monolitico.
+     */
+    suspend fun fetchFoodMealsPage(limit: Int, offset: Int): List<FoodMealRecord>
+
     /** Eventi change_log con id > watermark.lastId, in ordine di id, al massimo [limit]. */
     suspend fun fetchChangeLogAfter(watermark: Watermark, limit: Int = 500): List<ChangeLogEntry>
 }
