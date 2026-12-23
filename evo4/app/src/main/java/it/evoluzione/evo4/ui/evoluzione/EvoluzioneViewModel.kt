@@ -6,6 +6,12 @@ import it.evoluzione.evo4.data.googlehealth.GoogleHealthFetchOutcome
 import it.evoluzione.evo4.data.googlehealth.GoogleHealthImport
 import it.evoluzione.evo4.data.googlehealth.GoogleHealthMappingResult
 import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawAuthBridge
+import GoogleHealthRawReadPolicy
+import GoogleHealthRawReadResult
+import GoogleHealthRawReadState
+import RawReadGateInput
+import RawReadRoundTrip
+import buildRawReadGate
 import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawImport
 import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawImportBuild
 import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawReadConfig
@@ -71,8 +77,8 @@ import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawCalendarQuarterTopTyp
 import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawCalendarSemesterTopTypeLogic
 import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawCalendarYearTopTypeLogic
 import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawRealWindowSummaryLogic
-import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawReadResult
-import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawReadState
+import GoogleHealthRawReadResult
+import GoogleHealthRawReadState
 import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawTransport
 import it.evoluzione.evo4.data.health.HealthConnectImport
 import it.evoluzione.evo4.data.health.HealthConnectPermissionRequest
@@ -185,6 +191,12 @@ class EvoluzioneViewModel(
     /** Storico giri grezzi OK di questa sessione (passo 254): solo giri OK registrati. */
     private var ghRawHistory: GoogleHealthRawSessionHistory = GoogleHealthRawSessionHistory.EMPTY
 
+    /** Esito dell'ultimo giro grezzi per il cancello di lettura (passo 387): NONE finche' nessun giro e' stato tentato in sessione. */
+    private var ghRawLastRoundTrip: RawReadRoundTrip =
+        RawReadRoundTrip.NONE
+    private var ghRawLastRoundTripRows: Int? = null
+    private var ghRawLastRoundTripDetail: String? = null
+
     /** Aggregati reali dell'ultimo giro Health Connect (passo 380): alimentano il ponte freschezza. */
     private var hcLastAggregates: List<it.evoluzione.evo4.data.health.HcDayAggregate> = emptyList()
 
@@ -196,6 +208,34 @@ class EvoluzioneViewModel(
      * lista vuota: la schermata Freschezza resta sulle misure
      * dichiarate e lo dichiara, mai un collegamento a vuoto.
      */
+    /** Passo 387: registra l'esito reale di un giro grezzi per il cancello del passo 350. */
+    private fun recordRawRoundTrip(result: GoogleHealthRawReadResult) {
+        if (result.state == GoogleHealthRawReadState.OK && result.build != null) {
+            ghRawLastRoundTrip = RawReadRoundTrip.OK
+            ghRawLastRoundTripRows = result.build.rawRowsUsed
+            ghRawLastRoundTripDetail = null
+        } else {
+            ghRawLastRoundTrip = RawReadRoundTrip.FAILED
+            ghRawLastRoundTripRows = null
+            ghRawLastRoundTripDetail = result.summary
+        }
+    }
+
+    /** Passo 387: testo del cancello di lettura grezzi alimentato dai fatti reali (config di sessione + ultimo giro). */
+    private fun rawGateText(): String {
+        val cfg = resolveRawConfig()
+        return buildRawReadGate(
+            RawReadGateInput(
+                keyWired = cfg.isConfigured,
+                policyAppliedVerified = GoogleHealthRawReadPolicy.POLICY_APPLIED_VERIFIED,
+                userTokenPresent = cfg.accessToken.isNotBlank(),
+                roundTrip = ghRawLastRoundTrip,
+                roundTripRows = ghRawLastRoundTripRows,
+                roundTripDetail = ghRawLastRoundTripDetail,
+            )
+        ).statusText
+    }
+
     fun freshnessAutoReadings(): List<RealSourceReading> =
         buildFreshnessAutoFeed(hcLastAggregates, ghRawLastBuild?.latestFetchedAtIso).readings
 
@@ -318,6 +358,7 @@ class EvoluzioneViewModel(
             val previousBuild = ghRawLastBuild
             val windowDates = GoogleHealthRawRefetchWindow.windowDates(today.toString(), previousBuild)
             val result = reader(windowDates)
+            recordRawRoundTrip(result)
             ghRawResultText = if (result.state == GoogleHealthRawReadState.OK && result.build != null) {
                 ghRawLastBuild = result.build
                 ghRawHistory = GoogleHealthRawSessionHistoryLogic.record(ghRawHistory, result.build)
@@ -433,6 +474,7 @@ class EvoluzioneViewModel(
         _state.value = _state.value?.copy(ghRawRunning = true)
         viewModelScope.launch {
             val result = reader(windowDates)
+            recordRawRoundTrip(result)
             ghRawResultText = if (result.state == GoogleHealthRawReadState.OK && result.build != null) {
                 ghRawLastBuild = result.build
                 ghRawHistory = GoogleHealthRawSessionHistoryLogic.record(ghRawHistory, result.build)
@@ -519,8 +561,9 @@ class EvoluzioneViewModel(
             // Passi 248-250: esito dell'ultimo giro grezzi se presente;
             // altrimenti readiness sulla config reale cablata in app
             // (chiave assente, o presente ma RLS senza percorso dedicato).
-            ghRawText = ghRawResultText
-                ?: GoogleHealthRawTransport.readinessText(resolveRawConfig()),
+            ghRawText = (ghRawResultText
+                ?: GoogleHealthRawTransport.readinessText(resolveRawConfig())) +
+                " · Cancello lettura: " + rawGateText(),
             ghRawRunning = ghRawRunning,
             // Passo 254: l'etichetta dichiara la finestra del prossimo giro.
             ghRawImportLabel = GoogleHealthRawRefetchWindow.importLabel(ghRawLastBuild),
@@ -544,7 +587,38 @@ class EvoluzioneViewModel(
                     storiciMissingDetail = storiciDerivation?.missingDetail,
                     inc09Ok = fontiDerivation.ok,
                     inc09MissingDetail = fontiDerivation.missingDetail,
-                    traceabilityDetail = deriveTraceabilityChecklistDetail(realEvidenceCount),
+                    traceabilityDetail = run {
+                        // Passo 387: artefatto delle prove costruito
+                        // dallo stato indice SENZA il dettaglio
+                        // artefatto (evita ricorsione) e checksum
+                        // riverificato: solo cosi' la tracciabilita'
+                        // si dichiara dimostrata; altrimenti vale il
+                        // dettaglio del passo 386 col pezzo nominato.
+                        val baseEvidence = ChecklistEvidence(
+                            rawReadOk = ghRawLastBuild != null,
+                            hcImportOk = hcLastAggregates.isNotEmpty(),
+                            freshnessRealOk = freshnessAutoReadings().isNotEmpty(),
+                            localDataPresent = localDays > 0,
+                            otaNextBuildAvailable = otaDerivation?.ok ?: false,
+                            attachmentTransferOk = attachmentDerivation?.ok ?: false,
+                            otaMissingDetail = otaDerivation?.missingDetail,
+                            attachmentMissingDetail = attachmentDerivation?.missingDetail,
+                            backupOk = backupDerivation?.ok,
+                            storiciOk = storiciDerivation?.ok,
+                            backupMissingDetail = backupDerivation?.missingDetail,
+                            storiciMissingDetail = storiciDerivation?.missingDetail,
+                            inc09Ok = fontiDerivation.ok,
+                            inc09MissingDetail = fontiDerivation.missingDetail,
+                            traceabilityDetail = deriveTraceabilityChecklistDetail(realEvidenceCount),
+                        )
+                        val export = buildChecklistEvidenceExport(buildDeviceChecklist(baseEvidence))
+                        deriveTraceabilityArtifactDetail(
+                            exportBuilt = true,
+                            checksumOk = verifyChecklistEvidenceExport(export),
+                            itemCount = export.itemCount,
+                            realEvidenceCount = realEvidenceCount,
+                        )
+                    },
                 )
             ),
             hcCanRequestPermissions = availability != null &&
