@@ -65,7 +65,14 @@ class OcrViewModel(
             return
         }
         save(result.plan)
-        _state.value = current(ocrPlanImportDoneText(result.plan))
+        // Passo 400: import riuscito = revisione CONSUMATA e persistita
+        // chiusa, cosi' la stessa lettura non puo' essere re-importata
+        // (neppure riavviando l'app) creando una scheda doppia.
+        val consumed = consumeOcrReviewAfterImport(result.plan)
+        candidates = consumed.candidates
+        unrecognizedLines = consumed.unrecognizedLines
+        _state.value = persistOcrReview(store, linesStore, candidates, unrecognizedLines,
+            consumed.text)
     }
 
     /** Interpreta righe nuove: sostituisce la revisione precedente e la salva in locale. */

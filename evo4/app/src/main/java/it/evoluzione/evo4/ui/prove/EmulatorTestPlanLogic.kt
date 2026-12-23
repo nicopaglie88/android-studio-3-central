@@ -142,6 +142,22 @@ val EmulatorTestPlan: List<EmulatorScenario> = listOf(
         artifactIds = listOf("screenshot_analisi_mattino"),
     ),
     EmulatorScenario(
+        id = "ocr_import",
+        title = "Import OCR: revisione consumata dopo l'import riuscito",
+        steps = listOf(
+            "Aprire la schermata OCR schede e interpretare le righe di una scheda cartacea di prova",
+            "Confermare in revisione almeno un esercizio e importare la scheda col nome proposto",
+            "Tornare alla schermata OCR e controllare che la revisione risulti chiusa (nessun candidato attivo)",
+            "Provare una seconda importazione dalla stessa lettura e controllare il rifiuto dichiarato",
+        ),
+        assertions = listOf(
+            "Dopo l'import riuscito la revisione e' chiusa: nessun candidato resta attivo ne' re-importabile, neppure cambiando il nome della scheda (passo 400)",
+            "La seconda importazione dalla stessa lettura e' rifiutata con motivo dichiarato, nessuna scheda doppia creata",
+            "Un'importazione rifiutata NON consuma la revisione: i candidati restano correggibili e ritentabili",
+        ),
+        artifactIds = listOf("logcat", "screenshot_ocr"),
+    ),
+    EmulatorScenario(
         id = "widget",
         title = "Provider widget registrato",
         steps = listOf(

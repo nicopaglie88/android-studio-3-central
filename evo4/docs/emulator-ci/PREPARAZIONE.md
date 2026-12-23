@@ -131,3 +131,13 @@ strumentato è stato eseguito.
   persistito = nessuna provenienza dichiarata, mai conteggi inventati.
   Scenari (9), artefatti schermate chiave (7) e regressioni da campo
   (3) invariati.
+
+## Aggiunto al passo 400
+
+- Nuovo scenario `ocr_import` (fronti 2+6): import OCR di una scheda
+  revisionata sull'emulatore — dopo l'import riuscito la revisione
+  risulta chiusa (nessun candidato attivo, passo 400), la seconda
+  importazione dalla stessa lettura è rifiutata con motivo dichiarato
+  anche cambiando il nome della scheda, e un'importazione rifiutata
+  non consuma la revisione. Scenari ora 10; artefatti schermate chiave
+  (7) e regressioni da campo (3) invariati.

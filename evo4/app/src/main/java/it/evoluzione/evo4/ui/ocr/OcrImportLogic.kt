@@ -112,6 +112,36 @@ fun buildPlanFromOcrImport(
     return OcrPlanImportResult(plan, null)
 }
 
+/**
+ * Revisione DOPO un'importazione riuscita (passo 400, fronte 2):
+ * finora i candidati revisionati restavano attivi dopo l'import, e
+ * un secondo tocco su «Importa» con un nome diverso aggirava la
+ * guardia anti-doppione (la firma include il nome), creando una
+ * seconda copia della stessa scheda cartacea. Ora l'importazione
+ * riuscita CONSUMA la revisione: candidati e righe non riconosciute
+ * si chiudono (liste vuote) e il testo lo dichiara; una nuova
+ * importazione richiede una nuova lettura/revisione, e dai candidati
+ * consumati buildPlanFromOcrImport rifiuta con motivo dichiarato.
+ * Un'importazione RIFIUTATA non consuma nulla: la revisione resta
+ * correggibile e ritentabile.
+ */
+data class OcrReviewAfterImport(
+    val candidates: List<OcrCandidate>,
+    val unrecognizedLines: List<String>,
+    val text: String,
+)
+
+/** Stato della revisione dopo un import riuscito: chiusa e dichiarata, mai riutilizzabile in silenzio. */
+fun consumeOcrReviewAfterImport(plan: WorkoutPlanRecord): OcrReviewAfterImport =
+    OcrReviewAfterImport(
+        candidates = emptyList(),
+        unrecognizedLines = emptyList(),
+        text = ocrPlanImportDoneText(plan) +
+            " Revisione chiusa dopo l'importazione (passo 400): i candidati usati non restano attivi, " +
+            "cosi' la stessa lettura non puo' creare una seconda scheda cambiando solo il nome; " +
+            "per importare di nuovo serve una nuova lettura con revisione.",
+    )
+
 /** Testo di esito importazione scheda, onesto sul conteggio reale. */
 fun ocrPlanImportDoneText(plan: WorkoutPlanRecord): String {
     val count = plan.days.sumOf { it.exercises.size }
