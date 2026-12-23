@@ -27,6 +27,16 @@ strumentato è stato eseguito.
   smoke test). Sempre bozza fuori da `.github/workflows`, mai
   eseguita.
 
+## Aggiunto al passo 351
+
+- Scenario `screenshot_schermate` nel piano puro: uno screenshot
+  PNG per schermata chiave (Oggi, Allenamento, Diario, Altro,
+  Evoluzione) come artefatto di confronto visivo umano — dichiarato
+  nel piano che NON è un collaudo automatico di grafica.
+- Bozza workflow: passo `screencap` di Oggi dopo gli smoke test e
+  cartella `/tmp/shots` tra gli artefatti caricati. Sempre bozza
+  fuori da `.github/workflows`, mai eseguita.
+
 ## Resta da fare (NON in questo lotto)
 
 - Attivazione del workflow: la chat principale via web copia la

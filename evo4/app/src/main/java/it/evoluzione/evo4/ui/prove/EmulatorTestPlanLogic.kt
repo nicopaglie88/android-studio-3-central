@@ -70,6 +70,20 @@ val EmulatorTestPlan: List<EmulatorScenario> = listOf(
         artifactIds = listOf("logcat", "screenshot_allenamento", "screenshot_diario", "screenshot_altro", "screenshot_evoluzione"),
     ),
     EmulatorScenario(
+        id = "screenshot_schermate",
+        title = "Screenshot delle schermate chiave",
+        steps = listOf(
+            "Sulla build corrente, aprire Oggi e catturare screenshot_oggi con adb screencap",
+            "Aprire Allenamento, Diario, Altro ed Evoluzione catturando uno screenshot per schermata",
+            "Raccogliere i PNG come artefatti della run (confronto visivo umano, mai un collaudo automatico di grafica)",
+        ),
+        assertions = listOf(
+            "Uno screenshot PNG non vuoto per ogni schermata chiave",
+            "Gli screenshot corrispondono alle schermate dichiarate (verifica visiva a posteriori)",
+        ),
+        artifactIds = listOf("screenshot_oggi", "screenshot_allenamento", "screenshot_diario", "screenshot_altro", "screenshot_evoluzione"),
+    ),
+    EmulatorScenario(
         id = "widget",
         title = "Provider widget registrato",
         steps = listOf(

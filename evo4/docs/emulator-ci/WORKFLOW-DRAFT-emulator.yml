@@ -47,6 +47,8 @@ jobs:
             adb install -r /tmp/current.apk
             adb shell am instrument -w -e class it.evoluzione.evo4.EmulatorMarkerVerifyTest it.evoluzione.evo4.test/androidx.test.runner.AndroidJUnitRunner
             adb shell am instrument -w -e class it.evoluzione.evo4.EmulatorSmokeTest it.evoluzione.evo4.test/androidx.test.runner.AndroidJUnitRunner
+            mkdir -p /tmp/shots
+            adb exec-out screencap -p > /tmp/shots/screenshot_oggi.png
       - name: Artefatti (logcat e screenshot)
         if: always()
         uses: actions/upload-artifact@v4
@@ -55,4 +57,5 @@ jobs:
           path: |
             app/build/outputs/androidTest-results
             app/build/reports/androidTests
+            /tmp/shots
           if-no-files-found: ignore

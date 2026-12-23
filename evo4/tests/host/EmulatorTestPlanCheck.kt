@@ -6,10 +6,13 @@ import it.evoluzione.evo4.ui.prove.emulatorTestPlanText
 fun check(cond: Boolean, msg: String) { if (!cond) throw AssertionError(msg) }
 
 fun main() {
-    // Piano: 4 scenari ancorati, id stabili e unici, contenuti non vuoti.
-    check(EmulatorTestPlan.size == 4, "scenari != 4")
-    check(EmulatorTestPlan.map { it.id }.distinct().size == 4, "id scenari duplicati")
-    check(EmulatorTestPlan.map { it.id }.toSet() == setOf("install_over", "avvio", "schermate_chiave", "widget"), "id scenari inattesi")
+    // Piano: 5 scenari ancorati, id stabili e unici, contenuti non vuoti.
+    check(EmulatorTestPlan.size == 5, "scenari != 5")
+    check(EmulatorTestPlan.map { it.id }.distinct().size == 5, "id scenari duplicati")
+    check(EmulatorTestPlan.map { it.id }.toSet() == setOf("install_over", "avvio", "schermate_chiave", "widget", "screenshot_schermate"), "id scenari inattesi")
+    val shots = EmulatorTestPlan.first { it.id == "screenshot_schermate" }
+    check(shots.artifactIds.toSet() == setOf("screenshot_oggi", "screenshot_allenamento", "screenshot_diario", "screenshot_altro", "screenshot_evoluzione"), "artefatti screenshot inattesi")
+    check(shots.assertions.none { it.contains("collaudo automatico di grafica") && !it.contains("mai") }, "screenshot spacciati per collaudo grafico")
     for (s in EmulatorTestPlan) {
         check(s.steps.isNotEmpty() && s.assertions.isNotEmpty() && s.artifactIds.isNotEmpty(), "scenario vuoto: ${s.id}")
     }
