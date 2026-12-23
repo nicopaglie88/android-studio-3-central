@@ -535,8 +535,41 @@ class EvoluzioneViewModel(
             backupDerivation?.ok == true,
             storiciDerivation?.ok == true,
         ).count { it }
-        val watermark = repository.watermark()
+        // Passi 387/388: evidenza base (senza dettaglio artefatto,
+        // niente ricorsione), artefatto costruito e riverificato,
+        // testo checklist completo con riga artefatto esportabile
+        // e prossimo passo di collaudo nominato.
         val localDays = repository.snapshotsBetween("2000-01-01", today.toString()).size
+        val checklistBaseEvidence = ChecklistEvidence(
+            rawReadOk = ghRawLastBuild != null,
+            hcImportOk = hcLastAggregates.isNotEmpty(),
+            freshnessRealOk = freshnessAutoReadings().isNotEmpty(),
+            localDataPresent = localDays > 0,
+            otaNextBuildAvailable = otaDerivation?.ok ?: false,
+            attachmentTransferOk = attachmentDerivation?.ok ?: false,
+            otaMissingDetail = otaDerivation?.missingDetail,
+            attachmentMissingDetail = attachmentDerivation?.missingDetail,
+            backupOk = backupDerivation?.ok,
+            storiciOk = storiciDerivation?.ok,
+            backupMissingDetail = backupDerivation?.missingDetail,
+            storiciMissingDetail = storiciDerivation?.missingDetail,
+            inc09Ok = fontiDerivation.ok,
+            inc09MissingDetail = fontiDerivation.missingDetail,
+            traceabilityDetail = deriveTraceabilityChecklistDetail(realEvidenceCount),
+        )
+        val checklistExport = buildChecklistEvidenceExport(buildDeviceChecklist(checklistBaseEvidence))
+        val checklistEvidence = checklistBaseEvidence.copy(
+            traceabilityDetail = deriveTraceabilityArtifactDetail(
+                exportBuilt = true,
+                checksumOk = verifyChecklistEvidenceExport(checklistExport),
+                itemCount = checklistExport.itemCount,
+                realEvidenceCount = realEvidenceCount,
+            ),
+        )
+        val checklistTextFull = deviceChecklistText(checklistEvidence) +
+            "\n" + checklistArtifactLine(checklistBaseEvidence) +
+            "\n" + deriveNextCollaudoStep(buildDeviceChecklist(checklistEvidence))
+        val watermark = repository.watermark()
         val reader = healthConnectReader
         if (reader != null && hcStatusText == null) {
             val availability = reader.availability()
@@ -571,56 +604,7 @@ class EvoluzioneViewModel(
             // reali tenuti in questa sessione (mai da stati
             // dichiarati); INC-01/INC-10 dalle derivazioni oneste
             // sugli stati reali di Aggiornamenti/Allegati.
-            checklistText = deviceChecklistText(
-                ChecklistEvidence(
-                    rawReadOk = ghRawLastBuild != null,
-                    hcImportOk = hcLastAggregates.isNotEmpty(),
-                    freshnessRealOk = freshnessAutoReadings().isNotEmpty(),
-                    localDataPresent = localDays > 0,
-                    otaNextBuildAvailable = otaDerivation?.ok ?: false,
-                    attachmentTransferOk = attachmentDerivation?.ok ?: false,
-                    otaMissingDetail = otaDerivation?.missingDetail,
-                    attachmentMissingDetail = attachmentDerivation?.missingDetail,
-                    backupOk = backupDerivation?.ok,
-                    storiciOk = storiciDerivation?.ok,
-                    backupMissingDetail = backupDerivation?.missingDetail,
-                    storiciMissingDetail = storiciDerivation?.missingDetail,
-                    inc09Ok = fontiDerivation.ok,
-                    inc09MissingDetail = fontiDerivation.missingDetail,
-                    traceabilityDetail = run {
-                        // Passo 387: artefatto delle prove costruito
-                        // dallo stato indice SENZA il dettaglio
-                        // artefatto (evita ricorsione) e checksum
-                        // riverificato: solo cosi' la tracciabilita'
-                        // si dichiara dimostrata; altrimenti vale il
-                        // dettaglio del passo 386 col pezzo nominato.
-                        val baseEvidence = ChecklistEvidence(
-                            rawReadOk = ghRawLastBuild != null,
-                            hcImportOk = hcLastAggregates.isNotEmpty(),
-                            freshnessRealOk = freshnessAutoReadings().isNotEmpty(),
-                            localDataPresent = localDays > 0,
-                            otaNextBuildAvailable = otaDerivation?.ok ?: false,
-                            attachmentTransferOk = attachmentDerivation?.ok ?: false,
-                            otaMissingDetail = otaDerivation?.missingDetail,
-                            attachmentMissingDetail = attachmentDerivation?.missingDetail,
-                            backupOk = backupDerivation?.ok,
-                            storiciOk = storiciDerivation?.ok,
-                            backupMissingDetail = backupDerivation?.missingDetail,
-                            storiciMissingDetail = storiciDerivation?.missingDetail,
-                            inc09Ok = fontiDerivation.ok,
-                            inc09MissingDetail = fontiDerivation.missingDetail,
-                            traceabilityDetail = deriveTraceabilityChecklistDetail(realEvidenceCount),
-                        )
-                        val export = buildChecklistEvidenceExport(buildDeviceChecklist(baseEvidence))
-                        deriveTraceabilityArtifactDetail(
-                            exportBuilt = true,
-                            checksumOk = verifyChecklistEvidenceExport(export),
-                            itemCount = export.itemCount,
-                            realEvidenceCount = realEvidenceCount,
-                        )
-                    },
-                )
-            ),
+            checklistText = checklistTextFull,
             hcCanRequestPermissions = availability != null &&
                 HealthConnectPermissionRequest.canRequest(availability, hcMissing),
             hcRequestText = availability?.let {
