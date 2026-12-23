@@ -278,6 +278,20 @@ class MainActivity : ComponentActivity() {
                     sessionRefresher = { session -> ghRawSessionRefresherRef?.invoke(session) },
                 )
             },
+            googleHealthRawResumeReaderProvider = {
+                // Passo 418: lettore con ripresa (stessa sessione e
+                // stesso rinnovo del lettore ordinario): il giro
+                // successivo a un parziale parte dalla pagina del
+                // fallimento, senza rileggere le pagine conservate.
+                it.evoluzione.evo4.data.googlehealth.GoogleHealthRawWiring.createResumeReader(
+                    ghRawSessionConfig(),
+                    sessionProvider = {
+                        it.evoluzione.evo4.data.remote.deserializeAuthSession(
+                            authPrefsEarly.getString("session", null))
+                    },
+                    sessionRefresher = { session -> ghRawSessionRefresherRef?.invoke(session) },
+                )
+            },
             googleHealthRawConfigProvider = ghRawSessionConfig,
             otaChecklistProvider = {
                 val s = aggiornamentiVmRef?.state?.value

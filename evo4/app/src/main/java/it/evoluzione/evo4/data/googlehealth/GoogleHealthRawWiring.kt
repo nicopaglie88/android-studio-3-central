@@ -77,4 +77,36 @@ object GoogleHealthRawWiring {
             }
         }
     }
+
+    /**
+     * Lettore con RIPRESA per EvoluzioneViewModel (passo 418), o
+     * null senza chiave: come [createReader] (sempre su
+     * Dispatchers.IO, passo 406; rinnovo singolo su 401, passo 414)
+     * ma il giro parte dall'esito parziale conservato dal custode
+     * (passi 416/417): le pagine gia' lette non vengono rilette.
+     * Un [resumeFrom] null o non coerente equivale a un giro da
+     * zero (il piano puro decide, mai una ripresa presunta).
+     */
+    fun createResumeReader(
+        config: GoogleHealthRawReadConfig,
+        pageFetcher: GoogleHealthRawPageFetcher = HttpUrlConnectionRawPageFetcher,
+        sessionProvider: (() -> it.evoluzione.evo4.data.remote.SupabaseAuthSession?)? = null,
+        sessionRefresher: ((it.evoluzione.evo4.data.remote.SupabaseAuthSession) -> String?)? = null,
+    ): (suspend (List<String>, GoogleHealthRawReadResult?) -> GoogleHealthRawReadResult)? {
+        if (!config.isConfigured) return null
+        return { dates, resumeFrom ->
+            withContext(Dispatchers.IO) {
+                if (sessionProvider != null && sessionRefresher != null) {
+                    GoogleHealthRawAuthRetry.readWithSingleAuthRefresh(
+                        read = { cfg -> GoogleHealthRawHttpClient(cfg, pageFetcher = pageFetcher).read(dates, resumeFrom) },
+                        config = config,
+                        session = sessionProvider(),
+                        refresh = sessionRefresher,
+                    )
+                } else {
+                    GoogleHealthRawHttpClient(config, pageFetcher = pageFetcher).read(dates, resumeFrom)
+                }
+            }
+        }
+    }
 }

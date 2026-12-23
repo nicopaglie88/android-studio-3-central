@@ -290,6 +290,19 @@ strumentato è stato eseguito.
   Scenari (11), artefatti schermate chiave (7) e regressioni da
   campo (3) invariati.
 
+## Aggiunto al passo 418
+
+- Scenario `schermate_chiave` esteso (fronte 1): la ripresa
+  grezzi del passo 417 e' CABLATA in EvoluzioneViewModel —
+  custode di ripresa puro (GoogleHealthRawResumeHolder) separato
+  per giro breve e storico, lettore con ripresa in
+  GoogleHealthRawWiring (stesso Dispatchers.IO e stesso rinnovo
+  su 401 del lettore ordinario), provider di sessione in
+  MainActivity. La ripresa vale solo sulla stessa finestra: una
+  finestra diversa o un esito non parziale svuotano il custode.
+  Scenari (11), artefatti schermate chiave (7) e regressioni da
+  campo (3) invariati.
+
 ## Aggiunto al passo 417
 
 - Scenario `schermate_chiave` esteso (fronte 1): il giro grezzi

@@ -157,6 +157,15 @@ class EvoluzioneViewModel(
     private val googleHealthRawReaderProvider: (() -> (suspend (List<String>) -> GoogleHealthRawReadResult)?)? = null,
     private val googleHealthRawConfigProvider: (() -> GoogleHealthRawReadConfig)? = null,
     /**
+     * Lettore grezzi con RIPRESA (passo 418): come il lettore
+     * ordinario ma accetta l'esito parziale conservato dal custode
+     * (passi 416/417) e parte dalla pagina del fallimento. Null =
+     * nessuna ripresa cablata: i giri partono sempre da zero,
+     * comportamento storico invariato.
+     */
+    private val googleHealthRawResumeReader: (suspend (List<String>, GoogleHealthRawReadResult?) -> GoogleHealthRawReadResult)? = null,
+    private val googleHealthRawResumeReaderProvider: (() -> (suspend (List<String>, GoogleHealthRawReadResult?) -> GoogleHealthRawReadResult)?)? = null,
+    /**
      * Derivazioni checklist INC-01/INC-10 (passo 384): provider
      * valutati a ogni refresh sugli stati REALI delle schermate
      * Aggiornamenti/Allegati (canale OTA, coda allegati). Null =
@@ -187,6 +196,43 @@ class EvoluzioneViewModel(
     /** Lettore grezzi effettivo per questo giro: provider di sessione se presente, altrimenti quello fisso. */
     private fun resolveRawReader(): (suspend (List<String>) -> GoogleHealthRawReadResult)? =
         googleHealthRawReaderProvider?.invoke() ?: googleHealthRawReader
+
+    /** Lettore con ripresa effettivo per questo giro (passo 418). */
+    private fun resolveRawResumeReader(): (suspend (List<String>, GoogleHealthRawReadResult?) -> GoogleHealthRawReadResult)? =
+        googleHealthRawResumeReaderProvider?.invoke() ?: googleHealthRawResumeReader
+
+    /**
+     * Custodi della ripresa (passo 418): uno per giro, perche'
+     * breve e storico hanno finestre diverse. Conservano l'ultimo
+     * esito parziale coerente (passo 416) SOLO per la sua finestra:
+     * il giro successivo sulla stessa finestra riprende dalla
+     * pagina del fallimento; su finestra diversa o dopo un giro
+     * non parziale nessuna ripresa e' tentata ne' presunta.
+     */
+    private val ghRawShortResumeHolder = it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeHolder()
+    private val ghRawHistoryResumeHolder = it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeHolder()
+
+    /**
+     * Esegue un giro grezzi con la ripresa del passo 418: se il
+     * custode ha un candidato per QUESTA finestra e il lettore con
+     * ripresa e' cablato, il giro parte dalla pagina del
+     * fallimento; altrimenti giro ordinario da zero. L'esito (anche
+     * l'eccezione guardata del chiamante) va registrato dal
+     * chiamante nel custode.
+     */
+    private suspend fun runRawRound(
+        reader: suspend (List<String>) -> GoogleHealthRawReadResult,
+        holder: it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeHolder,
+        dates: List<String>,
+    ): GoogleHealthRawReadResult {
+        val candidate = holder.candidateFor(dates)
+        val resumeReader = if (candidate != null) resolveRawResumeReader() else null
+        return if (resumeReader != null && candidate != null) {
+            resumeReader(dates, candidate)
+        } else {
+            reader(dates)
+        }
+    }
 
     /** Config grezzi effettiva per i testi di readiness: provider di sessione se presente. */
     private fun resolveRawConfig(): GoogleHealthRawReadConfig =
@@ -419,11 +465,15 @@ class EvoluzioneViewModel(
             // diventa un esito fallito DICHIARATO in schermata, mai
             // un'uscita silenziosa dall'app (la cancellazione no).
             val result = try {
-                reader(windowDates)
+                runRawRound(reader, ghRawShortResumeHolder, windowDates)
             } catch (e: Exception) {
                 if (GoogleHealthRawCrashGuard.isCancellation(e)) throw e
                 GoogleHealthRawCrashGuard.guardedFailureResult(e)
             }
+            // Passo 418: l'esito alimenta il custode di ripresa
+            // (un parziale coerente resta per il giro successivo
+            // sulla stessa finestra; ogni altro esito lo svuota).
+            ghRawShortResumeHolder.record(result, windowDates)
             recordRawRoundTrip(result)
             ghRawResultText = if (result.build != null) {
                 ghRawLastBuild = result.build
@@ -551,11 +601,14 @@ class EvoluzioneViewModel(
             // Passo 406: guardia anti-crash (vedi giro breve): il
             // crash provato sul campo 2026-12-23 era su QUESTO tocco.
             val result = try {
-                reader(windowDates)
+                runRawRound(reader, ghRawHistoryResumeHolder, windowDates)
             } catch (e: Exception) {
                 if (GoogleHealthRawCrashGuard.isCancellation(e)) throw e
                 GoogleHealthRawCrashGuard.guardedFailureResult(e)
             }
+            // Passo 418: custode di ripresa dello storico (finestra
+            // storica, separata da quella del giro breve).
+            ghRawHistoryResumeHolder.record(result, windowDates)
             recordRawRoundTrip(result)
             ghRawResultText = if (result.build != null) {
                 ghRawLastBuild = result.build
