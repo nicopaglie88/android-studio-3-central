@@ -59,7 +59,7 @@ fun FoodChatCard(
         }
         Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
         OutlinedTextField(text, { text = it },
-            label = { Text("Cibi, es. 200 g riso, 150 g pollo, 10 g olio") },
+            label = { Text("Cibi, es. 200g pollo 100g riso (anche senza virgola)") },
             modifier = Modifier.fillMaxWidth())
         Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
         Text("Analizza", style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Primary,

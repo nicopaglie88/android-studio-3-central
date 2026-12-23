@@ -33,7 +33,9 @@ import it.evoluzione.evo4.ui.home.fmtIntIT
  * - parsing del testo: segmenti separati da virgola, " e ", "+" o a capo;
  *   quantita' all'inizio o alla fine del segmento («200 g riso», «riso 200g»,
  *   «riso 200»); kg convertiti in g; senza quantita' si propone 100 g
- *   dichiarato come proposta, mai come dato;
+ *   dichiarato come proposta, mai come dato; piu' cibi separati dal solo
+ *   spazio si segmentano sui blocchi quantita'+nome (correzione 362:
+ *   «200g pollo 100g riso», «riso 200g pollo 150g»);
  * - proposta trovata: valori scalati quantita'/100 dai valori per 100 g del
  *   catalogo; proposta non trovata: valori null (N/D) finche' Nicola non
  *   inserisce i valori a mano — nessun valore inventato;
@@ -170,15 +172,57 @@ private fun parseSegment(raw: String): SegmentParts? {
     return SegmentParts(name, qty, qty == null)
 }
 
+private val QTY_TOKEN = Regex("""\d+(?:[.,]\d+)?(kg|g|gr|ml)?""", RegexOption.IGNORE_CASE)
+private val UNIT_TOKEN = Regex("""kg|g|gr|ml""", RegexOption.IGNORE_CASE)
+
+/**
+ * Correzione 362 (Nicola, collaudo reale 2026-12-23 15:11): piu' cibi di
+ * seguito separati SOLO da uno spazio, segmentati sui blocchi
+ * quantita'+nome. «200g pollo 100g riso» = [200g pollo][100g riso];
+ * «riso 200g pollo 150g» = [riso 200g][pollo 150g] (quantita' in coda
+ * chiude il blocco); «200 g riso 150 g pollo» = unita' staccata gestita.
+ * Un blocco senza quantita' resta un blocco solo (proposta 100 g).
+ */
+fun splitQuantityBlocks(segment: String): List<String> {
+    val tokens = segment.trim().split(Regex("""\s+""")).filter { it.isNotEmpty() }
+    if (tokens.isEmpty()) return emptyList()
+    val blocks = mutableListOf<MutableList<String>>()
+    var current = mutableListOf<String>()
+    var hasQty = false
+    var hasName = false
+    fun flush() {
+        if (current.isNotEmpty()) blocks += current
+        current = mutableListOf(); hasQty = false; hasName = false
+    }
+    for (token in tokens) {
+        when {
+            QTY_TOKEN.matches(token) -> {
+                if (hasQty && hasName) { flush(); current += token; hasQty = true }
+                else if (!hasQty && hasName) { current += token; hasQty = true; flush() }
+                else if (hasQty) { flush(); current += token; hasQty = true }
+                else { current += token; hasQty = true }
+            }
+            UNIT_TOKEN.matches(token) && hasQty -> current += token
+            UNIT_TOKEN.matches(token) && current.isEmpty() && blocks.isNotEmpty() &&
+                blocks.last().lastOrNull()?.let { QTY_TOKEN.matches(it) } == true ->
+                blocks.last() += token
+            else -> { current += token; hasName = true }
+        }
+    }
+    flush()
+    return blocks.map { it.joinToString(" ") }
+}
+
 /** Analizza il testo libero della chat contro il catalogo integrato. */
 fun parseFoodChat(text: String, catalog: List<FoodItemRecord>): FoodChatParse {
     if (text.isBlank()) {
-        return FoodChatParse(emptyList(), 0, "Testo vuoto: scrivi i cibi, es. «200 g riso, 150 g pollo»")
+        return FoodChatParse(emptyList(), 0, "Testo vuoto: scrivi i cibi, es. «200g pollo 100g riso» (anche senza virgola)")
     }
     // virgole decimali italiane («0,1 kg») protette prima di spezzare sui separatori
     val protectedText = text.replace(Regex("""(\d),(\d)"""), "$1.$2")
     val segments = protectedText.split(',', '\n', '+', ';')
         .flatMap { it.split(Regex("""\s+e\s+""")) }
+        .flatMap { splitQuantityBlocks(it) }
     val lines = mutableListOf<FoodChatLine>()
     var rejected = 0
     for (seg in segments) {
