@@ -61,11 +61,7 @@ fun FreshnessScreen(
             ) {
                 Text(state.statusText, style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Gold)
                 Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
-                Text(
-                    "Misure e istante di riferimento qui sono DICHIARATI in questa schermata e salvati in locale " +
-                        "su questo dispositivo. Il collegamento alle misure reali delle fonti non e' ancora " +
-                        "collegato a questa schermata: nessuna ora viene letta dal sistema e il riferimento " +
-                        "non e' mai un adesso presunto.",
+                Text(realFeedConnectionText(state),
                     style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
                 state.savedMessage?.let { msg ->
                     Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
@@ -146,7 +142,11 @@ fun FreshnessScreen(
                 Text("Come funziona", style = MaterialTheme.typography.titleMedium,
                     color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
-                Text("Quando le misure reali delle fonti saranno collegate, questa schermata le dichiarera' come fonte solo dopo verifica reale. Fino ad allora la freschezza mostra solo cio' che e' stato dichiarato in questa schermata su questo dispositivo.",
+                Text(if (state.realSourcesConnected) {
+                    "Le misure reali sono collegate tramite il ponte fonti reali (passo 378): ogni misura mostrata viene da una lettura reale con origine dichiarata; letture con istante non reale, origine vuota o duplicate sono rifiutate e conteggiate, mai usate."
+                } else {
+                    "Quando le misure reali delle fonti saranno collegate, questa schermata le dichiarera' come fonte solo dopo verifica reale. Fino ad allora la freschezza mostra solo cio' che e' stato dichiarato in questa schermata su questo dispositivo."
+                },
                     style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
             }
         }

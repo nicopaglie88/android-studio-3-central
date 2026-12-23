@@ -35,6 +35,28 @@ class FreshnessViewModel(
         _state.value = persistFreshnessData(store, records, referenceAt, message)
     }
 
+    /**
+     * Mostra la freschezza costruita dalle LETTURE REALI delle
+     * fonti (passo 378): lo stato viene dal ponte puro
+     * [buildRealFreshnessFeed] col riferimento dichiarato corrente.
+     * Le misure dichiarate a mano NON vengono toccate ne' salvate
+     * sopra: restano nello store e tornano con load()/le azioni
+     * dichiarate. Zero letture valide = stato onesto «fonti reali
+     * non collegate», mai un collegamento dichiarato a vuoto.
+     */
+    fun showRealFeed(readings: List<RealSourceReading>) {
+        val feed = buildRealFreshnessFeed(readings, referenceAt)
+        _state.value = feed.uiState.copy(
+            savedMessage = if (feed.uiState.realSourcesConnected) {
+                "Freschezza dalle fonti reali: ${feed.records.size} letture reali, " +
+                    "${feed.rejectedReadings} rifiutate dal ponte e conteggiate"
+            } else {
+                "Nessuna lettura reale valida (${readings.size} fornite, ${feed.rejectedReadings} rifiutate): " +
+                    "fonti reali non collegate, dichiarato"
+            },
+        )
+    }
+
     fun load() {
         records = parseFreshnessRecords(store.readRecordsRaw())
         referenceAt = parseFreshnessInstant(store.readReferenceRaw())
