@@ -124,6 +124,12 @@ object GoogleHealthRawFailureHistoryLogic {
      * vuoto = null (nessuna provenienza da dichiarare).
      */
     fun restoredText(history: GoogleHealthRawFailureHistory): String? {
+        // Passo 403: la provenienza da ripristino si dichiara SOLO per
+        // uno storico davvero ripristinato (restored=true, posto dal
+        // parse): finora la guardia era solo nel ViewModel (flag a
+        // parte) e la logica pura avrebbe affermato un ripristino
+        // anche per uno storico nato in questa sessione.
+        if (!history.restored) return null
         if (history.failuresTotal == 0) return null
         return "provenienza storico fallimenti grezzi: ripristinato da sessioni precedenti (persistito sul dispositivo, passo 399); " +
             "i conteggi includono quei fallimenti, mai azzerati da un riavvio del processo"

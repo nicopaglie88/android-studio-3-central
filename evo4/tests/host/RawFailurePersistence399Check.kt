@@ -23,9 +23,10 @@ fun main() {
     check(GoogleHealthRawFailureHistoryLogic.parseFailureHistory("0|0|").failuresTotal == 0) { "zero = vuoto" }
     check(GoogleHealthRawFailureHistoryLogic.parseFailureHistory("3|0|")
         .lastFailureDetail == "motivo non dichiarato dal giro") { "motivo vuoto = dichiarato, mai inventato" }
-    // Provenienza: solo con fallimenti reali.
+    // Provenienza: solo con fallimenti reali E storico ripristinato (passo 403: h e' di sessione, restored=false).
     check(GoogleHealthRawFailureHistoryLogic.restoredText(GoogleHealthRawFailureHistory.EMPTY) == null) { "vuoto = nessuna provenienza" }
-    val rt = GoogleHealthRawFailureHistoryLogic.restoredText(h)
+    check(GoogleHealthRawFailureHistoryLogic.restoredText(h) == null) { "sessione (403): nessuna provenienza da ripristino" }
+    val rt = GoogleHealthRawFailureHistoryLogic.restoredText(GoogleHealthRawFailureHistoryLogic.parseFailureHistory(raw))
     check(rt != null && rt.contains("ripristinato da sessioni precedenti") && rt.contains("mai azzerati")) {
         "provenienza dichiarata: $rt" }
     // Un giro OK dopo il ripristino azzera i consecutivi anche nel testo persistito.

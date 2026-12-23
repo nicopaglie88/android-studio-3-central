@@ -163,3 +163,12 @@ strumentato è stato eseguito.
   sessione corrente dichiara invece «in questa sessione». Scenari
   (11), artefatti schermate chiave (7) e regressioni da campo (3)
   invariati.
+
+## Aggiunto al passo 403
+
+- Scenario `schermate_chiave` esteso (fronti 1+6): la provenienza
+  «ripristinato da sessioni precedenti» deve comparire SOLO con uno
+  storico davvero ripristinato dalla persistenza; uno storico nato
+  nella sessione corrente, anche con fallimenti, non mostra mai una
+  provenienza da ripristino (passo 403). Scenari (11), artefatti
+  schermate chiave (7) e regressioni da campo (3) invariati.
