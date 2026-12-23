@@ -169,6 +169,20 @@ class EvoluzioneViewModel(
     /** Storico giri grezzi OK di questa sessione (passo 254): solo giri OK registrati. */
     private var ghRawHistory: GoogleHealthRawSessionHistory = GoogleHealthRawSessionHistory.EMPTY
 
+    /** Aggregati reali dell'ultimo giro Health Connect (passo 380): alimentano il ponte freschezza. */
+    private var hcLastAggregates: List<it.evoluzione.evo4.data.health.HcDayAggregate> = emptyList()
+
+    /**
+     * Letture reali per il ponte freschezza (passo 380): costruite
+     * dalla logica pura [buildFreshnessAutoFeed] sugli esiti reali
+     * dei giri di QUESTA sessione (aggregati HC dell'ultimo import
+     * + fetched_at dell'ultimo giro grezzi OK). Nessun giro reale =
+     * lista vuota: la schermata Freschezza resta sulle misure
+     * dichiarate e lo dichiara, mai un collegamento a vuoto.
+     */
+    fun freshnessAutoReadings(): List<RealSourceReading> =
+        buildFreshnessAutoFeed(hcLastAggregates, ghRawLastBuild?.latestFetchedAtIso).readings
+
     private val ghServerConfigured: Boolean get() = googleHealthFetcher != null
 
     fun load(today: LocalDate = LocalDate.now()) {
@@ -221,6 +235,7 @@ class EvoluzioneViewModel(
                     it.evoluzione.evo4.data.health.HcMappingResult(emptyList(), emptyList()), null)
             } else {
                 val mapping = reader.readWindow(today.toString(), HealthConnectImport.IMPORT_DAYS)
+                hcLastAggregates = reader.lastWindowAggregates
                 val applied = repository.applyHealthConnect(mapping)
                 HealthConnectImport.summarize(availability, missing, mapping, applied)
             }

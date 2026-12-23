@@ -1527,6 +1527,14 @@ class MainActivity : ComponentActivity() {
                                 } else if (route == "freschezza") {
                                     showAltro = false
                                     freshnessViewModel.load()
+                                    // Passo 380: alimentazione REALE del ponte
+                                    // freschezza dai giri HC/GH di questa sessione;
+                                    // zero letture reali = restano le misure
+                                    // dichiarate e lo stato lo dichiara.
+                                    val autoReadings = evoluzioneViewModel.freshnessAutoReadings()
+                                    if (autoReadings.isNotEmpty()) {
+                                        freshnessViewModel.showRealFeed(autoReadings)
+                                    }
                                     showFreschezza = true
                                 } else if (route == "accessibilita") {
                                     showAltro = false

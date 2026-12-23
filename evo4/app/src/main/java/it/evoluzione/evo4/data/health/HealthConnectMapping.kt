@@ -42,6 +42,10 @@ data class HcDayAggregate(
     val weightKg: Double? = null,
     /** Pacchetto app che ha scritto la pesata scelta (metadati HC, passo 235): distingue la fonte Zepp. */
     val weightOriginPackage: String? = null,
+    /** Istante REALE (ISO) della misura piu' recente letta quel giorno (passo 380): fine sonno, pesata, SpO2 o HRV; null = nessun istante reale letto, mai inventato. */
+    val latestMeasuredAtIso: String? = null,
+    /** Istante REALE (ISO) della pesata scelta quel giorno (passo 380); null = nessuna pesata letta. */
+    val weightMeasuredAtIso: String? = null,
 )
 
 data class HcMappingResult(
@@ -112,7 +116,8 @@ object HealthConnectMapping {
         // chiesto da Nicola); origine ignota/altra -> «health_connect».
         // Mai Zepp attribuita senza origine Zepp verificata.
         add("weight_kg", day.weightKg, "kg",
-            day.weightKg != null && day.weightKg in MIN_WEIGHT_KG..MAX_WEIGHT_KG, "peso fuori range $MIN_WEIGHT_KG-$MAX_WEIGHT_KG kg", source = HealthConnectOrigin.weightSource(day.weightOriginPackage))
+            day.weightKg != null && day.weightKg in MIN_WEIGHT_KG..MAX_WEIGHT_KG, "peso fuori range $MIN_WEIGHT_KG-$MAX_WEIGHT_KG kg",
+            source = HealthConnectOrigin.weightSource(day.weightOriginPackage))
         return HcMappingResult(records, rejected)
     }
 

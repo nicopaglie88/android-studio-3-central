@@ -105,6 +105,16 @@ class HealthConnectReader(private val context: Context) {
             ReadRecordsRequest(HeartRateVariabilityRmssdRecord::class, range)
         ).records
 
+        // Istanti REALI di misura del giorno (passo 380, alimentazione
+        // freschezza): fine delle sessioni di sonno del giorno, ora
+        // della pesata, ore SpO2/HRV. Nessun istante = null dichiarato,
+        // mai la data del giorno con un'ora inventata.
+        val measuredInstants = ArrayList<java.time.Instant>()
+        sleepSessions.forEach { measuredInstants.add(it.endTime) }
+        lastWeightRecord?.let { measuredInstants.add(it.time) }
+        spo2.forEach { measuredInstants.add(it.time) }
+        hrv.forEach { measuredInstants.add(it.time) }
+
         return HcDayAggregate(
             recordDate = date.toString(),
             steps = agg[StepsRecord.COUNT_TOTAL],
@@ -122,8 +132,14 @@ class HealthConnectReader(private val context: Context) {
             hrvMs = hrv.maxByOrNull { it.time }?.heartRateVariabilityMillis,
             weightKg = lastWeight,
             weightOriginPackage = weightOrigin,
+            latestMeasuredAtIso = measuredInstants.maxOrNull()?.toString(),
+            weightMeasuredAtIso = lastWeightRecord?.time?.toString(),
         )
     }
+
+    /** Aggregati REALI dell'ultima finestra letta da [readWindow] (passo 380): vuoti prima di ogni giro. */
+    var lastWindowAggregates: List<HcDayAggregate> = emptyList()
+        private set
 
     /** Finestra di giorni (default 7) già mappata sui record backend, via [HealthConnectMapping]. */
     suspend fun readWindow(endIso: String, days: Int = HealthConnectPlan.DEFAULT_READ_DAYS): HcMappingResult {
@@ -131,6 +147,7 @@ class HealthConnectReader(private val context: Context) {
         val aggregates = HealthConnectPlan.windowDates(endIso, days).map { iso ->
             readDay(LocalDate.parse(iso), zone)
         }
+        lastWindowAggregates = aggregates
         return HealthConnectMapping.mapDays(aggregates)
     }
 }
