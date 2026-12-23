@@ -195,7 +195,25 @@ class MonitorService : Service() {
         override fun run() {
             // Un errore nel tick non deve mai uccidere la catena dei tick.
             try { engineTick() } catch (e: Exception) { engineLog("tick: errore contenuto (${e.message})") }
+            try { svuotaCodaCanale() } catch (e: Exception) { }
             handler.postDelayed(this, 30_000)
+        }
+    }
+
+    // Coda canale (2.16): se ci sono istantanee accodate per guasti di
+    // rete, ritenta al massimo ogni ~3 minuti finche' non passano.
+    private var lastOutboxTry = 0L
+    private fun svuotaCodaCanale() {
+        val now = System.currentTimeMillis()
+        if (now - lastOutboxTry < 180_000) return
+        val up = ChannelUploader(this)
+        if (up.outboxCount() == 0) return
+        lastOutboxTry = now
+        scope.launch {
+            try {
+                val n = up.flushOutbox()
+                if (n > 0) engineLog("CANALE: inviate $n istantanee che erano in coda")
+            } catch (e: Exception) { }
         }
     }
 

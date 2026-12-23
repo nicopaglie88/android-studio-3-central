@@ -329,7 +329,9 @@ class MainActivity : ComponentActivity() {
 
     private fun canaleStatoTesto(): String {
         val last = getSharedPreferences("pickup", Context.MODE_PRIVATE).getLong("sb_last_ok", 0L)
-        return if (last > 0) "Ultimo invio riuscito: ${fmt.format(Date(last))}" else "Nessun invio ancora riuscito."
+        val base = if (last > 0) "Ultimo invio riuscito: ${fmt.format(Date(last))}" else "Nessun invio ancora riuscito."
+        val n = ChannelUploader(this).outboxCount()
+        return if (n > 0) "$base\nIstantanee in coda: $n — l'app riprova da sola finche' non passano." else base
     }
 
     private fun showPage(i: Int) {
@@ -342,6 +344,11 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         GoogleApi.onResumeHook(this)
+        // Coda canale (2.16): aprire l'app ritenta le istantanee accodate.
+        lifecycleScope.launch {
+            try { withContext(Dispatchers.IO) { ChannelUploader(this@MainActivity).flushOutbox() } } catch (e: Exception) { }
+            if (::canaleMsg.isInitialized) canaleMsg.text = canaleStatoTesto()
+        }
         refreshAll()
         uiHandler.removeCallbacks(autoRefresh)
         uiHandler.post(autoRefresh)
@@ -462,7 +469,7 @@ class MainActivity : ComponentActivity() {
                 fun d(i: Instant) = fmtDay.format(Date.from(i))
                 fun kg(v: Double) = String.format(Locale.ITALY, "%.1f", v)
 
-                sb.append("══ ANALISI FITBIT 2.15 · PRIMARI (oggi, salvo data indicata) ══\n")
+                sb.append("══ ANALISI FITBIT 2.16 · PRIMARI (oggi, salvo data indicata) ══\n")
                 val stepsRec = oggi(StepsRecord::class)
                 // Totale ufficiale Health Connect (deduplicato: niente doppi
                 // conteggi da record sovrapposti), come fa Google Health.

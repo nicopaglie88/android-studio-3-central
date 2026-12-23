@@ -64,76 +64,117 @@ class ChannelUploader(private val ctx: Context) {
         return root
     }
 
-    /** Invia l'istantanea. Ritorna l'esito leggibile. Va chiamata fuori dal thread UI. */
-    fun send(): String {
+    private data class Esito(val ok: Boolean, val trasporto: Boolean, val msg: String)
+
+    private fun postFull(urlStr: String, body: String, cT: Int, rT: Int, headers: Map<String, String>): Pair<Int, String> {
+        val conn = URL(urlStr).openConnection() as HttpURLConnection
+        conn.requestMethod = "POST"
+        conn.doOutput = true
+        conn.connectTimeout = cT
+        conn.readTimeout = rT
+        conn.setRequestProperty("Content-Type", "application/json")
+        for ((k, v) in headers) conn.setRequestProperty(k, v)
+        conn.outputStream.write(body.toByteArray(Charsets.UTF_8))
+        val code = conn.responseCode
+        val resp = (if (code in 200..299) conn.inputStream else conn.errorStream)?.bufferedReader()?.readText() ?: ""
+        return code to resp
+    }
+
+    /** Scala di tentativi: diretti, poi — solo per errori di trasporto — il
+     *  PONTE (2.13): dal telefono di Nicola le connessioni delle app verso
+     *  *.supabase.co vengono abortite su ogni rete (Chrome invece lo
+     *  raggiunge; le API Google dall'app vanno); il ponte su vercel.app
+     *  inoltra a Supabase lato server (prova completa il 23/12: HTTP 201 e
+     *  riga in tabella). Gli errori HTTP del server tornano subito: non
+     *  sono di trasporto e ritentare non li cambia. */
+    private fun tenta(body: String, diretti: Int, ponte: Int): Esito {
         val p = ctx.getSharedPreferences("pickup", Context.MODE_PRIVATE)
         val url = (p.getString("sb_url", "") ?: "").trim().trimEnd('/')
         val anon = (p.getString("sb_anon", "") ?: "").trim()
         val token = (p.getString("sb_token", "") ?: "").trim()
-        if (url.isEmpty() || anon.isEmpty() || token.isEmpty())
-            return "Canale non configurato: servono indirizzo, chiave anon e codice canale (pagina Canale)."
-        // Tentativi multipli (2.12) + PONTE (2.13): dal telefono di Nicola le
-        // connessioni delle app verso *.supabase.co vengono abortite su ogni
-        // rete (Chrome invece lo raggiunge; le API Google dall'app vanno):
-        // dopo 2 tentativi diretti falliti per errore di trasporto, l'invio
-        // passa dal ponte su dominio vercel.app, che inoltra a Supabase
-        // lato server (prova completa riuscita il 23/12: HTTP 201 e riga
-        // in tabella). Gli errori HTTP del server invece vengono riportati
-        // subito: col ponte non cambierebbero.
-        val body = JSONObject().put("payload", buildSnapshot()).toString()
         var ultimoErrore = ""
-        var erroreTrasporto = false
-        for (tentativo in 1..2) {
+        var trasporto = false
+        for (t in 1..diretti) {
             try {
-                val conn = URL("$url/rest/v1/pickup_snapshots").openConnection() as HttpURLConnection
-                conn.requestMethod = "POST"
-                conn.doOutput = true
-                conn.connectTimeout = 20_000
-                conn.readTimeout = 20_000
-                conn.setRequestProperty("Content-Type", "application/json")
-                conn.setRequestProperty("apikey", anon)
-                conn.setRequestProperty("Authorization", "Bearer $anon")
-                conn.setRequestProperty("x-pickup-token", token)
-                conn.setRequestProperty("Prefer", "return=minimal")
-                conn.outputStream.write(body.toByteArray(Charsets.UTF_8))
-                val code = conn.responseCode
-                val resp = (if (code in 200..299) conn.inputStream else conn.errorStream)?.bufferedReader()?.readText() ?: ""
+                val (code, resp) = postFull("$url/rest/v1/pickup_snapshots", body, 20_000, 20_000,
+                    mapOf("apikey" to anon, "Authorization" to "Bearer $anon", "x-pickup-token" to token, "Prefer" to "return=minimal"))
                 if (code in 200..299) {
                     p.edit().putLong("sb_last_ok", System.currentTimeMillis()).apply()
-                    return "Inviata (HTTP $code, diretto tentativo $tentativo): Yoghi puo' leggerla dal canale."
+                    return Esito(true, false, "Inviata (HTTP $code, diretto tentativo $t): Yoghi puo' leggerla dal canale.")
                 }
-                return "Invio fallito: HTTP $code ${resp.take(200)}"
+                return Esito(false, false, "Invio fallito: HTTP $code ${resp.take(200)}")
             } catch (e: Exception) {
                 ultimoErrore = "${e.javaClass.simpleName}: ${e.message}"
-                erroreTrasporto = true
+                trasporto = true
             }
-            if (tentativo < 2) try { Thread.sleep(3000L) } catch (e: Exception) { }
+            if (t < diretti) try { Thread.sleep(3000L) } catch (e: Exception) { }
         }
-        if (erroreTrasporto) {
-            for (tentativo in 1..3) {
+        if (trasporto) {
+            for (t in 1..ponte) {
                 try {
-                    val conn = URL(RELAY_URL).openConnection() as HttpURLConnection
-                    conn.requestMethod = "POST"
-                    conn.doOutput = true
-                    conn.connectTimeout = 30_000
-                    conn.readTimeout = 60_000
-                    conn.setRequestProperty("Content-Type", "application/json")
-                    conn.setRequestProperty("x-pickup-token", token)
-                    conn.outputStream.write(body.toByteArray(Charsets.UTF_8))
-                    val code = conn.responseCode
-                    val resp = (if (code in 200..299) conn.inputStream else conn.errorStream)?.bufferedReader()?.readText() ?: ""
+                    val (code, resp) = postFull(RELAY_URL, body, 30_000, 60_000, mapOf("x-pickup-token" to token))
                     if (code in 200..299) {
                         p.edit().putLong("sb_last_ok", System.currentTimeMillis()).apply()
-                        return "Inviata VIA PONTE (HTTP $code, tentativo $tentativo): Yoghi puo' leggerla dal canale."
+                        return Esito(true, false, "Inviata VIA PONTE (HTTP $code, tentativo $t): Yoghi puo' leggerla dal canale.")
                     }
-                    return "Invio fallito anche via ponte: HTTP $code ${resp.take(200)}"
+                    return Esito(false, false, "Invio fallito anche via ponte: HTTP $code ${resp.take(200)}")
                 } catch (e: Exception) {
                     ultimoErrore = "${e.javaClass.simpleName}: ${e.message}"
                 }
-                if (tentativo < 3) try { Thread.sleep(tentativo * 3000L) } catch (e: Exception) { }
+                if (t < ponte) try { Thread.sleep(t * 3000L) } catch (e: Exception) { }
             }
         }
-        return "Invio fallito: $ultimoErrore"
+        return Esito(false, trasporto, "Invio fallito: $ultimoErrore")
+    }
+
+    // ---------- Coda d'invio (2.16) ----------
+    // Gli episodi DNS/trasporto del telefono possono durare piu' della
+    // scala di tentativi: l'istantanea che fallisce per trasporto viene
+    // salvata in outbox/ e ritentata dal servizio (ogni ~3 min) e a ogni
+    // apertura dell'app, finche' non passa. Gli errori HTTP (config) non
+    // si accodano: ritentare non li risolve.
+    private fun outboxDir(): File {
+        val d = File(ctx.filesDir, "outbox")
+        if (!d.exists()) d.mkdirs()
+        return d
+    }
+
+    fun outboxCount(): Int = try { outboxDir().listFiles()?.size ?: 0 } catch (e: Exception) { 0 }
+
+    private fun accoda(body: String) {
+        try { File(outboxDir(), "${System.currentTimeMillis()}.json").writeText(body) } catch (e: Exception) { }
+    }
+
+    /** Invia l'istantanea; se fallisce per trasporto la mette in coda.
+     *  Ritorna l'esito leggibile. Va chiamata fuori dal thread UI. */
+    fun send(): String {
+        val p = ctx.getSharedPreferences("pickup", Context.MODE_PRIVATE)
+        val url = (p.getString("sb_url", "") ?: "").trim()
+        val anon = (p.getString("sb_anon", "") ?: "").trim()
+        val token = (p.getString("sb_token", "") ?: "").trim()
+        if (url.isEmpty() || anon.isEmpty() || token.isEmpty())
+            return "Canale non configurato: servono indirizzo, chiave anon e codice canale (pagina Canale)."
+        val body = JSONObject().put("payload", buildSnapshot()).toString()
+        val e = tenta(body, 2, 3)
+        if (e.ok) return e.msg
+        if (e.trasporto) {
+            accoda(body)
+            return "${e.msg} — istantanea messa in CODA (in coda: ${outboxCount()}): l'app riprovera' da sola finche' non passa."
+        }
+        return e.msg
+    }
+
+    /** Ritenta le istantanee in coda, in ordine di arrivo, con scala breve.
+     *  Ritorna quante ne ha mandate. Va chiamata fuori dal thread UI. */
+    fun flushOutbox(): Int {
+        val files = try { outboxDir().listFiles()?.sortedBy { it.name } ?: emptyList() } catch (e: Exception) { emptyList() }
+        var sent = 0
+        for (f in files) {
+            val body = try { f.readText() } catch (e: Exception) { null } ?: continue
+            val e = tenta(body, 1, 1)
+            if (e.ok) { try { f.delete() } catch (e: Exception) { }; sent++ } else break
+        }
+        return sent
     }
 
     companion object {
