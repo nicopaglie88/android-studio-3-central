@@ -120,3 +120,14 @@ strumentato è stato eseguito.
   o DATI_INSUFFICIENTI = riga dichiarata non alimentata, mai un
   verdetto inventato. Scenari (9), artefatti schermate chiave (7) e
   regressioni da campo (3) invariati.
+
+## Aggiunto al passo 399
+
+- Scenario `schermate_chiave` esteso (fronti 1+6): in Evoluzione, se
+  lo storico fallimenti grezzi dichiara un ripristino, forzare la
+  chiusura del processo e riaprire: lo storico persiste con la
+  provenienza «ripristinato da sessioni precedenti» dichiarata
+  (persistenza sul dispositivo del passo 399); storico vuoto o mai
+  persistito = nessuna provenienza dichiarata, mai conteggi inventati.
+  Scenari (9), artefatti schermate chiave (7) e regressioni da campo
+  (3) invariati.

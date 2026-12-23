@@ -62,10 +62,12 @@ val EmulatorTestPlan: List<EmulatorScenario> = listOf(
             "Tornare e aprire Diario",
             "Tornare e aprire Altro",
             "Da Altro aprire Evoluzione",
+            "In Evoluzione, se lo storico fallimenti grezzi dichiara un ripristino (passo 399), forzare la chiusura del processo, riaprire l'app e tornare in Evoluzione",
         ),
         assertions = listOf(
             "Ogni schermata chiave si apre senza crash",
             "Il ritorno alla schermata Oggi funziona",
+            "Dopo il riavvio del processo lo storico fallimenti grezzi persiste con la provenienza «ripristinato da sessioni precedenti» dichiarata (passo 399); storico vuoto o mai persistito = nessuna provenienza dichiarata, mai conteggi inventati",
         ),
         artifactIds = listOf("logcat", "screenshot_allenamento", "screenshot_diario", "screenshot_altro", "screenshot_evoluzione"),
     ),

@@ -156,6 +156,16 @@ class EvoluzioneViewModel(
      */
     private val backupChecklistProvider: (() -> ChecklistDerivation?)? = null,
     private val storiciChecklistProvider: (() -> ChecklistDerivation?)? = null,
+    /**
+     * Persistenza storico fallimenti grezzi (passo 399): loader/saver
+     * opzionali sul testo serializzato (in app: SharedPreferences da
+     * MainActivity). Null = solo memoria di sessione, comportamento
+     * storico invariato. Il caricamento avviene una sola volta, al
+     * primo refresh o giro; un ripristino non vuoto e' dichiarato in
+     * vista come provenienza, mai spacciato per sessione corrente.
+     */
+    private val rawFailureHistoryLoader: (() -> String?)? = null,
+    private val rawFailureHistorySaver: ((String) -> Unit)? = null,
 ) : ViewModel() {
 
     /** Lettore grezzi effettivo per questo giro: provider di sessione se presente, altrimenti quello fisso. */
@@ -210,8 +220,24 @@ class EvoluzioneViewModel(
      * lista vuota: la schermata Freschezza resta sulle misure
      * dichiarate e lo dichiara, mai un collegamento a vuoto.
      */
+    /** Passo 399: caricamento una-tantum dello storico fallimenti persistito; ripristino dichiarato. */
+    private var ghRawFailureHistoryLoaded: Boolean = false
+    private var ghRawFailureHistoryRestored: Boolean = false
+
+    private fun ensureRawFailureHistoryLoaded() {
+        if (ghRawFailureHistoryLoaded) return
+        ghRawFailureHistoryLoaded = true
+        val loader = rawFailureHistoryLoader ?: return
+        val restored = GoogleHealthRawFailureHistoryLogic.parseFailureHistory(loader())
+        if (restored.failuresTotal > 0) {
+            ghRawFailureHistory = restored
+            ghRawFailureHistoryRestored = true
+        }
+    }
+
     /** Passo 387: registra l'esito reale di un giro grezzi per il cancello del passo 350. */
     private fun recordRawRoundTrip(result: GoogleHealthRawReadResult) {
+        ensureRawFailureHistoryLoaded()
         if (result.state == GoogleHealthRawReadState.OK && result.build != null) {
             ghRawLastRoundTrip = RawReadRoundTrip.OK
             ghRawLastRoundTripRows = result.build.rawRowsUsed
@@ -223,6 +249,9 @@ class EvoluzioneViewModel(
             ghRawLastRoundTripDetail = result.summary
             ghRawFailureHistory = GoogleHealthRawFailureHistoryLogic.recordFailure(ghRawFailureHistory, result.summary)
         }
+        // Passo 399: ogni giro persiste lo storico aggiornato (anche un OK,
+        // che azzera i consecutivi: il ripristino non deve resuscitarli).
+        rawFailureHistorySaver?.invoke(GoogleHealthRawFailureHistoryLogic.serializeFailureHistory(ghRawFailureHistory))
     }
 
     /** Passo 387: testo del cancello di lettura grezzi alimentato dai fatti reali (config di sessione + ultimo giro). */
@@ -517,6 +546,7 @@ class EvoluzioneViewModel(
     }
 
     private suspend fun refresh(today: LocalDate) {
+        ensureRawFailureHistoryLoaded()
         val otaDerivation = otaChecklistProvider?.invoke()
         val attachmentDerivation = attachmentChecklistProvider?.invoke()
         val backupDerivation = backupChecklistProvider?.invoke()
@@ -602,7 +632,8 @@ class EvoluzioneViewModel(
                 ?: GoogleHealthRawTransport.readinessText(resolveRawConfig())) +
                 " · Cancello lettura: " + rawGateText() +
                 (GoogleHealthRawFailureHistoryLogic.failureText(ghRawFailureHistory)?.let { " · $it" } ?: "") +
-                (GoogleHealthRawFailureHistoryLogic.recurrenceText(ghRawFailureHistory)?.let { " · $it" } ?: ""),
+                (GoogleHealthRawFailureHistoryLogic.recurrenceText(ghRawFailureHistory)?.let { " · $it" } ?: "") +
+                (if (ghRawFailureHistoryRestored) GoogleHealthRawFailureHistoryLogic.restoredText(ghRawFailureHistory)?.let { " · $it" } ?: "" else ""),
             ghRawRunning = ghRawRunning,
             // Passo 254: l'etichetta dichiara la finestra del prossimo giro.
             ghRawImportLabel = GoogleHealthRawRefetchWindow.importLabel(ghRawLastBuild),

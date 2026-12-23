@@ -275,6 +275,16 @@ class MainActivity : ComponentActivity() {
                     workoutRows = s.sections.getOrNull(2)?.rows?.size ?: 0,
                 )
             },
+            // Passo 399: persistenza dello storico fallimenti grezzi su
+            // SharedPreferences dedicate; il ViewModel carica una sola
+            // volta e salva a ogni giro (loader/saver semplici, nessun
+            // fully-qualified dentro lambda, regola del passo 385).
+            rawFailureHistoryLoader = {
+                getSharedPreferences("evo4_ghraw", MODE_PRIVATE).getString("failure_history", null)
+            },
+            rawFailureHistorySaver = { raw ->
+                getSharedPreferences("evo4_ghraw", MODE_PRIVATE).edit().putString("failure_history", raw).apply()
+            },
         )
         val detailViewModel = DetailViewModel(repository)
         val allenamentoViewModel = AllenamentoViewModel(repository)

@@ -14,8 +14,10 @@ package it.evoluzione.evo4.data.googlehealth
  *   dichiarato dal giro», mai inventato;
  * - un fallimento NON e' un giro completato: non entra mai nello
  *   storico di copertura e il testo lo dichiara;
- * - lo storico vive solo in memoria di sessione: a processo riavviato
- *   riparte vuoto e il testo lo dichiara («in questa sessione»).
+ * - fino al passo 398 lo storico viveva solo in memoria di sessione;
+ *   dal passo 399 e' persistito sul dispositivo (vedi sotto) e un
+ *   ripristino viene dichiarato come provenienza, mai spacciato per
+ *   fallimenti della sola sessione corrente.
  */
 data class GoogleHealthRawFailureHistory(
     val failuresTotal: Int = 0,
@@ -61,6 +63,48 @@ object GoogleHealthRawFailureHistoryLogic {
             else ->
                 "diagnosi fallimenti grezzi: fallimenti alle spalle in questa sessione — l'ultimo giro e' riuscito dopo ${history.failuresTotal} fallimenti; nessun blocco in corso dichiarato"
         }
+    }
+
+    /**
+     * Persistenza dello storico (passo 399, fronte 1): finora lo
+     * storico viveva solo in memoria di sessione, quindi un riavvio
+     * del processo azzerava conteggi e ultimo motivo e un blocco
+     * ricorrente (passo 398) spariva dalla vista. Serializzazione
+     * deterministica «totale|consecutivi|ultimoMotivo» (motivo
+     * ripulito da separatori e a-capo); parse tollerante: testo
+     * assente, campi non numerici, conteggi negativi o consecutivi
+     * maggiori del totale = storico vuoto dichiarato, mai valori
+     * inventati o corretti in silenzio.
+     */
+    fun serializeFailureHistory(history: GoogleHealthRawFailureHistory): String {
+        val detail = (history.lastFailureDetail ?: "")
+            .replace("|", " ").replace("\n", " ").replace("\r", " ").trim()
+        return "${history.failuresTotal}|${history.consecutiveFailures}|$detail"
+    }
+
+    /** Parse tollerante dello storico persistito; qualsiasi incoerenza = EMPTY. */
+    fun parseFailureHistory(raw: String?): GoogleHealthRawFailureHistory {
+        if (raw.isNullOrBlank()) return GoogleHealthRawFailureHistory.EMPTY
+        val parts = raw.split("|", limit = 3)
+        if (parts.size != 3) return GoogleHealthRawFailureHistory.EMPTY
+        val total = parts[0].trim().toIntOrNull() ?: return GoogleHealthRawFailureHistory.EMPTY
+        val consecutive = parts[1].trim().toIntOrNull() ?: return GoogleHealthRawFailureHistory.EMPTY
+        if (total < 0 || consecutive < 0 || consecutive > total) return GoogleHealthRawFailureHistory.EMPTY
+        if (total == 0) return GoogleHealthRawFailureHistory.EMPTY
+        val detail = parts[2].trim().takeIf { it.isNotEmpty() } ?: "motivo non dichiarato dal giro"
+        return GoogleHealthRawFailureHistory(total, consecutive, detail)
+    }
+
+    /**
+     * Dichiarazione di provenienza per uno storico RIPRISTINATO da
+     * sessioni precedenti (passo 399): i conteggi includono quei
+     * fallimenti e non sono stati azzerati dal riavvio; storico
+     * vuoto = null (nessuna provenienza da dichiarare).
+     */
+    fun restoredText(history: GoogleHealthRawFailureHistory): String? {
+        if (history.failuresTotal == 0) return null
+        return "provenienza storico fallimenti grezzi: ripristinato da sessioni precedenti (persistito sul dispositivo, passo 399); " +
+            "i conteggi includono quei fallimenti, mai azzerati da un riavvio del processo"
     }
 
     /** Testo onesto per il riepilogo Evoluzione; nessun fallimento = null (niente da dichiarare). */
