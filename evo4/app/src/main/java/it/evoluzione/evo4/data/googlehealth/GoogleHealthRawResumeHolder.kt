@@ -52,4 +52,27 @@ class GoogleHealthRawResumeHolder {
 
     /** Vero se un parziale coerente e' conservato (qualsiasi finestra). */
     fun hasStoredPartial(): Boolean = stored != null
+
+    /**
+     * Passo 419: record serializzato del parziale conservato, da
+     * persistere fuori dal processo (vedi GoogleHealthRawResumeStore);
+     * null se il custode e' vuoto (il chiamante cancella il record).
+     */
+    fun exportRecord(): String? {
+        val current = stored ?: return null
+        val dates = storedDates ?: return null
+        return GoogleHealthRawResumeStore.serialize(current, dates)
+    }
+
+    /**
+     * Passo 419: ripristina un record persistito (es. dopo un riavvio
+     * dell'app). Torna true solo se il record e' valido e coerente;
+     * un record guasto non tocca il custode e non accende nulla.
+     */
+    fun restoreFrom(record: String?): Boolean {
+        val parsed = GoogleHealthRawResumeStore.parse(record) ?: return false
+        stored = parsed.toResult()
+        storedDates = parsed.dates
+        return true
+    }
 }

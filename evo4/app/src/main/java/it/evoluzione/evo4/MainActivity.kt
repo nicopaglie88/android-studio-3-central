@@ -336,6 +336,19 @@ class MainActivity : ComponentActivity() {
             rawFailureHistorySaver = { raw ->
                 getSharedPreferences("evo4_ghraw", MODE_PRIVATE).edit().putString("failure_history", raw).apply()
             },
+            // Passo 419: persistenza della ripresa grezzi nelle stesse
+            // SharedPreferences: un parziale sopravvive alla chiusura
+            // dell'app e il giro successivo riprende dalla pagina del
+            // fallimento anche dopo un riavvio; record null = chiave
+            // rimossa (nessuna ripresa stantia).
+            rawResumeLoader = { slot ->
+                getSharedPreferences("evo4_ghraw", MODE_PRIVATE).getString("resume_$slot", null)
+            },
+            rawResumeSaver = { slot, record ->
+                val edit = getSharedPreferences("evo4_ghraw", MODE_PRIVATE).edit()
+                if (record == null) edit.remove("resume_$slot") else edit.putString("resume_$slot", record)
+                edit.apply()
+            },
         )
         val detailViewModel = DetailViewModel(repository)
         val allenamentoViewModel = AllenamentoViewModel(repository)

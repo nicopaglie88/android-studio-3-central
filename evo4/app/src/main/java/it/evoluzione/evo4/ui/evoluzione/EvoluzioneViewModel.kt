@@ -191,6 +191,16 @@ class EvoluzioneViewModel(
      */
     private val rawFailureHistoryLoader: (() -> String?)? = null,
     private val rawFailureHistorySaver: ((String) -> Unit)? = null,
+    /**
+     * Persistenza della RIPRESA grezzi (passo 419): loader/saver
+     * opzionali per slot (breve/storico) sul record serializzato del
+     * parziale (in app: SharedPreferences da MainActivity). Null =
+     * ripresa solo in memoria, comportamento del passo 418. Il
+     * caricamento avviene una sola volta per giro, al primo round;
+     * un record guasto o di un'altra finestra non riprende nulla.
+     */
+    private val rawResumeLoader: ((String) -> String?)? = null,
+    private val rawResumeSaver: ((String, String?) -> Unit)? = null,
 ) : ViewModel() {
 
     /** Lettore grezzi effettivo per questo giro: provider di sessione se presente, altrimenti quello fisso. */
@@ -220,11 +230,49 @@ class EvoluzioneViewModel(
      * l'eccezione guardata del chiamante) va registrato dal
      * chiamante nel custode.
      */
+    /** Passo 419: ripristino una-tantum del parziale persistito, per slot di giro. */
+    private var ghRawResumeRestoredShort: Boolean = false
+    private var ghRawResumeRestoredHistory: Boolean = false
+
+    private fun ensureRawResumeRestored(
+        holder: it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeHolder,
+        slot: String,
+    ) {
+        val already = if (slot == it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeStore.SLOT_HISTORY) {
+            ghRawResumeRestoredHistory
+        } else {
+            ghRawResumeRestoredShort
+        }
+        if (already) return
+        if (slot == it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeStore.SLOT_HISTORY) {
+            ghRawResumeRestoredHistory = true
+        } else {
+            ghRawResumeRestoredShort = true
+        }
+        if (holder.hasStoredPartial()) return
+        val loader = rawResumeLoader ?: return
+        // Un record guasto non riprende nulla (restoreFrom lo rifiuta).
+        runCatching { holder.restoreFrom(loader(slot)) }
+    }
+
+    /** Passo 419: registra l'esito nel custode e persiste il record di ripresa (null = cancellato). */
+    private fun recordRawResume(
+        holder: it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeHolder,
+        slot: String,
+        result: GoogleHealthRawReadResult,
+        dates: List<String>,
+    ) {
+        holder.record(result, dates)
+        rawResumeSaver?.let { saver -> runCatching { saver(slot, holder.exportRecord()) } }
+    }
+
     private suspend fun runRawRound(
         reader: suspend (List<String>) -> GoogleHealthRawReadResult,
         holder: it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeHolder,
         dates: List<String>,
+        slot: String = it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeStore.SLOT_SHORT,
     ): GoogleHealthRawReadResult {
+        ensureRawResumeRestored(holder, slot)
         val candidate = holder.candidateFor(dates)
         val resumeReader = if (candidate != null) resolveRawResumeReader() else null
         return if (resumeReader != null && candidate != null) {
@@ -473,7 +521,7 @@ class EvoluzioneViewModel(
             // Passo 418: l'esito alimenta il custode di ripresa
             // (un parziale coerente resta per il giro successivo
             // sulla stessa finestra; ogni altro esito lo svuota).
-            ghRawShortResumeHolder.record(result, windowDates)
+            recordRawResume(ghRawShortResumeHolder, it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeStore.SLOT_SHORT, result, windowDates)
             recordRawRoundTrip(result)
             ghRawResultText = if (result.build != null) {
                 ghRawLastBuild = result.build
@@ -601,14 +649,14 @@ class EvoluzioneViewModel(
             // Passo 406: guardia anti-crash (vedi giro breve): il
             // crash provato sul campo 2026-12-23 era su QUESTO tocco.
             val result = try {
-                runRawRound(reader, ghRawHistoryResumeHolder, windowDates)
+                runRawRound(reader, ghRawHistoryResumeHolder, windowDates, it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeStore.SLOT_HISTORY)
             } catch (e: Exception) {
                 if (GoogleHealthRawCrashGuard.isCancellation(e)) throw e
                 GoogleHealthRawCrashGuard.guardedFailureResult(e)
             }
             // Passo 418: custode di ripresa dello storico (finestra
             // storica, separata da quella del giro breve).
-            ghRawHistoryResumeHolder.record(result, windowDates)
+            recordRawResume(ghRawHistoryResumeHolder, it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeStore.SLOT_HISTORY, result, windowDates)
             recordRawRoundTrip(result)
             ghRawResultText = if (result.build != null) {
                 ghRawLastBuild = result.build

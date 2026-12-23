@@ -290,6 +290,21 @@ strumentato è stato eseguito.
   Scenari (11), artefatti schermate chiave (7) e regressioni da
   campo (3) invariati.
 
+## Aggiunto al passo 419
+
+- Scenario `schermate_chiave` esteso (fronte 1): la ripresa
+  grezzi del passo 418 e' PERSISTITA tra riavvii — record minimo
+  serializzato (GoogleHealthRawResumeStore: pagine lette, pagina
+  del fallimento, stato, riepilogo, finestra) con parse tollerante
+  e rivalidazione col piano di ripresa; il ViewModel lo salva a
+  ogni giro (record null = cancellato) e lo ripristina una sola
+  volta al primo giro per slot (breve/storico separati);
+  MainActivity lo cabela su SharedPreferences «evo4_ghraw».
+  Un giro completo o un fallimento alla prima pagina cancellano
+  il record: nessuna ripresa stantia dopo un riavvio.
+  Scenari (11), artefatti schermate chiave (7) e regressioni da
+  campo (3) invariati.
+
 ## Aggiunto al passo 418
 
 - Scenario `schermate_chiave` esteso (fronte 1): la ripresa
