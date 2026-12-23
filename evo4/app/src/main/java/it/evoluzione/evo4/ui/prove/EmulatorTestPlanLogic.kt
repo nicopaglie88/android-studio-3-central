@@ -145,9 +145,11 @@ val EmulatorTestPlan: List<EmulatorScenario> = listOf(
         steps = listOf(
             "Interrogare i provider AppWidget installati del pacchetto",
             "Cercare EvoWidgetProvider tra i provider dichiarati",
+            "Aggiungere il widget alla home screen dell'emulatore e controllare la riga «Mattino» (passo 397): presente solo se in Home esiste un'analisi del mattino con verdetto reale calcolato",
         ),
         assertions = listOf(
             "EvoWidgetProvider presente tra i provider del pacchetto",
+            "La riga «Mattino» del widget mostra il verdetto SOLO se alimentato da un'analisi reale con verdetto calcolato; analisi assente o DATI_INSUFFICIENTI = riga dichiarata non alimentata, mai un verdetto inventato (passo 397)",
         ),
         artifactIds = listOf("appwidget_dump"),
     ),

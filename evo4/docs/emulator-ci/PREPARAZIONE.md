@@ -111,3 +111,12 @@ strumentato è stato eseguito.
   dell'analisi del mattino è completa (7 letture: peso, passi,
   distanza, sonno, FC a riposo, HRV, SpO2). Scenari (9), artefatti
   schermate chiave (7) e regressioni da campo (3) invariati.
+
+## Aggiunto al passo 398
+
+- Scenario `widget` esteso (fronti 3+6): la riga «Mattino» del widget
+  (passo 397) va controllata sulla home screen dell'emulatore —
+  presente solo con verdetto reale calcolato in Home; analisi assente
+  o DATI_INSUFFICIENTI = riga dichiarata non alimentata, mai un
+  verdetto inventato. Scenari (9), artefatti schermate chiave (7) e
+  regressioni da campo (3) invariati.

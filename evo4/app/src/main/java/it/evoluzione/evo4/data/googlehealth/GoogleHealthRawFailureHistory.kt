@@ -43,6 +43,26 @@ object GoogleHealthRawFailureHistoryLogic {
     fun recordSuccess(history: GoogleHealthRawFailureHistory): GoogleHealthRawFailureHistory =
         history.copy(consecutiveFailures = 0)
 
+    /**
+     * Diagnosi di ricorrenza (passo 398, fronte 1): distingue cio' che
+     * il solo conteggio non dice — fallimenti ormai alle spalle (ultimo
+     * giro OK), episodio in corso (1-2 consecutivi) e BLOCCO RICORRENTE
+     * dichiarato (3+ consecutivi: non piu' un episodio isolato; il
+     * motivo resta quello dichiarato dall'ultimo giro, mai una causa
+     * inventata da questa logica). Nessun fallimento = null.
+     */
+    fun recurrenceText(history: GoogleHealthRawFailureHistory): String? {
+        if (history.failuresTotal == 0) return null
+        return when {
+            history.consecutiveFailures >= 3 ->
+                "diagnosi fallimenti grezzi: BLOCCO RICORRENTE dichiarato — ${history.consecutiveFailures} giri falliti di fila in questa sessione; ultimo motivo dichiarato: ${history.lastFailureDetail}; un episodio isolato non si presenta cosi': la causa va cercata nel motivo dichiarato, non presunta"
+            history.consecutiveFailures > 0 ->
+                "diagnosi fallimenti grezzi: episodio in corso — ${history.consecutiveFailures} giri falliti di fila in questa sessione, nessun giro OK dopo l'ultimo fallimento"
+            else ->
+                "diagnosi fallimenti grezzi: fallimenti alle spalle in questa sessione — l'ultimo giro e' riuscito dopo ${history.failuresTotal} fallimenti; nessun blocco in corso dichiarato"
+        }
+    }
+
     /** Testo onesto per il riepilogo Evoluzione; nessun fallimento = null (niente da dichiarare). */
     fun failureText(history: GoogleHealthRawFailureHistory): String? {
         if (history.failuresTotal == 0) return null

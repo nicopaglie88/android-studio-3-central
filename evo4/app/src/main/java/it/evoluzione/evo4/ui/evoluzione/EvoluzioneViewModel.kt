@@ -601,7 +601,8 @@ class EvoluzioneViewModel(
             ghRawText = (ghRawResultText
                 ?: GoogleHealthRawTransport.readinessText(resolveRawConfig())) +
                 " · Cancello lettura: " + rawGateText() +
-                (GoogleHealthRawFailureHistoryLogic.failureText(ghRawFailureHistory)?.let { " · $it" } ?: ""),
+                (GoogleHealthRawFailureHistoryLogic.failureText(ghRawFailureHistory)?.let { " · $it" } ?: "") +
+                (GoogleHealthRawFailureHistoryLogic.recurrenceText(ghRawFailureHistory)?.let { " · $it" } ?: ""),
             ghRawRunning = ghRawRunning,
             // Passo 254: l'etichetta dichiara la finestra del prossimo giro.
             ghRawImportLabel = GoogleHealthRawRefetchWindow.importLabel(ghRawLastBuild),
