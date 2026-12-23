@@ -89,6 +89,7 @@ val AltroCatalog: List<AltroEntry> = listOf(
     AltroEntry("Porte di accettazione", "Esiti solo dichiarati per le 5 porte di accettazione finale in sequenza (CI/release, flussi maestro, prove screenshot, collaudo Android LAB, cambio telefono), porte mancanti mai presunte superate e accettazione reale dichiarata NON eseguita e mai presunta", "accettazione"),
     AltroEntry("Widget e scorciatoie", "Contenuti widget solo dai dati dichiarati (delta con segno unico, passi con fonte e ora e split solo se dichiarato, prossima azione) e 4 scorciatoie su rotte reali solo se dichiarate presenti, provider widget Android reale collegato dal passo 343 (EvoWidgetProvider sui contenuti dichiarati)", "widget"),
     AltroEntry("Tracciabilita' prove", "Riferimenti-prova solo dichiarati per le 6 voci INC da collaudare (build/dispositivo/artefatto/dati reali), voci senza prova mai presunte collaudate, riferimenti fuori elenco/sconosciuti/duplicati rifiutati e backup delle prove dichiarato NON eseguito e mai presunto", "prove"),
+    AltroEntry("Piano di collaudo", "Piano fisso dichiarato per le 6 voci INC da collaudare su dispositivo con prerequisiti, passi e criteri, prontezza solo dai prerequisiti dichiarati e mai un collaudo (voci collaudate sempre 0), nessuna voce eseguibile nei run automatici", "pianocollaudo"),
 )
 
 data class AltroUiState(

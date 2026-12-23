@@ -126,3 +126,75 @@ fun parseDeclaredPrerequisites(raw: String?): List<DeclaredPrerequisite> {
     }
     return out
 }
+
+// ---------- Stato schermata (passo 346) ----------
+
+data class DeviceTestReadinessUiState(
+    val plan: List<DeviceTestItemPlan>,
+    val declared: List<DeclaredPrerequisite>,
+    val readiness: DeviceTestReadinessState,
+    /** Per costruzione: la prontezza dichiarata non collauda nessuna voce. */
+    val testedCount: Int = 0,
+    val savedMessage: String? = null,
+) {
+    val statusText: String get() = readiness.statusText
+}
+
+fun buildDeviceTestReadinessUiState(
+    declared: List<DeclaredPrerequisite>,
+): DeviceTestReadinessUiState = DeviceTestReadinessUiState(
+    plan = DeviceTestPlan,
+    declared = declared,
+    readiness = buildDeviceTestReadinessState(declared),
+    testedCount = 0,
+)
+
+data class PrerequisiteOpResult(val declared: List<DeclaredPrerequisite>, val reason: String?)
+
+/**
+ * Dichiara un prerequisito soddisfatto: voce fuori piano, prerequisito
+ * fuori dal piano della voce o duplicato esatto = rifiuto senza
+ * modifiche, mai mappato a un prerequisito simile.
+ */
+fun addDeclaredPrerequisite(
+    current: List<DeclaredPrerequisite>,
+    itemId: String,
+    prerequisiteId: String,
+): PrerequisiteOpResult {
+    val item = itemId.trim()
+    val plan = deviceTestPlanItem(item)
+        ?: return PrerequisiteOpResult(current, "Voce «$item» fuori dal piano di collaudo dichiarato: rifiutata, mai aggiunta in silenzio")
+    val prereq = prerequisiteId.trim()
+    if (prereq !in plan.prerequisiteIds)
+        return PrerequisiteOpResult(current, "Prerequisito «$prereq» fuori dal piano della voce $item: rifiutato, mai mappato a uno simile")
+    val candidate = DeclaredPrerequisite(item, prereq)
+    if (candidate in current)
+        return PrerequisiteOpResult(current, "Prerequisito gia' dichiarato per $item: duplicato rifiutato, vale la prima dichiarazione")
+    return PrerequisiteOpResult(current + candidate, null)
+}
+
+/** Rimuove un prerequisito dichiarato: assente = rifiuto senza modifiche. */
+fun removeDeclaredPrerequisite(
+    current: List<DeclaredPrerequisite>,
+    itemId: String,
+    prerequisiteId: String,
+): PrerequisiteOpResult {
+    val candidate = DeclaredPrerequisite(itemId.trim(), prerequisiteId.trim())
+    if (candidate !in current)
+        return PrerequisiteOpResult(current, "Prerequisito non presente tra i dichiarati: rimozione rifiutata")
+    return PrerequisiteOpResult(current - candidate, null)
+}
+
+interface DeviceTestReadinessStore {
+    fun readDeclaredRaw(): String?
+    fun writeDeclaredRaw(raw: String)
+}
+
+fun persistDeviceTestReadinessData(
+    store: DeviceTestReadinessStore,
+    declared: List<DeclaredPrerequisite>,
+    message: String = "Prerequisiti dichiarati salvati su questo dispositivo",
+): DeviceTestReadinessUiState {
+    store.writeDeclaredRaw(serializeDeclaredPrerequisites(declared))
+    return buildDeviceTestReadinessUiState(declared).copy(savedMessage = message)
+}

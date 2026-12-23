@@ -136,6 +136,9 @@ import it.evoluzione.evo4.ui.widget.WidgetShortcutsViewModel
 import it.evoluzione.evo4.ui.prove.ChecklistEvidenceScreen
 import it.evoluzione.evo4.ui.prove.ChecklistEvidenceStore
 import it.evoluzione.evo4.ui.prove.ChecklistEvidenceViewModel
+import it.evoluzione.evo4.ui.prove.DeviceTestPlanScreen
+import it.evoluzione.evo4.ui.prove.DeviceTestReadinessStore
+import it.evoluzione.evo4.ui.prove.DeviceTestReadinessViewModel
 import it.evoluzione.evo4.ui.screenshotqa.ScreenshotQaScreen
 import it.evoluzione.evo4.ui.screenshotqa.ScreenshotQaStore
 import it.evoluzione.evo4.ui.screenshotqa.ScreenshotQaViewModel
@@ -589,6 +592,10 @@ class MainActivity : ComponentActivity() {
             override fun readEvidenceRaw(): String? = provePrefs.getString("evidence", null)
             override fun writeEvidenceRaw(raw: String) { provePrefs.edit().putString("evidence", raw).apply() }
         })
+        val deviceTestReadinessViewModel = DeviceTestReadinessViewModel(object : DeviceTestReadinessStore {
+            override fun readDeclaredRaw(): String? = provePrefs.getString("readiness", null)
+            override fun writeDeclaredRaw(raw: String) { provePrefs.edit().putString("readiness", raw).apply() }
+        })
         val mealCopyPrefs = getSharedPreferences("evo4_copiapasti", MODE_PRIVATE)
         val mealCopyViewModel = MealCopyViewModel(object : MealTemplateStore {
             override fun readRaw(): String? = mealCopyPrefs.getString("templates", null)
@@ -685,6 +692,7 @@ class MainActivity : ComponentActivity() {
                 var showAccettazione by remember { mutableStateOf(false) }
                 var showWidget by remember { mutableStateOf(false) }
                 var showProve by remember { mutableStateOf(false) }
+                var showPianoCollaudo by remember { mutableStateOf(false) }
                 var showImpostazioni by remember { mutableStateOf(false) }
                 var showMisura by remember { mutableStateOf(false) }
                 var misuraFocusWater by remember { mutableStateOf(false) }
@@ -1177,6 +1185,19 @@ class MainActivity : ComponentActivity() {
                             onAddEvidence = { i, k, r -> checklistEvidenceViewModel.addEvidence(i, k, r) },
                             onRemoveEvidence = { i, k, r -> checklistEvidenceViewModel.removeEvidence(i, k, r) })
                     }
+                } else if (showPianoCollaudo) {
+                    val pianoState by deviceTestReadinessViewModel.state.collectAsState()
+                    val currentPiano = pianoState
+                    if (currentPiano == null) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Text("Caricamento dati locali…", color = EvoTokens.Silver)
+                        }
+                    } else {
+                        DeviceTestPlanScreen(currentPiano,
+                            onBack = { showPianoCollaudo = false; altroViewModel.load(); showAltro = true },
+                            onAddPrerequisite = { i, p -> deviceTestReadinessViewModel.addPrerequisite(i, p) },
+                            onRemovePrerequisite = { i, p -> deviceTestReadinessViewModel.removePrerequisite(i, p) })
+                    }
                 } else if (showScreenshotQa) {
                     val screenshotQaState by screenshotQaViewModel.state.collectAsState()
                     val currentScreenshotQa = screenshotQaState
@@ -1436,6 +1457,10 @@ class MainActivity : ComponentActivity() {
                                     showAltro = false
                                     checklistEvidenceViewModel.load()
                                     showProve = true
+                                } else if (route == "pianocollaudo") {
+                                    showAltro = false
+                                    deviceTestReadinessViewModel.load()
+                                    showPianoCollaudo = true
                                 }
                             })
                     }
