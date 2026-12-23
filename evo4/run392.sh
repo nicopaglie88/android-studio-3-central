@@ -1,4 +1,5 @@
 #!/bin/bash
+# Retrigger CI: run 707 caduta su risoluzione plugin Kotlin Compose (rete), codice invariato.
 set -e
 export JAVA_HOME=~/tools/jdk21; export PATH=$JAVA_HOME/bin:$PATH
 ROOT=~/workspace/evo4
