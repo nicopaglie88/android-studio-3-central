@@ -82,6 +82,36 @@ object GoogleHealthRawFailureHistoryLogic {
         return "ultimo fallimento grezzi dichiarato: $whenText"
     }
 
+    /**
+     * Passo 427: SCADENZA ONESTA della cronologia fallimenti. La
+     * cronologia persiste tra sessioni (passo 399) e dichiara eta'
+     * (passo 404), ma non aveva scadenza: un ultimo fallimento di
+     * settimane prima restava descritto dalla diagnosi di ricorrenza
+     * come «BLOCCO RICORRENTE» in corso. Ora lo stantio si dichiara
+     * con la stessa soglia di 7 giorni dei passi 420/425 (via
+     * [GoogleHealthRawResumeAge.isStale]): istante ignoto (storici
+     * pre-404) o orologio incoerente = mai stantio inventato.
+     */
+    fun isStaleFailureHistory(history: GoogleHealthRawFailureHistory, nowEpochMillis: Long): Boolean {
+        if (history.failuresTotal == 0) return false
+        return GoogleHealthRawResumeAge.isStale(history.lastFailureEpochMillis, nowEpochMillis)
+    }
+
+    const val STALE_TEXT: String =
+        "cronologia fallimenti grezzi STANTIA dichiarata (passo 427): l'ultimo fallimento salvato ha oltre 7 giorni; i conteggi restano un fatto storico, ma non descrivono un blocco in corso — la ricorrenza si rilegge solo da giri nuovi, mai un blocco vecchio presunto attuale"
+
+    /**
+     * Passo 427: diagnosi di ricorrenza CON scadenza. Se la
+     * cronologia e' stantia vale [STALE_TEXT] al posto della
+     * diagnosi ordinaria (che parlerebbe di blocco in corso);
+     * altrimenti la diagnosi del passo 398 invariata.
+     */
+    fun recurrenceTextFresh(history: GoogleHealthRawFailureHistory, nowEpochMillis: Long): String? {
+        if (history.failuresTotal == 0) return null
+        if (isStaleFailureHistory(history, nowEpochMillis)) return STALE_TEXT
+        return recurrenceText(history)
+    }
+
     /** Un giro OK azzera solo i consecutivi: totale e ultimo motivo restano fatti di sessione. */
     fun recordSuccess(history: GoogleHealthRawFailureHistory): GoogleHealthRawFailureHistory =
         history.copy(consecutiveFailures = 0)

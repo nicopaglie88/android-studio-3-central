@@ -395,3 +395,15 @@ strumentato è stato eseguito.
   (prima era scartato in silenzio); l'esito della sessione
   corrente non porta mai un'eta'. Scenari (11), artefatti
   schermate chiave (7) e regressioni da campo (3) invariati.
+
+## Aggiunto al passo 427
+
+- Scenario `schermate_chiave` esteso (fronte 1): la cronologia
+  dei fallimenti grezzi ha una SCADENZA onesta — se l'ultimo
+  fallimento salvato ha oltre 7 giorni (stessa soglia dei passi
+  420/425), la schermata dichiara la cronologia STANTIA: i
+  conteggi restano un fatto storico ma non descrivono un blocco
+  in corso e la diagnosi di ricorrenza non parla di blocco
+  ricorrente attuale; istante ignoto (pre-404) o orologio
+  incoerente = mai stantio inventato. Scenari (11), artefatti
+  schermate chiave (7) e regressioni da campo (3) invariati.

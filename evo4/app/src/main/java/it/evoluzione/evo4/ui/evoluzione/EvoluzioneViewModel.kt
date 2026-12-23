@@ -893,7 +893,7 @@ class EvoluzioneViewModel(
                 (ghRawResumeNoticeText?.let { " · $it" } ?: "") +
                 (ghRawResumeOutcomeText?.let { " · $it" } ?: "") +
                 (GoogleHealthRawFailureHistoryLogic.failureText(ghRawFailureHistory)?.let { " · $it" } ?: "") +
-                (GoogleHealthRawFailureHistoryLogic.recurrenceText(ghRawFailureHistory)?.let { " · $it" } ?: "") +
+                (GoogleHealthRawFailureHistoryLogic.recurrenceTextFresh(ghRawFailureHistory, System.currentTimeMillis())?.let { " · $it" } ?: "") +
                 (GoogleHealthRawFailureHistoryLogic.lastFailureAgeText(ghRawFailureHistory, System.currentTimeMillis())?.let { " · $it" } ?: "") +
                 (if (ghRawFailureHistoryRestored) GoogleHealthRawFailureHistoryLogic.restoredText(ghRawFailureHistory)?.let { " · $it" } ?: "" else ""),
             ghRawRunning = ghRawRunning,
