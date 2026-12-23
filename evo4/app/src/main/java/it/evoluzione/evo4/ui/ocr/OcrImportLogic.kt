@@ -37,7 +37,7 @@ fun ocrPlanSignature(plan: WorkoutPlanRecord): String {
     fun norm(s: String?): String = s?.trim()?.lowercase()?.replace(Regex("""\s+"""), " ") ?: ""
     val days = plan.days.joinToString(";") { day ->
         norm(day.label) + ":" + day.exercises.joinToString(",") { ex ->
-            "${norm(ex.exerciseName)}|${ex.targetSets}|${norm(ex.targetReps)}|${ex.targetWeightKg ?: ""}|${ex.restSeconds ?: ""}"
+            "${norm(ex.exerciseName)}|${ex.targetSets}|${norm(ex.targetReps)}|${ex.targetWeightKg ?: ""}|${ex.restSeconds ?: ""}|${norm(ex.notes)}"
         }
     }
     return norm(plan.name) + "#" + days
@@ -90,6 +90,16 @@ fun buildPlanFromOcrImport(
             if (plan.days[dayIndex].exercises.size != before + 1) {
                 return OcrPlanImportResult(null,
                     "Esercizio «${ex.name}» rifiutato dalle regole scheda: importazione intera rifiutata, nessuna scheda parziale")
+            }
+            // Passo 368: l'RPE letto non ha un campo dedicato nel modello scheda:
+            // finisce nelle note dell'esercizio appena aggiunto («RPE 8»), mai perso in silenzio.
+            if (ex.rpe != null) {
+                val rpeText = ocrRpeText(ex.rpe)
+                plan = plan.copy(days = plan.days.mapIndexed { di, d ->
+                    if (di != dayIndex) d else d.copy(exercises = d.exercises.mapIndexed { ei, e ->
+                        if (ei == before) e.copy(notes = rpeText) else e
+                    })
+                })
             }
         }
     }

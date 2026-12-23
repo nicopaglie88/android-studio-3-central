@@ -82,6 +82,9 @@ fun validateLabelNutrients(n: LabelNutrients): String? {
     return null
 }
 
+/** Conversione sodio -> sale equivalente (passo 368): fattore UE x 2,5, arrotondata a 0,001 g e dichiarata. */
+fun labelSodiumToSalt(sodiumG: Double): Double = kotlin.math.round(sodiumG * 2.5 * 1000.0) / 1000.0
+
 /** Incoerenza dichiarata tra valori scritti correlati, altrimenti null. */
 fun labelIncoherence(n: LabelNutrients): String? {
     if (n.sugarsG != null && n.carbsG != null && n.sugarsG > n.carbsG) {
@@ -111,6 +114,7 @@ private val NUTRIENT_RULES = listOf(
     NutrientRule("carbs", listOf("carboidrati", "carbohydrate", "carbohydrates")),
     NutrientRule("fat", listOf("grassi", "fat", "total fat")),
     NutrientRule("fiber", listOf("fibre", "fiber", "fibre alimentari")),
+    NutrientRule("sodium", listOf("sodio", "sodium")),
     NutrientRule("salt", listOf("sale", "salt")),
     NutrientRule("portion", listOf("porzione", "portion", "per porzione")),
 )
@@ -155,7 +159,16 @@ fun parseLabelLines(lines: List<String>): LabelParseResult {
             return@forEach
         }
         // Sale scritto in mg: dichiarato in g solo se l'unita' scritta e' mg (conversione di unita', non stima).
-        val v = if (rule.key == "salt" && lower.contains("mg") && !lower.contains(" g")) number / 1000.0 else number
+        // Sodio (passo 368): convertito in sale equivalente col fattore UE sodio x 2,5 (conversione
+        // dichiarata, non stima); se l'etichetta scrive anche il sale, vale il sale scritto.
+        val v = when {
+            rule.key == "sodium" -> {
+                val grams = if (lower.contains("mg") && !lower.contains(" g")) number / 1000.0 else number
+                labelSodiumToSalt(grams)
+            }
+            rule.key == "salt" && lower.contains("mg") && !lower.contains(" g") -> number / 1000.0
+            else -> number
+        }
         values.putIfAbsent(rule.key, v)
     }
     val nutrients = LabelNutrients(
@@ -166,7 +179,7 @@ fun parseLabelLines(lines: List<String>): LabelParseResult {
         fatG = values["fat"],
         saturatedFatG = values["saturated"],
         fiberG = values["fiber"],
-        saltG = values["salt"],
+        saltG = values["salt"] ?: values["sodium"],
         portionGrams = values["portion"],
     )
     val invalid = validateLabelNutrients(nutrients)

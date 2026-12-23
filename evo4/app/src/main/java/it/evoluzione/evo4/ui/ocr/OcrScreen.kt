@@ -126,6 +126,7 @@ fun OcrScreen(
                                     else if (c.sets != null && c.durationSeconds != null) "${c.sets}×${ocrDurationTargetText(c.durationSeconds)}"
                                     else "serie/ripetizioni non lette") +
                                 (c.weightKg?.let { " · ${formatOcrWeight(it)} kg" } ?: " · peso non letto") +
+                                (c.rpe?.let { " · ${ocrRpeText(it)}" } ?: "") +
                                 " · ${ocrStatusLabel(c.status)}",
                             style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim,
                             modifier = Modifier.weight(1f))
