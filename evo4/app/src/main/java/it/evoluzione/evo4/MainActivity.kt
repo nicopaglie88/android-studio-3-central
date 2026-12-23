@@ -235,6 +235,25 @@ class MainActivity : ComponentActivity() {
                 override fun writeRaw(raw: String) { manualSessionPrefs.edit().putString("registro", raw).apply() }
             })
         manualSessionViewModel.load()
+        // Passo 358 (fronte 7): cablaggio del controller di monitoraggio
+        // (passo 357) in Allenamento. Stato vero dal controller, tick
+        // persistiti in «evo4_monitor», risultato del motore inoltrato
+        // al ManualSessionViewModel (vista Rilevamenti + combacio allo
+        // stop manuale). Avvio SOLO esplicito dalla schermata; NON e'
+        // un servizio foreground 24/7. Client BLE non agganciato qui:
+        // i tick portano la cadenza del contapassi (HR dichiarato assente).
+        val monitorPrefs = getSharedPreferences("evo4_monitor", MODE_PRIVATE)
+        val sessionMonitorViewModel = it.evoluzione.evo4.ui.sessioni.SessionMonitorViewModel(
+            object : it.evoluzione.evo4.ui.sessioni.SessionMonitorStore {
+                override fun readRaw(): String? = monitorPrefs.getString("ticks", null)
+                override fun writeRaw(raw: String) { monitorPrefs.edit().putString("ticks", raw).apply() }
+            })
+        val sessionMonitorController = it.evoluzione.evo4.ui.sessioni.SessionMonitorController(this, null) { s ->
+            sessionMonitorViewModel.onControllerState(s)
+        }
+        sessionMonitorViewModel.attachController(sessionMonitorController)
+        sessionMonitorViewModel.onDetection = { result, ticks -> manualSessionViewModel.setMonitor(result, ticks) }
+        sessionMonitorViewModel.load()
         val sedutaViewModel = SedutaViewModel(repository)
         val planEditViewModel = PlanEditViewModel(repository)
         val diarioViewModel = DiarioViewModel(repository)
@@ -1623,12 +1642,17 @@ class MainActivity : ComponentActivity() {
                         val manualControl by manualSessionViewModel.control.collectAsState()
                         val sessionsView by manualSessionViewModel.view.collectAsState()
                         val manualMessage by manualSessionViewModel.message.collectAsState()
+                        val monitorState by sessionMonitorViewModel.state.collectAsState()
                         AllenamentoScreen(currentAllenamento,
                             manualControl = manualControl,
                             sessionsView = sessionsView,
                             manualMessage = manualMessage,
                             onManualStart = { t -> manualSessionViewModel.start(t, System.currentTimeMillis() / 1000) },
                             onManualStop = { manualSessionViewModel.stop(System.currentTimeMillis() / 1000) },
+                            monitorStatus = it.evoluzione.evo4.ui.sessioni.SessionMonitorLogic.statusText(monitorState),
+                            monitorRunning = monitorState.running,
+                            onMonitorStart = { sessionMonitorViewModel.startMonitor(System.currentTimeMillis() / 1000) },
+                            onMonitorStop = { sessionMonitorViewModel.stopMonitor() },
                             onBack = { showAllenamento = false },
                             onStartDay = { planId, dayPos ->
                                 allenamentoViewModel.startDay(planId, dayPos) { sessionId ->

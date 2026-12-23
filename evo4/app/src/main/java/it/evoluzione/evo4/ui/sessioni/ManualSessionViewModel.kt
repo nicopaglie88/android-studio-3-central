@@ -13,9 +13,10 @@ interface ManualSessionStore {
 /**
  * ViewModel controlli manuali + vista Rilevamenti (passo 356, fronte 7).
  * Avvio/stop passano dalla logica pura del passo 356; lo stop fonde con
- * le sessioni automatiche NOTE al ViewModel (vuote finche' il servizio
- * di monitoraggio non e' cablato: la fusione dichiara NON_RILEVATA,
- * mai un combacio inventato). Ogni mutazione riuscita persiste subito.
+ * le sessioni automatiche NOTE al ViewModel: dal passo 358 sono quelle
+ * REALI del monitoraggio (setMonitor); senza monitoraggio la fusione
+ * dichiara NON_RILEVATA, mai un combacio inventato. Ogni mutazione
+ * riuscita persiste subito.
  */
 class ManualSessionViewModel(private val store: ManualSessionStore) : ViewModel() {
 
@@ -28,13 +29,27 @@ class ManualSessionViewModel(private val store: ManualSessionStore) : ViewModel(
     private val _view = MutableStateFlow(buildSessionsView(null, emptyList(), monitoringConnected = false))
     val view: StateFlow<SessionsViewState> = _view
 
+    // Passo 358: risultato REALE del monitoraggio (motore 355 sui tick
+    // del controller 357), inoltrato dal SessionMonitorViewModel.
+    private var monitorResult: DetectionResult? = null
+    private var monitorTicks: List<DetectionTick> = emptyList()
+    private var monitorConnected: Boolean = false
+
     fun load() {
         _control.value = parseManualControl(store.readRaw())
         refreshView()
     }
 
+    /** Il monitoraggio dichiara le sue automatiche: da qui la vista le mostra e lo stop manuale fonde con esse. */
+    fun setMonitor(result: DetectionResult, ticks: List<DetectionTick>) {
+        monitorResult = result
+        monitorTicks = ticks
+        monitorConnected = true
+        refreshView()
+    }
+
     private fun refreshView() {
-        _view.value = buildSessionsView(null, _control.value.closed, monitoringConnected = false)
+        _view.value = buildSessionsView(monitorResult, _control.value.closed, monitoringConnected = monitorConnected)
     }
 
     private fun apply(result: ManualControlResult) {
@@ -47,5 +62,9 @@ class ManualSessionViewModel(private val store: ManualSessionStore) : ViewModel(
 
     fun start(type: ManualSessionType, nowSec: Long) = apply(startManual(_control.value, type, nowSec))
 
-    fun stop(nowSec: Long) = apply(stopManual(_control.value, nowSec))
+    fun stop(nowSec: Long) {
+        val start = _control.value.activeStartSec
+        val hr = if (start != null) SessionMonitorLogic.hrSamplesIn(monitorTicks, start, nowSec) else emptyList()
+        apply(stopManual(_control.value, nowSec, monitorResult?.sessions ?: emptyList(), hr))
+    }
 }

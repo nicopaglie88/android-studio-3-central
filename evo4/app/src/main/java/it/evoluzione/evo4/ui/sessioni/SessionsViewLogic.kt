@@ -44,7 +44,10 @@ fun buildSessionsView(
         "${m.type} ${hhmm(m.startSec)}–${hhmm(m.endSec)} (${durText(m.durationSec)}) · ${verdictText(m)}"
     }
     val empty = if (autoRows.isEmpty() && manualRows.isEmpty())
-        "nessuna sessione registrata: avvia una sessione manuale oppure attendi il cablaggio del monitoraggio"
+        if (monitoringConnected)
+            "nessuna sessione registrata: avvia il monitoraggio o una sessione manuale"
+        else
+            "nessuna sessione registrata: avvia una sessione manuale oppure attendi il cablaggio del monitoraggio"
     else null
     return SessionsViewState(monitoringConnected, note, autoRows, discardedRows, manualRows, empty)
 }

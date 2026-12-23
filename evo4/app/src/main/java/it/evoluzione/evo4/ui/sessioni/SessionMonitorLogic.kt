@@ -91,6 +91,10 @@ object SessionMonitorLogic {
         return out to rejected
     }
 
+    /** Campioni HR (istante, bpm) del registro nella finestra [fromSec, toSec]: alimentano l'analisi sforzo alla chiusura manuale (passo 358). */
+    fun hrSamplesIn(ticks: List<DetectionTick>, fromSec: Long, toSec: Long): List<Pair<Long, Int>> =
+        ticks.filter { it.atSec in fromSec..toSec }.mapNotNull { t -> t.hrBpm?.let { t.atSec to it } }
+
     /** Testo di stato onesto per la vista: mai «attivo» senza avvio esplicito. */
     fun statusText(state: MonitorState): String = when {
         !state.running -> "Monitoraggio non attivo: le sessioni automatiche non vengono rilevate"

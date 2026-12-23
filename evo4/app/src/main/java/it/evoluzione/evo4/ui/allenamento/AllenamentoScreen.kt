@@ -38,6 +38,10 @@ fun AllenamentoScreen(
     manualMessage: String? = null,
     onManualStart: (it.evoluzione.evo4.ui.sessioni.ManualSessionType) -> Unit = {},
     onManualStop: () -> Unit = {},
+    monitorStatus: String? = null,
+    monitorRunning: Boolean = false,
+    onMonitorStart: () -> Unit = {},
+    onMonitorStop: () -> Unit = {},
 ) {
     Scaffold(containerColor = EvoTokens.Bg) { padding ->
         Column(
@@ -88,6 +92,18 @@ fun AllenamentoScreen(
                     Text("Rilevamenti", style = MaterialTheme.typography.titleMedium.copy(fontSize = AppDensity.ENTRY_TITLE_SP.sp), color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
                     Text(sessionsView.monitoringNote, style = MaterialTheme.typography.bodySmall.copy(fontSize = AppDensity.SMALL_SP.sp), color = EvoTokens.SilverDim)
+                    monitorStatus?.let { st ->
+                        Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
+                        Text(st, style = MaterialTheme.typography.bodySmall.copy(fontSize = AppDensity.SMALL_SP.sp), color = EvoTokens.Silver)
+                        Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
+                        if (monitorRunning) {
+                            Text("Ferma monitoraggio", style = MaterialTheme.typography.bodyMedium.copy(fontSize = AppDensity.BODY_SP.sp), color = EvoTokens.Primary,
+                                fontWeight = FontWeight.Bold, modifier = Modifier.clickable { onMonitorStop() })
+                        } else {
+                            Text("Avvia monitoraggio", style = MaterialTheme.typography.bodyMedium.copy(fontSize = AppDensity.BODY_SP.sp), color = EvoTokens.Primary,
+                                fontWeight = FontWeight.Bold, modifier = Modifier.clickable { onMonitorStart() })
+                        }
+                    }
                     sessionsView.emptyText?.let {
                         Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
                         Text(it, style = MaterialTheme.typography.bodySmall.copy(fontSize = AppDensity.SMALL_SP.sp), color = EvoTokens.Silver)
