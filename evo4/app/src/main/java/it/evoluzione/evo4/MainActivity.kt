@@ -31,6 +31,11 @@ import it.evoluzione.evo4.ui.detail.DetailScreen
 import it.evoluzione.evo4.ui.detail.DetailViewModel
 import it.evoluzione.evo4.ui.evoluzione.EvoluzioneScreen
 import it.evoluzione.evo4.ui.evoluzione.EvoluzioneViewModel
+import it.evoluzione.evo4.ui.evoluzione.deriveAttachmentChecklistEvidence
+import it.evoluzione.evo4.ui.evoluzione.deriveBackupChecklistEvidence
+import it.evoluzione.evo4.ui.evoluzione.deriveOtaChecklistEvidence
+import it.evoluzione.evo4.ui.evoluzione.deriveStoriciChecklistEvidence
+import it.evoluzione.evo4.ui.backup.verifyExport
 import it.evoluzione.evo4.ui.home.HomeScreen
 import it.evoluzione.evo4.ui.home.HomeViewModel
 import it.evoluzione.evo4.ui.altro.AltroScreen
@@ -44,6 +49,7 @@ import it.evoluzione.evo4.ui.account.AuthSessionStore
 import it.evoluzione.evo4.ui.account.SessionStore
 import it.evoluzione.evo4.ui.allegati.AllegatiScreen
 import it.evoluzione.evo4.ui.allegati.AllegatiViewModel
+import it.evoluzione.evo4.ui.allegati.UploadState
 import it.evoluzione.evo4.ui.notifiche.NotificheScreen
 import it.evoluzione.evo4.ui.notifiche.NotificheStore
 import it.evoluzione.evo4.ui.notifiche.NotificheViewModel
@@ -238,31 +244,31 @@ class MainActivity : ComponentActivity() {
             googleHealthRawConfigProvider = ghRawSessionConfig,
             otaChecklistProvider = {
                 val s = aggiornamentiVmRef?.state?.value
-                if (s == null) null else it.evoluzione.evo4.ui.evoluzione.deriveOtaChecklistEvidence(
+                if (s == null) null else deriveOtaChecklistEvidence(
                     s.ota.channelConnected, s.ota.available?.version?.versionCode, s.ota.installedCode,
                 )
             },
             attachmentChecklistProvider = {
                 val s = allegatiVmRef?.state?.value
-                if (s == null) null else it.evoluzione.evo4.ui.evoluzione.deriveAttachmentChecklistEvidence(
+                if (s == null) null else deriveAttachmentChecklistEvidence(
                     s.uploadsEnabled,
-                    s.queue.count { it.state == it.evoluzione.evo4.ui.allegati.UploadState.UPLOADED },
-                    s.queue.count { it.state == it.evoluzione.evo4.ui.allegati.UploadState.LOCAL_ONLY },
-                    s.queue.count { it.state == it.evoluzione.evo4.ui.allegati.UploadState.QUEUED },
+                    s.queue.count { it.state == UploadState.UPLOADED },
+                    s.queue.count { it.state == UploadState.LOCAL_ONLY },
+                    s.queue.count { it.state == UploadState.QUEUED },
                 )
             },
             backupChecklistProvider = {
                 val s = backupVmRef?.state?.value
-                if (s == null) null else it.evoluzione.evo4.ui.evoluzione.deriveBackupChecklistEvidence(
+                if (s == null) null else deriveBackupChecklistEvidence(
                     exportBuilt = s.exportJson.isNotEmpty(),
                     countsEmpty = s.counts.isEmpty,
                     checksumOk = s.exportJson.isNotEmpty() &&
-                        it.evoluzione.evo4.ui.backup.verifyExport(s.exportJson).ok,
+                        verifyExport(s.exportJson).ok,
                 )
             },
             storiciChecklistProvider = {
                 val s = storiciVmRef?.state?.value
-                if (s == null) null else it.evoluzione.evo4.ui.evoluzione.deriveStoriciChecklistEvidence(
+                if (s == null) null else deriveStoriciChecklistEvidence(
                     built = true,
                     weightRows = s.sections.getOrNull(0)?.rows?.size ?: 0,
                     mealRows = s.sections.getOrNull(1)?.rows?.size ?: 0,
