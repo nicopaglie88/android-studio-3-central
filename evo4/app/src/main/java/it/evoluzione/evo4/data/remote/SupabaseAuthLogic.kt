@@ -94,6 +94,53 @@ fun buildPasswordSignInRequest(
     )
 }
 
+/**
+ * Richiesta di RINNOVO della sessione (passo 412, guasto provato sul
+ * campo il 2026-12-23 22:27 sulla EVO4-723: login delle 21:07 valido,
+ * alle 22:27 sessione «scaduta» senza rinnovo — il refresh token era
+ * salvato ma nessun codice lo usava). Endpoint GoTrue
+ * `POST /auth/v1/token?grant_type=refresh_token`; il refresh token
+ * vive solo nel corpo, mai in URL/log/stato. Null se mancano
+ * base/chiave/refresh token: rinnovo non tentato, dichiarato.
+ */
+fun buildRefreshTokenRequest(
+    baseUrl: String,
+    apiKey: String,
+    refreshToken: String?,
+): SupabaseSignInRequest? {
+    val base = baseUrl.trim().trimEnd('/')
+    val key = apiKey.trim()
+    val refresh = refreshToken?.trim().orEmpty()
+    if (base.isEmpty() || key.isEmpty() || refresh.isEmpty()) return null
+    return SupabaseSignInRequest(
+        method = "POST",
+        url = "$base/auth/v1/token?grant_type=refresh_token",
+        headers = mapOf(
+            "apikey" to key,
+            "Content-Type" to "application/json",
+        ),
+        body = "{\"refresh_token\":\"" + jsonEscape(refresh) + "\"}",
+    )
+}
+
+/**
+ * Serve il rinnovo SOLO con sessione presente, access token non piu'
+ * valido (margine incluso) e refresh token salvato. Sessione valida o
+ * senza refresh token = nessun rinnovo (nel secondo caso serve un
+ * nuovo accesso, dichiarato dagli stati).
+ */
+fun sessionNeedsRefresh(session: SupabaseAuthSession?, nowEpochMs: Long): Boolean =
+    session != null && !session.isValidAt(nowEpochMs) && !session.refreshToken.isNullOrBlank()
+
+/**
+ * Dopo un rinnovo fallito la sessione salvata si cancella SOLO se il
+ * server ha rifiutato il refresh token (400/401: scaduto o revocato —
+ * tenerla replicherebbe il rifiuto a ogni avvio). Errori di rete o di
+ * server conservano la sessione: il rinnovo si ritenta al giro dopo.
+ */
+fun shouldClearSessionAfterRefreshFailure(kind: SupabaseSignInFailure): Boolean =
+    kind == SupabaseSignInFailure.INVALID_CREDENTIALS
+
 enum class SupabaseSignInFailure { INVALID_CREDENTIALS, HTTP_ERROR, MALFORMED, NOT_ATTEMPTED }
 
 sealed class SupabaseSignInResult {
@@ -242,5 +289,7 @@ fun authUserTokenPresent(session: SupabaseAuthSession?, nowEpochMs: Long): Boole
 fun authSessionStatusText(session: SupabaseAuthSession?, nowEpochMs: Long): String = when {
     session == null -> "Accesso Supabase: nessuna sessione in app; login non ancora eseguito"
     session.isValidAt(nowEpochMs) -> "Accesso Supabase: sessione attiva per ${session.email}"
+    !session.refreshToken.isNullOrBlank() ->
+        "Accesso Supabase: sessione scaduta per ${session.email}; rinnovo automatico con il token salvato"
     else -> "Accesso Supabase: sessione scaduta per ${session.email}; serve un nuovo accesso"
 }

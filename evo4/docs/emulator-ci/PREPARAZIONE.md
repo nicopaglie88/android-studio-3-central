@@ -232,3 +232,14 @@ strumentato è stato eseguito.
   sessione, almeno 7 giorni plausibili (30-120 bpm), giorno stesso
   escluso; altrimenti sforzo senza base, mai stimata. Scenari (11),
   artefatti schermate chiave (7) e regressioni da campo (3) invariati.
+
+## Aggiunto al passo 412
+
+- Scenario `schermate_chiave` esteso (guasto sessione scaduta senza
+  rinnovo, provato sul campo il 2026-12-23 sulla EVO4-723): la
+  sessione di accesso salvata scaduta ma col refresh token si rinnova
+  da sola all'avvio o aprendo Account e viene persistita; rifiuto del
+  server = dichiarato con invito al nuovo accesso; errore di rete =
+  sessione conservata e fallimento dichiarato, mai un rinnovo
+  presunto. Scenari (11), artefatti schermate chiave (7) e
+  regressioni da campo (3) invariati.

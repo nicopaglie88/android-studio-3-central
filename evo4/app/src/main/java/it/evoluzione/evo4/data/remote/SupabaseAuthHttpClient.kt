@@ -88,4 +88,34 @@ class SupabaseAuthHttpClient(
         val (status, body) = poster.post(request)
         return parsePasswordSignInResponse(status, body, email, nowEpochMs)
     }
+
+    /**
+     * Rinnovo automatico della sessione col refresh token salvato
+     * (passo 412). Senza configurazione o senza refresh token =
+     * NOT_ATTEMPTED dichiarato, nessuna richiesta. La risposta GoTrue
+     * del rinnovo ha la stessa forma del login (stesso parser, email
+     * della sessione salvata); se la risposta non porta un nuovo
+     * refresh token, si conserva quello salvato (mai perderlo in
+     * silenzio: senza, il rinnovo successivo sarebbe impossibile).
+     */
+    fun refreshSession(session: SupabaseAuthSession, nowEpochMs: Long): SupabaseSignInResult {
+        if (!isConfigured) {
+            return SupabaseSignInResult.Failure(
+                SupabaseSignInFailure.NOT_ATTEMPTED,
+                "chiave per-progetto assente: rinnovo non tentato",
+            )
+        }
+        val request = buildRefreshTokenRequest(baseUrl, apiKey, session.refreshToken)
+            ?: return SupabaseSignInResult.Failure(
+                SupabaseSignInFailure.NOT_ATTEMPTED,
+                "refresh token assente nella sessione salvata: rinnovo non tentato, serve un nuovo accesso",
+            )
+        val (status, body) = poster.post(request)
+        val result = parsePasswordSignInResponse(status, body, session.email, nowEpochMs)
+        return if (result is SupabaseSignInResult.Success && result.session.refreshToken.isNullOrBlank()) {
+            SupabaseSignInResult.Success(result.session.copy(refreshToken = session.refreshToken))
+        } else {
+            result
+        }
+    }
 }

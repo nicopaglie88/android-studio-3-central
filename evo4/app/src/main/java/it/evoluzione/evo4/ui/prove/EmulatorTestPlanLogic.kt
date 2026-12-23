@@ -78,6 +78,7 @@ val EmulatorTestPlan: List<EmulatorScenario> = listOf(
             "Alla chiusura di una sessione manuale (passo 409) l'analisi sforzo usa i campioni respiro dei tick nella finestra manuale: respiro medio solo con campioni reali sufficienti, altrimenti «respiro n.d.» anche per la sessione manuale",
             "Il respiro nei tick arriva dal poll Health Connect del servizio di monitoraggio (passo 410): il permesso READ_RESPIRATORY_RATE e' tra quelli richiesti (11 in totale); senza permesso o senza campioni, i tick portano respiro n.d.; un campione piu' vecchio di 5 minuti o fuori banda 4-60 atti/min non entra mai nei tick come valore attuale",
             "L'analisi sforzo dichiara la base FC a riposo solo se reale (passo 411): calcolata dai valori giornalieri resting_hr_bpm dei 28 giorni prima del giorno della sessione, con almeno 7 giorni plausibili (30-120 bpm) e il giorno stesso escluso; con meno giorni o senza dati, le sessioni automatiche e manuali mostrano lo sforzo senza base, mai una base stimata o del giorno stesso",
+            "La sessione di accesso si rinnova da sola (passo 412): con una sessione salvata scaduta ma col refresh token, all'avvio o aprendo Account l'app la rinnova e la persiste senza nuovo login; se il server rifiuta il rinnovo, Account lo dichiara e chiede un nuovo accesso; un errore di rete non cancella la sessione e il fallimento e' dichiarato, mai un rinnovo presunto",
         ),
         artifactIds = listOf("logcat", "screenshot_allenamento", "screenshot_diario", "screenshot_altro", "screenshot_evoluzione"),
     ),

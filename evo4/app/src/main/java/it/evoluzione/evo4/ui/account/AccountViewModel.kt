@@ -2,10 +2,13 @@ package it.evoluzione.evo4.ui.account
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import it.evoluzione.evo4.data.remote.SupabaseAuthSession
 import it.evoluzione.evo4.data.remote.SupabaseSignInFailure
 import it.evoluzione.evo4.data.remote.SupabaseSignInResult
 import it.evoluzione.evo4.data.remote.deserializeAuthSession
 import it.evoluzione.evo4.data.remote.serializeAuthSession
+import it.evoluzione.evo4.data.remote.sessionNeedsRefresh
+import it.evoluzione.evo4.data.remote.shouldClearSessionAfterRefreshFailure
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -35,6 +38,7 @@ class AccountViewModel(
     private val authStore: AuthSessionStore? = null,
     private val apiKeyPresent: Boolean = false,
     private val signInFn: ((String, String, Long) -> SupabaseSignInResult)? = null,
+    private val refreshFn: ((SupabaseAuthSession, Long) -> SupabaseSignInResult)? = null,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow<AccountUiState?>(null)
@@ -45,6 +49,47 @@ class AccountViewModel(
 
     private var signingIn = false
     private var authMessage: String? = null
+    private var refreshing = false
+    private var refreshAttemptedForExpiresAt: Long = Long.MIN_VALUE
+
+    /**
+     * Rinnovo automatico della sessione scaduta (passo 412, guasto
+     * provato sul campo: sessione salvata scaduta dopo ~1 ora senza
+     * rinnovo). Parte da load() e dall'avvio in MainActivity: se la
+     * sessione salvata non e' piu' valida ma ha il refresh token, UN
+     * tentativo di rinnovo per quella scadenza (mai un ciclo): esito
+     * positivo = sessione aggiornata persistita; rifiuto del server
+     * (refresh scaduto/revocato) = sessione cancellata e invito al
+     * nuovo accesso dichiarato; errore di rete/server = sessione
+     * conservata e fallimento dichiarato, ritentato al prossimo avvio.
+     */
+    fun ensureSessionFresh(nowEpochMs: Long = System.currentTimeMillis()) {
+        val fn = refreshFn ?: return
+        val session = deserializeAuthSession(authStore?.readRaw()) ?: return
+        if (refreshing || !sessionNeedsRefresh(session, nowEpochMs)) return
+        if (refreshAttemptedForExpiresAt == session.expiresAtEpochMs) return
+        refreshAttemptedForExpiresAt = session.expiresAtEpochMs
+        refreshing = true
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) { fn(session, System.currentTimeMillis()) }
+            refreshing = false
+            when (result) {
+                is SupabaseSignInResult.Success -> {
+                    authStore?.writeRaw(serializeAuthSession(result.session))
+                    authMessage = "Sessione rinnovata automaticamente per ${result.session.email}"
+                }
+                is SupabaseSignInResult.Failure -> {
+                    if (shouldClearSessionAfterRefreshFailure(result.kind)) {
+                        authStore?.writeRaw(serializeAuthSession(null))
+                        authMessage = "Sessione scaduta e rinnovo rifiutato dal server (${result.detail}): serve un nuovo accesso"
+                    } else {
+                        authMessage = "Rinnovo automatico non riuscito (${result.detail}): sessione conservata, nuovo tentativo al prossimo avvio"
+                    }
+                }
+            }
+            load()
+        }
+    }
 
     fun load(nowEpochMs: Long = System.currentTimeMillis()) {
         // Passo 407: la testata Account riflette la SESSIONE AUTH REALE
@@ -53,6 +98,7 @@ class AccountViewModel(
         val authEmail = if (authSession?.isValidAt(nowEpochMs) == true) authSession.email else null
         _state.value = buildAccountState(parseSession(store.readRaw() ?: ""), nowEpochMs, authEmail)
         refreshAuth(nowEpochMs)
+        ensureSessionFresh(nowEpochMs)
     }
 
     private fun refreshAuth(nowEpochMs: Long) {

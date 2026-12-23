@@ -820,7 +820,14 @@ class MainActivity : ComponentActivity() {
                 authPrefs.edit().putString("session", raw).apply()
             }
         }, apiKeyPresent = BuildConfig.SUPABASE_API_KEY.isNotBlank(),
-            signInFn = { email, password, now -> supabaseAuthClient.signIn(email, password, now) })
+            signInFn = { email, password, now -> supabaseAuthClient.signIn(email, password, now) },
+            refreshFn = { session, now -> supabaseAuthClient.refreshSession(session, now) })
+        // Passo 412: rinnovo automatico all'avvio — una sessione salvata
+        // scaduta col refresh token viene rinnovata qui, senza aspettare
+        // l'apertura della pagina Account, cosi' anche i giri grezzi in
+        // Evoluzione (che leggono la sessione salvata a ogni giro)
+        // trovano il token rinnovato persistito.
+        accountViewModel.ensureSessionFresh()
         val settingsPrefs = getSharedPreferences("evo4_settings", MODE_PRIVATE)
         val impostazioniViewModel = ImpostazioniViewModel(object : SettingsStore {
             override fun readRaw(): String? = settingsPrefs.getString("settings", null)
