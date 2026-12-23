@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import it.evoluzione.evo4.data.googlehealth.GoogleHealthFetchOutcome
 import it.evoluzione.evo4.data.googlehealth.GoogleHealthImport
 import it.evoluzione.evo4.data.googlehealth.GoogleHealthMappingResult
+import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawAuthBridge
 import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawImport
 import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawImportBuild
 import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawReadConfig
@@ -124,7 +125,24 @@ class EvoluzioneViewModel(
      * Default = chiave assente (stato onesto di oggi senza setup).
      */
     private val googleHealthRawConfig: GoogleHealthRawReadConfig = GoogleHealthRawReadConfig(),
+    /**
+     * Ponte sessione Auth -> lettore grezzi (passo 353): provider
+     * valutato A OGNI giro, cosi' il lettore usa il token della
+     * sessione di accesso CORRENTE (salvata da Account dopo il login),
+     * non quello — assente — al momento della creazione del ViewModel.
+     * Null = solo lettore/config fissi sopra (test host e default).
+     */
+    private val googleHealthRawReaderProvider: (() -> (suspend (List<String>) -> GoogleHealthRawReadResult)?)? = null,
+    private val googleHealthRawConfigProvider: (() -> GoogleHealthRawReadConfig)? = null,
 ) : ViewModel() {
+
+    /** Lettore grezzi effettivo per questo giro: provider di sessione se presente, altrimenti quello fisso. */
+    private fun resolveRawReader(): (suspend (List<String>) -> GoogleHealthRawReadResult)? =
+        googleHealthRawReaderProvider?.invoke() ?: googleHealthRawReader
+
+    /** Config grezzi effettiva per i testi di readiness: provider di sessione se presente. */
+    private fun resolveRawConfig(): GoogleHealthRawReadConfig =
+        googleHealthRawConfigProvider?.invoke() ?: googleHealthRawConfig
 
     private val _state = MutableStateFlow<EvoluzioneUiState?>(null)
     val state: StateFlow<EvoluzioneUiState?> = _state
@@ -246,9 +264,9 @@ class EvoluzioneViewModel(
      */
     fun importGoogleHealthRaw(today: LocalDate = LocalDate.now()) {
         if (ghRawRunning) return
-        val reader = googleHealthRawReader
+        val reader = resolveRawReader()
         if (reader == null) {
-            ghRawResultText = GoogleHealthRawTransport.readinessText(googleHealthRawConfig)
+            ghRawResultText = GoogleHealthRawTransport.readinessText(resolveRawConfig())
             viewModelScope.launch { refresh(today) }
             return
         }
@@ -344,6 +362,56 @@ class EvoluzioneViewModel(
     }
 
     /**
+     * Sincronizzazione STORICO dai grezzi (passo 353, obiettivo serale:
+     * accesso -> dati in Home). Stesso lettore del giro breve, ma sulla
+     * finestra storica completa di [GoogleHealthRawAuthBridge]
+     * (archivio dal 2026-10-07 a oggi): solo un giro OK persiste, via
+     * EvoRepository.applyGoogleHealth (idempotente, nessun duplicato
+     * al giro successivo), e i valori giornalieri persistiti sono gli
+     * stessi che la Home carica dai snapshot locali — al ritorno da
+     * Evoluzione MainActivity ricarica la Home (onBack -> load), che
+     * mostra dati veri, obiettivi e analisi del mattino. Senza lettore
+     * (chiave assente) o senza sessione valida il giro dichiara
+     * l'esito reale (readiness / rifiuto RLS): mai dati presunti.
+     * Doppia pressione mentre legge = ignorata.
+     */
+    fun importGoogleHealthRawHistory(today: LocalDate = LocalDate.now()) {
+        if (ghRawRunning) return
+        val reader = resolveRawReader()
+        if (reader == null) {
+            ghRawResultText = GoogleHealthRawTransport.readinessText(resolveRawConfig())
+            viewModelScope.launch { refresh(today) }
+            return
+        }
+        val windowDates = GoogleHealthRawAuthBridge.historyWindowDates(today.toString())
+        if (windowDates.isEmpty()) {
+            ghRawResultText = GoogleHealthRawAuthBridge.historyWindowText(windowDates)
+            viewModelScope.launch { refresh(today) }
+            return
+        }
+        ghRawRunning = true
+        _state.value = _state.value?.copy(ghRawRunning = true)
+        viewModelScope.launch {
+            val result = reader(windowDates)
+            ghRawResultText = if (result.state == GoogleHealthRawReadState.OK && result.build != null) {
+                ghRawLastBuild = result.build
+                ghRawHistory = GoogleHealthRawSessionHistoryLogic.record(ghRawHistory, result.build)
+                val applied = repository.applyGoogleHealth(result.build.outcome.mapping)
+                GoogleHealthRawAuthBridge.historyWindowText(windowDates) + " · " +
+                    GoogleHealthRawImport.summarize(
+                        result.build, applied,
+                        freshnessReferenceIso = java.time.Instant.now().toString(),
+                    ) +
+                    if (result.truncated) " · lettura troncata al tetto pagine: dati oltre il tetto non letti" else ""
+            } else {
+                GoogleHealthRawAuthBridge.historyWindowText(windowDates) + " · " + result.summary
+            }
+            ghRawRunning = false
+            refresh(today)
+        }
+    }
+
+    /**
      * Esito del launcher permessi HC (passo 29): [granted] è l'insieme
      * REALE restituito da PermissionController.createRequestPermissionResultContract.
      * Aggiorna stato fonte ed esito dichiarato; non legge e non scrive dati
@@ -390,7 +458,7 @@ class EvoluzioneViewModel(
             // altrimenti readiness sulla config reale cablata in app
             // (chiave assente, o presente ma RLS senza percorso dedicato).
             ghRawText = ghRawResultText
-                ?: GoogleHealthRawTransport.readinessText(googleHealthRawConfig),
+                ?: GoogleHealthRawTransport.readinessText(resolveRawConfig()),
             ghRawRunning = ghRawRunning,
             // Passo 254: l'etichetta dichiara la finestra del prossimo giro.
             ghRawImportLabel = GoogleHealthRawRefetchWindow.importLabel(ghRawLastBuild),

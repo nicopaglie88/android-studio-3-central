@@ -198,10 +198,31 @@ class MainActivity : ComponentActivity() {
         val ghRawConfig = it.evoluzione.evo4.data.googlehealth.GoogleHealthRawWiring
             .configFromBuildKey(BuildConfig.SUPABASE_API_KEY)
         val ghRawReader = it.evoluzione.evo4.data.googlehealth.GoogleHealthRawWiring.createReader(ghRawConfig)
+        // Passo 353 (obiettivo serale: accesso -> dati in Home): ponte
+        // dalla sessione Auth salvata in Account (prefs «evo4_auth»,
+        // stessa chiave dello store di AccountViewModel piu' sotto) al
+        // lettore grezzi. I provider leggono la sessione A OGNI giro:
+        // dopo il login in Account, i giri in Evoluzione viaggiano col
+        // JWT dell'utente (header Authorization via trasporto, mai in
+        // URL) e la policy RLS applicata il 2026-12-23 puo' concedere
+        // la lettura; senza sessione valida resta la sola chiave e
+        // l'esito reale dichiarato.
+        val authPrefsEarly = getSharedPreferences("evo4_auth", MODE_PRIVATE)
+        val ghRawSessionConfig: () -> it.evoluzione.evo4.data.googlehealth.GoogleHealthRawReadConfig = {
+            it.evoluzione.evo4.data.googlehealth.GoogleHealthRawAuthBridge.configForSession(
+                BuildConfig.SUPABASE_API_KEY,
+                it.evoluzione.evo4.data.remote.deserializeAuthSession(authPrefsEarly.getString("session", null)),
+                System.currentTimeMillis(),
+            )
+        }
         val evoluzioneViewModel = EvoluzioneViewModel(
             repository, it.evoluzione.evo4.data.health.HealthConnectReader(this),
             googleHealthRawReader = ghRawReader,
             googleHealthRawConfig = ghRawConfig,
+            googleHealthRawReaderProvider = {
+                it.evoluzione.evo4.data.googlehealth.GoogleHealthRawWiring.createReader(ghRawSessionConfig())
+            },
+            googleHealthRawConfigProvider = ghRawSessionConfig,
         )
         val detailViewModel = DetailViewModel(repository)
         val allenamentoViewModel = AllenamentoViewModel(repository)
@@ -1603,6 +1624,7 @@ class MainActivity : ComponentActivity() {
                             onImportHealthConnect = { evoluzioneViewModel.importHealthConnect() },
                             onImportGoogleHealth = { evoluzioneViewModel.importGoogleHealth() },
                             onImportGoogleHealthRaw = { evoluzioneViewModel.importGoogleHealthRaw() },
+                            onImportGoogleHealthRawHistory = { evoluzioneViewModel.importGoogleHealthRawHistory() },
                             onRequestHealthConnectPermissions = {
                                 hcPermissionLauncher.launch(
                                     it.evoluzione.evo4.data.health.HealthConnectPermissionRequest.permissionsToRequest()

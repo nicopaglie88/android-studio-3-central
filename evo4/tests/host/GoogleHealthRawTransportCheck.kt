@@ -22,7 +22,7 @@ fun main() {
     check(GoogleHealthRawTransport.readinessText(GoogleHealthRawReadConfig()).contains("chiave per-progetto assente")) {
         "readiness senza chiave" }
     check(GoogleHealthRawTransport.readinessText(cfg).contains("nessun utente autenticato")) { "readiness con chiave senza utente onesta" }
-    check(GoogleHealthRawTransport.readinessText(GoogleHealthRawReadConfig(apiKey = "CHIAVE-DI-PROVA", accessToken = "TOKEN-UTENTE")).contains("non ancora applicata")) { "readiness con utente: policy preparata non applicata" }
+    check(GoogleHealthRawTransport.readinessText(GoogleHealthRawReadConfig(apiKey = "CHIAVE-DI-PROVA", accessToken = "TOKEN-UTENTE")).contains("applicata e verificata")) { "readiness con utente: policy applicata e verificata, giro reale mancante (passo 353)" }
     val noKey = runCatching { GoogleHealthRawTransport.rawRowsRequest(GoogleHealthRawReadConfig()) }
     check(noKey.isFailure) { "richiesta senza chiave rifiutata" }
 

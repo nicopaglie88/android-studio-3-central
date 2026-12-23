@@ -26,7 +26,7 @@ import it.evoluzione.evo4.ui.theme.EvoTokens
  * una voce al catalogo, senza rifare la schermata.
  */
 @Composable
-fun EvoluzioneScreen(state: EvoluzioneUiState, onBack: () -> Unit = {}, onSyncNow: () -> Unit = {}, onImportHealthConnect: () -> Unit = {}, onRequestHealthConnectPermissions: () -> Unit = {}, onImportGoogleHealth: () -> Unit = {}, onImportGoogleHealthRaw: () -> Unit = {}) {
+fun EvoluzioneScreen(state: EvoluzioneUiState, onBack: () -> Unit = {}, onSyncNow: () -> Unit = {}, onImportHealthConnect: () -> Unit = {}, onRequestHealthConnectPermissions: () -> Unit = {}, onImportGoogleHealth: () -> Unit = {}, onImportGoogleHealthRaw: () -> Unit = {}, onImportGoogleHealthRawHistory: () -> Unit = {}) {
     Scaffold(containerColor = EvoTokens.Bg) { padding ->
         Column(
             Modifier.padding(padding).verticalScroll(rememberScrollState())
@@ -134,6 +134,23 @@ fun EvoluzioneScreen(state: EvoluzioneUiState, onBack: () -> Unit = {}, onSyncNo
                 Text(
                     if (state.ghRawRunning) it.evoluzione.evo4.data.googlehealth.GoogleHealthRawTransport.RAW_IMPORT_RUNNING_LABEL
                     else state.ghRawImportLabel,
+                    style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold,
+                    color = if (state.ghRawRunning) EvoTokens.SilverDim else EvoTokens.Primary,
+                )
+            }
+            // Sincronizzazione storico dai grezzi (passo 353): stessa
+            // sessione di accesso, finestra completa da ottobre 2026;
+            // i valori persistiti alimentano la Home al ritorno.
+            Box(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp))
+                    .background(EvoTokens.Surface)
+                    .clickable(enabled = !state.ghRawRunning) { onImportGoogleHealthRawHistory() }
+                    .padding(vertical = AppDensity.CARD_PADDING_DP.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    if (state.ghRawRunning) it.evoluzione.evo4.data.googlehealth.GoogleHealthRawTransport.RAW_IMPORT_RUNNING_LABEL
+                    else it.evoluzione.evo4.data.googlehealth.GoogleHealthRawTransport.RAW_HISTORY_LABEL,
                     style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold,
                     color = if (state.ghRawRunning) EvoTokens.SilverDim else EvoTokens.Primary,
                 )

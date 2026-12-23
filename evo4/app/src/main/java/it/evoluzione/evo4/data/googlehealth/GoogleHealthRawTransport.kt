@@ -83,6 +83,9 @@ object GoogleHealthRawTransport {
     /** Etichetta mentre il giro di lettura grezzi e' in corso (passo 249). */
     const val RAW_IMPORT_RUNNING_LABEL: String = "Lettura grezzi Google Health in corso…"
 
+    /** Etichetta della sincronizzazione storica completa dai grezzi (passo 353). */
+    const val RAW_HISTORY_LABEL: String = "Sincronizza storico dai grezzi (da ottobre 2026)"
+
     /** Dimensione pagina PostgREST: allineata al max-rows tipico del progetto. */
     const val PAGE_SIZE: Int = 1000
 
@@ -110,10 +113,10 @@ object GoogleHealthRawTransport {
                 "la policy di lettura preparata richiede il ruolo authenticated; " +
                 "lettura non dichiarata collegata"
         else ->
-            "Google Health (grezzi): chiave e utente presenti ma lettura non dichiarata: " +
-                "la policy RLS di sola lettura e' preparata e non ancora applicata " +
-                "(serve l'ok di Nicola); finche' non e' applicata e provata con una " +
-                "lettura reale, il canale resta non collegato"
+            "Google Health (grezzi): chiave e utente autenticato presenti, policy RLS di " +
+                "sola lettura applicata e verificata (2026-12-23); lettura non dichiarata " +
+                "finche' il giro di lettura reale dall'app non riesce: usa " +
+                "«Importa dai grezzi» o la sincronizzazione dello storico"
     }
 
     /**
