@@ -475,7 +475,12 @@ class MainActivity : ComponentActivity() {
                 fun d(i: Instant) = fmtDay.format(Date.from(i))
                 fun kg(v: Double) = String.format(Locale.ITALY, "%.1f", v)
 
-                sb.append("══ ANALISI FITBIT 2.17 · PRIMARI (oggi, salvo data indicata) ══\n")
+                // Versione REALE dal pacchetto installato (2.19): mai una
+                // stringa scritta a mano — la 2.18 mostrava «2.17» perche'
+                // l'etichetta era rimasta quella vecchia pur essendo
+                // installata la versione nuova (video di Nicola, 23/12).
+                val verApp = try { packageManager.getPackageInfo(packageName, 0).versionName ?: "?" } catch (e: Exception) { "?" }
+                sb.append("══ ANALISI FITBIT $verApp · PRIMARI (oggi, salvo data indicata) ══\n")
                 val stepsRec = oggi(StepsRecord::class)
                 // Totale ufficiale Health Connect (deduplicato: niente doppi
                 // conteggi da record sovrapposti), come fa Google Health.
