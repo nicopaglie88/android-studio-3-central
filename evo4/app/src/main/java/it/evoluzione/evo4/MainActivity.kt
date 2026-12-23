@@ -595,6 +595,9 @@ class MainActivity : ComponentActivity() {
         val deviceTestReadinessViewModel = DeviceTestReadinessViewModel(object : DeviceTestReadinessStore {
             override fun readDeclaredRaw(): String? = provePrefs.getString("readiness", null)
             override fun writeDeclaredRaw(raw: String) { provePrefs.edit().putString("readiness", raw).apply() }
+        }, object : ChecklistEvidenceStore {
+            override fun readEvidenceRaw(): String? = provePrefs.getString("evidence", null)
+            override fun writeEvidenceRaw(raw: String) { provePrefs.edit().putString("evidence", raw).apply() }
         })
         val mealCopyPrefs = getSharedPreferences("evo4_copiapasti", MODE_PRIVATE)
         val mealCopyViewModel = MealCopyViewModel(object : MealTemplateStore {

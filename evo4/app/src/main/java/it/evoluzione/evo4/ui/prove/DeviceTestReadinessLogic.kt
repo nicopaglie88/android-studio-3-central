@@ -136,6 +136,8 @@ data class DeviceTestReadinessUiState(
     /** Per costruzione: la prontezza dichiarata non collauda nessuna voce. */
     val testedCount: Int = 0,
     val savedMessage: String? = null,
+    /** Sessione (passo 347): presente solo se il chiamante fornisce anche i riferimenti-prova dichiarati. */
+    val session: DeviceTestSessionState? = null,
 ) {
     val statusText: String get() = readiness.statusText
 }

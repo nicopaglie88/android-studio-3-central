@@ -16,24 +16,30 @@ import kotlinx.coroutines.flow.StateFlow
  */
 class DeviceTestReadinessViewModel(
     private val store: DeviceTestReadinessStore,
+    private val evidenceStore: ChecklistEvidenceStore? = null,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow<DeviceTestReadinessUiState?>(null)
     val state: StateFlow<DeviceTestReadinessUiState?> = _state
 
     private var declared: List<DeclaredPrerequisite> = emptyList()
+    private var evidence: List<DeclaredEvidence> = emptyList()
 
     private fun current(message: String? = null): DeviceTestReadinessUiState {
-        val s = buildDeviceTestReadinessUiState(declared)
+        var s = buildDeviceTestReadinessUiState(declared)
+        if (evidenceStore != null) s = s.copy(session = buildDeviceTestSessionState(declared, evidence))
         return if (message == null) s else s.copy(savedMessage = message)
     }
 
     private fun persist(message: String) {
-        _state.value = persistDeviceTestReadinessData(store, declared, message)
+        var s = persistDeviceTestReadinessData(store, declared, message)
+        if (evidenceStore != null) s = s.copy(session = buildDeviceTestSessionState(declared, evidence))
+        _state.value = s
     }
 
     fun load() {
         declared = parseDeclaredPrerequisites(store.readDeclaredRaw())
+        evidence = evidenceStore?.let { parseEvidence(it.readEvidenceRaw()) } ?: emptyList()
         _state.value = current()
     }
 

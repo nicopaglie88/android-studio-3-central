@@ -58,6 +58,10 @@ fun DeviceTestPlanScreen(
                     Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
                     Text(msg, style = MaterialTheme.typography.bodySmall, color = EvoTokens.Gold)
                 }
+                state.session?.let { session ->
+                    Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
+                    Text(session.statusText, style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver)
+                }
             }
             state.plan.forEach { plan ->
                 val itemReadiness = state.readiness.items.firstOrNull { it.itemId == plan.itemId }
@@ -70,6 +74,10 @@ fun DeviceTestPlanScreen(
                     Text("Area: ${plan.area}", style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
                     itemReadiness?.let { r ->
                         Text(r.statusText, style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver)
+                        Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
+                    }
+                    state.session?.items?.firstOrNull { it.itemId == plan.itemId }?.let { itemSession ->
+                        Text(itemSession.statusText, style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
                         Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
                     }
                     Text("Passi (in ordine):", style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver)
