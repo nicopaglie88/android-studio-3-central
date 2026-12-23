@@ -283,11 +283,20 @@ class EvoluzioneViewModel(
         // Passo 420: candidato con controllo di stantio sull'orologio reale.
         val candidate = holder.candidateFor(dates, System.currentTimeMillis())
         val resumeReader = if (candidate != null) resolveRawResumeReader() else null
-        return if (resumeReader != null && candidate != null) {
+        val roundResult = if (resumeReader != null && candidate != null) {
             resumeReader(dates, candidate)
         } else {
             reader(dates)
         }
+        // Passo 422: l'ESITO della ripresa si dichiara dopo il giro —
+        // completata, di nuovo parziale o fallita senza progresso —
+        // mai dedotto dal solo avviso pre-giro del passo 421.
+        ghRawResumeOutcomeText = if (resumeReader != null) {
+            it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeOutcome.outcomeFor(candidate, roundResult)
+        } else {
+            null
+        }
+        return roundResult
     }
 
     /** Config grezzi effettiva per i testi di readiness: provider di sessione se presente. */
@@ -310,6 +319,8 @@ class EvoluzioneViewModel(
     private var ghRawResultText: String? = null
     /** Passo 421: avviso di ripresa grezzi dichiarato in schermata (null = nessun parziale). */
     private var ghRawResumeNoticeText: String? = null
+    /** Passo 422: esito della ripresa grezzi dichiarato in schermata (null = nessuna ripresa tentata). */
+    private var ghRawResumeOutcomeText: String? = null
     private var ghRawRunning: Boolean = false
     /**
      * Ultimo giro grezzi OK (passo 253): guida la finestra del giro
@@ -803,6 +814,7 @@ class EvoluzioneViewModel(
                 ?: GoogleHealthRawTransport.readinessText(resolveRawConfig())) +
                 " · Cancello lettura: " + rawGateText() +
                 (ghRawResumeNoticeText?.let { " · $it" } ?: "") +
+                (ghRawResumeOutcomeText?.let { " · $it" } ?: "") +
                 (GoogleHealthRawFailureHistoryLogic.failureText(ghRawFailureHistory)?.let { " · $it" } ?: "") +
                 (GoogleHealthRawFailureHistoryLogic.recurrenceText(ghRawFailureHistory)?.let { " · $it" } ?: "") +
                 (GoogleHealthRawFailureHistoryLogic.lastFailureAgeText(ghRawFailureHistory, System.currentTimeMillis())?.let { " · $it" } ?: "") +

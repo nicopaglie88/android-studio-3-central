@@ -349,3 +349,13 @@ strumentato è stato eseguito.
   schermata, mai silenzioso; nessun avviso senza parziale reale.
   Scenari (11), artefatti schermate chiave (7) e regressioni da
   campo (3) invariati.
+
+## Aggiunto al passo 422
+
+- Scenario `schermate_chiave` esteso (fronte 1): dopo un giro
+  ripreso, l'ESITO della ripresa grezzi e' dichiarato in
+  Evoluzione — completata con pagine totali, di nuovo parziale
+  alla nuova pagina assoluta, o fallita senza progresso nuovo;
+  senza ripresa tentata nessun esito compare. Scenari (11),
+  artefatti schermate chiave (7) e regressioni da campo (3)
+  invariati.

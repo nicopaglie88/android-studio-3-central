@@ -229,3 +229,35 @@ object GoogleHealthRawResumeNotice {
         return "Ripresa grezzi dichiarata: parziale di ${current.pagesUsed} pagine conservate ($age); il giro riprende dalla pagina ${startPage + 1}"
     }
 }
+
+/**
+ * Passo 422: ESITO DELLA RIPRESA dichiarato in Evoluzione. Il passo
+ * 421 mostrava l'avviso PRIMA del giro («il giro riprende dalla
+ * pagina N»), ma l'esito reale della ripresa restava implicito nel
+ * riepilogo: completata, di nuovo parziale o mai partita. Regole:
+ * - nessuna ripresa tentata (resumeFrom nullo o non coerente) =
+ *   nessun esito (null), mai un esito di ripresa inventato;
+ * - giro ripreso COMPLETO (esito non parziale) = esito dichiarato
+ *   con pagine totali assolute del giro;
+ * - giro ripreso di nuovo PARZIALE = esito dichiarato con la nuova
+ *   pagina assoluta del fallimento, mai un completamento presunto;
+ * - giro ripreso FALLITO senza progresso nuovo (esito non parziale
+ *   e non OK) = fallimento della ripresa dichiarato alla pagina di
+ *   ripresa, mai un successo presunto.
+ */
+object GoogleHealthRawResumeOutcome {
+
+    fun outcomeFor(
+        resumeFrom: GoogleHealthRawReadResult?,
+        result: GoogleHealthRawReadResult,
+    ): String? {
+        val from = resumeFrom ?: return null
+        val startPage = GoogleHealthRawResumePlan.resumeStartPage(from) ?: return null
+        // resumeStartPage e' 0-based (passo 417): in schermata la pagina e' 1-based.
+        return when {
+            result.partial -> "Esito ripresa grezzi dichiarato: ripresa dalla pagina ${startPage + 1} di nuovo PARZIALE alla pagina ${result.failedPage ?: "?"} (pagine assolute conservate: ${result.pagesUsed}); mai un completamento presunto"
+            result.state == GoogleHealthRawReadState.OK -> "Esito ripresa grezzi dichiarato: ripresa dalla pagina ${startPage + 1} COMPLETATA, ${result.pagesUsed} pagine totali nel giro"
+            else -> "Esito ripresa grezzi dichiarato: ripresa dalla pagina ${startPage + 1} FALLITA senza progresso nuovo (stato ${result.state}); le pagine gia' conservate restano, mai un successo presunto"
+        }
+    }
+}
