@@ -243,3 +243,13 @@ strumentato è stato eseguito.
   sessione conservata e fallimento dichiarato, mai un rinnovo
   presunto. Scenari (11), artefatti schermate chiave (7) e
   regressioni da campo (3) invariati.
+
+## Aggiunto al passo 413
+
+- Scenario `schermate_chiave` esteso (gestione login, requisito
+  «rinnovo in risposta a una scadenza/401»): un 401 da una lettura
+  autenticata fa tentare il rinnovo col refresh token salvato, un
+  solo tentativo per giro; un 403 (policy/RLS) non fa tentare nessun
+  rinnovo; senza refresh token nessun rinnovo tentato ne' presunto.
+  Scenari (11), artefatti schermate chiave (7) e regressioni da
+  campo (3) invariati.

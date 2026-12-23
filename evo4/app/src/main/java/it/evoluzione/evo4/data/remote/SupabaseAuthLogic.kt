@@ -141,6 +141,26 @@ fun sessionNeedsRefresh(session: SupabaseAuthSession?, nowEpochMs: Long): Boolea
 fun shouldClearSessionAfterRefreshFailure(kind: SupabaseSignInFailure): Boolean =
     kind == SupabaseSignInFailure.INVALID_CREDENTIALS
 
+/**
+ * Passo 413 — rinnovo in risposta a un 401 (requisito gestione login
+ * 2026-12-23: rinnovo «in risposta a una scadenza/401»): una lettura
+ * autenticata rifiutata con 401 dichiara che il server non accetta
+ * piu' l'access token, anche se l'orologio locale lo crede valido.
+ * Il rinnovo col refresh token salvato si tenta UNA sola volta per
+ * giro ([alreadyAttempted]): un secondo 401 dopo il rinnovo e' un
+ * fallimento dichiarato, mai un ciclo di rinnovi. Un 403 e' un rifiuto
+ * di policy/RLS, non una scadenza: rinnovare non cambierebbe nulla e
+ * non si tenta. Altri stati (rete, 5xx) non sono scadenza. Senza
+ * refresh token salvato non c'e' nulla da rinnovare: serve un nuovo
+ * accesso, dichiarato dagli stati.
+ */
+fun shouldRefreshAfterHttpFailure(
+    httpStatus: Int?,
+    session: SupabaseAuthSession?,
+    alreadyAttempted: Boolean,
+): Boolean =
+    httpStatus == 401 && !alreadyAttempted && !session?.refreshToken.isNullOrBlank()
+
 enum class SupabaseSignInFailure { INVALID_CREDENTIALS, HTTP_ERROR, MALFORMED, NOT_ATTEMPTED }
 
 sealed class SupabaseSignInResult {
