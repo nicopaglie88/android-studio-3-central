@@ -108,6 +108,37 @@ fun labelFoodCatalogEntry(candidate: LabelCandidate?): it.evoluzione.evo4.data.m
     )
 }
 
+/**
+ * Revisione DOPO un'importazione etichetta riuscita (passo 401,
+ * fronte 2 — stessa regola del passo 400 per le schede): finora il
+ * candidato revisionato restava attivo dopo l'import nel diario, e
+ * un secondo «Importa» con quantita' o tipo pasto diversi aggirava
+ * la guardia anti-doppione del passo 364 (la firma include quantita'
+ * e tipo), creando un secondo pasto dalla stessa lettura. Ora
+ * l'importazione riuscita CONSUMA la revisione: candidato nullo e
+ * righe non riconosciute chiuse, testo che lo dichiara; una nuova
+ * importazione richiede una nuova lettura/revisione, e dal candidato
+ * consumato buildMealFromOcrLabel rifiuta con motivo dichiarato.
+ * Un'importazione RIFIUTATA non consuma nulla: la revisione resta
+ * correggibile e ritentabile.
+ */
+data class OcrLabelReviewAfterImport(
+    val candidate: LabelCandidate?,
+    val unrecognizedLines: List<String>,
+    val text: String,
+)
+
+/** Stato della revisione etichetta dopo un import riuscito: chiusa e dichiarata, mai riutilizzabile in silenzio. */
+fun consumeOcrLabelReviewAfterImport(meal: FoodMealRecord): OcrLabelReviewAfterImport =
+    OcrLabelReviewAfterImport(
+        candidate = null,
+        unrecognizedLines = emptyList(),
+        text = ocrLabelImportDoneText(meal) +
+            " Revisione chiusa dopo l'importazione (passo 401): il candidato usato non resta attivo, " +
+            "cosi' la stessa lettura non puo' creare un secondo pasto cambiando solo quantita' o tipo pasto; " +
+            "per importare di nuovo serve una nuova lettura con revisione.",
+    )
+
 /** Testo di esito importazione diario, onesto su quantita' e campi non portati. */
 fun ocrLabelImportDoneText(meal: FoodMealRecord): String {
     val item = meal.items.firstOrNull()

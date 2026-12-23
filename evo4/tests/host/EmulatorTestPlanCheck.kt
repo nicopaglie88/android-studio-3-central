@@ -7,9 +7,9 @@ fun check(cond: Boolean, msg: String) { if (!cond) throw AssertionError(msg) }
 
 fun main() {
     // Piano: 5 scenari ancorati, id stabili e unici, contenuti non vuoti.
-    check(EmulatorTestPlan.size == 10, "scenari != 10")
-    check(EmulatorTestPlan.map { it.id }.distinct().size == 10, "id scenari duplicati")
-    check(EmulatorTestPlan.map { it.id }.toSet() == setOf("install_over", "avvio", "schermate_chiave", "widget", "screenshot_schermate", "etichette_barra", "versione_visibile", "impostazioni_riorganizzate", "analisi_mattino", "ocr_import"), "id scenari inattesi")
+    check(EmulatorTestPlan.size == 11, "scenari != 11")
+    check(EmulatorTestPlan.map { it.id }.distinct().size == 11, "id scenari duplicati")
+    check(EmulatorTestPlan.map { it.id }.toSet() == setOf("install_over", "avvio", "schermate_chiave", "widget", "screenshot_schermate", "etichette_barra", "versione_visibile", "impostazioni_riorganizzate", "analisi_mattino", "ocr_import", "ocr_etichetta_import"), "id scenari inattesi")
     val shots = EmulatorTestPlan.first { it.id == "screenshot_schermate" }
     check(shots.artifactIds.toSet() == setOf("screenshot_oggi", "screenshot_allenamento", "screenshot_diario", "screenshot_altro", "screenshot_evoluzione"), "artefatti screenshot inattesi")
     check(shots.assertions.none { it.contains("collaudo automatico di grafica") && !it.contains("mai") }, "screenshot spacciati per collaudo grafico")

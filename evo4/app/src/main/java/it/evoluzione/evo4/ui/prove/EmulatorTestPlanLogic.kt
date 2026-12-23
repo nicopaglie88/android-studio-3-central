@@ -158,6 +158,23 @@ val EmulatorTestPlan: List<EmulatorScenario> = listOf(
         artifactIds = listOf("logcat", "screenshot_ocr"),
     ),
     EmulatorScenario(
+        id = "ocr_etichetta_import",
+        title = "Import OCR etichetta: revisione consumata dopo l'import riuscito",
+        steps = listOf(
+            "Aprire la schermata OCR etichette e interpretare le righe di un'etichetta alimentare di prova",
+            "Confermare in revisione l'alimento e importarlo nel diario con data, tipo pasto e quantita' proposti",
+            "Tornare alla schermata OCR etichette e controllare che la revisione risulti chiusa (nessun candidato attivo)",
+            "Provare una seconda importazione dalla stessa lettura e controllare il rifiuto dichiarato",
+        ),
+        assertions = listOf(
+            "Dopo l'import riuscito la revisione e' chiusa: nessun candidato resta attivo ne' re-importabile, neppure cambiando quantita' o tipo pasto (passo 401)",
+            "La seconda importazione dalla stessa lettura e' rifiutata con motivo dichiarato, nessun pasto doppio creato",
+            "Un'importazione rifiutata NON consuma la revisione: il candidato resta correggibile e ritentabile",
+            "L'alimento importato entra nel database alimenti della chat solo se ha la kcal scritta in etichetta (passo 363), letto prima del consumo della revisione",
+        ),
+        artifactIds = listOf("logcat", "screenshot_ocr_etichetta"),
+    ),
+    EmulatorScenario(
         id = "widget",
         title = "Provider widget registrato",
         steps = listOf(

@@ -2,7 +2,7 @@ import it.evoluzione.evo4.ui.prove.*
 
 /** Passo 390 (A): copertura del piano emulatore — screenshot schermate chiave + scenari regressione da campo. */
 fun main() {
-    check(EmulatorTestPlan.size == 10) { "scenari attesi 10: ${EmulatorTestPlan.size}" }
+    check(EmulatorTestPlan.size == 11) { "scenari attesi 10: ${EmulatorTestPlan.size}" }
     val cov = buildEmulatorPlanCoverage()
     check(cov.complete && cov.missingArtifacts.isEmpty() && cov.missingRegressionScenarios.isEmpty()) { cov.detail }
     check(cov.detail.contains("non esecuzione")) { cov.detail }

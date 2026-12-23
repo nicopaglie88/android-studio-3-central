@@ -141,3 +141,14 @@ strumentato è stato eseguito.
   anche cambiando il nome della scheda, e un'importazione rifiutata
   non consuma la revisione. Scenari ora 10; artefatti schermate chiave
   (7) e regressioni da campo (3) invariati.
+
+## Aggiunto al passo 401
+
+- Nuovo scenario `ocr_etichetta_import` (fronti 2+6): import OCR di
+  un'etichetta alimentare revisionata sull'emulatore — dopo l'import
+  riuscito nel diario la revisione risulta chiusa (nessun candidato
+  attivo, passo 401), la seconda importazione dalla stessa lettura è
+  rifiutata con motivo dichiarato anche cambiando quantità o tipo
+  pasto, un'importazione rifiutata non consuma la revisione, e la
+  voce di catalogo chat è letta prima del consumo. Scenari ora 11;
+  artefatti schermate chiave (7) e regressioni da campo (3) invariati.

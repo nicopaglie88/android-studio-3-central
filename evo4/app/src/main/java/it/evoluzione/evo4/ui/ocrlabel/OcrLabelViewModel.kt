@@ -56,8 +56,16 @@ class OcrLabelViewModel(
         save(result.meal)
         // Passo 363: l'alimento revisionato entra anche nel database
         // alimenti della chat (solo se ha la kcal scritta, dichiarato).
+        // Va letto PRIMA del consumo della revisione (passo 401).
         if (onCatalogEntry != null) labelFoodCatalogEntry(candidate)?.let(onCatalogEntry)
-        _state.value = current(ocrLabelImportDoneText(result.meal))
+        // Passo 401: import riuscito = revisione CONSUMATA e persistita
+        // chiusa, cosi' la stessa lettura non puo' essere re-importata
+        // (neppure riavviando l'app) creando un pasto doppio.
+        val consumed = consumeOcrLabelReviewAfterImport(result.meal)
+        candidate = consumed.candidate
+        unrecognizedLines = consumed.unrecognizedLines
+        _state.value = persistLabelReview(store, linesStore, candidate, unrecognizedLines,
+            consumed.text)
     }
 
     /** Interpreta righe nuove: sostituisce la revisione precedente e la salva in locale. */

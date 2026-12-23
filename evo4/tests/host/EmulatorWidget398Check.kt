@@ -2,7 +2,7 @@ import it.evoluzione.evo4.ui.prove.*
 
 /** Passo 398 (B, fronte 6): scenario widget esteso alla riga «Mattino» del passo 397; conteggi piano invariati. */
 fun main() {
-    check(EmulatorTestPlan.size == 10) { "scenari attesi 10: ${EmulatorTestPlan.size}" }
+    check(EmulatorTestPlan.size == 11) { "scenari attesi 10: ${EmulatorTestPlan.size}" }
     val s = EmulatorTestPlan.first { it.id == "widget" }
     check(s.artifactIds == listOf("appwidget_dump")) { "artefatto scenario widget: ${s.artifactIds}" }
     check(s.steps.any { it.contains("Mattino") && it.contains("397") }) { "passo riga Mattino mancante" }

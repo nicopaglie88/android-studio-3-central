@@ -2,8 +2,8 @@ import it.evoluzione.evo4.ui.prove.*
 
 /** Passo 400 (B, fronte 6): nuovo scenario ocr_import nel piano emulatore; conteggi schermate chiave/regressioni invariati. */
 fun main() {
-    check(EmulatorTestPlan.size == 10) { "scenari attesi 10: ${EmulatorTestPlan.size}" }
-    check(EmulatorTestPlan.map { it.id }.distinct().size == 10) { "id scenari duplicati" }
+    check(EmulatorTestPlan.size == 11) { "scenari attesi 10: ${EmulatorTestPlan.size}" }
+    check(EmulatorTestPlan.map { it.id }.distinct().size == 11) { "id scenari duplicati" }
     val s = EmulatorTestPlan.first { it.id == "ocr_import" }
     check(s.steps.any { it.contains("importare la scheda") }) { "passo import mancante" }
     check(s.assertions.any { it.contains("Revisione") || it.contains("revisione") }) { "asserzione revisione mancante" }
