@@ -67,27 +67,39 @@ class ChannelUploader(private val ctx: Context) {
         val token = (p.getString("sb_token", "") ?: "").trim()
         if (url.isEmpty() || anon.isEmpty() || token.isEmpty())
             return "Canale non configurato: servono indirizzo, chiave anon e codice canale (pagina Canale)."
-        return try {
-            val body = JSONObject().put("payload", buildSnapshot()).toString()
-            val conn = URL("$url/rest/v1/pickup_snapshots").openConnection() as HttpURLConnection
-            conn.requestMethod = "POST"
-            conn.doOutput = true
-            conn.connectTimeout = 15_000
-            conn.readTimeout = 15_000
-            conn.setRequestProperty("Content-Type", "application/json")
-            conn.setRequestProperty("apikey", anon)
-            conn.setRequestProperty("Authorization", "Bearer $anon")
-            conn.setRequestProperty("x-pickup-token", token)
-            conn.setRequestProperty("Prefer", "return=minimal")
-            conn.outputStream.write(body.toByteArray(Charsets.UTF_8))
-            val code = conn.responseCode
-            val resp = (if (code in 200..299) conn.inputStream else conn.errorStream)?.bufferedReader()?.readText() ?: ""
-            if (code in 200..299) {
-                p.edit().putLong("sb_last_ok", System.currentTimeMillis()).apply()
-                "Inviata (HTTP $code): Yoghi puo' leggerla dal canale."
-            } else "Invio fallito: HTTP $code ${resp.take(200)}"
-        } catch (e: Exception) {
-            "Invio fallito: ${e.javaClass.simpleName}: ${e.message}"
+        // Tentativi multipli (2.12): la rete lato app del telefono di Nicola
+        // e' intermittente (timeout/DNS a episodi, Chrome non affetto — gia'
+        // visto con la Sonda, dove i retry risolvevano): fino a 4 tentativi
+        // con attesa crescente prima di dichiarare fallimento.
+        val body = JSONObject().put("payload", buildSnapshot()).toString()
+        var ultimoErrore = ""
+        for (tentativo in 1..4) {
+            try {
+                val conn = URL("$url/rest/v1/pickup_snapshots").openConnection() as HttpURLConnection
+                conn.requestMethod = "POST"
+                conn.doOutput = true
+                conn.connectTimeout = 20_000
+                conn.readTimeout = 20_000
+                conn.setRequestProperty("Content-Type", "application/json")
+                conn.setRequestProperty("apikey", anon)
+                conn.setRequestProperty("Authorization", "Bearer $anon")
+                conn.setRequestProperty("x-pickup-token", token)
+                conn.setRequestProperty("Prefer", "return=minimal")
+                conn.outputStream.write(body.toByteArray(Charsets.UTF_8))
+                val code = conn.responseCode
+                val resp = (if (code in 200..299) conn.inputStream else conn.errorStream)?.bufferedReader()?.readText() ?: ""
+                if (code in 200..299) {
+                    p.edit().putLong("sb_last_ok", System.currentTimeMillis()).apply()
+                    return "Inviata (HTTP $code, tentativo $tentativo): Yoghi puo' leggerla dal canale."
+                }
+                ultimoErrore = "HTTP $code ${resp.take(200)}"
+                // Errori di configurazione (401/403/404): inutile ritentare.
+                if (code == 401 || code == 403 || code == 404) break
+            } catch (e: Exception) {
+                ultimoErrore = "${e.javaClass.simpleName}: ${e.message}"
+            }
+            if (tentativo < 4) try { Thread.sleep(tentativo * 3000L) } catch (e: Exception) { }
         }
+        return "Invio fallito dopo 4 tentativi: $ultimoErrore"
     }
 }
