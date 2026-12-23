@@ -29,6 +29,11 @@ class ChannelUploader(private val ctx: Context) {
             if (tp.exists()) root.put("temperatura_api", tp.readText().trim())
         } catch (e: Exception) { }
         try {
+            // Via 5: solo metadati chiavi (id, scadenza) — mai il materiale.
+            val m = File(ctx.filesDir, "md_keys_meta.txt")
+            if (m.exists()) root.put("via5_chiavi_meta", m.readText().trim())
+        } catch (e: Exception) { }
+        try {
             val s = File(ctx.filesDir, "status.json")
             if (s.exists()) root.put("stato", JSONObject(s.readText()))
         } catch (e: Exception) { }

@@ -97,6 +97,8 @@ class MainActivity : ComponentActivity() {
     private lateinit var hcSweepView: TextView
     private var hcAllRecords = JSONArray()
     private lateinit var apiLog: TextView
+    private lateinit var mdTokenEt: EditText
+    private lateinit var mdLog: TextView
     private lateinit var logsView: TextView
     private lateinit var soglieMsg: TextView
     private lateinit var canaleMsg: TextView
@@ -224,6 +226,14 @@ class MainActivity : ComponentActivity() {
             lifecycleScope.launch { apiLog.text = GoogleApi.exportTcx(this@MainActivity) }
         })
         apiLog = tv("API: in attesa."); pageDati.addView(apiLog)
+        pageDati.addView(tv("VIA 5 · CHIAVI MOBILEDATA (prova canale diretto)", 16f))
+        pageDati.addView(tv("Prova del quarto canale: incolla qui il token della tua sessione web Fitbit (il valore del cookie oauth_access_token, o il cookie intero). L'app scarica da sola elenco dispositivi e chiavi del tracker. Le chiavi restano solo su questo telefono: a Yoghi, via Canale, arrivano solo id e scadenze."))
+        mdTokenEt = et("Token sessione Fitbit (oauth_access_token)", MdKeys.savedToken(this)); pageDati.addView(mdTokenEt)
+        pageDati.addView(btn("PROVA CHIAVI (VIA 5)") {
+            mdLog.text = "Interrogo le API dispositivi Fitbit…"
+            lifecycleScope.launch { mdLog.text = MdKeys.prova(this@MainActivity, mdTokenEt.text.toString()) }
+        })
+        mdLog = tv("Via 5: in attesa."); pageDati.addView(mdLog)
         pageDati.addView(tv("SOGLIE DELLA RILEVAZIONE", 16f))
         val eConfirm = et("Minuti di attivita' per confermare la sessione (ora: ${prefs.getInt("thr_confirm_min", 5)})", prefs.getInt("thr_confirm_min", 5).toString())
         val eClose = et("Minuti di fermo per chiudere (ora: ${prefs.getInt("thr_close_min", 3)})", prefs.getInt("thr_close_min", 3).toString())
@@ -452,7 +462,7 @@ class MainActivity : ComponentActivity() {
                 fun d(i: Instant) = fmtDay.format(Date.from(i))
                 fun kg(v: Double) = String.format(Locale.ITALY, "%.1f", v)
 
-                sb.append("══ ANALISI FITBIT 2.14 · PRIMARI (oggi, salvo data indicata) ══\n")
+                sb.append("══ ANALISI FITBIT 2.15 · PRIMARI (oggi, salvo data indicata) ══\n")
                 val stepsRec = oggi(StepsRecord::class)
                 // Totale ufficiale Health Connect (deduplicato: niente doppi
                 // conteggi da record sovrapposti), come fa Google Health.
