@@ -407,3 +407,13 @@ strumentato è stato eseguito.
   ricorrente attuale; istante ignoto (pre-404) o orologio
   incoerente = mai stantio inventato. Scenari (11), artefatti
   schermate chiave (7) e regressioni da campo (3) invariati.
+
+## Aggiunto al passo 428
+
+- Scenario `schermate_chiave` esteso (fronte 1): una cronologia
+  fallimenti grezzi STANTIA ma RISOLTA (ultimo fallimento oltre
+  7 giorni e un giro OK dopo di esso, 0 consecutivi) si dichiara
+  «STANTIA e RISOLTA» — fallimenti alle spalle e stanti, nessun
+  blocco in corso; il testo STANTIA semplice del passo 427 resta
+  solo per una sequenza ancora aperta. Scenari (11), artefatti
+  schermate chiave (7) e regressioni da campo (3) invariati.

@@ -100,15 +100,25 @@ object GoogleHealthRawFailureHistoryLogic {
     const val STALE_TEXT: String =
         "cronologia fallimenti grezzi STANTIA dichiarata (passo 427): l'ultimo fallimento salvato ha oltre 7 giorni; i conteggi restano un fatto storico, ma non descrivono un blocco in corso — la ricorrenza si rilegge solo da giri nuovi, mai un blocco vecchio presunto attuale"
 
+    const val STALE_RESOLVED_TEXT: String =
+        "cronologia fallimenti grezzi STANTIA e RISOLTA dichiarata (passo 428): l'ultimo fallimento salvato ha oltre 7 giorni e dopo di esso un giro grezzi e' riuscito (0 consecutivi); i fallimenti sono alle spalle e stanti — nessun blocco in corso, ne' attuale ne' da rileggere come episodio recente"
+
     /**
      * Passo 427: diagnosi di ricorrenza CON scadenza. Se la
      * cronologia e' stantia vale [STALE_TEXT] al posto della
      * diagnosi ordinaria (che parlerebbe di blocco in corso);
      * altrimenti la diagnosi del passo 398 invariata.
+     * Passo 428: una cronologia stantia con 0 consecutivi (un giro
+     * OK dopo l'ultimo fallimento, passo 398) NON e' un blocco da
+     * rileggere: vale [STALE_RESOLVED_TEXT], che dichiara insieme
+     * stantio e risoluzione; [STALE_TEXT] resta solo per una
+     * sequenza ancora aperta (consecutivi > 0).
      */
     fun recurrenceTextFresh(history: GoogleHealthRawFailureHistory, nowEpochMillis: Long): String? {
         if (history.failuresTotal == 0) return null
-        if (isStaleFailureHistory(history, nowEpochMillis)) return STALE_TEXT
+        if (isStaleFailureHistory(history, nowEpochMillis)) {
+            return if (history.consecutiveFailures == 0) STALE_RESOLVED_TEXT else STALE_TEXT
+        }
         return recurrenceText(history)
     }
 
