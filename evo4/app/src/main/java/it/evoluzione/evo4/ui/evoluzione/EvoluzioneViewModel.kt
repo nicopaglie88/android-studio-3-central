@@ -251,8 +251,9 @@ class EvoluzioneViewModel(
         }
         if (holder.hasStoredPartial()) return
         val loader = rawResumeLoader ?: return
-        // Un record guasto non riprende nulla (restoreFrom lo rifiuta).
-        runCatching { holder.restoreFrom(loader(slot)) }
+        // Un record guasto non riprende nulla (restoreFrom lo rifiuta);
+        // passo 420: nemmeno un record stantio (oltre 7 giorni) riprende.
+        runCatching { holder.restoreFrom(loader(slot), System.currentTimeMillis()) }
     }
 
     /** Passo 419: registra l'esito nel custode e persiste il record di ripresa (null = cancellato). */
@@ -263,7 +264,9 @@ class EvoluzioneViewModel(
         dates: List<String>,
     ) {
         holder.record(result, dates)
-        rawResumeSaver?.let { saver -> runCatching { saver(slot, holder.exportRecord()) } }
+        // Passo 420: il record porta l'istante di salvataggio, cosi' al
+        // ripristino la sua eta' e' dichiarabile e lo stantio rifiutabile.
+        rawResumeSaver?.let { saver -> runCatching { saver(slot, holder.exportRecord(System.currentTimeMillis())) } }
     }
 
     private suspend fun runRawRound(
@@ -273,7 +276,8 @@ class EvoluzioneViewModel(
         slot: String = it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeStore.SLOT_SHORT,
     ): GoogleHealthRawReadResult {
         ensureRawResumeRestored(holder, slot)
-        val candidate = holder.candidateFor(dates)
+        // Passo 420: candidato con controllo di stantio sull'orologio reale.
+        val candidate = holder.candidateFor(dates, System.currentTimeMillis())
         val resumeReader = if (candidate != null) resolveRawResumeReader() else null
         return if (resumeReader != null && candidate != null) {
             resumeReader(dates, candidate)

@@ -328,3 +328,14 @@ strumentato è stato eseguito.
   senza un parziale coerente nessuna ripresa e' tentata ne'
   presunta. Scenari (11), artefatti schermate chiave (7) e
   regressioni da campo (3) invariati.
+
+## Aggiunto al passo 420
+
+- Scenario `schermate_chiave` esteso (fronte 1): il record di
+  ripresa grezzi porta l'istante di salvataggio (campo finale
+  opzionale, formato del passo 419 leggibile); l'eta' si dichiara
+  solo da un istante reale (record pre-420 = eta' non nota); un
+  record vecchio oltre 7 giorni e' STANTIO dichiarato — rifiutato
+  al ripristino e come candidato, custode svuotato, giro da zero.
+  Scenari (11), artefatti schermate chiave (7) e regressioni da
+  campo (3) invariati.

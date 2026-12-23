@@ -28,6 +28,10 @@ class GoogleHealthRawResumeHolder {
     private var stored: GoogleHealthRawReadResult? = null
     private var storedDates: List<String>? = null
 
+    /** Passo 420: istante di salvataggio del parziale RIPRISTINATO da
+     *  persistenza; 0 = nato in questa sessione o istante ignoto. */
+    private var storedEpochMillis: Long = 0
+
     /** Registra l'esito di un giro sulla sua finestra. */
     fun record(result: GoogleHealthRawReadResult, dates: List<String>) {
         if (GoogleHealthRawResumePlan.resumeStartPage(result) != null) {
@@ -37,6 +41,7 @@ class GoogleHealthRawResumeHolder {
             stored = null
             storedDates = null
         }
+        storedEpochMillis = 0
     }
 
     /**
@@ -50,6 +55,28 @@ class GoogleHealthRawResumeHolder {
         return if (storedDates == dates) current else null
     }
 
+    /**
+     * Passo 420: candidato con controllo di stantio — un parziale
+     * ripristinato da persistenza e vecchio oltre la soglia
+     * ([GoogleHealthRawResumeAge]) NON e' un candidato: il custode
+     * si svuota (il chiamante cancella il record persistito col
+     * giro successivo) e il giro riparte da zero. Senza orologio
+     * (now <= 0) o con istante ignoto vale il candidato ordinario:
+     * nessuna scadenza inventata.
+     */
+    fun candidateFor(dates: List<String>, nowEpochMillis: Long): GoogleHealthRawReadResult? {
+        if (GoogleHealthRawResumeAge.isStale(storedEpochMillis, nowEpochMillis)) {
+            stored = null
+            storedDates = null
+            storedEpochMillis = 0
+            return null
+        }
+        return candidateFor(dates)
+    }
+
+    /** Passo 420: istante di salvataggio del parziale conservato (0 = ignoto/in sessione). */
+    fun storedEpochMillis(): Long = storedEpochMillis
+
     /** Vero se un parziale coerente e' conservato (qualsiasi finestra). */
     fun hasStoredPartial(): Boolean = stored != null
 
@@ -58,10 +85,11 @@ class GoogleHealthRawResumeHolder {
      * persistere fuori dal processo (vedi GoogleHealthRawResumeStore);
      * null se il custode e' vuoto (il chiamante cancella il record).
      */
-    fun exportRecord(): String? {
+    /** Passo 420: export con istante di salvataggio (0 = formato 419, senza istante). */
+    fun exportRecord(nowEpochMillis: Long = 0): String? {
         val current = stored ?: return null
         val dates = storedDates ?: return null
-        return GoogleHealthRawResumeStore.serialize(current, dates)
+        return GoogleHealthRawResumeStore.serialize(current, dates, nowEpochMillis)
     }
 
     /**
@@ -69,10 +97,13 @@ class GoogleHealthRawResumeHolder {
      * dell'app). Torna true solo se il record e' valido e coerente;
      * un record guasto non tocca il custode e non accende nulla.
      */
-    fun restoreFrom(record: String?): Boolean {
+    fun restoreFrom(record: String?, nowEpochMillis: Long = 0): Boolean {
         val parsed = GoogleHealthRawResumeStore.parse(record) ?: return false
+        // Passo 420: un record gia' stantio al ripristino non accende nulla.
+        if (GoogleHealthRawResumeAge.isStale(parsed.createdEpochMillis, nowEpochMillis)) return false
         stored = parsed.toResult()
         storedDates = parsed.dates
+        storedEpochMillis = parsed.createdEpochMillis
         return true
     }
 }

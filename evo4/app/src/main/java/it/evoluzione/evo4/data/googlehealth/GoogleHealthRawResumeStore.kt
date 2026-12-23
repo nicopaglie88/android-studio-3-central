@@ -39,6 +39,10 @@ data class GoogleHealthRawResumeRecord(
     val failedPage: Int,
     val state: GoogleHealthRawReadState,
     val summary: String,
+    /** Passo 420: istante (epoch ms) in cui il parziale e' stato
+     *  salvato; 0 = NON noto (record scritti prima del passo 420):
+     *  l'eta' del record non si dichiara mai da un dato assente. */
+    val createdEpochMillis: Long = 0,
 ) {
     /** Esito ricostruito per il piano di ripresa: build nulla (gia' persistita a parte). */
     fun toResult(): GoogleHealthRawReadResult = GoogleHealthRawReadResult(
@@ -78,7 +82,11 @@ object GoogleHealthRawResumeStore {
      * un parziale coerente da cui si puo' riprendere; altrimenti
      * null (nessuna ripresa da conservare).
      */
-    fun serialize(result: GoogleHealthRawReadResult, dates: List<String>): String? {
+    fun serialize(
+        result: GoogleHealthRawReadResult,
+        dates: List<String>,
+        nowEpochMillis: Long = 0,
+    ): String? {
         if (GoogleHealthRawResumePlan.resumeStartPage(result) == null) return null
         if (dates.isEmpty() || dates.any { !DATE_SHAPE.matches(it) }) return null
         if (result.summary.isBlank()) return null
@@ -92,6 +100,10 @@ object GoogleHealthRawResumeStore {
         )
         dates.forEach { fields += escapeField(it) }
         fields += escapeField(result.summary)
+        // Passo 420: campo finale opzionale con l'istante di salvataggio,
+        // scritto SOLO se noto (>0): il formato senza istante dei passi
+        // 419 resta invariato e leggibile.
+        if (nowEpochMillis > 0) fields += nowEpochMillis.toString()
         return fields.joinToString("|")
     }
 
@@ -105,12 +117,20 @@ object GoogleHealthRawResumeStore {
         val state = runCatching { GoogleHealthRawReadState.valueOf(parts[3]) }.getOrNull() ?: return null
         if (state == GoogleHealthRawReadState.OK) return null
         val datesCount = parts[4].toIntOrNull() ?: return null
-        if (datesCount <= 0 || parts.size != 5 + datesCount + 1) return null
+        // Passo 420: ammesso UN campo finale in piu' (istante di salvataggio).
+        if (datesCount <= 0 || (parts.size != 5 + datesCount + 1 && parts.size != 5 + datesCount + 2)) return null
         val dates = (0 until datesCount).map { unescapeField(parts[5 + it]) }
         if (dates.any { !DATE_SHAPE.matches(it) }) return null
         val summary = unescapeField(parts[5 + datesCount])
         if (summary.isBlank()) return null
-        val record = GoogleHealthRawResumeRecord(dates, pagesUsed, failedPage, state, summary)
+        // Istante assente (formato 419) o illeggibile/negativo = NON noto (0),
+        // mai un record scartato ne' un istante inventato per un campo secondario.
+        val epoch = if (parts.size == 5 + datesCount + 2) {
+            parts[5 + datesCount + 1].trim().toLongOrNull()?.takeIf { it > 0 } ?: 0
+        } else {
+            0
+        }
+        val record = GoogleHealthRawResumeRecord(dates, pagesUsed, failedPage, state, summary, epoch)
         // Rivalidazione col piano stesso: solo un parziale coerente torna.
         if (GoogleHealthRawResumePlan.resumeStartPage(record.toResult()) == null) return null
         return record
@@ -121,4 +141,54 @@ object GoogleHealthRawResumeStore {
 
     private fun unescapeField(value: String): String =
         value.replace("%0D", "\r").replace("%0A", "\n").replace("%7C", "|").replace("%25", "%")
+}
+
+/**
+ * Eta' e scadenza del record di ripresa (passo 420, fronte 1).
+ *
+ * Finora un parziale persistito (passo 419) restava riprendibile
+ * per sempre: dopo giorni l'archivio grezzi lato server puo' essere
+ * cambiato (nuove sincronizzazioni del fetcher) e riprendere da una
+ * pagina vecchia avrebbe dichiarato un completamento costruito su
+ * pagine non piu' allineate, senza che nessuno lo dichiarasse.
+ * Regole oneste:
+ * - oltre [MAX_RESUME_AGE_MILLIS] (7 giorni) il record e' STANTIO:
+ *   non si riprende, il giro riparte da zero e il record va
+ *   cancellato — mai una ripresa vecchia spacciata per fresca;
+ * - istante assente (record pre-420), orologio assente o orologio
+ *   indietro rispetto all'istante = eta' NON nota: il record NON e'
+ *   dichiarato stantio (nessuna scadenza inventata) e l'eta' non
+ *   viene dichiarata;
+ * - l'eta' dichiarata usa le stesse fasce dello storico fallimenti
+ *   (passi 404/405, singolari corretti).
+ */
+object GoogleHealthRawResumeAge {
+
+    const val MAX_RESUME_AGE_MILLIS: Long = 7L * 24 * 60 * 60 * 1000
+
+    /** True SOLO con istanti noti e coerenti e eta' >= soglia. */
+    fun isStale(createdEpochMillis: Long, nowEpochMillis: Long): Boolean {
+        if (createdEpochMillis <= 0 || nowEpochMillis <= 0) return false
+        if (nowEpochMillis < createdEpochMillis) return false
+        return nowEpochMillis - createdEpochMillis >= MAX_RESUME_AGE_MILLIS
+    }
+
+    /** Eta' dichiarata del record; istante ignoto/incoerente = null. */
+    fun ageText(createdEpochMillis: Long, nowEpochMillis: Long): String? {
+        if (createdEpochMillis <= 0 || nowEpochMillis <= 0) return null
+        if (nowEpochMillis < createdEpochMillis) return null
+        val elapsedMin = (nowEpochMillis - createdEpochMillis) / 60_000
+        val whenText = when {
+            elapsedMin < 60 -> "meno di un'ora fa"
+            elapsedMin < 24 * 60 -> if (elapsedMin / 60 == 1L) "1 ora fa" else "${elapsedMin / 60} ore fa"
+            else -> if (elapsedMin / (24 * 60) == 1L) "1 giorno fa" else "${elapsedMin / (24 * 60)} giorni fa"
+        }
+        return "record di ripresa grezzi salvato $whenText"
+    }
+
+    /** Dichiarazione di stantio per il riepilogo; record fresco o eta' ignota = null. */
+    fun staleText(createdEpochMillis: Long, nowEpochMillis: Long): String? {
+        if (!isStale(createdEpochMillis, nowEpochMillis)) return null
+        return "record di ripresa grezzi STANTIO dichiarato: salvato oltre 7 giorni fa, non ripreso; il giro riparte da zero, mai una ripresa vecchia presunta fresca"
+    }
 }
