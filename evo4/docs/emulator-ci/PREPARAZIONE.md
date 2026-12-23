@@ -37,6 +37,17 @@ strumentato è stato eseguito.
   cartella `/tmp/shots` tra gli artefatti caricati. Sempre bozza
   fuori da `.github/workflows`, mai eseguita.
 
+## Aggiunto al passo 390
+
+- Scenari di regressione dai difetti provati sul campo il 2026-12-23:
+  `etichette_barra` (etichette della barra intere su una riga,
+  artefatto `screenshot_navbar`) e `versione_visibile` (release reale
+  EVO4-NNN in Aggiornamenti, artefatto `screenshot_aggiornamenti`).
+- Derivazione di copertura `buildEmulatorPlanCoverage`: completa
+  solo se ogni schermata chiave ha il suo artefatto screenshot e gli
+  scenari di regressione sono presenti; i mancanti sono nominati.
+  Copertura del PIANO, non esecuzione.
+
 ## Resta da fare (NON in questo lotto)
 
 - Attivazione del workflow: la chat principale via web copia la

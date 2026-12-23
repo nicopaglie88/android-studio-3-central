@@ -66,6 +66,9 @@ data class MorningAnalysisState(
     val loadText: String,
     val energyAvgDeltaKcal: Double?,
     val energyText: String,
+    /** Passo 390: media peso ultimi 7 giorni completi (null = NON calcolabile dichiarato in [weightText]). */
+    val weightAvg7Kg: Double? = null,
+    val weightText: String = "",
     val lines: List<String>,
     val statusText: String,
 )
@@ -187,12 +190,33 @@ fun buildMorningAnalysis(
         energyText = "Energia: delta medio ${fmtSignedKcal(energyAvg)} su ${energyDeltas.size} giorni ($label rispetto al fabbisogno registrato)"
     }
 
-    val lines = metrics.map { it.text } + listOf(loadText, energyText)
+    // Peso (passo 390): il giudizio sul peso si fa sulla MEDIA degli
+    // ultimi 7 giorni completi contro la baseline di 28 giorni (regola
+    // del piano di Nicola), mai sulla singola pesata di oggi. Servono
+    // almeno 4 pesate sui 7 giorni e 7 sulla baseline; sotto, NON
+    // calcolabile dichiarato. Il peso NON entra nel verdetto di
+    // recupero: e' una lettura di trend, dichiarata a parte.
+    val weight7 = last7.mapNotNull { it.value("weight_kg") }
+    val weightBase = baseline.mapNotNull { it.value("weight_kg") }
+    val weightAvg7: Double?
+    val weightText: String
+    if (weight7.size < 4 || weightBase.size < MIN_BASELINE_DAYS) {
+        weightAvg7 = null
+        weightText = "Peso: media 7 giorni NON calcolabile: ${weight7.size} pesate negli ultimi 7 giorni (minimo 4) e ${weightBase.size} nella baseline di 28 (minimo $MIN_BASELINE_DAYS); la singola pesata non viene mai giudicata da sola"
+    } else {
+        weightAvg7 = weight7.average()
+        val baseAvg = weightBase.average()
+        val diff = weightAvg7 - baseAvg
+        val trend = when { diff <= -0.3 -> "in calo"; diff >= 0.3 -> "in aumento"; else -> "stabile" }
+        weightText = "Peso: media ultimi 7 giorni ${fmtDecIT(weightAvg7)} kg (${weight7.size} pesate) contro baseline ${fmtDecIT(baseAvg)} kg: ${if (diff >= 0) "+" else "−"}${fmtDecIT(abs(diff))} kg, $trend"
+    }
+
+    val lines = metrics.map { it.text } + listOf(loadText, energyText, weightText)
     val statusText = buildString {
         append("Analisi del mattino: ${verdict.label}")
         append(if (signals.size < 2) " — metriche con baseline e valore di oggi: ${signals.size} (minimo 2): verdetto NON calcolabile, mai inventato"
             else " — segnali negativi $negatives su ${signals.size} metriche con baseline personale di $BASELINE_DAYS giorni")
         append("; baseline = 28 giorni prima di oggi, ricalcolata dai dati locali; nessun totale esterno")
     }
-    return MorningAnalysisState(verdict, metrics, loadRatio, loadText, energyAvg, energyText, lines, statusText)
+    return MorningAnalysisState(verdict, metrics, loadRatio, loadText, energyAvg, energyText, weightAvg7, weightText, lines, statusText)
 }

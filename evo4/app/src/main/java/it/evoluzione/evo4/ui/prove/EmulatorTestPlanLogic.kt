@@ -84,6 +84,32 @@ val EmulatorTestPlan: List<EmulatorScenario> = listOf(
         artifactIds = listOf("screenshot_oggi", "screenshot_allenamento", "screenshot_diario", "screenshot_altro", "screenshot_evoluzione"),
     ),
     EmulatorScenario(
+        id = "etichette_barra",
+        title = "Etichette della barra di navigazione intere su una riga",
+        steps = listOf(
+            "Sulla build corrente, catturare screenshot_navbar della schermata Oggi con la barra visibile",
+            "Controllare a vista le 5 etichette della barra: Oggi, Allenamento, +, Diario, Altro",
+        ),
+        assertions = listOf(
+            "Ogni etichetta sta su UNA riga sola, parola mai spezzata (recidiva provata sul campo il 2026-12-23: «Allenam/ento»)",
+            "«Allenamento» e' leggibile intera, anche a dimensione ridotta",
+        ),
+        artifactIds = listOf("screenshot_navbar"),
+    ),
+    EmulatorScenario(
+        id = "versione_visibile",
+        title = "Versione reale visibile in Aggiornamenti",
+        steps = listOf(
+            "Aprire Altro e poi Aggiornamenti sulla build corrente",
+            "Leggere la riga «Release installata» mostrata in schermata",
+        ),
+        assertions = listOf(
+            "La schermata mostra la release reale della build installata (EVO4-<numero run>), mai «0.1.0 (build 1)» (difetto provato sul campo il 2026-12-23)",
+            "Il numero letto coincide col tag della release installata sull'emulatore",
+        ),
+        artifactIds = listOf("screenshot_aggiornamenti"),
+    ),
+    EmulatorScenario(
         id = "widget",
         title = "Provider widget registrato",
         steps = listOf(
@@ -136,6 +162,41 @@ fun buildEmulatorPreparationState(declaredIds: List<String>): EmulatorPreparatio
         readyToRun = missing.isEmpty(),
         preparationComplete = EmulatorPreparationIds.filter { it != "attivazione_workflow" }.all { it in accepted },
     )
+}
+
+/** Artefatti screenshot attesi per le schermate chiave (passo 390). */
+val EmulatorKeyScreenArtifacts: List<String> = listOf(
+    "screenshot_oggi", "screenshot_allenamento", "screenshot_diario", "screenshot_altro", "screenshot_evoluzione",
+)
+
+/** Scenari di regressione dai difetti provati sul campo (passo 390): mai rimovibili dal piano in silenzio. */
+val EmulatorFieldRegressionScenarioIds: List<String> = listOf("etichette_barra", "versione_visibile")
+
+data class EmulatorPlanCoverage(
+    val missingArtifacts: List<String>,
+    val missingRegressionScenarios: List<String>,
+    val complete: Boolean,
+    val detail: String,
+)
+
+/**
+ * Copertura del piano (passo 390): completa SOLO se ogni schermata
+ * chiave ha il suo artefatto screenshot in almeno uno scenario e gli
+ * scenari di regressione dai difetti di campo sono presenti; cio'
+ * che manca e' NOMINATO, mai presunto coperto.
+ */
+fun buildEmulatorPlanCoverage(plan: List<EmulatorScenario> = EmulatorTestPlan): EmulatorPlanCoverage {
+    val artifacts = plan.flatMap { it.artifactIds }.toSet()
+    val missingArtifacts = EmulatorKeyScreenArtifacts.filter { it !in artifacts }
+    val ids = plan.map { it.id }.toSet()
+    val missingRegression = EmulatorFieldRegressionScenarioIds.filter { it !in ids }
+    val complete = missingArtifacts.isEmpty() && missingRegression.isEmpty()
+    val detail = if (complete) {
+        "copertura piano completa: ${EmulatorKeyScreenArtifacts.size} screenshot di schermate chiave e ${EmulatorFieldRegressionScenarioIds.size} scenari di regressione da campo presenti (copertura del PIANO, non esecuzione: i collaudi girano solo col workflow attivo)"
+    } else {
+        "copertura piano INCOMPLETA: artefatti mancanti=${missingArtifacts.joinToString()} scenari regressione mancanti=${missingRegression.joinToString()}"
+    }
+    return EmulatorPlanCoverage(missingArtifacts, missingRegression, complete, detail)
 }
 
 fun emulatorTestPlanText(): String {
