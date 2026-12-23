@@ -77,8 +77,6 @@ import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawCalendarQuarterTopTyp
 import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawCalendarSemesterTopTypeLogic
 import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawCalendarYearTopTypeLogic
 import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawRealWindowSummaryLogic
-import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawReadResult
-import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawReadState
 import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawTransport
 import it.evoluzione.evo4.data.health.HealthConnectImport
 import it.evoluzione.evo4.data.health.HealthConnectPermissionRequest
