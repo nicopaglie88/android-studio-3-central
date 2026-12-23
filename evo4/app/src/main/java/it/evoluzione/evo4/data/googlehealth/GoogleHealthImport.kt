@@ -50,6 +50,34 @@ object GoogleHealthImport {
     const val IMPORT_RUNNING_LABEL: String = "Import Google Health in corso…"
     const val IMPORT_DAYS: Int = 7
 
+    /**
+     * Fetcher server VERIFICATO sul backend (passo 415, correzione
+     * dello stato stantio visto in Evoluzione sulla EVO4-723 il
+     * 2026-12-23: «non ancora configurato: serve il progetto Google
+     * Cloud (intervento di Nicola)» era FALSO). Fatti verificati da
+     * Muse lato server il 2026-12-22 (stato fetcher in
+     * hidden_files/fetcher-state.md): Edge Function
+     * `google-health-fetcher` ACTIVE (versione 2) sul progetto
+     * Supabase evoluzione-database, webhook `evofetcher` ACTIVE,
+     * prima lettura reale completata e verificata (passi, distanza,
+     * sonno, calorie, FC a riposo, HRV, SpO2, peso). «Verificato»
+     * dice che il fetcher ESISTE e ha letto dati veri; che stia
+     * leggendo ADESSO lo dichiara solo l'archivio grezzi (giro di
+     * lettura reale), mai questa costante.
+     */
+    const val SERVER_FETCHER_VERIFIED: Boolean = true
+
+    /**
+     * Consenso OAuth Google VERIFICATO (passo 415): concesso da
+     * Nicola il 2026-12-22 05:27, refresh token custodito come secret
+     * Supabase del fetcher (mai in app), letture reali completate lo
+     * stesso giorno. Il consenso in modalita' test Google scade e il
+     * fetcher lo riverifica a ogni giro lato server: se un giro reale
+     * dichiara dati vecchi o assenti, e' il giro a parlare, non
+     * questa costante.
+     */
+    const val OAUTH_CONSENT_VERIFIED: Boolean = true
+
     /** Collegata solo con fetcher server configurato E consenso OAuth Google concesso. */
     fun isConnected(serverConfigured: Boolean, oauthConsentGranted: Boolean): Boolean =
         serverConfigured && oauthConsentGranted
@@ -84,7 +112,18 @@ object GoogleHealthImport {
         missingDataTypes: List<String>,
         applied: ApplyResult?,
     ): String {
-        if (applied == null) return statusText(serverConfigured, oauthConsentGranted)
+        if (applied == null) {
+            // Passo 415: collegata ma import diretto non eseguito da
+            // questa azione (il fetcher vive lato server): i dati
+            // arrivano dall'archivio grezzi letto in app, non si
+            // spaccia un «Collegata» per un import avvenuto.
+            if (isConnected(serverConfigured, oauthConsentGranted)) {
+                return "Fetcher server Google Health attivo: i dati arrivano in app " +
+                    "dall'archivio grezzi (lettura grezzi qui in Evoluzione); " +
+                    "da questa azione nessun import diretto"
+            }
+            return statusText(serverConfigured, oauthConsentGranted)
+        }
         val partialNote = if (missingDataTypes.isEmpty()) ""
             else " · parziale: ${missingDataTypes.size} tipi dato senza payload (campi assenti, mai zero)"
         val rejectedNote = if (mapping.rejected.isEmpty()) ""

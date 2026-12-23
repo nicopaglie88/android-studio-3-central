@@ -108,16 +108,31 @@ import java.time.LocalDate
 class EvoluzioneViewModel(
     private val repository: EvoRepository,
     private val healthConnectReader: HealthConnectReader? = null,
-    /** Consenso OAuth Google concesso da Nicola; false finché il collegamento reale non avviene. */
-    private val googleHealthOauthConsentGranted: Boolean = false,
     /**
-     * Fetcher server Google Health (Edge Function Supabase futura): null =
-     * fetcher non configurato, quindi fonte NON collegata anche con il
-     * consenso. Progetto Google Cloud e consenso OAuth sono un intervento
-     * specifico di Nicola, da chiedere una volta quando il lotto fetcher
-     * e' pronto.
+     * Consenso OAuth Google di Nicola (passo 415): VERIFICATO il
+     * 2026-12-22 (concesso da lui, fetcher server ha letto dati veri);
+     * il default e' la costante verificata in GoogleHealthImport, non
+     * piu' un false stantio che dichiarava «intervento di Nicola»
+     * per un intervento gia' avvenuto.
+     */
+    private val googleHealthOauthConsentGranted: Boolean = GoogleHealthImport.OAUTH_CONSENT_VERIFIED,
+    /**
+     * Fetcher server Google Health lato app: null = nessun import
+     * diretto da app (il fetcher reale vive lato server, Edge
+     * Function Supabase: vedi [googleHealthServerFetcherVerified]).
+     * L'import diretto resta disattivato senza lambda; lo stato
+     * «collegata» della fonte viene dai fatti server verificati,
+     * mai da questa lambda.
      */
     private val googleHealthFetcher: (suspend (List<String>) -> GoogleHealthFetchOutcome)? = null,
+    /**
+     * Fetcher server verificato lato backend (passo 415): default =
+     * costante verificata in GoogleHealthImport (Edge Function ACTIVE
+     * + webhook ACTIVE + prima lettura reale, 2026-12-22). Dice che
+     * il fetcher esiste e ha letto; la freschezza dei dati la
+     * dichiara solo il giro grezzi reale.
+     */
+    private val googleHealthServerFetcherVerified: Boolean = GoogleHealthImport.SERVER_FETCHER_VERIFIED,
     /**
      * Lettore grezzi google_health_raw (passo 249): null = nessun
      * client collegato in app (oggi: chiave per-progetto assente e
@@ -273,7 +288,8 @@ class EvoluzioneViewModel(
     fun freshnessAutoReadings(): List<RealSourceReading> =
         buildFreshnessAutoFeed(hcLastAggregates, ghRawLastBuild?.latestFetchedAtIso).readings
 
-    private val ghServerConfigured: Boolean get() = googleHealthFetcher != null
+    private val ghServerConfigured: Boolean
+        get() = googleHealthFetcher != null || googleHealthServerFetcherVerified
 
     fun load(today: LocalDate = LocalDate.now()) {
         viewModelScope.launch { refresh(today) }

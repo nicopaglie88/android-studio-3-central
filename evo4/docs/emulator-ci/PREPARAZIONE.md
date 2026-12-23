@@ -265,3 +265,16 @@ strumentato è stato eseguito.
   originale dichiarato, mai un rinnovo presunto. Scenari (11),
   artefatti schermate chiave (7) e regressioni da campo (3)
   invariati.
+
+## Aggiunto al passo 415
+
+- Scenario `schermate_chiave` esteso (fronte 1 + stati onesti, dai
+  rilievi della verifica remota sulla EVO4-723 del 2026-12-23):
+  la lettura grezzi ritenta la pagina fallita sugli esiti transitori
+  (rete/5xx, fino a 3 tentativi con attese crescenti, progresso
+  conservato nel giro; mai ritentati 403/404); lo stato della fonte
+  Google Health riflette fetcher server e consenso verificati il
+  2026-12-22, mai un «intervento di Nicola» gia' avvenuto; l'azione
+  di import diretto dichiara che i dati arrivano dall'archivio
+  grezzi. Scenari (11), artefatti schermate chiave (7) e
+  regressioni da campo (3) invariati.

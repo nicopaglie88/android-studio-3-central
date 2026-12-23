@@ -63,6 +63,13 @@ object HttpUrlConnectionRawPageFetcher : GoogleHealthRawPageFetcher {
  *   o una pagina malformata chiudono la paginazione: le pagine
  *   raccolte vengono comunque consegnate alla sessione, che
  *   dichiara il fallimento — mai pagine inventate oltre il guasto;
+ * - resilienza per-pagina (passo 415): un fallimento TRANSITORIO
+ *   (rete senza risposta o 5xx) viene ritentato sulla stessa pagina
+ *   fino a [GoogleHealthRawPageRetry.MAX_ATTEMPTS] tentativi con
+ *   attese crescenti, senza rileggere le pagine gia' arrivate
+ *   (progresso conservato nel giro); i rifiuti definitivi
+ *   (401/403/404/altri 4xx) non vengono ritentati qui — il 401 lo
+ *   gestisce il rinnovo del passo 414 un livello sopra;
  * - questo client NON dichiara mai la fonte collegata e NON
  *   persiste: lettura soltanto (persistenza = ViewModel via
  *   EvoRepository.applyGoogleHealth, solo su giro OK).
@@ -79,6 +86,8 @@ class GoogleHealthRawHttpClient(
     private val config: GoogleHealthRawReadConfig,
     private val pageSize: Int = GoogleHealthRawTransport.PAGE_SIZE,
     private val pageFetcher: GoogleHealthRawPageFetcher = HttpUrlConnectionRawPageFetcher,
+    /** Attesa tra ritentativi (passo 415): reale su Android, registrata nei test host. */
+    private val sleeper: (Long) -> Unit = { Thread.sleep(it) },
 ) {
     init {
         require(pageSize in 1..GoogleHealthRawTransport.PAGE_SIZE) { "Dimensione pagina fuori range: $pageSize" }
@@ -92,7 +101,17 @@ class GoogleHealthRawHttpClient(
         while (true) {
             val request = GoogleHealthRawTransport.rawRowsRequest(
                 config, offset = offset, limit = pageSize)
-            val outcome = pageFetcher.fetch(request)
+            // Passo 415: ritentativi per-pagina sugli esiti transitori
+            // (rete/5xx); le pagine gia' raccolte restano, si riprova
+            // solo questa. Esito definitivo o tetto raggiunto: l'esito
+            // (anche fallito) va alla sessione, che lo dichiara.
+            var attemptsUsed = 1
+            var outcome = pageFetcher.fetch(request)
+            while (GoogleHealthRawPageRetry.shouldRetry(outcome.httpStatus, attemptsUsed)) {
+                sleeper(GoogleHealthRawPageRetry.retryDelayMs(attemptsUsed))
+                outcome = pageFetcher.fetch(request)
+                attemptsUsed++
+            }
             outcomes += outcome
             if (GoogleHealthRawTransport.classifyHttp(outcome.httpStatus, outcome.body) != null) break
             val rows = try {
