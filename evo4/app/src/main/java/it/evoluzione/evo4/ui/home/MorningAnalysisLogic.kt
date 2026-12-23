@@ -81,6 +81,9 @@ data class MorningAnalysisState(
     /** Passo 394: media HRV ultimi 7 giorni completi (null = NON calcolabile dichiarato in [hrvTrendText]). */
     val hrvAvg7Ms: Double? = null,
     val hrvTrendText: String = "",
+    /** Passo 395: media SpO2 ultimi 7 giorni completi (null = NON calcolabile dichiarato in [spo2TrendText]). */
+    val spo2Avg7Pct: Double? = null,
+    val spo2TrendText: String = "",
     val lines: List<String>,
     val statusText: String,
 )
@@ -319,12 +322,35 @@ fun buildMorningAnalysis(
     val hrvAvg7Ms = hrvResult.first
     val hrvTrendText = hrvResult.second
 
-    val lines = metrics.map { it.text } + listOf(loadText, energyText, weightText, stepsText, sleepTrendText, restingTrendText, hrvTrendText)
+    // SpO2 trend (passo 395): media degli ultimi 7 giorni completi
+    // contro baseline 28 giorni, mai il singolo valore di oggi.
+    // Servono >=5 giorni con SpO2 sui 7 e >=7 sulla baseline; giorni
+    // assenti = ignoti, mai zero. Bande assolute: <=-1,0 punti in
+    // calo, >=+1,0 in aumento, altrimenti stabile. Lettura di trend
+    // dichiarata a parte, fuori dal verdetto (la SpO2 resta una
+    // misura solo da API secondo le regole provate in sonda).
+    val spo2_7 = last7.mapNotNull { it.value("spo2_percent") }
+    val spo2Base = baseline.mapNotNull { it.value("spo2_percent") }
+    val spo2Result: Pair<Double?, String> = when {
+        spo2_7.size < 5 || spo2Base.size < MIN_BASELINE_DAYS ->
+            null to "SpO2 (trend): media 7 giorni NON calcolabile: ${spo2_7.size} giorni con SpO2 negli ultimi 7 (minimo 5) e ${spo2Base.size} nella baseline di 28 (minimo $MIN_BASELINE_DAYS); il singolo valore di oggi non viene mai giudicato da solo come trend"
+        else -> {
+            val avg7 = spo2_7.average()
+            val baseAvg = spo2Base.average()
+            val diff = avg7 - baseAvg
+            val trend = when { diff <= -1.0 -> "in calo"; diff >= 1.0 -> "in aumento"; else -> "stabile" }
+            avg7 to "SpO2 (trend): media ultimi 7 giorni ${fmtDecIT(avg7)}% (${spo2_7.size} giorni) contro baseline ${fmtDecIT(baseAvg)}%: ${if (diff >= 0) "+" else "−"}${fmtDecIT(abs(diff))} punti, $trend"
+        }
+    }
+    val spo2Avg7Pct = spo2Result.first
+    val spo2TrendText = spo2Result.second
+
+    val lines = metrics.map { it.text } + listOf(loadText, energyText, weightText, stepsText, sleepTrendText, restingTrendText, hrvTrendText, spo2TrendText)
     val statusText = buildString {
         append("Analisi del mattino: ${verdict.label}")
         append(if (signals.size < 2) " — metriche con baseline e valore di oggi: ${signals.size} (minimo 2): verdetto NON calcolabile, mai inventato"
             else " — segnali negativi $negatives su ${signals.size} metriche con baseline personale di $BASELINE_DAYS giorni")
         append("; baseline = 28 giorni prima di oggi, ricalcolata dai dati locali; nessun totale esterno")
     }
-    return MorningAnalysisState(verdict, metrics, loadRatio, loadText, energyAvg, energyText, weightAvg7, weightText, stepsAvg7, stepsText, sleepAvg7Min, sleepTrendText, restingAvg7Bpm, restingTrendText, hrvAvg7Ms, hrvTrendText, lines, statusText)
+    return MorningAnalysisState(verdict, metrics, loadRatio, loadText, energyAvg, energyText, weightAvg7, weightText, stepsAvg7, stepsText, sleepAvg7Min, sleepTrendText, restingAvg7Bpm, restingTrendText, hrvAvg7Ms, hrvTrendText, spo2Avg7Pct, spo2TrendText, lines, statusText)
 }
