@@ -665,6 +665,8 @@ class MainActivity : ComponentActivity() {
             override fun writeDataRaw(raw: String) { widgetPrefs.edit().putString("data", raw).apply() }
             override fun readRoutesRaw(): String? = widgetPrefs.getString("routes", null)
             override fun writeRoutesRaw(raw: String) { widgetPrefs.edit().putString("routes", raw).apply() }
+        }, object : it.evoluzione.evo4.ui.widget.WidgetFeedStore {
+            override fun writeFedAtRaw(raw: String) { widgetPrefs.edit().putString("fed_at", raw).apply() }
         })
         val provePrefs = getSharedPreferences("evo4_prove", MODE_PRIVATE)
         val checklistEvidenceViewModel = ChecklistEvidenceViewModel(object : ChecklistEvidenceStore {
@@ -1729,6 +1731,21 @@ class MainActivity : ComponentActivity() {
                 } else {
                     val homeState by viewModel.state.collectAsState()
                     val current = homeState
+                    // Passo 377: ogni stato Home reale alimenta il widget (dati veri + istante
+                    // di freschezza) e chiede l'aggiornamento al provider Android reale.
+                    LaunchedEffect(current) {
+                        if (current != null) {
+                            widgetShortcutsViewModel.feedFromHome(current, System.currentTimeMillis())
+                            val mgr = android.appwidget.AppWidgetManager.getInstance(this@MainActivity)
+                            val ids = mgr.getAppWidgetIds(android.content.ComponentName(
+                                this@MainActivity, it.evoluzione.evo4.widget.EvoWidgetProvider::class.java))
+                            if (ids.isNotEmpty()) {
+                                val upd = android.content.Intent(android.appwidget.AppWidgetManager.ACTION_APPWIDGET_UPDATE)
+                                    .putExtra(android.appwidget.AppWidgetManager.EXTRA_APPWIDGET_IDS, ids)
+                                sendBroadcast(upd)
+                            }
+                        }
+                    }
                     if (current == null) {
                         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                             Text("Caricamento dati locali…", color = EvoTokens.Silver)

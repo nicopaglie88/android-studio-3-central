@@ -11,6 +11,7 @@ import it.evoluzione.evo4.R
 import it.evoluzione.evo4.ui.widget.EvoWidgetUpdateSpec
 import it.evoluzione.evo4.ui.widget.parseDeclaredRoutes
 import it.evoluzione.evo4.ui.widget.parseWidgetData
+import it.evoluzione.evo4.ui.widget.parseWidgetFedAt
 import it.evoluzione.evo4.ui.widget.widgetRenderLines
 
 /**
@@ -27,6 +28,8 @@ class EvoWidgetProvider : AppWidgetProvider() {
         val lines = widgetRenderLines(
             parseWidgetData(prefs.getString(EvoWidgetUpdateSpec.dataKey, null)),
             parseDeclaredRoutes(prefs.getString(EvoWidgetUpdateSpec.routesKey, null)),
+            parseWidgetFedAt(prefs.getString(EvoWidgetUpdateSpec.fedAtKey, null)),
+            System.currentTimeMillis(),
         )
         val intent = Intent(context, MainActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
@@ -40,6 +43,7 @@ class EvoWidgetProvider : AppWidgetProvider() {
             views.setTextViewText(R.id.widget_delta, lines.deltaLine)
             views.setTextViewText(R.id.widget_steps, lines.stepsLine)
             views.setTextViewText(R.id.widget_action, lines.actionLine)
+            views.setTextViewText(R.id.widget_freshness, lines.freshnessLine)
             views.setOnClickPendingIntent(R.id.widget_root, pending)
             manager.updateAppWidget(id, views)
         }

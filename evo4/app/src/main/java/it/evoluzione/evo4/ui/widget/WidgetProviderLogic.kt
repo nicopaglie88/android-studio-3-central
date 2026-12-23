@@ -24,6 +24,8 @@ data class WidgetUpdateSpec(
     val dataKey: String,
     val routesKey: String,
     val updatePeriodMillis: Int,
+    /** Chiave dell'istante di alimentazione dai dati veri (passo 377). */
+    val fedAtKey: String = "fed_at",
 )
 
 val EvoWidgetUpdateSpec = WidgetUpdateSpec(
@@ -44,6 +46,8 @@ data class WidgetRenderLines(
     val contentComplete: Boolean,
     val clickRoute: String,
     val statusText: String,
+    /** Freschezza dei dati (passo 377): «mai alimentati» finche' l'auto-feed non persiste l'istante. */
+    val freshnessLine: String = "Dati widget: mai alimentati dai dati veri (solo contenuti dichiarati a mano, se presenti)",
 )
 
 fun widgetRenderLines(data: DeclaredWidgetData, declaredRoutes: Set<String>): WidgetRenderLines {
@@ -62,5 +66,18 @@ fun widgetRenderLines(data: DeclaredWidgetData, declaredRoutes: Set<String>): Wi
             "aggiornamento periodico ${EvoWidgetUpdateSpec.updatePeriodMillis / 60000} minuti, fonte ${EvoWidgetUpdateSpec.prefsName}); " +
             "righe dai soli contenuti dichiarati: " + s.statusText.substringBefore("; provider widget") + "; " +
             "tocco sul widget apre la rotta «$clickRoute»",
+    )
+}
+
+/** Render con freschezza (passo 377): la riga freschezza viene dall'istante persistito, mai presunta. */
+fun widgetRenderLines(
+    data: DeclaredWidgetData, declaredRoutes: Set<String>,
+    fedAtEpochMillis: Long?, nowEpochMillis: Long,
+): WidgetRenderLines {
+    val base = widgetRenderLines(data, declaredRoutes)
+    val freshness = widgetFreshness(fedAtEpochMillis, nowEpochMillis)
+    return base.copy(
+        freshnessLine = freshness.statusText,
+        statusText = base.statusText + "; " + freshness.statusText,
     )
 }
