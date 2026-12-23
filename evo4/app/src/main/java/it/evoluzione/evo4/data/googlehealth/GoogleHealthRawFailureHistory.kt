@@ -219,6 +219,30 @@ object GoogleHealthRawFailureHistoryLogic {
             "i conteggi includono quei fallimenti, mai azzerati da un riavvio del processo"
     }
 
+    const val STALE_COUNTS_SUFFIX: String =
+        "; conteggi STANTI dichiarati (passo 429): fatto storico, non un blocco in corso"
+
+    const val STALE_RESOLVED_COUNTS_SUFFIX: String =
+        "; conteggi STANTI e RISOLTI dichiarati (passo 429): fatto storico alle spalle, nessun blocco in corso"
+
+    /**
+     * Passo 429: testo conteggi CON scadenza. Finora solo la
+     * diagnosi di ricorrenza (passi 427/428) dichiarava lo
+     * stantio: il testo dei conteggi in testa alla riga restava
+     * senza qualifica temporale e, letto da solo, presentava
+     * conteggi di settimane prima come attuali. Ora il testo
+     * conteggi porta la stessa qualifica: stantio + sequenza
+     * aperta = [STALE_COUNTS_SUFFIX]; stantio + risolta (0
+     * consecutivi) = [STALE_RESOLVED_COUNTS_SUFFIX]; fresco o
+     * istante ignoto = testo del passo 397 invariato, mai uno
+     * stantio inventato.
+     */
+    fun failureTextFresh(history: GoogleHealthRawFailureHistory, nowEpochMillis: Long): String? {
+        val base = failureText(history) ?: return null
+        if (!isStaleFailureHistory(history, nowEpochMillis)) return base
+        return base + if (history.consecutiveFailures == 0) STALE_RESOLVED_COUNTS_SUFFIX else STALE_COUNTS_SUFFIX
+    }
+
     /** Testo onesto per il riepilogo Evoluzione; nessun fallimento = null (niente da dichiarare). */
     fun failureText(history: GoogleHealthRawFailureHistory): String? {
         if (history.failuresTotal == 0) return null

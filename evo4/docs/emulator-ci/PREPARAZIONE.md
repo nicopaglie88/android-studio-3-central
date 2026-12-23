@@ -417,3 +417,15 @@ strumentato è stato eseguito.
   blocco in corso; il testo STANTIA semplice del passo 427 resta
   solo per una sequenza ancora aperta. Scenari (11), artefatti
   schermate chiave (7) e regressioni da campo (3) invariati.
+
+## Aggiunto al passo 429
+
+- Scenario `schermate_chiave` esteso (fronte 1): anche il TESTO
+  DEI CONTEGGI dei fallimenti grezzi porta la scadenza onesta —
+  con ultimo fallimento oltre 7 giorni i conteggi si dichiarano
+  «STANTI» (sequenza aperta) o «STANTI e RISOLTI» (0
+  consecutivi) dentro lo stesso testo conteggi, mai conteggi
+  vecchi presentati come attuali; cronologia fresca o istante
+  ignoto = testo ordinario, mai uno stantio inventato. Scenari
+  (11), artefatti schermate chiave (7) e regressioni da campo
+  (3) invariati.
