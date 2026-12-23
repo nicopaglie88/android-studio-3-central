@@ -70,6 +70,7 @@ val EmulatorTestPlan: List<EmulatorScenario> = listOf(
             "Dopo il riavvio del processo lo storico fallimenti grezzi persiste con la provenienza «ripristinato da sessioni precedenti» dichiarata (passo 399); storico vuoto o mai persistito = nessuna provenienza dichiarata, mai conteggi inventati",
             "Con lo storico ripristinato, i testi di conteggio e diagnosi dichiarano l'ambito «storico persistito (sessione corrente e sessioni precedenti)», mai «in questa sessione» da solo (passo 402); uno storico nato nella sessione corrente dichiara invece «in questa sessione»",
             "La provenienza «ripristinato da sessioni precedenti» compare SOLO con uno storico davvero ripristinato dalla persistenza: uno storico nato nella sessione corrente, anche con fallimenti, non mostra mai una provenienza da ripristino (passo 403)",
+            "L'eta' dell'ultimo fallimento grezzi si dichiara SOLO con un istante reale registrato (passo 404): storico persistito prima del passo 404 o senza istante = nessuna eta' dichiarata, mai inventata; con istante, la fascia dichiarata (meno di un'ora / N ore / N giorni fa) corrisponde all'istante reale",
         ),
         artifactIds = listOf("logcat", "screenshot_allenamento", "screenshot_diario", "screenshot_altro", "screenshot_evoluzione"),
     ),

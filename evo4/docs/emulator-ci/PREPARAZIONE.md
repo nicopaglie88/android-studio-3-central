@@ -172,3 +172,13 @@ strumentato è stato eseguito.
   nella sessione corrente, anche con fallimenti, non mostra mai una
   provenienza da ripristino (passo 403). Scenari (11), artefatti
   schermate chiave (7) e regressioni da campo (3) invariati.
+
+## Aggiunto al passo 404
+
+- Scenario `schermate_chiave` esteso (fronti 1+6): l'eta' dell'ultimo
+  fallimento grezzi si dichiara SOLO con un istante reale registrato
+  (passo 404); storico persistito prima del passo 404 o senza istante
+  = nessuna eta' dichiarata, mai inventata; con istante, la fascia
+  dichiarata (meno di un'ora / N ore / N giorni fa) corrisponde
+  all'istante reale. Scenari (11), artefatti schermate chiave (7) e
+  regressioni da campo (3) invariati.

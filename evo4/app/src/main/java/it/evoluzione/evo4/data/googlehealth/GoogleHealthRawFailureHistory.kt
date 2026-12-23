@@ -27,6 +27,11 @@ data class GoogleHealthRawFailureHistory(
      *  (parse): i conteggi includono sessioni precedenti e i testi
      *  devono dichiararlo, mai «in questa sessione» da soli. */
     val restored: Boolean = false,
+    /** Passo 404: istante (epoch ms) dell'ultimo fallimento, se
+     *  registrato con un orologio reale; 0 = NON noto (storici
+     *  persistiti prima del passo 404 o giri senza orologio): l'eta'
+     *  dell'ultimo fallimento non si dichiara mai da un dato assente. */
+    val lastFailureEpochMillis: Long = 0,
 ) {
     companion object {
         val EMPTY: GoogleHealthRawFailureHistory = GoogleHealthRawFailureHistory()
@@ -35,16 +40,44 @@ data class GoogleHealthRawFailureHistory(
 
 object GoogleHealthRawFailureHistoryLogic {
 
-    /** Registra un giro fallito col suo motivo dichiarato. */
+    /** Registra un giro fallito col suo motivo dichiarato. Passo 404:
+     *  nowEpochMillis > 0 data l'ultimo fallimento; 0 (default) lascia
+     *  l'istante precedente invariato, mai un istante inventato. */
     fun recordFailure(
         history: GoogleHealthRawFailureHistory,
         detail: String?,
+        nowEpochMillis: Long = 0,
     ): GoogleHealthRawFailureHistory = GoogleHealthRawFailureHistory(
         failuresTotal = history.failuresTotal + 1,
         consecutiveFailures = history.consecutiveFailures + 1,
         lastFailureDetail = detail?.trim()?.takeIf { it.isNotEmpty() } ?: "motivo non dichiarato dal giro",
         restored = history.restored,
+        lastFailureEpochMillis = if (nowEpochMillis > 0) nowEpochMillis else history.lastFailureEpochMillis,
     )
+
+    /**
+     * Eta' dichiarata dell'ultimo fallimento (passo 404): finora uno
+     * storico ripristinato diceva «sessioni precedenti» senza dire se
+     * l'ultimo fallimento fosse di un'ora o di un mese prima — e un
+     * blocco vecchio poteva sembrare in corso. Ora: istante assente
+     * (0) o orologio di lettura assente/incoerente (now <= istante
+     * registrato a parita' esclusa solo per lo zero) = null, mai
+     * un'eta' inventata; altrimenti fasce oneste (meno di un'ora,
+     * N ore, N giorni) calcolate sull'istante reale registrato.
+     */
+    fun lastFailureAgeText(history: GoogleHealthRawFailureHistory, nowEpochMillis: Long): String? {
+        if (history.failuresTotal == 0) return null
+        val at = history.lastFailureEpochMillis
+        if (at <= 0 || nowEpochMillis <= 0) return null
+        if (nowEpochMillis < at) return null
+        val elapsedMin = (nowEpochMillis - at) / 60_000
+        val whenText = when {
+            elapsedMin < 60 -> "meno di un'ora fa"
+            elapsedMin < 24 * 60 -> "${elapsedMin / 60} ore fa"
+            else -> "${elapsedMin / (24 * 60)} giorni fa"
+        }
+        return "ultimo fallimento grezzi dichiarato: $whenText"
+    }
 
     /** Un giro OK azzera solo i consecutivi: totale e ultimo motivo restano fatti di sessione. */
     fun recordSuccess(history: GoogleHealthRawFailureHistory): GoogleHealthRawFailureHistory =
@@ -98,23 +131,31 @@ object GoogleHealthRawFailureHistoryLogic {
     fun serializeFailureHistory(history: GoogleHealthRawFailureHistory): String {
         val detail = (history.lastFailureDetail ?: "")
             .replace("|", " ").replace("\n", " ").replace("\r", " ").trim()
-        return "${history.failuresTotal}|${history.consecutiveFailures}|$detail"
+        val base = "${history.failuresTotal}|${history.consecutiveFailures}|$detail"
+        // Passo 404: quarto campo opzionale con l'istante dell'ultimo
+        // fallimento, scritto SOLO se noto (>0): il formato a 3 campi
+        // dei passi 399-403 resta invariato e leggibile.
+        return if (history.lastFailureEpochMillis > 0) "$base|${history.lastFailureEpochMillis}" else base
     }
 
     /** Parse tollerante dello storico persistito; qualsiasi incoerenza = EMPTY. */
     fun parseFailureHistory(raw: String?): GoogleHealthRawFailureHistory {
         if (raw.isNullOrBlank()) return GoogleHealthRawFailureHistory.EMPTY
-        val parts = raw.split("|", limit = 3)
-        if (parts.size != 3) return GoogleHealthRawFailureHistory.EMPTY
+        val parts = raw.split("|", limit = 4)
+        if (parts.size < 3) return GoogleHealthRawFailureHistory.EMPTY
         val total = parts[0].trim().toIntOrNull() ?: return GoogleHealthRawFailureHistory.EMPTY
         val consecutive = parts[1].trim().toIntOrNull() ?: return GoogleHealthRawFailureHistory.EMPTY
         if (total < 0 || consecutive < 0 || consecutive > total) return GoogleHealthRawFailureHistory.EMPTY
         if (total == 0) return GoogleHealthRawFailureHistory.EMPTY
         val detail = parts[2].trim().takeIf { it.isNotEmpty() } ?: "motivo non dichiarato dal giro"
+        // Passo 404: quarto campo assente (formato 399-403) o non
+        // numerico/negativo = istante NON noto (0), mai uno storico
+        // scartato ne' un istante inventato per un campo secondario.
+        val epoch = if (parts.size == 4) parts[3].trim().toLongOrNull()?.takeIf { it > 0 } ?: 0 else 0
         // Passo 402: cio' che arriva dalla persistenza e' per definizione
         // ripristinato: la provenienza entra nello storico stesso, cosi'
         // ogni testo derivato dichiara l'ambito reale dei conteggi.
-        return GoogleHealthRawFailureHistory(total, consecutive, detail, restored = true)
+        return GoogleHealthRawFailureHistory(total, consecutive, detail, restored = true, lastFailureEpochMillis = epoch)
     }
 
     /**

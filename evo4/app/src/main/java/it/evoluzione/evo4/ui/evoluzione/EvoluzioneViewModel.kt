@@ -247,7 +247,7 @@ class EvoluzioneViewModel(
             ghRawLastRoundTrip = RawReadRoundTrip.FAILED
             ghRawLastRoundTripRows = null
             ghRawLastRoundTripDetail = result.summary
-            ghRawFailureHistory = GoogleHealthRawFailureHistoryLogic.recordFailure(ghRawFailureHistory, result.summary)
+            ghRawFailureHistory = GoogleHealthRawFailureHistoryLogic.recordFailure(ghRawFailureHistory, result.summary, System.currentTimeMillis())
         }
         // Passo 399: ogni giro persiste lo storico aggiornato (anche un OK,
         // che azzera i consecutivi: il ripristino non deve resuscitarli).
@@ -633,6 +633,7 @@ class EvoluzioneViewModel(
                 " · Cancello lettura: " + rawGateText() +
                 (GoogleHealthRawFailureHistoryLogic.failureText(ghRawFailureHistory)?.let { " · $it" } ?: "") +
                 (GoogleHealthRawFailureHistoryLogic.recurrenceText(ghRawFailureHistory)?.let { " · $it" } ?: "") +
+                (GoogleHealthRawFailureHistoryLogic.lastFailureAgeText(ghRawFailureHistory, System.currentTimeMillis())?.let { " · $it" } ?: "") +
                 (if (ghRawFailureHistoryRestored) GoogleHealthRawFailureHistoryLogic.restoredText(ghRawFailureHistory)?.let { " · $it" } ?: "" else ""),
             ghRawRunning = ghRawRunning,
             // Passo 254: l'etichetta dichiara la finestra del prossimo giro.
