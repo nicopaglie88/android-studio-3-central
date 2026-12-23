@@ -104,7 +104,17 @@ class MonitorService : Service() {
     private var gatt: BluetoothGatt? = null
     private var hrConnected = false
     private var hrLast = 0
-    private var lastBleAttempt = 0L
+    // BLE 2.17 (da ricerca #6): stato del tentativo in corso, attesa
+    // crescente tra i tentativi e memoria della prima connessione diretta
+    // riuscita — da li' in poi le riconnessioni le aspetta il sistema
+    // (autoConnect), che riaggancia da solo quando il bracciale torna a
+    // trasmettere (finestra di condivisione Google Health riaperta).
+    private var blePending = false
+    private var blePendingAuto = false
+    private var blePendingSince = 0L
+    private var bleProssimoTentativo = 0L
+    private var bleFallimenti = 0
+    private var bleDirettoFatto = false
     private val hrSamples = ArrayList<Pair<Long, Int>>()
     private val hrService = UUID.fromString("0000180d-0000-1000-8000-00805f9b34fb")
     private val hrMeasure = UUID.fromString("00002a37-0000-1000-8000-00805f9b34fb")
@@ -288,7 +298,7 @@ class MonitorService : Service() {
         } catch (e: Exception) { }
         stopGps()
         try { gatt?.disconnect(); gatt?.close() } catch (e: Exception) { }
-        gatt = null; hrConnected = false
+        gatt = null; hrConnected = false; blePending = false
         started = false
         engineLog("Monitoraggio fermato")
         writeStatus()
@@ -392,8 +402,8 @@ class MonitorService : Service() {
         if (sessionOpen && now - sessionLastSignal >= thrCloseMs()) closeSession()
         // GPS solo se serve
         if (candidateStart > 0 || sessionOpen) startGps() else stopGps()
-        // BLE: mantieni il battito agganciato
-        if (!hrConnected && now - lastBleAttempt > 60_000) { lastBleAttempt = now; tryConnectBle() }
+        // BLE: mantieni il battito agganciato (gestore 2.17)
+        bleGestisci(now)
         // Health Connect: lettura frequente (20 s) per avere i dati il prima
         // possibile appena Google Health li scrive.
         if (now - lastHcPoll > 20_000) { lastHcPoll = now; pollHealthConnect() }
@@ -523,7 +533,7 @@ class MonitorService : Service() {
             } catch (e: Exception) { }
             if (dev == null && !saved.isNullOrEmpty()) dev = try { adapter.getRemoteDevice(saved) } catch (e: Exception) { null }
             if (dev == null) dev = adapter.bondedDevices?.firstOrNull { (it.name ?: "").contains("fitbit", ignoreCase = true) }
-            if (dev != null) { bleScanMisses = 0; connectGattTo(dev); return }
+            if (dev != null) { bleScanMisses = 0; connectGattTo(dev, bleDirettoFatto); return }
             // Ultima risorsa: scansione breve (parita' Sonda) — solo dopo
             // tentativi diretti falliti, mai come via principale.
             bleScanMisses++
@@ -548,7 +558,7 @@ class MonitorService : Service() {
                         if (nm.contains("fitbit", ignoreCase = true) || hasHr || (!saved.isNullOrEmpty() && d.address == saved)) {
                             try { scanner.stopScan(this) } catch (e: Exception) { }
                             bleScanning = false
-                            connectGattTo(d)
+                            connectGattTo(d, false)
                         }
                     } catch (e: Exception) { }
                 }
@@ -559,20 +569,83 @@ class MonitorService : Service() {
         } catch (e: Exception) { bleScanning = false }
     }
 
-    private fun connectGattTo(dev: BluetoothDevice) {
+    // ---------- BLE 2.17: gestore del collegamento ----------
+    // Attesa crescente con variazione casuale tra i tentativi manuali:
+    // niente raffiche di riconnessione (sono la causa classica
+    // dell'errore 133 e dello stack Bluetooth bloccato).
+    private fun bleAttesaMs(): Long {
+        val base = minOf(240_000L, 15_000L shl minOf(bleFallimenti, 4))
+        return base + (0..10_000).random()
+    }
+
+    private fun bleChiudi() {
+        try { gatt?.disconnect() } catch (e: Exception) { }
+        try { gatt?.close() } catch (e: Exception) { }
+        gatt = null; hrConnected = false; blePending = false
+    }
+
+    private fun bleGestisci(now: Long) {
+        // Watchdog del flusso: risulta collegato ma il battito non arriva
+        // da oltre 20 s → il collegamento e' morto in silenzio (finestra
+        // di condivisione chiusa o sottoscrizione persa, senza callback
+        // di disconnessione): si ricostruisce invece di restare appesi.
+        if (hrConnected) {
+            if (hrLastMs > 0 && now - hrLastMs > 20_000) {
+                engineLog("BLE: collegato ma nessun battito da ${(now - hrLastMs) / 1000} s — ricostruisco il collegamento")
+                bleChiudi()
+                bleProssimoTentativo = now + 5_000
+            }
+            return
+        }
+        // Tentativo in corso: diretto deve chiudersi in ~45 s; con
+        // autoConnect il sistema aspetta che il bracciale torni a
+        // trasmettere — gli si danno 5 minuti prima di intervenire.
+        if (blePending) {
+            val limite = if (blePendingAuto) 300_000 else 45_000
+            if (now - blePendingSince > limite) {
+                engineLog("BLE: tentativo senza esito dopo ${limite / 1000} s — chiudo e riprovo con attesa")
+                bleChiudi()
+                bleFallimenti++
+                bleProssimoTentativo = now + bleAttesaMs()
+            }
+            return
+        }
+        if (now >= bleProssimoTentativo) tryConnectBle()
+    }
+
+    private fun connectGattTo(dev: BluetoothDevice, auto: Boolean) {
+        bleChiudi()
+        blePending = true; blePendingAuto = auto; blePendingSince = System.currentTimeMillis()
         try {
-            gatt = dev.connectGatt(this, false, object : BluetoothGattCallback() {
+            gatt = dev.connectGatt(this, auto, object : BluetoothGattCallback() {
                 override fun onConnectionStateChange(g: BluetoothGatt, status: Int, newState: Int) {
-                    if (newState == BluetoothProfile.STATE_CONNECTED) g.discoverServices()
-                    else if (newState == BluetoothProfile.STATE_DISCONNECTED) {
-                        hrConnected = false
+                    if (newState == BluetoothProfile.STATE_CONNECTED) {
+                        engineLog("BLE: connesso (status $status), cerco il servizio battito")
+                        g.discoverServices()
+                    } else if (newState == BluetoothProfile.STATE_DISCONNECTED) {
+                        // Il codice di stato dice la causa: 133 = errore di
+                        // stack, 8 = timeout di supervisione, 19 = chiuso
+                        // dal dispositivo, 22 = chiuso dal telefono.
+                        // Senza questo dato, sul campo non si distingue la
+                        // finestra Google Health chiusa da un guasto vero.
+                        engineLog("BLE: disconnesso (status $status)")
+                        val corrente = (gatt === g)
                         try { g.close() } catch (e: Exception) { }
-                        if (gatt === g) gatt = null
+                        if (corrente) {
+                            gatt = null; hrConnected = false; blePending = false
+                            if (status != 0) bleFallimenti++
+                            bleProssimoTentativo = System.currentTimeMillis() + bleAttesaMs()
+                        }
                     }
                 }
                 override fun onServicesDiscovered(g: BluetoothGatt, status: Int) {
                     val ch = g.getService(hrService)?.getCharacteristic(hrMeasure)
-                    if (ch == null) { try { g.disconnect(); g.close() } catch (e: Exception) { }; if (gatt === g) gatt = null; return }
+                    if (ch == null) {
+                        engineLog("BLE: servizio battito assente (status $status), chiudo")
+                        try { g.disconnect(); g.close() } catch (e: Exception) { }
+                        if (gatt === g) { gatt = null; hrConnected = false; blePending = false; bleFallimenti++; bleProssimoTentativo = System.currentTimeMillis() + bleAttesaMs() }
+                        return
+                    }
                     g.setCharacteristicNotification(ch, true)
                     try { getSharedPreferences("pickup", Context.MODE_PRIVATE).edit().putString("ble_addr", g.device.address).apply() } catch (e: Exception) { }
                     val d = ch.getDescriptor(cccd)
@@ -580,13 +653,13 @@ class MonitorService : Service() {
                         if (Build.VERSION.SDK_INT >= 33) g.writeDescriptor(d, BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE)
                         else { @Suppress("DEPRECATION") d.value = BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE; @Suppress("DEPRECATION") g.writeDescriptor(d) }
                     }
-                    hrConnected = true
+                    hrConnected = true; blePending = false; bleFallimenti = 0; bleDirettoFatto = true
                     engineLog("Battito collegato (${g.device.address})")
                 }
                 override fun onCharacteristicChanged(g: BluetoothGatt, ch: BluetoothGattCharacteristic, value: ByteArray) { onHr(value) }
                 @Deprecated("legacy") override fun onCharacteristicChanged(g: BluetoothGatt, ch: BluetoothGattCharacteristic) { @Suppress("DEPRECATION") onHr(ch.value ?: return) }
-            })
-        } catch (e: Exception) { }
+            }, BluetoothDevice.TRANSPORT_LE)
+        } catch (e: Exception) { blePending = false }
     }
 
     private fun onHr(data: ByteArray) {
