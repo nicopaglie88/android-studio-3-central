@@ -28,10 +28,10 @@ import it.evoluzione.evo4.ui.theme.EvoTokens
  * da uno screenshot o da una foto di etichetta vengono interpretate
  * solo per cio' che e' scritto per 100 g e l'alimento proposto resta
  * in revisione finche' l'utente non lo conferma o corregge; lo
- * scartato e le righe non riconosciute sono conservati. ONESTA': il
- * riconoscitore on-device reale non e' ancora collegato — qui le
- * righe si incollano o si scrivono a mano (come le leggerebbe l'OCR)
- * e nulla viene importato nel diario in questo passo.
+ * scartato e le righe non riconosciute sono conservati. Dal passo
+ * 342: importazione dell'alimento revisionato in un pasto vero del
+ * diario collegata; qui le righe si incollano o si scrivono a mano
+ * (il motore foto e' nella schermata OCR schede).
  */
 @Composable
 fun OcrLabelScreen(
@@ -41,7 +41,10 @@ fun OcrLabelScreen(
     onConfirm: () -> Unit = {},
     onCorrect: (String, LabelNutrients) -> Unit = { _, _ -> },
     onDiscard: () -> Unit = {},
+    onImportMeal: (String, String) -> Unit = { _, _ -> },
 ) {
+    var importDate by remember { mutableStateOf("") }
+    var importMealType by remember { mutableStateOf("snack") }
     var rawText by remember { mutableStateOf("") }
     var editing by remember { mutableStateOf(false) }
     var editName by remember { mutableStateOf("") }
@@ -239,8 +242,25 @@ fun OcrLabelScreen(
                         style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
                 }
                 Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
-                Text("Solo l'alimento confermato o corretto in revisione arriva qui. L'importazione di questo alimento nel diario non e' ancora collegata in questo passo.",
+                Text("Solo l'alimento confermato o corretto in revisione arriva qui e puo' diventare un pasto del diario (voce a 100 g, valori per 100 g dell'etichetta):",
                     style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
+                if (food != null) {
+                    Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
+                    OutlinedTextField(value = importDate, onValueChange = { importDate = it },
+                        label = { Text("Data del pasto (AAAA-MM-GG)") }, singleLine = true,
+                        modifier = Modifier.fillMaxWidth())
+                    Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(AppDensity.CARD_SPACING_DP.dp)) {
+                        listOf("breakfast" to "Colazione", "lunch" to "Pranzo", "dinner" to "Cena", "snack" to "Spuntino")
+                            .forEach { (code, label) ->
+                                Button(onClick = { importMealType = code }) { Text(label) }
+                            }
+                    }
+                    Spacer(Modifier.height(AppDensity.CARD_PADDING_DP.dp))
+                    Button(onClick = { onImportMeal(importDate.trim(), importMealType) }) {
+                        Text("Crea pasto nel diario")
+                    }
+                }
             }
             Column(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.Surface).padding(AppDensity.CARD_PADDING_DP.dp),

@@ -8,12 +8,14 @@ import kotlinx.coroutines.flow.StateFlow
  * ViewModel OCR schede: candidati e righe non riconosciute persistiti
  * in locale (OcrStore/OcrLinesStore, in app SharedPreferences).
  *
- * ONESTA': questa schermata NON esegue OCR — il riconoscitore
- * on-device reale non e' ancora collegato; interpreta le righe di
- * testo che l'utente incolla o scrive, e ogni azione passa dalla
- * logica pura con revisione obbligatoria: rifiuto dichiarato =
- * nessun salvataggio e motivo mostrato. Nulla viene importato nelle
- * schede in questo passo.
+ * ONESTA': dal passo 342 il motore OCR on-device e' collegato
+ * (ML Kit, via MainActivity/OcrScreen: foto -> blocchi -> righe ->
+ * interpretFromEngine) e l'importazione nelle schede e' collegata
+ * (importPlan -> EvoRepository.savePlan). Restano possibili le righe
+ * incollate o scritte a mano. Ogni azione passa dalla logica pura
+ * con revisione obbligatoria: rifiuto dichiarato = nessun
+ * salvataggio e motivo mostrato. Il riconoscimento reale si prova
+ * solo sul dispositivo, non su host.
  */
 class OcrViewModel(
     private val store: OcrStore,
@@ -35,6 +37,33 @@ class OcrViewModel(
         candidates = parseOcrCandidates(store.readRaw())
         unrecognizedLines = parseOcrUnrecognized(linesStore.readLinesRaw())
         _state.value = current()
+    }
+
+    /** Esito del motore OCR on-device: blocchi -> righe -> stessa interpretazione delle righe incollate. */
+    fun interpretFromEngine(blocks: List<String>?, error: String?) {
+        val lines = blocks?.let { ocrLinesFromEngineBlocks(it) }
+        if (error != null || lines.isNullOrEmpty()) {
+            _state.value = current(ocrEngineOutcomeText(lines, error))
+            return
+        }
+        val result = parseOcrLines(lines)
+        candidates = result.candidates
+        unrecognizedLines = result.unrecognizedLines
+        _state.value = persistOcrReview(store, linesStore, candidates, unrecognizedLines,
+            ocrEngineOutcomeText(lines, null))
+    }
+
+    /** Importa gli esercizi revisionati in una scheda vera: rifiuto dichiarato = nessuna scheda. */
+    fun importPlan(planName: String, dayLabel: String, save: (it.evoluzione.evo4.data.model.WorkoutPlanRecord) -> Unit) {
+        val result = buildPlanFromOcrImport(
+            candidates, java.util.UUID.randomUUID().toString(), planName, dayLabel,
+            java.time.Instant.now().toString())
+        if (result.plan == null) {
+            _state.value = current(result.reason ?: "Importazione rifiutata: nessuna scheda creata")
+            return
+        }
+        save(result.plan)
+        _state.value = current(ocrPlanImportDoneText(result.plan))
     }
 
     /** Interpreta righe nuove: sostituisce la revisione precedente e la salva in locale. */

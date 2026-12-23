@@ -7,6 +7,8 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.LaunchedEffect
 import androidx.health.connect.client.PermissionController
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Text
@@ -193,8 +195,7 @@ class MainActivity : ComponentActivity() {
             .configFromBuildKey(BuildConfig.SUPABASE_API_KEY)
         val ghRawReader = it.evoluzione.evo4.data.googlehealth.GoogleHealthRawWiring.createReader(ghRawConfig)
         val evoluzioneViewModel = EvoluzioneViewModel(
-            repository,
-            it.evoluzione.evo4.data.health.HealthConnectReader(this),
+            repository, it.evoluzione.evo4.data.health.HealthConnectReader(this),
             googleHealthRawReader = ghRawReader,
             googleHealthRawConfig = ghRawConfig,
         )
@@ -878,7 +879,13 @@ class MainActivity : ComponentActivity() {
                             onInterpret = { ocrViewModel.interpret(it) },
                             onConfirm = { ocrViewModel.confirm(it) },
                             onCorrect = { pos, name, sets, reps, weight -> ocrViewModel.correct(pos, name, sets, reps, weight) },
-                            onDiscard = { ocrViewModel.discard(it) })
+                            onDiscard = { ocrViewModel.discard(it) },
+                            onEngineResult = { blocks, error -> ocrViewModel.interpretFromEngine(blocks, error) },
+                            onImportPlan = { name, day ->
+                                ocrViewModel.importPlan(name, day) { plan ->
+                                    lifecycleScope.launch { repository.savePlan(plan) }
+                                }
+                            })
                     }
                 } else if (showOcrLabel) {
                     val ocrLabelState by ocrLabelViewModel.state.collectAsState()
@@ -893,7 +900,12 @@ class MainActivity : ComponentActivity() {
                             onInterpret = { ocrLabelViewModel.interpret(it) },
                             onConfirm = { ocrLabelViewModel.confirm() },
                             onCorrect = { name, nutrients -> ocrLabelViewModel.correct(name, nutrients) },
-                            onDiscard = { ocrLabelViewModel.discard() })
+                            onDiscard = { ocrLabelViewModel.discard() },
+                            onImportMeal = { date, type ->
+                                ocrLabelViewModel.importMeal(date, type) { meal ->
+                                    lifecycleScope.launch { repository.saveMeal(meal) }
+                                }
+                            })
                     }
                 } else if (showBarcode) {
                     val barcodeState by barcodeViewModel.state.collectAsState()

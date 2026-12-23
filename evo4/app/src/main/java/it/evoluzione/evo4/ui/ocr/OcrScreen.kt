@@ -16,7 +16,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import it.evoluzione.evo4.data.ocr.MlKitOcrEngine
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -28,10 +33,10 @@ import it.evoluzione.evo4.ui.theme.EvoTokens
  * dalla scheda vengono interpretate solo per cio' che e' scritto e
  * ogni esercizio proposto resta in revisione finche' l'utente non lo
  * conferma o corregge; gli scartati e le righe non riconosciute sono
- * conteggiati e conservati. ONESTA': il riconoscitore on-device
- * reale non e' ancora collegato — qui le righe si incollano o si
- * scrivono a mano (come le leggerebbe l'OCR) e nulla viene importato
- * nelle schede in questo passo.
+ * conteggiati e conservati. Dal passo 342: motore OCR on-device
+ * collegato (ML Kit, foto dalla galleria) e importazione degli
+ * esercizi revisionati in una scheda vera. Il riconoscimento reale
+ * si prova solo sul dispositivo.
  */
 @Composable
 fun OcrScreen(
@@ -41,7 +46,18 @@ fun OcrScreen(
     onConfirm: (Int) -> Unit = {},
     onCorrect: (Int, String, Int?, Int?, Double?) -> Unit = { _, _, _, _, _ -> },
     onDiscard: (Int) -> Unit = {},
+    onEngineResult: (List<String>?, String?) -> Unit = { _, _ -> },
+    onImportPlan: (String, String) -> Unit = { _, _ -> },
 ) {
+    val context = LocalContext.current
+    val photoPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) {
+            MlKitOcrEngine.recognize(context, uri) { blocks, error -> onEngineResult(blocks, error) }
+        }
+    }
+    var importPlanName by remember { mutableStateOf("") }
+    var importDayLabel by remember { mutableStateOf("") }
     var rawText by remember { mutableStateOf("") }
     var selected by remember { mutableStateOf(-1) }
     var editName by remember { mutableStateOf("") }
@@ -64,9 +80,9 @@ fun OcrScreen(
                 Text(state.review.statusText, style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Gold)
                 Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
                 Text(
-                    "I candidati sono salvati in revisione su questo dispositivo. Il riconoscitore " +
-                        "on-device reale non e' ancora collegato: per ora incolli o scrivi qui sotto le " +
-                        "righe della scheda, una per esercizio, e l'app le interpreta senza inventare nulla.",
+                    "I candidati sono salvati in revisione su questo dispositivo. " +
+                        OcrEngineInfo.STATUS_READY + " In alternativa incolli o scrivi qui sotto le " +
+                        "righe della scheda, una per esercizio: l'app le interpreta senza inventare nulla.",
                     style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
                 state.savedMessage?.let { msg ->
                     Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
@@ -78,6 +94,10 @@ fun OcrScreen(
             ) {
                 Text("Leggi una scheda", style = MaterialTheme.typography.titleMedium,
                     color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
+                Button(onClick = {
+                    photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                }) { Text("Scegli la foto della scheda (OCR on-device)") }
                 Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
                 OutlinedTextField(value = rawText, onValueChange = { rawText = it },
                     label = { Text("Righe della scheda, una per riga (es. Panca piana 4x8 60 kg)") },
@@ -204,8 +224,22 @@ fun OcrScreen(
                     Spacer(Modifier.height((AppDensity.INNER_GAP_DP / 2).dp))
                 }
                 Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
-                Text("Solo gli esercizi confermati o corretti in revisione arrivano qui. L'importazione di questo elenco nelle schede di allenamento non e' ancora collegata in questo passo.",
+                Text("Solo gli esercizi confermati o corretti in revisione arrivano qui e possono diventare una scheda vera:",
                     style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
+                if (state.importable.isNotEmpty()) {
+                    Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
+                    OutlinedTextField(value = importPlanName, onValueChange = { importPlanName = it },
+                        label = { Text("Nome nuova scheda (es. Scheda OCR)") }, singleLine = true,
+                        modifier = Modifier.fillMaxWidth())
+                    Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
+                    OutlinedTextField(value = importDayLabel, onValueChange = { importDayLabel = it },
+                        label = { Text("Etichetta giornata (es. Giornata A)") }, singleLine = true,
+                        modifier = Modifier.fillMaxWidth())
+                    Spacer(Modifier.height(AppDensity.CARD_PADDING_DP.dp))
+                    Button(onClick = { onImportPlan(importPlanName, importDayLabel) }) {
+                        Text("Crea scheda da questi esercizi")
+                    }
+                }
             }
             Column(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.Surface).padding(AppDensity.CARD_PADDING_DP.dp),

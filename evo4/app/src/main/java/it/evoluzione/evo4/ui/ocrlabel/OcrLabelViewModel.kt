@@ -9,12 +9,12 @@ import kotlinx.coroutines.flow.StateFlow
  * persistiti in locale (OcrLabelStore/OcrLabelLinesStore, in app
  * SharedPreferences).
  *
- * ONESTA': questa schermata NON esegue OCR — il riconoscitore
- * on-device reale non e' ancora collegato; interpreta le righe di
- * testo che l'utente incolla o scrive, e ogni azione passa dalla
- * logica pura con revisione obbligatoria: rifiuto dichiarato =
- * nessun salvataggio e motivo mostrato. Nulla viene importato nel
- * diario in questo passo.
+ * ONESTA': dal passo 342 l'importazione nel diario e' collegata
+ * (importMeal -> EvoRepository.saveMeal) e il motore OCR on-device
+ * (ML Kit) e' collegato nella schermata schede; qui restano le righe
+ * incollate o scritte. Ogni azione passa dalla logica pura con
+ * revisione obbligatoria: rifiuto dichiarato = nessun salvataggio e
+ * motivo mostrato.
  */
 class OcrLabelViewModel(
     private val store: OcrLabelStore,
@@ -36,6 +36,18 @@ class OcrLabelViewModel(
         candidate = parseLabelCandidate(store.readRaw())
         unrecognizedLines = parseLabelUnrecognized(linesStore.readLinesRaw())
         _state.value = current()
+    }
+
+    /** Importa l'alimento revisionato in un pasto vero del diario: rifiuto dichiarato = nessun pasto. */
+    fun importMeal(mealDate: String, mealType: String, save: (it.evoluzione.evo4.data.model.FoodMealRecord) -> Unit) {
+        val result = buildMealFromOcrLabel(
+            candidate, java.util.UUID.randomUUID().toString(), mealDate, mealType)
+        if (result.meal == null) {
+            _state.value = current(result.reason ?: "Importazione rifiutata: nessun pasto creato")
+            return
+        }
+        save(result.meal)
+        _state.value = current(ocrLabelImportDoneText(result.meal))
     }
 
     /** Interpreta righe nuove: sostituisce la revisione precedente e la salva in locale. */
