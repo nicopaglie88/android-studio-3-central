@@ -289,3 +289,14 @@ strumentato è stato eseguito.
   successivo completa senza duplicati (persistenza idempotente).
   Scenari (11), artefatti schermate chiave (7) e regressioni da
   campo (3) invariati.
+
+## Aggiunto al passo 417
+
+- Scenario `schermate_chiave` esteso (fronte 1): il giro grezzi
+  successivo a un parziale RIPRENDE dalla pagina del fallimento
+  (piano puro GoogleHealthRawResumePlan + client con pagina di
+  partenza): le pagine gia' lette e conservate non vengono rilette,
+  il riepilogo dichiara la ripresa e le pagine restano assolute;
+  senza un parziale coerente nessuna ripresa e' tentata ne'
+  presunta. Scenari (11), artefatti schermate chiave (7) e
+  regressioni da campo (3) invariati.

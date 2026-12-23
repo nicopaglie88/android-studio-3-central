@@ -93,11 +93,20 @@ class GoogleHealthRawHttpClient(
         require(pageSize in 1..GoogleHealthRawTransport.PAGE_SIZE) { "Dimensione pagina fuori range: $pageSize" }
     }
 
-    /** Esegue UN giro completo di paginazione e restituisce gli esiti per pagina, in ordine. */
-    fun fetchAllPages(): List<GoogleHealthRawPageOutcome> {
+    /**
+     * Esegue UN giro di paginazione e restituisce gli esiti per
+     * pagina, in ordine. [startPage] (passo 417) e' l'indice 0-based
+     * della pagina da cui partire: 0 = giro intero; >0 = RIPRESA da
+     * un giro parziale (vedi GoogleHealthRawResumePlan) — le pagine
+     * precedenti non vengono rilette. Il tetto MAX_PAGES del
+     * trasporto conta le pagine assolute (offset/limit), quindi una
+     * ripresa ha a disposizione le pagine residue fino al tetto.
+     */
+    fun fetchAllPages(startPage: Int = 0): List<GoogleHealthRawPageOutcome> {
+        require(startPage >= 0) { "Pagina di partenza negativa: $startPage" }
         if (!config.isConfigured) return emptyList()
         val outcomes = mutableListOf<GoogleHealthRawPageOutcome>()
-        var offset = 0
+        var offset = startPage * pageSize
         while (true) {
             val request = GoogleHealthRawTransport.rawRowsRequest(
                 config, offset = offset, limit = pageSize)
@@ -129,4 +138,30 @@ class GoogleHealthRawHttpClient(
     /** Giro completo: paginazione + valutazione dichiarata della sessione. */
     fun read(dates: List<String>): GoogleHealthRawReadResult =
         GoogleHealthRawReadSession.evaluate(config, fetchAllPages(), dates)
+
+    /**
+     * Giro con RIPRESA (passo 417): se [resumeFrom] e' un esito
+     * parziale coerente (passo 416), la paginazione parte dalla
+     * pagina del fallimento e l'esito viene ricondotto alle pagine
+     * assolute (pagesUsed/failedPage includono le pagine gia'
+     * conservate) col testo di ripresa dichiarato in testa al
+     * riepilogo; la build del giro ripreso contiene SOLO le pagine
+     * nuove (la persistenza idempotente del chiamante unisce il
+     * resto, senza duplicati). Senza ripresa possibile, equivale a
+     * [read]: mai una ripresa presunta.
+     */
+    fun read(dates: List<String>, resumeFrom: GoogleHealthRawReadResult?): GoogleHealthRawReadResult {
+        val startPage = GoogleHealthRawResumePlan.resumeStartPage(resumeFrom) ?: return read(dates)
+        val segment = GoogleHealthRawReadSession.evaluate(config, fetchAllPages(startPage), dates)
+        val prefix = GoogleHealthRawResumePlan.resumeSummary(startPage, resumeFrom!!.pagesUsed)
+        return segment.copy(
+            pagesUsed = startPage + segment.pagesUsed,
+            failedPage = segment.failedPage?.plus(startPage),
+            summary = if (segment.partial || segment.state == GoogleHealthRawReadState.OK) {
+                "$prefix · ${segment.summary}"
+            } else {
+                "$prefix · lettura interrotta di nuovo: ${segment.summary}"
+            },
+        )
+    }
 }

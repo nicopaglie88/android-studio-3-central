@@ -141,3 +141,35 @@ object GoogleHealthRawReadSession {
         )
     }
 }
+
+/**
+ * Piano di RIPRESA del giro grezzi (passo 417, fronte 1): chiude il
+ * requisito «ripresa» della correzione sync (passo 365 per i pasti):
+ * dopo un giro PARZIALE (passo 416) il giro successivo non riparte
+ * dalla prima pagina ma dalla pagina del fallimento — le pagine gia'
+ * lette e persistite non vengono rilette (niente duplicati anche
+ * perche' la persistenza e' idempotente). Logica pura:
+ * - ripresa possibile SOLO da un esito parziale coerente
+ *   (partial=true, failedPage presente, pagesUsed = failedPage-1,
+ *   almeno una pagina conservata); giro OK, fallimento alla prima
+ *   pagina o esito incoerente = nessuna ripresa (null): il giro
+ *   riparte da zero, mai una ripresa presunta;
+ * - la ripresa vale a parita' di dimensione pagina tra i due giri
+ *   (stesso client): l'indice pagina e' 0-based, la pagina del
+ *   fallimento dichiarata e' 1-based.
+ */
+object GoogleHealthRawResumePlan {
+
+    /** Indice 0-based della pagina da cui riprendere, o null se non si riprende. */
+    fun resumeStartPage(previous: GoogleHealthRawReadResult?): Int? {
+        if (previous == null || !previous.partial) return null
+        val failed = previous.failedPage ?: return null
+        if (previous.pagesUsed <= 0 || previous.pagesUsed != failed - 1) return null
+        return failed - 1
+    }
+
+    /** Testo onesto della ripresa dichiarata nel riepilogo del giro ripreso. */
+    fun resumeSummary(startPage: Int, previousPages: Int): String =
+        "Ripresa grezzi dalla pagina ${startPage + 1}: $previousPages pagine gia' lette " +
+            "e conservate dal giro parziale precedente non vengono rilette"
+}
