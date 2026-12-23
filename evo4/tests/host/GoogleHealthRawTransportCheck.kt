@@ -21,7 +21,8 @@ fun main() {
     check(!GoogleHealthRawTransport.declaredReadable()) { "lettura mai dichiarata senza percorso dedicato" }
     check(GoogleHealthRawTransport.readinessText(GoogleHealthRawReadConfig()).contains("chiave per-progetto assente")) {
         "readiness senza chiave" }
-    check(GoogleHealthRawTransport.readinessText(cfg).contains("solo service role")) { "readiness con chiave onesta" }
+    check(GoogleHealthRawTransport.readinessText(cfg).contains("nessun utente autenticato")) { "readiness con chiave senza utente onesta" }
+    check(GoogleHealthRawTransport.readinessText(GoogleHealthRawReadConfig(apiKey = "CHIAVE-DI-PROVA", accessToken = "TOKEN-UTENTE")).contains("non ancora applicata")) { "readiness con utente: policy preparata non applicata" }
     val noKey = runCatching { GoogleHealthRawTransport.rawRowsRequest(GoogleHealthRawReadConfig()) }
     check(noKey.isFailure) { "richiesta senza chiave rifiutata" }
 

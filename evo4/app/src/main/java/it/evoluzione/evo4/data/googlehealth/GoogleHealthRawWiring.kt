@@ -25,6 +25,19 @@ object GoogleHealthRawWiring {
         GoogleHealthRawReadConfig(apiKey = rawKey?.trim().orEmpty())
 
     /**
+     * Config con token di sessione dell'utente autenticato (passo
+     * 341): chiave da build + JWT di sessione Supabase ripuliti; il
+     * token viaggia solo negli header via trasporto, mai in URL.
+     * Token assente/spazi -> config non autenticata (stato dichiarato
+     * da GoogleHealthRawReadPolicy.statusText, mai collegata).
+     */
+    fun configFromBuildKeyAndToken(rawKey: String?, rawAccessToken: String?): GoogleHealthRawReadConfig =
+        GoogleHealthRawReadConfig(
+            apiKey = rawKey?.trim().orEmpty(),
+            accessToken = rawAccessToken?.trim().orEmpty(),
+        )
+
+    /**
      * Lettore per EvoluzioneViewModel, o null senza chiave.
      * [pageFetcher] iniettabile per i test host; in produzione e'
      * [HttpUrlConnectionRawPageFetcher].

@@ -40,9 +40,22 @@ package it.evoluzione.evo4.data.googlehealth
 data class GoogleHealthRawReadConfig(
     val baseUrl: String = "https://vpbifqqenekvhgbdeaow.supabase.co/rest/v1",
     val apiKey: String = "",
+    /**
+     * Token di accesso dell'utente autenticato Supabase (JWT di
+     * sessione), passo 341: con la policy RLS di SOLA LETTURA per il
+     * ruolo authenticated (migrazione preparata, NON ancora applicata:
+     * serve l'ok di Nicola) la richiesta viaggia come utente, non come
+     * anon. Vuoto = nessun utente: la richiesta usa la chiave come
+     * Bearer e il giro reale resta rifiutato finche' la policy manca.
+     * Il token vive solo in memoria: mai in URL, log o riepiloghi.
+     */
+    val accessToken: String = "",
 ) {
     /** Chiave presente: condizione necessaria, NON sufficiente (vedi RLS sopra). */
     val isConfigured: Boolean get() = apiKey.isNotBlank()
+
+    /** Utente autenticato presente: richiesto dalla policy di lettura preparata. */
+    val isAuthenticated: Boolean get() = accessToken.isNotBlank()
 }
 
 data class GoogleHealthRawRequest(val url: String, val headers: Map<String, String>)
@@ -92,10 +105,15 @@ object GoogleHealthRawTransport {
     fun readinessText(config: GoogleHealthRawReadConfig): String = when {
         !config.isConfigured ->
             "Google Health (grezzi): chiave per-progetto assente, lettura non collegata"
+        !config.isAuthenticated ->
+            "Google Health (grezzi): chiave presente ma nessun utente autenticato: " +
+                "la policy di lettura preparata richiede il ruolo authenticated; " +
+                "lettura non dichiarata collegata"
         else ->
-            "Google Health (grezzi): chiave presente ma lettura da app non dichiarata: " +
-                "la tabella archivio ha RLS senza policy (solo service role); " +
-                "serve un percorso di lettura dedicato prima di dichiararla collegata"
+            "Google Health (grezzi): chiave e utente presenti ma lettura non dichiarata: " +
+                "la policy RLS di sola lettura e' preparata e non ancora applicata " +
+                "(serve l'ok di Nicola); finche' non e' applicata e provata con una " +
+                "lettura reale, il canale resta non collegato"
     }
 
     /**
@@ -135,7 +153,9 @@ object GoogleHealthRawTransport {
             url = url,
             headers = linkedMapOf(
                 "apikey" to config.apiKey,
-                "Authorization" to "Bearer ${config.apiKey}",
+                // Con utente autenticato il Bearer e' il SUO token (ruolo
+                // authenticated della policy preparata); senza, la chiave.
+                "Authorization" to "Bearer ${config.accessToken.ifBlank { config.apiKey }}",
                 "Accept" to "application/json",
                 // Nessun Accept-Profile: la tabella e' nello schema public.
             ),
