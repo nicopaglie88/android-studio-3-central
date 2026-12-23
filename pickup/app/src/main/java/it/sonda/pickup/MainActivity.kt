@@ -167,7 +167,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val prefs = getSharedPreferences("pickup", Context.MODE_PRIVATE)
-        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(24, 24, 24, 24) }
+        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(24, 24, 24, 240) }
         // Titolo e schede stanno nell'intestazione fissa (vedi setContentView
         // piu' sotto): qui nel contenuto scorrevole restano solo le pagine.
 
@@ -274,21 +274,28 @@ class MainActivity : ComponentActivity() {
         canaleMsg = tv(canaleStatoTesto()); pageCanale.addView(canaleMsg)
         root.addView(pageCanale)
 
-        // Intestazione FISSA (titolo + schede sempre visibili) e sotto il
-        // contenuto scorrevole: prima tutto scorreva via e le schede si
-        // perdevano (segnalato da Nicola il 22/12 sera).
-        val outer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        val header = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(24, 24, 24, 0) }
-        header.addView(tv("ANALISI FITBIT", 20f))
-        val tabs = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        tabs.addView(btn("HOME") { showPage(0) })
-        tabs.addView(btn("DATI") { showPage(1) })
-        tabs.addView(btn("CANALE") { showPage(2) })
-        header.addView(tabs)
-        outer.addView(header)
+        // Barra delle schede FISSA IN BASSO (FrameLayout): nella 2.9
+        // l'intestazione fissa in alto, pur presente nel codice compilato
+        // (verificato nel dex), sul telefono di Nicola non si vedeva; la
+        // barra in basso con sfondo scuro e' inequivocabile in ogni schermata.
+        val frame = android.widget.FrameLayout(this)
         val scroll = ScrollView(this); scroll.addView(root)
-        outer.addView(scroll)
-        setContentView(outer)
+        frame.addView(scroll)
+        val bar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setBackgroundColor(android.graphics.Color.rgb(38, 38, 38))
+            setPadding(10, 10, 10, 10)
+        }
+        bar.addView(btn("HOME") { showPage(0) })
+        bar.addView(btn("DATI") { showPage(1) })
+        bar.addView(btn("CANALE") { showPage(2) })
+        val barLp = android.widget.FrameLayout.LayoutParams(
+            android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
+            android.widget.FrameLayout.LayoutParams.WRAP_CONTENT
+        )
+        barLp.gravity = android.view.Gravity.BOTTOM
+        frame.addView(bar, barLp)
+        setContentView(frame)
         GoogleApi.init { msg -> runOnUiThread { if (::apiLog.isInitialized) apiLog.text = msg } }
         showPage(0)
         refreshAll()
@@ -429,7 +436,7 @@ class MainActivity : ComponentActivity() {
                 fun d(i: Instant) = fmtDay.format(Date.from(i))
                 fun kg(v: Double) = String.format(Locale.ITALY, "%.1f", v)
 
-                sb.append("══ PRIMARI (oggi, salvo data indicata) ══\n")
+                sb.append("══ ANALISI FITBIT 2.10 · PRIMARI (oggi, salvo data indicata) ══\n")
                 val stepsRec = oggi(StepsRecord::class)
                 // Totale ufficiale Health Connect (deduplicato: niente doppi
                 // conteggi da record sovrapposti), come fa Google Health.
