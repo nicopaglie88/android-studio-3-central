@@ -6,34 +6,54 @@ package it.evoluzione.evo4.ui.account
  * P1-03 reset password, P1-04 cambio password con riconferma, P1-05 sessioni/
  * dispositivi). Nessuna rete e nessun token in questo file.
  *
- * Stato onesto: l'autenticazione Supabase NON e' ancora collegata — serve la
- * chiave per-progetto (stesso prerequisito della sync reale, setup da
- * decidere con Nicola). Finche' non e' collegata, nessun accesso viene
- * simulato: lo stato dichiara il non-collegamento e le sole operazioni
- * possibili sono le validazioni locali e la gestione della preferenza
- * «resta collegato». Le regole locali sono un pre-controllo dichiarato:
- * l'autorita' finale su credenziali e sessioni resta il server.
+ * Stato aggiornato ai fatti (passo 407, pulizia da verifica remota):
+ * l'accesso con email e password E' collegato e provato sul campo
+ * (passi 351-353; login riuscito e salvato sul dispositivo di Nicola
+ * il 2026-12-23). Le vecchie card che dicevano «chiave non configurata»
+ * erano false e contraddicevano la sessione attiva: il catalogo ora
+ * dichiara l'accesso email come disponibile e raggruppa TUTTE le altre
+ * opzioni (passkey, codici di recupero, reset, cambio password,
+ * sessioni/dispositivi) in UNA sola voce contenitore «Altre opzioni di
+ * accesso», dichiarate non ancora disponibili — nessuna voce persa.
+ * Lo stato in testata riflette la SESSIONE AUTH REALE quando il
+ * ViewModel la passa ([authEmail]): mai piu' «nessuna sessione» sopra
+ * una sessione attiva. Le validazioni locali restano un pre-controllo
+ * dichiarato: l'autorita' finale su credenziali e sessioni e' il server.
  */
-enum class AuthConnection { NOT_CONNECTED }
+enum class AuthConnection { NOT_CONNECTED, CONNECTED }
 
 data class AccountCapability(
     val label: String,
     /** true solo se la funzione e' realmente eseguibile in app. */
     val available: Boolean,
     val statusText: String,
+    /** Voci raggruppate in questa voce contenitore (vuoto = voce singola). */
+    val groupedLabels: List<String> = emptyList(),
 )
 
-private const val NOT_CONNECTED_REASON =
-    "Richiede l'accesso collegato: chiave per-progetto Supabase non ancora configurata"
+/** Etichetta della voce contenitore con le opzioni di accesso non ancora disponibili. */
+const val ACCOUNT_GROUP_LABEL = "Altre opzioni di accesso"
 
-/** Catalogo Account/Auth: oggi nessuna voce e' eseguibile, e viene detto. */
+/** Le opzioni di accesso non ancora disponibili, raggruppate (nessuna eliminata). */
+val AccountGroupedOptions: List<String> = listOf(
+    "Passkey Android",
+    "Codici di recupero monouso",
+    "Reset password via email",
+    "Cambio password con riconferma",
+    "Sessioni e dispositivi (revoca)",
+)
+
+/** Catalogo Account/Auth dopo la pulizia del passo 407: accesso email in primo piano, resto raggruppato. */
 val AccountCatalog: List<AccountCapability> = listOf(
-    AccountCapability("Accesso con email e password", false, NOT_CONNECTED_REASON),
-    AccountCapability("Passkey Android", false, NOT_CONNECTED_REASON),
-    AccountCapability("Codici di recupero monouso", false, NOT_CONNECTED_REASON),
-    AccountCapability("Reset password via email", false, NOT_CONNECTED_REASON),
-    AccountCapability("Cambio password con riconferma", false, NOT_CONNECTED_REASON),
-    AccountCapability("Sessioni e dispositivi (revoca)", false, NOT_CONNECTED_REASON),
+    AccountCapability(
+        "Accesso con email e password", true,
+        "Attivo: accedi con email e password del tuo account (form qui sopra)",
+    ),
+    AccountCapability(
+        ACCOUNT_GROUP_LABEL, false,
+        "Non ancora disponibili in app: passkey, codici di recupero, reset e cambio password, gestione sessioni",
+        groupedLabels = AccountGroupedOptions,
+    ),
 )
 
 /** Validazione locale email: trim, una sola @, parti non vuote, dominio con punto, nessuno spazio. */
@@ -110,21 +130,32 @@ data class AccountUiState(
 )
 
 /**
- * Stato Account da soli fatti locali: [session] e' la sessione salvata
- * (o null) e [nowEpochMs] l'istante corrente. Una sessione scaduta viene
- * dichiarata scaduta, mai trattata come accesso attivo; senza collegamento
- * server nessuna sessione viene dichiarata «attiva».
+ * Stato Account: [session] e' la sessione locale salvata (email+scadenza,
+ * o null), [authEmail] l'email della SESSIONE AUTH REALE valida passata
+ * dal ViewModel (null = nessuna sessione reale valida). Passo 407: con
+ * una sessione reale attiva, la testata la dichiara attiva — mai piu'
+ * la contraddizione «nessuna sessione salvata» sopra la sessione attiva
+ * vista sul dispositivo. Una sessione locale scaduta resta dichiarata
+ * scaduta; senza sessione reale nessuna viene dichiarata «attiva».
  */
-fun buildAccountState(session: StoredSession?, nowEpochMs: Long): AccountUiState {
+fun buildAccountState(session: StoredSession?, nowEpochMs: Long, authEmail: String? = null): AccountUiState {
+    if (authEmail != null) {
+        return AccountUiState(
+            connection = AuthConnection.CONNECTED,
+            statusText = "Accesso collegato",
+            sessionText = "Sessione attiva per $authEmail",
+            capabilities = AccountCatalog,
+        )
+    }
     val sessionText = when {
-        session == null -> "Nessuna sessione salvata su questo dispositivo"
+        session == null -> "Nessuna sessione attiva su questo dispositivo: accedi dal form qui sotto"
         session.isValidAt(nowEpochMs) ->
-            "Sessione salvata per ${session.email}, non ancora verificata dal server (accesso non collegato)"
+            "Sessione salvata per ${session.email}: accedi dal form per riattivarla"
         else -> "Sessione salvata per ${session.email} scaduta: serve un nuovo accesso"
     }
     return AccountUiState(
         connection = AuthConnection.NOT_CONNECTED,
-        statusText = "Accesso non ancora collegato: serve la chiave per-progetto Supabase (setup da decidere)",
+        statusText = "Nessuna sessione attiva",
         sessionText = sessionText,
         capabilities = AccountCatalog,
     )

@@ -25,11 +25,10 @@ import it.evoluzione.evo4.ui.theme.AppDensity
 import it.evoluzione.evo4.ui.theme.EvoTokens
 
 /**
- * Sezione «Account» (checklist Account/Auth): stato onesto NOT_CONNECTED,
- * sessione salvata dichiarata per quello che e' (mai «attiva» senza server)
- * e catalogo funzioni con disponibilita' reale da AccountLogic
- * (host-verificata). Nessun form di accesso attivo finche' l'Auth
- * Supabase non e' collegata: nessun accesso simulato.
+ * Sezione «Account»: testata con lo stato REALE della sessione (passo
+ * 407: attiva e per chi, quando la sessione Auth e' valida), form di
+ * accesso reale (passo 352) e catalogo pulito da AccountLogic: accesso
+ * email in primo piano, altre opzioni raggruppate in una sola voce.
  * Densita' (passo 202): spaziature e testi da AppDensity, stessa griglia
  * della Home (passo 194) e di Altro (passo 198).
  */
@@ -102,6 +101,11 @@ fun AccountScreen(
                     }
                     Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
                     Text(capability.statusText, style = MaterialTheme.typography.bodySmall.copy(fontSize = AppDensity.SMALL_SP.sp), color = EvoTokens.SilverDim)
+                    // Passo 407: la voce contenitore elenca le opzioni raggruppate (nessuna persa).
+                    capability.groupedLabels.forEach { grouped ->
+                        Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
+                        Text("· $grouped", style = MaterialTheme.typography.bodySmall.copy(fontSize = AppDensity.SMALL_SP.sp), color = EvoTokens.SilverDim)
+                    }
                 }
             }
         }

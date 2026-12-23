@@ -10,6 +10,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
@@ -20,8 +24,11 @@ import it.evoluzione.evo4.ui.theme.EvoTokens
 
 /**
  * Sezione «Altro» (SPEC-HOME §2.8): menu delle sezioni secondarie.
- * Solo rendering: voci e disponibilità oneste arrivano da AltroLogic
- * (verificata su host). Le voci senza schermata non sono toccabili.
+ * Passo 407 (raggruppamento chiesto da Nicola): in primo piano solo
+ * Evoluzione, Storici, Impostazioni, Account; tutte le altre voci sono
+ * sotto l'unica voce contenitore «Altre sezioni», apribile al tocco —
+ * nessuna voce eliminata. Solo rendering: voci e raggruppamento da
+ * AltroLogic (verificata su host).
  * Densita' (passo 198): spaziature e testi da AppDensity, stessa griglia
  * della Home (passo 194).
  */
@@ -38,7 +45,26 @@ fun AltroScreen(state: AltroUiState, onBack: () -> Unit = {}, onOpen: (String) -
             Text("Altro", style = MaterialTheme.typography.headlineSmall.copy(fontSize = AppDensity.SCREEN_TITLE_SP.sp),
                 color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
             Text(state.headerText, style = MaterialTheme.typography.bodyMedium.copy(fontSize = AppDensity.BODY_SP.sp), color = EvoTokens.SilverDim)
-            state.entries.forEach { entry -> AltroEntryCard(entry) { routeFor(entry)?.let(onOpen) } }
+            state.primaryEntries.forEach { entry -> AltroEntryCard(entry) { routeFor(entry)?.let(onOpen) } }
+            var groupOpen by remember { mutableStateOf(false) }
+            Column(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.Surface)
+                    .clickable { groupOpen = !groupOpen }
+                    .padding(AppDensity.CARD_PADDING_DP.dp),
+            ) {
+                Row {
+                    Text(ALTRO_GROUP_LABEL, style = MaterialTheme.typography.titleMedium.copy(fontSize = AppDensity.ENTRY_TITLE_SP.sp),
+                        color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.weight(1f))
+                    Text(if (groupOpen) "Chiudi ›" else "Apri ›", style = MaterialTheme.typography.bodySmall.copy(fontSize = AppDensity.SMALL_SP.sp),
+                        color = EvoTokens.Primary)
+                }
+                Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
+                Text("${state.groupedEntries.size} sezioni", style = MaterialTheme.typography.bodySmall.copy(fontSize = AppDensity.SMALL_SP.sp), color = EvoTokens.SilverDim)
+            }
+            if (groupOpen) {
+                state.groupedEntries.forEach { entry -> AltroEntryCard(entry) { routeFor(entry)?.let(onOpen) } }
+            }
         }
     }
 }

@@ -47,7 +47,11 @@ class AccountViewModel(
     private var authMessage: String? = null
 
     fun load(nowEpochMs: Long = System.currentTimeMillis()) {
-        _state.value = buildAccountState(parseSession(store.readRaw() ?: ""), nowEpochMs)
+        // Passo 407: la testata Account riflette la SESSIONE AUTH REALE
+        // valida (email), mai «nessuna sessione» sopra una sessione attiva.
+        val authSession = deserializeAuthSession(authStore?.readRaw())
+        val authEmail = if (authSession?.isValidAt(nowEpochMs) == true) authSession.email else null
+        _state.value = buildAccountState(parseSession(store.readRaw() ?: ""), nowEpochMs, authEmail)
         refreshAuth(nowEpochMs)
     }
 

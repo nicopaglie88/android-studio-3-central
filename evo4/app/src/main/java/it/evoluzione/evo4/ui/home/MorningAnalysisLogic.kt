@@ -10,6 +10,9 @@ import kotlin.math.abs
  * 2026-12-23): lettura tecnica giornaliera dai dati REALI di Nicola su
  * BASELINE PERSONALE di 28 giorni (i 28 giorni prima di oggi, oggi
  * escluso), ricalcolabile dai dati grezzi locali. Logica pura, host.
+ * Passo 407: testi in forma BREVE (conteggi e motivi restano, le
+ * ripetizioni «mai inventato / mai giudicato da solo» sono state
+ * tagliate come chiesto da Nicola nella passata di leggibilita').
  * Regole oneste:
  * - baseline per metrica solo con almeno [MIN_BASELINE_DAYS] giorni con
  *   quel valore nei 28 giorni: sotto, la metrica e' NON calcolabile con
@@ -111,7 +114,7 @@ private fun metricLine(
             else -> "baseline nulla: NON calcolabile"
         }
         return MorningMetricLine(code, label, todayValue, baseAvg, baseValues.size, null, null,
-            "$label: $reason, mai stimato")
+            "$label: $reason")
     }
     val deltaPct = (todayValue - baseAvg) / baseAvg * 100.0
     val signal = when {
@@ -172,13 +175,13 @@ fun buildMorningAnalysis(
     val loadText: String
     if (baseline.size < MIN_LOAD_DAYS_28 || last7.size < MIN_LOAD_DAYS_7) {
         loadRatio = null
-        loadText = "Carico: copertura ${baseline.size}/$BASELINE_DAYS giorni (ultimi 7: ${last7.size}/7): NON calcolabile, giorni assenti mai contati come zero"
+        loadText = "Carico: copertura ${baseline.size}/$BASELINE_DAYS giorni (ultimi 7: ${last7.size}/7): NON calcolabile"
     } else {
         val acute = last7.sumOf { trainingMin(it) }
         val chronicWeekly = baseline.sumOf { trainingMin(it) } / 4.0
         if (chronicWeekly <= 0.0) {
             loadRatio = null
-            loadText = "Carico: nessun minuto di allenamento registrato nella baseline di 28 giorni: rapporto NON calcolabile, mai inventato"
+            loadText = "Carico: nessun minuto di allenamento registrato nella baseline di 28 giorni: rapporto NON calcolabile"
         } else {
             loadRatio = acute / chronicWeekly
             val band = when {
@@ -220,7 +223,7 @@ fun buildMorningAnalysis(
     val weightText: String
     if (weight7.size < 4 || weightBase.size < MIN_BASELINE_DAYS) {
         weightAvg7 = null
-        weightText = "Peso: media 7 giorni NON calcolabile: ${weight7.size} pesate negli ultimi 7 giorni (minimo 4) e ${weightBase.size} nella baseline di 28 (minimo $MIN_BASELINE_DAYS); la singola pesata non viene mai giudicata da sola"
+        weightText = "Peso: media 7 giorni NON calcolabile: ${weight7.size} pesate negli ultimi 7 giorni (minimo 4) e ${weightBase.size} nella baseline di 28 (minimo $MIN_BASELINE_DAYS)"
     } else {
         weightAvg7 = weight7.average()
         val baseAvg = weightBase.average()
@@ -240,9 +243,9 @@ fun buildMorningAnalysis(
     val stepsBase = baseline.mapNotNull { it.value("steps") }
     val stepsResult: Pair<Double?, String> = when {
         steps7.size < 5 || stepsBase.size < MIN_BASELINE_DAYS ->
-            null to "Passi: media 7 giorni NON calcolabile: ${steps7.size} giorni con passi negli ultimi 7 (minimo 5) e ${stepsBase.size} nella baseline di 28 (minimo $MIN_BASELINE_DAYS); il singolo giorno non viene mai giudicato da solo"
+            null to "Passi: media 7 giorni NON calcolabile: ${steps7.size} giorni con passi negli ultimi 7 (minimo 5) e ${stepsBase.size} nella baseline di 28 (minimo $MIN_BASELINE_DAYS)"
         stepsBase.average() <= 0.0 ->
-            null to "Passi: baseline nulla: NON calcolabile, mai inventato"
+            null to "Passi: baseline nulla: NON calcolabile"
         else -> {
             val avg7 = steps7.average()
             val baseAvg = stepsBase.average()
@@ -264,7 +267,7 @@ fun buildMorningAnalysis(
     val sleepBase7 = baseline.mapNotNull { it.value("sleep_duration_min") }
     val sleepResult: Pair<Double?, String> = when {
         sleep7.size < 5 || sleepBase7.size < MIN_BASELINE_DAYS ->
-            null to "Sonno (trend): media 7 giorni NON calcolabile: ${sleep7.size} notti negli ultimi 7 giorni (minimo 5) e ${sleepBase7.size} nella baseline di 28 (minimo $MIN_BASELINE_DAYS); la singola notte non viene mai giudicata da sola come trend"
+            null to "Sonno (trend): media 7 giorni NON calcolabile: ${sleep7.size} notti negli ultimi 7 giorni (minimo 5) e ${sleepBase7.size} nella baseline di 28 (minimo $MIN_BASELINE_DAYS)"
         else -> {
             val avg7 = sleep7.average()
             val baseAvg = sleepBase7.average()
@@ -287,7 +290,7 @@ fun buildMorningAnalysis(
     val restingBase7 = baseline.mapNotNull { it.value("resting_hr_bpm") }
     val restingResult: Pair<Double?, String> = when {
         resting7.size < 5 || restingBase7.size < MIN_BASELINE_DAYS ->
-            null to "FC a riposo (trend): media 7 giorni NON calcolabile: ${resting7.size} giorni con FC a riposo negli ultimi 7 (minimo 5) e ${restingBase7.size} nella baseline di 28 (minimo $MIN_BASELINE_DAYS); il singolo valore di oggi non viene mai giudicato da solo come trend"
+            null to "FC a riposo (trend): media 7 giorni NON calcolabile: ${resting7.size} giorni con FC a riposo negli ultimi 7 (minimo 5) e ${restingBase7.size} nella baseline di 28 (minimo $MIN_BASELINE_DAYS)"
         else -> {
             val avg7 = resting7.average()
             val baseAvg = restingBase7.average()
@@ -311,9 +314,9 @@ fun buildMorningAnalysis(
     val hrvBase7 = baseline.mapNotNull { it.value("hrv_ms") }
     val hrvResult: Pair<Double?, String> = when {
         hrv7.size < 5 || hrvBase7.size < MIN_BASELINE_DAYS ->
-            null to "HRV (trend): media 7 giorni NON calcolabile: ${hrv7.size} giorni con HRV negli ultimi 7 (minimo 5) e ${hrvBase7.size} nella baseline di 28 (minimo $MIN_BASELINE_DAYS); il singolo valore di oggi non viene mai giudicato da solo come trend"
+            null to "HRV (trend): media 7 giorni NON calcolabile: ${hrv7.size} giorni con HRV negli ultimi 7 (minimo 5) e ${hrvBase7.size} nella baseline di 28 (minimo $MIN_BASELINE_DAYS)"
         hrvBase7.average() <= 0.0 ->
-            null to "HRV (trend): baseline nulla: NON calcolabile, mai inventato"
+            null to "HRV (trend): baseline nulla: NON calcolabile"
         else -> {
             val avg7 = hrv7.average()
             val baseAvg = hrvBase7.average()
@@ -336,7 +339,7 @@ fun buildMorningAnalysis(
     val spo2Base = baseline.mapNotNull { it.value("spo2_percent") }
     val spo2Result: Pair<Double?, String> = when {
         spo2_7.size < 5 || spo2Base.size < MIN_BASELINE_DAYS ->
-            null to "SpO2 (trend): media 7 giorni NON calcolabile: ${spo2_7.size} giorni con SpO2 negli ultimi 7 (minimo 5) e ${spo2Base.size} nella baseline di 28 (minimo $MIN_BASELINE_DAYS); il singolo valore di oggi non viene mai giudicato da solo come trend"
+            null to "SpO2 (trend): media 7 giorni NON calcolabile: ${spo2_7.size} giorni con SpO2 negli ultimi 7 (minimo 5) e ${spo2Base.size} nella baseline di 28 (minimo $MIN_BASELINE_DAYS)"
         else -> {
             val avg7 = spo2_7.average()
             val baseAvg = spo2Base.average()
@@ -362,9 +365,9 @@ fun buildMorningAnalysis(
     val distBase = baseline.mapNotNull { it.value("distance_km") }
     val distResult: Pair<Double?, String> = when {
         dist7.size < 5 || distBase.size < MIN_BASELINE_DAYS ->
-            null to "Distanza (trend): media 7 giorni NON calcolabile: ${dist7.size} giorni con distanza negli ultimi 7 (minimo 5) e ${distBase.size} nella baseline di 28 (minimo $MIN_BASELINE_DAYS); il singolo giorno non viene mai giudicato da solo come trend"
+            null to "Distanza (trend): media 7 giorni NON calcolabile: ${dist7.size} giorni con distanza negli ultimi 7 (minimo 5) e ${distBase.size} nella baseline di 28 (minimo $MIN_BASELINE_DAYS)"
         distBase.average() <= 0.0 ->
-            null to "Distanza (trend): baseline nulla: NON calcolabile, mai inventato"
+            null to "Distanza (trend): baseline nulla: NON calcolabile"
         else -> {
             val avg7 = dist7.average()
             val baseAvg = distBase.average()
@@ -379,7 +382,7 @@ fun buildMorningAnalysis(
     val lines = metrics.map { it.text } + listOf(loadText, energyText, weightText, stepsText, sleepTrendText, restingTrendText, hrvTrendText, spo2TrendText, distanceTrendText)
     val statusText = buildString {
         append("Analisi del mattino: ${verdict.label}")
-        append(if (signals.size < 2) " — metriche con baseline e valore di oggi: ${signals.size} (minimo 2): verdetto NON calcolabile, mai inventato"
+        append(if (signals.size < 2) " — metriche con baseline e valore di oggi: ${signals.size} (minimo 2): verdetto NON calcolabile"
             else " — segnali negativi $negatives su ${signals.size} metriche con baseline personale di $BASELINE_DAYS giorni")
         append("; baseline = 28 giorni prima di oggi, ricalcolata dai dati locali; nessun totale esterno")
     }

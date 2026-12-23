@@ -27,7 +27,9 @@ fun main() {
     val allenamento = navLabelSpec("Allenamento")
     check(allenamento.fontSizeSp < navLabelSpec("Oggi").fontSizeSp,
         "Allenamento deve usare una dimensione ridotta rispetto alle etichette corte")
-    check(allenamento.fontSizeSp in 8..10, "Allenamento: dimensione etichetta fuori banda: ${allenamento.fontSizeSp}")
+    // Passo 407: banda aggiornata col margine reale (sul dispositivo a 9sp
+    // «Allenamento» restava tronca: il modello di larghezza la porta a 7-8sp).
+    check(allenamento.fontSizeSp in 7..10, "Allenamento: dimensione etichetta fuori banda: ${allenamento.fontSizeSp}")
 
     // (2) Versione visibile: la release reale sta in testa all'etichetta.
     val withRelease = buildAggiornamenti("0.1.0+704", 704, "EVO4-704")

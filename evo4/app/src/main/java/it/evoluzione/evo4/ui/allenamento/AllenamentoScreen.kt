@@ -73,10 +73,12 @@ fun AllenamentoScreen(
                         Text("STOP", style = MaterialTheme.typography.bodyMedium.copy(fontSize = AppDensity.BODY_SP.sp), color = EvoTokens.Primary,
                             fontWeight = FontWeight.Bold, modifier = Modifier.clickable { onManualStop() })
                     } else {
-                        Row(horizontalArrangement = Arrangement.spacedBy(AppDensity.CARD_SPACING_DP.dp)) {
+                        // Passo 407: azioni impilate, una per riga intera —
+                        // in riga «Avvia CAMMINATA» si spezzava su due righe.
+                        Column(verticalArrangement = Arrangement.spacedBy(AppDensity.INNER_GAP_DP.dp)) {
                             it.evoluzione.evo4.ui.sessioni.ManualSessionType.values().forEach { t ->
                                 Text("Avvia $t", style = MaterialTheme.typography.bodyMedium.copy(fontSize = AppDensity.BODY_SP.sp),
-                                    color = EvoTokens.Primary, fontWeight = FontWeight.Bold,
+                                    color = EvoTokens.Primary, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false,
                                     modifier = Modifier.clickable { onManualStart(t) })
                             }
                         }
