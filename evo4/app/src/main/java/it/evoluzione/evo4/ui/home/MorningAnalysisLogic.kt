@@ -78,6 +78,9 @@ data class MorningAnalysisState(
     /** Passo 393: media FC a riposo ultimi 7 giorni completi (null = NON calcolabile dichiarato in [restingTrendText]). */
     val restingAvg7Bpm: Double? = null,
     val restingTrendText: String = "",
+    /** Passo 394: media HRV ultimi 7 giorni completi (null = NON calcolabile dichiarato in [hrvTrendText]). */
+    val hrvAvg7Ms: Double? = null,
+    val hrvTrendText: String = "",
     val lines: List<String>,
     val statusText: String,
 )
@@ -290,12 +293,38 @@ fun buildMorningAnalysis(
     val restingAvg7Bpm = restingResult.first
     val restingTrendText = restingResult.second
 
-    val lines = metrics.map { it.text } + listOf(loadText, energyText, weightText, stepsText, sleepTrendText, restingTrendText)
+    // HRV trend (passo 394): media degli ultimi 7 giorni completi
+    // contro baseline 28 giorni, mai il singolo valore di oggi (che
+    // resta il segnale di recupero sopra: una notte storta non e' un
+    // trend). Servono >=5 giorni con HRV sui 7 e >=7 sulla baseline;
+    // giorni assenti = ignoti, mai zero. Bande relative: >=+10% in
+    // aumento, <=-10% in calo, altrimenti stabile; baseline nulla =
+    // NON calcolabile. Lettura di trend dichiarata a parte, fuori
+    // dal verdetto.
+    val hrv7 = last7.mapNotNull { it.value("hrv_ms") }
+    val hrvBase7 = baseline.mapNotNull { it.value("hrv_ms") }
+    val hrvResult: Pair<Double?, String> = when {
+        hrv7.size < 5 || hrvBase7.size < MIN_BASELINE_DAYS ->
+            null to "HRV (trend): media 7 giorni NON calcolabile: ${hrv7.size} giorni con HRV negli ultimi 7 (minimo 5) e ${hrvBase7.size} nella baseline di 28 (minimo $MIN_BASELINE_DAYS); il singolo valore di oggi non viene mai giudicato da solo come trend"
+        hrvBase7.average() <= 0.0 ->
+            null to "HRV (trend): baseline nulla: NON calcolabile, mai inventato"
+        else -> {
+            val avg7 = hrv7.average()
+            val baseAvg = hrvBase7.average()
+            val diffPct = (avg7 - baseAvg) / baseAvg * 100.0
+            val trend = when { diffPct >= 10.0 -> "in aumento"; diffPct <= -10.0 -> "in calo"; else -> "stabile" }
+            avg7 to "HRV (trend): media ultimi 7 giorni ${fmtIntIT(avg7)} ms (${hrv7.size} giorni) contro baseline ${fmtDecIT(baseAvg)} ms: ${if (diffPct >= 0) "+" else "−"}${fmtDecIT(abs(diffPct))}%, $trend"
+        }
+    }
+    val hrvAvg7Ms = hrvResult.first
+    val hrvTrendText = hrvResult.second
+
+    val lines = metrics.map { it.text } + listOf(loadText, energyText, weightText, stepsText, sleepTrendText, restingTrendText, hrvTrendText)
     val statusText = buildString {
         append("Analisi del mattino: ${verdict.label}")
         append(if (signals.size < 2) " — metriche con baseline e valore di oggi: ${signals.size} (minimo 2): verdetto NON calcolabile, mai inventato"
             else " — segnali negativi $negatives su ${signals.size} metriche con baseline personale di $BASELINE_DAYS giorni")
         append("; baseline = 28 giorni prima di oggi, ricalcolata dai dati locali; nessun totale esterno")
     }
-    return MorningAnalysisState(verdict, metrics, loadRatio, loadText, energyAvg, energyText, weightAvg7, weightText, stepsAvg7, stepsText, sleepAvg7Min, sleepTrendText, restingAvg7Bpm, restingTrendText, lines, statusText)
+    return MorningAnalysisState(verdict, metrics, loadRatio, loadText, energyAvg, energyText, weightAvg7, weightText, stepsAvg7, stepsText, sleepAvg7Min, sleepTrendText, restingAvg7Bpm, restingTrendText, hrvAvg7Ms, hrvTrendText, lines, statusText)
 }

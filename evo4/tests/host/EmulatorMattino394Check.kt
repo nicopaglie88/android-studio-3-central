@@ -1,0 +1,16 @@
+import it.evoluzione.evo4.ui.prove.*
+
+/** Passo 394 (B): scenario analisi_mattino esteso al trend HRV; conteggi piano invariati. */
+fun main() {
+    check(EmulatorTestPlan.size == 9) { "scenari attesi 9: ${EmulatorTestPlan.size}" }
+    val s = EmulatorTestPlan.first { it.id == "analisi_mattino" }
+    check(s.artifactIds == listOf("screenshot_analisi_mattino")) { "artefatto scenario: ${s.artifactIds}" }
+    check(s.steps.any { it.contains("trend HRV") }) { "passo HRV mancante" }
+    check(s.assertions.any { it.contains("HRV") && it.contains("medie di 7 giorni") && it.contains("baseline") }) { "asserzione trend HRV mancante" }
+    check(s.assertions.any { it.contains("NON calcolabile") }) { "asserzione NON calcolabile mancante" }
+    check(EmulatorKeyScreenArtifacts.size == 7) { "schermate chiave attese 7: ${EmulatorKeyScreenArtifacts.size}" }
+    check(EmulatorFieldRegressionScenarioIds.size == 3) { "regressioni da campo attese 3: ${EmulatorFieldRegressionScenarioIds.size}" }
+    val cov = buildEmulatorPlanCoverage()
+    check(cov.complete && cov.detail.contains("7 screenshot") && cov.detail.contains("3 scenari")) { cov.detail }
+    println("EmulatorMattino394Check OK")
+}

@@ -82,3 +82,12 @@ strumentato è stato eseguito.
   come trend; i NON calcolabile restano dichiarati col motivo.
   Scenari (9), artefatti schermate chiave (7) e regressioni da campo
   (3) invariati.
+
+## Aggiunto al passo 394
+
+- Scenario `analisi_mattino` esteso (fronte 5): la card deve mostrare
+  anche la riga «HRV (trend)» come media di 7 giorni contro baseline
+  personale (bande relative ±10%), mai il singolo valore di oggi
+  giudicato da solo come trend; i NON calcolabile restano dichiarati
+  col motivo. Scenari (9), artefatti schermate chiave (7) e
+  regressioni da campo (3) invariati.
