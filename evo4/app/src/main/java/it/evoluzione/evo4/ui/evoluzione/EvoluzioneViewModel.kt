@@ -134,6 +134,15 @@ class EvoluzioneViewModel(
      */
     private val googleHealthRawReaderProvider: (() -> (suspend (List<String>) -> GoogleHealthRawReadResult)?)? = null,
     private val googleHealthRawConfigProvider: (() -> GoogleHealthRawReadConfig)? = null,
+    /**
+     * Derivazioni checklist INC-01/INC-10 (passo 384): provider
+     * valutati a ogni refresh sugli stati REALI delle schermate
+     * Aggiornamenti/Allegati (canale OTA, coda allegati). Null =
+     * nessun fornitore cablato: evidenze assenti col testo
+     * generico del passo 383, mai presunte.
+     */
+    private val otaChecklistProvider: (() -> ChecklistDerivation?)? = null,
+    private val attachmentChecklistProvider: (() -> ChecklistDerivation?)? = null,
 ) : ViewModel() {
 
     /** Lettore grezzi effettivo per questo giro: provider di sessione se presente, altrimenti quello fisso. */
@@ -455,6 +464,8 @@ class EvoluzioneViewModel(
     }
 
     private suspend fun refresh(today: LocalDate) {
+        val otaDerivation = otaChecklistProvider?.invoke()
+        val attachmentDerivation = attachmentChecklistProvider?.invoke()
         val watermark = repository.watermark()
         val localDays = repository.snapshotsBetween("2000-01-01", today.toString()).size
         val reader = healthConnectReader
@@ -486,14 +497,20 @@ class EvoluzioneViewModel(
             ghRawRunning = ghRawRunning,
             // Passo 254: l'etichetta dichiara la finestra del prossimo giro.
             ghRawImportLabel = GoogleHealthRawRefetchWindow.importLabel(ghRawLastBuild),
-            // Passo 383: prontezza collaudo SOLO dagli esiti reali
-            // tenuti in questa sessione (mai da stati dichiarati).
+            // Passi 383/384: prontezza collaudo SOLO dagli esiti
+            // reali tenuti in questa sessione (mai da stati
+            // dichiarati); INC-01/INC-10 dalle derivazioni oneste
+            // sugli stati reali di Aggiornamenti/Allegati.
             checklistText = deviceChecklistText(
                 ChecklistEvidence(
                     rawReadOk = ghRawLastBuild != null,
                     hcImportOk = hcLastAggregates.isNotEmpty(),
                     freshnessRealOk = freshnessAutoReadings().isNotEmpty(),
                     localDataPresent = localDays > 0,
+                    otaNextBuildAvailable = otaDerivation?.ok ?: false,
+                    attachmentTransferOk = attachmentDerivation?.ok ?: false,
+                    otaMissingDetail = otaDerivation?.missingDetail,
+                    attachmentMissingDetail = attachmentDerivation?.missingDetail,
                 )
             ),
             hcCanRequestPermissions = availability != null &&

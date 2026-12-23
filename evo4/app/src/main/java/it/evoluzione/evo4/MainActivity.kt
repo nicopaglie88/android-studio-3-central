@@ -217,6 +217,13 @@ class MainActivity : ComponentActivity() {
                 System.currentTimeMillis(),
             )
         }
+        // Passo 384: riferimenti ai ViewModel Aggiornamenti/Allegati
+        // (costruiti piu' sotto) per le derivazioni checklist INC-01/
+        // INC-10 in Evoluzione: i provider li leggono a ogni refresh,
+        // mai al momento della costruzione (stato non ancora pronto
+        // = derivazione assente, evidenza mai presunta).
+        var aggiornamentiVmRef: AggiornamentiViewModel? = null
+        var allegatiVmRef: AllegatiViewModel? = null
         val evoluzioneViewModel = EvoluzioneViewModel(
             repository, it.evoluzione.evo4.data.health.HealthConnectReader(this),
             googleHealthRawReader = ghRawReader,
@@ -225,6 +232,21 @@ class MainActivity : ComponentActivity() {
                 it.evoluzione.evo4.data.googlehealth.GoogleHealthRawWiring.createReader(ghRawSessionConfig())
             },
             googleHealthRawConfigProvider = ghRawSessionConfig,
+            otaChecklistProvider = {
+                val s = aggiornamentiVmRef?.state?.value
+                if (s == null) null else it.evoluzione.evo4.ui.evoluzione.deriveOtaChecklistEvidence(
+                    s.ota.channelConnected, s.ota.available?.version?.versionCode, s.ota.installedCode,
+                )
+            },
+            attachmentChecklistProvider = {
+                val s = allegatiVmRef?.state?.value
+                if (s == null) null else it.evoluzione.evo4.ui.evoluzione.deriveAttachmentChecklistEvidence(
+                    s.uploadsEnabled,
+                    s.queue.count { it.state == it.evoluzione.evo4.ui.allegati.UploadState.UPLOADED },
+                    s.queue.count { it.state == it.evoluzione.evo4.ui.allegati.UploadState.LOCAL_ONLY },
+                    s.queue.count { it.state == it.evoluzione.evo4.ui.allegati.UploadState.QUEUED },
+                )
+            },
         )
         val detailViewModel = DetailViewModel(repository)
         val allenamentoViewModel = AllenamentoViewModel(repository)
@@ -334,7 +356,9 @@ class MainActivity : ComponentActivity() {
                 aggiornamentiPrefs.edit().putString("reference", raw).apply()
             }
         })
+        aggiornamentiVmRef = aggiornamentiViewModel
         val allegatiViewModel = AllegatiViewModel()
+        allegatiVmRef = allegatiViewModel
         val notifichePrefs = getSharedPreferences("evo4_notifiche", MODE_PRIVATE)
         val notificheViewModel = NotificheViewModel(object : NotificheStore {
             override fun readRaw(): String? = notifichePrefs.getString("prefs", null)

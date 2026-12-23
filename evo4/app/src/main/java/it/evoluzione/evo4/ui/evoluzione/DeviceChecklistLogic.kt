@@ -35,6 +35,10 @@ data class ChecklistEvidence(
     val otaNextBuildAvailable: Boolean = false,
     /** Scrittura/trasferimento allegato reale avvenuti in sessione: mai presunti. */
     val attachmentTransferOk: Boolean = false,
+    /** Dettaglio del mancante INC-01 dalla derivazione 384; null = testo generico. */
+    val otaMissingDetail: String? = null,
+    /** Dettaglio del mancante INC-10 dalla derivazione 384; null = testo generico. */
+    val attachmentMissingDetail: String? = null,
 )
 
 enum class ChecklistReadiness { PREREQUISITO_OK, IN_ATTESA, PARZIALE }
@@ -64,7 +68,8 @@ fun buildDeviceChecklist(evidence: ChecklistEvidence): DeviceChecklistState {
             "INC-01", "Aggiornamenti/OTA",
             evidence.otaNextBuildAvailable,
             "build successiva disponibile: prerequisito presente, installazione sopra e verifica OTA restano da collaudare sul dispositivo",
-            "manca una build successiva da installare sopra sul dispositivo per la prova OTA",
+            evidence.otaMissingDetail
+                ?: "manca una build successiva da installare sopra sul dispositivo per la prova OTA",
         ),
         item(
             "INC-03", "Backup/Export (backup gestito)",
@@ -88,7 +93,8 @@ fun buildDeviceChecklist(evidence: ChecklistEvidence): DeviceChecklistState {
             "INC-10", "Allegati (scrittura e trasferimento allegati)",
             evidence.attachmentTransferOk,
             "scrittura/trasferimento allegato reali avvenuti in questa sessione: prerequisito presente, collaudo sul dispositivo resta da fare",
-            "scrittura/trasferimento di un allegato reale non ancora avvenuti in questa sessione",
+            evidence.attachmentMissingDetail
+                ?: "scrittura/trasferimento di un allegato reale non ancora avvenuti in questa sessione",
         ),
         // INC-12: la parte trattabile e' la tracciabilita' delle
         // prove (questo indice di prontezza); il backup delle prove
