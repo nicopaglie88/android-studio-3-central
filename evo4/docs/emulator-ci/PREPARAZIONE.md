@@ -182,3 +182,12 @@ strumentato è stato eseguito.
   dichiarata (meno di un'ora / N ore / N giorni fa) corrisponde
   all'istante reale. Scenari (11), artefatti schermate chiave (7) e
   regressioni da campo (3) invariati.
+
+## Aggiunto al passo 405
+
+- Scenario `schermate_chiave` esteso (fronti 1+6): le fasce di eta'
+  dell'ultimo fallimento grezzi devono usare il singolare corretto —
+  60-119 minuti = «1 ora fa» e 24-47 ore = «1 giorno fa», mai
+  «1 ore fa» o «1 giorni fa» (passo 405; difetto presente nel testo
+  introdotto al passo 404). Scenari (11), artefatti schermate chiave
+  (7) e regressioni da campo (3) invariati.

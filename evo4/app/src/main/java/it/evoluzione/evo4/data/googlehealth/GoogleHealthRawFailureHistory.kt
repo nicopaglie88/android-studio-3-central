@@ -71,10 +71,13 @@ object GoogleHealthRawFailureHistoryLogic {
         if (at <= 0 || nowEpochMillis <= 0) return null
         if (nowEpochMillis < at) return null
         val elapsedMin = (nowEpochMillis - at) / 60_000
+        // Passo 405: singolari corretti — finora 60-119 minuti davano
+        // «1 ore fa» e 24-47 ore «1 giorni fa», testo sbagliato proprio
+        // nella fascia piu' comune di un blocco recente.
         val whenText = when {
             elapsedMin < 60 -> "meno di un'ora fa"
-            elapsedMin < 24 * 60 -> "${elapsedMin / 60} ore fa"
-            else -> "${elapsedMin / (24 * 60)} giorni fa"
+            elapsedMin < 24 * 60 -> if (elapsedMin / 60 == 1L) "1 ora fa" else "${elapsedMin / 60} ore fa"
+            else -> if (elapsedMin / (24 * 60) == 1L) "1 giorno fa" else "${elapsedMin / (24 * 60)} giorni fa"
         }
         return "ultimo fallimento grezzi dichiarato: $whenText"
     }
