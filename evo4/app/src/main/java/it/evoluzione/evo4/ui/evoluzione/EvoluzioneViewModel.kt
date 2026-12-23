@@ -486,6 +486,16 @@ class EvoluzioneViewModel(
             ghRawRunning = ghRawRunning,
             // Passo 254: l'etichetta dichiara la finestra del prossimo giro.
             ghRawImportLabel = GoogleHealthRawRefetchWindow.importLabel(ghRawLastBuild),
+            // Passo 383: prontezza collaudo SOLO dagli esiti reali
+            // tenuti in questa sessione (mai da stati dichiarati).
+            checklistText = deviceChecklistText(
+                ChecklistEvidence(
+                    rawReadOk = ghRawLastBuild != null,
+                    hcImportOk = hcLastAggregates.isNotEmpty(),
+                    freshnessRealOk = freshnessAutoReadings().isNotEmpty(),
+                    localDataPresent = localDays > 0,
+                )
+            ),
             hcCanRequestPermissions = availability != null &&
                 HealthConnectPermissionRequest.canRequest(availability, hcMissing),
             hcRequestText = availability?.let {

@@ -159,6 +159,11 @@ fun EvoluzioneScreen(state: EvoluzioneUiState, onBack: () -> Unit = {}, onSyncNo
             state.ghRawText?.let {
                 Text(it, style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
             }
+            // Passo 383: prontezza collaudo dispositivo dagli esiti
+            // reali di sessione; nessuna voce dichiarata superata.
+            state.checklistText?.let {
+                Text(it, style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
+            }
 
             state.rows.forEach { row -> SourceCard(row) }
         }
