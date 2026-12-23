@@ -441,3 +441,16 @@ strumentato è stato eseguito.
   istante ignoto o orologio incoerente = testo eta' ordinario
   o assente, mai uno stantio inventato. Scenari (11), artefatti
   schermate chiave (7) e regressioni da campo (3) invariati.
+
+## Aggiunto al passo 431
+
+- Scenario `schermate_chiave` esteso (fronte 1): anche il testo
+  di PROVENIENZA da ripristino dello storico fallimenti grezzi
+  porta la scadenza onesta — con ultimo fallimento oltre 7
+  giorni la provenienza si dichiara «STANTIA» (sequenza aperta)
+  o «STANTIA e RISOLTA» (0 consecutivi) dentro lo stesso testo
+  di provenienza, mai un ripristino vecchio leggibile come
+  recente; cronologia fresca, istante ignoto, orologio
+  incoerente o storico non ripristinato = testo ordinario o
+  assente, mai uno stantio inventato. Scenari (11), artefatti
+  schermate chiave (7) e regressioni da campo (3) invariati.

@@ -219,6 +219,31 @@ object GoogleHealthRawFailureHistoryLogic {
             "i conteggi includono quei fallimenti, mai azzerati da un riavvio del processo"
     }
 
+    const val STALE_RESTORED_SUFFIX: String =
+        "; provenienza STANTIA dichiarata (passo 431): lo storico ripristinato e' un fatto storico, non un blocco in corso"
+
+    const val STALE_RESOLVED_RESTORED_SUFFIX: String =
+        "; provenienza STANTIA e RISOLTA dichiarata (passo 431): lo storico ripristinato e' un fatto storico alle spalle, nessun blocco in corso"
+
+    /**
+     * Passo 431: testo PROVENIENZA da ripristino CON scadenza.
+     * Era l'ultimo testo della riga Evoluzione senza qualifica
+     * temporale: conteggi (429), diagnosi (427/428) ed eta' (430)
+     * dichiarano lo stantio, ma la provenienza da sola restava
+     * leggibile come un ripristino recente anche con l'ultimo
+     * fallimento di settimane prima. Ora: stantio + sequenza
+     * aperta = [STALE_RESTORED_SUFFIX]; stantio + risolta (0
+     * consecutivi) = [STALE_RESOLVED_RESTORED_SUFFIX]; fresco,
+     * istante ignoto, orologio incoerente o storico non
+     * ripristinato = testo del passo 399/403 invariato (null
+     * compreso), mai uno stantio inventato.
+     */
+    fun restoredTextFresh(history: GoogleHealthRawFailureHistory, nowEpochMillis: Long): String? {
+        val base = restoredText(history) ?: return null
+        if (!isStaleFailureHistory(history, nowEpochMillis)) return base
+        return base + if (history.consecutiveFailures == 0) STALE_RESOLVED_RESTORED_SUFFIX else STALE_RESTORED_SUFFIX
+    }
+
     const val STALE_COUNTS_SUFFIX: String =
         "; conteggi STANTI dichiarati (passo 429): fatto storico, non un blocco in corso"
 

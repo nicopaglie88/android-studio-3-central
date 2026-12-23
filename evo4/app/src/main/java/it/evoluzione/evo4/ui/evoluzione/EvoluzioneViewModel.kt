@@ -895,7 +895,7 @@ class EvoluzioneViewModel(
                 (GoogleHealthRawFailureHistoryLogic.failureTextFresh(ghRawFailureHistory, System.currentTimeMillis())?.let { " · $it" } ?: "") +
                 (GoogleHealthRawFailureHistoryLogic.recurrenceTextFresh(ghRawFailureHistory, System.currentTimeMillis())?.let { " · $it" } ?: "") +
                 (GoogleHealthRawFailureHistoryLogic.lastFailureAgeTextFresh(ghRawFailureHistory, System.currentTimeMillis())?.let { " · $it" } ?: "") +
-                (if (ghRawFailureHistoryRestored) GoogleHealthRawFailureHistoryLogic.restoredText(ghRawFailureHistory)?.let { " · $it" } ?: "" else ""),
+                (if (ghRawFailureHistoryRestored) GoogleHealthRawFailureHistoryLogic.restoredTextFresh(ghRawFailureHistory, System.currentTimeMillis())?.let { " · $it" } ?: "" else ""),
             ghRawRunning = ghRawRunning,
             // Passo 254: l'etichetta dichiara la finestra del prossimo giro.
             ghRawImportLabel = GoogleHealthRawRefetchWindow.importLabel(ghRawLastBuild),
