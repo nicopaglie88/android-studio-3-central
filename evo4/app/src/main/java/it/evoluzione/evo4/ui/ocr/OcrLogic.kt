@@ -47,6 +47,8 @@ data class OcrCandidate(
     val weightKg: Double?,
     val status: OcrReviewStatus = OcrReviewStatus.PROPOSTA,
     val rawLine: String,
+    /** Giornata dichiarata da un'intestazione «Giornata/Giorno/Day/Seduta …» (passo 363); null = nessuna intestazione letta. */
+    val dayLabel: String? = null,
 )
 
 /** Rifiuto dichiarato se un candidato non e' valido, altrimenti null. */
@@ -71,6 +73,20 @@ private val SETS_REPS_REGEX = Regex("""(\d{1,2})\s*[xX×]\s*(\d{1,3})""")
 private val WEIGHT_REGEX = Regex("""(\d+(?:[.,]\d+)?)\s*kg\b""", RegexOption.IGNORE_CASE)
 
 /**
+ * Intestazione di giornata (passo 363): una riga che e' SOLO
+ * «Giornata/Giorno/Day/Seduta <etichetta>» apre una giornata nuova;
+ * gli esercizi seguenti le appartengono finche' non arriva un'altra
+ * intestazione. Non e' un esercizio e non e' una riga non riconosciuta.
+ */
+private val DAY_HEADER_REGEX = Regex("""^(giornata|giorno|day|seduta)\s+(.{1,38})$""", RegexOption.IGNORE_CASE)
+
+fun ocrDayHeaderLabel(line: String): String? {
+    val m = DAY_HEADER_REGEX.matchEntire(line.trim()) ?: return null
+    val label = line.trim().replace(Regex("""\s+"""), " ")
+    return if (label.any { it.isLetterOrDigit() }) label else null
+}
+
+/**
  * Interpreta le righe OCR in candidati da revisionare. Riga vuota =
  * ignorata (non e' contenuto); riga senza nome leggibile o con
  * valori fuori intervallo = non riconosciuta, testo conservato.
@@ -79,9 +95,12 @@ private val WEIGHT_REGEX = Regex("""(\d+(?:[.,]\d+)?)\s*kg\b""", RegexOption.IGN
 fun parseOcrLines(lines: List<String>): OcrParseResult {
     val candidates = mutableListOf<OcrCandidate>()
     val unrecognized = mutableListOf<String>()
+    var currentDay: String? = null
     lines.forEach { raw ->
         val line = raw.trim()
         if (line.isEmpty()) return@forEach
+        val header = ocrDayHeaderLabel(line)
+        if (header != null) { currentDay = header; return@forEach }
         var rest = line
         var sets: Int? = null
         var reps: Int? = null
@@ -108,7 +127,7 @@ fun parseOcrLines(lines: List<String>): OcrParseResult {
             unrecognized += line
             return@forEach
         }
-        val candidate = OcrCandidate(name, sets, reps, weight, OcrReviewStatus.PROPOSTA, line)
+        val candidate = OcrCandidate(name, sets, reps, weight, OcrReviewStatus.PROPOSTA, line, currentDay)
         if (validateOcrCandidate(candidate) != null) unrecognized += line else candidates += candidate
     }
     return OcrParseResult(
@@ -130,6 +149,8 @@ data class OcrImportedExercise(
     val sets: Int,
     val reps: Int,
     val weightKg: Double?,
+    /** Giornata dall'intestazione OCR, se letta (passo 363). */
+    val dayLabel: String? = null,
 )
 
 data class OcrActionResult(val candidates: List<OcrCandidate>, val reason: String?)
@@ -180,7 +201,7 @@ fun importableExercises(candidates: List<OcrCandidate>): List<OcrImportedExercis
     candidates.filter {
         (it.status == OcrReviewStatus.CONFERMATA || it.status == OcrReviewStatus.CORRETTA) &&
             validateOcrCandidate(it) == null && it.sets != null && it.reps != null
-    }.map { OcrImportedExercise(it.name.trim(), it.sets!!, it.reps!!, it.weightKg) }
+    }.map { OcrImportedExercise(it.name.trim(), it.sets!!, it.reps!!, it.weightKg, it.dayLabel) }
 
 data class OcrReviewState(
     val candidates: List<OcrCandidate>,
@@ -289,6 +310,7 @@ fun serializeOcrCandidates(candidates: List<OcrCandidate>): String =
             c.weightKg?.toString() ?: "",
             c.status.name,
             c.rawLine.replace("|", " ").replace("\n", " ").trim(),
+            c.dayLabel?.replace("|", " ")?.replace("\n", " ")?.trim() ?: "",
         ).joinToString("|")
     }
 
@@ -302,14 +324,15 @@ fun parseOcrCandidates(raw: String?): List<OcrCandidate> {
     val out = mutableListOf<OcrCandidate>()
     raw.split("\n").forEach { line ->
         val p = line.split("|")
-        if (p.size != 6) return@forEach
+        if (p.size != 6 && p.size != 7) return@forEach
         fun optInt(i: Int): Int? = if (p[i].trim().isEmpty()) null else p[i].trim().toIntOrNull()
         if (p[1].trim().isNotEmpty() && optInt(1) == null) return@forEach
         if (p[2].trim().isNotEmpty() && optInt(2) == null) return@forEach
         val weight = if (p[3].trim().isEmpty()) null else p[3].trim().toDoubleOrNull()
         if (p[3].trim().isNotEmpty() && weight == null) return@forEach
         val status = runCatching { OcrReviewStatus.valueOf(p[4].trim()) }.getOrNull() ?: return@forEach
-        val candidate = OcrCandidate(p[0].trim(), optInt(1), optInt(2), weight, status, p[5].trim())
+        val candidate = OcrCandidate(p[0].trim(), optInt(1), optInt(2), weight, status, p[5].trim(),
+            if (p.size == 7) p[6].trim().takeIf { it.isNotEmpty() } else null)
         if (validateOcrCandidate(candidate) != null) return@forEach
         out += candidate
     }

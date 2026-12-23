@@ -233,7 +233,7 @@ fun OcrScreen(
                         modifier = Modifier.fillMaxWidth())
                     Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
                     OutlinedTextField(value = importDayLabel, onValueChange = { importDayLabel = it },
-                        label = { Text("Etichetta giornata (es. Giornata A)") }, singleLine = true,
+                        label = { Text("Giornata per gli esercizi senza intestazione (es. Giornata A)") }, singleLine = true,
                         modifier = Modifier.fillMaxWidth())
                     Spacer(Modifier.height(AppDensity.CARD_PADDING_DP.dp))
                     Button(onClick = { onImportPlan(importPlanName, importDayLabel) }) {

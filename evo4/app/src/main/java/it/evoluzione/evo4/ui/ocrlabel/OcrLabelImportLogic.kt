@@ -25,20 +25,36 @@ import it.evoluzione.evo4.ui.diario.createMeal
 
 data class OcrLabelImportResult(val meal: FoodMealRecord?, val reason: String?)
 
+/**
+ * Quantita' effettiva dell'import (passo 363): quella dichiarata
+ * dall'utente in schermata vince; altrimenti la porzione SCRITTA in
+ * etichetta, se letta; altrimenti 100 g dichiarati come base.
+ * Fuori intervallo 1-2000 g = null (rifiuto dichiarato dal chiamante).
+ */
+fun ocrLabelEffectiveQuantityGrams(candidate: LabelCandidate?, declaredGrams: Double?): Double? {
+    val q = declaredGrams ?: candidate?.nutrients?.portionGrams ?: 100.0
+    return if (q.isNaN() || q.isInfinite() || q < 1.0 || q > 2000.0) null else q
+}
+
 fun buildMealFromOcrLabel(
     candidate: LabelCandidate?,
     mealId: String,
     mealDate: String,
     mealType: String,
+    declaredGrams: Double? = null,
 ): OcrLabelImportResult {
     val food = importableLabelFood(candidate)
         ?: return OcrLabelImportResult(null,
             "Nessun alimento pronto dopo revisione: importazione rifiutata, nessun pasto creato")
+    val quantity = ocrLabelEffectiveQuantityGrams(candidate, declaredGrams)
+        ?: return OcrLabelImportResult(null,
+            "Quantita' fuori intervallo (1-2000 g): importazione rifiutata, nessun pasto creato")
     var meal = createMeal(mealId, mealDate, mealType)
         ?: return OcrLabelImportResult(null,
             "Data o tipo pasto non validi: importazione rifiutata, nessun pasto creato")
     val n = food.nutrients
-    meal = addItem(meal, food.name, 100.0, "g", n.kcalPer100, n.proteinG, n.carbsG, n.fatG)
+    fun scaled(v: Double?): Double? = v?.let { it * quantity / 100.0 }
+    meal = addItem(meal, food.name, quantity, "g", scaled(n.kcalPer100), scaled(n.proteinG), scaled(n.carbsG), scaled(n.fatG))
     if (meal.items.isEmpty()) {
         return OcrLabelImportResult(null,
             "Alimento «${food.name}» rifiutato dalle regole diario: importazione rifiutata, nessun pasto creato")
@@ -46,9 +62,29 @@ fun buildMealFromOcrLabel(
     return OcrLabelImportResult(meal, null)
 }
 
+/**
+ * Voce di catalogo per-100g dell'alimento revisionato (passo 363), nello
+ * stesso formato FoodItemRecord del database alimenti della chat: cosi'
+ * l'alimento letto da un'etichetta si ritrova nella chat alimenti senza
+ * rileggere l'etichetta. Null se non importabile o senza kcal scritta
+ * (il catalogo chat richiede la kcal: limite dichiarato, mai inventata).
+ */
+fun labelFoodCatalogEntry(candidate: LabelCandidate?): it.evoluzione.evo4.data.model.FoodItemRecord? {
+    val food = importableLabelFood(candidate) ?: return null
+    val n = food.nutrients
+    if (n.kcalPer100 == null) return null
+    return it.evoluzione.evo4.data.model.FoodItemRecord(
+        foodName = food.name, quantity = 100.0, quantityUnit = "g",
+        caloriesKcal = n.kcalPer100, proteinG = n.proteinG,
+        carbohydrateG = n.carbsG, fatG = n.fatG, fiberG = n.fiberG, brand = null,
+    )
+}
+
 /** Testo di esito importazione diario, onesto su quantita' e campi non portati. */
 fun ocrLabelImportDoneText(meal: FoodMealRecord): String {
     val item = meal.items.firstOrNull()
-    return "Pasto creato nel diario con «${item?.foodName ?: ""}» a 100 g (valori per 100 g dell'etichetta): " +
-        "aggiusta la quantita' reale nel diario. Fibre, zuccheri, saturi e sale restano nella revisione OCR, non importati in questo passo."
+    val q = item?.quantity?.let { if (it == it.toLong().toDouble()) it.toLong().toString() else it.toString() } ?: "100"
+    return "Pasto creato nel diario con «${item?.foodName ?: ""}» a $q g (valori dell'etichetta scalati dalla base per 100 g): " +
+        "l'alimento e' anche salvato nel database alimenti della chat, se ha la kcal scritta. " +
+        "Fibre, zuccheri, saturi e sale restano nella revisione OCR, non importati in questo passo."
 }

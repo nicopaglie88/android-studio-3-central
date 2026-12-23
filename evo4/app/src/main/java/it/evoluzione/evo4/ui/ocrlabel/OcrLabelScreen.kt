@@ -41,10 +41,11 @@ fun OcrLabelScreen(
     onConfirm: () -> Unit = {},
     onCorrect: (String, LabelNutrients) -> Unit = { _, _ -> },
     onDiscard: () -> Unit = {},
-    onImportMeal: (String, String) -> Unit = { _, _ -> },
+    onImportMeal: (String, String, Double?) -> Unit = { _, _, _ -> },
 ) {
     var importDate by remember { mutableStateOf("") }
     var importMealType by remember { mutableStateOf("snack") }
+    var importGrams by remember { mutableStateOf("") }
     var rawText by remember { mutableStateOf("") }
     var editing by remember { mutableStateOf(false) }
     var editName by remember { mutableStateOf("") }
@@ -242,12 +243,16 @@ fun OcrLabelScreen(
                         style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
                 }
                 Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
-                Text("Solo l'alimento confermato o corretto in revisione arriva qui e puo' diventare un pasto del diario (voce a 100 g, valori per 100 g dell'etichetta):",
+                Text("Solo l'alimento confermato o corretto in revisione arriva qui e puo' diventare un pasto del diario: quantita' dichiarata qui sotto, altrimenti la porzione scritta in etichetta, altrimenti 100 g; i valori si scalano dalla base per 100 g e l'alimento entra nel database della chat alimenti:",
                     style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
                 if (food != null) {
                     Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
                     OutlinedTextField(value = importDate, onValueChange = { importDate = it },
                         label = { Text("Data del pasto (AAAA-MM-GG)") }, singleLine = true,
+                        modifier = Modifier.fillMaxWidth())
+                    Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
+                    OutlinedTextField(value = importGrams, onValueChange = { importGrams = it },
+                        label = { Text("Quantita' in grammi (vuoto = porzione in etichetta o 100 g)") }, singleLine = true,
                         modifier = Modifier.fillMaxWidth())
                     Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(AppDensity.CARD_SPACING_DP.dp)) {
@@ -257,7 +262,8 @@ fun OcrLabelScreen(
                             }
                     }
                     Spacer(Modifier.height(AppDensity.CARD_PADDING_DP.dp))
-                    Button(onClick = { onImportMeal(importDate.trim(), importMealType) }) {
+                    Button(onClick = { onImportMeal(importDate.trim(), importMealType,
+                        importGrams.trim().replace(',', '.').toDoubleOrNull()) }) {
                         Text("Crea pasto nel diario")
                     }
                 }

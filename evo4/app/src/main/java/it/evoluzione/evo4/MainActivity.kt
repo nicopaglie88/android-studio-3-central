@@ -1003,8 +1003,16 @@ class MainActivity : ComponentActivity() {
                             onConfirm = { ocrLabelViewModel.confirm() },
                             onCorrect = { name, nutrients -> ocrLabelViewModel.correct(name, nutrients) },
                             onDiscard = { ocrLabelViewModel.discard() },
-                            onImportMeal = { date, type ->
-                                ocrLabelViewModel.importMeal(date, type) { meal ->
+                            onImportMeal = { date, type, grams ->
+                                ocrLabelViewModel.importMeal(date, type, grams,
+                                    onCatalogEntry = { entry ->
+                                        val prefs = getSharedPreferences("evo4_foodchat", MODE_PRIVATE)
+                                        val merged = it.evoluzione.evo4.ui.foodchat.mergeChatFoods(
+                                            it.evoluzione.evo4.ui.foodchat.parseChatFoods(prefs.getString("foods", null)),
+                                            listOf(entry))
+                                        prefs.edit().putString("foods",
+                                            it.evoluzione.evo4.ui.foodchat.serializeChatFoods(merged)).apply()
+                                    }) { meal ->
                                     lifecycleScope.launch { repository.saveMeal(meal) }
                                 }
                             })

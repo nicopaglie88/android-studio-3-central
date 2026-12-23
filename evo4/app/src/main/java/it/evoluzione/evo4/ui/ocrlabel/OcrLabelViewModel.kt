@@ -39,14 +39,23 @@ class OcrLabelViewModel(
     }
 
     /** Importa l'alimento revisionato in un pasto vero del diario: rifiuto dichiarato = nessun pasto. */
-    fun importMeal(mealDate: String, mealType: String, save: (it.evoluzione.evo4.data.model.FoodMealRecord) -> Unit) {
+    fun importMeal(
+        mealDate: String,
+        mealType: String,
+        declaredGrams: Double? = null,
+        onCatalogEntry: ((it.evoluzione.evo4.data.model.FoodItemRecord) -> Unit)? = null,
+        save: (it.evoluzione.evo4.data.model.FoodMealRecord) -> Unit,
+    ) {
         val result = buildMealFromOcrLabel(
-            candidate, java.util.UUID.randomUUID().toString(), mealDate, mealType)
+            candidate, java.util.UUID.randomUUID().toString(), mealDate, mealType, declaredGrams)
         if (result.meal == null) {
             _state.value = current(result.reason ?: "Importazione rifiutata: nessun pasto creato")
             return
         }
         save(result.meal)
+        // Passo 363: l'alimento revisionato entra anche nel database
+        // alimenti della chat (solo se ha la kcal scritta, dichiarato).
+        if (onCatalogEntry != null) labelFoodCatalogEntry(candidate)?.let(onCatalogEntry)
         _state.value = current(ocrLabelImportDoneText(result.meal))
     }
 

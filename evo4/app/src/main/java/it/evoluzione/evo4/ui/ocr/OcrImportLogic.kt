@@ -41,16 +41,32 @@ fun buildPlanFromOcrImport(
     if (planId.isBlank()) return OcrPlanImportResult(null, "Identificativo scheda mancante: importazione rifiutata")
     var plan = createPlan(planId, planName, nowIso, makeActive = false)
         ?: return OcrPlanImportResult(null, "Nome scheda mancante o non valido: importazione rifiutata, nessuna scheda creata")
-    plan = addDay(plan, dayLabel, nowIso)
-    if (plan.days.isEmpty()) {
-        return OcrPlanImportResult(null, "Etichetta giornata mancante o non valida: importazione rifiutata, nessuna scheda creata")
-    }
+    // Passo 363: gli esercizi con intestazione di giornata letta dall'OCR
+    // vanno nella LORO giornata (ordine di prima apparizione); quelli senza
+    // intestazione vanno nella giornata dichiarata in schermata. Etichette
+    // duplicate (confronto senza maiuscole/spazi) = una sola giornata.
+    val groups = linkedMapOf<String, MutableList<OcrImportedExercise>>()
     for (ex in exercises) {
-        val before = plan.days[0].exercises.size
-        plan = addExercise(plan, 0, ex.name, ex.sets, ex.reps.toString(), ex.weightKg, null, nowIso)
-        if (plan.days[0].exercises.size != before + 1) {
-            return OcrPlanImportResult(null,
-                "Esercizio «${ex.name}» rifiutato dalle regole scheda: importazione intera rifiutata, nessuna scheda parziale")
+        val label = ex.dayLabel?.trim()?.takeIf { it.isNotEmpty() } ?: dayLabel.trim()
+        if (label.isEmpty()) {
+            return OcrPlanImportResult(null, "Etichetta giornata mancante o non valida: importazione rifiutata, nessuna scheda creata")
+        }
+        val key = groups.keys.firstOrNull { it.equals(label, ignoreCase = true) } ?: label
+        groups.getOrPut(key) { mutableListOf() } += ex
+    }
+    for ((label, dayExercises) in groups) {
+        val dayIndex = plan.days.size
+        plan = addDay(plan, label, nowIso)
+        if (plan.days.size != dayIndex + 1) {
+            return OcrPlanImportResult(null, "Etichetta giornata «$label» non valida: importazione rifiutata, nessuna scheda creata")
+        }
+        for (ex in dayExercises) {
+            val before = plan.days[dayIndex].exercises.size
+            plan = addExercise(plan, dayIndex, ex.name, ex.sets, ex.reps.toString(), ex.weightKg, null, nowIso)
+            if (plan.days[dayIndex].exercises.size != before + 1) {
+                return OcrPlanImportResult(null,
+                    "Esercizio «${ex.name}» rifiutato dalle regole scheda: importazione intera rifiutata, nessuna scheda parziale")
+            }
         }
     }
     return OcrPlanImportResult(plan, null)
@@ -58,7 +74,8 @@ fun buildPlanFromOcrImport(
 
 /** Testo di esito importazione scheda, onesto sul conteggio reale. */
 fun ocrPlanImportDoneText(plan: WorkoutPlanRecord): String {
-    val count = plan.days.firstOrNull()?.exercises?.size ?: 0
-    return "Scheda «${plan.name}» creata dall'OCR con $count esercizi revisionati: " +
+    val count = plan.days.sumOf { it.exercises.size }
+    val days = if (plan.days.size > 1) " in ${plan.days.size} giornate" else ""
+    return "Scheda «${plan.name}» creata dall'OCR con $count esercizi revisionati$days: " +
         "la trovi nelle schede di allenamento, non attiva finche' non la attivi tu."
 }
