@@ -34,6 +34,14 @@ data class HomeWeekInput(
     val sync: SyncStripState,
     /** Obiettivi personali locali (Impostazioni); default dichiarati se mai salvati. */
     val settings: EvoSettings = EvoSettings(),
+    /**
+     * Storico per l'analisi del mattino (passo 348): snapshot dei 35
+     * giorni che finiscono oggi e diari indicizzati per data; vuoti =
+     * analisi calcolata sulla sola settimana (baseline insufficiente
+     * dichiarata dalla logica, mai inventata).
+     */
+    val historySnapshots: List<DaySnapshot> = emptyList(),
+    val historyDiaries: Map<String, DayDiary> = emptyMap(),
 )
 
 fun sourceLabelFor(source: String): String = when (source) {
@@ -120,5 +128,11 @@ fun assembleHome(input: HomeWeekInput): HomeState {
                 spark.slots.map { it.kg }, spark)
             else t
     }
-    return base.copy(trend = trend)
+    // Analisi del mattino (passo 348): baseline 28 giorni dallo storico
+    // passato dal ViewModel; senza storico, la sola settimana (la logica
+    // dichiara l'insufficienza, nessun verdetto inventato).
+    val morningSnapshots = if (input.historySnapshots.isNotEmpty()) input.historySnapshots else input.weekSnapshots
+    val morningDiaries = if (input.historyDiaries.isNotEmpty()) input.historyDiaries else input.weekDiaries
+    val morning = buildMorningAnalysis(morningSnapshots, morningDiaries, todayIso)
+    return base.copy(trend = trend, morning = morning)
 }

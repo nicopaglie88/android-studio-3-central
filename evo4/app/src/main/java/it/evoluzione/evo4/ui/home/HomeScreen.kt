@@ -47,6 +47,7 @@ fun HomeScreen(state: HomeState, onCardClick: (String) -> Unit = {}) {
         ) {
             SyncStrip(state.sync) { onCardClick("evoluzione") }
             HeroCard(state.hero) { onCardClick("allenamento") }
+            state.morning?.let { MorningCard(it) { onCardClick("andamento") } }
             BalanceCard(state.balance) { onCardClick("diario") }
             state.goalBar?.let { GoalBarCard(it) { onCardClick("diario") } }
             Row(horizontalArrangement = Arrangement.spacedBy(HomeDensity.ROW_SPACING_DP.dp)) {
@@ -239,6 +240,19 @@ private fun DiaryCard(d: DiaryHomeState, onClick: () -> Unit) {
         if (d.offline) Text("Diario offline: i pasti sono salvati sul telefono e si sincronizzeranno da soli", style = MaterialTheme.typography.bodySmall.copy(fontSize = HomeDensity.SMALL_SP.sp), color = EvoTokens.Gold)
         Spacer(Modifier.height(HomeDensity.LABEL_GAP_DP.dp))
         Text("+ Pasto", style = MaterialTheme.typography.labelLarge, color = EvoTokens.Primary, modifier = Modifier.clickable { onClick() })
+    }
+}
+
+@Composable
+private fun MorningCard(m: MorningAnalysisState, onClick: () -> Unit) {
+    CardBox(onClick = onClick) {
+        CardLabel("ANALISI DEL MATTINO · BASELINE 28 GIORNI")
+        Spacer(Modifier.height(HomeDensity.LABEL_GAP_DP.dp))
+        Text(m.verdict.label, style = MaterialTheme.typography.titleMedium.copy(fontSize = HomeDensity.DIARY_SUMMARY_SP.sp), color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
+        m.lines.forEach { line ->
+            Text(line, style = MaterialTheme.typography.bodyMedium.copy(fontSize = HomeDensity.BODY_SP.sp), color = EvoTokens.SilverDim)
+        }
+        Text(m.statusText, style = MaterialTheme.typography.bodySmall.copy(fontSize = HomeDensity.SMALL_SP.sp), color = EvoTokens.SilverDim)
     }
 }
 

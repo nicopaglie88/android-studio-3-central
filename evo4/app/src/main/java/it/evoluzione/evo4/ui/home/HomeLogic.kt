@@ -76,6 +76,12 @@ data class HomeState(
      * per stati costruiti fuori da [buildHome] (mai renderizzata).
      */
     val goalBar: GoalBarState? = null,
+    /**
+     * Analisi tecnica del mattino (fronte 5, passo 348): baseline
+     * personale 28 giorni da [buildMorningAnalysis]; null solo per
+     * stati costruiti fuori da [assembleHome] (mai renderizzata).
+     */
+    val morning: MorningAnalysisState? = null,
 )
 
 /** Input per la prossima azione (precedenza SPEC §2.2). */

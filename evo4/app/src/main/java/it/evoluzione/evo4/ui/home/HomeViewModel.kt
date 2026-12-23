@@ -34,6 +34,13 @@ class HomeViewModel(
             val weekDiaries = weekSnapshots.associate { snap ->
                 snap.recordDate to repository.diary(snap.recordDate)
             }
+            // Storico analisi del mattino (passo 348): 35 giorni (baseline
+            // 28 + settimana acuta), diari per gli stessi giorni presenti.
+            val historyStartIso = today.minusDays(34).toString()
+            val historySnapshots = repository.snapshotsBetween(historyStartIso, todayIso)
+            val historyDiaries = historySnapshots.associate { snap ->
+                snap.recordDate to repository.diary(snap.recordDate)
+            }
             val hasLocalData = todaySnapshot.values.isNotEmpty() || diary.meals.isNotEmpty()
             val sync = if (hasLocalData) {
                 SyncStripState(SyncKind.NOT_CONNECTED, "○ Sync non collegata · dati locali sul telefono")
@@ -51,6 +58,8 @@ class HomeViewModel(
                     inProgressWorkout = repository.activeSessionLabel(),
                     sync = sync,
                     settings = settingsProvider(),
+                    historySnapshots = historySnapshots,
+                    historyDiaries = historyDiaries,
                 ),
             )
         }
