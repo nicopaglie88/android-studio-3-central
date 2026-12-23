@@ -84,6 +84,9 @@ data class MorningAnalysisState(
     /** Passo 395: media SpO2 ultimi 7 giorni completi (null = NON calcolabile dichiarato in [spo2TrendText]). */
     val spo2Avg7Pct: Double? = null,
     val spo2TrendText: String = "",
+    /** Passo 396: media distanza ultimi 7 giorni completi (null = NON calcolabile dichiarato in [distanceTrendText]). Chiude la famiglia dei trend: 7 letture. */
+    val distanceAvg7Km: Double? = null,
+    val distanceTrendText: String = "",
     val lines: List<String>,
     val statusText: String,
 )
@@ -345,12 +348,40 @@ fun buildMorningAnalysis(
     val spo2Avg7Pct = spo2Result.first
     val spo2TrendText = spo2Result.second
 
-    val lines = metrics.map { it.text } + listOf(loadText, energyText, weightText, stepsText, sleepTrendText, restingTrendText, hrvTrendText, spo2TrendText)
+    // Distanza trend (passo 396): media degli ultimi 7 giorni completi
+    // contro baseline 28 giorni, mai il singolo giorno di oggi. Dato
+    // reale di Nicola (canale Google Health: distance presente nello
+    // storico dal 2026-10). Servono >=5 giorni con distanza sui 7 e
+    // >=7 sulla baseline; giorni assenti = ignoti, mai zero. Bande
+    // relative come i passi: >=+10% in aumento, <=-10% in calo,
+    // altrimenti stabile; baseline nulla = NON calcolabile. Lettura
+    // di volume dichiarata a parte, fuori dal verdetto. Con questa
+    // la famiglia dei trend e' completa (7 letture): peso, passi,
+    // distanza, sonno, FC a riposo, HRV, SpO2.
+    val dist7 = last7.mapNotNull { it.value("distance_km") }
+    val distBase = baseline.mapNotNull { it.value("distance_km") }
+    val distResult: Pair<Double?, String> = when {
+        dist7.size < 5 || distBase.size < MIN_BASELINE_DAYS ->
+            null to "Distanza (trend): media 7 giorni NON calcolabile: ${dist7.size} giorni con distanza negli ultimi 7 (minimo 5) e ${distBase.size} nella baseline di 28 (minimo $MIN_BASELINE_DAYS); il singolo giorno non viene mai giudicato da solo come trend"
+        distBase.average() <= 0.0 ->
+            null to "Distanza (trend): baseline nulla: NON calcolabile, mai inventato"
+        else -> {
+            val avg7 = dist7.average()
+            val baseAvg = distBase.average()
+            val diffPct = (avg7 - baseAvg) / baseAvg * 100.0
+            val trend = when { diffPct >= 10.0 -> "in aumento"; diffPct <= -10.0 -> "in calo"; else -> "stabile" }
+            avg7 to "Distanza (trend): media ultimi 7 giorni ${fmtDecIT(avg7)} km (${dist7.size} giorni) contro baseline ${fmtDecIT(baseAvg)} km: ${if (diffPct >= 0) "+" else "−"}${fmtDecIT(abs(diffPct))}%, $trend"
+        }
+    }
+    val distanceAvg7Km = distResult.first
+    val distanceTrendText = distResult.second
+
+    val lines = metrics.map { it.text } + listOf(loadText, energyText, weightText, stepsText, sleepTrendText, restingTrendText, hrvTrendText, spo2TrendText, distanceTrendText)
     val statusText = buildString {
         append("Analisi del mattino: ${verdict.label}")
         append(if (signals.size < 2) " — metriche con baseline e valore di oggi: ${signals.size} (minimo 2): verdetto NON calcolabile, mai inventato"
             else " — segnali negativi $negatives su ${signals.size} metriche con baseline personale di $BASELINE_DAYS giorni")
         append("; baseline = 28 giorni prima di oggi, ricalcolata dai dati locali; nessun totale esterno")
     }
-    return MorningAnalysisState(verdict, metrics, loadRatio, loadText, energyAvg, energyText, weightAvg7, weightText, stepsAvg7, stepsText, sleepAvg7Min, sleepTrendText, restingAvg7Bpm, restingTrendText, hrvAvg7Ms, hrvTrendText, spo2Avg7Pct, spo2TrendText, lines, statusText)
+    return MorningAnalysisState(verdict, metrics, loadRatio, loadText, energyAvg, energyText, weightAvg7, weightText, stepsAvg7, stepsText, sleepAvg7Min, sleepTrendText, restingAvg7Bpm, restingTrendText, hrvAvg7Ms, hrvTrendText, spo2Avg7Pct, spo2TrendText, distanceAvg7Km, distanceTrendText, lines, statusText)
 }

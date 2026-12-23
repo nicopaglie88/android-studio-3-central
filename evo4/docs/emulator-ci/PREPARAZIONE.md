@@ -100,3 +100,14 @@ strumentato è stato eseguito.
   giudicato da solo come trend; i NON calcolabile restano dichiarati
   col motivo. Scenari (9), artefatti schermate chiave (7) e
   regressioni da campo (3) invariati.
+
+## Aggiunto al passo 396
+
+- Scenario `analisi_mattino` esteso (fronte 5): la card deve mostrare
+  anche la riga «Distanza (trend)» come media di 7 giorni contro
+  baseline personale (bande relative ±10%), mai il singolo giorno di
+  oggi giudicato da solo come trend; i NON calcolabile restano
+  dichiarati col motivo. Con la distanza la famiglia dei trend
+  dell'analisi del mattino è completa (7 letture: peso, passi,
+  distanza, sonno, FC a riposo, HRV, SpO2). Scenari (9), artefatti
+  schermate chiave (7) e regressioni da campo (3) invariati.

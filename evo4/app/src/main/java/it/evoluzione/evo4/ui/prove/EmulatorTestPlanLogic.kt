@@ -130,11 +130,11 @@ val EmulatorTestPlan: List<EmulatorScenario> = listOf(
         title = "Analisi del mattino visibile in Home con le letture di trend",
         steps = listOf(
             "Aprire la schermata Oggi sulla build corrente con dati locali presenti",
-            "Controllare a vista la card «Analisi del mattino»: verdetto e righe carico, energia, peso, passi, trend sonno, trend FC a riposo, trend HRV e trend SpO2",
+            "Controllare a vista la card «Analisi del mattino»: verdetto e righe carico, energia, peso, passi, trend sonno, trend FC a riposo, trend HRV, trend SpO2 e trend distanza",
             "Catturare screenshot_analisi_mattino con la card visibile",
         ),
         assertions = listOf(
-            "La card mostra le letture di trend (peso, passi, sonno, FC a riposo, HRV, SpO2) come medie di 7 giorni contro baseline personale, mai il singolo giorno giudicato da solo (fronte 5, passi 390-395)",
+            "La card mostra le letture di trend (peso, passi, sonno, FC a riposo, HRV, SpO2, distanza) come medie di 7 giorni contro baseline personale, mai il singolo giorno giudicato da solo (fronte 5, passi 390-396)",
             "Le letture non calcolabili sono dichiarate NON calcolabile col motivo, mai stimate",
         ),
         artifactIds = listOf("screenshot_analisi_mattino"),
