@@ -16,6 +16,8 @@ android {
         targetSdk 36
         versionCode 1
         versionName '0.1.0'
+        // Test strumentati emulatore CI (passo 349, fronte 6): girano solo a workflow attivato.
+        testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
     }
     signingConfigs {
         evo4 {
@@ -52,4 +54,8 @@ dependencies {
     // ML Kit Text Recognition 16.0.1 (modello latino integrato nell'APK, on-device): motore OCR (MlKitOcrEngine, passo 342).
     implementation 'com.google.mlkit:text-recognition:16.0.1'
     // Vico: aggiunto nel lotto grafici.
+    // Test strumentati (passo 349): versioni stabili note su Google Maven.
+    androidTestImplementation 'androidx.test.ext:junit:1.2.1'
+    androidTestImplementation 'androidx.test:runner:1.6.2'
+    androidTestImplementation 'androidx.test:core-ktx:1.6.1'
 }

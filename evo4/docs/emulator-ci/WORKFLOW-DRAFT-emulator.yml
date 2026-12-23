@@ -1,0 +1,36 @@
+# BOZZA — NON ATTIVA (passo 349, fronte 6, 2026-12-23)
+# Questo file e' una PREPARAZIONE fuori da .github/workflows.
+# L'attivazione la fa la chat principale via web: copiare questo
+# contenuto in .github/workflows/emulator-evo4.yml sul ramo evo4.
+# Finche' non e' copiato, nessun collaudo emulatore gira in CI
+# e i test strumentati NON sono mai stati eseguiti.
+name: emulator-evo4
+on:
+  workflow_dispatch:
+jobs:
+  emulator:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      # Scenario install-over: prima la release precedente, poi sopra
+      # la build corrente (stessa firma fissa), dentro l'emulatore.
+      - name: Test strumentati su emulatore (API 35)
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          script: |
+            ./gradlew :app:connectedDebugAndroidTest
+      - name: Artefatti (logcat e screenshot)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: emulator-artifacts
+          path: |
+            app/build/outputs/androidTest-results
+            app/build/reports/androidTests
+          if-no-files-found: ignore
