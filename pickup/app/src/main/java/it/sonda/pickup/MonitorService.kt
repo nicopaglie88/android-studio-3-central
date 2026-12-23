@@ -88,7 +88,12 @@ class MonitorService : Service() {
     private var sessionStepsBase = -1f
     private var sawRunning = false
     private var sawBicycle = false
+    private var sawWalk = false
+    private var sawHr = false
     private var candidatesDiscarded = 0
+    // Analisi sforzo (2.14): campioni respiro da Health Connect e FC a riposo.
+    private val respSamples = ArrayList<Pair<Long, Double>>()
+    private var restingHrCache = 0
 
     // GPS (solo durante candidato/sessione)
     private var locManager: LocationManager? = null
@@ -163,6 +168,7 @@ class MonitorService : Service() {
     private fun thrCloseMs(): Long = getSharedPreferences("pickup", Context.MODE_PRIVATE).getInt("thr_close_min", 3).coerceIn(1, 30) * 60_000L
     private fun thrCadence(): Double = getSharedPreferences("pickup", Context.MODE_PRIVATE).getInt("thr_cadence", 45).coerceIn(10, 120).toDouble()
     private fun thrPathM(): Double = getSharedPreferences("pickup", Context.MODE_PRIVATE).getInt("thr_path_m", 150).coerceIn(20, 2000).toDouble()
+    private fun thrHrBpm(): Int = getSharedPreferences("pickup", Context.MODE_PRIVATE).getInt("thr_hr_bpm", 100).coerceIn(70, 160)
 
     private val stepListener = object : SensorEventListener {
         override fun onSensorChanged(e: SensorEvent) {
@@ -308,12 +314,26 @@ class MonitorService : Service() {
     private fun signalAt(t: Long, source: String) {
         if (source == "RUNNING") sawRunning = true
         if (source == "BICICLETTA") sawBicycle = true
+        if (source == "WALKING" || source == "ON_FOOT" || source == "CADENZA") sawWalk = true
+        if (source == "BATTITO") sawHr = true
         if (sessionOpen) { sessionLastSignal = t; return }
         if (candidateStart == 0L) { candidateStart = t; engineLog("Candidato iniziato ($source)") }
         candidateLastSignal = t
     }
 
     // ---------- motore ----------
+    // Battito elevato sostenuto: almeno 6 campioni negli ultimi 3 minuti,
+    // su un arco di almeno 2 minuti, con media >= soglia (default 100 bpm).
+    private fun hrElevated(now: Long): Boolean {
+        val from = now - 180_000
+        var sum = 0; var n = 0; var first = 0L; var last = 0L
+        for (s in hrSamples) {
+            if (s.first >= from) { sum += s.second; n++; if (first == 0L) first = s.first; last = s.first }
+        }
+        if (n < 6 || last - first < 120_000) return false
+        return sum / n >= thrHrBpm()
+    }
+
     private fun cadencePerMin(now: Long): Double {
         val from = now - 120_000
         var first: Pair<Long, Float>? = null
@@ -337,13 +357,18 @@ class MonitorService : Service() {
         val now = System.currentTimeMillis()
         val cad = cadencePerMin(now)
         if (cad >= thrCadence()) signalAt(now, "CADENZA")
+        // Segnale battito (2.14): media HR degli ultimi 3 minuti sopra la
+        // soglia sforzo -> anche la sala pesi (telefono fermo) diventa
+        // rilevabile. Il battito live era collegato durante i pesi del
+        // 23/12 ma il motore non lo usava come segnale: 0 sessioni.
+        if (hrElevated(now)) signalAt(now, "BATTITO")
         // conferma: attivita' sostenuta oltre la soglia (default 5 minuti)
         if (!sessionOpen && candidateStart > 0 && now - candidateStart >= thrConfirmMs() && now - candidateLastSignal <= 90_000) openSession()
         // candidato morto
         if (!sessionOpen && candidateStart > 0 && now - candidateLastSignal > 90_000) {
             engineLog("Candidato scartato (segnale perso prima dei 5 minuti)")
             candidatesDiscarded++
-            candidateStart = 0; sawRunning = false; sawBicycle = false
+            candidateStart = 0; sawRunning = false; sawBicycle = false; sawWalk = false; sawHr = false
         }
         // chiusura: nessun segnale da troppo tempo (default 3 minuti)
         if (sessionOpen && now - sessionLastSignal >= thrCloseMs()) closeSession()
@@ -375,7 +400,7 @@ class MonitorService : Service() {
         val end = sessionLastSignal
         val stepsEnd = cumulativeAt(end)
         val steps = if (sessionStepsBase >= 0f && stepsEnd >= 0f) (stepsEnd - sessionStepsBase).toInt() else -1
-        val type = when { sawBicycle -> "BICICLETTA"; sawRunning -> "CORSA"; else -> "CAMMINATA" }
+        val type = when { sawBicycle -> "BICICLETTA"; sawRunning -> "CORSA"; sawWalk -> "CAMMINATA"; sawHr -> "SFORZO"; else -> "CAMMINATA" }
         var path = 0.0; var fixes = 0
         var prev: Location? = null
         for (loc in gpsFixes) {
@@ -393,6 +418,29 @@ class MonitorService : Service() {
         }
         var hrSum = 0; var hrMax = 0; var hrN = 0
         for (s in hrSamples) if (s.first in sessionStart..(end + 60_000)) { hrSum += s.second; if (s.second > hrMax) hrMax = s.second; hrN++ }
+        // Analisi sforzo (2.14): minuti per fascia di battito e indice di
+        // carico stile Edwards (bande assolute pesate 1..5: <90, 90-109,
+        // 110-129, 130-149, >=150). Intervalli tra campioni cappati a 30 s.
+        var z1 = 0.0; var z2 = 0.0; var z3 = 0.0; var z4 = 0.0; var carico = 0.0
+        val win = hrSamples.filter { it.first in sessionStart..(end + 60_000) }
+        for (i in 0 until win.size - 1) {
+            val dt = minOf(win[i + 1].first - win[i].first, 30_000L) / 60_000.0
+            if (dt <= 0) continue
+            val b = win[i].second
+            when {
+                b < 90 -> { z1 += dt; carico += dt * 1 }
+                b < 100 -> { z1 += dt; carico += dt * 2 }
+                b < 110 -> { z2 += dt; carico += dt * 2 }
+                b < 120 -> { z2 += dt; carico += dt * 3 }
+                b < 130 -> { z3 += dt; carico += dt * 3 }
+                b < 140 -> { z3 += dt; carico += dt * 4 }
+                b < 150 -> { z4 += dt; carico += dt * 4 }
+                else -> { z4 += dt; carico += dt * 5 }
+            }
+        }
+        // Respiro nella finestra (da Health Connect, se Google lo ha scritto).
+        var respSum = 0.0; var respN = 0
+        for (s in respSamples) if (s.first in sessionStart..(end + 60_000)) { respSum += s.second; respN++ }
         val o = JSONObject()
         o.put("tipo", type); o.put("luogo", place)
         o.put("inizio", sessionStart); o.put("fine", end)
@@ -400,9 +448,20 @@ class MonitorService : Service() {
         o.put("passi", steps); o.put("percorso_m", Math.round(path))
         o.put("fix_gps", fixes)
         o.put("hr_medio", if (hrN > 0) hrSum / hrN else -1); o.put("hr_max", if (hrN > 0) hrMax else -1); o.put("hr_campioni", hrN)
+        if (hrN > 0) {
+            val zone = JSONObject()
+            zone.put("sotto100_min", Math.round(z1 * 10) / 10.0)
+            zone.put("f100_119_min", Math.round(z2 * 10) / 10.0)
+            zone.put("f120_139_min", Math.round(z3 * 10) / 10.0)
+            zone.put("sopra140_min", Math.round(z4 * 10) / 10.0)
+            o.put("zone", zone)
+            o.put("carico", Math.round(carico))
+            o.put("hr_riposo_base", restingHrCache)
+        }
+        o.put("respiro_medio", if (respN > 0) Math.round(respSum / respN * 10) / 10.0 else -1.0); o.put("respiro_campioni", respN)
         try { File(filesDir, "sessions.jsonl").appendText(o.toString() + "\n") } catch (e: Exception) { }
-        engineLog("SESSIONE CHIUSA: $type $place, ${(end - sessionStart) / 60_000} min, $steps passi, percorso ${Math.round(path)} m, HR medio ${if (hrN > 0) (hrSum / hrN).toString() else "—"}")
-        sessionOpen = false; candidateStart = 0; sawRunning = false; sawBicycle = false
+        engineLog("SESSIONE CHIUSA: $type $place, ${(end - sessionStart) / 60_000} min, $steps passi, percorso ${Math.round(path)} m, HR medio ${if (hrN > 0) (hrSum / hrN).toString() else "—"}, carico ${Math.round(carico)}")
+        sessionOpen = false; candidateStart = 0; sawRunning = false; sawBicycle = false; sawWalk = false; sawHr = false
         gpsFixes.clear()
         // Canale: invio automatico dell'istantanea a fine sessione, se attivo.
         val pp = getSharedPreferences("pickup", Context.MODE_PRIVATE)
@@ -546,6 +605,16 @@ class MonitorService : Service() {
                 val ex = exRecs.size
                 misuraRitardoSync(exRecs)
                 hcSnapshot = "HC oggi: passi $steps · allenamenti ultime 24h: $ex"
+                // Sforzo (2.14): respiro e FC a riposo da HC, in sottofondo.
+                try {
+                    val rr = client.readRecords(ReadRecordsRequest(androidx.health.connect.client.records.RespiratoryRateRecord::class, TimeRangeFilter.between(nowI.minusSeconds(86_400), nowI))).records
+                    respSamples.clear()
+                    for (r in rr) respSamples.add(r.time.toEpochMilli() to r.rate)
+                } catch (e: Exception) { }
+                try {
+                    val rest = client.readRecords(ReadRecordsRequest(androidx.health.connect.client.records.RestingHeartRateRecord::class, TimeRangeFilter.between(nowI.minusSeconds(7 * 86_400), nowI))).records
+                    rest.maxByOrNull { it.time }?.let { restingHrCache = it.beatsPerMinute.toInt() }
+                } catch (e: Exception) { }
             } catch (e: Exception) { hcSnapshot = "HC: lettura non riuscita (${e.message})" }
         }
     }

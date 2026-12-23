@@ -229,7 +229,8 @@ class MainActivity : ComponentActivity() {
         val eClose = et("Minuti di fermo per chiudere (ora: ${prefs.getInt("thr_close_min", 3)})", prefs.getInt("thr_close_min", 3).toString())
         val eCad = et("Cadenza minima, passi/min (ora: ${prefs.getInt("thr_cadence", 45)})", prefs.getInt("thr_cadence", 45).toString())
         val ePath = et("Percorso GPS per dire FUORI, metri (ora: ${prefs.getInt("thr_path_m", 150)})", prefs.getInt("thr_path_m", 150).toString())
-        pageDati.addView(eConfirm); pageDati.addView(eClose); pageDati.addView(eCad); pageDati.addView(ePath)
+        val eHr = et("Soglia battito sforzo, bpm (ora: ${prefs.getInt("thr_hr_bpm", 100)})", prefs.getInt("thr_hr_bpm", 100).toString())
+        pageDati.addView(eConfirm); pageDati.addView(eClose); pageDati.addView(eCad); pageDati.addView(ePath); pageDati.addView(eHr)
         soglieMsg = tv(""); pageDati.addView(soglieMsg)
         pageDati.addView(btn("SALVA SOGLIE") {
             val ed = prefs.edit()
@@ -237,6 +238,7 @@ class MainActivity : ComponentActivity() {
             ed.putInt("thr_close_min", eClose.text.toString().toIntOrNull() ?: 3)
             ed.putInt("thr_cadence", eCad.text.toString().toIntOrNull() ?: 45)
             ed.putInt("thr_path_m", ePath.text.toString().toIntOrNull() ?: 150)
+            ed.putInt("thr_hr_bpm", eHr.text.toString().toIntOrNull() ?: 100)
             ed.apply()
             soglieMsg.text = "Soglie salvate: il motore le usa dal giro successivo (30 s)."
         })
@@ -450,7 +452,7 @@ class MainActivity : ComponentActivity() {
                 fun d(i: Instant) = fmtDay.format(Date.from(i))
                 fun kg(v: Double) = String.format(Locale.ITALY, "%.1f", v)
 
-                sb.append("══ ANALISI FITBIT 2.13 · PRIMARI (oggi, salvo data indicata) ══\n")
+                sb.append("══ ANALISI FITBIT 2.14 · PRIMARI (oggi, salvo data indicata) ══\n")
                 val stepsRec = oggi(StepsRecord::class)
                 // Totale ufficiale Health Connect (deduplicato: niente doppi
                 // conteggi da record sovrapposti), come fa Google Health.
@@ -579,6 +581,12 @@ class MainActivity : ComponentActivity() {
                     .append(" · ").append(o.optLong("durata_min")).append(" min · ").append(o.optInt("passi")).append(" passi")
                 if (o.optInt("hr_campioni") > 0) sb.append(" · HR medio ").append(o.optInt("hr_medio")).append(", max ").append(o.optInt("hr_max"))
                 sb.append(" · percorso ").append(o.optInt("percorso_m")).append(" m\n")
+                val zone = o.optJSONObject("zone")
+                if (zone != null) {
+                    sb.append("    Sforzo: 100-119 ").append(zone.optDouble("f100_119_min")).append(" min · 120-139 ").append(zone.optDouble("f120_139_min")).append(" min · ≥140 ").append(zone.optDouble("sopra140_min")).append(" min · carico ").append(o.optLong("carico"))
+                    if (o.optDouble("respiro_medio", -1.0) > 0) sb.append(" · respiro medio ").append(o.optDouble("respiro_medio")).append("/min")
+                    sb.append("\n")
+                }
             }
             sessionsView.text = sb.toString()
         } catch (e: Exception) { sessionsView.text = "Sessioni non leggibili: ${e.message}" }
