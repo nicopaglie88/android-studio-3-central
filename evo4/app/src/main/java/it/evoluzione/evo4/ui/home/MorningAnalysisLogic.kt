@@ -69,6 +69,9 @@ data class MorningAnalysisState(
     /** Passo 390: media peso ultimi 7 giorni completi (null = NON calcolabile dichiarato in [weightText]). */
     val weightAvg7Kg: Double? = null,
     val weightText: String = "",
+    /** Passo 391: media passi ultimi 7 giorni completi (null = NON calcolabile dichiarato in [stepsText]). */
+    val stepsAvg7: Double? = null,
+    val stepsText: String = "",
     val lines: List<String>,
     val statusText: String,
 )
@@ -211,12 +214,37 @@ fun buildMorningAnalysis(
         weightText = "Peso: media ultimi 7 giorni ${fmtDecIT(weightAvg7)} kg (${weight7.size} pesate) contro baseline ${fmtDecIT(baseAvg)} kg: ${if (diff >= 0) "+" else "−"}${fmtDecIT(abs(diff))} kg, $trend"
     }
 
-    val lines = metrics.map { it.text } + listOf(loadText, energyText, weightText)
+    // Passi (passo 391): lettura di VOLUME sulla media degli ultimi 7
+    // giorni completi contro baseline 28 giorni, mai il singolo giorno
+    // di oggi (un giorno di riposo non e' un calo). Servono >=5 giorni
+    // con passi sui 7 e >=7 sulla baseline; i giorni presenti senza
+    // passi registrati sono ASSENTI (valore nullo), mai zero inventato.
+    // Bande sulla differenza %: >=+10% in aumento, <=-10% in calo,
+    // altrimenti stabile. I passi NON entrano nel verdetto di recupero.
+    val steps7 = last7.mapNotNull { it.value("steps") }
+    val stepsBase = baseline.mapNotNull { it.value("steps") }
+    val stepsResult: Pair<Double?, String> = when {
+        steps7.size < 5 || stepsBase.size < MIN_BASELINE_DAYS ->
+            null to "Passi: media 7 giorni NON calcolabile: ${steps7.size} giorni con passi negli ultimi 7 (minimo 5) e ${stepsBase.size} nella baseline di 28 (minimo $MIN_BASELINE_DAYS); il singolo giorno non viene mai giudicato da solo"
+        stepsBase.average() <= 0.0 ->
+            null to "Passi: baseline nulla: NON calcolabile, mai inventato"
+        else -> {
+            val avg7 = steps7.average()
+            val baseAvg = stepsBase.average()
+            val diffPct = (avg7 - baseAvg) / baseAvg * 100.0
+            val trend = when { diffPct >= 10.0 -> "in aumento"; diffPct <= -10.0 -> "in calo"; else -> "stabile" }
+            avg7 to "Passi: media ultimi 7 giorni ${fmtIntIT(avg7)} (${steps7.size} giorni) contro baseline ${fmtIntIT(baseAvg)}: ${if (diffPct >= 0) "+" else "−"}${fmtDecIT(abs(diffPct))}%, $trend"
+        }
+    }
+    val stepsAvg7 = stepsResult.first
+    val stepsText = stepsResult.second
+
+    val lines = metrics.map { it.text } + listOf(loadText, energyText, weightText, stepsText)
     val statusText = buildString {
         append("Analisi del mattino: ${verdict.label}")
         append(if (signals.size < 2) " — metriche con baseline e valore di oggi: ${signals.size} (minimo 2): verdetto NON calcolabile, mai inventato"
             else " — segnali negativi $negatives su ${signals.size} metriche con baseline personale di $BASELINE_DAYS giorni")
         append("; baseline = 28 giorni prima di oggi, ricalcolata dai dati locali; nessun totale esterno")
     }
-    return MorningAnalysisState(verdict, metrics, loadRatio, loadText, energyAvg, energyText, weightAvg7, weightText, lines, statusText)
+    return MorningAnalysisState(verdict, metrics, loadRatio, loadText, energyAvg, energyText, weightAvg7, weightText, stepsAvg7, stepsText, lines, statusText)
 }

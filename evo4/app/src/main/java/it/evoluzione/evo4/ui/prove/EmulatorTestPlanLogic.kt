@@ -110,6 +110,22 @@ val EmulatorTestPlan: List<EmulatorScenario> = listOf(
         artifactIds = listOf("screenshot_aggiornamenti"),
     ),
     EmulatorScenario(
+        id = "impostazioni_riorganizzate",
+        title = "Impostazioni riorganizzate: quotidiane in primo piano e Altre impostazioni",
+        steps = listOf(
+            "Aprire Altro e poi Impostazioni sulla build corrente",
+            "Controllare a vista che le impostazioni quotidiane (Obiettivi e calcoli, Notifiche, Aspetto e accessibilita') siano visibili in primo piano",
+            "Aprire «Altre impostazioni» e controllare che contenga le restanti voci (Account e sicurezza, Fonti e autorizzazioni, Dati e storici, Backup/export/offline, App e aggiornamenti), nessuna voce eliminata",
+            "Catturare screenshot_impostazioni con la pagina Impostazioni visibile",
+        ),
+        assertions = listOf(
+            "Le voci quotidiane sono visibili senza aprire «Altre impostazioni» (correzione chiesta da Nicola il 2026-12-23 dal collaudo reale)",
+            "«Altre impostazioni» si apre e contiene tutte le voci restanti: nessuna voce ne' funzione eliminata",
+            "Nessuna parola spezzata a meta' riga nei testi della pagina",
+        ),
+        artifactIds = listOf("screenshot_impostazioni"),
+    ),
+    EmulatorScenario(
         id = "widget",
         title = "Provider widget registrato",
         steps = listOf(
@@ -166,11 +182,11 @@ fun buildEmulatorPreparationState(declaredIds: List<String>): EmulatorPreparatio
 
 /** Artefatti screenshot attesi per le schermate chiave (passo 390). */
 val EmulatorKeyScreenArtifacts: List<String> = listOf(
-    "screenshot_oggi", "screenshot_allenamento", "screenshot_diario", "screenshot_altro", "screenshot_evoluzione",
+    "screenshot_oggi", "screenshot_allenamento", "screenshot_diario", "screenshot_altro", "screenshot_evoluzione", "screenshot_impostazioni",
 )
 
-/** Scenari di regressione dai difetti provati sul campo (passo 390): mai rimovibili dal piano in silenzio. */
-val EmulatorFieldRegressionScenarioIds: List<String> = listOf("etichette_barra", "versione_visibile")
+/** Scenari di regressione dai difetti provati sul campo (passi 390-391): mai rimovibili dal piano in silenzio. */
+val EmulatorFieldRegressionScenarioIds: List<String> = listOf("etichette_barra", "versione_visibile", "impostazioni_riorganizzate")
 
 data class EmulatorPlanCoverage(
     val missingArtifacts: List<String>,

@@ -48,6 +48,16 @@ strumentato è stato eseguito.
   scenari di regressione sono presenti; i mancanti sono nominati.
   Copertura del PIANO, non esecuzione.
 
+## Aggiunto al passo 391
+
+- Scenario di regressione `impostazioni_riorganizzate` dal pacchetto
+  Impostazioni+Leggibilità provato sul campo il 2026-12-23: quotidiane
+  in primo piano, «Altre impostazioni» con tutte le voci restanti,
+  nessuna parola spezzata; artefatto `screenshot_impostazioni`, ora
+  tra gli artefatti delle schermate chiave e tra gli scenari di
+  regressione da campo (3 in totale) coperti da
+  `buildEmulatorPlanCoverage`.
+
 ## Resta da fare (NON in questo lotto)
 
 - Attivazione del workflow: la chat principale via web copia la
