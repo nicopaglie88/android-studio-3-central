@@ -475,6 +475,24 @@ class EvoluzioneViewModel(
         val attachmentDerivation = attachmentChecklistProvider?.invoke()
         val backupDerivation = backupChecklistProvider?.invoke()
         val storiciDerivation = storiciChecklistProvider?.invoke()
+        // Passo 386: derivazioni INC-09/INC-12 dagli esiti reali
+        // tenuti in questa sessione (nessun provider esterno serve:
+        // i fatti sono gia' qui). La tracciabilita' conta le
+        // evidenze reali presenti, mai presunte.
+        val fontiDerivation = deriveFontiChecklistEvidence(
+            hcImportOk = hcLastAggregates.isNotEmpty(),
+            rawReadOk = ghRawLastBuild != null,
+            freshnessRealOk = freshnessAutoReadings().isNotEmpty(),
+        )
+        val realEvidenceCount = listOf(
+            ghRawLastBuild != null,
+            hcLastAggregates.isNotEmpty(),
+            freshnessAutoReadings().isNotEmpty(),
+            otaDerivation?.ok == true,
+            attachmentDerivation?.ok == true,
+            backupDerivation?.ok == true,
+            storiciDerivation?.ok == true,
+        ).count { it }
         val watermark = repository.watermark()
         val localDays = repository.snapshotsBetween("2000-01-01", today.toString()).size
         val reader = healthConnectReader
@@ -524,6 +542,9 @@ class EvoluzioneViewModel(
                     storiciOk = storiciDerivation?.ok,
                     backupMissingDetail = backupDerivation?.missingDetail,
                     storiciMissingDetail = storiciDerivation?.missingDetail,
+                    inc09Ok = fontiDerivation.ok,
+                    inc09MissingDetail = fontiDerivation.missingDetail,
+                    traceabilityDetail = deriveTraceabilityChecklistDetail(realEvidenceCount),
                 )
             ),
             hcCanRequestPermissions = availability != null &&

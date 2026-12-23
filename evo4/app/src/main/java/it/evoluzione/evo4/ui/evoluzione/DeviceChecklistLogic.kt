@@ -47,6 +47,12 @@ data class ChecklistEvidence(
     val backupMissingDetail: String? = null,
     /** Dettaglio del mancante INC-04 dalla derivazione 385; null = testo generico. */
     val storiciMissingDetail: String? = null,
+    /** Esito derivazione INC-09 (passo 386); null = ripiego 383 (HC+grezzi). */
+    val inc09Ok: Boolean? = null,
+    /** Dettaglio del mancante INC-09 dalla derivazione 386; null = testo generico. */
+    val inc09MissingDetail: String? = null,
+    /** Dettaglio INC-12 (parte) dalla derivazione 386; null = testo 383. */
+    val traceabilityDetail: String? = null,
 )
 
 enum class ChecklistReadiness { PREREQUISITO_OK, IN_ATTESA, PARZIALE }
@@ -95,9 +101,10 @@ fun buildDeviceChecklist(evidence: ChecklistEvidence): DeviceChecklistState {
         ),
         item(
             "INC-09", "Evoluzione/Fonti (motore, storico metadati e Health Connect)",
-            evidence.hcImportOk && evidence.rawReadOk,
-            "import Health Connect e giro grezzi riusciti in questa sessione: prerequisito presente, collaudo sul dispositivo resta da fare",
-            "serve che Health Connect e grezzi riescano nella stessa sessione (ora: HC=${if (evidence.hcImportOk) "ok" else "manca"}, grezzi=${if (evidence.rawReadOk) "ok" else "manca"})",
+            evidence.inc09Ok ?: (evidence.hcImportOk && evidence.rawReadOk),
+            "import Health Connect, giro grezzi e ponte freschezza reale riusciti in questa sessione: prerequisito presente, collaudo sul dispositivo resta da fare",
+            evidence.inc09MissingDetail
+                ?: "serve che Health Connect e grezzi riescano nella stessa sessione (ora: HC=${if (evidence.hcImportOk) "ok" else "manca"}, grezzi=${if (evidence.rawReadOk) "ok" else "manca"})",
         ),
         item(
             "INC-10", "Allegati (scrittura e trasferimento allegati)",
@@ -112,7 +119,8 @@ fun buildDeviceChecklist(evidence: ChecklistEvidence): DeviceChecklistState {
         ChecklistItemState(
             "INC-12 (parte)", "Checklist, tracciabilita' e backup delle prove",
             ChecklistReadiness.PARZIALE,
-            "coperta solo la tracciabilita' delle prove (questo indice); il backup delle prove come artefatto resta fuori da questa preparazione, dichiarato",
+            evidence.traceabilityDetail
+                ?: "coperta solo la tracciabilita' delle prove (questo indice); il backup delle prove come artefatto resta fuori da questa preparazione, dichiarato",
         ),
     )
     val ready = items.count { it.readiness == ChecklistReadiness.PREREQUISITO_OK }
