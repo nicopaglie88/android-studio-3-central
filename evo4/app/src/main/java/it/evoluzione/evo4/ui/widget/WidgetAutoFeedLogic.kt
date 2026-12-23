@@ -3,6 +3,7 @@ package it.evoluzione.evo4.ui.widget
 import it.evoluzione.evo4.ui.home.BalanceState
 import it.evoluzione.evo4.ui.home.HeroKind
 import it.evoluzione.evo4.ui.home.HomeState
+import it.evoluzione.evo4.ui.home.MorningVerdict
 import it.evoluzione.evo4.ui.home.StepsState
 import kotlin.math.roundToLong
 
@@ -95,18 +96,26 @@ fun widgetDataFromHome(home: HomeState): WidgetAutoFeedResult {
     }
     if (actionTitle != null) fed.add("prossima_azione")
 
+    // Passo 397: verdetto del mattino alimentato SOLO da un'analisi reale
+    // con verdetto calcolato; DATI_INSUFFICIENTI o analisi assente = NON
+    // alimentato dichiarato, mai un verdetto inventato.
+    val morningLabel = home.morning?.takeIf { it.verdict != MorningVerdict.DATI_INSUFFICIENTI }?.verdict?.label
+    if (morningLabel != null) fed.add("mattino")
+
     val data = DeclaredWidgetData(
         deltaKcal = delta,
         totalSteps = stepsData?.totalSteps, cardioSteps = stepsData?.cardioSteps,
         dailySteps = stepsData?.dailySteps, stepsSource = stepsData?.stepsSource,
         stepsTimeLabel = stepsData?.stepsTimeLabel,
         nextActionTitle = actionTitle, nextActionRoute = actionRoute,
+        morningVerdictLabel = morningLabel,
     )
     val statusText = buildString {
-        append("Widget alimentato dai dati veri della Home: campi alimentati ${fed.size}/3 (${fed.joinToString(", ").ifEmpty { "nessuno" }})")
+        append("Widget alimentato dai dati veri della Home: campi alimentati ${fed.size}/4 (${fed.joinToString(", ").ifEmpty { "nessuno" }})")
         if (delta == null) append("; delta NON alimentato (bilancio non pronto in Home)")
         if (stepsData == null) append("; passi NON alimentati (fonte non pronta in Home)")
         if (actionTitle == null) append("; prossima azione NON alimentata (hero senza titolo)")
+        if (morningLabel == null) append("; mattino NON alimentato (analisi assente o dati insufficienti in Home)")
         if (rejected > 0) append("; $rejected valori Home rifiutati (passi frazionari o split incoerente), mai corretti ne' arrotondati")
         append("; cio' che non e' alimentato resta «NON dichiarato» sul widget, mai inventato")
     }

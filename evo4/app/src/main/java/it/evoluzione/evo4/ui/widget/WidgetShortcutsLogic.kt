@@ -56,6 +56,8 @@ data class DeclaredWidgetData(
     val stepsTimeLabel: String? = null,
     val nextActionTitle: String? = null,
     val nextActionRoute: String? = null,
+    /** Passo 397: etichetta del verdetto dell'analisi del mattino (solo da auto-feed Home reale); null = NON dichiarata. */
+    val morningVerdictLabel: String? = null,
 )
 
 data class WidgetItemStatus(
@@ -70,6 +72,8 @@ data class WidgetShortcutsState(
     val deltaReady: Boolean,
     val stepsReady: Boolean,
     val nextActionReady: Boolean,
+    /** Passo 397: verdetto del mattino pronto (riga aggiuntiva; non entra nella completezza storica delta/passi/azione). */
+    val morningReady: Boolean = false,
     val readyShortcuts: Int,
     val totalShortcuts: Int,
     val rejectedCount: Int,
@@ -132,7 +136,12 @@ fun buildWidgetShortcutsState(
             if (nextValid) "Prossima azione: ${data.nextActionTitle}" +
                 (data.nextActionRoute?.let { " → $it" } ?: "")
             else "Prossima azione: NON dichiarata, mai inventata"),
+        // Passo 397: verdetto del mattino — pronto solo con etichetta non vuota; mai inventato.
+        WidgetItemStatus("mattino", "Analisi del mattino", !data.morningVerdictLabel.isNullOrBlank(),
+            if (!data.morningVerdictLabel.isNullOrBlank()) "Mattino: ${data.morningVerdictLabel.trim()}"
+            else "Mattino: NON dichiarato, mai inventato"),
     )
+    val morningValid = !data.morningVerdictLabel.isNullOrBlank()
 
     val readyShortcuts = WidgetShortcutsSpec.count { it.route in declaredRoutes }
     val unknownRoutes = declaredRoutes.count { it !in WidgetShortcutRoutes }
@@ -141,7 +150,7 @@ fun buildWidgetShortcutsState(
     val contentComplete = deltaValid && stepsValid && nextValid && rejected == 0 &&
         readyShortcuts == WidgetShortcutsSpec.size
     val statusText = buildString {
-        append("Contenuti widget dai soli dati dichiarati: delta ${if (deltaValid) "pronto" else "NON dichiarato"}, passi ${if (stepsValid) "pronti con fonte e ora" else "NON dichiarati"}, prossima azione ${if (nextValid) "pronta" else "NON dichiarata"}")
+        append("Contenuti widget dai soli dati dichiarati: delta ${if (deltaValid) "pronto" else "NON dichiarato"}, passi ${if (stepsValid) "pronti con fonte e ora" else "NON dichiarati"}, prossima azione ${if (nextValid) "pronta" else "NON dichiarata"}, mattino ${if (morningValid) "pronto" else "NON dichiarato"}")
         append("; scorciatoie con rotta reale dichiarata $readyShortcuts/${WidgetShortcutsSpec.size}")
         if (rejected > 0) append("; $rejected valori dichiarati rifiutati (non finiti, negativi, incoerenti o rotte sconosciute), mai corretti ne' mappati")
         append(if (contentComplete) "; contenuti widget completi DICHIARATI" else "; contenuti widget completi NON dichiarati")
@@ -149,6 +158,7 @@ fun buildWidgetShortcutsState(
     }
     return WidgetShortcutsState(
         items = items, deltaReady = deltaValid, stepsReady = stepsValid, nextActionReady = nextValid,
+        morningReady = morningValid,
         readyShortcuts = readyShortcuts, totalShortcuts = WidgetShortcutsSpec.size,
         rejectedCount = rejected, widgetProviderConnected = true,
         contentComplete = contentComplete, statusText = statusText,
@@ -157,7 +167,7 @@ fun buildWidgetShortcutsState(
 
 // ---------- Persistenza tollerante ----------
 
-/** Una riga: delta|totale|cardio|quotidiani|fonte|ora|azione|rottaAzione (vuoto = NON dichiarato). */
+/** Una riga: delta|totale|cardio|quotidiani|fonte|ora|azione|rottaAzione|verdettoMattino (vuoto = NON dichiarato; passo 397: il 9° campo e' opzionale, le righe storiche a 8 campi restano leggibili col mattino NON dichiarato). */
 fun serializeWidgetData(data: DeclaredWidgetData): String = listOf(
     data.deltaKcal?.toString().orEmpty(),
     data.totalSteps?.toString().orEmpty(),
@@ -167,19 +177,21 @@ fun serializeWidgetData(data: DeclaredWidgetData): String = listOf(
     data.stepsTimeLabel.orEmpty(),
     data.nextActionTitle.orEmpty(),
     data.nextActionRoute.orEmpty(),
+    data.morningVerdictLabel.orEmpty(),
 ).joinToString("|")
 
 /** Parse tollerante: campi non numerici/non finiti lasciati NON dichiarati, mai corretti. */
 fun parseWidgetData(raw: String?): DeclaredWidgetData {
     if (raw.isNullOrBlank()) return DeclaredWidgetData()
     val f = raw.split("|")
-    if (f.size != 8) return DeclaredWidgetData()
+    if (f.size != 8 && f.size != 9) return DeclaredWidgetData()
     fun dbl(i: Int): Double? = f[i].trim().replace(',', '.').toDoubleOrNull()?.takeIf { it.isFinite() }
     fun lng(i: Int): Long? = f[i].trim().toLongOrNull()
     fun txt(i: Int): String? = f[i].trim().ifBlank { null }
     return DeclaredWidgetData(
         deltaKcal = dbl(0), totalSteps = lng(1), cardioSteps = lng(2), dailySteps = lng(3),
         stepsSource = txt(4), stepsTimeLabel = txt(5), nextActionTitle = txt(6), nextActionRoute = txt(7),
+        morningVerdictLabel = if (f.size == 9) txt(8) else null,
     )
 }
 

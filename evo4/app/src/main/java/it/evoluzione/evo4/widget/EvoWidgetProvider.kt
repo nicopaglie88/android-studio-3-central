@@ -43,6 +43,7 @@ class EvoWidgetProvider : AppWidgetProvider() {
             views.setTextViewText(R.id.widget_delta, lines.deltaLine)
             views.setTextViewText(R.id.widget_steps, lines.stepsLine)
             views.setTextViewText(R.id.widget_action, lines.actionLine)
+            views.setTextViewText(R.id.widget_morning, lines.morningLine)
             views.setTextViewText(R.id.widget_freshness, lines.freshnessLine)
             views.setOnClickPendingIntent(R.id.widget_root, pending)
             manager.updateAppWidget(id, views)

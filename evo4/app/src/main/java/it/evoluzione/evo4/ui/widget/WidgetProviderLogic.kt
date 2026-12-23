@@ -48,6 +48,8 @@ data class WidgetRenderLines(
     val statusText: String,
     /** Freschezza dei dati (passo 377): «mai alimentati» finche' l'auto-feed non persiste l'istante. */
     val freshnessLine: String = "Dati widget: mai alimentati dai dati veri (solo contenuti dichiarati a mano, se presenti)",
+    /** Passo 397: riga verdetto analisi del mattino; «NON dichiarato» finche' l'auto-feed non lo alimenta. */
+    val morningLine: String = "Mattino: NON dichiarato, mai inventato",
 )
 
 fun widgetRenderLines(data: DeclaredWidgetData, declaredRoutes: Set<String>): WidgetRenderLines {
@@ -60,6 +62,7 @@ fun widgetRenderLines(data: DeclaredWidgetData, declaredRoutes: Set<String>): Wi
         deltaLine = line("delta"),
         stepsLine = line("passi"),
         actionLine = line("prossima_azione"),
+        morningLine = line("mattino"),
         contentComplete = s.contentComplete,
         clickRoute = clickRoute,
         statusText = "Widget Android reale collegato (provider ${EvoWidgetUpdateSpec.providerClassName}, " +

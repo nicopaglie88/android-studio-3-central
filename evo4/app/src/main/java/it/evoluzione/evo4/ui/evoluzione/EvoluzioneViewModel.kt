@@ -6,6 +6,8 @@ import it.evoluzione.evo4.data.googlehealth.GoogleHealthFetchOutcome
 import it.evoluzione.evo4.data.googlehealth.GoogleHealthImport
 import it.evoluzione.evo4.data.googlehealth.GoogleHealthMappingResult
 import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawAuthBridge
+import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawFailureHistory
+import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawFailureHistoryLogic
 import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawReadPolicy
 import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawReadResult
 import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawReadState
@@ -194,6 +196,8 @@ class EvoluzioneViewModel(
         RawReadRoundTrip.NONE
     private var ghRawLastRoundTripRows: Int? = null
     private var ghRawLastRoundTripDetail: String? = null
+    /** Storico giri grezzi FALLITI di questa sessione (passo 397): separato dallo storico OK del passo 254. */
+    private var ghRawFailureHistory: GoogleHealthRawFailureHistory = GoogleHealthRawFailureHistory.EMPTY
 
     /** Aggregati reali dell'ultimo giro Health Connect (passo 380): alimentano il ponte freschezza. */
     private var hcLastAggregates: List<it.evoluzione.evo4.data.health.HcDayAggregate> = emptyList()
@@ -212,10 +216,12 @@ class EvoluzioneViewModel(
             ghRawLastRoundTrip = RawReadRoundTrip.OK
             ghRawLastRoundTripRows = result.build.rawRowsUsed
             ghRawLastRoundTripDetail = null
+            ghRawFailureHistory = GoogleHealthRawFailureHistoryLogic.recordSuccess(ghRawFailureHistory)
         } else {
             ghRawLastRoundTrip = RawReadRoundTrip.FAILED
             ghRawLastRoundTripRows = null
             ghRawLastRoundTripDetail = result.summary
+            ghRawFailureHistory = GoogleHealthRawFailureHistoryLogic.recordFailure(ghRawFailureHistory, result.summary)
         }
     }
 
@@ -594,7 +600,8 @@ class EvoluzioneViewModel(
             // (chiave assente, o presente ma RLS senza percorso dedicato).
             ghRawText = (ghRawResultText
                 ?: GoogleHealthRawTransport.readinessText(resolveRawConfig())) +
-                " · Cancello lettura: " + rawGateText(),
+                " · Cancello lettura: " + rawGateText() +
+                (GoogleHealthRawFailureHistoryLogic.failureText(ghRawFailureHistory)?.let { " · $it" } ?: ""),
             ghRawRunning = ghRawRunning,
             // Passo 254: l'etichetta dichiara la finestra del prossimo giro.
             ghRawImportLabel = GoogleHealthRawRefetchWindow.importLabel(ghRawLastBuild),
