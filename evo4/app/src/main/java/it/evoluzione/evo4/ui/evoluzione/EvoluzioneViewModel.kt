@@ -261,7 +261,14 @@ class EvoluzioneViewModel(
                     // istante noto) non si ripristina nemmeno dentro il giro.
                     val rec = it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeOutcomeStore.parseOutcomeRecord(loader(slot))
                     if (rec != null && !it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeAge.isStale(rec.createdEpochMillis, System.currentTimeMillis())) {
-                        ghRawResumeOutcomeText = rec.text
+                        // Passo 426: anche dentro il giro l'esito ripristinato
+                        // porta l'eta' dichiarata, mai mostrato come attuale.
+                        val suffix = it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeOutcomeRestore.ageSuffix(rec.createdEpochMillis, System.currentTimeMillis())
+                        ghRawResumeOutcomeText = if (suffix != null) "${rec.text} · $suffix" else rec.text
+                    } else if (rec != null && ghRawResumeOutcomeText == null) {
+                        // Passo 426: uno stantio dentro il giro si DICHIARA
+                        // (prima era scartato in silenzio), come all'apertura (425).
+                        ghRawResumeOutcomeText = it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeOutcomeRestore.STALE_TEXT
                     }
                 }
             }
@@ -376,7 +383,8 @@ class EvoluzioneViewModel(
                 .parseOutcomeRecord(loader(it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeStore.SLOT_HISTORY))
             // Passo 425: all'apertura vale la scelta con scadenza onesta:
             // uno slot stantio non si mostra come attuale, lo stantio si dichiara.
-            val picked = it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeOutcomeRestore.pickFresh(
+            // Passo 426: l'esito scelto porta l'ETA' dichiarata se l'istante e' noto.
+            val picked = it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeOutcomeRestore.pickFreshWithAge(
                 sessionTouched = ghRawResumeOutcomeSessionTouched,
                 sessionText = ghRawResumeOutcomeText,
                 shortText = shortRec?.text,

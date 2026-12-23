@@ -382,3 +382,16 @@ strumentato è stato eseguito.
   ignoto, mai stantio inventato; uno slot fresco vince su uno
   stantio. Scenari (11), artefatti schermate chiave (7) e
   regressioni da campo (3) invariati.
+
+## Aggiunto al passo 426
+
+- Scenario `schermate_chiave` esteso (fronte 1): l'esito della
+  ripresa grezzi mostrato in Evoluzione porta l'ETA' dichiarata
+  («esito salvato N ore/giorni fa», singolari corretti) quando
+  l'istante di salvataggio e' noto e fresco, sia all'apertura
+  sia al ripristino dentro un giro; istante ignoto (pre-425) o
+  orologio incoerente = nessuna eta', mai inventata; un esito
+  STANTIO incontrato dentro un giro e' dichiarato in schermata
+  (prima era scartato in silenzio); l'esito della sessione
+  corrente non porta mai un'eta'. Scenari (11), artefatti
+  schermate chiave (7) e regressioni da campo (3) invariati.

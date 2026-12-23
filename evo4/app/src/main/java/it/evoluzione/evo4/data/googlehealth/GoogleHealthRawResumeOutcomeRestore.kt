@@ -58,6 +58,61 @@ object GoogleHealthRawResumeOutcomeRestore {
         return null
     }
 
+    /**
+     * Passo 426: ETA' DICHIARATA dell'esito persistito scelto.
+     * Il passo 425 dichiara lo stantio oltre 7 giorni, ma un esito
+     * fresco di 3 giorni veniva mostrato senza eta', come se fosse
+     * di adesso. Qui l'eta' si dichiara SOLO da un istante noto e
+     * coerente (stesse fasce del passo 420): istante ignoto
+     * (record pre-425), orologio assente o indietro = nessuna eta',
+     * mai inventata; esito STANTIO = resta la dichiarazione di
+     * stantio del passo 425, senza eta' aggiunta.
+     */
+    fun ageSuffix(createdEpochMillis: Long, nowEpochMillis: Long): String? {
+        if (createdEpochMillis <= 0 || nowEpochMillis <= 0) return null
+        if (nowEpochMillis < createdEpochMillis) return null
+        if (GoogleHealthRawResumeAge.isStale(createdEpochMillis, nowEpochMillis)) return null
+        val elapsedMin = (nowEpochMillis - createdEpochMillis) / 60_000
+        val whenText = when {
+            elapsedMin < 60 -> "meno di un'ora fa"
+            elapsedMin < 24 * 60 -> if (elapsedMin / 60 == 1L) "1 ora fa" else "${elapsedMin / 60} ore fa"
+            else -> if (elapsedMin / (24 * 60) == 1L) "1 giorno fa" else "${elapsedMin / (24 * 60)} giorni fa"
+        }
+        return "esito salvato $whenText"
+    }
+
+    /**
+     * Passo 426: come [pickFresh] ma l'esito persistito scelto
+     * porta la sua eta' dichiarata ([ageSuffix]) quando l'istante
+     * e' noto: «<esito> · esito salvato N ore fa». Il testo di
+     * sessione (esito del giro corrente) non porta mai un'eta':
+     * e' attuale per costruzione. Lo STANTIO dichiarato resta
+     * invariato.
+     */
+    fun pickFreshWithAge(
+        sessionTouched: Boolean,
+        sessionText: String?,
+        shortText: String?,
+        shortEpochMillis: Long,
+        historyText: String?,
+        historyEpochMillis: Long,
+        nowEpochMillis: Long,
+    ): String? {
+        val picked = pickFresh(
+            sessionTouched, sessionText, shortText, shortEpochMillis,
+            historyText, historyEpochMillis, nowEpochMillis,
+        ) ?: return null
+        if (sessionTouched) return picked
+        if (picked == STALE_TEXT) return picked
+        // L'istante rilevante e' quello dello slot scelto da pickFresh:
+        // storico se presente e fresco, altrimenti il breve.
+        val historyStale = historyText != null &&
+            GoogleHealthRawResumeAge.isStale(historyEpochMillis, nowEpochMillis)
+        val chosenEpoch = if (historyText != null && !historyStale) historyEpochMillis else shortEpochMillis
+        val suffix = ageSuffix(chosenEpoch, nowEpochMillis) ?: return picked
+        return "$picked · $suffix"
+    }
+
     fun pick(
         sessionTouched: Boolean,
         sessionText: String?,
