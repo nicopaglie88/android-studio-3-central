@@ -146,4 +146,81 @@ object WorkoutSyncLogic {
         }
         return sb.toString()
     }
+
+    // --- Lotto 499/500: esito invio, verifica conteggi, testi onesti ---
+
+    /** Righe complete (schede + sedute) in ordine FK stretto per tabella. */
+    fun allRows(plans: List<WorkoutPlanRecord>, sessions: List<WorkoutSessionRecord>): List<Pair<String, String>> {
+        val byTable = TABLES_IN_ORDER.associateWith { mutableListOf<String>() }
+        for (plan in plans) for ((t, r) in planRows(plan)) byTable.getValue(t) += r
+        for (session in sessions) for ((t, r) in sessionRows(session)) byTable.getValue(t) += r
+        return TABLES_IN_ORDER.flatMap { t -> byTable.getValue(t).map { t to it } }
+    }
+
+    /** Sintesi onesta dell'invio: SENT solo se ogni riga e' stata accettata (2xx). */
+    fun summarize(sent: Int, total: Int, failedTable: String?, httpStatus: Int?): WorkoutSyncResult {
+        val outcome = when {
+            total == 0 -> WorkoutSyncOutcome.EMPTY
+            sent == total -> WorkoutSyncOutcome.SENT
+            sent > 0 -> WorkoutSyncOutcome.PARTIAL
+            else -> WorkoutSyncOutcome.FAILED
+        }
+        return WorkoutSyncResult(outcome, sent, total, failedTable, httpStatus)
+    }
+
+    /** Testo di stato per Evoluzione: mai «sincronizzato» senza invio completo (+ verifica se presente). */
+    fun statusText(result: WorkoutSyncResult): String = when (result.outcome) {
+        WorkoutSyncOutcome.NO_SESSION -> "Schede e sedute NON inviate: nessuna sessione attiva."
+        WorkoutSyncOutcome.NOT_CONFIGURED -> "Invio schede e sedute non configurato su questo dispositivo."
+        WorkoutSyncOutcome.EMPTY -> "Schede e sedute: nulla da inviare (nessuna scheda o seduta locale)."
+        WorkoutSyncOutcome.SENT ->
+            if (result.verified == true) "Schede e sedute inviate su Neon: ${result.sentRows} righe, conteggi riletti e coincidenti."
+            else "Schede e sedute inviate su Neon: ${result.sentRows} righe accettate; verifica dei conteggi non riuscita, invio da riprovare al prossimo aggiornamento."
+        WorkoutSyncOutcome.PARTIAL -> "Invio schede e sedute PARZIALE: ${result.sentRows} di ${result.totalRows} righe accettate, arresto alla tabella ${result.failedTable ?: "?"} (HTTP ${result.httpStatus ?: "rete"}). Le righe accettate restano; il resto si reinvia senza duplicati."
+        WorkoutSyncOutcome.FAILED -> "Invio schede e sedute NON riuscito (tabella ${result.failedTable ?: "?"}, HTTP ${result.httpStatus ?: "rete"}): dati conservati sul telefono, nessun invio dichiarato."
+    }
+
+    /** Richiesta GET conteggio esatto PostgREST per la verifica post-invio (lotto 500). */
+    fun buildCountRequest(config: SupabaseRestConfig, table: String): NeonHttpRequest? {
+        require(table in TABLES_IN_ORDER) { "Tabella workout non ammessa: $table" }
+        if (config.bearerToken.isBlank()) return null
+        val base = config.baseUrl.trimEnd('/')
+        if (base.isEmpty()) return null
+        return NeonHttpRequest(
+            method = "GET",
+            url = "$base/$table?select=*",
+            headers = linkedMapOf(
+                "Authorization" to "Bearer ${config.bearerToken}",
+                "Accept-Profile" to config.schema,
+                "Prefer" to "count=exact",
+                "Range-Unit" to "items",
+                "Range" to "0-0",
+            ),
+            body = null,
+        )
+    }
+
+    /** Totale da header Content-Range ("0-0/42" o forma asterisco/42): null se il formato non e' leggibile. */
+    fun parseContentRangeTotal(header: String?): Int? {
+        if (header.isNullOrBlank()) return null
+        val slash = header.lastIndexOf('/')
+        if (slash < 0) return null
+        return header.substring(slash + 1).trim().toIntOrNull()
+    }
+
+    /** Verifica: true solo se OGNI tabella riletta coincide col conteggio atteso. */
+    fun countsMatch(expected: Map<String, Int>, actual: Map<String, Int?>): Boolean =
+        TABLES_IN_ORDER.all { t -> actual[t] != null && actual[t] == (expected[t] ?: 0) }
 }
+
+enum class WorkoutSyncOutcome { NO_SESSION, NOT_CONFIGURED, EMPTY, SENT, PARTIAL, FAILED }
+
+data class WorkoutSyncResult(
+    val outcome: WorkoutSyncOutcome,
+    val sentRows: Int = 0,
+    val totalRows: Int = 0,
+    val failedTable: String? = null,
+    val httpStatus: Int? = null,
+    val counts: Map<String, Int> = emptyMap(),
+    val verified: Boolean? = null,
+)
