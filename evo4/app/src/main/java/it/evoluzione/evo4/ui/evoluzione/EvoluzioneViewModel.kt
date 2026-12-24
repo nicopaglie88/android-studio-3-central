@@ -398,16 +398,23 @@ class EvoluzioneViewModel(
                     }
                     // Passo 439: nei giri dello slot BREVE, con avvisi
                     // su entrambi gli slot, anche l'avviso dello slot
-                    // storico si dichiara (historyNoticeInRound),
-                    // simmetrico al secondario breve dei giri storici.
+                    // storico si dichiara, simmetrico al secondario
+                    // breve dei giri storici. Passo 441: la chiamata
+                    // passa da historyNoticeInShortRound, che torna
+                    // l'avviso storico etichettato SOLO se il primario
+                    // del giro e' l'avviso del custode breve; col
+                    // custode vuoto il primario e' gia' lo storico
+                    // del ripiego 438 e dichiararlo di nuovo lo
+                    // duplicherebbe in schermata.
                     if (!isHistory && ghRawResumeHistoryNoticeText == null) {
                         ghRawResumeHistoryNoticeText =
-                            it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeNoticeRestore.historyNoticeInRound(
+                            it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeNoticeRestore.historyNoticeInShortRound(
                                 shortRaw = loader(it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeStore.SLOT_SHORT),
                                 historyRaw = loader(it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeStore.SLOT_HISTORY),
                                 shortDates = shortDates,
                                 historyDates = historyDates,
                                 nowEpochMillis = System.currentTimeMillis(),
+                                shortHolderNoticePresent = currentNotice != null,
                             )
                     }
                 }

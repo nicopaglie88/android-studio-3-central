@@ -193,6 +193,36 @@ object GoogleHealthRawResumeNoticeRestore {
         nowEpochMillis = nowEpochMillis,
     )
 
+    /**
+     * Passo 441 (fronte 1): AVVISO DELLO SLOT STORICO NEI GIRI
+     * BREVI SENZA DUPLICATI. Difetto trovato rileggendo il
+     * percorso dei passi 438-440: in un giro dello slot breve
+     * col custode breve vuoto, l'avviso primario dentro il giro
+     * arriva dal ripiego cross-slot del passo 438, che con
+     * avvisi su entrambi gli slot sceglie gia' lo STORICO; il
+     * passo 439 calcolava pero' ANCHE «Avviso slot storico»
+     * con lo stesso testo, e la stessa informazione compariva
+     * due volte nella riga grezzi. Qui l'avviso storico
+     * etichettato torna SOLO quando il primario del giro e'
+     * l'avviso del custode breve (shortHolderNoticePresent):
+     * in quel caso lo storico e' informazione aggiuntiva, come
+     * al passo 439. Se il custode breve non dichiara nulla, il
+     * primario e' gia' lo storico del ripiego e qui torna null:
+     * mai un avviso duplicato. Negli altri casi valgono le
+     * regole del passo 439 ([historyNoticeInRound]).
+     */
+    fun historyNoticeInShortRound(
+        shortRaw: String?,
+        historyRaw: String?,
+        shortDates: List<String>,
+        historyDates: List<String>,
+        nowEpochMillis: Long,
+        shortHolderNoticePresent: Boolean,
+    ): String? {
+        if (!shortHolderNoticePresent) return null
+        return historyNoticeInRound(shortRaw, historyRaw, shortDates, historyDates, nowEpochMillis)
+    }
+
     private fun slotNotice(raw: String?, dates: List<String>, nowEpochMillis: Long): String? {
         val rec = GoogleHealthRawResumeStore.parse(raw) ?: return null
         return GoogleHealthRawResumeNotice.noticeFor(
