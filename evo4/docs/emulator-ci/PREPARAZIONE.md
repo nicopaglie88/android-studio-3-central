@@ -454,3 +454,17 @@ strumentato è stato eseguito.
   incoerente o storico non ripristinato = testo ordinario o
   assente, mai uno stantio inventato. Scenari (11), artefatti
   schermate chiave (7) e regressioni da campo (3) invariati.
+
+## Aggiunto al passo 432
+
+- Scenario `schermate_chiave` esteso (fronte 1): l'AVVISO di
+  ripresa grezzi persistito e' visibile gia' ALL'APERTURA di
+  Evoluzione — dopo un riavvio dell'app, senza lanciare nessun
+  giro, la schermata dichiara il parziale in attesa di ripresa
+  (pagine conservate, pagina di ripresa ed eta' del record) o
+  il suo scarto dichiarato (altra finestra o record STANTIO);
+  con avvisi su entrambi gli slot vince lo STORICO; un giro
+  gia' partito in sessione vale piu' del persistito, che non
+  resuscita mai un avviso superato; nessun record valido =
+  nessun avviso, mai uno inventato. Scenari (11), artefatti
+  schermate chiave (7) e regressioni da campo (3) invariati.

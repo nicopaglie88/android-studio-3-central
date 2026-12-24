@@ -361,6 +361,8 @@ class EvoluzioneViewModel(
     private var ghRawResumeOutcomeRestoredAtOpen: Boolean = false
     /** Passo 424: un giro di questa sessione ha gia' fissato/cancellato l'esito: il persistito non resuscita. */
     private var ghRawResumeOutcomeSessionTouched: Boolean = false
+    /** Passo 432: ripristino all'apertura dell'avviso di ripresa persistito gia' tentato in questa sessione. */
+    private var ghRawResumeNoticeRestoredAtOpen: Boolean = false
 
     /**
      * Passo 424: all'apertura di Evoluzione (refresh) l'esito di
@@ -394,6 +396,38 @@ class EvoluzioneViewModel(
                 nowEpochMillis = System.currentTimeMillis(),
             )
             if (picked != null && ghRawResumeOutcomeText == null) ghRawResumeOutcomeText = picked
+        }
+    }
+
+    /**
+     * Passo 432: all'apertura di Evoluzione (refresh) anche
+     * l'AVVISO di ripresa del passo 421 torna visibile SENZA dover
+     * lanciare un giro: finora si calcolava solo dentro runRawRound,
+     * quindi dopo un riavvio un parziale persistito (passo 419) in
+     * attesa di ripresa non era dichiarato in schermata, mentre
+     * l'esito persistito lo era gia' (passo 424). La scelta tra i
+     * due slot e la precedenza della sessione sono nella logica
+     * pura GoogleHealthRawResumeNoticeRestore; le finestre sono
+     * quelle reali dei due giri (breve: finestra di refetch con
+     * build di sessione, all'apertura nulla = base; storico:
+     * finestra storica del ponte auth).
+     */
+    private fun ensureRawResumeNoticeRestoredAtOpen(today: LocalDate) {
+        if (ghRawResumeNoticeRestoredAtOpen) return
+        ghRawResumeNoticeRestoredAtOpen = true
+        if (ghRawResumeOutcomeSessionTouched) return
+        if (ghRawResumeNoticeText != null) return
+        val loader = rawResumeLoader ?: return
+        runCatching {
+            val picked = it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeNoticeRestore.noticeAtOpen(
+                sessionTouched = ghRawResumeOutcomeSessionTouched,
+                shortRaw = loader(it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeStore.SLOT_SHORT),
+                historyRaw = loader(it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeStore.SLOT_HISTORY),
+                shortDates = GoogleHealthRawRefetchWindow.windowDates(today.toString(), ghRawLastBuild),
+                historyDates = GoogleHealthRawAuthBridge.historyWindowDates(today.toString()),
+                nowEpochMillis = System.currentTimeMillis(),
+            )
+            if (picked != null && ghRawResumeNoticeText == null) ghRawResumeNoticeText = picked
         }
     }
     private var ghRawRunning: Boolean = false
@@ -806,6 +840,8 @@ class EvoluzioneViewModel(
         ensureRawFailureHistoryLoaded()
         // Passo 424: esito ripresa persistito visibile gia' all'apertura.
         ensureRawResumeOutcomeRestoredAtOpen()
+        // Passo 432: avviso di ripresa persistito visibile gia' all'apertura.
+        ensureRawResumeNoticeRestoredAtOpen(today)
         val otaDerivation = otaChecklistProvider?.invoke()
         val attachmentDerivation = attachmentChecklistProvider?.invoke()
         val backupDerivation = backupChecklistProvider?.invoke()
