@@ -333,6 +333,39 @@ object GoogleHealthRawResumeNoticeRestore {
         )
     }
 
+    /** Compagni persistiti che restano validi DOPO un giro (passo 445). */
+    data class RoundNoticeCompanions(
+        val secondary: String?,
+        val history: String?,
+    )
+
+    /**
+     * Passo 445 (fronte 1): COMPAGNI AVVISI DOPO IL GIRO,
+     * CONSAPEVOLI DELLO SLOT. Stesso difetto del passo 445 per
+     * gli esiti, lato avvisi: a fine giro l'avviso primario e'
+     * quello del giro (custode, passo 421), ma l'avviso
+     * secondario dello slot breve (433/438) e l'avviso dello
+     * slot storico (439), ripristinati dai record persistiti,
+     * restavano mostrati anche quando il giro appena concluso
+     * era DELLO SLOT a cui appartengono — un avviso superato
+     * dal giro restava in riga come attuale. Regola per slot:
+     * - giro dello slot STORICO: l'avviso storico etichettato
+     *   e' superato dal giro (null); il secondario breve resta
+     *   valido (il giro non tocca lo slot breve);
+     * - giro dello slot BREVE: il secondario breve e' superato
+     *   dal giro (null); l'avviso storico etichettato resta
+     *   valido (il giro non tocca lo slot storico);
+     * - compagni gia' null restano null, mai inventati.
+     */
+    fun companionsAfterRound(
+        isHistory: Boolean,
+        secondary: String?,
+        history: String?,
+    ): RoundNoticeCompanions = RoundNoticeCompanions(
+        secondary = if (isHistory) secondary else null,
+        history = if (isHistory) null else history,
+    )
+
     private fun slotNotice(raw: String?, dates: List<String>, nowEpochMillis: Long): String? {
         val rec = GoogleHealthRawResumeStore.parse(raw) ?: return null
         return GoogleHealthRawResumeNotice.noticeFor(

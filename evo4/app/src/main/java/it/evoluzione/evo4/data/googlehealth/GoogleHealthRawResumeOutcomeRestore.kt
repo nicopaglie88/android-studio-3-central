@@ -320,4 +320,39 @@ object GoogleHealthRawResumeOutcomeRestore {
             staleHistoryNote = staleHistoryNoteInRound(shortText, shortEpochMillis, historyText, historyEpochMillis, nowEpochMillis),
         )
     }
+
+    /** Compagni persistiti che restano validi DOPO un giro (passo 445). */
+    data class RoundOutcomeCompanions(
+        val secondary: String?,
+        val staleHistoryNote: String?,
+    )
+
+    /**
+     * Passo 445 (fronte 1): COMPAGNI PERSISTITI DOPO IL GIRO,
+     * CONSAPEVOLI DELLO SLOT. Difetto trovato rileggendo
+     * runRawRound alla luce dei passi 442-444: a fine giro il
+     * primario diventa l'esito del giro (passo 422), ma l'esito
+     * secondario dello slot breve (434/437) e la nota di stantio
+     * dello slot storico (435/437), ripristinati dai record
+     * persistiti, restavano mostrati per tutta la sessione anche
+     * quando il giro appena concluso era proprio DELLO SLOT a
+     * cui appartengono: un compagno superato dal giro restava in
+     * riga accanto al nuovo esito, come se fosse ancora attuale.
+     * Qui la regola e' per slot, speculare al passo 444:
+     * - giro dello slot STORICO: la nota di stantio dello
+     *   storico e' superata dal giro (null); l'esito secondario
+     *   dello slot breve resta valido (il giro non lo tocca);
+     * - giro dello slot BREVE: l'esito secondario breve e'
+     *   superato dal giro (null); la nota di stantio dello
+     *   storico resta valida (il giro non lo tocca);
+     * - compagni gia' null restano null, mai inventati.
+     */
+    fun companionsAfterRound(
+        isHistory: Boolean,
+        secondary: String?,
+        staleHistoryNote: String?,
+    ): RoundOutcomeCompanions = RoundOutcomeCompanions(
+        secondary = if (isHistory) secondary else null,
+        staleHistoryNote = if (isHistory) null else staleHistoryNote,
+    )
 }

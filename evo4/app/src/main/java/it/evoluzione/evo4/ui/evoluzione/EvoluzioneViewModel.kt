@@ -415,6 +415,27 @@ class EvoluzioneViewModel(
                 saver(slot, it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeOutcomeStore.serializeOutcome(candidate, roundResult, System.currentTimeMillis()))
             }
         }
+        // Passo 445: a fine giro i compagni persistiti DELLO SLOT
+        // del giro sono superati dal giro stesso e non restano in
+        // riga come attuali (esito secondario breve e nota di
+        // stantio storico per gli esiti; avviso secondario breve
+        // e avviso storico etichettato per gli avvisi); i compagni
+        // dell'ALTRO slot restano validi, il giro non li tocca.
+        val isHistoryRound = slot == it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeStore.SLOT_HISTORY
+        val outcomeCompanions = it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeOutcomeRestore.companionsAfterRound(
+            isHistory = isHistoryRound,
+            secondary = ghRawResumeSecondaryOutcomeText,
+            staleHistoryNote = ghRawResumeStaleHistoryNoteText,
+        )
+        ghRawResumeSecondaryOutcomeText = outcomeCompanions.secondary
+        ghRawResumeStaleHistoryNoteText = outcomeCompanions.staleHistoryNote
+        val noticeCompanions = it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeNoticeRestore.companionsAfterRound(
+            isHistory = isHistoryRound,
+            secondary = ghRawResumeSecondaryNoticeText,
+            history = ghRawResumeHistoryNoticeText,
+        )
+        ghRawResumeSecondaryNoticeText = noticeCompanions.secondary
+        ghRawResumeHistoryNoticeText = noticeCompanions.history
         return roundResult
     }
 

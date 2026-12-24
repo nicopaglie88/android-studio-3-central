@@ -645,3 +645,19 @@ strumentato è stato eseguito.
   inventati.
   Scenari (11), artefatti schermate chiave (7) e regressioni
   da campo (3) invariati.
+
+## Aggiunto al passo 445
+
+- Scenario `schermate_chiave` esteso (fronte 1): i
+  compagni persistiti dopo il giro seguono lo slot del
+  giro (passo 445) — a fine giro i compagni ripristinati
+  dai record persistiti che appartengono allo slot del
+  giro (esito secondario breve e avviso secondario breve
+  nei giri brevi; nota di stantio dello storico e avviso
+  storico etichettato nei giri storici) non restano in
+  riga, perche' il giro li ha superati; i compagni
+  dell'altro slot restano validi perche' il giro non li
+  tocca; mai un compagno superato mostrato come attuale,
+  mai un compagno inventato.
+  Scenari (11), artefatti schermate chiave (7) e regressioni
+  da campo (3) invariati.
