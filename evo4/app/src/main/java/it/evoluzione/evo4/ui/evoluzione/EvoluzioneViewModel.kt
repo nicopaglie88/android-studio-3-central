@@ -279,32 +279,27 @@ class EvoluzioneViewModel(
                 // compagni si calcolano con la loro funzione pura
                 // anche quando il primario e' gia' presente — non
                 // piu' ostaggio della guardia sul primario.
-                if (ghRawResumeOutcomeText == null) {
-                    val bundle = it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeOutcomeRestore.outcomeBundleInRound(
-                        sessionTouched = ghRawResumeOutcomeSessionTouched,
-                        shortText = shortRec?.text,
-                        shortEpochMillis = shortRec?.createdEpochMillis ?: 0,
-                        historyText = historyRec?.text,
-                        historyEpochMillis = historyRec?.createdEpochMillis ?: 0,
-                        nowEpochMillis = System.currentTimeMillis(),
-                    )
-                    if (bundle.primary != null) ghRawResumeOutcomeText = bundle.primary
+                // Passo 458: primario e compagni passano da UN'UNICA
+                // scelta pura outcomeRestoreBundleInRound con UN solo
+                // istante campionato: prima le due chiamate separate
+                // (fascio 442 per il primario, compagni 453)
+                // campionavano System.currentTimeMillis() due volte e
+                // sul confine di stantio potevano divergere. Ogni
+                // valore si assegna solo se assente (guardie 453).
+                val bundle = it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeOutcomeRestore.outcomeRestoreBundleInRound(
+                    sessionTouched = ghRawResumeOutcomeSessionTouched,
+                    shortText = shortRec?.text,
+                    shortEpochMillis = shortRec?.createdEpochMillis ?: 0,
+                    historyText = historyRec?.text,
+                    historyEpochMillis = historyRec?.createdEpochMillis ?: 0,
+                    nowEpochMillis = System.currentTimeMillis(),
+                )
+                if (ghRawResumeOutcomeText == null && bundle.primary != null) ghRawResumeOutcomeText = bundle.primary
+                if (ghRawResumeSecondaryOutcomeText == null) {
+                    ghRawResumeSecondaryOutcomeText = bundle.secondary
                 }
-                if (ghRawResumeSecondaryOutcomeText == null || ghRawResumeStaleHistoryNoteText == null) {
-                    val companions = it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeOutcomeRestore.outcomeCompanionsInRound(
-                        sessionTouched = ghRawResumeOutcomeSessionTouched,
-                        shortText = shortRec?.text,
-                        shortEpochMillis = shortRec?.createdEpochMillis ?: 0,
-                        historyText = historyRec?.text,
-                        historyEpochMillis = historyRec?.createdEpochMillis ?: 0,
-                        nowEpochMillis = System.currentTimeMillis(),
-                    )
-                    if (ghRawResumeSecondaryOutcomeText == null) {
-                        ghRawResumeSecondaryOutcomeText = companions.secondary
-                    }
-                    if (ghRawResumeStaleHistoryNoteText == null) {
-                        ghRawResumeStaleHistoryNoteText = companions.staleHistoryNote
-                    }
+                if (ghRawResumeStaleHistoryNoteText == null) {
+                    ghRawResumeStaleHistoryNoteText = bundle.staleHistoryNote
                 }
             }
         }

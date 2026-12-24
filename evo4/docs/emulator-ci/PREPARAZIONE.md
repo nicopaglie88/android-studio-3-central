@@ -853,3 +853,20 @@ strumentato è stato eseguito.
   toccata da un giro nessun avviso persistito resuscita.
   Scenari (11), artefatti schermate chiave (7) e regressioni
   da campo (3) invariati.
+
+## Aggiunto al passo 458
+
+- Scenario `schermate_chiave` esteso (fronte 1): il
+  fascio esito dentro il giro passa da un'unica scelta
+  pura con un unico istante (passo 458) — il ripristino
+  esiti dentro il giro calcola primario, esito
+  secondario breve e nota di stantio dello storico con
+  la funzione fascio unica outcomeRestoreBundleInRound,
+  che campiona un solo istante per tutte e tre le
+  scelte; prima le due chiamate separate (fascio 442 e
+  compagni 453) campionavano l'istante due volte e sul
+  confine di stantio (7 giorni) potevano divergere;
+  mai esiti duplicati o inventati, e con sessione gia'
+  toccata da un giro nessun esito persistito resuscita.
+  Scenari (11), artefatti schermate chiave (7) e regressioni
+  da campo (3) invariati.

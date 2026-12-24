@@ -487,6 +487,48 @@ object GoogleHealthRawResumeOutcomeRestore {
         )
     }
 
+    /**
+     * Passo 458 (fronte 1): FASCIO ESITO DENTRO IL GIRO IN
+     * UN'UNICA SCELTA PURA, CON UN UNICO ISTANTE. Speculare
+     * ai passi 456/457 per l'apertura, difetto trovato
+     * rileggendo ensureRawResumeRestored alla luce del passo
+     * 453: dentro il giro primario (outcomeBundleInRound,
+     * passo 442) e compagni (outcomeCompanionsInRound, passo
+     * 453) venivano ancora calcolati con DUE chiamate
+     * separate, e il ViewModel campionava
+     * System.currentTimeMillis() DUE VOLTE. Sul confine di
+     * stantio (7 giorni, passo 425) le due scelte potevano
+     * divergere: primario scelto come fresco con un istante
+     * e compagni valutati stanti con l'altro, o viceversa.
+     * Qui primario e compagni nascono da UNA sola funzione
+     * pura con UN solo istante: e' il fascio 442 stesso,
+     * che gia' contiene primario, secondario e nota di
+     * stantio — questa funzione ne e' l'unico punto di
+     * ingresso per il ripristino dentro il giro, cosi' il
+     * chiamante non puo' piu' ricomporlo da due chiamate.
+     * Regole 436/437/442 invariate; guardie separate nel
+     * chiamante (primario e ogni compagno solo se assenti,
+     * passo 453). Il check del passo 458 prova l'equivalenza
+     * totale con outcomeBundleInRound + outcomeCompanionsInRound
+     * a parita' di istante su ogni combinazione di
+     * record/eta'/sessione — mai esiti duplicati o inventati.
+     */
+    fun outcomeRestoreBundleInRound(
+        sessionTouched: Boolean,
+        shortText: String?,
+        shortEpochMillis: Long,
+        historyText: String?,
+        historyEpochMillis: Long,
+        nowEpochMillis: Long,
+    ): InRoundOutcomeBundle = outcomeBundleInRound(
+        sessionTouched = sessionTouched,
+        shortText = shortText,
+        shortEpochMillis = shortEpochMillis,
+        historyText = historyText,
+        historyEpochMillis = historyEpochMillis,
+        nowEpochMillis = nowEpochMillis,
+    )
+
     /** Compagni persistiti che restano validi DOPO un giro (passo 445). */
     data class RoundOutcomeCompanions(
         val secondary: String?,
