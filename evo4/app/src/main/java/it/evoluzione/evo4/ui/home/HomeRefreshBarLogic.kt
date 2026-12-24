@@ -23,6 +23,59 @@ package it.evoluzione.evo4.ui.home
  */
 enum class HomeRefreshBorder { GREEN, YELLOW, RED }
 
+/** Da dove arriva l'icona di un canale nella riga «Aggiorna» (passo 488). */
+enum class ChannelIconSource { INSTALLED_APP, BUNDLED_ASSET }
+
+/**
+ * Icona di un canale (passo 488, Nicola 2026-12-24 12:30: «Non si
+ * possono mettere le icone delle rispettive app? E cancellare z e
+ * h?»): al posto dei distintivi con LETTERA ci sono le ICONE ORIGINALI
+ * delle due app. Via preferita: icona letta sul telefono dall'app
+ * installata (PackageManager), provando in ordine i pacchetti
+ * candidati del canale; se nessun pacchetto risulta installato,
+ * ripiego sull'asset incluso nell'app che riproduce l'icona
+ * originale. MAI tornare ai distintivi con lettera.
+ */
+data class ChannelIconSpec(
+    val label: String,
+    val candidatePackages: List<String>,
+    val fallbackAssetName: String,
+    val iconSizeDp: Int = 24,
+)
+
+object ChannelIconLogic {
+
+    val ZEPP_SPEC: ChannelIconSpec = ChannelIconSpec(
+        label = HomeRefreshBarLogic.ZEPP_LABEL,
+        candidatePackages = listOf(
+            "com.huami.watch.hmwatchmanager", // Zepp (ex Amazfit)
+            "com.xiaomi.hm.health", // Zepp Life
+        ),
+        fallbackAssetName = "ic_channel_zepp",
+    )
+
+    val HEALTH_SPEC: ChannelIconSpec = ChannelIconSpec(
+        label = HomeRefreshBarLogic.HEALTH_LABEL,
+        candidatePackages = listOf(
+            "com.google.android.apps.healthdata",
+            "com.fitbit.FitbitMobile",
+            "com.google.android.apps.fitness",
+        ),
+        fallbackAssetName = "ic_channel_health",
+    )
+
+    val SPECS: List<ChannelIconSpec> = listOf(ZEPP_SPEC, HEALTH_SPEC)
+
+    /** Primo pacchetto candidato realmente installato, o null. */
+    fun installedPackageFor(spec: ChannelIconSpec, installedPackages: Set<String>): String? =
+        spec.candidatePackages.firstOrNull { it in installedPackages }
+
+    /** Fonte dell'icona: app installata se presente, altrimenti asset incluso. Mai lettera. */
+    fun iconSourceFor(spec: ChannelIconSpec, installedPackages: Set<String>): ChannelIconSource =
+        if (installedPackageFor(spec, installedPackages) != null) ChannelIconSource.INSTALLED_APP
+        else ChannelIconSource.BUNDLED_ASSET
+}
+
 object HomeRefreshBarLogic {
 
     /** Altezza della riga: ridotta rispetto alle card normali. */

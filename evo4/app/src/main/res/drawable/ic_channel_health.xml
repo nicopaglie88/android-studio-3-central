@@ -1,0 +1,19 @@
+<!-- Icona di ripiego canale Google Health (passo 488): riproduce
+     l'icona originale dell'app Google Health (cuore su fondo chiaro).
+     Usata SOLO se l'app Health non e' installata sul telefono; se e'
+     installata, l'icona vera viene letta via PackageManager. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M10,2h28a8,8 0 0 1 8,8v28a8,8 0 0 1 -8,8h-28a8,8 0 0 1 -8,-8v-28a8,8 0 0 1 8,-8z" />
+    <path
+        android:fillColor="#EA4335"
+        android:pathData="M24,40s-13.5,-8.6 -13.5,-17.2C10.5,17.6 14.3,14 18.6,14c2.2,0 4.2,1.1 5.4,2.8C25.2,15.1 27.2,14 29.4,14c4.3,0 8.1,3.6 8.1,8.8C37.5,31.4 24,40 24,40z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M13,25h6.2l2,-4.4 3.4,8 2.2,-3.6H35v3h-6.4l-4.2,6.8 -3.2,-7.4 -1,2.6H13z" />
+</vector>

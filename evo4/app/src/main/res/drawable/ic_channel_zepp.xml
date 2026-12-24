@@ -1,0 +1,16 @@
+<!-- Icona di ripiego canale Zepp (passo 488): riproduce l'icona
+     originale dell'app Zepp (quadrato arancione con segno bianco).
+     Usata SOLO se l'app Zepp non e' installata sul telefono; se e'
+     installata, l'icona vera viene letta via PackageManager. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <path
+        android:fillColor="#FF6900"
+        android:pathData="M10,2h28a8,8 0 0 1 8,8v28a8,8 0 0 1 -8,8h-28a8,8 0 0 1 -8,-8v-28a8,8 0 0 1 8,-8z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M14,13h20v6.2L21.8,29H34v6H14v-6.2L26.2,19H14z" />
+</vector>

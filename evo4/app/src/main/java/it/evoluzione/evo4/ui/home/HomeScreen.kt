@@ -18,6 +18,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
@@ -105,8 +106,9 @@ private fun HomeRefreshBar(dashboard: HomeDashboard?, onClick: () -> Unit) {
     // larghezza, altezza ridotta, tutta cliccabile; «Zepp» da una
     // parte e «Health» dall'altra, separate da una barra verticale
     // corta; contorno verde/giallo/rosso secondo HomeRefreshBarLogic.
-    // Distintivi con i colori dei due servizi e le loro scritte: le
-    // icone originali delle app non sono asset del progetto.
+    // Icone (passo 488, Nicola 2026-12-24 12:30): le ICONE ORIGINALI
+    // delle due app (lette via PackageManager dalle app installate,
+    // ripiego su asset incluso), MAI distintivi con lettera.
     val borderColor = when (
         HomeRefreshBarLogic.borderFor(dashboard?.zeppFresh ?: false, dashboard?.healthFresh ?: false)
     ) {
@@ -122,7 +124,7 @@ private fun HomeRefreshBar(dashboard: HomeDashboard?, onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
     ) {
-        ChannelBadge("Z", androidx.compose.ui.graphics.Color(0xFFFF6900), HomeRefreshBarLogic.ZEPP_LABEL)
+        ChannelChannel(ChannelIconLogic.ZEPP_SPEC)
         Spacer(Modifier.width(18.dp))
         Box(
             Modifier.width(2.dp)
@@ -130,21 +132,67 @@ private fun HomeRefreshBar(dashboard: HomeDashboard?, onClick: () -> Unit) {
                 .background(EvoTokens.SilverDim),
         )
         Spacer(Modifier.width(18.dp))
-        ChannelBadge("H", androidx.compose.ui.graphics.Color(0xFF4285F4), HomeRefreshBarLogic.HEALTH_LABEL)
+        ChannelChannel(ChannelIconLogic.HEALTH_SPEC)
     }
 }
 
 @Composable
-private fun ChannelBadge(letter: String, color: androidx.compose.ui.graphics.Color, label: String) {
+private fun ChannelChannel(spec: ChannelIconSpec) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(
-            Modifier.size(24.dp).clip(CircleShape).background(color),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(letter, style = MaterialTheme.typography.labelLarge, color = androidx.compose.ui.graphics.Color.White, fontWeight = FontWeight.Bold)
-        }
+        ChannelAppIcon(spec)
         Spacer(Modifier.width(8.dp))
-        Text(label, style = MaterialTheme.typography.bodyMedium.copy(fontSize = HomeDensity.BODY_SP.sp), color = EvoTokens.Silver, fontWeight = FontWeight.SemiBold)
+        Text(spec.label, style = MaterialTheme.typography.bodyMedium.copy(fontSize = HomeDensity.BODY_SP.sp), color = EvoTokens.Silver, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+/**
+ * Icona originale dell'app del canale (passo 488): prova i pacchetti
+ * candidati via PackageManager e disegna l'icona vera dell'app
+ * installata; se nessuna candidata e' installata, usa l'asset incluso
+ * che riproduce l'icona originale. Dimensione = quella dei vecchi
+ * distintivi (24dp da ChannelIconSpec).
+ */
+@Composable
+private fun ChannelAppIcon(spec: ChannelIconSpec) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val sizeDp = spec.iconSizeDp.dp
+    val appIcon = remember(spec.label) {
+        val pm = context.packageManager
+        val pkg = ChannelIconLogic.installedPackageFor(
+            spec,
+            spec.candidatePackages.filter { candidate ->
+                runCatching { pm.getApplicationInfo(candidate, 0) }.isSuccess
+            }.toSet(),
+        )
+        pkg?.let { runCatching { pm.getApplicationIcon(it) }.getOrNull() }
+    }
+    if (appIcon != null) {
+        val bitmap = remember(appIcon) {
+            val bmp = android.graphics.Bitmap.createBitmap(
+                appIcon.intrinsicWidth.coerceAtLeast(1),
+                appIcon.intrinsicHeight.coerceAtLeast(1),
+                android.graphics.Bitmap.Config.ARGB_8888,
+            )
+            val canvas = android.graphics.Canvas(bmp)
+            appIcon.setBounds(0, 0, canvas.width, canvas.height)
+            appIcon.draw(canvas)
+            bmp.asImageBitmap()
+        }
+        androidx.compose.foundation.Image(
+            bitmap = bitmap,
+            contentDescription = spec.label,
+            modifier = Modifier.size(sizeDp).clip(RoundedCornerShape(6.dp)),
+        )
+    } else {
+        val fallbackId = when (spec.fallbackAssetName) {
+            "ic_channel_zepp" -> it.evoluzione.evo4.R.drawable.ic_channel_zepp
+            else -> it.evoluzione.evo4.R.drawable.ic_channel_health
+        }
+        androidx.compose.foundation.Image(
+            painter = androidx.compose.ui.res.painterResource(fallbackId),
+            contentDescription = spec.label,
+            modifier = Modifier.size(sizeDp).clip(RoundedCornerShape(6.dp)),
+        )
     }
 }
 
