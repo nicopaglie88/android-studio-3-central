@@ -335,6 +335,12 @@ class EvoluzioneViewModel(
         // la finestra del giro per il suo slot, le finestre
         // standard (refetch breve / storica del ponte auth) per
         // l'altro slot, come al ripristino all'apertura (432).
+        // Passo 448: origine dei compagni avvisi — valori presenti
+        // PRIMA del fascio in-giro, per distinguere a fine giro i
+        // compagni assegnati dentro QUESTO giro (passo 440) da
+        // quelli ripristinati prima (superati dalla regola 445).
+        val secondaryNoticeBeforeRound = ghRawResumeSecondaryNoticeText
+        val historyNoticeBeforeRound = ghRawResumeHistoryNoticeText
         if (currentNotice == null || ghRawResumeSecondaryNoticeText == null || ghRawResumeHistoryNoticeText == null) {
             rawResumeLoader?.let { loader ->
                 runCatching {
@@ -429,10 +435,16 @@ class EvoluzioneViewModel(
         )
         ghRawResumeSecondaryOutcomeText = outcomeCompanions.secondary
         ghRawResumeStaleHistoryNoteText = outcomeCompanions.staleHistoryNote
-        val noticeCompanions = it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeNoticeRestore.companionsAfterRound(
+        // Passo 448: i compagni assegnati dentro QUESTO giro dal
+        // fascio 444 (es. secondario breve del passo 440 nei giri
+        // brevi col custode vuoto) non sono compagni persistiti
+        // superati: restano. Per i preesistenti vale la regola 445.
+        val noticeCompanions = it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeNoticeRestore.companionsAfterRoundInRoundAware(
             isHistory = isHistoryRound,
             secondary = ghRawResumeSecondaryNoticeText,
             history = ghRawResumeHistoryNoticeText,
+            secondaryAssignedInRound = secondaryNoticeBeforeRound == null && ghRawResumeSecondaryNoticeText != null,
+            historyAssignedInRound = historyNoticeBeforeRound == null && ghRawResumeHistoryNoticeText != null,
         )
         ghRawResumeSecondaryNoticeText = noticeCompanions.secondary
         ghRawResumeHistoryNoticeText = noticeCompanions.history

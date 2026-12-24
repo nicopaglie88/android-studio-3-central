@@ -694,3 +694,19 @@ strumentato è stato eseguito.
   inventato.
   Scenari (11), artefatti schermate chiave (7) e regressioni
   da campo (3) invariati.
+
+## Aggiunto al passo 448
+
+- Scenario `schermate_chiave` esteso (fronte 1): i compagni
+  avvisi dopo il giro rispettano l'origine in-giro
+  (passo 448) — un compagno assegnato dentro questo giro
+  dal fascio avvisi (avviso secondario breve del passo 440
+  nei giri brevi col custode vuoto) resta in riga a fine
+  giro, perche' e' una dichiarazione di questo giro e non
+  un persistito superato; solo i compagni preesistenti
+  dello slot del giro sono superati (passo 445), quelli
+  dell'altro slot restano; mai un compagno assegnato
+  in-giro fatto sparire in silenzio, mai un compagno
+  inventato.
+  Scenari (11), artefatti schermate chiave (7) e regressioni
+  da campo (3) invariati.

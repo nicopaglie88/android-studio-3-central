@@ -419,6 +419,43 @@ object GoogleHealthRawResumeNoticeRestore {
      * - nessuna ripresa tentata = l'avviso resta (regola 446);
      * - avviso gia' null resta null, mai inventato.
      */
+    /** Compagni avvisi dopo il giro consapevoli dell'origine in-giro (passo 448). */
+    data class RoundNoticeCompanionsInRound(
+        val secondary: String?,
+        val history: String?,
+    )
+
+    /**
+     * Passo 448 (fronte 1): COMPAGNI AVVISI DOPO IL GIRO
+     * CONSAPEVOLI DELL'ORIGINE IN-GIRO. Difetto trovato
+     * rileggendo runRawRound alla luce dei passi 440/445: la
+     * regola 445 azzera a fine giro il compagno dello slot del
+     * giro, ma l'avviso secondario breve in un giro breve col
+     * custode vuoto viene assegnato DENTRO questo stesso giro
+     * dal fascio 444 (regola del passo 440: primario dal
+     * ripiego storico, secondario breve etichettato) — non e'
+     * un compagno persistito superato dal giro, e' una
+     * dichiarazione calcolata in questo giro, e la regola 445
+     * lo azzerava subito: il passo 440 non arrivava mai a
+     * schermo a fine giro. Regole:
+     * - compagno assegnato DENTRO questo giro = resta, in
+     *   qualunque slot (e' attuale per costruzione);
+     * - compagno preesistente (ripristinato prima del giro)
+     *   dello slot del giro = superato (regola 445, null);
+     * - compagno preesistente dell'altro slot = resta (445);
+     * - compagni gia' null restano null, mai inventati.
+     */
+    fun companionsAfterRoundInRoundAware(
+        isHistory: Boolean,
+        secondary: String?,
+        history: String?,
+        secondaryAssignedInRound: Boolean,
+        historyAssignedInRound: Boolean,
+    ): RoundNoticeCompanionsInRound = RoundNoticeCompanionsInRound(
+        secondary = if (secondaryAssignedInRound || isHistory) secondary else null,
+        history = if (historyAssignedInRound || !isHistory) history else null,
+    )
+
     fun primaryNoticeAfterRoundForSlot(
         resumeAttempted: Boolean,
         preRoundNoticeFromRoundSlot: Boolean,
