@@ -9,6 +9,11 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.health.connect.client.PermissionController
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Text
@@ -978,6 +983,28 @@ class MainActivity : ComponentActivity() {
                 var misuraFocusWater by remember { mutableStateOf(false) }
                 var detailKind by remember { mutableStateOf<DetailKind?>(null) }
                 val currentDetail = detailKind
+                var showQuickAddGlobal by remember { mutableStateOf(false) }
+                // Passo 473: barra fluttuante a livello di contenitore app.
+                val closeAllScreens: () -> Unit = { showEvoluzione = false; showAllenamento = false; showSeduta = false; showSchede = false; showDiario = false; showAltro = false; showStorici = false; showBackup = false; showAggiornamenti = false; showAccount = false; showAllegati = false; showNotifiche = false; showSicurezza = false; showCancellazione = false; showDiagnostica = false; showRegistro = false; showMisurePers = false; showPianificazione = false; showSostituzioni = false; showCardio = false; showOcr = false; showOcrLabel = false; showBarcode = false; showMealCopy = false; showFoodSearch = false; showDimagrimento = false; showGrafici = false; showHcGranularita = false; showHcSync = false; showFreschezza = false; showAccessibilita = false; showPersonalizzazione = false; showCarico = false; showFormule = false; showStatoSync = false; showGuidaChat = false; showScreenshotQa = false; showFlussiMaestro = false; showAccettazione = false; showWidget = false; showProve = false; showPianoCollaudo = false; showImpostazioni = false; showMisura = false; detailKind = null }
+                val barSelectedRoute = when {
+                    showAllenamento || showSeduta || showSchede -> "allenamento"
+                    showDiario -> "diario"
+                    showAltro || showEvoluzione || showStorici || showBackup || showAggiornamenti ||
+                        showAccount || showImpostazioni || showMisura || currentDetail != null -> "altro"
+                    else -> "oggi"
+                }
+                val barNavigate: (String) -> Unit = { route ->
+                    closeAllScreens()
+                    when (route) {
+                        "allenamento" -> { allenamentoViewModel.load(); showAllenamento = true }
+                        "diario" -> { diarioViewModel.load(); foodChatViewModel.load(); showDiario = true }
+                        "altro" -> { altroViewModel.load(); showAltro = true }
+                        "misura", "acqua" -> { misuraFocusWater = route == "acqua"; misuraViewModel.load(); showMisura = true }
+                        "evoluzione" -> { evoluzioneViewModel.load(); showEvoluzione = true }
+                        else -> viewModel.load()
+                    }
+                }
+                androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
                 if (showMisura) {
                     val misuraState by misuraViewModel.state.collectAsState()
                     val currentMisura = misuraState
@@ -1791,6 +1818,7 @@ class MainActivity : ComponentActivity() {
                             onFoodChatSearchWeb = { foodChatViewModel.searchWeb(it) },
                             onFoodChatConfirmWeb = { foodChatViewModel.confirmWeb(it) },
                             onFoodChatRejectWeb = { foodChatViewModel.rejectWeb(it) },
+                            onFoodChatSelectWeb = { li, pi -> foodChatViewModel.selectWebProposal(li, pi) },
                             onBack = { showDiario = false; viewModel.load() },
                             onAddMeal = { diarioViewModel.addMeal(it) },
                             onSelectMeal = { diarioViewModel.selectMeal(it) },
@@ -1973,6 +2001,41 @@ class MainActivity : ComponentActivity() {
                                 detailKind = kind
                             }
                         })
+                    }
+                }
+                // Barra fluttuante globale (passo 473): visibile e
+                // funzionante in OGNI schermata, sopra il contenuto.
+                it.evoluzione.evo4.ui.home.FloatingBottomBar(
+                    selectedRoute = barSelectedRoute,
+                    onQuickAdd = { showQuickAddGlobal = true },
+                    onNavigate = barNavigate,
+                    modifier = Modifier.align(Alignment.BottomCenter),
+                )
+                }
+                if (showQuickAddGlobal) {
+                    androidx.compose.material3.ModalBottomSheet(
+                        onDismissRequest = { showQuickAddGlobal = false },
+                        containerColor = EvoTokens.Surface,
+                    ) {
+                        androidx.compose.foundation.layout.Column(
+                            Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                            Text(it.evoluzione.evo4.ui.home.QUICK_ADD_TITLE,
+                                color = EvoTokens.Silver,
+                                fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                            it.evoluzione.evo4.ui.home.QUICK_ADD_ENTRIES.forEach { entry ->
+                                Text(entry.action.label,
+                                    color = if (entry.available) EvoTokens.Silver else EvoTokens.SilverDim,
+                                    modifier = Modifier.padding(vertical = 10.dp).then(
+                                        if (entry.available) Modifier.clickable {
+                                            showQuickAddGlobal = false
+                                            entry.route?.let { barNavigate(it) }
+                                        } else Modifier))
+                                if (!entry.available) {
+                                    Text(entry.statusText, color = EvoTokens.Gold)
+                                }
+                            }
+                            androidx.compose.foundation.layout.Spacer(Modifier.height(12.dp))
+                        }
                     }
                 }
             }

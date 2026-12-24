@@ -38,6 +38,7 @@ fun DiarioScreen(
     onFoodChatSearchWeb: (Int) -> Unit = {},
     onFoodChatConfirmWeb: (Int) -> Unit = {},
     onFoodChatRejectWeb: (Int) -> Unit = {},
+    onFoodChatSelectWeb: (Int, Int) -> Unit = { _, _ -> },
     onBack: () -> Unit = {},
     onAddMeal: (String) -> Unit = {},
     onSelectMeal: (String) -> Unit = {},
@@ -80,7 +81,8 @@ fun DiarioScreen(
                     onConfirm = onFoodChatConfirm,
                     onSearchWeb = onFoodChatSearchWeb,
                     onConfirmWeb = onFoodChatConfirmWeb,
-                    onRejectWeb = onFoodChatRejectWeb)
+                    onRejectWeb = onFoodChatRejectWeb,
+                    onSelectWebProposal = onFoodChatSelectWeb)
             }
 
             state.meals.forEach { meal ->

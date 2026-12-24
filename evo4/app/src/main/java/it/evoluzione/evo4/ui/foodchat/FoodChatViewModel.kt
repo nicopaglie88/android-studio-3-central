@@ -26,6 +26,12 @@ data class FoodChatUiState(
     val totalsText: String?,
     /** Indice della riga con ricerca web in corso; -1 = nessuna. */
     val webSearchingIndex: Int = -1,
+    /** Lista risultati OFF selezionabili per una riga (passo 473). */
+    val webResults: List<FoodItemRecord> = emptyList(),
+    /** Riga a cui appartiene [webResults]; -1 = nessuna lista aperta. */
+    val webResultsIndex: Int = -1,
+    /** Esito distinto dell'ultima ricerca OFF (passo 473). */
+    val webStatus: OffSearchStatus? = null,
 )
 
 /**
@@ -60,6 +66,9 @@ class FoodChatViewModel(
     private var parseStatus: String? = null
     private var historySyncText: String? = null
     private var webSearchingIndex: Int = -1
+    private var webResults: List<FoodItemRecord> = emptyList()
+    private var webResultsIndex: Int = -1
+    private var webStatus: OffSearchStatus? = null
 
     private fun current(saved: String? = null): FoodChatUiState = FoodChatUiState(
         catalogSize = catalog.size,
@@ -69,6 +78,9 @@ class FoodChatViewModel(
         savedMessage = saved,
         totalsText = if (lines.isEmpty()) null else chatTotalsText(lines),
         webSearchingIndex = webSearchingIndex,
+        webResults = webResults,
+        webResultsIndex = webResultsIndex,
+        webStatus = webStatus,
     )
 
     private suspend fun rebuildCatalog() {
@@ -101,7 +113,17 @@ class FoodChatViewModel(
         val parse = parseFoodChat(text, catalog)
         lines = parse.lines
         parseStatus = parse.statusText
+        webResults = emptyList()
+        webResultsIndex = -1
+        webStatus = null
         _state.value = current(parse.statusText)
+        // Passo 473: un cibo NON nel database integrato/storico fa
+        // partire SUBITO la ricerca su Open Food Facts (prima era un
+        // pulsante secondario poco visibile, percepito come «ricerca
+        // non attiva»): la prima riga non trovata parte in automatico,
+        // le altre col tocco evidente nella riga.
+        val firstMissing = lines.indexOfFirst { !it.found && !it.ready }
+        if (firstMissing >= 0) searchWeb(firstMissing)
     }
 
     fun setQuantity(index: Int, quantityG: Double?) {
@@ -149,14 +171,33 @@ class FoodChatViewModel(
             val json = try { fetcher.searchJson(line.requestedName) } catch (e: Exception) { null }
             val result = parseOpenFoodFacts(json, line.requestedName)
             webSearchingIndex = -1
-            val proposal = result.proposals.firstOrNull()
-            if (proposal == null) {
+            webStatus = result.status
+            if (result.proposals.isEmpty()) {
+                webResults = emptyList()
+                webResultsIndex = -1
                 _state.value = current(result.statusText)
             } else {
-                lines = lines.mapIndexed { i, l -> if (i == index) withWebProposal(l, proposal) else l }
-                _state.value = current(result.statusText + " · proposta: ${proposal.foodName} — confermala nella riga per usarla")
+                // Passo 473: LISTA di risultati reali selezionabili
+                // (nome/marca, kcal e macro per 100 g), ordinati per
+                // completezza+pertinenza dal parser; Nicola sceglie
+                // quale applicare alla quantita' gia' scritta.
+                webResults = result.proposals
+                webResultsIndex = index
+                _state.value = current(result.statusText +
+                    " · ${result.proposals.size} risultati sotto la riga: tocca quello giusto per applicarlo")
             }
         }
+    }
+
+    /** Scelta di un risultato dalla lista OFF: diventa proposta in attesa di conferma sulla riga. */
+    fun selectWebProposal(lineIndex: Int, proposalIndex: Int) {
+        if (lineIndex !in lines.indices || proposalIndex !in webResults.indices) return
+        if (webResultsIndex != lineIndex) return
+        val proposal = webResults[proposalIndex]
+        lines = lines.mapIndexed { i, l -> if (i == lineIndex) withWebProposal(l, proposal) else l }
+        webResults = emptyList()
+        webResultsIndex = -1
+        _state.value = current("Scelto «${proposal.foodName}» per la riga: confermala per usarla con la quantita' gia' scritta")
     }
 
     /** Conferma esplicita della proposta web: da qui il cibo entra in pasto e database locale. */

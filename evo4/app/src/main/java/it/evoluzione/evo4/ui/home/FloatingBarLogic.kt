@@ -23,16 +23,27 @@ data class FloatingBarSpec(
     val itemMinWidthDp: Int,
     val contentBottomClearanceDp: Int,
     val horizontalScroll: Boolean,
+    /** Trasparenza leggera dello sfondo (passo 473): il contenuto sotto si intravede appena. */
+    val backgroundAlpha: Float = FLOATING_BAR_BACKGROUND_ALPHA,
 )
 
 /** Raggio degli angoli della barra fluttuante (pillola del disegno). */
 const val FLOATING_BAR_CORNER_RADIUS_DP: Int = 30
 
-/** Margine orizzontale: la barra non tocca i bordi laterali. */
-const val FLOATING_BAR_H_MARGIN_DP: Int = 10
+/**
+ * Margine orizzontale (passo 473, collaudo Nicola 2026-12-24 06:30):
+ * barra un po' PIU' STRETTA — 28dp per lato (era 10dp al passo 469).
+ */
+const val FLOATING_BAR_H_MARGIN_DP: Int = 28
 
-/** Spazio tra la barra e il bordo inferiore (oltre agli insets di sistema). */
-const val FLOATING_BAR_BOTTOM_GAP_DP: Int = 12
+/**
+ * Spazio tra la barra e il bordo inferiore (oltre agli insets di
+ * sistema; passo 473): barra un po' PIU' BASSA — 6dp (era 12dp).
+ */
+const val FLOATING_BAR_BOTTOM_GAP_DP: Int = 6
+
+/** Alpha dello sfondo (passo 473): un pelo trasparente, 0,90. */
+const val FLOATING_BAR_BACKGROUND_ALPHA: Float = 0.90f
 
 /** Larghezza minima di una voce: sotto questa le etichette si stringono. */
 const val FLOATING_BAR_ITEM_MIN_WIDTH_DP: Int = 68

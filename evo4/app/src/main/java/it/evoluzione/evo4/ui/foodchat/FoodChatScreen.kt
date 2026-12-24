@@ -39,6 +39,7 @@ fun FoodChatCard(
     onSearchWeb: (Int) -> Unit = {},
     onConfirmWeb: (Int) -> Unit = {},
     onRejectWeb: (Int) -> Unit = {},
+    onSelectWebProposal: (Int, Int) -> Unit = { _, _ -> },
 ) {
     var text by remember { mutableStateOf("") }
     var mealType by remember { mutableStateOf("lunch") }
@@ -51,7 +52,8 @@ fun FoodChatCard(
         Text("Chat alimenti", style = MaterialTheme.typography.titleMedium,
             color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
         Text("Database integrato: ${state.catalogSize} alimenti (storico backend + catalogo locale). " +
-            "Se un cibo manca, lo cerco su Open Food Facts e ti propongo i valori: li usi solo se li confermi. " +
+            "Se un cibo manca, parte subito la ricerca su Open Food Facts (oltre 4 milioni di prodotti): " +
+            "scegli il risultato giusto dalla lista, li usi solo se li confermi. " +
             "In alternativa inseriscili a mano: restano salvati.",
             style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
         state.historySyncText?.let {
@@ -91,11 +93,30 @@ fun FoodChatCard(
             }
             if (!line.ready && line.webProposal == null) {
                 Text(
-                    if (state.webSearchingIndex == index) "Ricerca in rete in corso…"
-                    else "Cerca in rete (Open Food Facts)",
+                    if (state.webSearchingIndex == index) "Ricerca su Open Food Facts in corso…"
+                    else "CERCA SU OPEN FOOD FACTS",
                     style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Primary,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.clickable { if (state.webSearchingIndex < 0) onSearchWeb(index) })
+            }
+            if (state.webResultsIndex == index && state.webResults.isNotEmpty()) {
+                // Lista risultati reali selezionabili (passo 473):
+                // nome ed eventuale marca, kcal e macro per 100 g.
+                state.webResults.forEachIndexed { pIndex, proposal ->
+                    Column(
+                        Modifier.fillMaxWidth().clickable { onSelectWebProposal(index, pIndex) }
+                            .padding(vertical = 6.dp),
+                    ) {
+                        Text(
+                            proposal.foodName + (proposal.brand?.let { " · $it" } ?: ""),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
+                        Text("${fmtIntIT(proposal.caloriesKcal ?: 0.0)} kcal/100g · " +
+                            "P ${fmtIntIT(proposal.proteinG ?: 0.0)}g · C ${fmtIntIT(proposal.carbohydrateG ?: 0.0)}g · " +
+                            "G ${fmtIntIT(proposal.fatG ?: 0.0)}g — tocca per usare",
+                            style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
+                    }
+                }
             }
             line.webProposal?.let { proposal ->
                 Text("Proposta Open Food Facts: ${proposal.foodName} · " +

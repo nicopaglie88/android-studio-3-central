@@ -35,8 +35,39 @@ fun interface OpenFoodFactsFetcher {
     suspend fun searchJson(query: String): String?
 }
 
-const val OFF_MAX_RESULTS: Int = 5
+const val OFF_MAX_RESULTS: Int = 10
 const val KJ_PER_KCAL: Double = 4.184
+
+/** Esito onesto di una ricerca OFF (passo 473): mai confondere i casi. */
+enum class OffSearchStatus { OK, EMPTY, NETWORK_ERROR, UNREADABLE }
+
+/**
+ * Punteggio di ordinamento (passo 473): prima i prodotti con valori
+ * nutrizionali COMPLETI e PERTINENTI alla parola cercata.
+ * Pertinenza: il nome normalizzato contiene la query (o un suo token).
+ * Completezza: +10 per ogni macro presente (proteine/carboidrati/
+ * grassi/fibre); marca presente +1 (prodotto identificabile).
+ */
+fun offRelevanceScore(proposal: FoodItemRecord, query: String): Int {
+    val name = normalizeFoodText(proposal.foodName)
+    val q = normalizeFoodText(query)
+    var score = 0
+    if (q.isNotEmpty() && name.contains(q)) score += 100
+    else if (q.isNotEmpty() && q.split(' ').any { it.length >= 3 && name.contains(it) }) score += 40
+    if (proposal.proteinG != null) score += 10
+    if (proposal.carbohydrateG != null) score += 10
+    if (proposal.fatG != null) score += 10
+    if (proposal.fiberG != null) score += 10
+    if (!proposal.brand.isNullOrBlank()) score += 1
+    return score
+}
+
+/** Ordina le proposte: completezza+pertinenza decrescenti, stabile a parita'. */
+fun sortOffProposals(proposals: List<FoodItemRecord>, query: String): List<FoodItemRecord> =
+    proposals.withIndex()
+        .sortedWith(compareByDescending<IndexedValue<FoodItemRecord>> { offRelevanceScore(it.value, query) }
+            .thenBy { it.index })
+        .map { it.value }
 
 /** URL di ricerca Open Food Facts (API search.openfoodfacts.org, JSON). */
 fun openFoodFactsSearchUrl(query: String): String {
@@ -50,17 +81,21 @@ data class OffParseResult(
     /** Prodotti scartati perche' senza nome o senza kcal per 100 g. */
     val discarded: Int,
     val statusText: String,
+    /** Stato distinto (passo 473): EMPTY != NETWORK_ERROR, mai confusi in UI. */
+    val status: OffSearchStatus = if (proposals.isEmpty()) OffSearchStatus.EMPTY else OffSearchStatus.OK,
 )
 
 /** Parsa la risposta JSON di Open Food Facts in proposte per-100g oneste. */
 fun parseOpenFoodFacts(json: String?, query: String): OffParseResult {
     if (json == null) {
         return OffParseResult(emptyList(), 0,
-            "Rete non raggiungibile: Open Food Facts non ha risposto per «${query.trim()}» — resta l'inserimento a mano")
+            "Ricerca in rete non riuscita per «${query.trim()}»: Open Food Facts non ha risposto (connessione) — NON e' un «non trovato», riprova o inserisci a mano",
+            OffSearchStatus.NETWORK_ERROR)
     }
     val root = try { OffJson.parse(json) as? Map<*, *> } catch (e: Exception) { null }
         ?: return OffParseResult(emptyList(), 0,
-            "Risposta Open Food Facts non leggibile per «${query.trim()}»: resta l'inserimento a mano")
+            "Risposta Open Food Facts non leggibile per «${query.trim()}»: resta l'inserimento a mano",
+            OffSearchStatus.UNREADABLE)
     val products = (root["hits"] as? List<*>) ?: (root["products"] as? List<*>) ?: emptyList<Any?>()
     val proposals = mutableListOf<FoodItemRecord>()
     val seen = mutableSetOf<String>()
@@ -84,8 +119,11 @@ fun parseOpenFoodFacts(json: String?, query: String): OffParseResult {
             fiberG = nutriments.num("fiber_100g"),
             brand = offBrand(product),
         )
-        if (proposals.size >= OFF_MAX_RESULTS) break
     }
+    // Passo 473: ordinamento per completezza+pertinenza PRIMA del taglio.
+    val sorted = sortOffProposals(proposals, query).take(OFF_MAX_RESULTS)
+    proposals.clear()
+    proposals.addAll(sorted)
     val status = when {
         proposals.isEmpty() ->
             "Open Food Facts: nessun prodotto con valori per 100 g per «${query.trim()}»" +
