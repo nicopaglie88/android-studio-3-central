@@ -1904,7 +1904,8 @@ class MainActivity : ComponentActivity() {
                                 planEditViewModel.addExercise(dayPos, name, sets, reps, weight, null)
                             },
                             onRemoveExercise = { dayPos, exPos -> planEditViewModel.removeExercise(dayPos, exPos) },
-                            onSetActive = { planEditViewModel.setActive() })
+                            onSetActive = { planEditViewModel.setActive() },
+                            onImportPdf = { bytes, name -> planEditViewModel.importPdf(bytes, name) })
                     }
                 } else if (showSeduta) {
                     // BLE: avvio/stop legati alla visibilita' della Seduta;
@@ -1927,6 +1928,7 @@ class MainActivity : ComponentActivity() {
                         SedutaScreen(currentSeduta,
                             onBack = { showSeduta = false; allenamentoViewModel.load() },
                             onToggleSet = { exPos, setPos -> sedutaViewModel.toggle(exPos, setPos) },
+                            onQuickWeight = { exPos, setPos, steps -> sedutaViewModel.quickWeight(exPos, setPos, steps) },
                             onClose = { sedutaViewModel.close() },
                             hrLiveText = when {
                                 blePhase == it.evoluzione.evo4.data.ble.BlePhase.SCANNING ||

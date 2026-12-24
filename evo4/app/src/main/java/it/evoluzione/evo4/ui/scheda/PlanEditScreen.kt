@@ -38,7 +38,20 @@ fun PlanEditScreen(
         { _, _, _, _, _ -> },
     onRemoveExercise: (dayPosition: Int, exercisePosition: Int) -> Unit = { _, _ -> },
     onSetActive: () -> Unit = {},
+    /** Import da PDF (lotto 495): byte del file scelto + nome suggerito. */
+    onImportPdf: (ByteArray, String) -> Unit = { _, _ -> },
 ) {
+    val importContext = androidx.compose.ui.platform.LocalContext.current
+    val pdfLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri != null) {
+            val bytes = try {
+                importContext.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+            } catch (e: Exception) { null }
+            if (bytes != null) onImportPdf(bytes, "Scheda importata")
+        }
+    }
     var newPlanName by remember { mutableStateOf("") }
     var newDayLabel by remember { mutableStateOf("") }
     var exName by remember { mutableStateOf("") }
@@ -69,6 +82,16 @@ fun PlanEditScreen(
                 Text("Crea scheda", style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Primary,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.clickable { if (newPlanName.isNotBlank()) { onCreate(newPlanName); newPlanName = "" } })
+                Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
+                Text("Importa scheda da PDF", style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Primary,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.clickable { pdfLauncher.launch(arrayOf("application/pdf")) })
+                Text(" Legge esercizi, serie, ripetizioni e pause dal PDF e crea la scheda.",
+                    style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
+                state.importReport?.let {
+                    Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
+                    Text(it, style = MaterialTheme.typography.bodySmall, color = EvoTokens.Silver)
+                }
             }
 
             state.plans.forEach { plan ->

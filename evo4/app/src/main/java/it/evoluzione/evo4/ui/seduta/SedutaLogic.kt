@@ -28,6 +28,8 @@ data class ExerciseBlock(
     val progressText: String,
     val volumeText: String?,
     val sets: List<SetRow>,
+    /** Pesi della sessione precedente a fianco (lotto 495): null = nessun precedente. */
+    val previousText: String? = null,
 )
 
 data class SedutaState(
@@ -47,12 +49,16 @@ private fun setDetail(reps: Int?, weightKg: Double?): String {
     return "$r reps · $w"
 }
 
-fun buildSeduta(session: WorkoutSessionRecord): SedutaState {
+fun buildSeduta(
+    session: WorkoutSessionRecord,
+    previous: WorkoutSessionRecord? = null,
+): SedutaState {
     val title = session.planDayLabel ?: "Seduta libera"
     val blocks = session.exercises.sortedBy { it.position }.map { ex ->
         ExerciseBlock(
             position = ex.position,
             name = ex.exerciseName,
+            previousText = previousLine(ex.exerciseName, previous),
             restText = ex.restSeconds?.let { "recupero ${it}s" },
             progressText = "${ex.completedSets}/${ex.sets.size} serie",
             volumeText = if (ex.volumeKg > 0.0)

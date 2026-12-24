@@ -13,6 +13,8 @@ import java.util.UUID
 data class PlanEditState(
     val plans: List<WorkoutPlanRecord>,
     val selected: WorkoutPlanRecord?,
+    /** Esito dell'ultimo import da PDF (lotto 495): null = nessun import in questo giro. */
+    val importReport: String? = null,
 )
 
 /**
@@ -32,6 +34,31 @@ class PlanEditViewModel(private val repository: EvoRepository) : ViewModel() {
                 ?: _state.value?.selected?.let { cur -> plans.firstOrNull { it.id == cur.id } }
                 ?: plans.firstOrNull { it.isActive } ?: plans.firstOrNull()
             _state.value = PlanEditState(plans, selected)
+        }
+    }
+
+    /**
+     * Import scheda da PDF (lotto 495): estrae il testo embedded dai
+     * byte del file scelto, lo interpreta con parsePlanText e salva la
+     * scheda SOLO se almeno un esercizio e' riconosciuto. L'esito
+     * (riuscito o rifiutato, col motivo) resta visibile nello stato.
+     */
+    fun importPdf(bytes: ByteArray, suggestedName: String) {
+        viewModelScope.launch {
+            val text = it.evoluzione.evo4.data.pdf.extractPdfText(bytes)
+            val result = if (text.isBlank()) null else parsePlanText(
+                text, UUID.randomUUID().toString(),
+                suggestedName.trim().ifEmpty { "Scheda importata" },
+                Instant.now().toString(),
+            )
+            if (result != null) repository.savePlan(result.plan)
+            val plans = repository.allPlans()
+            _state.value = PlanEditState(
+                plans = plans,
+                selected = result?.plan ?: _state.value?.selected
+                    ?: plans.firstOrNull { it.isActive } ?: plans.firstOrNull(),
+                importReport = pdfImportSummary(result),
+            )
         }
     }
 

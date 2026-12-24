@@ -30,6 +30,8 @@ fun SedutaScreen(
     state: SedutaState,
     onBack: () -> Unit = {},
     onToggleSet: (exercisePosition: Int, setPosition: Int) -> Unit = { _, _ -> },
+    /** Inserimento rapido peso (lotto 495): passi da 2,5 kg sulla serie. */
+    onQuickWeight: (exercisePosition: Int, setPosition: Int, steps: Int) -> Unit = { _, _, _ -> },
     onClose: () -> Unit = {},
     /** Testo battito live BLE (passo 238): null = riga non mostrata. */
     hrLiveText: String? = null,
@@ -69,6 +71,9 @@ fun SedutaScreen(
                     block.restText?.let {
                         Text(it, style = MaterialTheme.typography.bodySmall.copy(fontSize = AppDensity.SMALL_SP.sp), color = EvoTokens.SilverDim)
                     }
+                    block.previousText?.let {
+                        Text(it, style = MaterialTheme.typography.bodySmall.copy(fontSize = AppDensity.SMALL_SP.sp), color = EvoTokens.Primary)
+                    }
                     block.sets.forEach { row ->
                         Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
                         Row(
@@ -82,6 +87,16 @@ fun SedutaScreen(
                                 color = if (row.completed) EvoTokens.Primary else EvoTokens.Silver,
                                 fontWeight = if (row.completed) FontWeight.Bold else FontWeight.Normal)
                             Text(row.detailText, style = MaterialTheme.typography.bodyMedium.copy(fontSize = AppDensity.BODY_SP.sp), color = EvoTokens.SilverDim)
+                        }
+                        if (!state.isClosed) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(AppDensity.INNER_GAP_DP.dp)) {
+                                Text("−2,5 kg", style = MaterialTheme.typography.bodySmall.copy(fontSize = AppDensity.SMALL_SP.sp),
+                                    color = EvoTokens.SilverDim, fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.clickable { onQuickWeight(row.exercisePosition, row.setPosition, -1) })
+                                Text("+2,5 kg", style = MaterialTheme.typography.bodySmall.copy(fontSize = AppDensity.SMALL_SP.sp),
+                                    color = EvoTokens.Primary, fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.clickable { onQuickWeight(row.exercisePosition, row.setPosition, +1) })
+                            }
                         }
                     }
                     block.volumeText?.let {
