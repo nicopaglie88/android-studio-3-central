@@ -111,6 +111,61 @@ object GoogleHealthRawResumeNoticeRestore {
         ),
     )
 
+    /** Fascio avviso completo all'apertura in un'unica scelta pura (passo 457). */
+    data class AtOpenNoticeBundle(
+        val primary: String?,
+        val secondary: String?,
+    )
+
+    /**
+     * Passo 457 (fronte 1): FASCIO AVVISO ALL'APERTURA IN
+     * UN'UNICA SCELTA PURA, CON UN UNICO ISTANTE. Speculare
+     * al passo 456 per gli esiti, difetto trovato rileggendo
+     * ensureRawResumeNoticeRestoredAtOpen alla luce del
+     * passo 454: primario (noticeAtOpen, passo 432) e
+     * compagno (noticeCompanionsAtOpen, passo 454) venivano
+     * ancora calcolati con DUE chiamate separate, e il
+     * ViewModel campionava System.currentTimeMillis() DUE
+     * VOLTE — un istante per il primario e un altro per il
+     * compagno. Sul confine di stantio del record (passo
+     * 420) le due scelte potevano divergere: primario scelto
+     * come attuale con un istante e compagno valutato
+     * stantio con l'altro, o viceversa — due dichiarazioni
+     * incoerenti nella stessa riga. Qui primario e compagno
+     * nascono da UNA sola funzione pura con UN solo istante:
+     * regole 432 (primario) e 433 (compagno) invariate. Il
+     * chiamante assegna primario e compagno solo se assenti.
+     * Il check del passo 457 prova l'equivalenza totale con
+     * noticeAtOpen + noticeCompanionsAtOpen a parita' di
+     * istante su ogni combinazione di record/finestre/
+     * sessione — mai avvisi duplicati o inventati.
+     */
+    fun noticeBundleAtOpen(
+        sessionTouched: Boolean,
+        shortRaw: String?,
+        historyRaw: String?,
+        shortDates: List<String>,
+        historyDates: List<String>,
+        nowEpochMillis: Long,
+    ): AtOpenNoticeBundle = AtOpenNoticeBundle(
+        primary = noticeAtOpen(
+            sessionTouched = sessionTouched,
+            shortRaw = shortRaw,
+            historyRaw = historyRaw,
+            shortDates = shortDates,
+            historyDates = historyDates,
+            nowEpochMillis = nowEpochMillis,
+        ),
+        secondary = noticeCompanionsAtOpen(
+            sessionTouched = sessionTouched,
+            shortRaw = shortRaw,
+            historyRaw = historyRaw,
+            shortDates = shortDates,
+            historyDates = historyDates,
+            nowEpochMillis = nowEpochMillis,
+        ).secondary,
+    )
+
     /**
      * Passo 438 (fronte 1): AVVISO PRIMARIO DENTRO IL GIRO.
      * Anello residuo dei passi 432/437: dentro un giro l'avviso

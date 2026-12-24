@@ -837,3 +837,19 @@ strumentato è stato eseguito.
   toccata da un giro nessun esito persistito resuscita.
   Scenari (11), artefatti schermate chiave (7) e regressioni
   da campo (3) invariati.
+
+## Aggiunto al passo 457
+
+- Scenario `schermate_chiave` esteso (fronte 1): il
+  fascio avviso all'apertura passa da un'unica scelta
+  pura con un unico istante (passo 457) — il ripristino
+  avvisi all'apertura calcola primario e avviso
+  secondario dello slot breve con la funzione fascio
+  unica noticeBundleAtOpen, che campiona un solo
+  istante per entrambe le scelte; prima le due chiamate
+  separate campionavano l'istante due volte e sul
+  confine di stantio del record potevano divergere;
+  mai avvisi duplicati o inventati, e con sessione gia'
+  toccata da un giro nessun avviso persistito resuscita.
+  Scenari (11), artefatti schermate chiave (7) e regressioni
+  da campo (3) invariati.

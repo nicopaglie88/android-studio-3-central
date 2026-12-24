@@ -666,29 +666,28 @@ class EvoluzioneViewModel(
         // calcola con la sua funzione anche col primario presente.
         val loader = rawResumeLoader ?: return
         runCatching {
-            val picked = it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeNoticeRestore.noticeAtOpen(
-                sessionTouched = ghRawResumeOutcomeSessionTouched,
-                shortRaw = loader(it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeStore.SLOT_SHORT),
-                historyRaw = loader(it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeStore.SLOT_HISTORY),
-                shortDates = GoogleHealthRawRefetchWindow.windowDates(today.toString(), ghRawLastBuild),
-                historyDates = GoogleHealthRawAuthBridge.historyWindowDates(today.toString()),
-                nowEpochMillis = System.currentTimeMillis(),
-            )
-            if (picked != null && ghRawResumeNoticeText == null) ghRawResumeNoticeText = picked
             // Passo 433: con avvisi su entrambi gli slot, anche quello
             // dello slot breve (non vincitore al passo 432) si dichiara.
             // Passo 454: il compagno passa dalla sua funzione pura,
             // indipendente dal primario (vedi sopra).
+            // Passo 457: primario e compagno passano da UN'UNICA
+            // scelta pura noticeBundleAtOpen con UN solo istante
+            // campionato e i record caricati una sola volta:
+            // prima le due chiamate separate campionavano
+            // System.currentTimeMillis() due volte e sul confine
+            // di stantio potevano divergere.
+            val bundle =
+                it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeNoticeRestore.noticeBundleAtOpen(
+                    sessionTouched = ghRawResumeOutcomeSessionTouched,
+                    shortRaw = loader(it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeStore.SLOT_SHORT),
+                    historyRaw = loader(it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeStore.SLOT_HISTORY),
+                    shortDates = GoogleHealthRawRefetchWindow.windowDates(today.toString(), ghRawLastBuild),
+                    historyDates = GoogleHealthRawAuthBridge.historyWindowDates(today.toString()),
+                    nowEpochMillis = System.currentTimeMillis(),
+                )
+            if (bundle.primary != null && ghRawResumeNoticeText == null) ghRawResumeNoticeText = bundle.primary
             if (ghRawResumeSecondaryNoticeText == null) {
-                ghRawResumeSecondaryNoticeText =
-                    it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeNoticeRestore.noticeCompanionsAtOpen(
-                        sessionTouched = ghRawResumeOutcomeSessionTouched,
-                        shortRaw = loader(it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeStore.SLOT_SHORT),
-                        historyRaw = loader(it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeStore.SLOT_HISTORY),
-                        shortDates = GoogleHealthRawRefetchWindow.windowDates(today.toString(), ghRawLastBuild),
-                        historyDates = GoogleHealthRawAuthBridge.historyWindowDates(today.toString()),
-                        nowEpochMillis = System.currentTimeMillis(),
-                    ).secondary
+                ghRawResumeSecondaryNoticeText = bundle.secondary
             }
         }
     }
