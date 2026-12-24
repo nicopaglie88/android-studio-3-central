@@ -1027,3 +1027,9 @@ strumentato è stato eseguito.
 
 - Scenario `schermate_chiave` esteso (fronte 3): alimentazione del widget anche dalla Home dashboard (passo 472, WidgetDashboardFeedLogic) — passi solo dalla dashboard di oggi con LED verde; LED rosso (dato fermo o mai arrivato) o dashboard di un altro giorno = widget non alimentato da questa via; split cardio/quotidiani solo se le due righe sommano al totale.
   Scenari (11), artefatti schermate chiave (7) e regressioni da campo (3) invariati.
+
+## Aggiunto ai passi 473-474
+
+- Passo 473 (rifinitura da collaudo): barra fluttuante globale in ogni schermata, piu' bassa (6dp), alpha 0,90, margini 28dp; ricerca Open Food Facts automatica con lista selezionabile ordinata e stati onesti (rete != non trovato).
+- Passo 474: scenario `schermate_chiave` esteso con le asserzioni 473 (barra globale rifinita + lista OFF) e 474 (distanza inferiore del contenitore, floatingBarContainerClearanceDp 96dp: ultima riga raggiungibile in ogni schermata, barra overlay fuori dalla distanza).
+  Scenari (11), artefatti schermate chiave (7) e regressioni da campo (3) invariati.

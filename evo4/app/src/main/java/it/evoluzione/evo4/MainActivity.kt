@@ -1006,6 +1006,13 @@ class MainActivity : ComponentActivity() {
                     }
                 }
                 androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
+                // Passo 474: distanza inferiore del contenitore per TUTTE
+                // le schermate (floatingBarContainerClearanceDp): l'ultima
+                // riga resta raggiungibile sopra la barra fluttuante
+                // globale, che resta overlay sul Box esterno.
+                androidx.compose.foundation.layout.Box(
+                    Modifier.fillMaxSize().padding(
+                        bottom = it.evoluzione.evo4.ui.home.floatingBarContainerClearanceDp().dp)) {
                 if (showMisura) {
                     val misuraState by misuraViewModel.state.collectAsState()
                     val currentMisura = misuraState
@@ -2004,6 +2011,7 @@ class MainActivity : ComponentActivity() {
                         })
                     }
                 }
+                } // fine contenitore schermate con distanza inferiore (passo 474)
                 // Barra fluttuante globale (passo 473): visibile e
                 // funzionante in OGNI schermata, sopra il contenuto.
                 it.evoluzione.evo4.ui.home.FloatingBottomBar(

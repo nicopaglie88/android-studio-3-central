@@ -69,6 +69,17 @@ fun floatingBarAvailableWidthDp(screenWidthDp: Int): Int =
 fun floatingBarNeedsScroll(screenWidthDp: Int, itemCount: Int = FLOATING_BAR_ITEM_COUNT): Boolean =
     floatingBarMinContentWidthDp(itemCount) > floatingBarAvailableWidthDp(screenWidthDp)
 
+/**
+ * Distanza inferiore applicata dal CONTENITORE dell'app a TUTTE le
+ * schermate (passo 474): la barra fluttuante globale (passo 473) e' in
+ * sovrapposizione, quindi il contenitore riserva in basso la stessa
+ * distanza dichiarata per la Home, cosi' l'ultima riga di OGNI
+ * schermata resta raggiungibile e mai coperta dalla barra. La barra
+ * resta FUORI da questa distanza (overlay sul contenitore esterno),
+ * quindi la sua posizione non cambia.
+ */
+fun floatingBarContainerClearanceDp(): Int = FLOATING_BAR_CONTENT_CLEARANCE_DP
+
 /** Specifica completa della barra per una larghezza schermo. */
 fun floatingBarSpec(screenWidthDp: Int): FloatingBarSpec = FloatingBarSpec(
     cornerRadiusDp = FLOATING_BAR_CORNER_RADIUS_DP,
