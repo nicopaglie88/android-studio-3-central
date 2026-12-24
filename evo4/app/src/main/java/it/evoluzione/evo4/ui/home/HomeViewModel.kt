@@ -24,8 +24,38 @@ class HomeViewModel(
     private val _state = MutableStateFlow<HomeState?>(null)
     val state: StateFlow<HomeState?> = _state
 
+    /** Lotto 511: lo scarico automatico CORPO parte una sola volta per sessione. */
+    private var bodyAutoSyncAttempted: Boolean = false
+
     fun load(today: LocalDate = LocalDate.now(), selected: LocalDate = today) {
         viewModelScope.launch {
+            // Lotto 511: la Home si pubblica SUBITO dai dati locali
+            // (mai bloccata dallo scarico); poi, se il CORPO locale
+            // e' vuoto o l'ultimo BIA e' vecchio e il remoto e'
+            // collegato, parte lo scarico storico e al termine la
+            // Home si ricarica da sola una sola volta.
+            val latestBiaIso = assembleAndPublish(today, selected)
+            if (HomeBodyAutoSyncLogic.shouldTrigger(
+                    remoteConnected = repository.isRemoteConnected(),
+                    alreadyAttemptedThisSession = bodyAutoSyncAttempted,
+                    latestBiaIso = latestBiaIso,
+                    todayIso = today.toString(),
+                )
+            ) {
+                bodyAutoSyncAttempted = true
+                runCatching {
+                    repository.syncDailyHistory(
+                        it.evoluzione.evo4.data.sync.DailyHistorySyncLogic.HISTORY_START_ISO,
+                        today.toString(),
+                    )
+                }
+                assembleAndPublish(today, selected)
+            }
+        }
+    }
+
+    /** Assembla e pubblica la Home dai dati locali; ritorna la data dell'ultimo BIA reale locale. */
+    private suspend fun assembleAndPublish(today: LocalDate, selected: LocalDate): String? {
             val todayIso = today.toString()
             // Navigazione per data (passo 468): mai oltre oggi.
             val selectedDay = if (selected.isAfter(today)) today else selected
@@ -76,6 +106,6 @@ class HomeViewModel(
                     selectedDiary = if (selectedIso != todayIso) repository.diary(selectedIso) else null,
                 ),
             )
-        }
+            return HomeBodyAutoSyncLogic.latestBiaDate(bodySnapshots)
     }
 }
