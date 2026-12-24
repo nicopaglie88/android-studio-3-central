@@ -909,6 +909,19 @@ class EvoluzioneViewModel(
         _state.value = _state.value?.copy(syncRunning = true)
         viewModelScope.launch {
             val totals = repository.syncRecent(today.toString(), MANUAL_SYNC_DAYS)
+            // Lotto 507 (correzione misure corpo): scarico storico
+            // daily per data da ottobre 2026 — la finestra di 7 giorni
+            // non raggiungeva mai la famiglia CORPO storica (ultimo
+            // set BIA reale 2026-12-15) e la Home restava a N/D.
+            val dailyHistoryText = if (repository.isRemoteConnected()) {
+                it.evoluzione.evo4.data.sync.DailyHistorySyncLogic.statusText(
+                    repository.syncDailyHistory(
+                        it.evoluzione.evo4.data.sync.DailyHistorySyncLogic.HISTORY_START_ISO,
+                        today.toString(),
+                    ),
+                    remoteConnected = true,
+                )
+            } else null
             // Storico pasti completo per il catalogo chat alimenti (passo 361):
             // la finestra di 7 giorni non lo raggiungeva; esito dichiarato a parte.
             // Sync storico PAGINATA (passo 365): progresso conservato per
@@ -918,6 +931,7 @@ class EvoluzioneViewModel(
                     .forEvoluzione(repository.syncMealsHistoryPaged())
             } else null
             lastSyncSummary = SyncCoordinator.summarize(totals, repository.isRemoteConnected()) +
+                (dailyHistoryText?.let { " · $it" } ?: "") +
                 (historyText?.let { " · $it" } ?: "")
             syncRunning = false
             refresh(today)

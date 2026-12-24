@@ -41,6 +41,11 @@ class EvoRepository(
     private val remote: RemoteDataSource,
     private val workoutDao: it.evoluzione.evo4.data.local.room.WorkoutDao? = null,
 ) {
+    companion object {
+        /** Lotto 507: pagina change_log = limite di default del trasporto; tetto pagine per giro. */
+        const val CHANGELOG_PAGE_LIMIT: Int = 500
+        const val MAX_CHANGELOG_PAGES: Int = 40
+    }
     suspend fun watermark(): Watermark = syncStateDao.load()?.toWatermark() ?: Watermark()
 
     suspend fun saveWatermark(watermark: Watermark) = syncStateDao.save(watermark.toEntity())
@@ -193,13 +198,45 @@ class EvoRepository(
     /**
      * Consuma il change_log oltre il watermark e lo avanza (persistito).
      * Ritorna quanti eventi nuovi sono stati visti; i replay non avanzano nulla.
+     * Lotto 507: consuma PAGINE successive finche' una pagina torna
+     * piu' corta del limite (prima: una sola pagina da 500 per giro —
+     * sul campo il watermark restava fermo a ~id 533 mentre su Neon
+     * gli eventi CORPO erano oltre id 13224). Tetto pagine dichiarato.
      */
     suspend fun advanceWatermarkFromRemote(): Int {
-        val current = watermark()
-        val fresh = SyncEngine.newEvents(current, remote.fetchChangeLogAfter(current))
-        val last = fresh.lastOrNull() ?: return 0
-        saveWatermark(current.advance(ChangeLogEntry(last.id, last.changedAt, last.tableName, last.operation, last.rowId)))
-        return fresh.size
+        var total = 0
+        var pages = 0
+        while (pages < MAX_CHANGELOG_PAGES) {
+            pages++
+            val current = watermark()
+            val batch = remote.fetchChangeLogAfter(current)
+            val fresh = SyncEngine.newEvents(current, batch)
+            val last = fresh.lastOrNull() ?: break
+            saveWatermark(current.advance(ChangeLogEntry(last.id, last.changedAt, last.tableName, last.operation, last.rowId)))
+            total += fresh.size
+            if (batch.size < CHANGELOG_PAGE_LIMIT) break
+        }
+        return total
+    }
+
+    /**
+     * Scarico STORICO dei valori giornalieri per data (lotto 507):
+     * tutta la finestra [fromIso]..[toIso] con la lettura per data
+     * gia' esistente, idempotente (replay = tutto skipped). E' il
+     * percorso che porta in locale anche la famiglia CORPO storica
+     * (ultimo set BIA reale 2026-12-15), mai raggiunta dalla sync a
+     * finestra di 7 giorni. Senza remoto collegato: totale a zero
+     * date, dichiarato dal chiamante.
+     */
+    suspend fun syncDailyHistory(fromIso: String, toIso: String): it.evoluzione.evo4.data.sync.SyncTotals {
+        if (!isRemoteConnected()) return it.evoluzione.evo4.data.sync.SyncTotals()
+        val dates = it.evoluzione.evo4.data.sync.DailyHistorySyncLogic.historyDates(fromIso, toIso)
+        var totals = it.evoluzione.evo4.data.sync.SyncTotals()
+        for (date in dates) {
+            totals += syncDaily(date)
+            totals = totals.copy(dates = totals.dates + 1)
+        }
+        return totals
     }
 
     /** True se la sorgente remota e' un trasporto reale (non il segnaposto non collegato). */
