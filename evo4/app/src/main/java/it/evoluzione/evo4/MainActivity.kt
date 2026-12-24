@@ -2009,9 +2009,12 @@ class MainActivity : ComponentActivity() {
     // era accettata dal compilatore Compose per le chiamate @Composable
     // dalla branca «prove» in poi, CI 831 tentativo 2).
     @Composable
+    // Lotto 524: catena if/else-if su id invece del when — il compilatore
+    // Compose rifiutava le chiamate @Composable nelle branche when dalla
+    // branca «prove» in poi (CI 831/832); la catena if/else-if e' la stessa
+    // forma della catena originale in Evo4Root, che compilava.
     private fun SecondaryScreensSection(id: String, hcGranularityViewModel: HcGranularityViewModel, hcHistorySyncViewModel: HcHistorySyncViewModel, freshnessViewModel: FreshnessViewModel, accessibilityViewModel: AccessibilityViewModel, personalizationViewModel: PersonalizationViewModel, perceivedLoadViewModel: PerceivedLoadViewModel, formulasViewModel: FormulasViewModel, syncStatusViewModel: SyncStatusViewModel, masterFlowsViewModel: MasterFlowsViewModel, acceptanceGatesViewModel: AcceptanceGatesViewModel, widgetShortcutsViewModel: WidgetShortcutsViewModel, checklistEvidenceViewModel: ChecklistEvidenceViewModel, deviceTestReadinessViewModel: DeviceTestReadinessViewModel, remoteNoveltiesViewModel: RemoteNoveltiesViewModel, screenshotQaViewModel: ScreenshotQaViewModel, chatGuideViewModel: ChatGuideViewModel, accountViewModel: AccountViewModel, onBackToAltro: (String) -> Unit) {
-        when (id) {
-            "hcGranularita" -> {
+        if (id == "hcGranularita") {
                             val hcGranularityState by hcGranularityViewModel.state.collectAsState()
                             val currentHcGranularity = hcGranularityState
                             if (currentHcGranularity == null) {
@@ -2025,8 +2028,7 @@ class MainActivity : ComponentActivity() {
                                     onAddSample = { kind, date, value -> hcGranularityViewModel.addSample(kind, date, value) },
                                     onRemoveSample = { kind, date -> hcGranularityViewModel.removeSample(kind, date) })
                             }
-            }
-            "hcSync" -> {
+        } else if (id == "hcSync") {
                             val hcSyncState by hcHistorySyncViewModel.state.collectAsState()
                             val currentHcSync = hcSyncState
                             if (currentHcSync == null) {
@@ -2042,8 +2044,7 @@ class MainActivity : ComponentActivity() {
                                     onRemovePending = { hcHistorySyncViewModel.removePending(it) },
                                     onRunSync = { hcHistorySyncViewModel.runSync() })
                             }
-            }
-            "freschezza" -> {
+        } else if (id == "freschezza") {
                             val freshnessState by freshnessViewModel.state.collectAsState()
                             val currentFreshness = freshnessState
                             if (currentFreshness == null) {
@@ -2057,8 +2058,7 @@ class MainActivity : ComponentActivity() {
                                     onAddRecord = { source, instant -> freshnessViewModel.addRecord(source, instant) },
                                     onRemoveRecord = { freshnessViewModel.removeRecord(it) })
                             }
-            }
-            "accessibilita" -> {
+        } else if (id == "accessibilita") {
                             val a11yState by accessibilityViewModel.state.collectAsState()
                             val currentA11y = a11yState
                             if (currentA11y == null) {
@@ -2080,8 +2080,7 @@ class MainActivity : ComponentActivity() {
                                     onAddSample = { n, b -> accessibilityViewModel.addSample(n, b) },
                                     onRemoveSample = { accessibilityViewModel.removeSample(it) })
                             }
-            }
-            "personalizzazione" -> {
+        } else if (id == "personalizzazione") {
                             val persState by personalizationViewModel.state.collectAsState()
                             val currentPers = persState
                             if (currentPers == null) {
@@ -2103,8 +2102,7 @@ class MainActivity : ComponentActivity() {
                                     onMoveSection = { id, up -> personalizationViewModel.moveSection(id, up) },
                                     onClearOrder = { personalizationViewModel.clearOrder() })
                             }
-            }
-            "carico" -> {
+        } else if (id == "carico") {
                             val caricoState by perceivedLoadViewModel.state.collectAsState()
                             val currentCarico = caricoState
                             if (currentCarico == null) {
@@ -2122,8 +2120,7 @@ class MainActivity : ComponentActivity() {
                                     onAddAnimation = { n, k, d -> perceivedLoadViewModel.addAnimation(n, k, d) },
                                     onRemoveAnimation = { perceivedLoadViewModel.removeAnimation(it) })
                             }
-            }
-            "formule" -> {
+        } else if (id == "formule") {
                             val formuleState by formulasViewModel.state.collectAsState()
                             val currentFormule = formuleState
                             if (currentFormule == null) {
@@ -2140,8 +2137,7 @@ class MainActivity : ComponentActivity() {
                                     onSetInputs = { i, b, s, c -> formulasViewModel.setInputs(i, b, s, c) },
                                     onClearInputs = { formulasViewModel.clearInputs() })
                             }
-            }
-            "statoSync" -> {
+        } else if (id == "statoSync") {
                             val statoSyncState by syncStatusViewModel.state.collectAsState()
                             val currentStatoSync = statoSyncState
                             if (currentStatoSync == null) {
@@ -2156,8 +2152,7 @@ class MainActivity : ComponentActivity() {
                                     onSetReference = { syncStatusViewModel.setReference(it) },
                                     onClearReference = { syncStatusViewModel.clearReference() })
                             }
-            }
-            "flussiMaestro" -> {
+        } else if (id == "flussiMaestro") {
                             val masterFlowsState by masterFlowsViewModel.state.collectAsState()
                             val currentMasterFlows = masterFlowsState
                             if (currentMasterFlows == null) {
@@ -2170,8 +2165,7 @@ class MainActivity : ComponentActivity() {
                                     onAddResult = { f, st, o -> masterFlowsViewModel.addResult(f, st, o) },
                                     onRemoveResult = { f, st -> masterFlowsViewModel.removeResult(f, st) })
                             }
-            }
-            "accettazione" -> {
+        } else if (id == "accettazione") {
                             val acceptanceGatesState by acceptanceGatesViewModel.state.collectAsState()
                             val currentAccettazione = acceptanceGatesState
                             if (currentAccettazione == null) {
@@ -2184,8 +2178,7 @@ class MainActivity : ComponentActivity() {
                                     onAddResult = { g, o -> acceptanceGatesViewModel.addResult(g, o) },
                                     onRemoveResult = { g -> acceptanceGatesViewModel.removeResult(g) })
                             }
-            }
-            "widget" -> {
+        } else if (id == "widget") {
                             val widgetState by widgetShortcutsViewModel.state.collectAsState()
                             val currentWidget = widgetState
                             if (currentWidget == null) {
@@ -2199,8 +2192,7 @@ class MainActivity : ComponentActivity() {
                                     onClearData = { widgetShortcutsViewModel.clearData() },
                                     onSetRoute = { r, p -> widgetShortcutsViewModel.setRoute(r, p) })
                             }
-            }
-            "prove" -> {
+        } else if (id == "prove") {
                             val proveState by checklistEvidenceViewModel.state.collectAsState()
                             val currentProve = proveState
                             if (currentProve == null) {
@@ -2213,8 +2205,7 @@ class MainActivity : ComponentActivity() {
                                     onAddEvidence = { i, k, r -> checklistEvidenceViewModel.addEvidence(i, k, r) },
                                     onRemoveEvidence = { i, k, r -> checklistEvidenceViewModel.removeEvidence(i, k, r) })
                             }
-            }
-            "pianoCollaudo" -> {
+        } else if (id == "pianoCollaudo") {
                             val pianoState by deviceTestReadinessViewModel.state.collectAsState()
                             val currentPiano = pianoState
                             if (currentPiano == null) {
@@ -2227,8 +2218,7 @@ class MainActivity : ComponentActivity() {
                                     onAddPrerequisite = { i, p -> deviceTestReadinessViewModel.addPrerequisite(i, p) },
                                     onRemovePrerequisite = { i, p -> deviceTestReadinessViewModel.removePrerequisite(i, p) })
                             }
-            }
-            "checklistRemota" -> {
+        } else if (id == "checklistRemota") {
                             val remoteState by remoteNoveltiesViewModel.state.collectAsState()
                             val currentRemote = remoteState
                             if (currentRemote == null) {
@@ -2241,8 +2231,7 @@ class MainActivity : ComponentActivity() {
                                     onDeclareVerified = { remoteNoveltiesViewModel.declareVerified(it) },
                                     onRemoveVerified = { remoteNoveltiesViewModel.removeVerified(it) })
                             }
-            }
-            "screenshotQa" -> {
+        } else if (id == "screenshotQa") {
                             val screenshotQaState by screenshotQaViewModel.state.collectAsState()
                             val currentScreenshotQa = screenshotQaState
                             if (currentScreenshotQa == null) {
@@ -2257,8 +2246,7 @@ class MainActivity : ComponentActivity() {
                                     onAddResult = { c, f, t, o -> screenshotQaViewModel.addResult(c, f, t, o) },
                                     onRemoveResult = { c, f, t -> screenshotQaViewModel.removeResult(c, f, t) })
                             }
-            }
-            "guidaChat" -> {
+        } else if (id == "guidaChat") {
                             val guidaChatState by chatGuideViewModel.state.collectAsState()
                             val currentGuidaChat = guidaChatState
                             if (currentGuidaChat == null) {
@@ -2273,8 +2261,7 @@ class MainActivity : ComponentActivity() {
                                     onAddA11y = { chatGuideViewModel.addA11y(it) },
                                     onRemoveA11y = { chatGuideViewModel.removeA11y(it) })
                             }
-            }
-            "account" -> {
+        } else if (id == "account") {
                             val accountState by accountViewModel.state.collectAsState()
                             val currentAccount = accountState
                             if (currentAccount == null) {
@@ -2289,7 +2276,6 @@ class MainActivity : ComponentActivity() {
                                     onSignIn = { email, password -> accountViewModel.signIn(email, password) },
                                     onSignOut = { accountViewModel.signOut() })
                             }
-            }
         }
     }
 }
