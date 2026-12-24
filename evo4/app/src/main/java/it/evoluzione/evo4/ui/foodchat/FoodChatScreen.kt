@@ -5,6 +5,10 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -154,25 +158,31 @@ fun FoodChatCard(
         // Passo 485: ogni voce PARTE al primo tap — fotocamera,
         // selettore immagini e dettatura si aprono subito, senza
         // selezioni o conferme intermedie.
+        // Passo 487 (Nicola, collaudo 806): i tre ingressi sono ICONE
+        // SENZA SCRITTE (fotocamera, immagine, microfono — Material),
+        // area di tocco 48dp, nome solo in contentDescription.
         Row(horizontalArrangement = Arrangement.spacedBy(AppDensity.CARD_SPACING_DP.dp)) {
-            Text("Fotocamera", style = MaterialTheme.typography.bodyMedium,
-                color = EvoTokens.Primary, fontWeight = FontWeight.Bold,
-                modifier = Modifier.clickable { launchCamera() })
-            Text("Foto / screen", style = MaterialTheme.typography.bodyMedium,
-                color = EvoTokens.Primary, fontWeight = FontWeight.Bold,
-                modifier = Modifier.clickable {
-                    photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                })
-            Text("Microfono", style = MaterialTheme.typography.bodyMedium,
-                color = EvoTokens.Primary, fontWeight = FontWeight.Bold,
-                modifier = Modifier.clickable { launchSpeech() })
+            IconButton(onClick = { launchCamera() }) {
+                Icon(Icons.Filled.PhotoCamera, contentDescription = "Fotocamera",
+                    tint = EvoTokens.Primary)
+            }
+            IconButton(onClick = {
+                photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+            }) {
+                Icon(Icons.Filled.Image, contentDescription = "Foto / screen",
+                    tint = EvoTokens.Primary)
+            }
+            IconButton(onClick = { launchSpeech() }) {
+                Icon(Icons.Filled.Mic, contentDescription = "Microfono",
+                    tint = EvoTokens.Primary)
+            }
         }
         inputStatus?.let {
             Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
             Text(it, style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
         }
         Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
-        Text("Analizza", style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Primary,
+        Text(CHAT_ANALYZE_LABEL, style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Primary,
             fontWeight = FontWeight.Bold, modifier = Modifier.clickable { onAnalyze(text) })
         state.parseStatus?.let {
             Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))

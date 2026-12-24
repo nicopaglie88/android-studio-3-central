@@ -70,6 +70,36 @@ fun ocrChatStatusText(blocks: List<String>): String {
     }
 }
 
+/**
+ * Passo 487 (Nicola, collaudo 806): i tre ingressi della card chat
+ * sono ICONE SENZA SCRITTE — fotocamera, immagine/galleria, microfono
+ * (icone Material standard). Il nome della funzione resta SOLO come
+ * descrizione accessibile (contentDescription); l'area di tocco e'
+ * almeno 48dp; il comportamento resta quello del passo 485 (un tap =
+ * l'azione parte). «Analizza» NON e' un ingresso: resta una scritta.
+ */
+data class ChatInputIconSpec(
+    val source: String,
+    val iconName: String,
+    val contentDescription: String,
+    val action: ChatInputAction,
+    val touchTargetDp: Int,
+    val showsTextLabel: Boolean,
+)
+
+/** Mappa ingressi -> icone, nell'ordine mostrato nella card. */
+val CHAT_INPUT_ICON_SPECS: List<ChatInputIconSpec> = listOf(
+    ChatInputIconSpec("fotocamera", "PhotoCamera", "Fotocamera",
+        ChatInputAction.CAMERA_CAPTURE, 48, false),
+    ChatInputIconSpec("foto / screen", "Image", "Foto / screen",
+        ChatInputAction.PHOTO_PICKER, 48, false),
+    ChatInputIconSpec("microfono", "Mic", "Microfono",
+        ChatInputAction.SPEECH_RECOGNITION, 48, false),
+)
+
+/** «Analizza» resta una scritta: e' l'azione di conferma, non un ingresso. */
+const val CHAT_ANALYZE_LABEL = "Analizza"
+
 /** Primo risultato utile della dettatura vocale, o null se vuoto. */
 fun speechResultText(results: List<String>): String? =
     results.map { it.trim() }.firstOrNull { it.isNotEmpty() }

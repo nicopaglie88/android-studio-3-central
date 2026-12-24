@@ -65,6 +65,9 @@ dependencies {
     // di sistema, nessun permesso fotocamera; il codice letto entra
     // nella ricerca locale esistente.
     implementation 'com.google.android.gms:play-services-code-scanner:16.1.0'
+    // Icone Material (passo 487): ingressi chat alimenti come icone
+    // (PhotoCamera, Image, Mic) senza scritte.
+    implementation 'androidx.compose.material:material-icons-extended:1.7.6'
     // Vico: aggiunto nel lotto grafici.
     // Test strumentati (passo 349): versioni stabili note su Google Maven.
     androidTestImplementation 'androidx.test.ext:junit:1.2.1'
