@@ -1272,8 +1272,9 @@ class EvoluzioneViewModel(
         )
         // Passo 479: «aggiornato» solo con prova — un giro grezzi reale
         // posteriore alla richiesta del tasto «Aggiorna» letto in app.
-        if (ManualRefreshLogic.isUpdated(manualRefreshRequestedAtIso, ghRawLastBuild?.latestFetchedAtIso)) {
-            manualRefreshText = ManualRefreshLogic.updatedText(ghRawLastBuild!!.latestFetchedAtIso)
+        val ghLatest479 = ghRawLastBuild?.latestFetchedAtIso
+        if (ghLatest479 != null && ManualRefreshLogic.isUpdated(manualRefreshRequestedAtIso, ghLatest479)) {
+            manualRefreshText = ManualRefreshLogic.updatedText(ghLatest479)
         }
         val checklistBaseEvidence = ChecklistEvidence(
             rawReadOk = ghRawLastBuild != null,
