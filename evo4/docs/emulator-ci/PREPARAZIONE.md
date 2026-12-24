@@ -870,3 +870,21 @@ strumentato è stato eseguito.
   toccata da un giro nessun esito persistito resuscita.
   Scenari (11), artefatti schermate chiave (7) e regressioni
   da campo (3) invariati.
+
+## Aggiunto al passo 459
+
+- Scenario `schermate_chiave` esteso (fronte 1): il
+  fascio avvisi dentro il giro passa da un'unica scelta
+  pura con un unico istante (passo 459) — il fascio
+  avvisi dentro il giro calcola primario, avviso
+  secondario breve e avviso storico etichettato con la
+  funzione fascio unica noticeRestoreBundleInRound,
+  che sceglie lo slot DENTRO la funzione pura e
+  campiona un solo istante per tutte e tre le scelte;
+  prima il ViewModel sceglieva tra due chiamate
+  separate (451 nei giri storici, 450 nei giri brevi),
+  ognuna col suo istante campionato nel ramo; mai
+  avvisi duplicati o inventati, e con sessione gia'
+  toccata da un giro nessun avviso persistito resuscita.
+  Scenari (11), artefatti schermate chiave (7) e regressioni
+  da campo (3) invariati.

@@ -412,29 +412,24 @@ class EvoluzioneViewModel(
                     // Nei giri brevi resta il fascio 450, dove il
                     // custode del giro E' quello breve e i due flag
                     // coincidono con currentNotice.
-                    val noticeBundle = if (isHistory) {
-                        it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeNoticeRestore.noticeBundleInHistoryRound(
-                            sessionTouched = ghRawResumeOutcomeSessionTouched,
-                            roundHolderNoticePresent = currentNotice != null,
-                            shortRaw = loader(it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeStore.SLOT_SHORT),
-                            historyRaw = loader(it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeStore.SLOT_HISTORY),
-                            shortDates = shortDates,
-                            historyDates = historyDates,
-                            nowEpochMillis = System.currentTimeMillis(),
-                        )
-                    } else {
-                        it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeNoticeRestore.noticeBundleInRoundForSlots(
-                            sessionTouched = ghRawResumeOutcomeSessionTouched,
-                            isHistory = false,
-                            roundHolderNoticePresent = currentNotice != null,
-                            shortHolderNoticePresent = currentNotice != null,
-                            shortRaw = loader(it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeStore.SLOT_SHORT),
-                            historyRaw = loader(it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeStore.SLOT_HISTORY),
-                            shortDates = shortDates,
-                            historyDates = historyDates,
-                            nowEpochMillis = System.currentTimeMillis(),
-                        )
-                    }
+                    // Passo 459: primario, secondario e storico
+                    // dentro il giro passano da UN'UNICA scelta
+                    // pura noticeRestoreBundleInRound con UN solo
+                    // istante campionato e la scelta di slot
+                    // DENTRO la funzione: prima il ViewModel
+                    // sceglieva tra due chiamate separate (451 nei
+                    // giri storici, 450 nei giri brevi), ognuna col
+                    // suo istante campionato nel ramo.
+                    val noticeBundle = it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeNoticeRestore.noticeRestoreBundleInRound(
+                        sessionTouched = ghRawResumeOutcomeSessionTouched,
+                        isHistory = isHistory,
+                        roundHolderNoticePresent = currentNotice != null,
+                        shortRaw = loader(it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeStore.SLOT_SHORT),
+                        historyRaw = loader(it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeStore.SLOT_HISTORY),
+                        shortDates = shortDates,
+                        historyDates = historyDates,
+                        nowEpochMillis = System.currentTimeMillis(),
+                    )
                     // Passo 452: il primario del fascio si
                     // registra, non si assegna qui: l'assegnazione
                     // passa da primaryNoticeInRound sotto, che

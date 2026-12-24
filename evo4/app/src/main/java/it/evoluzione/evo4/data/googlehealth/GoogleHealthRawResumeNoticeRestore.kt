@@ -521,6 +521,63 @@ object GoogleHealthRawResumeNoticeRestore {
      * il flag breve nei giri storici non decide nulla e non
      * va ne' calcolato ne' passato.
      */
+    /**
+     * Passo 459 (fronte 1): FASCIO AVVISI DENTRO IL GIRO DA
+     * UN'UNICA SCELTA PURA CON UN UNICO ISTANTE, PER
+     * ENTRAMBI GLI SLOT. Speculare al passo 458 per gli
+     * esiti, difetto trovato rileggendo runRawRound: il
+     * fascio avvisi dentro il giro era ancora DUE chiamate
+     * separate scelte dal ViewModel con un if sullo slot
+     * (noticeBundleInHistoryRound nei giri storici,
+     * noticeBundleInRoundForSlots nei giri brevi), ognuna
+     * col suo System.currentTimeMillis() campionato nel
+     * ramo — la scelta di slot e i due flag vivevano fuori
+     * dalla logica pura, non testati, e un futuro ramo
+     * poteva campionare un istante diverso dall'altro.
+     * Qui primario, secondario breve e storico etichettato
+     * nascono da UNA sola funzione pura con UN solo istante
+     * e la scelta di slot DENTRO la funzione: giri storici
+     * = regole del passo 451 (nessun flag breve); giri brevi
+     * = regole del passo 450, dove il custode del giro E'
+     * quello breve e i due flag coincidono col custode del
+     * giro. Il check del passo 459 prova l'equivalenza
+     * totale con le due funzioni precedenti a parita' di
+     * istante su ogni combinazione di record/slot/custode/
+     * sessione — mai avvisi duplicati o inventati.
+     */
+    fun noticeRestoreBundleInRound(
+        sessionTouched: Boolean,
+        isHistory: Boolean,
+        roundHolderNoticePresent: Boolean,
+        shortRaw: String?,
+        historyRaw: String?,
+        shortDates: List<String>,
+        historyDates: List<String>,
+        nowEpochMillis: Long,
+    ): SlotNoticeBundle = if (isHistory) {
+        noticeBundleInHistoryRound(
+            sessionTouched = sessionTouched,
+            roundHolderNoticePresent = roundHolderNoticePresent,
+            shortRaw = shortRaw,
+            historyRaw = historyRaw,
+            shortDates = shortDates,
+            historyDates = historyDates,
+            nowEpochMillis = nowEpochMillis,
+        )
+    } else {
+        noticeBundleInRoundForSlots(
+            sessionTouched = sessionTouched,
+            isHistory = false,
+            roundHolderNoticePresent = roundHolderNoticePresent,
+            shortHolderNoticePresent = roundHolderNoticePresent,
+            shortRaw = shortRaw,
+            historyRaw = historyRaw,
+            shortDates = shortDates,
+            historyDates = historyDates,
+            nowEpochMillis = nowEpochMillis,
+        )
+    }
+
     fun noticeBundleInHistoryRound(
         sessionTouched: Boolean,
         roundHolderNoticePresent: Boolean,
