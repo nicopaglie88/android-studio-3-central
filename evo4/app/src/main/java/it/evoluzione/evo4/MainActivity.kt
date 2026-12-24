@@ -387,6 +387,9 @@ class MainActivity : ComponentActivity() {
                     )
                 }).status(requestId)
             },
+            // Lotto 510: a giro «Aggiorna» finito (storico daily
+            // scaricato) la Home si ricarica da sola dai dati locali.
+            onManualRefreshCompleted = { viewModel.load() },
             otaChecklistProvider = {
                 val s = aggiornamentiVmRef?.state?.value
                 if (s == null) null else deriveOtaChecklistEvidence(

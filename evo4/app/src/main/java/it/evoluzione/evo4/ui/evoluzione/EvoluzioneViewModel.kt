@@ -238,6 +238,13 @@ class EvoluzioneViewModel(
      * righe cancellate sul telefono. Locale vuoto = blocco lato client.
      */
     private val workoutDeleter: (suspend () -> it.evoluzione.evo4.data.sync.WorkoutDeleteResult)? = null,
+    /**
+     * Lotto 510 (correzione innesco storico corpo): callback di fine
+     * giro «Aggiorna» — in app ricarica la Home, cosi' i valori dello
+     * storico appena scaricati compaiono senza gesti di Nicola.
+     * Null = nessun ascoltatore (test host e default).
+     */
+    private val onManualRefreshCompleted: (() -> Unit)? = null,
 ) : ViewModel() {
 
     /** Lettore grezzi effettivo per questo giro: provider di sessione se presente, altrimenti quello fisso. */
@@ -1001,7 +1008,7 @@ class EvoluzioneViewModel(
                 hcReadDone = healthConnectReader != null,
             )
             manualRefreshRunning = false
-            viewModelScope.launch { refresh(today) }
+            viewModelScope.launch { refresh(today); onManualRefreshCompleted?.invoke() }
             return
         }
         // Lotto 497: registrazione vera su Neon (HTTP bloccante fuori
@@ -1072,8 +1079,31 @@ class EvoluzioneViewModel(
                         it.evoluzione.evo4.data.sync.WorkoutPullLogic.statusText(pullResult)
                 }
             }
+            // Lotto 510 (correzione innesco storico corpo): il tasto
+            // «Aggiorna» scarica ANCHE lo storico daily_values da
+            // ottobre 2026 (stesso giro del lotto 507 in syncNow):
+            // prima lo storico CORPO scendeva solo da Evoluzione e
+            // la Home restava a N/D per chi non ci passava. Esito
+            // onesto appeso al testo; remoto non collegato = giro
+            // saltato senza dichiarazioni false.
+            if (repository.isRemoteConnected()) {
+                val historyText = runCatching {
+                    it.evoluzione.evo4.data.sync.DailyHistorySyncLogic.statusText(
+                        repository.syncDailyHistory(
+                            it.evoluzione.evo4.data.sync.DailyHistorySyncLogic.HISTORY_START_ISO,
+                            today.toString(),
+                        ),
+                        remoteConnected = true,
+                    )
+                }.getOrNull()
+                if (historyText != null) {
+                    manualRefreshText = manualRefreshText + " " + historyText + "."
+                }
+            }
             manualRefreshRunning = false
             refresh(today)
+            // Lotto 510: a giro finito la Home si ricarica da sola.
+            onManualRefreshCompleted?.invoke()
         }
     }
 
