@@ -330,7 +330,16 @@ class EvoluzioneViewModel(
         // (che puo' svuotare il custode per stantio): la decisione del
         // passo 420 diventa cosi' visibile in schermata, mai silenziosa.
         val currentNotice = holder.noticeFor(dates, System.currentTimeMillis())
-        ghRawResumeNoticeText = currentNotice
+        // Passo 452: il primario PRE-giro (es. ripristinato
+        // all'apertura, passo 432) si cattura PRIMA di ogni
+        // sovrascrittura: se il custode del giro e' muto e il
+        // fascio non viene calcolato (guardia sui compagni
+        // gia' completi), il primario pre-giro non deve
+        // sparire in silenzio — la scelta e' nella logica
+        // pura primaryNoticeInRound, applicata sotto.
+        val preRoundNoticeText = ghRawResumeNoticeText
+        var inRoundBundleComputed = false
+        var inRoundBundlePrimary: String? = null
         // Passo 438: dentro il giro l'avviso non viene piu' dal solo
         // custode dello slot del giro. Se quel custode non dichiara
         // nulla, l'avviso persistito dell'altro slot (parziale in
@@ -415,9 +424,12 @@ class EvoluzioneViewModel(
                             nowEpochMillis = System.currentTimeMillis(),
                         )
                     }
-                    if (currentNotice == null) {
-                        ghRawResumeNoticeText = noticeBundle.primary
-                    }
+                    // Passo 452: il primario del fascio si
+                    // registra, non si assegna qui: l'assegnazione
+                    // passa da primaryNoticeInRound sotto, che
+                    // distingue fascio calcolato da fascio saltato.
+                    inRoundBundleComputed = true
+                    inRoundBundlePrimary = noticeBundle.primary
                     if (ghRawResumeSecondaryNoticeText == null) {
                         ghRawResumeSecondaryNoticeText = noticeBundle.secondary
                     }
@@ -427,6 +439,18 @@ class EvoluzioneViewModel(
                 }
             }
         }
+        // Passo 452: primario del giro dalla logica pura —
+        // custode che dichiara vince, fascio calcolato vale
+        // (anche null, assenza dichiarata sulle finestre del
+        // giro), fascio saltato = il primario pre-giro resta,
+        // mai cancellato in silenzio coi compagni in riga.
+        ghRawResumeNoticeText =
+            it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeNoticeRestore.primaryNoticeInRound(
+                preRoundNotice = preRoundNoticeText,
+                holderNotice = currentNotice,
+                bundleComputed = inRoundBundleComputed,
+                bundlePrimary = inRoundBundlePrimary,
+            )
         // Passo 420: candidato con controllo di stantio sull'orologio reale.
         val candidate = holder.candidateFor(dates, System.currentTimeMillis())
         val resumeReader = if (candidate != null) resolveRawResumeReader() else null

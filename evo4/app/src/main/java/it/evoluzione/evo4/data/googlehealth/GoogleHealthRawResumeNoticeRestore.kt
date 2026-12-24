@@ -442,6 +442,51 @@ object GoogleHealthRawResumeNoticeRestore {
         nowEpochMillis = nowEpochMillis,
     )
 
+    /**
+     * Passo 452 (fronte 1): AVVISO PRIMARIO DENTRO IL GIRO
+     * SENZA CANCELLAZIONE SILENZIOSA. Difetto trovato
+     * rileggendo runRawRound alla luce dei passi 443-451:
+     * il ViewModel assegnava il primario del giro dal solo
+     * custode dello slot (ghRawResumeNoticeText =
+     * currentNotice) PRIMA di calcolare il fascio, e il
+     * fascio — che col custode vuoto fornisce il ripiego
+     * cross-slot (passo 438) — viene calcolato SOLO se
+     * almeno uno tra primario/secondario/storico manca
+     * (guardia sui compagni). Scenario reale: primario
+     * ripristinato all'apertura (passo 432) con ENTRAMBI i
+     * compagni gia' presenti (secondario 433 e storico
+     * etichettato da un giro precedente) e custode del giro
+     * muto per questa finestra (es. record dello slot
+     * stantio al ripristino, rifiutato dal custode ma
+     * dichiarato STANTIO dai record): la guardia salta il
+     * fascio, il primario pre-giro e' gia' stato sovrascritto
+     * con null e sparisce in silenzio per il resto della
+     * sessione, mentre i suoi due compagni restano in riga —
+     * compagni senza primario, dichiarazione incoerente.
+     * Qui la scelta e' pura e completa:
+     * - custode del giro che dichiara = il suo avviso e' il
+     *   primario (passo 421), il pre-giro e' superato;
+     * - custode muto + fascio calcolato = vale il primario
+     *   del fascio (ripiego cross-slot 438; null = nessun
+     *   avviso per le finestre di questo giro, assenza
+     *   dichiarata dal fascio stesso, non un silenzio);
+     * - custode muto + fascio NON calcolato (guardia sui
+     *   compagni gia' completi o loader assente) = il
+     *   primario pre-giro RESTA: nessun elemento di questo
+     *   giro lo ha superato, mai cancellato in silenzio;
+     * - primario pre-giro null resta null, mai inventato.
+     */
+    fun primaryNoticeInRound(
+        preRoundNotice: String?,
+        holderNotice: String?,
+        bundleComputed: Boolean,
+        bundlePrimary: String?,
+    ): String? = when {
+        holderNotice != null -> holderNotice
+        bundleComputed -> bundlePrimary
+        else -> preRoundNotice
+    }
+
     /** Compagni persistiti che restano validi DOPO un giro (passo 445). */
     data class RoundNoticeCompanions(
         val secondary: String?,

@@ -755,3 +755,19 @@ strumentato è stato eseguito.
   inventato.
   Scenari (11), artefatti schermate chiave (7) e regressioni
   da campo (3) invariati.
+
+## Aggiunto al passo 452
+
+- Scenario `schermate_chiave` esteso (fronte 1): l'avviso
+  primario dentro il giro non viene cancellato in
+  silenzio (passo 452) — se il custode del giro e' muto e
+  il fascio avvisi non viene calcolato perche' i compagni
+  sono gia' completi, il primario presente prima del giro
+  resta in riga accanto ai suoi compagni; il primario
+  cambia solo se il custode dichiara o se il fascio
+  calcolato lo sostituisce (anche con un'assenza
+  dichiarata sulle finestre del giro); mai compagni
+  mostrati senza il loro primario, mai un avviso
+  inventato.
+  Scenari (11), artefatti schermate chiave (7) e regressioni
+  da campo (3) invariati.
