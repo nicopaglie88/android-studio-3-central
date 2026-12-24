@@ -1022,3 +1022,8 @@ strumentato è stato eseguito.
 
 - Scenario `analisi_mattino` aggiornato alla realta' dopo la Home dashboard (467): l'analisi tecnica NON e' piu' una card in Home (la dashboard non mostra paragrafi di analisi) ma il dettaglio consultabile in Evoluzione, card «ANALISI TECNICA» (passo 471, MorningDetailLogic su buildMorningAnalysis); senza dati locali il dettaglio dichiara in una riga breve che l'analisi non e' calcolabile, mai un verdetto inventato.
   Scenari (11), artefatti schermate chiave (7) e regressioni da campo (3) invariati.
+
+## Aggiunto al passo 472
+
+- Scenario `schermate_chiave` esteso (fronte 3): alimentazione del widget anche dalla Home dashboard (passo 472, WidgetDashboardFeedLogic) — passi solo dalla dashboard di oggi con LED verde; LED rosso (dato fermo o mai arrivato) o dashboard di un altro giorno = widget non alimentato da questa via; split cardio/quotidiani solo se le due righe sommano al totale.
+  Scenari (11), artefatti schermate chiave (7) e regressioni da campo (3) invariati.
