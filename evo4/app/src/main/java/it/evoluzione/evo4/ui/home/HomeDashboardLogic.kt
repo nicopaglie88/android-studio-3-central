@@ -121,6 +121,18 @@ fun freshnessFor(recordDate: String?, referenceIso: String): FreshKind {
     return if (days <= 0L) FreshKind.FRESH else FreshKind.STALE
 }
 
+/**
+ * Freschezza di una metrica MOSTRATA (lotto 516, rilievi C/D della
+ * verifica remota 826): il LED segue il valore in vista, mai la
+ * sezione o un'altra metrica — se il valore mostrato e' «N/D»
+ * (assente) la freschezza e' MISSING (LED rosso), mai verde; se il
+ * valore c'e', vale la data del SUO record (per-metrica: le kcal
+ * totali usano la data del record kcal, non quella di passi o
+ * distanza, che possono essere di un giorno piu' recente).
+ */
+fun freshnessForValue(valuePresent: Boolean, recordDate: String?, referenceIso: String): FreshKind =
+    if (!valuePresent) FreshKind.MISSING else freshnessFor(recordDate, referenceIso)
+
 /** Giorno spostato di [days] (frecce ‹ › del selettore di data). */
 fun shiftDateIso(iso: String, days: Long): String =
     runCatching { LocalDate.parse(iso).plusDays(days).toString() }.getOrDefault(iso)
@@ -286,6 +298,8 @@ fun buildDashboard(
         big = listOf(
             metric("Passi", steps, intFmt()),
             metric("Distanza", latestOf("distance_km"), decFmt(" km")),
+            // Lotto 516 (D): LED dalla data del record kcal stesso —
+            // passi/distanza di oggi non rendono verdi kcal di ieri.
             metric("Kcal totali", latestOf("total_calories_kcal"), intFmt()),
         ),
         rows = actRows,
@@ -309,7 +323,8 @@ fun buildDashboard(
         .firstOrNull { it.value("sleep_duration_min") != null }
     val sleepKind = freshnessFor(sleepSnap?.recordDate, referenceIso)
     fun sleepMetric(label: String, value: Double?, format: (Double) -> String) =
-        DashMetric(label, value?.let(format) ?: "N/D", sleepKind)
+        DashMetric(label, value?.let(format) ?: "N/D",
+            freshnessForValue(value != null, sleepSnap?.recordDate, referenceIso))
     val phasesText = sleepSnap?.let { s ->
         val deep = s.value("sleep_deep_min"); val rem = s.value("sleep_rem_min"); val light = s.value("sleep_light_min")
         if (deep == null && rem == null && light == null) null
@@ -334,7 +349,6 @@ fun buildDashboard(
     // Senza profilo completo o senza attive reali: riga breve «N/D».
     val intake = diary.totalCaloriesKcal
     val diaryKind = if (diary.meals.isNotEmpty()) FreshKind.FRESH else FreshKind.MISSING
-    val activeKind = freshnessFor(activeKcalLatest?.date, referenceIso)
     val diarioRows = mutableListOf<DashMetric>()
     diarioRows += DashMetric("Assunte / Obiettivo",
         if (requirementKcal != null) "${fmtIntIT(intake)} / ${fmtIntIT(requirementKcal)} kcal"
@@ -342,9 +356,11 @@ fun buildDashboard(
         diaryKind)
     if (exactDate == null) {
         diarioRows += DashMetric("Dispendio fino a ora",
-            energyBalance?.let { "${fmtIntIT(it.soFarKcal)} kcal" } ?: "N/D", activeKind)
+            energyBalance?.let { "${fmtIntIT(it.soFarKcal)} kcal" } ?: "N/D",
+            freshnessForValue(energyBalance != null, activeKcalLatest?.date, referenceIso))
         diarioRows += DashMetric("Dispendio presunto fine giornata",
-            energyBalance?.let { "${fmtIntIT(it.projectedKcal)} kcal" } ?: "N/D", activeKind)
+            energyBalance?.let { "${fmtIntIT(it.projectedKcal)} kcal" } ?: "N/D",
+            freshnessForValue(energyBalance != null, activeKcalLatest?.date, referenceIso))
     }
     diarioRows += DashMetric("Proteine · Carbo · Grassi",
         "${fmtIntIT(diary.totalProteinG)} · ${fmtIntIT(diary.totalCarbohydrateG)} · ${fmtIntIT(diary.totalFatG)} g",
