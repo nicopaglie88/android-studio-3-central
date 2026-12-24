@@ -49,8 +49,18 @@ class RemoteAccessibilityService : AccessibilityService() {
     override fun onAccessibilityEvent(event: AccessibilityEvent?) { /* non usato */ }
     override fun onInterrupt() { /* non usato */ }
 
+    /** Screenshot a piena risoluzione (comando screenshot_hd), JPEG qualita' 65. */
+    fun screenshotBase64(): String? = captureJpeg(maxWidth = 0, quality = 65)
+
+    /**
+     * Screenshot ridotto per i comandi ordinari (Remote 2.0): larghezza max
+     * 720 px, JPEG qualita' 60 — pochi secondi in meno a giro su rete mobile,
+     * testo dello schermo ancora leggibile.
+     */
+    fun screenshotBase64Reduced(): String? = captureJpeg(maxWidth = 720, quality = 60)
+
     /** Screenshot della finestra corrente come JPEG in base64, o null se fallisce. */
-    fun screenshotBase64(): String? {
+    private fun captureJpeg(maxWidth: Int, quality: Int): String? {
         val latch = CountDownLatch(1)
         val out = AtomicReference<String?>(null)
         takeScreenshot(Display.DEFAULT_DISPLAY, screenshotExecutor, object : TakeScreenshotCallback {
@@ -59,10 +69,16 @@ class RemoteAccessibilityService : AccessibilityService() {
                     val buffer = result.hardwareBuffer
                     val hw = Bitmap.wrapHardwareBuffer(buffer, result.colorSpace)
                     if (hw != null) {
-                        val copy = hw.copy(Bitmap.Config.ARGB_8888, false)
+                        var copy = hw.copy(Bitmap.Config.ARGB_8888, false)
                         hw.recycle()
+                        if (maxWidth > 0 && copy.width > maxWidth) {
+                            val scaledHeight = copy.height * maxWidth / copy.width
+                            val scaled = Bitmap.createScaledBitmap(copy, maxWidth, scaledHeight, true)
+                            copy.recycle()
+                            copy = scaled
+                        }
                         val baos = ByteArrayOutputStream()
-                        copy.compress(Bitmap.CompressFormat.JPEG, 65, baos)
+                        copy.compress(Bitmap.CompressFormat.JPEG, quality, baos)
                         copy.recycle()
                         out.set(Base64.encodeToString(baos.toByteArray(), Base64.NO_WRAP))
                     }
