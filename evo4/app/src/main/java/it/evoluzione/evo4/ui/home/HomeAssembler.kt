@@ -110,6 +110,14 @@ fun assembleHome(input: HomeWeekInput): HomeState {
             inProgressWorkout = input.inProgressWorkout,
             hasAnyPlan = input.hasAnyPlan,
             daysSinceWeight = daysSinceWeight,
+            // Lotto 519: testi «oggi» solo se il giorno mostrato e' oggi.
+            viewingPastDay = input.selectedIso != null && input.selectedIso != todayIso,
+            selectedDayLabel = input.selectedIso?.takeIf { it != todayIso }?.let { iso ->
+                runCatching {
+                    java.time.LocalDate.parse(iso).format(
+                        java.time.format.DateTimeFormatter.ofPattern("EEE d MMM yyyy", java.util.Locale.ITALIAN))
+                }.getOrNull()
+            },
         ),
         requirementKcal = requirement,
         stepsSourceLabel = stepsRecord?.let { sourceLabelFor(it.source) },

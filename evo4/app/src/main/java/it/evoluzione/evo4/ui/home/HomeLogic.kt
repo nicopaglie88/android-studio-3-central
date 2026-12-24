@@ -101,9 +101,17 @@ data class NextActionInput(
     val missingMainMeal: String? = null,
     val daysSinceWeight: Int? = null,
     val isPlannedRestDay: Boolean = false,
+    /** Lotto 519: la Home sta mostrando un giorno diverso da oggi. */
+    val viewingPastDay: Boolean = false,
+    /** Lotto 519: etichetta del giorno mostrato (es. «mer 23 dic 2026»). */
+    val selectedDayLabel: String? = null,
 )
 
 fun heroFrom(input: NextActionInput): HeroState = when {
+    // Lotto 519: per un giorno passato la card non parla di «oggi»:
+    // si riferisce al giorno selezionato.
+    input.viewingPastDay -> HeroState(HeroKind.REST, "Stai guardando un giorno passato",
+        input.selectedDayLabel?.let { "Giorno selezionato: $it" }, "Vedi programma", null)
     !input.planReadable -> HeroState(HeroKind.ERROR, "Programma non disponibile", "I tuoi dati sono al sicuro: apri Allenamento per riprovare", "Apri Allenamento", null)
     input.inProgressWorkout != null -> HeroState(HeroKind.RESUME_WORKOUT, input.inProgressWorkout, input.todayWorkoutMeta, "▶ Riprendi", "Cambia programma")
     input.todayWorkout != null -> HeroState(HeroKind.TODAY_WORKOUT, input.todayWorkout, input.todayWorkoutMeta, "▶ Inizia", "Cambia programma")
