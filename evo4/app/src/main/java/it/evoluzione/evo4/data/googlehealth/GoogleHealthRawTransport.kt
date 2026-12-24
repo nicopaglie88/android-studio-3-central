@@ -38,7 +38,10 @@ package it.evoluzione.evo4.data.googlehealth
  *   come tale, non come «nessun dato».
  */
 data class GoogleHealthRawReadConfig(
-    val baseUrl: String = "https://vpbifqqenekvhgbdeaow.supabase.co/rest/v1",
+    // Lotto 490: i grezzi vivono su Neon (159.908 righe riscontrate
+    // dalla linea Migrazione); la Data API Neon e' l'endpoint di
+    // default e l'header apikey non viene inviato (vedi headers sotto).
+    val baseUrl: String = it.evoluzione.evo4.data.remote.NEON_DATA_API_URL,
     val apiKey: String = "",
     /**
      * Token di accesso dell'utente autenticato Supabase (JWT di
@@ -152,17 +155,19 @@ object GoogleHealthRawTransport {
             if (fetchedAfterIso != null) append("&fetched_at=gte.$fetchedAfterIso")
             append("&limit=$limit&offset=$offset")
         }
-        return GoogleHealthRawRequest(
-            url = url,
-            headers = linkedMapOf(
-                "apikey" to config.apiKey,
-                // Con utente autenticato il Bearer e' il SUO token (ruolo
-                // authenticated della policy preparata); senza, la chiave.
-                "Authorization" to "Bearer ${config.accessToken.ifBlank { config.apiKey }}",
-                "Accept" to "application/json",
-                // Nessun Accept-Profile: la tabella e' nello schema public.
-            ),
-        )
+        val rawHeaders = linkedMapOf<String, String>()
+        // Lotto 490: su Neon nessun header apikey (la Data API usa
+        // solo il JWT dell'utente, ruolo authenticated con grant
+        // verificati su public.google_health_raw).
+        if (!config.baseUrl.contains("neon.tech") && config.apiKey.isNotBlank()) {
+            rawHeaders["apikey"] = config.apiKey
+        }
+        // Con utente autenticato il Bearer e' il SUO token (ruolo
+        // authenticated della policy); senza, la chiave storica.
+        rawHeaders["Authorization"] = "Bearer ${config.accessToken.ifBlank { config.apiKey }}"
+        rawHeaders["Accept"] = "application/json"
+        // Nessun Accept-Profile: la tabella e' nello schema public.
+        return GoogleHealthRawRequest(url = url, headers = rawHeaders)
     }
 
     /**

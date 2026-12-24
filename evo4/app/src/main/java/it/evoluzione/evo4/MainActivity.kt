@@ -225,7 +225,16 @@ class MainActivity : ComponentActivity() {
             foodDao = db.foodDao(),
             syncStateDao = db.syncStateDao(),
             remote = RemoteSourceFactory.create(
-                AppRemoteConfig.fromBuildKey(BuildConfig.SUPABASE_API_KEY)
+                // Lotto 490 (Neon): la sorgente remota usa la Data API
+                // Neon col JWT della sessione salvata, se valida a
+                // questo avvio; senza sessione le letture dichiarano
+                // l'esito reale (mai dati presunti).
+                AppRemoteConfig.neonConfig(
+                    BuildConfig.SUPABASE_API_KEY,
+                    it.evoluzione.evo4.data.remote.deserializeAuthSession(
+                        getSharedPreferences("evo4_auth", MODE_PRIVATE).getString("session", null)),
+                    System.currentTimeMillis(),
+                )
             ) { UrlConnectionHttpGet() },
             workoutDao = db.workoutDao(),
         )
@@ -872,11 +881,13 @@ class MainActivity : ComponentActivity() {
         })
         val accountPrefs = getSharedPreferences("evo4_account", MODE_PRIVATE)
         val authPrefs = getSharedPreferences("evo4_auth", MODE_PRIVATE)
-        val supabaseAuthClient = it.evoluzione.evo4.data.remote.SupabaseAuthHttpClient(
-            baseUrl = it.evoluzione.evo4.data.remote.supabaseAuthBaseUrl(
-                AppRemoteConfig.fromBuildKey(BuildConfig.SUPABASE_API_KEY).baseUrl),
-            apiKey = BuildConfig.SUPABASE_API_KEY,
-        )
+        // Lotto 490 (Neon): client Neon Auth (Better Auth) — sign-in
+        // email, scambio JWT per la Data API, rinnovo dallo scambio
+        // col token di sessione salvato. Sostituisce il client GoTrue
+        // Supabase; store sessione e logica di rinnovo (passo 412)
+        // invariati. Primo accesso di Nicola = un login in app (con
+        // registrazione automatica se l'account Neon non esiste).
+        val supabaseAuthClient = it.evoluzione.evo4.data.remote.NeonAuthHttpClient()
         // Passo 414: rinnovo per i giri grezzi — stesso client Auth
         // dell'Account; a rinnovo riuscito la sessione aggiornata
         // viene PERSISTITA nello store condiviso e il nuovo access
@@ -901,7 +912,7 @@ class MainActivity : ComponentActivity() {
             override fun writeRaw(raw: String) {
                 authPrefs.edit().putString("session", raw).apply()
             }
-        }, apiKeyPresent = BuildConfig.SUPABASE_API_KEY.isNotBlank(),
+        }, apiKeyPresent = true, // Lotto 490: endpoint Neon Auth pubblico cablato in build, accesso sempre tentabile.
             signInFn = { email, password, now -> supabaseAuthClient.signIn(email, password, now) },
             refreshFn = { session, now -> supabaseAuthClient.refreshSession(session, now) })
         // Passo 412: rinnovo automatico all'avvio — una sessione salvata

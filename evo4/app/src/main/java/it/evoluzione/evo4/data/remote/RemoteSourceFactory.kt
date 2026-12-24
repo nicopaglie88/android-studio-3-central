@@ -18,6 +18,6 @@ object RemoteSourceFactory {
 
     /** Etichetta onesta dello stato di collegamento, da mostrare in UI/Evoluzione. */
     fun connectionLabel(config: SupabaseRestConfig): String =
-        if (config.isConfigured) "Collegata via API Supabase (schema evoluzione)"
+        if (config.isConfigured) "Collegata via Data API Neon (schema evoluzione)"
         else "Non collegata: chiave per-progetto non ancora configurata"
 }

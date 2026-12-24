@@ -19,4 +19,14 @@ object AppRemoteConfig {
     /** Normalizza la chiave grezza da build: spazi/null -> assente. */
     fun fromBuildKey(rawKey: String?): SupabaseRestConfig =
         SupabaseRestConfig(apiKey = rawKey?.trim().orEmpty())
+
+    /**
+     * Config Neon (lotto 490): Data API Neon + JWT della sessione
+     * salvata, se valida. Senza sessione valida resta la sola chiave
+     * storica e le letture dichiarano l'esito reale del server.
+     */
+    fun neonConfig(rawKey: String?, session: SupabaseAuthSession?, nowEpochMs: Long): SupabaseRestConfig {
+        val token = if (session?.isValidAt(nowEpochMs) == true) session.accessToken else ""
+        return SupabaseRestConfig(apiKey = rawKey?.trim().orEmpty(), bearerToken = token)
+    }
 }

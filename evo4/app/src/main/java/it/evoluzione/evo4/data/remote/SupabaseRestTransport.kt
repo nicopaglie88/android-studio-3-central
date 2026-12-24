@@ -24,12 +24,25 @@ import it.evoluzione.evo4.data.sync.Watermark
  * change_log oltre il watermark in ordine di id.
  */
 data class SupabaseRestConfig(
-    val baseUrl: String = "https://vpbifqqenekvhgbdeaow.supabase.co/rest/v1",
+    // Lotto 490 (migrazione Neon): la Data API Neon e' l'endpoint
+    // PostgREST di default; costruzione URL e parsing invariati.
+    val baseUrl: String = NEON_DATA_API_URL,
     val schema: String = "evoluzione",
     val apiKey: String = "",
+    /**
+     * JWT dell'utente autenticato Neon Auth (lotto 490): la Data API
+     * Neon non usa la chiave anon (ruolo anonymous senza grant,
+     * verificato dalla linea Migrazione); con [bearerToken] presente
+     * l'header apikey NON viene inviato e vale solo il JWT (ruolo
+     * authenticated, RLS). Senza JWT resta la chiave storica.
+     */
+    val bearerToken: String = "",
 ) {
-    /** Collegato solo con chiave presente: senza, nessuna richiesta parte. */
-    val isConfigured: Boolean get() = apiKey.isNotBlank()
+    /** Collegato solo con una credenziale presente: senza, nessuna richiesta parte. */
+    val isConfigured: Boolean get() = apiKey.isNotBlank() || bearerToken.isNotBlank()
+
+    /** True se l'endpoint e' la Data API Neon (niente header apikey). */
+    val isNeon: Boolean get() = baseUrl.contains("neon.tech")
 }
 
 data class RestRequest(val url: String, val headers: Map<String, String>)
@@ -41,13 +54,17 @@ fun interface HttpGet {
 
 object SupabaseRestRequests {
     private fun headers(config: SupabaseRestConfig): Map<String, String> {
-        require(config.isConfigured) { "Chiave per-progetto assente: trasporto non collegato" }
-        return linkedMapOf(
-            "apikey" to config.apiKey,
-            "Authorization" to "Bearer ${config.apiKey}",
-            "Accept" to "application/json",
-            "Accept-Profile" to config.schema,
-        )
+        require(config.isConfigured) { "Credenziale assente: trasporto non collegato" }
+        val bearer = config.bearerToken.ifBlank { config.apiKey }
+        val headers = linkedMapOf<String, String>()
+        // Su Neon l'apikey non esiste: con JWT utente si invia solo il Bearer.
+        if (!config.isNeon || config.bearerToken.isBlank()) {
+            if (config.apiKey.isNotBlank()) headers["apikey"] = config.apiKey
+        }
+        headers["Authorization"] = "Bearer $bearer"
+        headers["Accept"] = "application/json"
+        headers["Accept-Profile"] = config.schema
+        return headers
     }
 
     private fun base(config: SupabaseRestConfig): String = config.baseUrl.trimEnd('/')
