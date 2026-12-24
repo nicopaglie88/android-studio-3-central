@@ -5,6 +5,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.health.connect.client.PermissionController
 import androidx.lifecycle.lifecycleScope
@@ -2005,14 +2006,15 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
-    // Lotto 523: funzione membro (la versione locale del lotto 522 non
-    // era accettata dal compilatore Compose per le chiamate @Composable
-    // dalla branca «prove» in poi, CI 831 tentativo 2).
-    @Composable
-    // Lotto 524: catena if/else-if su id invece del when — il compilatore
-    // Compose rifiutava le chiamate @Composable nelle branche when dalla
-    // branca «prove» in poi (CI 831/832); la catena if/else-if e' la stessa
-    // forma della catena originale in Evo4Root, che compilava.
+    // Lotti 522-525: catena delle 17 schermate secondarie estratta da
+    // Evo4Root (MethodTooLargeException, CI 830) in questa funzione
+    // membro. Causa vera dei fallimenti CI 831-833, letta nel log
+    // completo: «Unresolved reference 'Composable'» — in MainActivity
+    // mancava l'import androidx.compose.runtime.Composable, quindi
+    // l'annotazione non si applicava e ogni chiamata @Composable
+    // nella funzione risultava fuori contesto. Lotto 525: import
+    // aggiunto; la catena if/else-if resta (forma della catena
+    // originale, che compilava).
     private fun SecondaryScreensSection(id: String, hcGranularityViewModel: HcGranularityViewModel, hcHistorySyncViewModel: HcHistorySyncViewModel, freshnessViewModel: FreshnessViewModel, accessibilityViewModel: AccessibilityViewModel, personalizationViewModel: PersonalizationViewModel, perceivedLoadViewModel: PerceivedLoadViewModel, formulasViewModel: FormulasViewModel, syncStatusViewModel: SyncStatusViewModel, masterFlowsViewModel: MasterFlowsViewModel, acceptanceGatesViewModel: AcceptanceGatesViewModel, widgetShortcutsViewModel: WidgetShortcutsViewModel, checklistEvidenceViewModel: ChecklistEvidenceViewModel, deviceTestReadinessViewModel: DeviceTestReadinessViewModel, remoteNoveltiesViewModel: RemoteNoveltiesViewModel, screenshotQaViewModel: ScreenshotQaViewModel, chatGuideViewModel: ChatGuideViewModel, accountViewModel: AccountViewModel, onBackToAltro: (String) -> Unit) {
         if (id == "hcGranularita") {
                             val hcGranularityState by hcGranularityViewModel.state.collectAsState()
