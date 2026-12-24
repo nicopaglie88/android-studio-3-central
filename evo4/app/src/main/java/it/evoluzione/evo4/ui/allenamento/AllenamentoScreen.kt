@@ -6,6 +6,10 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.DirectionsRun
+import androidx.compose.material.icons.filled.DirectionsWalk
+import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -92,9 +96,9 @@ fun AllenamentoScreen(
                                 horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
                             ) {
                                 val icon = when (square.iconKey) {
-                                    "FitnessCenter" -> androidx.compose.material.icons.Icons.Filled.FitnessCenter
-                                    "DirectionsRun" -> androidx.compose.material.icons.Icons.Filled.DirectionsRun
-                                    else -> androidx.compose.material.icons.Icons.Filled.DirectionsWalk
+                                    "FitnessCenter" -> Icons.Filled.FitnessCenter
+                                    "DirectionsRun" -> Icons.Filled.DirectionsRun
+                                    else -> Icons.Filled.DirectionsWalk
                                 }
                                 Icon(icon, contentDescription = square.label,
                                     tint = if (isActiveSquare) EvoTokens.OnPrimary else EvoTokens.Silver,

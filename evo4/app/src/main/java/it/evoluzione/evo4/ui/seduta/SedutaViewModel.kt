@@ -3,6 +3,7 @@ package it.evoluzione.evo4.ui.seduta
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import it.evoluzione.evo4.data.model.SessionStatus
+import it.evoluzione.evo4.data.model.WorkoutSessionRecord
 import it.evoluzione.evo4.data.repository.EvoRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
