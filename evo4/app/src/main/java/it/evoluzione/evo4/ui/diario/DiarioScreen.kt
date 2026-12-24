@@ -102,8 +102,7 @@ fun DiarioScreen(
                         onSearchWeb = onFoodChatSearchWeb,
                         onConfirmWeb = onFoodChatConfirmWeb,
                         onRejectWeb = onFoodChatRejectWeb,
-                        onSelectWebProposal = onFoodChatSelectWeb,
-
+                        onSelectWebProposal = onFoodChatSelectWeb)
                 }
 
                 // OPZIONE 2 · LISTA PASTI
@@ -151,8 +150,7 @@ fun DiarioScreen(
                             onConfirmWeb = onFoodChatConfirmWeb,
                             onRejectWeb = onFoodChatRejectWeb,
                             onSelectWebProposal = onFoodChatSelectWeb,
-                            fixedMealType = listMealCode,
-    
+                            fixedMealType = listMealCode)
                     }
                 }
                 if (listMethod == "manuale" && listMealCode != null) {
