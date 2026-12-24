@@ -18,10 +18,11 @@ import it.evoluzione.evo4.data.remote.SupabaseRestConfig
  * richiesta DELETE PostgREST per chiave, testi onesti.
  *
  * Guardie anti-cancellazione di massa (non negoziabili):
- * - il piano si esegue SOLO dopo un pull completo riuscito nello stesso
- *   giro di «Aggiorna» e con invio completo o locale vuoto all'invio
- *   (deletionAllowed): senza istantanea server completa e locale
- *   autorevole, nessuna DELETE parte;
+ * - il piano si esegue SOLO dopo un invio completo (o locale vuoto
+ *   all'invio) nello stesso giro di «Aggiorna» (deletionAllowed) e
+ *   PRIMA del ripristino, con istantanea server riletta per intero dal
+ *   client: senza istantanea completa e locale autorevole, nessuna
+ *   DELETE parte;
  * - se il locale e' COMPLETAMENTE vuoto il client si rifiuta
  *   (BLOCKED_EMPTY_LOCAL): un telefono nuovo o svuotato non deve poter
  *   cancellare lo storico server — quel caso e' del pull, non del delete;
@@ -125,13 +126,16 @@ object WorkoutDeleteLogic {
 
     /**
      * Guardia di giro: cancellazioni solo con invio completo (o locale
-     * vuoto all'invio) E pull completo riuscito nello stesso «Aggiorna».
+     * vuoto all'invio) nello stesso «Aggiorna». Il giro di cancellazione
+     * gira PRIMA del ripristino (lotto 505): il client rilegge da solo
+     * l'istantanea server completa e solo dopo il pull importa gli id
+     * assenti — se il pull girasse prima, reimporterebbe in locale le
+     * righe cancellate sul telefono e la cancellazione non partirebbe
+     * mai (resurrezione). L'istantanea incompleta resta bloccante lato
+     * client (serverKeys null = nessuna DELETE).
      */
-    fun deletionAllowed(
-        pushOutcome: WorkoutSyncOutcome?,
-        pullOutcome: WorkoutPullOutcome?,
-    ): Boolean =
-        WorkoutPullLogic.pullAllowed(pushOutcome) && pullOutcome == WorkoutPullOutcome.FETCHED
+    fun deletionAllowed(pushOutcome: WorkoutSyncOutcome?): Boolean =
+        WorkoutPullLogic.pullAllowed(pushOutcome)
 
     /** Richiesta DELETE PostgREST per UNA chiave (filtri eq su ogni colonna PK). Null senza JWT. */
     fun buildDeleteRequest(config: SupabaseRestConfig, op: WorkoutDeleteOp): NeonHttpRequest? {

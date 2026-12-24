@@ -363,6 +363,21 @@ class MainActivity : ComponentActivity() {
                     )
                 }
             },
+            // Lotto 505: propagazione cancellazioni schede/sedute
+            // verso Neon nello stesso «Aggiorna» (dopo l'invio
+            // completo, prima del ripristino): il client rilegge
+            // l'istantanea server e cancella solo le righe assenti
+            // in locale; locale vuoto = blocco protezione storico.
+            workoutDeleter = {
+                val client = it.evoluzione.evo4.data.sync.WorkoutDeleteHttpClient({
+                    it.evoluzione.evo4.data.remote.AppRemoteConfig.neonConfig(
+                        BuildConfig.SUPABASE_API_KEY,
+                        it.evoluzione.evo4.data.remote.deserializeAuthSession(authPrefsEarly.getString("session", null)),
+                        System.currentTimeMillis(),
+                    )
+                })
+                client.delete(repository.allPlans(), repository.allSessions())
+            },
             refreshSignalStatusReader = { requestId ->
                 it.evoluzione.evo4.data.remote.RefreshRequestHttpClient({
                     it.evoluzione.evo4.data.remote.AppRemoteConfig.neonConfig(

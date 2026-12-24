@@ -229,6 +229,15 @@ class EvoluzioneViewModel(
      * (WorkoutPullLogic.pullAllowed): mai sopra un invio parziale.
      */
     private val workoutPuller: (suspend () -> it.evoluzione.evo4.data.sync.WorkoutPullResult)? = null,
+    /**
+     * Propagazione cancellazioni schede/sedute verso Neon (lotto 505):
+     * provider che rilegge l'istantanea server e cancella le righe
+     * assenti in locale. Gira in manualRefresh SOLO dopo un invio
+     * completo (WorkoutDeleteLogic.deletionAllowed) e PRIMA del
+     * ripristino: se il ripristino girasse prima, reimporterebbe le
+     * righe cancellate sul telefono. Locale vuoto = blocco lato client.
+     */
+    private val workoutDeleter: (suspend () -> it.evoluzione.evo4.data.sync.WorkoutDeleteResult)? = null,
 ) : ViewModel() {
 
     /** Lettore grezzi effettivo per questo giro: provider di sessione se presente, altrimenti quello fisso. */
@@ -1017,6 +1026,22 @@ class EvoluzioneViewModel(
             if (workoutResult != null) {
                 manualRefreshText = manualRefreshText + " " +
                     it.evoluzione.evo4.data.sync.WorkoutSyncLogic.statusText(workoutResult)
+            }
+            // Lotto 505: propagazione delle cancellazioni locali
+            // verso Neon, solo con invio completo e PRIMA del
+            // ripristino (che altrimenti reimporterebbe le righe
+            // cancellate sul telefono). Esito onesto appeso al testo.
+            if (workoutResult != null &&
+                it.evoluzione.evo4.data.sync.WorkoutDeleteLogic.deletionAllowed(workoutResult.outcome)) {
+                val deleteResult = workoutDeleter?.let { deleter ->
+                    runCatching {
+                        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { deleter() }
+                    }.getOrNull()
+                }
+                if (deleteResult != null) {
+                    manualRefreshText = manualRefreshText + " " +
+                        it.evoluzione.evo4.data.sync.WorkoutDeleteLogic.statusText(deleteResult)
+                }
             }
             // Lotto 503: ripristino da Neon nello stesso tocco, solo
             // con invio completo o locale vuoto (pullAllowed): importa
