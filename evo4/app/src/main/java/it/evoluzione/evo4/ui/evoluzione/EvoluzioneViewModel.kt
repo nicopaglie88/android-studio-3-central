@@ -273,6 +273,30 @@ class EvoluzioneViewModel(
                         nowEpochMillis = System.currentTimeMillis(),
                     )
                     if (restored != null) ghRawResumeOutcomeText = restored
+                    // Passo 437: dentro il giro si dichiarano anche
+                    // l'esito secondario dello slot breve (434) e la
+                    // nota di stantio dello slot storico (435), che
+                    // finora si calcolavano solo all'apertura.
+                    if (ghRawResumeSecondaryOutcomeText == null) {
+                        ghRawResumeSecondaryOutcomeText =
+                            it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeOutcomeRestore.secondaryOutcomeInRound(
+                                shortText = shortRec?.text,
+                                shortEpochMillis = shortRec?.createdEpochMillis ?: 0,
+                                historyText = historyRec?.text,
+                                historyEpochMillis = historyRec?.createdEpochMillis ?: 0,
+                                nowEpochMillis = System.currentTimeMillis(),
+                            )
+                    }
+                    if (ghRawResumeStaleHistoryNoteText == null) {
+                        ghRawResumeStaleHistoryNoteText =
+                            it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeOutcomeRestore.staleHistoryNoteInRound(
+                                shortText = shortRec?.text,
+                                shortEpochMillis = shortRec?.createdEpochMillis ?: 0,
+                                historyText = historyRec?.text,
+                                historyEpochMillis = historyRec?.createdEpochMillis ?: 0,
+                                nowEpochMillis = System.currentTimeMillis(),
+                            )
+                    }
                 }
             }
         }

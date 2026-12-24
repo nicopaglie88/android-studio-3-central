@@ -228,4 +228,55 @@ object GoogleHealthRawResumeOutcomeRestore {
         historyEpochMillis = historyEpochMillis,
         nowEpochMillis = nowEpochMillis,
     )
+
+    /**
+     * Passo 437 (fronte 1): ESITO SECONDARIO DENTRO IL GIRO.
+     * Anello residuo dei passi 434/436: al passo 436 il ripristino
+     * dentro il giro e' stato allineato all'apertura per l'esito
+     * PRIMARIO, ma l'esito secondario dello slot breve (434) e la
+     * nota di stantio dello slot storico (435) si calcolavano
+     * SOLO all'apertura: se il primo contatto con i record
+     * persistiti avviene dentro un giro, l'esito breve non
+     * vincitore e lo stantio dello storico sparivano in silenzio.
+     * Qui valgono le stesse regole dell'apertura senza sessione
+     * toccata ([secondaryOutcomeAtOpen]): breve dichiarato con
+     * eta' se nota, breve stantio dichiarato, mai duplicati.
+     */
+    fun secondaryOutcomeInRound(
+        shortText: String?,
+        shortEpochMillis: Long,
+        historyText: String?,
+        historyEpochMillis: Long,
+        nowEpochMillis: Long,
+    ): String? = secondaryOutcomeAtOpen(
+        sessionTouched = false,
+        shortText = shortText,
+        shortEpochMillis = shortEpochMillis,
+        historyText = historyText,
+        historyEpochMillis = historyEpochMillis,
+        nowEpochMillis = nowEpochMillis,
+    )
+
+    /**
+     * Passo 437 (fronte 1): NOTA DI STANTIO DELLO SLOT STORICO
+     * DENTRO IL GIRO. Stesso anello residuo per la nota del passo
+     * 435 ([staleHistoryNoteAtOpen] senza sessione toccata):
+     * breve fresco + storico stantio incontrati dentro un giro =
+     * nota di stantio dello storico dichiarata; negli altri casi
+     * nulla, mai uno stantio inventato.
+     */
+    fun staleHistoryNoteInRound(
+        shortText: String?,
+        shortEpochMillis: Long,
+        historyText: String?,
+        historyEpochMillis: Long,
+        nowEpochMillis: Long,
+    ): String? = staleHistoryNoteAtOpen(
+        sessionTouched = false,
+        shortText = shortText,
+        shortEpochMillis = shortEpochMillis,
+        historyText = historyText,
+        historyEpochMillis = historyEpochMillis,
+        nowEpochMillis = nowEpochMillis,
+    )
 }

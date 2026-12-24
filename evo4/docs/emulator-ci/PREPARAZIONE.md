@@ -525,3 +525,17 @@ strumentato è stato eseguito.
   istante noto, mai un esito inventato.
   Scenari (11), artefatti schermate chiave (7) e regressioni
   da campo (3) invariati.
+
+## Aggiunto al passo 437
+
+- Scenario `schermate_chiave` esteso (fronte 1): anche DENTRO
+  IL GIRO si dichiarano l'esito secondario dello slot breve
+  (passo 434) e la nota di stantio dello slot storico (passo
+  435), che finora si calcolavano solo all'apertura — se il
+  primo contatto con i record persistiti avviene dentro un
+  giro, l'esito breve non vincitore compare etichettato con
+  eta' se nota (o STANTIO dichiarato) e con breve fresco e
+  storico stantio compare la nota di stantio dello storico;
+  mai duplicati o stanti inventati.
+  Scenari (11), artefatti schermate chiave (7) e regressioni
+  da campo (3) invariati.
