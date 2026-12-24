@@ -1,10 +1,10 @@
 package it.evoluzione.evo4.ui.prove
 
 /**
- * CHECKLIST DI VERIFICA REMOTA DELLE NOVITA' 784-812 (passo 475,
- * estesa ai passi 478, 480, 481, 482, 483, 484 e 485 con le novita' 793-804; preparazione alla
+ * CHECKLIST DI VERIFICA REMOTA DELLE NOVITA' 784-822 (passo 475,
+ * estesa ai passi 478, 480, 481, 482, 483, 484, 485 e 492 e al lotto 509 con le novita' 816-822 e misure corpo; preparazione alla
  * prossima sessione remota concordata sul S25).
- * - elenca SOLO le novita' chiuse su host nelle release 784-812 che
+ * - elenca SOLO le novita' chiuse su host nelle release 784-822 che
  *   restano dichiarate «non provate» nel cancello di release: cosa
  *   guardare a vista sul dispositivo e cosa deve risultare;
  * - una voce risulta verificata SOLO se il suo id viene dichiarato
@@ -158,6 +158,34 @@ val RemoteNoveltiesChecklist: List<RemoteNoveltyItem> = listOf(
         whatToCheck = "In Evoluzione toccare «Concedi permessi Health Connect» e concedere i permessi nella schermata di sistema che si apre",
         expected = "La schermata di sistema dei permessi Health Connect COMPARE (sulla 811 il contratto tornava subito con insieme vuoto e nessuna schermata); dopo la concessione l'app dichiara la fonte collegata e l'import Health Connect viene eseguito; dalle Impostazioni di sistema, la voce dei permessi sanitari di EVO apre la schermata di spiegazione dell'app",
     ),
+    RemoteNoveltyItem(
+        itemId = "NOV-816-PDF",
+        release = "EVO4-816",
+        title = "Scheda da PDF e registrazione palestra con pesi precedenti",
+        whatToCheck = "In Schede importare il PDF della scheda e avviare una seduta; nella schermata Seduta inserire un peso con i tasti rapidi",
+        expected = "L'import crea le giornate e gli esercizi del PDF con le pause; in seduta compare la riga dei pesi della sessione precedente a fianco e i tasti -/+ 2,5 kg modificano il peso della serie senza mai andare sotto zero",
+    ),
+    RemoteNoveltyItem(
+        itemId = "NOV-819-AGGIORNA-WORKOUT",
+        release = "EVO4-819",
+        title = "Tasto Aggiorna: richiesta ai fetcher e invio schede/sedute verificato",
+        whatToCheck = "Con schede o sedute locali presenti, in Evoluzione toccare il tasto di aggiornamento manuale e leggere il testo di esito",
+        expected = "Il testo dichiara la richiesta registrata per entrambi i canali e l'invio schede/sedute con verifica dei conteggi sul server; mai la parola aggiornato prima che i dati nuovi siano arrivati e letti in app",
+    ),
+    RemoteNoveltyItem(
+        itemId = "NOV-822-CANCELLAZIONI",
+        release = "EVO4-822",
+        title = "Cancellazioni schede/sedute propagate al server",
+        whatToCheck = "Cancellare in locale una scheda o seduta gia' inviata, poi toccare Aggiorna in Evoluzione e leggere il testo di esito",
+        expected = "La cancellazione viene propagata al server nello stesso giro (invio, poi cancellazioni, poi ripristino) e la voce cancellata NON ricompare dopo l'aggiornamento; con il locale completamente vuoto l'aggiornamento dichiara il blocco di protezione dello storico e non cancella nulla sul server",
+    ),
+    RemoteNoveltyItem(
+        itemId = "NOV-CORPO-STORICO",
+        release = "EVO4-822+",
+        title = "Misure CORPO: ultimo valore reale dallo storico completo",
+        whatToCheck = "In Evoluzione avviare la sincronizzazione (tasto Aggiorna), poi aprire Oggi e guardare la sezione CORPO",
+        expected = "CORPO mostra l'ultimo set reale della bilancia (grasso, muscolo, acqua, massa ossea, grasso viscerale) anche se vecchio di settimane, con LED rosso se oltre 7 giorni; una pesata con composizione a zero non sostituisce mai l'ultimo valore reale; il peso di oggi resta con LED verde",
+    ),
 )
 
 data class RemoteNoveltiesState(
@@ -193,11 +221,11 @@ fun buildRemoteNoveltiesState(declaredVerifiedIds: List<String>): RemoteNoveltie
         allVerified = all,
         statusText = when {
             verified.isEmpty() ->
-                "Verifica remota novita' 784-812: ${RemoteNoveltiesChecklist.size} voci preparate, 0 verificate a vista — tutte NON provate sul dispositivo, mai presunte"
+                "Verifica remota novita' 784-822: ${RemoteNoveltiesChecklist.size} voci preparate, 0 verificate a vista — tutte NON provate sul dispositivo, mai presunte"
             all ->
-                "Verifica remota novita' 784-812: tutte le ${verified.size} voci dichiarate verificate a vista sul dispositivo"
+                "Verifica remota novita' 784-822: tutte le ${verified.size} voci dichiarate verificate a vista sul dispositivo"
             else ->
-                "Verifica remota novita' 784-812: ${verified.size}/${RemoteNoveltiesChecklist.size} voci dichiarate verificate a vista; le altre restano NON provate, mai presunte"
+                "Verifica remota novita' 784-822: ${verified.size}/${RemoteNoveltiesChecklist.size} voci dichiarate verificate a vista; le altre restano NON provate, mai presunte"
         },
     )
 }
