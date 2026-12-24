@@ -1,0 +1,149 @@
+package it.evoluzione.evo4.data.sync
+
+import it.evoluzione.evo4.data.model.WorkoutPlanRecord
+import it.evoluzione.evo4.data.model.WorkoutSessionRecord
+import it.evoluzione.evo4.data.remote.NeonHttpRequest
+import it.evoluzione.evo4.data.remote.SupabaseRestConfig
+
+/**
+ * Payload di sync schede/sedute verso Neon — lotto 498.
+ *
+ * Le tabelle server (evoluzione.workout_plans, workout_plan_days,
+ * workout_plan_exercises, workout_sessions, workout_session_exercises,
+ * workout_sets) sono state create su Neon in questo lotto dallo
+ * script hidden_files/schede-sedute-ddl-neon.sql: specchio 1:1 del
+ * modello locale, RLS owner-only come le altre tabelle, grant CRUD
+ * ad authenticated. Qui vive SOLO la logica pura di costruzione
+ * delle righe/richieste PostgREST (upsert idempotente sulle PK
+ * client: UUID scheda/seduta e posizioni), verificabile su host.
+ * L'invio effettivo dal repository e' il passo successivo dichiarato
+ * in work-state: finche' non e' cablato, nessuna sync server delle
+ * sedute viene dichiarata attiva.
+ *
+ * Ordine di invio obbligato dai vincoli FK: plans -> plan_days ->
+ * plan_exercises -> sessions -> session_exercises -> sets.
+ */
+object WorkoutSyncLogic {
+
+    val TABLES_IN_ORDER: List<String> = listOf(
+        "workout_plans", "workout_plan_days", "workout_plan_exercises",
+        "workout_sessions", "workout_session_exercises", "workout_sets",
+    )
+
+    /** Righe PostgREST (JSON) per una scheda completa, in ordine FK. */
+    fun planRows(plan: WorkoutPlanRecord): List<Pair<String, String>> {
+        val rows = mutableListOf<Pair<String, String>>()
+        rows += "workout_plans" to obj(
+            "id" to str(plan.id), "name" to str(plan.name), "notes" to strOrNull(plan.notes),
+            "is_active" to bool(plan.isActive),
+            "created_at" to str(plan.createdAt), "updated_at" to str(plan.updatedAt),
+        )
+        for (day in plan.days) {
+            rows += "workout_plan_days" to obj(
+                "plan_id" to str(plan.id), "position" to int(day.position), "label" to str(day.label),
+            )
+            for (ex in day.exercises) {
+                rows += "workout_plan_exercises" to obj(
+                    "plan_id" to str(plan.id), "day_position" to int(day.position),
+                    "position" to int(ex.position), "exercise_name" to str(ex.exerciseName),
+                    "target_sets" to intOrNull(ex.targetSets), "target_reps" to strOrNull(ex.targetReps),
+                    "target_weight_kg" to numOrNull(ex.targetWeightKg),
+                    "rest_seconds" to intOrNull(ex.restSeconds), "notes" to strOrNull(ex.notes),
+                )
+            }
+        }
+        return rows
+    }
+
+    /** Righe PostgREST (JSON) per una seduta completa, in ordine FK. */
+    fun sessionRows(session: WorkoutSessionRecord): List<Pair<String, String>> {
+        val rows = mutableListOf<Pair<String, String>>()
+        rows += "workout_sessions" to obj(
+            "id" to str(session.id), "plan_id" to strOrNull(session.planId),
+            "plan_day_position" to intOrNull(session.planDayPosition),
+            "plan_day_label" to strOrNull(session.planDayLabel),
+            "session_date" to str(session.sessionDate),
+            "started_at" to strOrNull(session.startedAt), "ended_at" to strOrNull(session.endedAt),
+            "status" to str(session.status.name), "notes" to strOrNull(session.notes),
+            "external_request_id" to str(session.externalRequestId),
+        )
+        for (ex in session.exercises) {
+            rows += "workout_session_exercises" to obj(
+                "session_id" to str(session.id), "position" to int(ex.position),
+                "exercise_name" to str(ex.exerciseName),
+                "rest_seconds" to intOrNull(ex.restSeconds), "notes" to strOrNull(ex.notes),
+            )
+            for (set in ex.sets) {
+                rows += "workout_sets" to obj(
+                    "session_id" to str(session.id), "exercise_position" to int(ex.position),
+                    "position" to int(set.position), "reps" to intOrNull(set.reps),
+                    "weight_kg" to numOrNull(set.weightKg), "completed" to bool(set.completed),
+                    "rpe" to numOrNull(set.rpe),
+                )
+            }
+        }
+        return rows
+    }
+
+    /**
+     * Richiesta di upsert PostgREST per una riga: merge-duplicates
+     * sulla PK della tabella (idempotenza: reinvio = aggiornamento,
+     * mai duplicato). Null senza JWT (nessuna richiesta parte).
+     */
+    fun buildUpsertRequest(config: SupabaseRestConfig, table: String, rowJson: String): NeonHttpRequest? {
+        require(table in TABLES_IN_ORDER) { "Tabella workout non ammessa: $table" }
+        if (config.bearerToken.isBlank()) return null
+        val base = config.baseUrl.trimEnd('/')
+        if (base.isEmpty()) return null
+        return NeonHttpRequest(
+            method = "POST",
+            url = "$base/$table",
+            headers = linkedMapOf(
+                "Authorization" to "Bearer ${config.bearerToken}",
+                "Accept-Profile" to config.schema,
+                "Content-Profile" to config.schema,
+                "Content-Type" to "application/json",
+                "Prefer" to "resolution=merge-duplicates,return=minimal",
+            ),
+            body = rowJson,
+        )
+    }
+
+    /** Conteggio righe per tabella di un invio completo (schede + sedute): per il riepilogo onesto. */
+    fun rowCounts(plans: List<WorkoutPlanRecord>, sessions: List<WorkoutSessionRecord>): Map<String, Int> {
+        val counts = LinkedHashMap<String, Int>()
+        for (table in TABLES_IN_ORDER) counts[table] = 0
+        for (plan in plans) for ((table, _) in planRows(plan)) counts[table] = counts.getValue(table) + 1
+        for (session in sessions) for ((table, _) in sessionRows(session)) counts[table] = counts.getValue(table) + 1
+        return counts
+    }
+
+    // --- Costruzione JSON minimale (stesso pattern del resto dell'app) ---
+
+    private fun obj(vararg fields: Pair<String, String>): String =
+        fields.joinToString(",", "{", "}") { (k, v) -> "\"$k\":$v" }
+
+    private fun str(value: String): String = "\"" + escape(value) + "\""
+    private fun strOrNull(value: String?): String = value?.let { str(it) } ?: "null"
+    private fun int(value: Int): String = value.toString()
+    private fun intOrNull(value: Int?): String = value?.toString() ?: "null"
+    private fun numOrNull(value: Double?): String = value?.let {
+        if (it == it.toLong().toDouble()) it.toLong().toString() else it.toString()
+    } ?: "null"
+    private fun bool(value: Boolean): String = if (value) "true" else "false"
+
+    private fun escape(value: String): String {
+        val sb = StringBuilder()
+        for (c in value) {
+            when (c) {
+                '"' -> sb.append("\\\"")
+                '\\' -> sb.append("\\\\")
+                '\n' -> sb.append("\\n")
+                '\r' -> sb.append("\\r")
+                '\t' -> sb.append("\\t")
+                else -> if (c.code < 0x20) sb.append(String.format("\\u%04x", c.code)) else sb.append(c)
+            }
+        }
+        return sb.toString()
+    }
+}
