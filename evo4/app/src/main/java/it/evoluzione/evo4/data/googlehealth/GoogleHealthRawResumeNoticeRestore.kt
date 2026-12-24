@@ -43,6 +43,30 @@ object GoogleHealthRawResumeNoticeRestore {
         return historyNotice ?: shortNotice
     }
 
+    /**
+     * Passo 433 (fronte 1): avviso SECONDARIO all'apertura. Il passo
+     * 432 sceglie UN avviso primario (precedenza allo storico): con
+     * avvisi su entrambi gli slot l'avviso dello slot breve spariva
+     * in silenzio, anche se dichiarava una ripresa azionabile o uno
+     * scarto. Qui torna l'avviso dell'altro slot, etichettato come
+     * slot breve, SOLO quando entrambi gli slot portano un avviso e
+     * la sessione non e' stata toccata da un giro; negli altri casi
+     * null — mai un secondo avviso duplicato o inventato.
+     */
+    fun secondaryNoticeAtOpen(
+        sessionTouched: Boolean,
+        shortRaw: String?,
+        historyRaw: String?,
+        shortDates: List<String>,
+        historyDates: List<String>,
+        nowEpochMillis: Long,
+    ): String? {
+        if (sessionTouched) return null
+        val shortNotice = slotNotice(shortRaw, shortDates, nowEpochMillis) ?: return null
+        slotNotice(historyRaw, historyDates, nowEpochMillis) ?: return null
+        return "Avviso slot breve: $shortNotice"
+    }
+
     private fun slotNotice(raw: String?, dates: List<String>, nowEpochMillis: Long): String? {
         val rec = GoogleHealthRawResumeStore.parse(raw) ?: return null
         return GoogleHealthRawResumeNotice.noticeFor(

@@ -468,3 +468,16 @@ strumentato è stato eseguito.
   resuscita mai un avviso superato; nessun record valido =
   nessun avviso, mai uno inventato. Scenari (11), artefatti
   schermate chiave (7) e regressioni da campo (3) invariati.
+
+## Aggiunto al passo 433
+
+- Scenario `schermate_chiave` esteso (fronte 1): l'avviso dello
+  SLOT BREVE non sparisce quando all'apertura vince lo storico
+  (passo 432) — con avvisi di ripresa su entrambi gli slot la
+  schermata dichiara ANCHE l'avviso secondario etichettato
+  «Avviso slot breve» (ripresa azionabile o scarto dichiarato
+  dello slot breve); con un solo slot che porta un avviso, o
+  con la sessione gia' toccata da un giro, nessun avviso
+  secondario compare, mai un duplicato o un avviso inventato.
+  Scenari (11), artefatti schermate chiave (7) e regressioni
+  da campo (3) invariati.

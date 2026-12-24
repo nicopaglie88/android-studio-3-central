@@ -363,6 +363,8 @@ class EvoluzioneViewModel(
     private var ghRawResumeOutcomeSessionTouched: Boolean = false
     /** Passo 432: ripristino all'apertura dell'avviso di ripresa persistito gia' tentato in questa sessione. */
     private var ghRawResumeNoticeRestoredAtOpen: Boolean = false
+    /** Passo 433: avviso secondario (slot breve) all'apertura, quando entrambi gli slot portano un avviso. */
+    private var ghRawResumeSecondaryNoticeText: String? = null
 
     /**
      * Passo 424: all'apertura di Evoluzione (refresh) l'esito di
@@ -428,6 +430,19 @@ class EvoluzioneViewModel(
                 nowEpochMillis = System.currentTimeMillis(),
             )
             if (picked != null && ghRawResumeNoticeText == null) ghRawResumeNoticeText = picked
+            // Passo 433: con avvisi su entrambi gli slot, anche quello
+            // dello slot breve (non vincitore al passo 432) si dichiara.
+            if (ghRawResumeSecondaryNoticeText == null) {
+                ghRawResumeSecondaryNoticeText =
+                    it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeNoticeRestore.secondaryNoticeAtOpen(
+                        sessionTouched = ghRawResumeOutcomeSessionTouched,
+                        shortRaw = loader(it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeStore.SLOT_SHORT),
+                        historyRaw = loader(it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeStore.SLOT_HISTORY),
+                        shortDates = GoogleHealthRawRefetchWindow.windowDates(today.toString(), ghRawLastBuild),
+                        historyDates = GoogleHealthRawAuthBridge.historyWindowDates(today.toString()),
+                        nowEpochMillis = System.currentTimeMillis(),
+                    )
+            }
         }
     }
     private var ghRawRunning: Boolean = false
@@ -927,6 +942,7 @@ class EvoluzioneViewModel(
                 ?: GoogleHealthRawTransport.readinessText(resolveRawConfig())) +
                 " · Cancello lettura: " + rawGateText() +
                 (ghRawResumeNoticeText?.let { " · $it" } ?: "") +
+                (ghRawResumeSecondaryNoticeText?.let { " · $it" } ?: "") +
                 (ghRawResumeOutcomeText?.let { " · $it" } ?: "") +
                 (GoogleHealthRawFailureHistoryLogic.failureTextFresh(ghRawFailureHistory, System.currentTimeMillis())?.let { " · $it" } ?: "") +
                 (GoogleHealthRawFailureHistoryLogic.recurrenceTextFresh(ghRawFailureHistory, System.currentTimeMillis())?.let { " · $it" } ?: "") +
