@@ -1,10 +1,10 @@
 package it.evoluzione.evo4.ui.prove
 
 /**
- * CHECKLIST DI VERIFICA REMOTA DELLE NOVITA' 784-804 (passo 475,
+ * CHECKLIST DI VERIFICA REMOTA DELLE NOVITA' 784-812 (passo 475,
  * estesa ai passi 478, 480, 481, 482, 483, 484 e 485 con le novita' 793-804; preparazione alla
  * prossima sessione remota concordata sul S25).
- * - elenca SOLO le novita' chiuse su host nelle release 784-804 che
+ * - elenca SOLO le novita' chiuse su host nelle release 784-812 che
  *   restano dichiarate «non provate» nel cancello di release: cosa
  *   guardare a vista sul dispositivo e cosa deve risultare;
  * - una voce risulta verificata SOLO se il suo id viene dichiarato
@@ -151,6 +151,13 @@ val RemoteNoveltiesChecklist: List<RemoteNoveltyItem> = listOf(
         whatToCheck = "Nel Diario aprire «+ Aggiungi pasto» e toccare una sola volta Fotocamera, Foto / screen e Microfono nella chat; poi da Lista pasti toccare Codice a barre e scansionare un prodotto",
         expected = "UN TAP solo: la fotocamera si apre subito (nessuna conferma intermedia), la foto scattata viene letta e il testo entra da solo nell'analisi della chat; Foto / screen apre subito il selettore immagini e vale lo stesso passaggio OCR-chat; Microfono avvia la dettatura in italiano e il testo va nel campo, modificabile prima di Analizza (se la dettatura non e' disponibile, la chat lo dichiara); lo scanner barcode si apre al primo tap e il codice letto parte subito in ricerca",
     ),
+    RemoteNoveltyItem(
+        itemId = "NOV-812-HC",
+        release = "EVO4-812",
+        title = "Permessi Health Connect: la schermata di sistema si apre",
+        whatToCheck = "In Evoluzione toccare «Concedi permessi Health Connect» e concedere i permessi nella schermata di sistema che si apre",
+        expected = "La schermata di sistema dei permessi Health Connect COMPARE (sulla 811 il contratto tornava subito con insieme vuoto e nessuna schermata); dopo la concessione l'app dichiara la fonte collegata e l'import Health Connect viene eseguito; dalle Impostazioni di sistema, la voce dei permessi sanitari di EVO apre la schermata di spiegazione dell'app",
+    ),
 )
 
 data class RemoteNoveltiesState(
@@ -186,11 +193,11 @@ fun buildRemoteNoveltiesState(declaredVerifiedIds: List<String>): RemoteNoveltie
         allVerified = all,
         statusText = when {
             verified.isEmpty() ->
-                "Verifica remota novita' 784-804: ${RemoteNoveltiesChecklist.size} voci preparate, 0 verificate a vista — tutte NON provate sul dispositivo, mai presunte"
+                "Verifica remota novita' 784-812: ${RemoteNoveltiesChecklist.size} voci preparate, 0 verificate a vista — tutte NON provate sul dispositivo, mai presunte"
             all ->
-                "Verifica remota novita' 784-804: tutte le ${verified.size} voci dichiarate verificate a vista sul dispositivo"
+                "Verifica remota novita' 784-812: tutte le ${verified.size} voci dichiarate verificate a vista sul dispositivo"
             else ->
-                "Verifica remota novita' 784-804: ${verified.size}/${RemoteNoveltiesChecklist.size} voci dichiarate verificate a vista; le altre restano NON provate, mai presunte"
+                "Verifica remota novita' 784-812: ${verified.size}/${RemoteNoveltiesChecklist.size} voci dichiarate verificate a vista; le altre restano NON provate, mai presunte"
         },
     )
 }

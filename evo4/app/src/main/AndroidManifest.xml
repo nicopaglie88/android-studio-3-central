@@ -38,6 +38,24 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <!-- Health Connect (lotto 492): activity rationale obbligatoria
+             per il flusso permessi; senza, la richiesta tornava subito
+             con insieme concesso vuoto (guasto provato sulla 811). -->
+        <activity android:name=".PermissionsRationaleActivity" android:exported="true">
+            <intent-filter>
+                <action android:name="androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE" />
+            </intent-filter>
+        </activity>
+        <!-- Alias per Android 14+: rientro dai permessi sanitari di sistema. -->
+        <activity-alias android:name=".ViewPermissionUsageActivity"
+            android:exported="true"
+            android:targetActivity=".PermissionsRationaleActivity"
+            android:permission="android.permission.START_VIEW_PERMISSION_USAGE">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW_PERMISSION_USAGE" />
+                <category android:name="android.intent.category.HEALTH_PERMISSIONS" />
+            </intent-filter>
+        </activity-alias>
         <!-- FileProvider (passo 485): foto scattata dalla chat alimenti
              in cache privata, letta via OCR on-device. -->
         <provider android:name="androidx.core.content.FileProvider"
