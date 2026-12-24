@@ -136,6 +136,29 @@ fun dateLabelIT(iso: String): String = runCatching {
 
 private data class LatestValue(val value: Double, val date: String, val source: String)
 
+/**
+ * Codici di composizione corporea (BIA) della bilancia (lotto 506,
+ * correzione misure corpo da collaudo 2026-12-24 19:59).
+ */
+val BODY_BIA_CODES: List<String> = listOf(
+    "fat_percent", "muscle_mass_kg", "muscle_mass_calc_kg", "skeletal_muscle_kg",
+    "muscle_percent", "water_percent", "bone_mass_kg", "visceral_fat",
+)
+
+/**
+ * GUARDIA COMPOSIZIONE ZERO (lotto 506): una pesata con misura
+ * d'impedenza FALLITA (display X sul campo il 2026-12-24) produce
+ * TUTTI i campi BIA a 0,0: non e' una misura. Il giorno e' «a
+ * composizione zero» se ha almeno 2 valori BIA presenti e sono
+ * TUTTI 0,0. Quei valori non contano come rilevazione: la Home
+ * resta sull'ultimo valore reale precedente. Il peso NON e' BIA
+ * e resta valido anche in quei giorni.
+ */
+fun isZeroCompositionDay(snapshot: DaySnapshot): Boolean {
+    val bia = BODY_BIA_CODES.mapNotNull { snapshot.values[it]?.valueNumeric }
+    return bia.size >= 2 && bia.all { it == 0.0 }
+}
+
 fun buildDashboard(
     history: List<DaySnapshot>,
     todayIso: String,
@@ -202,17 +225,35 @@ fun buildDashboard(
             ledBand = bodyLedBand(weight?.date, referenceIso),
         )
     }
+    // Lotto 506: le metriche BIA saltano i giorni a composizione
+    // zero (pesata con impedenza fallita) e il Muscolo accetta anche
+    // il codice con cui il server lo registra davvero,
+    // muscle_mass_calc_kg (prima l'app cercava solo muscle_mass_kg /
+    // skeletal_muscle_kg: Muscolo sarebbe restato N/D anche con la
+    // sync completa).
+    fun bodyLatestOf(vararg codes: String): LatestValue? {
+        val snaps = history.filter { exactDate == null || it.recordDate == exactDate }
+            .filter { !isZeroCompositionDay(it) }
+            .sortedByDescending { it.recordDate }
+        for (snap in snaps) {
+            for (code in codes) {
+                val rec = snap.values[code]
+                if (rec?.valueNumeric != null) return LatestValue(rec.valueNumeric, snap.recordDate, rec.source)
+            }
+        }
+        return null
+    }
     val corpo = DashSection(
         title = "CORPO", sourceLabel = bodySource,
         big = listOf(
             bodyMetric("Peso", weight, decFmt(" kg")),
-            bodyMetric("Grasso", latestOf("fat_percent"), decFmt(" %")),
-            bodyMetric("Muscolo", latestOf("muscle_mass_kg", "skeletal_muscle_kg"), decFmt(" kg")),
+            bodyMetric("Grasso", bodyLatestOf("fat_percent"), decFmt(" %")),
+            bodyMetric("Muscolo", bodyLatestOf("muscle_mass_kg", "muscle_mass_calc_kg", "skeletal_muscle_kg"), decFmt(" kg")),
         ),
         rows = listOf(
-            bodyMetric("Acqua", latestOf("water_percent"), decFmt(" %")),
-            bodyMetric("Massa ossea", latestOf("bone_mass_kg"), decFmt(" kg")),
-            bodyMetric("Grasso viscerale", latestOf("visceral_fat"), intFmt()),
+            bodyMetric("Acqua", bodyLatestOf("water_percent"), decFmt(" %")),
+            bodyMetric("Massa ossea", bodyLatestOf("bone_mass_kg"), decFmt(" kg")),
+            bodyMetric("Grasso viscerale", bodyLatestOf("visceral_fat"), intFmt()),
             computedBmrMetric ?: bodyMetric("Metabolismo basale", latestOf("bmr_kcal"), intFmt(" kcal")),
         ),
     )
