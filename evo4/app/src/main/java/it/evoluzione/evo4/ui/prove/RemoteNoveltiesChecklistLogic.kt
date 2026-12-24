@@ -135,3 +135,40 @@ fun remoteNoveltiesChecklistText(): String =
     RemoteNoveltiesChecklist.joinToString("\n") { item ->
         "${item.itemId} (${item.release}) ${item.title}: ${item.whatToCheck} -> ${item.expected}"
     }
+
+/**
+ * Persistenza delle dichiarazioni (passo 476): le voci dichiarate
+ * verificate a vista si salvano in locale come id separati da
+ * newline, nell'ordine della checklist. La lettura e' tollerante
+ * ma onesta: righe vuote ignorate, id ignoti e duplicati scartati
+ * (lo stato risultante li conta tramite buildRemoteNoveltiesState
+ * solo se passati grezzi; qui il parse restituisce solo id validi
+ * univoci, mai inventati).
+ */
+fun serializeRemoteNoveltiesVerified(verifiedIds: List<String>): String {
+    val state = buildRemoteNoveltiesState(verifiedIds)
+    return RemoteNoveltiesChecklist.map { it.itemId }
+        .filter { it in state.verifiedIds }
+        .joinToString("\n")
+}
+
+fun parseRemoteNoveltiesVerified(raw: String?): List<String> {
+    if (raw.isNullOrBlank()) return emptyList()
+    val declared = buildRemoteNoveltiesState(raw.lines()).verifiedIds.toSet()
+    return RemoteNoveltiesChecklist.map { it.itemId }.filter { it in declared }
+}
+
+/** Store locale delle dichiarazioni di verifica remota (passo 476). */
+interface RemoteNoveltiesStore {
+    fun readVerifiedRaw(): String?
+    fun writeVerifiedRaw(raw: String)
+}
+
+/** Persiste le dichiarazioni e restituisce lo stato risultante. */
+fun persistRemoteNoveltiesVerified(
+    store: RemoteNoveltiesStore,
+    verifiedIds: List<String>,
+): RemoteNoveltiesState {
+    store.writeVerifiedRaw(serializeRemoteNoveltiesVerified(verifiedIds))
+    return buildRemoteNoveltiesState(parseRemoteNoveltiesVerified(store.readVerifiedRaw()))
+}

@@ -151,6 +151,9 @@ import it.evoluzione.evo4.ui.prove.ChecklistEvidenceViewModel
 import it.evoluzione.evo4.ui.prove.DeviceTestPlanScreen
 import it.evoluzione.evo4.ui.prove.DeviceTestReadinessStore
 import it.evoluzione.evo4.ui.prove.DeviceTestReadinessViewModel
+import it.evoluzione.evo4.ui.prove.RemoteNoveltiesScreen
+import it.evoluzione.evo4.ui.prove.RemoteNoveltiesStore
+import it.evoluzione.evo4.ui.prove.RemoteNoveltiesViewModel
 import it.evoluzione.evo4.ui.screenshotqa.ScreenshotQaScreen
 import it.evoluzione.evo4.ui.screenshotqa.ScreenshotQaStore
 import it.evoluzione.evo4.ui.screenshotqa.ScreenshotQaViewModel
@@ -849,6 +852,10 @@ class MainActivity : ComponentActivity() {
             override fun readEvidenceRaw(): String? = provePrefs.getString("evidence", null)
             override fun writeEvidenceRaw(raw: String) { provePrefs.edit().putString("evidence", raw).apply() }
         })
+        val remoteNoveltiesViewModel = RemoteNoveltiesViewModel(object : RemoteNoveltiesStore {
+            override fun readVerifiedRaw(): String? = provePrefs.getString("remote_novelties", null)
+            override fun writeVerifiedRaw(raw: String) { provePrefs.edit().putString("remote_novelties", raw).apply() }
+        })
         val mealCopyPrefs = getSharedPreferences("evo4_copiapasti", MODE_PRIVATE)
         val mealCopyViewModel = MealCopyViewModel(object : MealTemplateStore {
             override fun readRaw(): String? = mealCopyPrefs.getString("templates", null)
@@ -979,6 +986,7 @@ class MainActivity : ComponentActivity() {
                 var showWidget by remember { mutableStateOf(false) }
                 var showProve by remember { mutableStateOf(false) }
                 var showPianoCollaudo by remember { mutableStateOf(false) }
+                var showChecklistRemota by remember { mutableStateOf(false) }
                 var showImpostazioni by remember { mutableStateOf(false) }
                 var showMisura by remember { mutableStateOf(false) }
                 var misuraFocusWater by remember { mutableStateOf(false) }
@@ -986,7 +994,7 @@ class MainActivity : ComponentActivity() {
                 val currentDetail = detailKind
                 var showQuickAddGlobal by remember { mutableStateOf(false) }
                 // Passo 473: barra fluttuante a livello di contenitore app.
-                val closeAllScreens: () -> Unit = { showEvoluzione = false; showAllenamento = false; showSeduta = false; showSchede = false; showDiario = false; showAltro = false; showStorici = false; showBackup = false; showAggiornamenti = false; showAccount = false; showAllegati = false; showNotifiche = false; showSicurezza = false; showCancellazione = false; showDiagnostica = false; showRegistro = false; showMisurePers = false; showPianificazione = false; showSostituzioni = false; showCardio = false; showOcr = false; showOcrLabel = false; showBarcode = false; showMealCopy = false; showFoodSearch = false; showDimagrimento = false; showGrafici = false; showHcGranularita = false; showHcSync = false; showFreschezza = false; showAccessibilita = false; showPersonalizzazione = false; showCarico = false; showFormule = false; showStatoSync = false; showGuidaChat = false; showScreenshotQa = false; showFlussiMaestro = false; showAccettazione = false; showWidget = false; showProve = false; showPianoCollaudo = false; showImpostazioni = false; showMisura = false; detailKind = null }
+                val closeAllScreens: () -> Unit = { showEvoluzione = false; showAllenamento = false; showSeduta = false; showSchede = false; showDiario = false; showAltro = false; showStorici = false; showBackup = false; showAggiornamenti = false; showAccount = false; showAllegati = false; showNotifiche = false; showSicurezza = false; showCancellazione = false; showDiagnostica = false; showRegistro = false; showMisurePers = false; showPianificazione = false; showSostituzioni = false; showCardio = false; showOcr = false; showOcrLabel = false; showBarcode = false; showMealCopy = false; showFoodSearch = false; showDimagrimento = false; showGrafici = false; showHcGranularita = false; showHcSync = false; showFreschezza = false; showAccessibilita = false; showPersonalizzazione = false; showCarico = false; showFormule = false; showStatoSync = false; showGuidaChat = false; showScreenshotQa = false; showFlussiMaestro = false; showAccettazione = false; showWidget = false; showProve = false; showPianoCollaudo = false; showChecklistRemota = false; showImpostazioni = false; showMisura = false; detailKind = null }
                 val barSelectedRoute = when {
                     showAllenamento || showSeduta || showSchede -> "allenamento"
                     showDiario -> "diario"
@@ -1528,6 +1536,19 @@ class MainActivity : ComponentActivity() {
                             onAddPrerequisite = { i, p -> deviceTestReadinessViewModel.addPrerequisite(i, p) },
                             onRemovePrerequisite = { i, p -> deviceTestReadinessViewModel.removePrerequisite(i, p) })
                     }
+                } else if (showChecklistRemota) {
+                    val remoteState by remoteNoveltiesViewModel.state.collectAsState()
+                    val currentRemote = remoteState
+                    if (currentRemote == null) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Text("Caricamento dati locali…", color = EvoTokens.Silver)
+                        }
+                    } else {
+                        RemoteNoveltiesScreen(currentRemote,
+                            onBack = { showChecklistRemota = false; altroViewModel.load(); showAltro = true },
+                            onDeclareVerified = { remoteNoveltiesViewModel.declareVerified(it) },
+                            onRemoveVerified = { remoteNoveltiesViewModel.removeVerified(it) })
+                    }
                 } else if (showScreenshotQa) {
                     val screenshotQaState by screenshotQaViewModel.state.collectAsState()
                     val currentScreenshotQa = screenshotQaState
@@ -1803,6 +1824,10 @@ class MainActivity : ComponentActivity() {
                                     showAltro = false
                                     deviceTestReadinessViewModel.load()
                                     showPianoCollaudo = true
+                                } else if (route == "checklistremota") {
+                                    showAltro = false
+                                    remoteNoveltiesViewModel.load()
+                                    showChecklistRemota = true
                                 }
                             })
                     }

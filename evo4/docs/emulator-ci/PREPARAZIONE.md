@@ -1039,3 +1039,9 @@ strumentato è stato eseguito.
 - Checklist di verifica remota delle novita' 784-791 (RemoteNoveltiesChecklistLogic, ui/prove): 9 voci preparate per la prossima sessione remota concordata sul S25 — per ciascuna release, cosa guardare a vista e risultato atteso. Stato onesto per costruzione: una voce risulta verificata solo se il suo id viene dichiarato esplicitamente dopo la vista reale (ignoti e duplicati rifiutati conteggiati); con zero dichiarazioni, verificate = 0 e tutte le voci restano NON provate.
 - Scenario `schermate_chiave` esteso con l'asserzione 475 (checklist remota preparata, mai presunta verificata).
   Scenari (11), artefatti schermate chiave (7) e regressioni da campo (3) invariati.
+
+## Aggiunto al passo 476
+
+- Checklist di verifica remota ora CONSULTABILE IN APP (RemoteNoveltiesScreen + RemoteNoveltiesViewModel, voce «Checklist verifica remota» in Altro): prima del passo 476 la checklist del passo 475 era solo logica pura senza schermata. Le dichiarazioni di vista reale si salvano in locale (SharedPreferences evo4_prove, chiave remote_novelties) con serialize/parse canonici in ordine checklist: id ignoti e duplicati scartati, roundtrip stabile provato su host; senza dichiarazioni lo stato resta 0 verificate, tutte NON provate.
+- Scenario `schermate_chiave` esteso con l'asserzione 476 (checklist remota in app, dichiarazioni persistite, mai verificate dalla sola apertura).
+  Scenari (11), artefatti schermate chiave (7) e regressioni da campo (3) invariati.

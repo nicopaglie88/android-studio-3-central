@@ -75,6 +75,7 @@ val AltroCatalog: List<AltroEntry> = listOf(
     AltroEntry("Widget e scorciatoie", "Widget sulla schermata del telefono e scorciatoie", "widget"),
     AltroEntry("Tracciabilita' prove", "Dove sono registrate le prove dei collaudi", "prove"),
     AltroEntry("Piano di collaudo", "Passi per provare l'app sul telefono", "pianocollaudo"),
+    AltroEntry("Checklist verifica remota", "Novita' da guardare a vista sul telefono, una per una", "checklistremota"),
 )
 
 data class AltroUiState(
