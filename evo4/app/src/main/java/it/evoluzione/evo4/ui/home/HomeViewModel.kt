@@ -27,7 +27,26 @@ class HomeViewModel(
     /** Lotto 511: lo scarico automatico CORPO parte una sola volta per sessione. */
     private var bodyAutoSyncAttempted: Boolean = false
 
+    /** Lotto 518: giorno per cui e' stato fatto l'ultimo caricamento e giorno selezionato. */
+    private var loadedForTodayIso: String? = null
+    private var currentSelectedIso: String? = null
+
+    /**
+     * Lotto 518: la Home torna visibile/in primo piano. Se il giorno
+     * selezionato non e' oggi, o il giorno di calendario e' cambiato
+     * dall'ultimo caricamento, si ricarica su OGGI. Dentro la stessa
+     * sessione la navigazione per data resta libera (nessun reset).
+     */
+    fun onResume() {
+        val today = LocalDate.now()
+        if (HomeDateLogic.shouldResetToToday(currentSelectedIso, today.toString(), loadedForTodayIso)) {
+            load(today, today)
+        }
+    }
+
     fun load(today: LocalDate = LocalDate.now(), selected: LocalDate = today) {
+        loadedForTodayIso = today.toString()
+        currentSelectedIso = (if (selected.isAfter(today)) today else selected).toString()
         viewModelScope.launch {
             // Lotto 511: la Home si pubblica SUBITO dai dati locali
             // (mai bloccata dallo scarico); poi, se il CORPO locale

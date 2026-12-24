@@ -2110,6 +2110,17 @@ class MainActivity : ComponentActivity() {
                 } else {
                     val homeState by viewModel.state.collectAsState()
                     val current = homeState
+                    // Lotto 518: quando la Home torna in primo piano, se il
+                    // giorno selezionato non e' oggi (o il giorno e'
+                    // cambiato con l'app in memoria) si ricarica su OGGI.
+                    val homeLifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+                    androidx.compose.runtime.DisposableEffect(homeLifecycleOwner) {
+                        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+                            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) viewModel.onResume()
+                        }
+                        homeLifecycleOwner.lifecycle.addObserver(observer)
+                        onDispose { homeLifecycleOwner.lifecycle.removeObserver(observer) }
+                    }
                     // Passo 377: ogni stato Home reale alimenta il widget (dati veri + istante
                     // di freschezza) e chiede l'aggiornamento al provider Android reale.
                     LaunchedEffect(current) {
