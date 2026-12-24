@@ -350,25 +350,28 @@ class EvoluzioneViewModel(
                     } else {
                         GoogleHealthRawAuthBridge.historyWindowDates(todayIso)
                     }
+                    // Passo 443: primario, secondario e storico dentro
+                    // il giro passano dal fascio con guardia di
+                    // sessione: se un giro ha gia' toccato la sessione,
+                    // i record persistiti non resuscitano nessun avviso
+                    // superato — come all'apertura (passo 432) e come
+                    // gli esiti (passo 442). Le assegnazioni qui sotto
+                    // conservano le condizioni dei passi 438-441.
+                    val noticeBundle =
+                        it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeNoticeRestore.noticeBundleInRound(
+                            sessionTouched = ghRawResumeOutcomeSessionTouched,
+                            shortRaw = loader(it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeStore.SLOT_SHORT),
+                            historyRaw = loader(it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeStore.SLOT_HISTORY),
+                            shortDates = shortDates,
+                            historyDates = historyDates,
+                            nowEpochMillis = System.currentTimeMillis(),
+                            shortHolderNoticePresent = currentNotice != null,
+                        )
                     if (currentNotice == null) {
-                        ghRawResumeNoticeText =
-                            it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeNoticeRestore.noticeInRound(
-                                shortRaw = loader(it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeStore.SLOT_SHORT),
-                                historyRaw = loader(it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeStore.SLOT_HISTORY),
-                                shortDates = shortDates,
-                                historyDates = historyDates,
-                                nowEpochMillis = System.currentTimeMillis(),
-                            )
+                        ghRawResumeNoticeText = noticeBundle.primary
                     }
                     if (isHistory && ghRawResumeSecondaryNoticeText == null) {
-                        ghRawResumeSecondaryNoticeText =
-                            it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeNoticeRestore.secondaryNoticeInRound(
-                                shortRaw = loader(it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeStore.SLOT_SHORT),
-                                historyRaw = loader(it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeStore.SLOT_HISTORY),
-                                shortDates = shortDates,
-                                historyDates = historyDates,
-                                nowEpochMillis = System.currentTimeMillis(),
-                            )
+                        ghRawResumeSecondaryNoticeText = noticeBundle.secondary
                     }
                     // Passo 440: nei giri dello slot BREVE in cui il
                     // custode breve non dichiara nulla, il primario
@@ -379,14 +382,10 @@ class EvoluzioneViewModel(
                     // regole del passo 433), mai come duplicato del
                     // primario del custode quando questo dichiara.
                     if (!isHistory && currentNotice == null && ghRawResumeSecondaryNoticeText == null) {
-                        ghRawResumeSecondaryNoticeText =
-                            it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeNoticeRestore.secondaryNoticeInShortRound(
-                                shortRaw = loader(it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeStore.SLOT_SHORT),
-                                historyRaw = loader(it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeStore.SLOT_HISTORY),
-                                shortDates = shortDates,
-                                historyDates = historyDates,
-                                nowEpochMillis = System.currentTimeMillis(),
-                            )
+                        // Passo 443: il secondario breve del fascio e'
+                        // lo stesso valore del passo 440
+                        // (secondaryNoticeInShortRound = regole 433).
+                        ghRawResumeSecondaryNoticeText = noticeBundle.secondary
                     }
                     // Passo 439: nei giri dello slot BREVE, con avvisi
                     // su entrambi gli slot, anche l'avviso dello slot
@@ -399,15 +398,10 @@ class EvoluzioneViewModel(
                     // del ripiego 438 e dichiararlo di nuovo lo
                     // duplicherebbe in schermata.
                     if (!isHistory && ghRawResumeHistoryNoticeText == null) {
-                        ghRawResumeHistoryNoticeText =
-                            it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeNoticeRestore.historyNoticeInShortRound(
-                                shortRaw = loader(it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeStore.SLOT_SHORT),
-                                historyRaw = loader(it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeStore.SLOT_HISTORY),
-                                shortDates = shortDates,
-                                historyDates = historyDates,
-                                nowEpochMillis = System.currentTimeMillis(),
-                                shortHolderNoticePresent = currentNotice != null,
-                            )
+                        // Passo 443: lo storico del fascio porta gia'
+                        // la dedup del passo 441 (etichettato solo col
+                        // primario del custode breve).
+                        ghRawResumeHistoryNoticeText = noticeBundle.history
                     }
                 }
             }

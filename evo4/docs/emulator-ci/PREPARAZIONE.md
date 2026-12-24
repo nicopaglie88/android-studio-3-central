@@ -613,3 +613,19 @@ strumentato è stato eseguito.
   sessione non toccata valgono le regole dei passi 436/437.
   Scenari (11), artefatti schermate chiave (7) e regressioni
   da campo (3) invariati.
+
+## Aggiunto al passo 443
+
+- Scenario `schermate_chiave` esteso (fronte 1): anche gli
+  avvisi di ripresa DENTRO IL GIRO rispettano la guardia
+  di sessione (passo 443) — se un giro ha gia' toccato la
+  sessione, un giro successivo non ricalcola dai record
+  persistiti ne' l'avviso primario dal ripiego cross-slot,
+  ne' l'avviso secondario «Avviso slot breve», ne'
+  l'avviso «Avviso slot storico»; il persistito non
+  resuscita un avviso superato, come all'apertura (passo
+  432) e come gli esiti (passo 442); con la sessione non
+  toccata valgono le regole dei passi 438-441, dedup
+  dello storico inclusa.
+  Scenari (11), artefatti schermate chiave (7) e regressioni
+  da campo (3) invariati.

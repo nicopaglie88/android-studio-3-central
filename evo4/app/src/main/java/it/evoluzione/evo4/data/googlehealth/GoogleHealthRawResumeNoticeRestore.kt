@@ -223,6 +223,55 @@ object GoogleHealthRawResumeNoticeRestore {
         return historyNoticeInRound(shortRaw, historyRaw, shortDates, historyDates, nowEpochMillis)
     }
 
+    /** Avvisi dentro un giro (passo 443): primario, secondario breve e storico, o tutti null. */
+    data class InRoundNoticeBundle(
+        val primary: String?,
+        val secondary: String?,
+        val history: String?,
+    )
+
+    /**
+     * Passo 443 (fronte 1): AVVISI DENTRO IL GIRO CON GUARDIA
+     * DI SESSIONE. Difetto trovato rileggendo il percorso dei
+     * passi 438-441 alla luce del passo 442: gli esiti dentro il
+     * giro hanno la guardia di sessione (442), gli AVVISI dentro
+     * il giro no — i wrapper 438/439/440/441 passavano
+     * sessionTouched = false fisso, mentre all'apertura la
+     * guardia c'e' (passo 432, stessa bandiera di sessione usata
+     * in EvoluzioneViewModel anche per gli avvisi). Scenario
+     * reale: un primo giro tocca la sessione e supera gli avvisi
+     * persistiti (ripresa completata o scartata nel giro); un
+     * giro successivo dell'altro slot, col custode che non
+     * dichiara nulla, ricalcolava primario, secondario e
+     * storico dai record persistiti, resuscitando un avviso che
+     * la sessione corrente aveva gia' superato. Qui la scelta
+     * e' pura e completa: sessione toccata = fascio tutto null
+     * (valgono gli avvisi di sessione, mai il persistito);
+     * sessione non toccata = le regole dei passi 438-441
+     * invariate — primario dal ripiego cross-slot, secondario
+     * breve etichettato, storico etichettato SOLO col primario
+     * del custode breve (dedup del passo 441) — mai avvisi
+     * inventati o duplicati.
+     */
+    fun noticeBundleInRound(
+        sessionTouched: Boolean,
+        shortRaw: String?,
+        historyRaw: String?,
+        shortDates: List<String>,
+        historyDates: List<String>,
+        nowEpochMillis: Long,
+        shortHolderNoticePresent: Boolean,
+    ): InRoundNoticeBundle {
+        if (sessionTouched) return InRoundNoticeBundle(null, null, null)
+        return InRoundNoticeBundle(
+            primary = noticeInRound(shortRaw, historyRaw, shortDates, historyDates, nowEpochMillis),
+            secondary = secondaryNoticeInRound(shortRaw, historyRaw, shortDates, historyDates, nowEpochMillis),
+            history = historyNoticeInShortRound(
+                shortRaw, historyRaw, shortDates, historyDates, nowEpochMillis, shortHolderNoticePresent,
+            ),
+        )
+    }
+
     private fun slotNotice(raw: String?, dates: List<String>, nowEpochMillis: Long): String? {
         val rec = GoogleHealthRawResumeStore.parse(raw) ?: return null
         return GoogleHealthRawResumeNotice.noticeFor(
