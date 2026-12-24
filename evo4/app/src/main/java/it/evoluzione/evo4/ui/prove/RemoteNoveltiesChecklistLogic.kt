@@ -1,10 +1,10 @@
 package it.evoluzione.evo4.ui.prove
 
 /**
- * CHECKLIST DI VERIFICA REMOTA DELLE NOVITA' 784-797 (passo 475,
- * estesa ai passi 478 e 480 con le novita' 793-797; preparazione alla
+ * CHECKLIST DI VERIFICA REMOTA DELLE NOVITA' 784-798 (passo 475,
+ * estesa ai passi 478, 480 e 481 con le novita' 793-798; preparazione alla
  * prossima sessione remota concordata sul S25).
- * - elenca SOLO le novita' chiuse su host nelle release 784-797 che
+ * - elenca SOLO le novita' chiuse su host nelle release 784-798 che
  *   restano dichiarate «non provate» nel cancello di release: cosa
  *   guardare a vista sul dispositivo e cosa deve risultare;
  * - una voce risulta verificata SOLO se il suo id viene dichiarato
@@ -116,6 +116,13 @@ val RemoteNoveltiesChecklist: List<RemoteNoveltyItem> = listOf(
         whatToCheck = "In Evoluzione toccare «Aggiorna (Health Connect + server)» e leggere lo stato che compare",
         expected = "Parte subito la rilettura Health Connect sul telefono; lo stato dichiara onestamente che il segnalino server non e' ancora attivo (richiesta server NON registrata); mai «aggiornato» alla sola pressione del tasto",
     ),
+    RemoteNoveltyItem(
+        itemId = "NOV-798-AGGIORNA-HOME",
+        release = "EVO4-798",
+        title = "Riga Aggiorna in Home al posto della striscia sync",
+        whatToCheck = "In Home guardare la riga in alto dove prima c'era «Sync non collegata · dati locali sul telefono» e toccarla",
+        expected = "La riga mostra «Zepp» da una parte e «Health» dall'altra separate da una barretta verticale corta, ed e' piu' stretta in verticale delle card; il contorno e' verde se entrambi i canali sono aggiornati, giallo se uno solo, rosso se nessuno, coerente con i LED delle sezioni; il tocco avvia l'aggiornamento manuale di entrambi i canali (stesso comando del tasto in Evoluzione); i distintivi sono testuali (Z arancio, H blu): le icone originali delle app Zepp e Google Health non sono asset del progetto",
+    ),
 )
 
 data class RemoteNoveltiesState(
@@ -151,11 +158,11 @@ fun buildRemoteNoveltiesState(declaredVerifiedIds: List<String>): RemoteNoveltie
         allVerified = all,
         statusText = when {
             verified.isEmpty() ->
-                "Verifica remota novita' 784-797: ${RemoteNoveltiesChecklist.size} voci preparate, 0 verificate a vista — tutte NON provate sul dispositivo, mai presunte"
+                "Verifica remota novita' 784-798: ${RemoteNoveltiesChecklist.size} voci preparate, 0 verificate a vista — tutte NON provate sul dispositivo, mai presunte"
             all ->
-                "Verifica remota novita' 784-797: tutte le ${verified.size} voci dichiarate verificate a vista sul dispositivo"
+                "Verifica remota novita' 784-798: tutte le ${verified.size} voci dichiarate verificate a vista sul dispositivo"
             else ->
-                "Verifica remota novita' 784-797: ${verified.size}/${RemoteNoveltiesChecklist.size} voci dichiarate verificate a vista; le altre restano NON provate, mai presunte"
+                "Verifica remota novita' 784-798: ${verified.size}/${RemoteNoveltiesChecklist.size} voci dichiarate verificate a vista; le altre restano NON provate, mai presunte"
         },
     )
 }

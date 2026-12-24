@@ -1071,3 +1071,9 @@ strumentato è stato eseguito.
 - Checklist di verifica remota estesa alla novita' 797 (NOV-797-AGGIORNA): 13 voci, intervallo 784-797; le dichiarazioni salvate per le voci precedenti restano valide (parse canonico in ordine checklist), la nuova voce parte NON verificata.
 - Scenario `schermate_chiave` esteso con le asserzioni 480 (riga Aggiorna in Home; checklist 797).
   Scenari (11), artefatti schermate chiave (7) e regressioni da campo (3) invariati.
+
+## Aggiunto al passo 481
+
+- Checklist di verifica remota estesa alla novita' 798 (NOV-798-AGGIORNA-HOME: riga Aggiorna in Home al posto della striscia sync, Zepp | Health con barretta corta, contorno verde/giallo/rosso dai LED dei canali, tocco = aggiornamento manuale di entrambi i canali; distintivi testuali, icone originali non asset del progetto): 14 voci, intervallo 784-798; le dichiarazioni salvate per le voci precedenti restano valide (parse canonico in ordine checklist), la nuova voce parte NON verificata.
+- Scenario `schermate_chiave` esteso con l'asserzione 481 (checklist 798, dichiarazioni legacy valide).
+  Scenari (11), artefatti schermate chiave (7) e regressioni da campo (3) invariati.
