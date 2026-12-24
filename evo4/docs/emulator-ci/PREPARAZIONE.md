@@ -539,3 +539,18 @@ strumentato è stato eseguito.
   mai duplicati o stanti inventati.
   Scenari (11), artefatti schermate chiave (7) e regressioni
   da campo (3) invariati.
+
+## Aggiunto al passo 438
+
+- Scenario `schermate_chiave` esteso (fronte 1): anche DENTRO
+  IL GIRO gli AVVISI di ripresa seguono le regole dell'apertura
+  (passi 432/433) — se il custode dello slot del giro non
+  dichiara nulla, l'avviso persistito dell'altro slot (parziale
+  in attesa, scarto per altra finestra o record STANTIO)
+  compare come primario; nei giri dello slot storico, con
+  avvisi su entrambi gli slot, compare anche l'avviso
+  secondario «Avviso slot breve»; l'avviso di sessione del
+  custode resta primario quando presente; mai avvisi inventati
+  o duplicati.
+  Scenari (11), artefatti schermate chiave (7) e regressioni
+  da campo (3) invariati.

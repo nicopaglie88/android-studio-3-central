@@ -330,7 +330,57 @@ class EvoluzioneViewModel(
         // Passo 421: l'avviso di ripresa si calcola PRIMA del candidato
         // (che puo' svuotare il custode per stantio): la decisione del
         // passo 420 diventa cosi' visibile in schermata, mai silenziosa.
-        ghRawResumeNoticeText = holder.noticeFor(dates, System.currentTimeMillis())
+        val currentNotice = holder.noticeFor(dates, System.currentTimeMillis())
+        ghRawResumeNoticeText = currentNotice
+        // Passo 438: dentro il giro l'avviso non viene piu' dal solo
+        // custode dello slot del giro. Se quel custode non dichiara
+        // nulla, l'avviso persistito dell'altro slot (parziale in
+        // attesa o scarto dichiarato, passi 432/421) torna come
+        // primario via noticeInRound; nei giri dello slot storico,
+        // con avvisi su entrambi gli slot, anche l'avviso secondario
+        // dello slot breve (passo 433) si dichiara via
+        // secondaryNoticeInRound. Le finestre sono quelle reali:
+        // la finestra del giro per il suo slot, le finestre
+        // standard (refetch breve / storica del ponte auth) per
+        // l'altro slot, come al ripristino all'apertura (432).
+        if (currentNotice == null || ghRawResumeSecondaryNoticeText == null) {
+            rawResumeLoader?.let { loader ->
+                runCatching {
+                    val todayIso = LocalDate.now().toString()
+                    val isHistory = slot == it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeStore.SLOT_HISTORY
+                    val shortDates = if (isHistory) {
+                        GoogleHealthRawRefetchWindow.windowDates(todayIso, ghRawLastBuild)
+                    } else {
+                        dates
+                    }
+                    val historyDates = if (isHistory) {
+                        dates
+                    } else {
+                        GoogleHealthRawAuthBridge.historyWindowDates(todayIso)
+                    }
+                    if (currentNotice == null) {
+                        ghRawResumeNoticeText =
+                            it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeNoticeRestore.noticeInRound(
+                                shortRaw = loader(it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeStore.SLOT_SHORT),
+                                historyRaw = loader(it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeStore.SLOT_HISTORY),
+                                shortDates = shortDates,
+                                historyDates = historyDates,
+                                nowEpochMillis = System.currentTimeMillis(),
+                            )
+                    }
+                    if (isHistory && ghRawResumeSecondaryNoticeText == null) {
+                        ghRawResumeSecondaryNoticeText =
+                            it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeNoticeRestore.secondaryNoticeInRound(
+                                shortRaw = loader(it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeStore.SLOT_SHORT),
+                                historyRaw = loader(it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeStore.SLOT_HISTORY),
+                                shortDates = shortDates,
+                                historyDates = historyDates,
+                                nowEpochMillis = System.currentTimeMillis(),
+                            )
+                    }
+                }
+            }
+        }
         // Passo 420: candidato con controllo di stantio sull'orologio reale.
         val candidate = holder.candidateFor(dates, System.currentTimeMillis())
         val resumeReader = if (candidate != null) resolveRawResumeReader() else null

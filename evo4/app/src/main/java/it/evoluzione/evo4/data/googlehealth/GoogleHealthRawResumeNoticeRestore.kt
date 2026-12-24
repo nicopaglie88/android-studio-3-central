@@ -67,6 +67,63 @@ object GoogleHealthRawResumeNoticeRestore {
         return "Avviso slot breve: $shortNotice"
     }
 
+    /**
+     * Passo 438 (fronte 1): AVVISO PRIMARIO DENTRO IL GIRO.
+     * Anello residuo dei passi 432/437: dentro un giro l'avviso
+     * veniva dal SOLO custode dello slot del giro
+     * (holder.noticeFor): se quel custode era vuoto, l'avviso
+     * dell'ALTRO slot — un parziale persistito in attesa di
+     * ripresa, o il suo scarto dichiarato — spariva dalla
+     * schermata proprio durante il giro, mentre all'apertura
+     * (passo 432) sarebbe stato dichiarato. Qui la scelta e' la
+     * stessa dell'apertura senza sessione toccata
+     * ([noticeAtOpen]): precedenza allo storico, scarto e
+     * stantio dichiarati, mai un avviso inventato. Il chiamante
+     * la usa SOLO come ripiego quando l'avviso del custode del
+     * giro e' nullo: l'avviso di sessione resta primario.
+     */
+    fun noticeInRound(
+        shortRaw: String?,
+        historyRaw: String?,
+        shortDates: List<String>,
+        historyDates: List<String>,
+        nowEpochMillis: Long,
+    ): String? = noticeAtOpen(
+        sessionTouched = false,
+        shortRaw = shortRaw,
+        historyRaw = historyRaw,
+        shortDates = shortDates,
+        historyDates = historyDates,
+        nowEpochMillis = nowEpochMillis,
+    )
+
+    /**
+     * Passo 438 (fronte 1): AVVISO SECONDARIO DENTRO IL GIRO.
+     * Stesso anello per l'avviso secondario del passo 433: con
+     * avvisi su entrambi gli slot, dentro un giro si vedeva solo
+     * quello dello slot del giro e l'avviso dello slot breve
+     * spariva. Qui valgono le regole dell'apertura senza
+     * sessione toccata ([secondaryNoticeAtOpen]): entrambi gli
+     * slot con avviso = avviso breve etichettato; altrimenti
+     * null, mai un duplicato o un avviso inventato. Il
+     * chiamante la usa nei giri dello slot STORICO, dove
+     * l'avviso primario e' quello storico.
+     */
+    fun secondaryNoticeInRound(
+        shortRaw: String?,
+        historyRaw: String?,
+        shortDates: List<String>,
+        historyDates: List<String>,
+        nowEpochMillis: Long,
+    ): String? = secondaryNoticeAtOpen(
+        sessionTouched = false,
+        shortRaw = shortRaw,
+        historyRaw = historyRaw,
+        shortDates = shortDates,
+        historyDates = historyDates,
+        nowEpochMillis = nowEpochMillis,
+    )
+
     private fun slotNotice(raw: String?, dates: List<String>, nowEpochMillis: Long): String? {
         val rec = GoogleHealthRawResumeStore.parse(raw) ?: return null
         return GoogleHealthRawResumeNotice.noticeFor(
