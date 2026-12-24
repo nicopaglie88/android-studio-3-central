@@ -43,6 +43,17 @@ data class HomeWeekInput(
     val historySnapshots: List<DaySnapshot> = emptyList(),
     val historyDiaries: Map<String, DayDiary> = emptyMap(),
     /**
+     * Lotto 508: snapshot per la sezione CORPO sull'intera finestra
+     * storica reale (da ottobre 2026, la stessa scaricata dal lotto
+     * 507), separati dallo storico di 35 giorni dell'analisi del
+     * mattino. La regola di Nicola vuole in CORPO SEMPRE l'ultimo
+     * valore reale per metrica: con la sola finestra di 35 giorni,
+     * un ultimo set BIA piu' vecchio tornerebbe «N/D» pur essendo
+     * nello store locale. Vuoti = la dashboard usa lo storico
+     * ordinario (comportamento precedente, mai valori inventati).
+     */
+    val bodySnapshots: List<DaySnapshot> = emptyList(),
+    /**
      * Navigazione per data (passo 468): giorno scelto in Home; null o
      * oggi = vista di oggi. Per un altro giorno il ViewModel passa
      * anche snapshot e diario di quel giorno esatto, cosi' valori e
@@ -150,7 +161,12 @@ fun assembleHome(input: HomeWeekInput): HomeState {
     // ViewModel); vista di un altro giorno (navigazione per data) =
     // valori e LED del giorno scelto. La Home mostra SOLO questa,
     // analisi e trend restano calcolati per il dettaglio/Evoluzione.
-    val dashHistory = morningSnapshots.ifEmpty { input.weekSnapshots }
+    // Lotto 508: per la dashboard, lo storico CORPO completo (da
+    // ottobre 2026) si fonde con quello ordinario per data; a parita'
+    // di data vince lo snapshot ordinario (stesso store, stessa riga).
+    // L'analisi del mattino continua a usare SOLO morningSnapshots.
+    val dashHistory = (input.bodySnapshots + morningSnapshots.ifEmpty { input.weekSnapshots })
+        .associateBy { it.recordDate }.values.toList()
     val selectedIso = input.selectedIso?.takeIf { it != todayIso }
     val dashboard = if (selectedIso == null) {
         buildDashboard(

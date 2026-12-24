@@ -41,6 +41,12 @@ class HomeViewModel(
             // 28 + settimana acuta), diari per gli stessi giorni presenti.
             val historyStartIso = today.minusDays(34).toString()
             val historySnapshots = repository.snapshotsBetween(historyStartIso, todayIso)
+            // Lotto 508: sezione CORPO sull'intera finestra storica
+            // reale scaricata dal lotto 507 (da ottobre 2026): l'ultimo
+            // valore reale per metrica resta visibile anche oltre i
+            // 35 giorni dello storico dell'analisi del mattino.
+            val bodySnapshots = repository.snapshotsBetween(
+                it.evoluzione.evo4.data.sync.DailyHistorySyncLogic.HISTORY_START_ISO, todayIso)
             val historyDiaries = historySnapshots.associate { snap ->
                 snap.recordDate to repository.diary(snap.recordDate)
             }
@@ -63,6 +69,7 @@ class HomeViewModel(
                     settings = settingsProvider(),
                     historySnapshots = historySnapshots,
                     historyDiaries = historyDiaries,
+                    bodySnapshots = bodySnapshots,
                     selectedIso = selectedIso,
                     nowMinutesOfDay = java.time.LocalTime.now().let { it.hour * 60 + it.minute },
                     selectedSnapshot = if (selectedIso != todayIso) repository.snapshot(selectedIso) else null,
