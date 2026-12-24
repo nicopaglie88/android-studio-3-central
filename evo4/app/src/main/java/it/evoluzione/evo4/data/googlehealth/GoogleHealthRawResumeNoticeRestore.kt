@@ -393,6 +393,55 @@ object GoogleHealthRawResumeNoticeRestore {
         )
     }
 
+    /**
+     * Passo 451 (fronte 1): FASCIO AVVISI PER IL GIRO DELLO
+     * SLOT STORICO SENZA FLAG BREVE. Fatto verificato
+     * rileggendo [noticeBundleInRoundForSlots] e provato dal
+     * check host del passo 451: nei giri dello slot STORICO
+     * l'esito del fascio NON dipende dal flag del custode
+     * breve — il secondario breve nei giri storici vale
+     * sempre (regola 433), lo storico etichettato e' sempre
+     * scartato, il primario dipende solo dal custode del
+     * giro. Eppure il sito di chiamata del passo 450
+     * calcolava quel flag interrogando il custode breve LIVE
+     * sulla sua finestra: un'interrogazione inutile e
+     * fuorviante, perche' quel custode e' ripristinato dal
+     * suo record solo se un giro breve e' gia' partito in
+     * questa sessione (ensureRawResumeRestored ripristina
+     * solo il custode dello slot del giro) — in una sessione
+     * che parte dal giro storico il flag sarebbe «custode
+     * breve muto» anche con un record breve valido, e un
+     * futuro uso del fascio potrebbe prenderlo per vero.
+     * Qui il giro storico ha la sua funzione SENZA flag
+     * breve: primario dal ripiego solo col custode storico
+     * vuoto, secondario breve con le regole 433, storico
+     * etichettato mai, guardia di sessione 443. Il check del
+     * passo 451 prova che l'esito e' IDENTICO a
+     * [noticeBundleInRoundForSlots] con flag breve vero e
+     * con flag breve falso, su ogni combinazione di record:
+     * il flag breve nei giri storici non decide nulla e non
+     * va ne' calcolato ne' passato.
+     */
+    fun noticeBundleInHistoryRound(
+        sessionTouched: Boolean,
+        roundHolderNoticePresent: Boolean,
+        shortRaw: String?,
+        historyRaw: String?,
+        shortDates: List<String>,
+        historyDates: List<String>,
+        nowEpochMillis: Long,
+    ): SlotNoticeBundle = noticeBundleInRoundForSlots(
+        sessionTouched = sessionTouched,
+        isHistory = true,
+        roundHolderNoticePresent = roundHolderNoticePresent,
+        shortHolderNoticePresent = false,
+        shortRaw = shortRaw,
+        historyRaw = historyRaw,
+        shortDates = shortDates,
+        historyDates = historyDates,
+        nowEpochMillis = nowEpochMillis,
+    )
+
     /** Compagni persistiti che restano validi DOPO un giro (passo 445). */
     data class RoundNoticeCompanions(
         val secondary: String?,

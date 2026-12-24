@@ -739,3 +739,19 @@ strumentato è stato eseguito.
   unico flag, mai un avviso duplicato o inventato.
   Scenari (11), artefatti schermate chiave (7) e regressioni
   da campo (3) invariati.
+
+## Aggiunto al passo 451
+
+- Scenario `schermate_chiave` esteso (fronte 1): il fascio
+  avvisi del giro dello slot storico non chiede il flag
+  del custode breve (passo 451) — nei giri storici l'esito
+  del fascio e' identico con flag breve vero o falso
+  (secondario breve sempre, regole del passo 433; storico
+  etichettato mai; primario dal solo custode del giro),
+  quindi il custode breve live, ripristinato solo se un
+  giro breve e' gia' partito nella sessione, non viene
+  interrogato per un valore che non decide nulla; mai un
+  flag calcolato e ignorato, mai un avviso duplicato o
+  inventato.
+  Scenari (11), artefatti schermate chiave (7) e regressioni
+  da campo (3) invariati.
