@@ -1052,3 +1052,9 @@ strumentato è stato eseguito.
 - Ricerca alimenti nel modulo «Aggiungi voce al pasto» del Diario (DiarioFoodSearchLogic + DiarioViewModel.searchItemFood): stessa ricerca della chat alimenti (database integrato/storico prima, Open Food Facts automatico poi, stesso fetcher condiviso in MainActivity), lista selezionabile, compilazione campi scalata sulla quantita' scritta, stati onesti (rete != non trovato).
 - Scenario `schermate_chiave` esteso con le asserzioni 477 (barra allungata/risollevata; ricerca nel Diario).
   Scenari (11), artefatti schermate chiave (7) e regressioni da campo (3) invariati.
+
+## Aggiunto al passo 478
+
+- Checklist di verifica remota ESTESA alle novita' 793-794 (RemoteNoveltiesChecklistLogic): da 9 a 12 voci — NOV-793-CHECKLIST (checklist consultabile in app, dichiarazioni persistite), NOV-794-BARRA2 (barra allungata/risollevata, 5 voci intere senza scorrimento), NOV-794-DIARIO (ricerca alimenti nel modulo del Diario). Le dichiarazioni gia' salvate per le voci 784-791 restano valide (parse canonico in ordine checklist); le nuove voci partono NON verificate, mai presunte.
+- Scenario `schermate_chiave` esteso con l'asserzione 478 (checklist 784-794, 12 voci, dichiarazioni legacy valide).
+  Scenari (11), artefatti schermate chiave (7) e regressioni da campo (3) invariati.

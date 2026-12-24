@@ -20,7 +20,7 @@ import it.evoluzione.evo4.ui.theme.EvoTokens
 
 /**
  * Sezione «Checklist verifica remota» (passo 476): rende in app la
- * checklist delle novita' 784-791 (passo 475), finora solo logica
+ * checklist delle novita' 784-794 (passi 475+478), finora solo logica
  * pura senza schermata. Durante la sessione remota concordata sul
  * S25 ogni voce si dichiara verificata SOLO dopo la vista reale;
  * le dichiarazioni sono salvate in locale. Senza dichiarazioni:

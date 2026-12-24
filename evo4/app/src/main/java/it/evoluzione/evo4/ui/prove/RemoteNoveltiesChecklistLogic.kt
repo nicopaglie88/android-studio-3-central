@@ -1,9 +1,10 @@
 package it.evoluzione.evo4.ui.prove
 
 /**
- * CHECKLIST DI VERIFICA REMOTA DELLE NOVITA' 784-791 (passo 475,
- * preparazione alla prossima sessione remota concordata sul S25).
- * - elenca SOLO le novita' chiuse su host nelle release 784-791 che
+ * CHECKLIST DI VERIFICA REMOTA DELLE NOVITA' 784-794 (passo 475,
+ * estesa al passo 478 con le novita' 793-794; preparazione alla
+ * prossima sessione remota concordata sul S25).
+ * - elenca SOLO le novita' chiuse su host nelle release 784-794 che
  *   restano dichiarate «non provate» nel cancello di release: cosa
  *   guardare a vista sul dispositivo e cosa deve risultare;
  * - una voce risulta verificata SOLO se il suo id viene dichiarato
@@ -87,6 +88,27 @@ val RemoteNoveltiesChecklist: List<RemoteNoveltyItem> = listOf(
         whatToCheck = "In una schermata secondaria lunga (es. Diario o Storici) scorrere fino in fondo",
         expected = "L'ultima riga si legge per intero sopra la barra fluttuante, mai coperta, in ogni schermata e non solo in Home",
     ),
+    RemoteNoveltyItem(
+        itemId = "NOV-793-CHECKLIST",
+        release = "EVO4-793",
+        title = "Checklist di verifica remota consultabile in app",
+        whatToCheck = "Aprire Altro > Checklist verifica remota, dichiarare una voce dopo averla guardata a vista, chiudere e riaprire la schermata",
+        expected = "La schermata elenca tutte le voci con release, cosa guardare e atteso; la dichiarazione resta salvata alla riapertura; senza dichiarazioni lo stato resta 0 verificate, mai una voce presunta verificata dalla sola apertura",
+    ),
+    RemoteNoveltyItem(
+        itemId = "NOV-794-BARRA2",
+        release = "EVO4-794",
+        title = "Barra fluttuante allungata e risollevata",
+        whatToCheck = "Guardare la barra in basso in Home e in una schermata secondaria",
+        expected = "Le 5 voci entrano intere senza scorrimento orizzontale (Altro compresa, mai tagliata al bordo) e la barra sta un po' piu' sollevata dal bordo inferiore, sempre sopra la barra di navigazione di sistema",
+    ),
+    RemoteNoveltyItem(
+        itemId = "NOV-794-DIARIO",
+        release = "EVO4-794",
+        title = "Ricerca alimenti nel modulo del Diario",
+        whatToCheck = "In Diario, nel modulo Aggiungi voce al pasto, scrivere un alimento nel campo Alimento e toccare CERCA ALIMENTO, poi scegliere un risultato",
+        expected = "Parte la stessa ricerca della chat alimenti (prima database integrato/storico, poi Open Food Facts con lista selezionabile); il risultato scelto compila i campi del modulo scalati sulla quantita' scritta, modificabili a mano; un guasto di rete si dichiara come ricerca non riuscita, mai come non trovato",
+    ),
 )
 
 data class RemoteNoveltiesState(
@@ -122,11 +144,11 @@ fun buildRemoteNoveltiesState(declaredVerifiedIds: List<String>): RemoteNoveltie
         allVerified = all,
         statusText = when {
             verified.isEmpty() ->
-                "Verifica remota novita' 784-791: ${RemoteNoveltiesChecklist.size} voci preparate, 0 verificate a vista — tutte NON provate sul dispositivo, mai presunte"
+                "Verifica remota novita' 784-794: ${RemoteNoveltiesChecklist.size} voci preparate, 0 verificate a vista — tutte NON provate sul dispositivo, mai presunte"
             all ->
-                "Verifica remota novita' 784-791: tutte le ${verified.size} voci dichiarate verificate a vista sul dispositivo"
+                "Verifica remota novita' 784-794: tutte le ${verified.size} voci dichiarate verificate a vista sul dispositivo"
             else ->
-                "Verifica remota novita' 784-791: ${verified.size}/${RemoteNoveltiesChecklist.size} voci dichiarate verificate a vista; le altre restano NON provate, mai presunte"
+                "Verifica remota novita' 784-794: ${verified.size}/${RemoteNoveltiesChecklist.size} voci dichiarate verificate a vista; le altre restano NON provate, mai presunte"
         },
     )
 }
