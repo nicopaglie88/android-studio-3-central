@@ -54,6 +54,38 @@ object SessionServiceLogic {
     /** Ripartenza dopo kill di sistema: solo se era attivo per scelta esplicita. */
     fun shouldRestartAfterKill(wasRunningPersisted: Boolean): Boolean = wasRunningPersisted
 
+    // Lotto 515 (rilievo B verifica remota 826): dopo l'AGGIORNAMENTO
+    // dell'app (MY_PACKAGE_REPLACED) o il RIAVVIO del telefono
+    // (BOOT_COMPLETED) il processo muore e il servizio foreground non
+    // riparte da solo: sul campo il monitoraggio e' rimasto «collegato
+    // ma FERMO» finche' Nicola non ha toccato «Avvia monitoraggio».
+    const val ACTION_PACKAGE_REPLACED: String = "android.intent.action.MY_PACKAGE_REPLACED"
+    const val ACTION_BOOT_COMPLETED: String = "android.intent.action.BOOT_COMPLETED"
+    const val PERMISSION_RECEIVE_BOOT_COMPLETED: String = "android.permission.RECEIVE_BOOT_COMPLETED"
+
+    /** Azioni di sistema che possono far ripartire il monitoraggio. */
+    fun systemRestartActions(): List<String> = listOf(ACTION_PACKAGE_REPLACED, ACTION_BOOT_COMPLETED)
+
+    /**
+     * Ripartenza dopo update app / boot: SOLO per le azioni di
+     * sistema note e SOLO se il flag persistito dice che il
+     * monitoraggio era attivo (scelta esplicita di Nicola); mai
+     * per default, mai per azioni sconosciute.
+     */
+    fun shouldRestartAfterSystemEvent(wasRunningPersisted: Boolean, action: String?): Boolean =
+        wasRunningPersisted && action in systemRestartActions()
+
+    /** Frammenti che il manifest deve dichiarare per la ripartenza (check host sul manifest reale). */
+    fun restartManifestFragments(): List<String> = listOf(
+        PERMISSION_RECEIVE_BOOT_COMPLETED,
+        "SessionMonitorRestartReceiver",
+        ACTION_PACKAGE_REPLACED,
+        ACTION_BOOT_COMPLETED,
+    )
+
+    fun missingRestartDeclarations(manifestText: String): List<String> =
+        restartManifestFragments().filter { it !in manifestText }
+
     fun notificationTitle(): String = "EVO 4.0 — monitoraggio sessioni"
 
     /** Testo notifica dallo stato vero: riusa lo statusText onesto del monitoraggio. */

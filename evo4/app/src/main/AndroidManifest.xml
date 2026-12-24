@@ -26,6 +26,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_HEALTH" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Ripartenza monitoraggio dopo update app / boot (lotto 515). -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <queries>
         <package android:name="com.google.android.apps.healthdata" />
@@ -64,6 +66,13 @@
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/evo_file_paths" />
         </provider>
+        <!-- Ripartenza monitoraggio (lotto 515): solo se era attivo. -->
+        <receiver android:name=".ui.sessioni.SessionMonitorRestartReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
         <!-- Servizio foreground monitoraggio sessioni (passo 360). -->
         <service android:name=".ui.sessioni.SessionMonitorService" android:exported="false"
             android:foregroundServiceType="health" />
