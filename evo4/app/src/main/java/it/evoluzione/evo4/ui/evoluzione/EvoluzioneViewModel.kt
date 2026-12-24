@@ -990,8 +990,8 @@ class EvoluzioneViewModel(
             manualRefreshText = hcPart + when (result?.outcome) {
                 it.evoluzione.evo4.data.remote.RefreshSignalSendOutcome.REGISTERED -> {
                     manualRefreshRequestId = result.request?.id
-                    result.request?.let {
-                        it.evoluzione.evo4.data.remote.RefreshRequestLogic.statusText(it)
+                    result.request?.let { req ->
+                        it.evoluzione.evo4.data.remote.RefreshRequestLogic.statusText(req)
                     } ?: "Richiesta registrata: aggiornamento Google Health e Zepp in arrivo entro pochi minuti. Non ancora aggiornato."
                 }
                 it.evoluzione.evo4.data.remote.RefreshSignalSendOutcome.NO_SESSION ->
