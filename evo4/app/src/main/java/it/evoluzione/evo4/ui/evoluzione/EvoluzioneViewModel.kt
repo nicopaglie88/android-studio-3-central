@@ -355,52 +355,33 @@ class EvoluzioneViewModel(
                     // sessione: se un giro ha gia' toccato la sessione,
                     // i record persistiti non resuscitano nessun avviso
                     // superato — come all'apertura (passo 432) e come
-                    // gli esiti (passo 442). Le assegnazioni qui sotto
-                    // conservano le condizioni dei passi 438-441.
+                    // gli esiti (passo 442).
+                    // Passo 444: il fascio e' consapevole dello slot
+                    // del giro: restituisce SOLO cio' che questo giro
+                    // deve assegnare (primario solo col custode vuoto,
+                    // secondario breve nei giri storici o nei brevi
+                    // col custode vuoto — passo 440 —, storico
+                    // etichettato solo nei giri brevi col primario del
+                    // custode — passi 439/441), mai valori da ignorare
+                    // a memoria come col fascio 443.
                     val noticeBundle =
-                        it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeNoticeRestore.noticeBundleInRound(
+                        it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeNoticeRestore.noticeBundleInRoundForSlot(
                             sessionTouched = ghRawResumeOutcomeSessionTouched,
+                            isHistory = isHistory,
+                            shortHolderNoticePresent = currentNotice != null,
                             shortRaw = loader(it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeStore.SLOT_SHORT),
                             historyRaw = loader(it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeStore.SLOT_HISTORY),
                             shortDates = shortDates,
                             historyDates = historyDates,
                             nowEpochMillis = System.currentTimeMillis(),
-                            shortHolderNoticePresent = currentNotice != null,
                         )
                     if (currentNotice == null) {
                         ghRawResumeNoticeText = noticeBundle.primary
                     }
-                    if (isHistory && ghRawResumeSecondaryNoticeText == null) {
+                    if (ghRawResumeSecondaryNoticeText == null) {
                         ghRawResumeSecondaryNoticeText = noticeBundle.secondary
                     }
-                    // Passo 440: nei giri dello slot BREVE in cui il
-                    // custode breve non dichiara nulla, il primario
-                    // qui sopra arriva dal ripiego cross-slot (438)
-                    // che con entrambi gli slot sceglie lo storico:
-                    // l'avviso dello slot breve si dichiara allora
-                    // come secondario (secondaryNoticeInShortRound,
-                    // regole del passo 433), mai come duplicato del
-                    // primario del custode quando questo dichiara.
-                    if (!isHistory && currentNotice == null && ghRawResumeSecondaryNoticeText == null) {
-                        // Passo 443: il secondario breve del fascio e'
-                        // lo stesso valore del passo 440
-                        // (secondaryNoticeInShortRound = regole 433).
-                        ghRawResumeSecondaryNoticeText = noticeBundle.secondary
-                    }
-                    // Passo 439: nei giri dello slot BREVE, con avvisi
-                    // su entrambi gli slot, anche l'avviso dello slot
-                    // storico si dichiara, simmetrico al secondario
-                    // breve dei giri storici. Passo 441: la chiamata
-                    // passa da historyNoticeInShortRound, che torna
-                    // l'avviso storico etichettato SOLO se il primario
-                    // del giro e' l'avviso del custode breve; col
-                    // custode vuoto il primario e' gia' lo storico
-                    // del ripiego 438 e dichiararlo di nuovo lo
-                    // duplicherebbe in schermata.
-                    if (!isHistory && ghRawResumeHistoryNoticeText == null) {
-                        // Passo 443: lo storico del fascio porta gia'
-                        // la dedup del passo 441 (etichettato solo col
-                        // primario del custode breve).
+                    if (ghRawResumeHistoryNoticeText == null) {
                         ghRawResumeHistoryNoticeText = noticeBundle.history
                     }
                 }

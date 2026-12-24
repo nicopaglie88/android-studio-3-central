@@ -272,6 +272,67 @@ object GoogleHealthRawResumeNoticeRestore {
         )
     }
 
+    /** Avvisi dentro un giro per lo slot del giro (passo 444): solo cio' che il giro deve assegnare. */
+    data class SlotNoticeBundle(
+        val primary: String?,
+        val secondary: String?,
+        val history: String?,
+    )
+
+    /**
+     * Passo 444 (fronte 1): FASCIO AVVISI CONSAPEVOLE DELLO SLOT
+     * DEL GIRO. Difetto trovato rileggendo il sito di chiamata
+     * del passo 443 in EvoluzioneViewModel: il fascio 443
+     * restituiva anche valori che il chiamante doveva ricordarsi
+     * di IGNORARE a seconda dello slot e del custode (il
+     * secondario breve in un giro breve col custode che dichiara
+     * duplicherebbe il primario del custode; lo storico
+     * etichettato in un giro storico duplicherebbe il primario
+     * storico), e le condizioni di assegnazione 438-441 vivevano
+     * sparse e non testate nel ViewModel. Qui la scelta e' pura
+     * e completa per slot:
+     * - sessione toccata = fascio tutto null (guardia 443);
+     * - primario = ripiego cross-slot 438 SOLO se il custode
+     *   dello slot non dichiara nulla (se dichiara, il suo
+     *   avviso resta il primario e qui torna null);
+     * - secondario breve etichettato (433): nei giri storici
+     *   sempre (se entrambi gli slot portano un avviso); nei
+     *   giri brevi SOLO col custode breve vuoto (passo 440) —
+     *   col custode che dichiara, il breve e' gia' il primario
+     *   e un secondario breve lo duplicherebbe;
+     * - storico etichettato (439/441): SOLO nei giri brevi e
+     *   SOLO col primario del custode breve; nei giri storici
+     *   lo storico e' gia' primario o ripiego, mai duplicato;
+     * - mai avvisi inventati: senza avvisi su entrambi gli slot
+     *   secondario e storico restano null.
+     */
+    fun noticeBundleInRoundForSlot(
+        sessionTouched: Boolean,
+        isHistory: Boolean,
+        shortHolderNoticePresent: Boolean,
+        shortRaw: String?,
+        historyRaw: String?,
+        shortDates: List<String>,
+        historyDates: List<String>,
+        nowEpochMillis: Long,
+    ): SlotNoticeBundle {
+        if (sessionTouched) return SlotNoticeBundle(null, null, null)
+        val base = noticeBundleInRound(
+            sessionTouched = false,
+            shortRaw = shortRaw,
+            historyRaw = historyRaw,
+            shortDates = shortDates,
+            historyDates = historyDates,
+            nowEpochMillis = nowEpochMillis,
+            shortHolderNoticePresent = shortHolderNoticePresent,
+        )
+        return SlotNoticeBundle(
+            primary = if (shortHolderNoticePresent) null else base.primary,
+            secondary = if (isHistory || !shortHolderNoticePresent) base.secondary else null,
+            history = if (isHistory) null else base.history,
+        )
+    }
+
     private fun slotNotice(raw: String?, dates: List<String>, nowEpochMillis: Long): String? {
         val rec = GoogleHealthRawResumeStore.parse(raw) ?: return null
         return GoogleHealthRawResumeNotice.noticeFor(

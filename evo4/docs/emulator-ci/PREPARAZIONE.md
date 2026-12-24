@@ -629,3 +629,19 @@ strumentato è stato eseguito.
   dello storico inclusa.
   Scenari (11), artefatti schermate chiave (7) e regressioni
   da campo (3) invariati.
+
+## Aggiunto al passo 444
+
+- Scenario `schermate_chiave` esteso (fronte 1): il
+  fascio avvisi dentro il giro e' consapevole dello slot
+  del giro (passo 444) — per il giro storico restituisce
+  primario solo col custode storico vuoto e secondario
+  breve etichettato, mai lo storico etichettato; per il
+  giro breve restituisce primario solo col custode breve
+  vuoto, secondario breve solo col custode vuoto (passo
+  440) e storico etichettato solo col primario del
+  custode breve (passi 439/441); nessun valore del fascio
+  va ignorato dal chiamante, mai avvisi duplicati o
+  inventati.
+  Scenari (11), artefatti schermate chiave (7) e regressioni
+  da campo (3) invariati.
