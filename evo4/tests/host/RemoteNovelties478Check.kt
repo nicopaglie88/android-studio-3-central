@@ -11,7 +11,7 @@ fun main() {
     val legacy = parseRemoteNoveltiesVerified("NOV-791-DISTANZA\nNOV-784-LED")
     check(legacy == listOf("NOV-784-LED", "NOV-791-DISTANZA")) { "parse legacy in ordine checklist: $legacy" }
     val legacyState = buildRemoteNoveltiesState(legacy)
-    check(legacyState.verifiedCount == 2 && !legacyState.allVerified && legacyState.statusText.contains("784-803") && legacyState.statusText.contains("2/18")) { "stato legacy onesto su 13 voci: ${legacyState.statusText}" }
+    check(legacyState.verifiedCount == 2 && !legacyState.allVerified && legacyState.statusText.contains("784-804") && legacyState.statusText.contains("2/18")) { "stato legacy onesto su 13 voci: ${legacyState.statusText}" }
     // Le nuove voci partono NON verificate: mai presunte dall'estensione.
     check(legacyState.verifiedIds.none { it.startsWith("NOV-793") || it.startsWith("NOV-794") }) { "nuove voci mai verificate per estensione" }
     val ser = serializeRemoteNoveltiesVerified(listOf("NOV-794-DIARIO", "NOV-784-LED"))

@@ -10,7 +10,7 @@ fun main() {
     val legacy = parseRemoteNoveltiesVerified("NOV-801-CHAT-DIARIO\nNOV-784-LED")
     check(legacy == listOf("NOV-784-LED", "NOV-801-CHAT-DIARIO")) { "parse legacy in ordine checklist: $legacy" }
     val st = buildRemoteNoveltiesState(legacy)
-    check(st.verifiedCount == 2 && st.statusText.contains("784-803") && st.statusText.contains("2/18")) { "stato legacy onesto: ${st.statusText}" }
+    check(st.verifiedCount == 2 && st.statusText.contains("784-804") && st.statusText.contains("2/18")) { "stato legacy onesto: ${st.statusText}" }
     check(st.verifiedIds.none { it == "NOV-802-DIARIO6" }) { "nuova voce mai verificata per estensione" }
     println("RemoteNovelties484Check OK")
 }
