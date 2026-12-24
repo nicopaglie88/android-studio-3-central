@@ -264,6 +264,21 @@ class MainActivity : ComponentActivity() {
         // sotto, quando il client Auth esiste (il provider del
         // lettore lo legge a ogni giro, mai alla costruzione).
         var ghRawSessionRefresherRef: ((it.evoluzione.evo4.data.remote.SupabaseAuthSession) -> String?)? = null
+        // Lotto 514 (rilievo A verifica remota 826): ensurer unico
+        // «sessione valida o rinnovata» per i percorsi autenticati
+        // Neon (segnalino, workout, stato): assegnato piu' sotto
+        // quando il client Auth esiste; i provider lo leggono a
+        // ogni giro, mai alla costruzione. Senza ensurer (giro
+        // partito prima dell'assegnazione) vale la config dalla
+        // sessione salvata, come prima del lotto.
+        var neonSessionEnsurerRef: (() -> it.evoluzione.evo4.data.remote.SupabaseRestConfig)? = null
+        fun neonConfigEnsured(): it.evoluzione.evo4.data.remote.SupabaseRestConfig =
+            neonSessionEnsurerRef?.invoke()
+                ?: it.evoluzione.evo4.data.remote.AppRemoteConfig.neonConfig(
+                    BuildConfig.SUPABASE_API_KEY,
+                    it.evoluzione.evo4.data.remote.deserializeAuthSession(authPrefsEarly.getString("session", null)),
+                    System.currentTimeMillis(),
+                )
         val ghRawSessionConfig: () -> it.evoluzione.evo4.data.googlehealth.GoogleHealthRawReadConfig = {
             it.evoluzione.evo4.data.googlehealth.GoogleHealthRawAuthBridge.configForSession(
                 BuildConfig.SUPABASE_API_KEY,
@@ -316,22 +331,14 @@ class MainActivity : ComponentActivity() {
             // sessione salvata in Account (JWT corrente o NO_SESSION).
             refreshSignalSender = {
                 it.evoluzione.evo4.data.remote.RefreshRequestHttpClient({
-                    it.evoluzione.evo4.data.remote.AppRemoteConfig.neonConfig(
-                        BuildConfig.SUPABASE_API_KEY,
-                        it.evoluzione.evo4.data.remote.deserializeAuthSession(authPrefsEarly.getString("session", null)),
-                        System.currentTimeMillis(),
-                    )
+                    neonConfigEnsured()
                 }).send(it.evoluzione.evo4.data.remote.RefreshRequestFamily.BOTH)
             },
             // Lotti 499/500: invio schede/sedute locali verso Neon a
             // ogni «Aggiorna» manuale, con la sessione corrente.
             workoutSyncPusher = {
                 val client = it.evoluzione.evo4.data.sync.WorkoutSyncHttpClient({
-                    it.evoluzione.evo4.data.remote.AppRemoteConfig.neonConfig(
-                        BuildConfig.SUPABASE_API_KEY,
-                        it.evoluzione.evo4.data.remote.deserializeAuthSession(authPrefsEarly.getString("session", null)),
-                        System.currentTimeMillis(),
-                    )
+                    neonConfigEnsured()
                 })
                 client.send(repository.allPlans(), repository.allSessions())
             },
@@ -341,11 +348,7 @@ class MainActivity : ComponentActivity() {
             // un telefono nuovo ritrova lo storico dopo l'accesso.
             workoutPuller = {
                 val client = it.evoluzione.evo4.data.sync.WorkoutPullHttpClient({
-                    it.evoluzione.evo4.data.remote.AppRemoteConfig.neonConfig(
-                        BuildConfig.SUPABASE_API_KEY,
-                        it.evoluzione.evo4.data.remote.deserializeAuthSession(authPrefsEarly.getString("session", null)),
-                        System.currentTimeMillis(),
-                    )
+                    neonConfigEnsured()
                 })
                 val fetched = client.fetch()
                 if (fetched.outcome != it.evoluzione.evo4.data.sync.WorkoutPullOutcome.FETCHED) {
@@ -370,21 +373,13 @@ class MainActivity : ComponentActivity() {
             // in locale; locale vuoto = blocco protezione storico.
             workoutDeleter = {
                 val client = it.evoluzione.evo4.data.sync.WorkoutDeleteHttpClient({
-                    it.evoluzione.evo4.data.remote.AppRemoteConfig.neonConfig(
-                        BuildConfig.SUPABASE_API_KEY,
-                        it.evoluzione.evo4.data.remote.deserializeAuthSession(authPrefsEarly.getString("session", null)),
-                        System.currentTimeMillis(),
-                    )
+                    neonConfigEnsured()
                 })
                 client.delete(repository.allPlans(), repository.allSessions())
             },
             refreshSignalStatusReader = { requestId ->
                 it.evoluzione.evo4.data.remote.RefreshRequestHttpClient({
-                    it.evoluzione.evo4.data.remote.AppRemoteConfig.neonConfig(
-                        BuildConfig.SUPABASE_API_KEY,
-                        it.evoluzione.evo4.data.remote.deserializeAuthSession(authPrefsEarly.getString("session", null)),
-                        System.currentTimeMillis(),
-                    )
+                    neonConfigEnsured()
                 }).status(requestId)
             },
             // Lotto 510: a giro «Aggiorna» finito (storico daily
@@ -980,6 +975,27 @@ class MainActivity : ComponentActivity() {
                 }
                 is it.evoluzione.evo4.data.remote.SupabaseSignInResult.Failure -> null
             }
+        }
+        // Lotto 514: ensurer dei percorsi autenticati — legge la
+        // sessione salvata, la rinnova se scaduta (SessionEnsureLogic)
+        // PRIMA di costruire la config, persiste la sessione
+        // rinnovata nello store condiviso e svuota lo store solo
+        // se il server ha rifiutato il rinnovo (revoca reale).
+        neonSessionEnsurerRef = {
+            val saved = it.evoluzione.evo4.data.remote.deserializeAuthSession(authPrefs.getString("session", null))
+            val result = it.evoluzione.evo4.data.remote.SessionEnsureLogic.ensure(
+                saved, System.currentTimeMillis(),
+            ) { session -> supabaseAuthClient.refreshSession(session, System.currentTimeMillis()) }
+            when (result.outcome) {
+                it.evoluzione.evo4.data.remote.SessionEnsureOutcome.RENEWED ->
+                    authPrefs.edit().putString("session",
+                        it.evoluzione.evo4.data.remote.serializeAuthSession(result.session)).apply()
+                it.evoluzione.evo4.data.remote.SessionEnsureOutcome.REFRESH_REJECTED ->
+                    authPrefs.edit().remove("session").apply()
+                else -> Unit
+            }
+            it.evoluzione.evo4.data.remote.AppRemoteConfig.neonConfig(
+                BuildConfig.SUPABASE_API_KEY, result.session, System.currentTimeMillis())
         }
         val accountViewModel = AccountViewModel(object : SessionStore {
             override fun readRaw(): String? = accountPrefs.getString("session", null)
