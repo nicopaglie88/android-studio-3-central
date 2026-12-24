@@ -24,14 +24,10 @@ import it.evoluzione.evo4.ui.theme.AppDensity
 import it.evoluzione.evo4.ui.theme.EvoTokens
 
 /**
- * Sezione «Aggiornamenti» (SPEC-HOME §2.8 + checklist P1-23):
- * versione/build installata reale, OTA differibile, note e
- * istruzioni di rollback. ONESTA': il canale OTA reale NON e'
- * collegato — aggiornamento disponibile, note, versione
- * precedente e istante di riferimento qui sono DICHIARATI in
- * questa schermata e salvati in locale su questo dispositivo:
- * nessun controllo, download o installazione avviene qui e non
- * viene mai presunto un «sei aggiornato».
+ * Sezione «Aggiornamenti»: versione installata, versione piu' nuova
+ * indicata a mano, rinvio del promemoria e rollback. Testi brevi in
+ * linguaggio utente (lotto 517); gli aggiornamenti arrivano come
+ * file APK, nessun controllo automatico avviene qui.
  */
 @Composable
 fun AggiornamentiScreen(
@@ -70,9 +66,7 @@ fun AggiornamentiScreen(
                 Text(state.statusText, style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Gold)
                 Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
                 Text(
-                    "Versione disponibile, note, versione precedente e istante di riferimento qui sono DICHIARATI " +
-                        "in questa schermata e salvati in locale su questo dispositivo. Il canale OTA reale non e' " +
-                        "ancora collegato: nessun controllo, download o installazione avviene da questa schermata.",
+                    "Gli aggiornamenti arrivano come file APK. Qui vedi la versione installata.",
                     style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
                 state.savedMessage?.let { msg ->
                     Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
@@ -82,78 +76,78 @@ fun AggiornamentiScreen(
             Column(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.Surface).padding(AppDensity.CARD_PADDING_DP.dp),
             ) {
-                Text("Istante di riferimento dichiarato", style = MaterialTheme.typography.titleMedium,
+                Text("Data di riferimento", style = MaterialTheme.typography.titleMedium,
                     color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
-                Text("Serve a giudicare se un rinvio e' attivo o scaduto e come istante di partenza dei nuovi rinvii. Non viene mai sostituito con un adesso presunto.",
+                Text("Usata solo per i rinvii qui sotto.",
                     style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver)
                 Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
                 OutlinedTextField(value = referenceText, onValueChange = { referenceText = it },
                     label = { Text("Riferimento (AAAA-MM-GGTHH:MM)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
-                Button(onClick = { onSetReference(referenceText) }) { Text("Imposta riferimento dichiarato") }
+                Button(onClick = { onSetReference(referenceText) }) { Text("Imposta data") }
             }
             Column(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.Surface).padding(AppDensity.CARD_PADDING_DP.dp),
             ) {
-                Text("Aggiornamento dichiarato", style = MaterialTheme.typography.titleMedium,
+                Text("Versione disponibile", style = MaterialTheme.typography.titleMedium,
                     color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
                 val avail = state.ota.available
                 if (avail != null) {
-                    Text("Disponibile (dichiarato): ${avail.version.versionName} (build ${avail.version.versionCode})",
+                    Text("Disponibile: ${avail.version.versionName} (build ${avail.version.versionCode})",
                         style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver)
                     avail.publishedAt?.let {
                         Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
-                        Text("Pubblicata il $it (dichiarato)", style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
+                        Text("Pubblicata il $it", style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
                     }
                     Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
                     Text("Note di rilascio", style = MaterialTheme.typography.titleSmall,
                         color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
                     Text(state.ota.notesText, style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver)
                 } else if (state.ota.availableRejected) {
-                    Text("La versione dichiarata disponibile non e' un aggiornamento (codice non superiore all'installato): mai proposta come aggiornamento.",
+                    Text("Questa versione non e' piu' nuova di quella installata.",
                         style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver)
                 } else {
-                    Text("Nessuna versione disponibile dichiarata: non significa «sei aggiornato» — il canale OTA non e' collegato e nessun controllo e' avvenuto.",
+                    Text("Nessuna versione disponibile indicata qui.",
                         style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver)
                 }
                 Spacer(Modifier.height(AppDensity.CARD_SPACING_DP.dp))
                 OutlinedTextField(value = availName, onValueChange = { availName = it },
-                    label = { Text("Nome versione disponibile (dichiarata)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    label = { Text("Nome versione disponibile") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
                 OutlinedTextField(value = availCode, onValueChange = { availCode = it },
-                    label = { Text("Codice build disponibile (dichiarato)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    label = { Text("Codice build disponibile") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
                 OutlinedTextField(value = availPublished, onValueChange = { availPublished = it },
                     label = { Text("Pubblicata il (AAAA-MM-GGTHH:MM, facoltativo)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
                 OutlinedTextField(value = availNotes, onValueChange = { availNotes = it },
-                    label = { Text("Note di rilascio (una per riga, solo dichiarate)") }, modifier = Modifier.fillMaxWidth())
+                    label = { Text("Note di rilascio (una per riga)") }, modifier = Modifier.fillMaxWidth())
                 Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(AppDensity.SCREEN_V_PADDING_DP.dp)) {
-                    Button(onClick = { onSetAvailable(availName, availCode, availNotes, availPublished) }) { Text("Dichiara disponibile") }
-                    Button(onClick = { onClearAvailable() }) { Text("Rimuovi dichiarazione") }
+                    Button(onClick = { onSetAvailable(availName, availCode, availNotes, availPublished) }) { Text("Salva versione") }
+                    Button(onClick = { onClearAvailable() }) { Text("Rimuovi") }
                 }
-                Text("Un aggiornamento viene proposto solo se il codice build dichiarato e' strettamente maggiore dell'installato; le note mostrate sono solo le righe dichiarate, mai inventate.",
+                Text("Conta solo se la build e' piu' alta di quella installata.",
                     style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
             }
             Column(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.Surface).padding(AppDensity.CARD_PADDING_DP.dp),
             ) {
-                Text("Rinvio del promemoria (OTA differibile)", style = MaterialTheme.typography.titleMedium,
+                Text("Rinvio del promemoria", style = MaterialTheme.typography.titleMedium,
                     color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
                 val def = state.ota.deferral
                 if (def == null) {
-                    Text("Nessun rinvio dichiarato", style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver)
+                    Text("Nessun rinvio", style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver)
                 } else {
                     val attivo = when (state.ota.deferralActive) {
-                        true -> "attivo rispetto al riferimento dichiarato"
-                        false -> "scaduto rispetto al riferimento dichiarato: promemoria di nuovo visibile"
-                        null -> "stato non calcolabile: riferimento dichiarato non valido, mai presunto"
+                        true -> "attivo"
+                        false -> "scaduto: promemoria di nuovo visibile"
+                        null -> "data di riferimento non valida"
                     }
-                    Text("Promemoria rinviato fino al ${def.deferredUntil} (${def.deferCount} rinvi dichiarati) — $attivo",
+                    Text("Promemoria rinviato fino al ${def.deferredUntil} (${def.deferCount} rinvii) — $attivo",
                         style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver)
                 }
                 Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
@@ -164,7 +158,7 @@ fun AggiornamentiScreen(
                     Button(onClick = { onClearDeferral() }) { Text("Annulla rinvio") }
                 }
                 Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
-                Text("Durate dichiarate ammesse: solo 1, 3 o 7 giorni, a partire dall'istante di riferimento dichiarato. Il rinvio sposta solo il promemoria dichiarato: nessun download o installazione viene mai avviato.",
+                Text("Rinvii possibili: 1, 3 o 7 giorni dalla data di riferimento.",
                     style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
             }
             Column(
@@ -179,19 +173,19 @@ fun AggiornamentiScreen(
                         Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
                     }
                 } else {
-                    Text("Rollback non disponibile: nessuna versione precedente valida dichiarata (nome non vuoto e codice strettamente minore dell'installato), mai una versione precedente inventata.",
+                    Text("Rollback non disponibile: nessuna versione precedente indicata.",
                         style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver)
                 }
                 Spacer(Modifier.height(AppDensity.CARD_SPACING_DP.dp))
                 OutlinedTextField(value = prevName, onValueChange = { prevName = it },
-                    label = { Text("Nome versione precedente (dichiarata)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    label = { Text("Nome versione precedente") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
                 OutlinedTextField(value = prevCode, onValueChange = { prevCode = it },
-                    label = { Text("Codice build precedente (dichiarato)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    label = { Text("Codice build precedente") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
-                Button(onClick = { onSetPrevious(prevName, prevCode) }) { Text("Dichiara versione precedente") }
+                Button(onClick = { onSetPrevious(prevName, prevCode) }) { Text("Salva versione precedente") }
                 Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
-                Text("Android non installa una build inferiore sopra la corrente: le istruzioni dichiarano la disinstallazione e la perdita dei soli dati locali non sincronizzati; dati e storico su backend si recuperano con nuovo accesso e sync.",
+                Text("Per tornare indietro serve disinstallare: i dati sul server si recuperano con un nuovo accesso.",
                     style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
             }
             Column(
@@ -200,7 +194,7 @@ fun AggiornamentiScreen(
                 Text("Come funziona", style = MaterialTheme.typography.titleMedium,
                     color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
-                Text(state.base.noteText + " Quando il canale OTA reale sara' collegato, la versione disponibile e le sue note arriveranno da quel canale e saranno dichiarate come tali solo dopo verifica reale.",
+                Text(state.base.noteText,
                     style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
             }
         }

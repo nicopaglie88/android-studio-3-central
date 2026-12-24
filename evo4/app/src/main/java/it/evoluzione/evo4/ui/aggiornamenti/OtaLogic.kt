@@ -177,23 +177,24 @@ fun buildOtaState(
     val steps = if (installedCode > 0)
         buildRollbackSteps(OtaVersion(installedName?.trim().orEmpty(), installedCode), prev)
     else emptyList()
+    // Lotto 517 (rilievo E verifica remota 826): stato in linguaggio
+    // utente breve — una frase per fatto, niente paragrafi tecnici.
     val statusText = buildString {
-        append("Canale OTA non ancora collegato: nessun controllo, download o installazione avviene da questa schermata")
+        append("Aggiornamenti da file APK.")
         when {
-            installedCode <= 0 -> append("; versione installata non leggibile, confronto con versioni dichiarate non calcolabile e mai presunto")
-            validAvailable != null -> append("; aggiornamento dichiarato disponibile: ${validAvailable.version.versionName} (build ${validAvailable.version.versionCode})")
-            rejected -> append("; la versione dichiarata disponibile non e' un aggiornamento (codice non superiore all'installato), mai proposta")
-            else -> append("; nessuna versione disponibile dichiarata: mai «sei aggiornato» presunto")
+            installedCode <= 0 -> append(" Versione installata non leggibile.")
+            validAvailable != null -> append(" Disponibile: ${validAvailable.version.versionName} (build ${validAvailable.version.versionCode}).")
+            rejected -> append(" La versione indicata non e' piu' nuova di quella installata.")
+            else -> append(" Nessuna versione piu' nuova indicata qui.")
         }
         if (validAvailable != null) {
-            if (notes.isEmpty()) append("; note di rilascio non dichiarate")
             when (deferralActive) {
-                true -> append("; promemoria rinviato fino al ${cleanDeferral?.deferredUntil} (${cleanDeferral?.deferCount} rinvi dichiarati)")
-                false -> if (cleanDeferral != null) append("; rinvio scaduto dichiarato, promemoria di nuovo visibile")
-                null -> append("; rinvio presente ma riferimento non valido: stato del rinvio non calcolabile, mai presunto")
+                true -> append(" Promemoria rinviato fino al ${cleanDeferral?.deferredUntil}.")
+                false -> if (cleanDeferral != null) append(" Rinvio scaduto: promemoria di nuovo visibile.")
+                null -> append(" Rinvio: data di riferimento non valida.")
             }
         }
-        append(if (steps.isNotEmpty()) "; rollback alla versione precedente dichiarata disponibile con istruzioni" else "; rollback non disponibile: nessuna versione precedente valida dichiarata")
+        if (steps.isNotEmpty()) append(" Rollback possibile.")
     }
     return OtaState(
         installedLabel = installedLabel,

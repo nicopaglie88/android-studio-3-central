@@ -31,23 +31,23 @@ fun main() {
     val prev = OtaVersion("0.9.0", 90)
     val update = OtaAvailableUpdate(OtaVersion("1.0.0", 100), listOf(" Nuova Home ", "", "Correzioni sync"), "2026-12-19T09:00")
     val s = buildOtaState("0.9.5", 95, update, null, prev, "2026-12-20T12:00")
-    check(!s.channelConnected && s.statusText.contains("non ancora collegato")) { "canale OTA dichiarato non collegato: ${s.statusText}" }
+    check(!s.channelConnected && s.statusText.contains("file APK")) { "canale OTA dichiarato non collegato: ${s.statusText}" }
     check(s.installedLabel == "Versione installata: 0.9.5 (build 95)") { "versione/build installata reale: ${s.installedLabel}" }
     check(s.updateAvailable && s.available?.version?.versionCode == 100L && !s.availableRejected) { "codice 100 > 95 = aggiornamento dichiarato: $s" }
     check(s.notes == listOf("Nuova Home", "Correzioni sync") && s.notesText.contains("Nuova Home")) { "note solo dichiarate, vuote scartate: ${s.notes}" }
     check(s.rollbackAvailable && s.rollbackSteps.size == 6 && s.rollbackSteps[2].contains("dati SOLO locali") && s.rollbackSteps[1].contains("0.9.0 (build 90)")) { "rollback da precedente dichiarata con perdita locale dichiarata: ${s.rollbackSteps}" }
 
     val noNotes = buildOtaState("0.9.5", 95, OtaAvailableUpdate(OtaVersion("1.0.0", 100)), null, null, "2026-12-20T12:00")
-    check(noNotes.notes.isEmpty() && noNotes.notesText.contains("non dichiarate") && !noNotes.rollbackAvailable && noNotes.statusText.contains("rollback non disponibile")) { "senza note/precedente dichiarati: dichiarati assenti, mai inventati: ${noNotes.statusText}" }
+    check(noNotes.notes.isEmpty() && noNotes.notesText.contains("non dichiarate") && !noNotes.rollbackAvailable && !noNotes.statusText.contains("Rollback possibile")) { "senza note/precedente dichiarati: dichiarati assenti, mai inventati: ${noNotes.statusText}" }
 
     val notNewer = buildOtaState("0.9.5", 95, OtaAvailableUpdate(OtaVersion("0.9.5", 95)), null, OtaVersion("1.0.0", 100), "2026-12-20T12:00")
-    check(!notNewer.updateAvailable && notNewer.availableRejected && notNewer.statusText.contains("non e' un aggiornamento") && !notNewer.rollbackAvailable) { "codice non superiore rifiutato e precedente non minore non valida per rollback: ${notNewer.statusText}" }
+    check(!notNewer.updateAvailable && notNewer.availableRejected && notNewer.statusText.contains("non e' piu' nuova") && !notNewer.rollbackAvailable) { "codice non superiore rifiutato e precedente non minore non valida per rollback: ${notNewer.statusText}" }
 
     val unreadable = buildOtaState(null, 0, update, null, prev, "2026-12-20T12:00")
-    check(!unreadable.updateAvailable && !unreadable.availableRejected && unreadable.statusText.contains("non calcolabile")) { "installato illeggibile: confronto non calcolabile dichiarato, mai presunto: ${unreadable.statusText}" }
+    check(!unreadable.updateAvailable && !unreadable.availableRejected && unreadable.statusText.contains("non leggibile")) { "installato illeggibile: confronto non calcolabile dichiarato, mai presunto: ${unreadable.statusText}" }
 
     val noneDeclared = buildOtaState("0.9.5", 95, null, null, null, "2026-12-20T12:00")
-    check(!noneDeclared.updateAvailable && noneDeclared.statusText.contains("mai «sei aggiornato» presunto")) { "nessuna disponibile dichiarata: mai 'sei aggiornato' presunto: ${noneDeclared.statusText}" }
+    check(!noneDeclared.updateAvailable && noneDeclared.statusText.contains("Nessuna versione piu' nuova") && !noneDeclared.statusText.contains("sei aggiornato")) { "nessuna disponibile dichiarata: mai 'sei aggiornato' presunto: ${noneDeclared.statusText}" }
 
     val d1 = deferOtaUpdate(null, 3, "2026-12-20T12:00")
     check(d1.reason == null && d1.deferral == OtaDeferral("2026-12-23T12:00", 1)) { "rinvio 3 giorni da istante reale: ${d1.deferral}" }
@@ -61,9 +61,9 @@ fun main() {
     val active = buildOtaState("0.9.5", 95, update, d1.deferral, prev, "2026-12-21T12:00")
     check(active.deferralActive == true && active.statusText.contains("rinviato fino al 2026-12-23T12:00")) { "rinvio attivo vs riferimento dichiarato: ${active.statusText}" }
     val expired = buildOtaState("0.9.5", 95, update, d1.deferral, prev, "2026-12-24T12:00")
-    check(expired.deferralActive == false && expired.statusText.contains("rinvio scaduto")) { "rinvio scaduto dichiarato: ${expired.statusText}" }
+    check(expired.deferralActive == false && expired.statusText.contains("Rinvio scaduto")) { "rinvio scaduto dichiarato: ${expired.statusText}" }
     val noRef = buildOtaState("0.9.5", 95, update, d1.deferral, prev, "non-una-data")
-    check(noRef.deferralActive == null && noRef.statusText.contains("non calcolabile")) { "riferimento non valido: stato rinvio non calcolabile, mai presunto: ${noRef.statusText}" }
+    check(noRef.deferralActive == null && noRef.statusText.contains("data di riferimento non valida")) { "riferimento non valido: stato rinvio non calcolabile, mai presunto: ${noRef.statusText}" }
     val cleared = clearOtaDeferral(d1.deferral)
     check(cleared.deferral == null && cleared.reason == null && clearOtaDeferral(null).reason != null) { "annulla rinvio dichiarato; assente = rifiuto dichiarato" }
 
