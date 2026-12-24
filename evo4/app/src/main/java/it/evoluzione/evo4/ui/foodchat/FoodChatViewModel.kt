@@ -91,20 +91,37 @@ class FoodChatViewModel(
     fun load() {
         viewModelScope.launch {
             chatFoods = parseChatFoods(store.readRaw())
-            historySyncText = if (!repository.isRemoteConnected()) {
-                rebuildCatalog()
-                "Backend non collegato: catalogo dai soli dati gia' sul telefono (${catalog.size} alimenti)"
-            } else {
-                // Sync storico PAGINATA (passo 365): mai piu' tutto-o-niente —
-                // le pagine arrivate restano sul telefono e il catalogo nasce
-                // anche da uno scarico parziale, dichiarato in card.
+            // CORREZIONE PASSO 483: lo stato INIZIALE si pubblica SUBITO,
+            // costruito dai soli dati gia' sul telefono (chatFoods salvati,
+            // pasti locali, catalogo locale), PRIMA di avviare la sync
+            // storica: la card chat nel Diario compare SEMPRE all'apertura
+            // e non resta mai invisibile in attesa della rete.
+            rebuildCatalog()
+            lines = emptyList()
+            parseStatus = null
+            historySyncText = FoodChatLoadLogic.initialSyncText(catalog.size)
+            _state.value = current()
+            if (!repository.isRemoteConnected()) {
+                historySyncText = FoodChatLoadLogic.notConnectedText(catalog.size)
+                _state.value = current()
+                return@launch
+            }
+            // Sync storico PAGINATA (passo 365) in parallelo: mai piu'
+            // tutto-o-niente — le pagine arrivate restano sul telefono e
+            // il catalogo nasce anche da uno scarico parziale. Al termine
+            // la card si AGGIORNA (testo di sync, dimensione catalogo),
+            // mai nascosta o azzerata; un errore di sync lascia lo stato
+            // pubblicato, con dichiarazione onesta (passo 483).
+            historySyncText = try {
                 val result = repository.syncMealsHistoryPaged()
                 rebuildCatalog()
                 val meals = repository.mealCount()
                 it.evoluzione.evo4.data.sync.PagedHistoryStatusText.forChat(result, meals, catalog.size)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                FoodChatLoadLogic.syncFailedText(catalog.size)
             }
-            lines = emptyList()
-            parseStatus = null
             _state.value = current()
         }
     }

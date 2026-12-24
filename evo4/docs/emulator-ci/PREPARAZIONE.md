@@ -1083,3 +1083,10 @@ strumentato è stato eseguito.
 - Checklist di verifica remota estesa alla novita' 799 (NOV-799-ESTENSIONE: la checklist stessa raggiunge 15 voci, intervallo 784-799, cosi' la prossima sessione remota concordata copre anche la release 799): le dichiarazioni salvate per le voci precedenti restano valide (parse canonico in ordine checklist), la nuova voce parte NON verificata.
 - Scenario `schermate_chiave` esteso con l'asserzione 482 (checklist 799, dichiarazioni legacy valide).
   Scenari (11), artefatti schermate chiave (7) e regressioni da campo (3) invariati.
+
+## Aggiunto al passo 483
+
+- Correzione chat alimenti nel Diario (collaudo reale 2026-12-24 08:39): FoodChatLoadLogic — lo stato iniziale del FoodChatViewModel si pubblica SUBITO dai dati gia' sul telefono, prima della sync storica paginata; la sync aggiorna la card senza nasconderla, un suo errore lascia lo stato pubblicato con dichiarazione onesta. La card chat compare sempre all'apertura del Diario.
+- Checklist di verifica remota estesa alla novita' 801 (NOV-801-CHAT-DIARIO): 16 voci, intervallo 784-801; le dichiarazioni salvate per le voci precedenti restano valide (parse canonico in ordine checklist), la nuova voce parte NON verificata.
+- Scenario `schermate_chiave` esteso con le asserzioni 483 (chat Diario subito visibile; checklist 801, dichiarazioni legacy valide).
+  Scenari (11), artefatti schermate chiave (7) e regressioni da campo (3) invariati.

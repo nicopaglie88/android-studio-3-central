@@ -1,10 +1,10 @@
 package it.evoluzione.evo4.ui.prove
 
 /**
- * CHECKLIST DI VERIFICA REMOTA DELLE NOVITA' 784-799 (passo 475,
- * estesa ai passi 478, 480, 481 e 482 con le novita' 793-799; preparazione alla
+ * CHECKLIST DI VERIFICA REMOTA DELLE NOVITA' 784-801 (passo 475,
+ * estesa ai passi 478, 480, 481, 482 e 483 con le novita' 793-801; preparazione alla
  * prossima sessione remota concordata sul S25).
- * - elenca SOLO le novita' chiuse su host nelle release 784-799 che
+ * - elenca SOLO le novita' chiuse su host nelle release 784-801 che
  *   restano dichiarate «non provate» nel cancello di release: cosa
  *   guardare a vista sul dispositivo e cosa deve risultare;
  * - una voce risulta verificata SOLO se il suo id viene dichiarato
@@ -130,6 +130,13 @@ val RemoteNoveltiesChecklist: List<RemoteNoveltyItem> = listOf(
         whatToCheck = "Aprire Altro > Checklist verifica remota e scorrere l'elenco fino in fondo",
         expected = "L'elenco mostra 15 voci in ordine di release, dalle novita' 784 fino a questa estensione della 799 compresa; le dichiarazioni gia' salvate per le voci 784-798 restano al loro posto; senza nuove dichiarazioni ogni voce resta NON verificata, mai presunta dalla sola apertura",
     ),
+    RemoteNoveltyItem(
+        itemId = "NOV-801-CHAT-DIARIO",
+        release = "EVO4-801",
+        title = "Chat alimenti nel Diario visibile subito",
+        whatToCheck = "Aprire il Diario e guardare in alto, sopra i pasti, appena la schermata si apre (anche con rete lenta)",
+        expected = "La card «Chat alimenti» compare SUBITO all'apertura, costruita dai dati gia' sul telefono, con la sync storica dichiarata in corso; al termine della sync la card si aggiorna (testo di sync e dimensione catalogo) senza sparire ne' azzerarsi; un errore di sync lascia la card visibile con la dichiarazione onesta, mai il Diario senza chat",
+    ),
 )
 
 data class RemoteNoveltiesState(
@@ -165,11 +172,11 @@ fun buildRemoteNoveltiesState(declaredVerifiedIds: List<String>): RemoteNoveltie
         allVerified = all,
         statusText = when {
             verified.isEmpty() ->
-                "Verifica remota novita' 784-799: ${RemoteNoveltiesChecklist.size} voci preparate, 0 verificate a vista — tutte NON provate sul dispositivo, mai presunte"
+                "Verifica remota novita' 784-801: ${RemoteNoveltiesChecklist.size} voci preparate, 0 verificate a vista — tutte NON provate sul dispositivo, mai presunte"
             all ->
-                "Verifica remota novita' 784-799: tutte le ${verified.size} voci dichiarate verificate a vista sul dispositivo"
+                "Verifica remota novita' 784-801: tutte le ${verified.size} voci dichiarate verificate a vista sul dispositivo"
             else ->
-                "Verifica remota novita' 784-799: ${verified.size}/${RemoteNoveltiesChecklist.size} voci dichiarate verificate a vista; le altre restano NON provate, mai presunte"
+                "Verifica remota novita' 784-801: ${verified.size}/${RemoteNoveltiesChecklist.size} voci dichiarate verificate a vista; le altre restano NON provate, mai presunte"
         },
     )
 }
