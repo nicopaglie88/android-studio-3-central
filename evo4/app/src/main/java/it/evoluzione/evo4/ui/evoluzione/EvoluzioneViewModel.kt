@@ -204,6 +204,17 @@ class EvoluzioneViewModel(
     /** Passo 423: persistenza dell'ESITO della ripresa (stesso schema del passo 419). */
     private val rawResumeOutcomeLoader: ((String) -> String?)? = null,
     private val rawResumeOutcomeSaver: ((String, String?) -> Unit)? = null,
+    /**
+     * Segnalino «Aggiorna» on-demand su Neon (lotto 497): client del
+     * canale refresh_requests, valutato a ogni tocco (la config porta
+     * il JWT della sessione CORRENTE). Null = canale non cablato:
+     * lo stato dichiara NOT_CONFIGURED come al passo 479, mai un
+     * REGISTERED presunto. Il sender gira fuori dal thread principale
+     * (chiamata HTTP bloccante) dentro manualRefresh.
+     */
+    private val refreshSignalSender: (() -> it.evoluzione.evo4.data.remote.RefreshSignalSendResult)? = null,
+    /** Lotto 497: rilettura dello stato della propria richiesta (pending -> done/failed) a ogni refresh. */
+    private val refreshSignalStatusReader: ((Long) -> it.evoluzione.evo4.data.remote.RefreshRequestRecord?)? = null,
 ) : ViewModel() {
 
     /** Lettore grezzi effettivo per questo giro: provider di sessione se presente, altrimenti quello fisso. */
@@ -627,6 +638,8 @@ class EvoluzioneViewModel(
     private var manualRefreshText: String? = null
     private var manualRefreshRunning: Boolean = false
     private var manualRefreshRequestedAtIso: String? = null
+    /** Lotto 497: id dell'ultima richiesta on-demand registrata in questa sessione (per la rilettura di stato). */
+    private var manualRefreshRequestId: Long? = null
     private var ghRawResultText: String? = null
     /** Passo 421: avviso di ripresa grezzi dichiarato in schermata (null = nessun parziale). */
     private var ghRawResumeNoticeText: String? = null
@@ -926,13 +939,12 @@ class EvoluzioneViewModel(
      * Tasto «Aggiorna» entrambi i canali (passo 479, decisione Nicola
      * 2026-12-24 08:01): (a) rilegge SUBITO Health Connect riusando
      * [importHealthConnect] (stesso percorso provato, inclusa la bilancia
-     * Zepp come fonte distinta); (b) per il segnalino server l'app NON ha
-     * ancora un canale di registrazione attivo: lo stato dichiara
-     * NOT_CONFIGURED (richiesta server NON registrata, mai il contrario).
-     * Il segnalino lato backend (tabella/controllo a ogni giro) e' lavoro
-     * delle linee fetcher Google e ponte Zepp, registrato in work-state;
-     * quando quelle linee lo accendono, qui bastera' portare l'esito reale
-     * REGISTERED/NETWORK_ERROR da ManualRefreshLogic. «Aggiornato» si
+     * Zepp come fonte distinta); (b) segnalino server: dal lotto 497
+     * il canale refresh_requests su Neon e' cablato (client iniettato
+     * da MainActivity): la richiesta parte col JWT della sessione e
+     * l'esito reale (REGISTERED/NO_SESSION/NETWORK_ERROR) arriva da
+     * RefreshRequestLogic; senza client cablato resta la dichiarazione
+     * NOT_CONFIGURED del passo 479. «Aggiornato» si
      * dichiara solo in refresh() se un giro grezzi reale posteriore alla
      * richiesta viene letto in app (ManualRefreshLogic.isUpdated).
      * Doppia pressione mentre la rilettura locale gira = ignorata.
@@ -943,13 +955,45 @@ class EvoluzioneViewModel(
         manualRefreshRequestedAtIso = java.time.Instant.now().toString()
         _state.value = _state.value?.copy(manualRefreshRunning = true)
         importHealthConnect(today)
-        manualRefreshText = ManualRefreshLogic.statusText(
-            RefreshSignalOutcome.NOT_CONFIGURED,
-            manualRefreshRequestedAtIso!!,
-            hcReadDone = healthConnectReader != null,
-        )
-        manualRefreshRunning = false
-        viewModelScope.launch { refresh(today) }
+        val sender = refreshSignalSender
+        if (sender == null) {
+            // Canale non cablato: dichiarazione storica del passo 479.
+            manualRefreshText = ManualRefreshLogic.statusText(
+                RefreshSignalOutcome.NOT_CONFIGURED,
+                manualRefreshRequestedAtIso!!,
+                hcReadDone = healthConnectReader != null,
+            )
+            manualRefreshRunning = false
+            viewModelScope.launch { refresh(today) }
+            return
+        }
+        // Lotto 497: registrazione vera su Neon (HTTP bloccante fuori
+        // dal thread principale). Esiti onesti: REGISTERED solo con la
+        // riga creata riletta dalla risposta; NO_SESSION e
+        // NETWORK_ERROR dichiarati, mai mascherati da «aggiornato».
+        viewModelScope.launch {
+            val result = runCatching {
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { sender() }
+            }.getOrNull()
+            val hcPart = if (healthConnectReader != null) {
+                "Rilettura Health Connect avviata ora sul telefono (esito nella card Health Connect). "
+            } else {
+                "Rilettura Health Connect non avviata: lettore non disponibile su questo dispositivo. "
+            }
+            manualRefreshText = hcPart + when (result?.outcome) {
+                it.evoluzione.evo4.data.remote.RefreshSignalSendOutcome.REGISTERED -> {
+                    manualRefreshRequestId = result.request?.id
+                    result.request?.let {
+                        it.evoluzione.evo4.data.remote.RefreshRequestLogic.statusText(it)
+                    } ?: "Richiesta registrata: aggiornamento Google Health e Zepp in arrivo entro pochi minuti. Non ancora aggiornato."
+                }
+                it.evoluzione.evo4.data.remote.RefreshSignalSendOutcome.NO_SESSION ->
+                    it.evoluzione.evo4.data.remote.RefreshRequestLogic.NO_SESSION_TEXT
+                else -> it.evoluzione.evo4.data.remote.RefreshRequestLogic.NETWORK_ERROR_TEXT
+            }
+            manualRefreshRunning = false
+            refresh(today)
+        }
     }
 
     /**
@@ -1275,6 +1319,24 @@ class EvoluzioneViewModel(
         val ghLatest479 = ghRawLastBuild?.latestFetchedAtIso
         if (ghLatest479 != null && ManualRefreshLogic.isUpdated(manualRefreshRequestedAtIso, ghLatest479)) {
             manualRefreshText = ManualRefreshLogic.updatedText(ghLatest479)
+        }
+        // Lotto 497: rilettura dello stato della richiesta on-demand
+        // (pending -> done/failed dal poller) a ogni refresh, finche'
+        // la prova grezzi del passo 479 non la supera. Rilettura non
+        // riuscita = testo invariato, mai uno stato presunto.
+        val pendingRequestId = manualRefreshRequestId
+        val statusReader = refreshSignalStatusReader
+        if (pendingRequestId != null && statusReader != null &&
+            !(ghLatest479 != null && ManualRefreshLogic.isUpdated(manualRefreshRequestedAtIso, ghLatest479))) {
+            val record = runCatching {
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { statusReader(pendingRequestId) }
+            }.getOrNull()
+            if (record != null) {
+                manualRefreshText = it.evoluzione.evo4.data.remote.RefreshRequestLogic.statusText(record)
+                if (record.status != it.evoluzione.evo4.data.remote.RefreshRequestStatus.PENDING) {
+                    manualRefreshRequestId = null
+                }
+            }
         }
         val checklistBaseEvidence = ChecklistEvidence(
             rawReadOk = ghRawLastBuild != null,

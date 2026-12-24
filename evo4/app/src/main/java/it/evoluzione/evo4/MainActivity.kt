@@ -311,6 +311,27 @@ class MainActivity : ComponentActivity() {
                 )
             },
             googleHealthRawConfigProvider = ghRawSessionConfig,
+            // Lotto 497: segnalino «Aggiorna» on-demand su Neon
+            // (refresh_requests): config letta a ogni chiamata dalla
+            // sessione salvata in Account (JWT corrente o NO_SESSION).
+            refreshSignalSender = {
+                it.evoluzione.evo4.data.remote.RefreshRequestHttpClient({
+                    it.evoluzione.evo4.data.remote.AppRemoteConfig.neonConfig(
+                        BuildConfig.SUPABASE_API_KEY,
+                        it.evoluzione.evo4.data.remote.deserializeAuthSession(authPrefsEarly.getString("session", null)),
+                        System.currentTimeMillis(),
+                    )
+                }).send(it.evoluzione.evo4.data.remote.RefreshRequestFamily.BOTH)
+            },
+            refreshSignalStatusReader = { requestId ->
+                it.evoluzione.evo4.data.remote.RefreshRequestHttpClient({
+                    it.evoluzione.evo4.data.remote.AppRemoteConfig.neonConfig(
+                        BuildConfig.SUPABASE_API_KEY,
+                        it.evoluzione.evo4.data.remote.deserializeAuthSession(authPrefsEarly.getString("session", null)),
+                        System.currentTimeMillis(),
+                    )
+                }).status(requestId)
+            },
             otaChecklistProvider = {
                 val s = aggiornamentiVmRef?.state?.value
                 if (s == null) null else deriveOtaChecklistEvidence(
