@@ -3,6 +3,7 @@ package it.evoluzione.evo4.ui.home
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -17,6 +18,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -38,10 +41,10 @@ fun HomeScreen(state: HomeState, onCardClick: (String) -> Unit = {}, onDateChang
     var showQuickAdd by remember { mutableStateOf(false) }
     Scaffold(
         containerColor = EvoTokens.Bg,
-        bottomBar = { EvoBottomBarBar({ showQuickAdd = true }, onCardClick) },
     ) { padding ->
+      Box(Modifier.padding(padding).fillMaxSize()) {
         Column(
-            Modifier.padding(padding).verticalScroll(rememberScrollState())
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState())
                 .padding(horizontal = HomeDensity.SCREEN_H_PADDING_DP.dp, vertical = HomeDensity.SCREEN_V_PADDING_DP.dp),
             verticalArrangement = Arrangement.spacedBy(HomeDensity.CARD_SPACING_DP.dp),
         ) {
@@ -69,7 +72,14 @@ fun HomeScreen(state: HomeState, onCardClick: (String) -> Unit = {}, onDateChang
                     )
                 }
             }
+            // Distanza finale (passo 469): l'ultima riga scorre fin
+            // sopra la barra fluttuante, che resta in sovrapposizione.
+            Spacer(Modifier.height(FLOATING_BAR_CONTENT_CLEARANCE_DP.dp))
         }
+        // Barra fluttuante stile EVO 2.0 (passo 469): sollevata,
+        // arrotondata, sempre visibile mentre la pagina scorre sotto.
+        FloatingBottomBar({ showQuickAdd = true }, onCardClick, Modifier.align(Alignment.BottomCenter))
+      }
     }
     if (showQuickAdd) {
         ModalBottomSheet(
@@ -276,27 +286,69 @@ private fun DashboardSection(section: DashSection, onClick: () -> Unit) {
 }
 
 @Composable
-private fun EvoBottomBarBar(onQuickAdd: () -> Unit, onNavigate: (String) -> Unit = {}) {
-    NavigationBar(containerColor = EvoTokens.Surface) {
+private fun FloatingBottomBar(onQuickAdd: () -> Unit, onNavigate: (String) -> Unit = {}, modifier: Modifier = Modifier) {
+    // Barra inferiore FLUTTUANTE stile EVO 2.0 (passo 469, Nicola
+    // 2026-12-24 05:54): sollevata dal bordo inferiore, angoli
+    // arrotondati, in sovrapposizione sulla pagina che scorre sotto,
+    // scorrevole in orizzontale se le voci non entrano. Sopra la barra
+    // di navigazione di sistema: navigationBarsPadding PRIMA del
+    // margine inferiore, mai coperta dagli insets.
+    val spec = floatingBarSpec(LocalConfiguration.current.screenWidthDp)
+    val shape = RoundedCornerShape(spec.cornerRadiusDp.dp)
+    Row(
+        modifier
+            .padding(horizontal = spec.horizontalMarginDp.dp)
+            .navigationBarsPadding()
+            .padding(bottom = spec.bottomGapDp.dp)
+            .shadow(12.dp, shape)
+            .clip(shape)
+            .background(EvoTokens.Surface)
+            .border(1.dp, EvoTokens.Divider, shape)
+            .then(
+                if (spec.horizontalScroll) Modifier.horizontalScroll(rememberScrollState())
+                else Modifier.fillMaxWidth(),
+            )
+            .padding(horizontal = 6.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         EvoBottomBar.forEach { item ->
+            val itemModifier = if (spec.horizontalScroll) {
+                Modifier.widthIn(min = spec.itemMinWidthDp.dp)
+            } else {
+                Modifier.weight(1f)
+            }
             when (item) {
-                is BottomBarItem.Dest -> NavigationBarItem(
-                    selected = item.destination.route == "oggi",
-                    onClick = { if (item.destination.route != "oggi") onNavigate(item.destination.route) },
-                    icon = { Text("•", color = EvoTokens.Silver) },
-                    // Passi 389+407: etichetta su UNA riga sola, parola mai
-                    // spezzata e dimensione da modello di larghezza con
-                    // margine reale (NavLabelLogic); spaziatura lettere
-                    // azzerata: quella del tema mangiava il margine e sul
-                    // dispositivo «Allenamento» restava tronca.
-                    label = {
-                        val spec = navLabelSpec(item.destination.label)
-                        Text(item.destination.label, maxLines = spec.maxLines, softWrap = spec.softWrap,
-                            style = MaterialTheme.typography.labelSmall.copy(fontSize = spec.fontSizeSp.sp, letterSpacing = 0.sp))
-                    },
-                )
-                BottomBarItem.QuickAdd -> Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                    Box(Modifier.size(HomeDensity.QUICK_ADD_SIZE_DP.dp).offset(y = (-10).dp).clip(CircleShape).background(EvoTokens.Primary).clickable { onQuickAdd() }, contentAlignment = Alignment.Center) {
+                is BottomBarItem.Dest -> {
+                    val selected = item.destination.route == "oggi"
+                    Column(
+                        itemModifier
+                            .clip(RoundedCornerShape(16.dp))
+                            .clickable { if (!selected) onNavigate(item.destination.route) }
+                            .padding(vertical = 4.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Text("•", color = if (selected) EvoTokens.Primary else EvoTokens.SilverDim)
+                        // Passi 389+407: etichetta su UNA riga sola,
+                        // parola mai spezzata, dimensione da modello di
+                        // larghezza con margine reale (NavLabelLogic).
+                        val labelSpec = navLabelSpec(item.destination.label)
+                        Text(
+                            item.destination.label,
+                            maxLines = labelSpec.maxLines, softWrap = labelSpec.softWrap,
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontSize = labelSpec.fontSizeSp.sp, letterSpacing = 0.sp,
+                            ),
+                            color = if (selected) EvoTokens.Primary else EvoTokens.Silver,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                        )
+                    }
+                }
+                BottomBarItem.QuickAdd -> Box(itemModifier, contentAlignment = Alignment.Center) {
+                    Box(
+                        Modifier.size(HomeDensity.QUICK_ADD_SIZE_DP.dp).offset(y = (-10).dp)
+                            .clip(CircleShape).background(EvoTokens.Primary).clickable { onQuickAdd() },
+                        contentAlignment = Alignment.Center,
+                    ) {
                         Text("+", color = EvoTokens.OnPrimary, fontWeight = FontWeight.Bold)
                     }
                 }
