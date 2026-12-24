@@ -347,7 +347,18 @@ class EvoluzioneViewModel(
         // divergere (avviso riprendibile / candidato scartato, o
         // viceversa). Il candidato del fascio si usa sotto, al posto
         // della seconda chiamata.
-        val noticeAndCandidate = holder.noticeAndCandidateFor(dates, System.currentTimeMillis())
+        // Passo 462: l'istante del giro si campiona UNA sola volta
+        // qui e vale per TUTTE le decisioni di ripresa del giro:
+        // anche il fascio avvisi in-giro del passo 459, che prima
+        // campionava un secondo System.currentTimeMillis() nel suo
+        // ramo, riceve lo stesso istante — sul confine di stantio
+        // (7 giorni) il fascio custode (461) e il fascio avvisi
+        // in-giro (459) non possono piu' divergere sullo stesso
+        // parziale nella stessa riga (es. candidato valido dal
+        // custode e avvisi persistiti dichiarati stantii, o
+        // viceversa).
+        val roundNowEpochMillis = System.currentTimeMillis()
+        val noticeAndCandidate = holder.noticeAndCandidateFor(dates, roundNowEpochMillis)
         val currentNotice = noticeAndCandidate.notice
         // Passo 452: il primario PRE-giro (es. ripristinato
         // all'apertura, passo 432) si cattura PRIMA di ogni
@@ -428,6 +439,11 @@ class EvoluzioneViewModel(
                     // sceglieva tra due chiamate separate (451 nei
                     // giri storici, 450 nei giri brevi), ognuna col
                     // suo istante campionato nel ramo.
+                    // Passo 462: l'istante NON si campiona qui: e'
+                    // roundNowEpochMillis, lo stesso istante unico
+                    // del giro gia' usato dal fascio custode (461)
+                    // sopra — un solo orologio per tutte le
+                    // decisioni di ripresa del giro.
                     val noticeBundle = it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeNoticeRestore.noticeRestoreBundleInRound(
                         sessionTouched = ghRawResumeOutcomeSessionTouched,
                         isHistory = isHistory,
@@ -436,7 +452,7 @@ class EvoluzioneViewModel(
                         historyRaw = loader(it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeStore.SLOT_HISTORY),
                         shortDates = shortDates,
                         historyDates = historyDates,
-                        nowEpochMillis = System.currentTimeMillis(),
+                        nowEpochMillis = roundNowEpochMillis,
                     )
                     // Passo 452: il primario del fascio si
                     // registra, non si assegna qui: l'assegnazione

@@ -924,3 +924,22 @@ strumentato è stato eseguito.
   valido); mai valori duplicati o inventati.
   Scenari (11), artefatti schermate chiave (7) e regressioni
   da campo (3) invariati.
+
+## Aggiunto al passo 462
+
+- Scenario `schermate_chiave` esteso (fronte 1): tutte
+  le decisioni di ripresa del giro condividono un unico
+  istante del giro (passo 462) — runRawRound campiona
+  roundNowEpochMillis una sola volta e lo passa sia al
+  fascio custode noticeAndCandidateFor (passo 461) sia
+  al fascio avvisi dentro il giro
+  noticeRestoreBundleInRound (passo 459); prima il
+  fascio avvisi campionava un secondo
+  System.currentTimeMillis() nel suo ramo e sul confine
+  di stantio (7 giorni) le due decisioni potevano
+  divergere sullo stesso parziale nella stessa riga
+  (candidato valido con avvisi dichiarati stantii, o
+  candidato scartato con avvisi freschi); mai valori
+  duplicati o inventati.
+  Scenari (11), artefatti schermate chiave (7) e regressioni
+  da campo (3) invariati.
