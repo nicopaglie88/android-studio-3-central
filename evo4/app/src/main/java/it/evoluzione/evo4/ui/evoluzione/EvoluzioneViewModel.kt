@@ -1158,6 +1158,9 @@ class EvoluzioneViewModel(
         // campionava un proprio System.currentTimeMillis() e sul
         // confine di stantio (7 giorni) le due dichiarazioni
         // potevano divergere nella stessa schermata.
+        // Passo 465: lo stesso istante vale anche per il fascio
+        // testi fallimenti (passo 460) composto sotto in ghRawText:
+        // nessuna terza campionatura nella stessa schermata.
         val openNowEpochMillis = System.currentTimeMillis()
         // Passo 424: esito ripresa persistito visibile gia' all'apertura.
         ensureRawResumeOutcomeRestoredAtOpen(openNowEpochMillis)
@@ -1258,7 +1261,15 @@ class EvoluzioneViewModel(
                 // istante campionato (prima quattro chiamate con
                 // quattro istanti: sul confine di stantio potevano
                 // divergere nella stessa riga).
-                GoogleHealthRawFailureHistoryLogic.failureTextsFresh(ghRawFailureHistory, ghRawFailureHistoryRestored, System.currentTimeMillis()).let { bundle ->
+                // Passo 465: l'istante del fascio fallimenti e'
+                // openNowEpochMillis, lo stesso istante unico
+                // dell'apertura dei ripristini (passo 464): prima
+                // il fascio campionava un terzo System.currentTimeMillis()
+                // proprio in questa composizione e sul confine di
+                // stantio (7 giorni) la stessa riga poteva mostrare
+                // esito/avviso di ripresa dichiarati stantii con i
+                // testi fallimenti mostrati freschi, o viceversa.
+                GoogleHealthRawFailureHistoryLogic.failureTextsFresh(ghRawFailureHistory, ghRawFailureHistoryRestored, openNowEpochMillis).let { bundle ->
                     (bundle.failure?.let { " · $it" } ?: "") +
                     (bundle.recurrence?.let { " · $it" } ?: "") +
                     (bundle.age?.let { " · $it" } ?: "") +

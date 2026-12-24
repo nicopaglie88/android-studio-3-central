@@ -980,3 +980,18 @@ strumentato è stato eseguito.
   viceversa).
   Scenari (11), artefatti schermate chiave (7) e regressioni
   da campo (3) invariati.
+
+## Aggiunto al passo 465
+
+- Scenario `schermate_chiave` esteso (fronte 1): anche il
+  fascio testi fallimenti all'apertura usa lo stesso
+  istante unico dell'apertura (passo 465) — refresh passa
+  openNowEpochMillis anche a failureTextsFresh (passo 460)
+  nella composizione di ghRawText, lo stesso istante dei
+  ripristini esiti (456) e avvisi (457) del passo 464;
+  prima il fascio fallimenti campionava un terzo istante
+  proprio e sul confine di stantio (7 giorni) la stessa
+  riga poteva mostrare esito/avviso dichiarati stantii
+  con testi fallimenti freschi, o viceversa.
+  Scenari (11), artefatti schermate chiave (7) e regressioni
+  da campo (3) invariati.
