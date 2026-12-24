@@ -995,3 +995,20 @@ strumentato è stato eseguito.
   con testi fallimenti freschi, o viceversa.
   Scenari (11), artefatti schermate chiave (7) e regressioni
   da campo (3) invariati.
+
+## Aggiunto al passo 466
+
+- Scenario `schermate_chiave` esteso (fronte 1): i record
+  persistiti del giro portano lo stesso istante unico del
+  giro (passo 466) — il chiamante campiona
+  roundNowEpochMillis una sola volta prima del giro e lo
+  passa a runRawRound (decisioni in-giro e record esito
+  via serializeOutcome), a recordRawResume (record di
+  ripresa via exportRecord) e a recordRawRoundTrip
+  (storico fallimenti via recordFailure); prima i tre
+  record dello stesso giro portavano tre istanti
+  campionati separatamente e sul confine di stantio
+  (7 giorni) potevano divergere al ripristino (ripresa
+  fresca con esito stantio, o viceversa).
+  Scenari (11), artefatti schermate chiave (7) e regressioni
+  da campo (3) invariati.

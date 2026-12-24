@@ -328,11 +328,19 @@ class EvoluzioneViewModel(
         slot: String,
         result: GoogleHealthRawReadResult,
         dates: List<String>,
+        savedEpochMillis: Long,
     ) {
         holder.record(result, dates)
         // Passo 420: il record porta l'istante di salvataggio, cosi' al
         // ripristino la sua eta' e' dichiarabile e lo stantio rifiutabile.
-        rawResumeSaver?.let { saver -> runCatching { saver(slot, holder.exportRecord(System.currentTimeMillis())) } }
+        // Passo 466: l'istante e' quello UNICO del giro
+        // (roundNowEpochMillis, campionato dal chiamante prima del
+        // giro e passato anche a runRawRound e a recordRawRoundTrip):
+        // i tre record persistiti dello stesso giro (ripresa, esito,
+        // storico fallimenti) portano lo stesso istante, mai tre
+        // campionature separate che sul confine di stantio
+        // (7 giorni) possono divergere al ripristino.
+        rawResumeSaver?.let { saver -> runCatching { saver(slot, holder.exportRecord(savedEpochMillis)) } }
     }
 
     private suspend fun runRawRound(
@@ -340,6 +348,7 @@ class EvoluzioneViewModel(
         holder: it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeHolder,
         dates: List<String>,
         slot: String = it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeStore.SLOT_SHORT,
+        roundNowEpochMillis: Long = System.currentTimeMillis(),
     ): GoogleHealthRawReadResult {
         // Passo 449: origine dei compagni esito — valori presenti
         // PRIMA del ripristino in-giro, per distinguere a fine
@@ -357,7 +366,11 @@ class EvoluzioneViewModel(
         // fascio custode (461) e del fascio avvisi (459) dello
         // stesso giro. Ora roundNowEpochMillis vale per TUTTE le
         // decisioni di ripresa del giro, ripristino incluso.
-        val roundNowEpochMillis = System.currentTimeMillis()
+        // Passo 466: roundNowEpochMillis NON si campiona piu' qui:
+        // e' il parametro passato dal chiamante, che lo campiona
+        // una sola volta prima del giro e lo riusa per i record
+        // persistiti del giro (recordRawResume e recordRawRoundTrip),
+        // cosi' decisioni in-giro e istanti persistiti coincidono.
         ensureRawResumeRestored(holder, slot, roundNowEpochMillis)
         // Passo 421: l'avviso di ripresa si calcola PRIMA del candidato
         // (che puo' svuotare il custode per stantio): la decisione del
@@ -532,7 +545,12 @@ class EvoluzioneViewModel(
         // cancellato, mai un esito stantio di un giro precedente.
         rawResumeOutcomeSaver?.let { saver ->
             runCatching {
-                saver(slot, it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeOutcomeStore.serializeOutcome(candidate, roundResult, System.currentTimeMillis()))
+                // Passo 466: istante unico del giro, non una
+                // campionatura propria: il record esito dello
+                // stesso giro porta lo stesso istante del record
+                // di ripresa (recordRawResume) e dello storico
+                // fallimenti (recordRawRoundTrip).
+                saver(slot, it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeOutcomeStore.serializeOutcome(candidate, roundResult, roundNowEpochMillis))
             }
         }
         // Passo 445: a fine giro i compagni persistiti DELLO SLOT
@@ -790,7 +808,11 @@ class EvoluzioneViewModel(
     }
 
     /** Passo 387: registra l'esito reale di un giro grezzi per il cancello del passo 350. */
-    private fun recordRawRoundTrip(result: GoogleHealthRawReadResult) {
+    // Passo 466: l'istante del fallimento e' quello unico del giro
+    // passato dal chiamante, non una campionatura propria per ramo:
+    // lo storico fallimenti dello stesso giro porta lo stesso
+    // istante dei record di ripresa e di esito del giro.
+    private fun recordRawRoundTrip(result: GoogleHealthRawReadResult, roundEpochMillis: Long) {
         ensureRawFailureHistoryLoaded()
         if (result.state == GoogleHealthRawReadState.OK && result.build != null && !result.partial) {
             ghRawLastRoundTrip = RawReadRoundTrip.OK
@@ -804,12 +826,12 @@ class EvoluzioneViewModel(
             ghRawLastRoundTrip = RawReadRoundTrip.FAILED
             ghRawLastRoundTripRows = result.build.rawRowsUsed
             ghRawLastRoundTripDetail = result.summary
-            ghRawFailureHistory = GoogleHealthRawFailureHistoryLogic.recordFailure(ghRawFailureHistory, result.summary, System.currentTimeMillis())
+            ghRawFailureHistory = GoogleHealthRawFailureHistoryLogic.recordFailure(ghRawFailureHistory, result.summary, roundEpochMillis)
         } else {
             ghRawLastRoundTrip = RawReadRoundTrip.FAILED
             ghRawLastRoundTripRows = null
             ghRawLastRoundTripDetail = result.summary
-            ghRawFailureHistory = GoogleHealthRawFailureHistoryLogic.recordFailure(ghRawFailureHistory, result.summary, System.currentTimeMillis())
+            ghRawFailureHistory = GoogleHealthRawFailureHistoryLogic.recordFailure(ghRawFailureHistory, result.summary, roundEpochMillis)
         }
         // Passo 399: ogni giro persiste lo storico aggiornato (anche un OK,
         // che azzera i consecutivi: il ripristino non deve resuscitarli).
@@ -956,8 +978,14 @@ class EvoluzioneViewModel(
             // Passo 406: guardia anti-crash — un'eccezione del giro
             // diventa un esito fallito DICHIARATO in schermata, mai
             // un'uscita silenziosa dall'app (la cancellazione no).
+            // Passo 466: istante unico del giro, campionato una
+            // sola volta prima del giro: vale per le decisioni
+            // in-giro (parametro di runRawRound) e per tutti i
+            // record persistiti del giro (ripresa, esito, storico
+            // fallimenti).
+            val roundNowEpochMillis = System.currentTimeMillis()
             val result = try {
-                runRawRound(reader, ghRawShortResumeHolder, windowDates)
+                runRawRound(reader, ghRawShortResumeHolder, windowDates, roundNowEpochMillis = roundNowEpochMillis)
             } catch (e: Exception) {
                 if (GoogleHealthRawCrashGuard.isCancellation(e)) throw e
                 GoogleHealthRawCrashGuard.guardedFailureResult(e)
@@ -965,8 +993,8 @@ class EvoluzioneViewModel(
             // Passo 418: l'esito alimenta il custode di ripresa
             // (un parziale coerente resta per il giro successivo
             // sulla stessa finestra; ogni altro esito lo svuota).
-            recordRawResume(ghRawShortResumeHolder, it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeStore.SLOT_SHORT, result, windowDates)
-            recordRawRoundTrip(result)
+            recordRawResume(ghRawShortResumeHolder, it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeStore.SLOT_SHORT, result, windowDates, roundNowEpochMillis)
+            recordRawRoundTrip(result, roundNowEpochMillis)
             ghRawResultText = if (result.build != null) {
                 ghRawLastBuild = result.build
                 ghRawHistory = GoogleHealthRawSessionHistoryLogic.record(ghRawHistory, result.build)
@@ -1092,16 +1120,19 @@ class EvoluzioneViewModel(
         viewModelScope.launch {
             // Passo 406: guardia anti-crash (vedi giro breve): il
             // crash provato sul campo 2026-12-23 era su QUESTO tocco.
+            // Passo 466: istante unico del giro storico, come nel
+            // giro breve (vedi sopra).
+            val roundNowEpochMillis = System.currentTimeMillis()
             val result = try {
-                runRawRound(reader, ghRawHistoryResumeHolder, windowDates, it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeStore.SLOT_HISTORY)
+                runRawRound(reader, ghRawHistoryResumeHolder, windowDates, it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeStore.SLOT_HISTORY, roundNowEpochMillis)
             } catch (e: Exception) {
                 if (GoogleHealthRawCrashGuard.isCancellation(e)) throw e
                 GoogleHealthRawCrashGuard.guardedFailureResult(e)
             }
             // Passo 418: custode di ripresa dello storico (finestra
             // storica, separata da quella del giro breve).
-            recordRawResume(ghRawHistoryResumeHolder, it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeStore.SLOT_HISTORY, result, windowDates)
-            recordRawRoundTrip(result)
+            recordRawResume(ghRawHistoryResumeHolder, it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeStore.SLOT_HISTORY, result, windowDates, roundNowEpochMillis)
+            recordRawRoundTrip(result, roundNowEpochMillis)
             ghRawResultText = if (result.build != null) {
                 ghRawLastBuild = result.build
                 ghRawHistory = GoogleHealthRawSessionHistoryLogic.record(ghRawHistory, result.build)
