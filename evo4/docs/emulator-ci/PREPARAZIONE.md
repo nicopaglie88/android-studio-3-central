@@ -677,3 +677,20 @@ strumentato è stato eseguito.
   avviso inventato.
   Scenari (11), artefatti schermate chiave (7) e regressioni
   da campo (3) invariati.
+
+## Aggiunto al passo 447
+
+- Scenario `schermate_chiave` esteso (fronte 1): l'avviso
+  primario di ripresa dopo il giro segue lo slot del giro
+  (passo 447) — la ripresa tentata azzera solo l'avviso
+  primario dello slot del giro (custode che dichiara,
+  superato dall'esito del giro, passo 446); se il custode
+  del giro non dichiara nulla e l'avviso primario viene
+  dal ripiego cross-slot (passo 438, avviso persistito
+  dell'altro slot), la ripresa tentata in questo giro non
+  lo azzera: l'avviso dell'altro slot resta in riga
+  perche' il giro non lo ha toccato; mai un avviso
+  cross-slot fatto sparire in silenzio, mai un avviso
+  inventato.
+  Scenari (11), artefatti schermate chiave (7) e regressioni
+  da campo (3) invariati.

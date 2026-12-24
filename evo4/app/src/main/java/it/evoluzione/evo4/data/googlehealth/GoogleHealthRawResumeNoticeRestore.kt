@@ -395,6 +395,37 @@ object GoogleHealthRawResumeNoticeRestore {
         preRoundNotice: String?,
     ): String? = if (resumeAttempted) null else preRoundNotice
 
+    /**
+     * Passo 447 (fronte 1): AVVISO PRIMARIO DOPO IL GIRO,
+     * CONSAPEVOLE DELLO SLOT. Difetto residuo del passo 446
+     * trovato rileggendo runRawRound alla luce del passo 438:
+     * il passo 446 azzera l'avviso primario a fine giro ogni
+     * volta che il giro ha tentato la ripresa, ma l'avviso
+     * primario in riga non e' sempre quello del custode dello
+     * slot del giro: quando il custode non dichiara nulla, il
+     * primario viene dal ripiego cross-slot (passo 438) ed e'
+     * l'avviso persistito dell'ALTRO slot (parziale in attesa
+     * di ripresa, scarto o STANTIO dichiarati). La ripresa
+     * tentata in questo giro riguarda il candidato dello slot
+     * del giro: non supera in alcun modo l'avviso dell'altro
+     * slot, che il giro non ha toccato — azzerarlo lo faceva
+     * sparire in silenzio fino al giro successivo. Regole:
+     * - ripresa tentata e avviso primario DELLO SLOT del giro
+     *   (custode che dichiara) = superato dall'esito del giro
+     *   (regola 446, null);
+     * - ripresa tentata ma avviso primario CROSS-SLOT (custode
+     *   del giro vuoto, primario dal ripiego 438) = l'avviso
+     *   dell'altro slot RESTA, nulla in questo giro lo supera;
+     * - nessuna ripresa tentata = l'avviso resta (regola 446);
+     * - avviso gia' null resta null, mai inventato.
+     */
+    fun primaryNoticeAfterRoundForSlot(
+        resumeAttempted: Boolean,
+        preRoundNoticeFromRoundSlot: Boolean,
+        preRoundNotice: String?,
+    ): String? =
+        if (resumeAttempted && preRoundNoticeFromRoundSlot) null else preRoundNotice
+
     private fun slotNotice(raw: String?, dates: List<String>, nowEpochMillis: Long): String? {
         val rec = GoogleHealthRawResumeStore.parse(raw) ?: return null
         return GoogleHealthRawResumeNotice.noticeFor(

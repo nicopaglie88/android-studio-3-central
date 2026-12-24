@@ -441,9 +441,16 @@ class EvoluzioneViewModel(
         // giro (passo 422): non resta in riga con la pagina vecchia
         // accanto all'esito nuovo. Senza ripresa tentata l'avviso
         // del custode (scarto/stantio dichiarati) resta valido.
+        // Passo 447: l'azzeramento del passo 446 vale solo per
+        // l'avviso DELLO SLOT del giro (custode che dichiara):
+        // se il primario viene dal ripiego cross-slot (passo
+        // 438, custode del giro vuoto), e' l'avviso dell'altro
+        // slot e la ripresa tentata in questo giro non lo
+        // supera — resta in riga.
         ghRawResumeNoticeText =
-            it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeNoticeRestore.primaryNoticeAfterRound(
+            it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeNoticeRestore.primaryNoticeAfterRoundForSlot(
                 resumeAttempted = resumeReader != null,
+                preRoundNoticeFromRoundSlot = currentNotice != null,
                 preRoundNotice = ghRawResumeNoticeText,
             )
         return roundResult
