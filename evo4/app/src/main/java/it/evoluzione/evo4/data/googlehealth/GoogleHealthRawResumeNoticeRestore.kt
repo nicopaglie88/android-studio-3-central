@@ -67,6 +67,50 @@ object GoogleHealthRawResumeNoticeRestore {
         return "Avviso slot breve: $shortNotice"
     }
 
+    /** Compagni avviso all'apertura indipendenti dal primario (passo 454). */
+    data class AtOpenNoticeCompanions(
+        val secondary: String?,
+    )
+
+    /**
+     * Passo 454 (fronte 1): COMPAGNI AVVISO ALL'APERTURA
+     * INDIPENDENTI DAL PRIMARIO. Speculare al passo 453 per gli
+     * esiti, trovato rileggendo ensureRawResumeNoticeRestoredAtOpen
+     * in EvoluzioneViewModel alla luce dei passi 433/453: il
+     * ripristino avvisi all'apertura USCIVA SUBITO quando l'avviso
+     * primario era gia' presente (`if (ghRawResumeNoticeText !=
+     * null) return`), quindi l'avviso secondario dello slot breve
+     * (passo 433) non veniva calcolato affatto in quella sessione —
+     * mentre il ripristino ESITI all'apertura (passi 434/435) ha
+     * guardie separate per ogni compagno e nessun ritorno anticipato
+     * sul primario. Qui il compagno ha la sua funzione pura, con le
+     * regole del passo 433 invariate (entrambi gli slot con avviso,
+     * sessione non toccata, mai duplicati o inventati), calcolabile
+     * a prescindere dal primario: il chiamante assegna il primario
+     * solo se assente e il compagno solo se assente. Il check del
+     * passo 454 prova l'equivalenza totale con secondaryNoticeAtOpen
+     * su ogni combinazione di record/finestre/sessione, e che il
+     * compagno esiste anche quando l'avviso primario (noticeAtOpen)
+     * e' presente.
+     */
+    fun noticeCompanionsAtOpen(
+        sessionTouched: Boolean,
+        shortRaw: String?,
+        historyRaw: String?,
+        shortDates: List<String>,
+        historyDates: List<String>,
+        nowEpochMillis: Long,
+    ): AtOpenNoticeCompanions = AtOpenNoticeCompanions(
+        secondary = secondaryNoticeAtOpen(
+            sessionTouched = sessionTouched,
+            shortRaw = shortRaw,
+            historyRaw = historyRaw,
+            shortDates = shortDates,
+            historyDates = historyDates,
+            nowEpochMillis = nowEpochMillis,
+        ),
+    )
+
     /**
      * Passo 438 (fronte 1): AVVISO PRIMARIO DENTRO IL GIRO.
      * Anello residuo dei passi 432/437: dentro un giro l'avviso

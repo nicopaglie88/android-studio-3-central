@@ -787,3 +787,20 @@ strumentato è stato eseguito.
   giro nessun compagno persistito resuscita (guardia 442).
   Scenari (11), artefatti schermate chiave (7) e regressioni
   da campo (3) invariati.
+
+## Aggiunto al passo 454
+
+- Scenario `schermate_chiave` esteso (fronte 1): i
+  compagni avviso all'apertura sono indipendenti dal
+  primario (passo 454) — il ripristino avvisi
+  all'apertura calcola l'avviso secondario dello slot
+  breve con la sua funzione pura anche quando l'avviso
+  primario e' gia' presente, senza ritorno anticipato
+  sul primario e con guardie separate per primario e
+  compagno come nel ripristino esiti all'apertura
+  (passi 434/435); mai compagni tenuti in ostaggio
+  dalla guardia sul primario, mai avvisi duplicati o
+  inventati, e con sessione gia' toccata da un giro
+  nessun avviso persistito resuscita.
+  Scenari (11), artefatti schermate chiave (7) e regressioni
+  da campo (3) invariati.

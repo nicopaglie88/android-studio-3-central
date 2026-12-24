@@ -664,7 +664,12 @@ class EvoluzioneViewModel(
         if (ghRawResumeNoticeRestoredAtOpen) return
         ghRawResumeNoticeRestoredAtOpen = true
         if (ghRawResumeOutcomeSessionTouched) return
-        if (ghRawResumeNoticeText != null) return
+        // Passo 454: nessun ritorno anticipato sul primario gia'
+        // presente (speculare al passo 453 per gli esiti): primario
+        // e compagno hanno guardie separate, come nel ripristino
+        // esiti all'apertura (passi 434/435) — il primario si
+        // assegna solo se assente, il compagno (passo 433) si
+        // calcola con la sua funzione anche col primario presente.
         val loader = rawResumeLoader ?: return
         runCatching {
             val picked = it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeNoticeRestore.noticeAtOpen(
@@ -678,16 +683,18 @@ class EvoluzioneViewModel(
             if (picked != null && ghRawResumeNoticeText == null) ghRawResumeNoticeText = picked
             // Passo 433: con avvisi su entrambi gli slot, anche quello
             // dello slot breve (non vincitore al passo 432) si dichiara.
+            // Passo 454: il compagno passa dalla sua funzione pura,
+            // indipendente dal primario (vedi sopra).
             if (ghRawResumeSecondaryNoticeText == null) {
                 ghRawResumeSecondaryNoticeText =
-                    it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeNoticeRestore.secondaryNoticeAtOpen(
+                    it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeNoticeRestore.noticeCompanionsAtOpen(
                         sessionTouched = ghRawResumeOutcomeSessionTouched,
                         shortRaw = loader(it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeStore.SLOT_SHORT),
                         historyRaw = loader(it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeStore.SLOT_HISTORY),
                         shortDates = GoogleHealthRawRefetchWindow.windowDates(today.toString(), ghRawLastBuild),
                         historyDates = GoogleHealthRawAuthBridge.historyWindowDates(today.toString()),
                         nowEpochMillis = System.currentTimeMillis(),
-                    )
+                    ).secondary
             }
         }
     }
