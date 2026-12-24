@@ -1104,3 +1104,9 @@ strumentato è stato eseguito.
 - Checklist di verifica remota estesa alla novita' 804 (NOV-804-DIARIO-INPUT): 18 voci, intervallo 784-804; le dichiarazioni salvate per le voci precedenti restano valide (parse canonico in ordine checklist), la nuova voce parte NON verificata.
 - Scenario `schermate_chiave` esteso con le asserzioni 485 (ingressi chat a un tap + OCR in analisi; scanner barcode a un tap; checklist 804, dichiarazioni legacy valide).
   Scenari (11), artefatti schermate chiave (7) e regressioni da campo (3) invariati.
+
+## Aggiunto al passo 486
+
+- Micro-correzione da verifica remota (2026-12-24 10:26, build 802): nel riepilogo pasti del Diario la scritta «rimuovi pasto» compare solo per i pasti con almeno una voce (MealSlotSummary.canRemoveMeal); pasti esistenti ma vuoti e slot mai creati non la mostrano.
+- Scenario `schermate_chiave` esteso con l'asserzione 486 (rimuovi pasto solo con voci).
+  Scenari (11), artefatti schermate chiave (7) e regressioni da campo (3) invariati.

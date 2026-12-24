@@ -172,9 +172,9 @@ fun DiarioScreen(
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Text(slot.label, style = MaterialTheme.typography.titleMedium,
                             color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
-                        if (slot.meal != null) {
+                        if (slot.canRemoveMeal) {
                             Text("rimuovi pasto", style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim,
-                                modifier = Modifier.clickable { onRemoveMeal(slot.meal.backendId) })
+                                modifier = Modifier.clickable { onRemoveMeal(slot.meal!!.backendId) })
                         }
                     }
                     if (slot.isEmpty) {

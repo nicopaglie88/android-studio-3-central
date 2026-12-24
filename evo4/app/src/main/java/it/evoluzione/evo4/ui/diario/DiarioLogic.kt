@@ -90,6 +90,9 @@ data class MealSlotSummary(
     val totalsText: String,
 ) {
     val isEmpty: Boolean get() = items.isEmpty()
+    /** «rimuovi pasto» solo con almeno una voce (nota verifica remota 2026-12-24 10:26, passo 486):
+     *  un pasto esistente ma vuoto non mostra l'azione di rimozione. */
+    val canRemoveMeal: Boolean get() = meal != null && items.isNotEmpty()
 }
 
 /** Riepilogo a SEI pasti: slot in ordine fisso, somme solo dalle voci reali salvate. */
