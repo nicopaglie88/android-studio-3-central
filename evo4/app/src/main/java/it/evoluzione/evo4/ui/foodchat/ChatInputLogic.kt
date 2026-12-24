@@ -100,6 +100,27 @@ val CHAT_INPUT_ICON_SPECS: List<ChatInputIconSpec> = listOf(
 /** «Analizza» resta una scritta: e' l'azione di conferma, non un ingresso. */
 const val CHAT_ANALYZE_LABEL = "Analizza"
 
+/**
+ * Passo 489 (Nicola, collaudo 807 del 2026-12-24: «Il tasto analizza
+ * centrale» + «In grassetto»): la scritta «Analizza» sta CENTRATA
+ * orizzontalmente nella card e in GRASSETTO; resta un'azione testuale
+ * di conferma (non un'icona) e vale per entrambe le chat che
+ * condividono la card (opzione 1 e pasto fissato dell'opzione 2).
+ */
+data class ChatAnalyzeSpec(
+    val label: String,
+    val centered: Boolean,
+    val bold: Boolean,
+    val isTextAction: Boolean,
+)
+
+val CHAT_ANALYZE_SPEC = ChatAnalyzeSpec(
+    label = CHAT_ANALYZE_LABEL,
+    centered = true,
+    bold = true,
+    isTextAction = true,
+)
+
 /** Primo risultato utile della dettatura vocale, o null se vuoto. */
 fun speechResultText(results: List<String>): String? =
     results.map { it.trim() }.firstOrNull { it.isNotEmpty() }
