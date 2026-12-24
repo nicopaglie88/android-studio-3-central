@@ -726,3 +726,16 @@ strumentato è stato eseguito.
   inventato.
   Scenari (11), artefatti schermate chiave (7) e regressioni
   da campo (3) invariati.
+
+## Aggiunto al passo 450
+
+- Scenario `schermate_chiave` esteso (fronte 1): il fascio
+  avvisi dentro il giro distingue entrambi i custodi
+  (passo 450) — la soppressione del primario dal ripiego
+  dipende dal custode del giro, la dedup dello storico
+  etichettato e il secondario breve dipendono dal custode
+  breve interrogato sulla sua finestra anche nei giri
+  dello slot storico; mai i due custodi confusi in un
+  unico flag, mai un avviso duplicato o inventato.
+  Scenari (11), artefatti schermate chiave (7) e regressioni
+  da campo (3) invariati.

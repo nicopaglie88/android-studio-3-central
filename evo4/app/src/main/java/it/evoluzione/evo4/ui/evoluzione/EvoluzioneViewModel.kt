@@ -377,11 +377,23 @@ class EvoluzioneViewModel(
                     // etichettato solo nei giri brevi col primario del
                     // custode — passi 439/441), mai valori da ignorare
                     // a memoria come col fascio 443.
+                    // Passo 450: il fascio distingue i due custodi —
+                    // la soppressione del primario dipende dal custode
+                    // DEL GIRO (currentNotice), la dedup dello storico
+                    // e il secondario breve dal custode BREVE, che nei
+                    // giri storici va interrogato sul suo custode con
+                    // la sua finestra (shortDates), non confuso col
+                    // custode del giro come col passo 444.
                     val noticeBundle =
-                        it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeNoticeRestore.noticeBundleInRoundForSlot(
+                        it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeNoticeRestore.noticeBundleInRoundForSlots(
                             sessionTouched = ghRawResumeOutcomeSessionTouched,
                             isHistory = isHistory,
-                            shortHolderNoticePresent = currentNotice != null,
+                            roundHolderNoticePresent = currentNotice != null,
+                            shortHolderNoticePresent = if (isHistory) {
+                                ghRawShortResumeHolder.noticeFor(shortDates, System.currentTimeMillis()) != null
+                            } else {
+                                currentNotice != null
+                            },
                             shortRaw = loader(it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeStore.SLOT_SHORT),
                             historyRaw = loader(it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeStore.SLOT_HISTORY),
                             shortDates = shortDates,

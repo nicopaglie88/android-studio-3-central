@@ -333,6 +333,66 @@ object GoogleHealthRawResumeNoticeRestore {
         )
     }
 
+    /**
+     * Passo 450 (fronte 1): FASCIO AVVISI CONSAPEVOLE DI
+     * ENTRAMBI I CUSTODI. Difetto di contratto trovato
+     * rileggendo il sito di chiamata del passo 444 in
+     * EvoluzioneViewModel: [noticeBundleInRoundForSlot]
+     * dichiara il parametro come presenza dell'avviso del
+     * custode BREVE, ma il ViewModel gli passava la presenza
+     * dell'avviso del custode DEL GIRO (currentNotice) — nei
+     * giri dello slot STORICO i due valori sono DIVERSI: il
+     * primario veniva soppresso dalla presenza del custode
+     * storico mentre la dedup dello storico (passo 441, dentro
+     * il fascio base) veniva decisa dalla presenza sbagliata.
+     * Oggi l'effetto a schermo e' mascherato (nei giri storici
+     * lo storico etichettato e' scartato e il primario del
+     * custode e' gia' in riga), ma il contratto della funzione
+     * pura e' falso per il suo stesso parametro e ogni futuro
+     * uso del fascio erediterebbe la confusione. Qui i due
+     * fatti sono parametri distinti e ognuno decide la sua
+     * regola:
+     * - primario = ripiego cross-slot 438 SOLO se il custode
+     *   DEL GIRO non dichiara nulla (roundHolderNoticePresent);
+     * - dedup dello storico etichettato (441) e secondario
+     *   breve nei giri brevi (440) dipendono dal custode BREVE
+     *   (shortHolderNoticePresent), in qualunque giro;
+     * - secondario breve nei giri storici = sempre (433);
+     * - storico etichettato = mai nei giri storici;
+     * - sessione toccata = fascio tutto null (guardia 443);
+     * - mai avvisi inventati.
+     * [noticeBundleInRoundForSlot] resta per compatibilita'
+     * coi check dei passi precedenti: equivale a questa con
+     * i due flag coincidenti (giri brevi).
+     */
+    fun noticeBundleInRoundForSlots(
+        sessionTouched: Boolean,
+        isHistory: Boolean,
+        roundHolderNoticePresent: Boolean,
+        shortHolderNoticePresent: Boolean,
+        shortRaw: String?,
+        historyRaw: String?,
+        shortDates: List<String>,
+        historyDates: List<String>,
+        nowEpochMillis: Long,
+    ): SlotNoticeBundle {
+        if (sessionTouched) return SlotNoticeBundle(null, null, null)
+        val base = noticeBundleInRound(
+            sessionTouched = false,
+            shortRaw = shortRaw,
+            historyRaw = historyRaw,
+            shortDates = shortDates,
+            historyDates = historyDates,
+            nowEpochMillis = nowEpochMillis,
+            shortHolderNoticePresent = shortHolderNoticePresent,
+        )
+        return SlotNoticeBundle(
+            primary = if (roundHolderNoticePresent) null else base.primary,
+            secondary = if (isHistory || !shortHolderNoticePresent) base.secondary else null,
+            history = if (isHistory) null else base.history,
+        )
+    }
+
     /** Compagni persistiti che restano validi DOPO un giro (passo 445). */
     data class RoundNoticeCompanions(
         val secondary: String?,
