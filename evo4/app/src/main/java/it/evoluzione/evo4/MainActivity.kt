@@ -1131,289 +1131,6 @@ class MainActivity : ComponentActivity() {
                 // Evo4Root aveva superato il limite JVM di 64 KB per metodo
                 // (CI 830: MethodTooLargeException).
                 @Composable
-                fun SecondaryScreens(id: String) {
-                    when (id) {
-                        "hcGranularita" -> {
-                        val hcGranularityState by hcGranularityViewModel.state.collectAsState()
-                        val currentHcGranularity = hcGranularityState
-                        if (currentHcGranularity == null) {
-                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                Text("Caricamento dati locali…", color = EvoTokens.Silver)
-                            }
-                        } else {
-                            HcGranularityScreen(currentHcGranularity,
-                                onBack = { showHcGranularita = false; altroViewModel.load(); showAltro = true },
-                                onSetKindGranted = { kind, granted -> hcGranularityViewModel.setKindGranted(kind, granted) },
-                                onAddSample = { kind, date, value -> hcGranularityViewModel.addSample(kind, date, value) },
-                                onRemoveSample = { kind, date -> hcGranularityViewModel.removeSample(kind, date) })
-                        }
-                        }
-                        "hcSync" -> {
-                        val hcSyncState by hcHistorySyncViewModel.state.collectAsState()
-                        val currentHcSync = hcSyncState
-                        if (currentHcSync == null) {
-                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                Text("Caricamento dati locali…", color = EvoTokens.Silver)
-                            }
-                        } else {
-                            HcHistorySyncScreen(currentHcSync,
-                                onBack = { showHcSync = false; altroViewModel.load(); showAltro = true },
-                                onSetKindGranted = { kind, granted -> hcHistorySyncViewModel.setKindGranted(kind, granted) },
-                                onSetEndDate = { hcHistorySyncViewModel.setEndDate(it) },
-                                onAddPending = { kind, date, value -> hcHistorySyncViewModel.addPending(kind, date, value) },
-                                onRemovePending = { hcHistorySyncViewModel.removePending(it) },
-                                onRunSync = { hcHistorySyncViewModel.runSync() })
-                        }
-                        }
-                        "freschezza" -> {
-                        val freshnessState by freshnessViewModel.state.collectAsState()
-                        val currentFreshness = freshnessState
-                        if (currentFreshness == null) {
-                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                Text("Caricamento dati locali…", color = EvoTokens.Silver)
-                            }
-                        } else {
-                            FreshnessScreen(currentFreshness,
-                                onBack = { showFreschezza = false; altroViewModel.load(); showAltro = true },
-                                onSetReference = { freshnessViewModel.setReference(it) },
-                                onAddRecord = { source, instant -> freshnessViewModel.addRecord(source, instant) },
-                                onRemoveRecord = { freshnessViewModel.removeRecord(it) })
-                        }
-                        }
-                        "accessibilita" -> {
-                        val a11yState by accessibilityViewModel.state.collectAsState()
-                        val currentA11y = a11yState
-                        if (currentA11y == null) {
-                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                Text("Caricamento dati locali…", color = EvoTokens.Silver)
-                            }
-                        } else {
-                            AccessibilityScreen(currentA11y,
-                                onBack = { showAccessibilita = false; altroViewModel.load(); showAltro = true },
-                                onSetTheme = { accessibilityViewModel.setTheme(it) },
-                                onClearTheme = { accessibilityViewModel.clearTheme() },
-                                onSetIcon = { accessibilityViewModel.setIcon(it) },
-                                onClearIcon = { accessibilityViewModel.clearIcon() },
-                                onSetScale = { accessibilityViewModel.setScale(it) },
-                                onAddPair = { n, f, b, l -> accessibilityViewModel.addPair(n, f, b, l) },
-                                onRemovePair = { accessibilityViewModel.removePair(it) },
-                                onAddTarget = { n, w, h -> accessibilityViewModel.addTarget(n, w, h) },
-                                onRemoveTarget = { accessibilityViewModel.removeTarget(it) },
-                                onAddSample = { n, b -> accessibilityViewModel.addSample(n, b) },
-                                onRemoveSample = { accessibilityViewModel.removeSample(it) })
-                        }
-                        }
-                        "personalizzazione" -> {
-                        val persState by personalizationViewModel.state.collectAsState()
-                        val currentPers = persState
-                        if (currentPers == null) {
-                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                Text("Caricamento dati locali…", color = EvoTokens.Silver)
-                            }
-                        } else {
-                            PersonalizationScreen(currentPers,
-                                onBack = { showPersonalizzazione = false; altroViewModel.load(); showAltro = true },
-                                onSetTheme = { personalizationViewModel.setTheme(it) },
-                                onClearTheme = { personalizationViewModel.clearTheme() },
-                                onSetDensity = { personalizationViewModel.setDensity(it) },
-                                onClearDensity = { personalizationViewModel.clearDensity() },
-                                onSetHaptic = { c, e -> personalizationViewModel.setHaptic(c, e) },
-                                onRemoveHaptic = { personalizationViewModel.removeHaptic(it) },
-                                onAddSample = { n, b -> personalizationViewModel.addSample(n, b) },
-                                onRemoveSample = { personalizationViewModel.removeSample(it) },
-                                onDeclareSpecOrder = { personalizationViewModel.declareSpecOrder() },
-                                onMoveSection = { id, up -> personalizationViewModel.moveSection(id, up) },
-                                onClearOrder = { personalizationViewModel.clearOrder() })
-                        }
-                        }
-                        "carico" -> {
-                        val caricoState by perceivedLoadViewModel.state.collectAsState()
-                        val currentCarico = caricoState
-                        if (currentCarico == null) {
-                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                Text("Caricamento dati locali…", color = EvoTokens.Silver)
-                            }
-                        } else {
-                            PerceivedLoadScreen(currentCarico,
-                                onBack = { showCarico = false; altroViewModel.load(); showAltro = true },
-                                onSetScreen = { perceivedLoadViewModel.setScreen(it) },
-                                onClearScreen = { perceivedLoadViewModel.clearScreen() },
-                                onSetLoading = { perceivedLoadViewModel.setLoading(it) },
-                                onAddPlaceholder = { s, w, h, fw, fh -> perceivedLoadViewModel.addPlaceholder(s, w, h, fw, fh) },
-                                onRemovePlaceholder = { perceivedLoadViewModel.removePlaceholder(it) },
-                                onAddAnimation = { n, k, d -> perceivedLoadViewModel.addAnimation(n, k, d) },
-                                onRemoveAnimation = { perceivedLoadViewModel.removeAnimation(it) })
-                        }
-                        }
-                        "formule" -> {
-                        val formuleState by formulasViewModel.state.collectAsState()
-                        val currentFormule = formuleState
-                        if (currentFormule == null) {
-                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                Text("Caricamento dati locali…", color = EvoTokens.Silver)
-                            }
-                        } else {
-                            FormulasScreen(currentFormule,
-                                onBack = { showFormule = false; altroViewModel.load(); showAltro = true },
-                                onSetBaseline = { id, v -> formulasViewModel.setBaseline(id, v) },
-                                onSetModified = { id, v -> formulasViewModel.setModified(id, v) },
-                                onRemoveBaseline = { formulasViewModel.removeBaseline(it) },
-                                onRemoveModified = { formulasViewModel.removeModified(it) },
-                                onSetInputs = { i, b, s, c -> formulasViewModel.setInputs(i, b, s, c) },
-                                onClearInputs = { formulasViewModel.clearInputs() })
-                        }
-                        }
-                        "statoSync" -> {
-                        val statoSyncState by syncStatusViewModel.state.collectAsState()
-                        val currentStatoSync = statoSyncState
-                        if (currentStatoSync == null) {
-                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                Text("Caricamento dati locali…", color = EvoTokens.Silver)
-                            }
-                        } else {
-                            SyncStatusScreen(currentStatoSync,
-                                onBack = { showStatoSync = false; altroViewModel.load(); showAltro = true },
-                                onAddEvent = { src, out, at, code, msg, rec -> syncStatusViewModel.addEvent(src, out, at, code, msg, rec) },
-                                onRemoveEvent = { src, out, at -> syncStatusViewModel.removeEvent(src, out, at) },
-                                onSetReference = { syncStatusViewModel.setReference(it) },
-                                onClearReference = { syncStatusViewModel.clearReference() })
-                        }
-                        }
-                        "flussiMaestro" -> {
-                        val masterFlowsState by masterFlowsViewModel.state.collectAsState()
-                        val currentMasterFlows = masterFlowsState
-                        if (currentMasterFlows == null) {
-                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                Text("Caricamento dati locali\u2026", color = EvoTokens.Silver)
-                            }
-                        } else {
-                            MasterFlowsScreen(currentMasterFlows,
-                                onBack = { showFlussiMaestro = false; altroViewModel.load(); showAltro = true },
-                                onAddResult = { f, st, o -> masterFlowsViewModel.addResult(f, st, o) },
-                                onRemoveResult = { f, st -> masterFlowsViewModel.removeResult(f, st) })
-                        }
-                        }
-                        "accettazione" -> {
-                        val acceptanceGatesState by acceptanceGatesViewModel.state.collectAsState()
-                        val currentAccettazione = acceptanceGatesState
-                        if (currentAccettazione == null) {
-                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                Text("Caricamento dati locali…", color = EvoTokens.Silver)
-                            }
-                        } else {
-                            AcceptanceGatesScreen(currentAccettazione,
-                                onBack = { showAccettazione = false; altroViewModel.load(); showAltro = true },
-                                onAddResult = { g, o -> acceptanceGatesViewModel.addResult(g, o) },
-                                onRemoveResult = { g -> acceptanceGatesViewModel.removeResult(g) })
-                        }
-                        }
-                        "widget" -> {
-                        val widgetState by widgetShortcutsViewModel.state.collectAsState()
-                        val currentWidget = widgetState
-                        if (currentWidget == null) {
-                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                Text("Caricamento dati locali…", color = EvoTokens.Silver)
-                            }
-                        } else {
-                            WidgetShortcutsScreen(currentWidget,
-                                onBack = { showWidget = false; altroViewModel.load(); showAltro = true },
-                                onSetData = { d, t, c, q, s, h, a, r -> widgetShortcutsViewModel.setData(d, t, c, q, s, h, a, r) },
-                                onClearData = { widgetShortcutsViewModel.clearData() },
-                                onSetRoute = { r, p -> widgetShortcutsViewModel.setRoute(r, p) })
-                        }
-                        }
-                        "prove" -> {
-                        val proveState by checklistEvidenceViewModel.state.collectAsState()
-                        val currentProve = proveState
-                        if (currentProve == null) {
-                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                Text("Caricamento dati locali…", color = EvoTokens.Silver)
-                            }
-                        } else {
-                            ChecklistEvidenceScreen(currentProve,
-                                onBack = { showProve = false; altroViewModel.load(); showAltro = true },
-                                onAddEvidence = { i, k, r -> checklistEvidenceViewModel.addEvidence(i, k, r) },
-                                onRemoveEvidence = { i, k, r -> checklistEvidenceViewModel.removeEvidence(i, k, r) })
-                        }
-                        }
-                        "pianoCollaudo" -> {
-                        val pianoState by deviceTestReadinessViewModel.state.collectAsState()
-                        val currentPiano = pianoState
-                        if (currentPiano == null) {
-                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                Text("Caricamento dati locali…", color = EvoTokens.Silver)
-                            }
-                        } else {
-                            DeviceTestPlanScreen(currentPiano,
-                                onBack = { showPianoCollaudo = false; altroViewModel.load(); showAltro = true },
-                                onAddPrerequisite = { i, p -> deviceTestReadinessViewModel.addPrerequisite(i, p) },
-                                onRemovePrerequisite = { i, p -> deviceTestReadinessViewModel.removePrerequisite(i, p) })
-                        }
-                        }
-                        "checklistRemota" -> {
-                        val remoteState by remoteNoveltiesViewModel.state.collectAsState()
-                        val currentRemote = remoteState
-                        if (currentRemote == null) {
-                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                Text("Caricamento dati locali…", color = EvoTokens.Silver)
-                            }
-                        } else {
-                            RemoteNoveltiesScreen(currentRemote,
-                                onBack = { showChecklistRemota = false; altroViewModel.load(); showAltro = true },
-                                onDeclareVerified = { remoteNoveltiesViewModel.declareVerified(it) },
-                                onRemoveVerified = { remoteNoveltiesViewModel.removeVerified(it) })
-                        }
-                        }
-                        "screenshotQa" -> {
-                        val screenshotQaState by screenshotQaViewModel.state.collectAsState()
-                        val currentScreenshotQa = screenshotQaState
-                        if (currentScreenshotQa == null) {
-                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                Text("Caricamento dati locali\u2026", color = EvoTokens.Silver)
-                            }
-                        } else {
-                            ScreenshotQaScreen(currentScreenshotQa,
-                                onBack = { showScreenshotQa = false; altroViewModel.load(); showAltro = true },
-                                onSetTool = { screenshotQaViewModel.setTool(it) },
-                                onClearTool = { screenshotQaViewModel.clearTool() },
-                                onAddResult = { c, f, t, o -> screenshotQaViewModel.addResult(c, f, t, o) },
-                                onRemoveResult = { c, f, t -> screenshotQaViewModel.removeResult(c, f, t) })
-                        }
-                        }
-                        "guidaChat" -> {
-                        val guidaChatState by chatGuideViewModel.state.collectAsState()
-                        val currentGuidaChat = guidaChatState
-                        if (currentGuidaChat == null) {
-                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                Text("Caricamento dati locali…", color = EvoTokens.Silver)
-                            }
-                        } else {
-                            ChatGuideScreen(currentGuidaChat,
-                                onBack = { showGuidaChat = false; altroViewModel.load(); showAltro = true },
-                                onSetProposal = { meal, food, qty, unit, kcal, p, c, f, rev -> chatGuideViewModel.setProposal(meal, food, qty, unit, kcal, p, c, f, rev) },
-                                onClearProposal = { chatGuideViewModel.clearProposal() },
-                                onAddA11y = { chatGuideViewModel.addA11y(it) },
-                                onRemoveA11y = { chatGuideViewModel.removeA11y(it) })
-                        }
-                        }
-                        "account" -> {
-                        val accountState by accountViewModel.state.collectAsState()
-                        val currentAccount = accountState
-                        if (currentAccount == null) {
-                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                Text("Caricamento dati locali…", color = EvoTokens.Silver)
-                            }
-                        } else {
-                            val accountAuthState by accountViewModel.authState.collectAsState()
-                            AccountScreen(currentAccount,
-                                onBack = { showAccount = false; altroViewModel.load(); showAltro = true },
-                                authState = accountAuthState,
-                                onSignIn = { email, password -> accountViewModel.signIn(email, password) },
-                                onSignOut = { accountViewModel.signOut() })
-                        }
-                        }
-                    }
-                }
                 val secondaryId: String? = when {
                     showHcGranularita -> "hcGranularita"
                     showHcSync -> "hcSync"
@@ -1755,7 +1472,30 @@ class MainActivity : ComponentActivity() {
                             onSetEndDate = { chartsViewModel.setEndDate(it) })
                     }
                 } else if (secondaryId != null) {
-                    SecondaryScreens(secondaryId)
+                    SecondaryScreensSection(secondaryId,
+                        hcGranularityViewModel, hcHistorySyncViewModel, freshnessViewModel, accessibilityViewModel, personalizationViewModel, perceivedLoadViewModel, formulasViewModel, syncStatusViewModel, masterFlowsViewModel, acceptanceGatesViewModel, widgetShortcutsViewModel, checklistEvidenceViewModel, deviceTestReadinessViewModel, remoteNoveltiesViewModel, screenshotQaViewModel, chatGuideViewModel, accountViewModel,
+                        onBackToAltro = { id ->
+                            when (id) {
+                                "hcGranularita" -> showHcGranularita = false
+                                "hcSync" -> showHcSync = false
+                                "freschezza" -> showFreschezza = false
+                                "accessibilita" -> showAccessibilita = false
+                                "personalizzazione" -> showPersonalizzazione = false
+                                "carico" -> showCarico = false
+                                "formule" -> showFormule = false
+                                "statoSync" -> showStatoSync = false
+                                "flussiMaestro" -> showFlussiMaestro = false
+                                "accettazione" -> showAccettazione = false
+                                "widget" -> showWidget = false
+                                "prove" -> showProve = false
+                                "pianoCollaudo" -> showPianoCollaudo = false
+                                "checklistRemota" -> showChecklistRemota = false
+                                "screenshotQa" -> showScreenshotQa = false
+                                "guidaChat" -> showGuidaChat = false
+                                "account" -> showAccount = false
+                            }
+                            altroViewModel.load(); showAltro = true
+                        })
                 } else if (showAggiornamenti) {
                     val aggiornamentiState by aggiornamentiViewModel.state.collectAsState()
                     val currentAggiornamenti = aggiornamentiState
@@ -2262,6 +2002,293 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                 }
+            }
+        }
+    }
+    // Lotto 523: funzione membro (la versione locale del lotto 522 non
+    // era accettata dal compilatore Compose per le chiamate @Composable
+    // dalla branca «prove» in poi, CI 831 tentativo 2).
+    @Composable
+    private fun SecondaryScreensSection(id: String, hcGranularityViewModel: HcGranularityViewModel, hcHistorySyncViewModel: HcHistorySyncViewModel, freshnessViewModel: FreshnessViewModel, accessibilityViewModel: AccessibilityViewModel, personalizationViewModel: PersonalizationViewModel, perceivedLoadViewModel: PerceivedLoadViewModel, formulasViewModel: FormulasViewModel, syncStatusViewModel: SyncStatusViewModel, masterFlowsViewModel: MasterFlowsViewModel, acceptanceGatesViewModel: AcceptanceGatesViewModel, widgetShortcutsViewModel: WidgetShortcutsViewModel, checklistEvidenceViewModel: ChecklistEvidenceViewModel, deviceTestReadinessViewModel: DeviceTestReadinessViewModel, remoteNoveltiesViewModel: RemoteNoveltiesViewModel, screenshotQaViewModel: ScreenshotQaViewModel, chatGuideViewModel: ChatGuideViewModel, accountViewModel: AccountViewModel, onBackToAltro: (String) -> Unit) {
+        when (id) {
+            "hcGranularita" -> {
+                            val hcGranularityState by hcGranularityViewModel.state.collectAsState()
+                            val currentHcGranularity = hcGranularityState
+                            if (currentHcGranularity == null) {
+                                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                    Text("Caricamento dati locali…", color = EvoTokens.Silver)
+                                }
+                            } else {
+                                HcGranularityScreen(currentHcGranularity,
+                                    onBack = { onBackToAltro("hcGranularita") },
+                                    onSetKindGranted = { kind, granted -> hcGranularityViewModel.setKindGranted(kind, granted) },
+                                    onAddSample = { kind, date, value -> hcGranularityViewModel.addSample(kind, date, value) },
+                                    onRemoveSample = { kind, date -> hcGranularityViewModel.removeSample(kind, date) })
+                            }
+            }
+            "hcSync" -> {
+                            val hcSyncState by hcHistorySyncViewModel.state.collectAsState()
+                            val currentHcSync = hcSyncState
+                            if (currentHcSync == null) {
+                                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                    Text("Caricamento dati locali…", color = EvoTokens.Silver)
+                                }
+                            } else {
+                                HcHistorySyncScreen(currentHcSync,
+                                    onBack = { onBackToAltro("hcSync") },
+                                    onSetKindGranted = { kind, granted -> hcHistorySyncViewModel.setKindGranted(kind, granted) },
+                                    onSetEndDate = { hcHistorySyncViewModel.setEndDate(it) },
+                                    onAddPending = { kind, date, value -> hcHistorySyncViewModel.addPending(kind, date, value) },
+                                    onRemovePending = { hcHistorySyncViewModel.removePending(it) },
+                                    onRunSync = { hcHistorySyncViewModel.runSync() })
+                            }
+            }
+            "freschezza" -> {
+                            val freshnessState by freshnessViewModel.state.collectAsState()
+                            val currentFreshness = freshnessState
+                            if (currentFreshness == null) {
+                                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                    Text("Caricamento dati locali…", color = EvoTokens.Silver)
+                                }
+                            } else {
+                                FreshnessScreen(currentFreshness,
+                                    onBack = { onBackToAltro("freschezza") },
+                                    onSetReference = { freshnessViewModel.setReference(it) },
+                                    onAddRecord = { source, instant -> freshnessViewModel.addRecord(source, instant) },
+                                    onRemoveRecord = { freshnessViewModel.removeRecord(it) })
+                            }
+            }
+            "accessibilita" -> {
+                            val a11yState by accessibilityViewModel.state.collectAsState()
+                            val currentA11y = a11yState
+                            if (currentA11y == null) {
+                                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                    Text("Caricamento dati locali…", color = EvoTokens.Silver)
+                                }
+                            } else {
+                                AccessibilityScreen(currentA11y,
+                                    onBack = { onBackToAltro("accessibilita") },
+                                    onSetTheme = { accessibilityViewModel.setTheme(it) },
+                                    onClearTheme = { accessibilityViewModel.clearTheme() },
+                                    onSetIcon = { accessibilityViewModel.setIcon(it) },
+                                    onClearIcon = { accessibilityViewModel.clearIcon() },
+                                    onSetScale = { accessibilityViewModel.setScale(it) },
+                                    onAddPair = { n, f, b, l -> accessibilityViewModel.addPair(n, f, b, l) },
+                                    onRemovePair = { accessibilityViewModel.removePair(it) },
+                                    onAddTarget = { n, w, h -> accessibilityViewModel.addTarget(n, w, h) },
+                                    onRemoveTarget = { accessibilityViewModel.removeTarget(it) },
+                                    onAddSample = { n, b -> accessibilityViewModel.addSample(n, b) },
+                                    onRemoveSample = { accessibilityViewModel.removeSample(it) })
+                            }
+            }
+            "personalizzazione" -> {
+                            val persState by personalizationViewModel.state.collectAsState()
+                            val currentPers = persState
+                            if (currentPers == null) {
+                                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                    Text("Caricamento dati locali…", color = EvoTokens.Silver)
+                                }
+                            } else {
+                                PersonalizationScreen(currentPers,
+                                    onBack = { onBackToAltro("personalizzazione") },
+                                    onSetTheme = { personalizationViewModel.setTheme(it) },
+                                    onClearTheme = { personalizationViewModel.clearTheme() },
+                                    onSetDensity = { personalizationViewModel.setDensity(it) },
+                                    onClearDensity = { personalizationViewModel.clearDensity() },
+                                    onSetHaptic = { c, e -> personalizationViewModel.setHaptic(c, e) },
+                                    onRemoveHaptic = { personalizationViewModel.removeHaptic(it) },
+                                    onAddSample = { n, b -> personalizationViewModel.addSample(n, b) },
+                                    onRemoveSample = { personalizationViewModel.removeSample(it) },
+                                    onDeclareSpecOrder = { personalizationViewModel.declareSpecOrder() },
+                                    onMoveSection = { id, up -> personalizationViewModel.moveSection(id, up) },
+                                    onClearOrder = { personalizationViewModel.clearOrder() })
+                            }
+            }
+            "carico" -> {
+                            val caricoState by perceivedLoadViewModel.state.collectAsState()
+                            val currentCarico = caricoState
+                            if (currentCarico == null) {
+                                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                    Text("Caricamento dati locali…", color = EvoTokens.Silver)
+                                }
+                            } else {
+                                PerceivedLoadScreen(currentCarico,
+                                    onBack = { onBackToAltro("carico") },
+                                    onSetScreen = { perceivedLoadViewModel.setScreen(it) },
+                                    onClearScreen = { perceivedLoadViewModel.clearScreen() },
+                                    onSetLoading = { perceivedLoadViewModel.setLoading(it) },
+                                    onAddPlaceholder = { s, w, h, fw, fh -> perceivedLoadViewModel.addPlaceholder(s, w, h, fw, fh) },
+                                    onRemovePlaceholder = { perceivedLoadViewModel.removePlaceholder(it) },
+                                    onAddAnimation = { n, k, d -> perceivedLoadViewModel.addAnimation(n, k, d) },
+                                    onRemoveAnimation = { perceivedLoadViewModel.removeAnimation(it) })
+                            }
+            }
+            "formule" -> {
+                            val formuleState by formulasViewModel.state.collectAsState()
+                            val currentFormule = formuleState
+                            if (currentFormule == null) {
+                                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                    Text("Caricamento dati locali…", color = EvoTokens.Silver)
+                                }
+                            } else {
+                                FormulasScreen(currentFormule,
+                                    onBack = { onBackToAltro("formule") },
+                                    onSetBaseline = { id, v -> formulasViewModel.setBaseline(id, v) },
+                                    onSetModified = { id, v -> formulasViewModel.setModified(id, v) },
+                                    onRemoveBaseline = { formulasViewModel.removeBaseline(it) },
+                                    onRemoveModified = { formulasViewModel.removeModified(it) },
+                                    onSetInputs = { i, b, s, c -> formulasViewModel.setInputs(i, b, s, c) },
+                                    onClearInputs = { formulasViewModel.clearInputs() })
+                            }
+            }
+            "statoSync" -> {
+                            val statoSyncState by syncStatusViewModel.state.collectAsState()
+                            val currentStatoSync = statoSyncState
+                            if (currentStatoSync == null) {
+                                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                    Text("Caricamento dati locali…", color = EvoTokens.Silver)
+                                }
+                            } else {
+                                SyncStatusScreen(currentStatoSync,
+                                    onBack = { onBackToAltro("statoSync") },
+                                    onAddEvent = { src, out, at, code, msg, rec -> syncStatusViewModel.addEvent(src, out, at, code, msg, rec) },
+                                    onRemoveEvent = { src, out, at -> syncStatusViewModel.removeEvent(src, out, at) },
+                                    onSetReference = { syncStatusViewModel.setReference(it) },
+                                    onClearReference = { syncStatusViewModel.clearReference() })
+                            }
+            }
+            "flussiMaestro" -> {
+                            val masterFlowsState by masterFlowsViewModel.state.collectAsState()
+                            val currentMasterFlows = masterFlowsState
+                            if (currentMasterFlows == null) {
+                                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                    Text("Caricamento dati locali\u2026", color = EvoTokens.Silver)
+                                }
+                            } else {
+                                MasterFlowsScreen(currentMasterFlows,
+                                    onBack = { onBackToAltro("flussiMaestro") },
+                                    onAddResult = { f, st, o -> masterFlowsViewModel.addResult(f, st, o) },
+                                    onRemoveResult = { f, st -> masterFlowsViewModel.removeResult(f, st) })
+                            }
+            }
+            "accettazione" -> {
+                            val acceptanceGatesState by acceptanceGatesViewModel.state.collectAsState()
+                            val currentAccettazione = acceptanceGatesState
+                            if (currentAccettazione == null) {
+                                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                    Text("Caricamento dati locali…", color = EvoTokens.Silver)
+                                }
+                            } else {
+                                AcceptanceGatesScreen(currentAccettazione,
+                                    onBack = { onBackToAltro("accettazione") },
+                                    onAddResult = { g, o -> acceptanceGatesViewModel.addResult(g, o) },
+                                    onRemoveResult = { g -> acceptanceGatesViewModel.removeResult(g) })
+                            }
+            }
+            "widget" -> {
+                            val widgetState by widgetShortcutsViewModel.state.collectAsState()
+                            val currentWidget = widgetState
+                            if (currentWidget == null) {
+                                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                    Text("Caricamento dati locali…", color = EvoTokens.Silver)
+                                }
+                            } else {
+                                WidgetShortcutsScreen(currentWidget,
+                                    onBack = { onBackToAltro("widget") },
+                                    onSetData = { d, t, c, q, s, h, a, r -> widgetShortcutsViewModel.setData(d, t, c, q, s, h, a, r) },
+                                    onClearData = { widgetShortcutsViewModel.clearData() },
+                                    onSetRoute = { r, p -> widgetShortcutsViewModel.setRoute(r, p) })
+                            }
+            }
+            "prove" -> {
+                            val proveState by checklistEvidenceViewModel.state.collectAsState()
+                            val currentProve = proveState
+                            if (currentProve == null) {
+                                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                    Text("Caricamento dati locali…", color = EvoTokens.Silver)
+                                }
+                            } else {
+                                ChecklistEvidenceScreen(currentProve,
+                                    onBack = { onBackToAltro("prove") },
+                                    onAddEvidence = { i, k, r -> checklistEvidenceViewModel.addEvidence(i, k, r) },
+                                    onRemoveEvidence = { i, k, r -> checklistEvidenceViewModel.removeEvidence(i, k, r) })
+                            }
+            }
+            "pianoCollaudo" -> {
+                            val pianoState by deviceTestReadinessViewModel.state.collectAsState()
+                            val currentPiano = pianoState
+                            if (currentPiano == null) {
+                                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                    Text("Caricamento dati locali…", color = EvoTokens.Silver)
+                                }
+                            } else {
+                                DeviceTestPlanScreen(currentPiano,
+                                    onBack = { onBackToAltro("pianoCollaudo") },
+                                    onAddPrerequisite = { i, p -> deviceTestReadinessViewModel.addPrerequisite(i, p) },
+                                    onRemovePrerequisite = { i, p -> deviceTestReadinessViewModel.removePrerequisite(i, p) })
+                            }
+            }
+            "checklistRemota" -> {
+                            val remoteState by remoteNoveltiesViewModel.state.collectAsState()
+                            val currentRemote = remoteState
+                            if (currentRemote == null) {
+                                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                    Text("Caricamento dati locali…", color = EvoTokens.Silver)
+                                }
+                            } else {
+                                RemoteNoveltiesScreen(currentRemote,
+                                    onBack = { onBackToAltro("checklistRemota") },
+                                    onDeclareVerified = { remoteNoveltiesViewModel.declareVerified(it) },
+                                    onRemoveVerified = { remoteNoveltiesViewModel.removeVerified(it) })
+                            }
+            }
+            "screenshotQa" -> {
+                            val screenshotQaState by screenshotQaViewModel.state.collectAsState()
+                            val currentScreenshotQa = screenshotQaState
+                            if (currentScreenshotQa == null) {
+                                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                    Text("Caricamento dati locali\u2026", color = EvoTokens.Silver)
+                                }
+                            } else {
+                                ScreenshotQaScreen(currentScreenshotQa,
+                                    onBack = { onBackToAltro("screenshotQa") },
+                                    onSetTool = { screenshotQaViewModel.setTool(it) },
+                                    onClearTool = { screenshotQaViewModel.clearTool() },
+                                    onAddResult = { c, f, t, o -> screenshotQaViewModel.addResult(c, f, t, o) },
+                                    onRemoveResult = { c, f, t -> screenshotQaViewModel.removeResult(c, f, t) })
+                            }
+            }
+            "guidaChat" -> {
+                            val guidaChatState by chatGuideViewModel.state.collectAsState()
+                            val currentGuidaChat = guidaChatState
+                            if (currentGuidaChat == null) {
+                                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                    Text("Caricamento dati locali…", color = EvoTokens.Silver)
+                                }
+                            } else {
+                                ChatGuideScreen(currentGuidaChat,
+                                    onBack = { onBackToAltro("guidaChat") },
+                                    onSetProposal = { meal, food, qty, unit, kcal, p, c, f, rev -> chatGuideViewModel.setProposal(meal, food, qty, unit, kcal, p, c, f, rev) },
+                                    onClearProposal = { chatGuideViewModel.clearProposal() },
+                                    onAddA11y = { chatGuideViewModel.addA11y(it) },
+                                    onRemoveA11y = { chatGuideViewModel.removeA11y(it) })
+                            }
+            }
+            "account" -> {
+                            val accountState by accountViewModel.state.collectAsState()
+                            val currentAccount = accountState
+                            if (currentAccount == null) {
+                                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                    Text("Caricamento dati locali…", color = EvoTokens.Silver)
+                                }
+                            } else {
+                                val accountAuthState by accountViewModel.authState.collectAsState()
+                                AccountScreen(currentAccount,
+                                    onBack = { onBackToAltro("account") },
+                                    authState = accountAuthState,
+                                    onSignIn = { email, password -> accountViewModel.signIn(email, password) },
+                                    onSignOut = { accountViewModel.signOut() })
+                            }
             }
         }
     }
