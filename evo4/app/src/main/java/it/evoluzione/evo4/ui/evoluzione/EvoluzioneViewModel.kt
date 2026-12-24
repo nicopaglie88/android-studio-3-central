@@ -634,7 +634,7 @@ class EvoluzioneViewModel(
      * GoogleHealthRawResumeOutcomeRestore; i record guasti sono
      * gia' null dopo il parse del passo 423.
      */
-    private fun ensureRawResumeOutcomeRestoredAtOpen() {
+    private fun ensureRawResumeOutcomeRestoredAtOpen(nowEpochMillis: Long) {
         if (ghRawResumeOutcomeRestoredAtOpen) return
         ghRawResumeOutcomeRestoredAtOpen = true
         if (ghRawResumeOutcomeSessionTouched) return
@@ -661,6 +661,14 @@ class EvoluzioneViewModel(
             // campionato: prima le due chiamate separate
             // campionavano System.currentTimeMillis() due volte e
             // sul confine di stantio potevano divergere.
+            // Passo 464: l'istante NON si campiona qui: e'
+            // nowEpochMillis, l'istante unico dell'apertura
+            // passato da refresh e condiviso col ripristino
+            // avvisi (passo 457) — prima i due ripristini
+            // all'apertura campionavano due istanti propri e sul
+            // confine di stantio (7 giorni) potevano divergere
+            // nella stessa schermata (esito mostrato fresco con
+            // avviso dichiarato stantio, o viceversa).
             val bundle =
                 it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeOutcomeRestore.outcomeBundleAtOpen(
                     sessionTouched = ghRawResumeOutcomeSessionTouched,
@@ -669,7 +677,7 @@ class EvoluzioneViewModel(
                     shortEpochMillis = shortRec?.createdEpochMillis ?: 0,
                     historyText = historyRec?.text,
                     historyEpochMillis = historyRec?.createdEpochMillis ?: 0,
-                    nowEpochMillis = System.currentTimeMillis(),
+                    nowEpochMillis = nowEpochMillis,
                 )
             if (bundle.primary != null && ghRawResumeOutcomeText == null) ghRawResumeOutcomeText = bundle.primary
             if (ghRawResumeSecondaryOutcomeText == null) {
@@ -694,7 +702,7 @@ class EvoluzioneViewModel(
      * build di sessione, all'apertura nulla = base; storico:
      * finestra storica del ponte auth).
      */
-    private fun ensureRawResumeNoticeRestoredAtOpen(today: LocalDate) {
+    private fun ensureRawResumeNoticeRestoredAtOpen(today: LocalDate, nowEpochMillis: Long) {
         if (ghRawResumeNoticeRestoredAtOpen) return
         ghRawResumeNoticeRestoredAtOpen = true
         if (ghRawResumeOutcomeSessionTouched) return
@@ -716,6 +724,11 @@ class EvoluzioneViewModel(
             // prima le due chiamate separate campionavano
             // System.currentTimeMillis() due volte e sul confine
             // di stantio potevano divergere.
+            // Passo 464: l'istante NON si campiona qui: e'
+            // nowEpochMillis, l'istante unico dell'apertura
+            // passato da refresh e condiviso col ripristino
+            // esiti (passo 456) — vedi il commento al passo 464
+            // in ensureRawResumeOutcomeRestoredAtOpen.
             val bundle =
                 it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeNoticeRestore.noticeBundleAtOpen(
                     sessionTouched = ghRawResumeOutcomeSessionTouched,
@@ -723,7 +736,7 @@ class EvoluzioneViewModel(
                     historyRaw = loader(it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeStore.SLOT_HISTORY),
                     shortDates = GoogleHealthRawRefetchWindow.windowDates(today.toString(), ghRawLastBuild),
                     historyDates = GoogleHealthRawAuthBridge.historyWindowDates(today.toString()),
-                    nowEpochMillis = System.currentTimeMillis(),
+                    nowEpochMillis = nowEpochMillis,
                 )
             if (bundle.primary != null && ghRawResumeNoticeText == null) ghRawResumeNoticeText = bundle.primary
             if (ghRawResumeSecondaryNoticeText == null) {
@@ -1139,10 +1152,17 @@ class EvoluzioneViewModel(
 
     private suspend fun refresh(today: LocalDate) {
         ensureRawFailureHistoryLoaded()
+        // Passo 464: l'istante unico dell'apertura si campiona
+        // QUI, una sola volta, e vale per ENTRAMBI i ripristini
+        // all'apertura (esiti 456 e avvisi 457): prima ognuno
+        // campionava un proprio System.currentTimeMillis() e sul
+        // confine di stantio (7 giorni) le due dichiarazioni
+        // potevano divergere nella stessa schermata.
+        val openNowEpochMillis = System.currentTimeMillis()
         // Passo 424: esito ripresa persistito visibile gia' all'apertura.
-        ensureRawResumeOutcomeRestoredAtOpen()
+        ensureRawResumeOutcomeRestoredAtOpen(openNowEpochMillis)
         // Passo 432: avviso di ripresa persistito visibile gia' all'apertura.
-        ensureRawResumeNoticeRestoredAtOpen(today)
+        ensureRawResumeNoticeRestoredAtOpen(today, openNowEpochMillis)
         val otaDerivation = otaChecklistProvider?.invoke()
         val attachmentDerivation = attachmentChecklistProvider?.invoke()
         val backupDerivation = backupChecklistProvider?.invoke()

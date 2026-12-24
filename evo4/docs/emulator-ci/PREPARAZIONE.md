@@ -963,3 +963,20 @@ strumentato è stato eseguito.
   valori duplicati o inventati.
   Scenari (11), artefatti schermate chiave (7) e regressioni
   da campo (3) invariati.
+
+## Aggiunto al passo 464
+
+- Scenario `schermate_chiave` esteso (fronte 1): i
+  ripristini all'apertura usano lo stesso istante unico
+  dell'apertura (passo 464) — refresh campiona
+  openNowEpochMillis una sola volta e lo passa sia a
+  ensureRawResumeOutcomeRestoredAtOpen (fascio esiti
+  outcomeBundleAtOpen, passo 456) sia a
+  ensureRawResumeNoticeRestoredAtOpen (fascio avvisi
+  noticeBundleAtOpen, passo 457); prima i due ripristini
+  campionavano due istanti propri e sul confine di
+  stantio (7 giorni) potevano divergere nella stessa
+  schermata (esito fresco con avviso stantio, o
+  viceversa).
+  Scenari (11), artefatti schermate chiave (7) e regressioni
+  da campo (3) invariati.
