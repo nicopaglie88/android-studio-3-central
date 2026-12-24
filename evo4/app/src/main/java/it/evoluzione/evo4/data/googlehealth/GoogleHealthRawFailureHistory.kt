@@ -291,6 +291,39 @@ object GoogleHealthRawFailureHistoryLogic {
         return base + if (history.consecutiveFailures == 0) STALE_RESOLVED_AGE_SUFFIX else STALE_AGE_SUFFIX
     }
 
+    /** Fascio dei quattro testi «fresh» della riga grezzi (passo 460). */
+    data class FailureTextsFresh(
+        val failure: String?,
+        val recurrence: String?,
+        val age: String?,
+        val restored: String?,
+    )
+
+    /**
+     * Passo 460: FASCIO TESTI FALLIMENTI IN UN'UNICA SCELTA PURA CON
+     * UN UNICO ISTANTE. Finora la riga grezzi in Evoluzione componeva
+     * i quattro testi con quattro chiamate separate (conteggi 429,
+     * diagnosi 427/428, eta' 430, provenienza 431), ognuna col suo
+     * System.currentTimeMillis() campionato dal ViewModel: sul
+     * confine di stantio (7 giorni) i quattro testi potevano
+     * divergere (conteggi dichiarati stanti e diagnosi no, o
+     * viceversa) nella stessa riga. Ora un solo istante decide per
+     * tutti e quattro; il testo di provenienza entra nel fascio solo
+     * se lo storico e' stato ripristinato (flag del chiamante,
+     * invariato). Equivalenza totale con le quattro funzioni
+     * precedenti a parita' di istante; mai testi inventati.
+     */
+    fun failureTextsFresh(
+        history: GoogleHealthRawFailureHistory,
+        restored: Boolean,
+        nowEpochMillis: Long,
+    ): FailureTextsFresh = FailureTextsFresh(
+        failure = failureTextFresh(history, nowEpochMillis),
+        recurrence = recurrenceTextFresh(history, nowEpochMillis),
+        age = lastFailureAgeTextFresh(history, nowEpochMillis),
+        restored = if (restored) restoredTextFresh(history, nowEpochMillis) else null,
+    )
+
     /** Testo onesto per il riepilogo Evoluzione; nessun fallimento = null (niente da dichiarare). */
     fun failureText(history: GoogleHealthRawFailureHistory): String? {
         if (history.failuresTotal == 0) return null

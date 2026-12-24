@@ -1183,10 +1183,17 @@ class EvoluzioneViewModel(
                 (ghRawResumeOutcomeText?.let { " · $it" } ?: "") +
                 (ghRawResumeSecondaryOutcomeText?.let { " · $it" } ?: "") +
                 (ghRawResumeStaleHistoryNoteText?.let { " · $it" } ?: "") +
-                (GoogleHealthRawFailureHistoryLogic.failureTextFresh(ghRawFailureHistory, System.currentTimeMillis())?.let { " · $it" } ?: "") +
-                (GoogleHealthRawFailureHistoryLogic.recurrenceTextFresh(ghRawFailureHistory, System.currentTimeMillis())?.let { " · $it" } ?: "") +
-                (GoogleHealthRawFailureHistoryLogic.lastFailureAgeTextFresh(ghRawFailureHistory, System.currentTimeMillis())?.let { " · $it" } ?: "") +
-                (if (ghRawFailureHistoryRestored) GoogleHealthRawFailureHistoryLogic.restoredTextFresh(ghRawFailureHistory, System.currentTimeMillis())?.let { " · $it" } ?: "" else ""),
+                // Passo 460: i quattro testi «fresh» dello storico
+                // fallimenti passano dal fascio unico con UN solo
+                // istante campionato (prima quattro chiamate con
+                // quattro istanti: sul confine di stantio potevano
+                // divergere nella stessa riga).
+                GoogleHealthRawFailureHistoryLogic.failureTextsFresh(ghRawFailureHistory, ghRawFailureHistoryRestored, System.currentTimeMillis()).let { bundle ->
+                    (bundle.failure?.let { " · $it" } ?: "") +
+                    (bundle.recurrence?.let { " · $it" } ?: "") +
+                    (bundle.age?.let { " · $it" } ?: "") +
+                    (bundle.restored?.let { " · $it" } ?: "")
+                },
             ghRawRunning = ghRawRunning,
             // Passo 254: l'etichetta dichiara la finestra del prossimo giro.
             ghRawImportLabel = GoogleHealthRawRefetchWindow.importLabel(ghRawLastBuild),

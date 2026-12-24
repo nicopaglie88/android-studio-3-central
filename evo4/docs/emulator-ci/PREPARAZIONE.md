@@ -888,3 +888,22 @@ strumentato è stato eseguito.
   toccata da un giro nessun avviso persistito resuscita.
   Scenari (11), artefatti schermate chiave (7) e regressioni
   da campo (3) invariati.
+
+## Aggiunto al passo 460
+
+- Scenario `schermate_chiave` esteso (fronte 1): il
+  fascio testi fallimenti passa da un'unica scelta
+  pura con un unico istante (passo 460) — la riga
+  grezzi calcola conteggi, diagnosi di ricorrenza,
+  eta' dell'ultimo fallimento e testo di provenienza
+  con la funzione fascio unica failureTextsFresh,
+  che campiona un solo istante per tutte e quattro
+  le scelte; prima la composizione chiamava le
+  quattro funzioni con quattro istanti campionati
+  separatamente e sul confine di stantio (7 giorni)
+  i testi potevano divergere nella stessa riga; mai
+  testi duplicati o inventati, e il testo di
+  provenienza entra nel fascio solo per uno storico
+  ripristinato.
+  Scenari (11), artefatti schermate chiave (7) e regressioni
+  da campo (3) invariati.
