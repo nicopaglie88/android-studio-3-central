@@ -1,0 +1,137 @@
+package it.evoluzione.evo4.ui.prove
+
+/**
+ * CHECKLIST DI VERIFICA REMOTA DELLE NOVITA' 784-791 (passo 475,
+ * preparazione alla prossima sessione remota concordata sul S25).
+ * - elenca SOLO le novita' chiuse su host nelle release 784-791 che
+ *   restano dichiarate «non provate» nel cancello di release: cosa
+ *   guardare a vista sul dispositivo e cosa deve risultare;
+ * - una voce risulta verificata SOLO se il suo id viene dichiarato
+ *   esplicitamente dal chiamante dopo la vista reale: id fuori
+ *   checklist rifiutato conteggiato, duplicato esatto rifiutato
+ *   conteggiato, mai una voce presunta verificata;
+ * - la checklist preparata non verifica nulla da sola: con zero
+ *   dichiarazioni, verificate = 0 e lo stato lo dichiara.
+ * Nessuna rete, nessun Android API in questo file.
+ */
+
+data class RemoteNoveltyItem(
+    val itemId: String,
+    val release: String,
+    val title: String,
+    val whatToCheck: String,
+    val expected: String,
+)
+
+val RemoteNoveltiesChecklist: List<RemoteNoveltyItem> = listOf(
+    RemoteNoveltyItem(
+        itemId = "NOV-784-LED",
+        release = "EVO4-784",
+        title = "Freschezza solo a LED in Home",
+        whatToCheck = "Aprire Oggi e guardare le sezioni CORPO, ATTIVITA', SALUTE, SONNO, DIARIO",
+        expected = "Accanto a ogni dato solo un LED piccolino verde (aggiornato) o rosso (fermo/mai arrivato); nessuna scritta di freschezza e nessun testo colorato; dato mai arrivato = riga breve con LED rosso",
+    ),
+    RemoteNoveltyItem(
+        itemId = "NOV-784-DATA",
+        release = "EVO4-784",
+        title = "Navigazione per data in Home",
+        whatToCheck = "Usare le frecce del selettore data e il tocco sulla data (scelta giorno), poi tornare a oggi",
+        expected = "La dashboard mostra valori e LED del giorno scelto, mai i valori di oggi su un altro giorno; la freccia avanti si ferma a oggi; il pulsante Oggi compare solo guardando un altro giorno",
+    ),
+    RemoteNoveltyItem(
+        itemId = "NOV-785-BARRA",
+        release = "EVO4-785",
+        title = "Barra inferiore fluttuante stile EVO 2.0",
+        whatToCheck = "Guardare la barra in basso in Home e far scorrere la pagina sotto di lei",
+        expected = "Barra sollevata dal bordo, angoli arrotondati, mai coperta dalla barra di navigazione di sistema, resta ferma mentre la pagina scorre, etichette intere su una riga (Allenamento compresa)",
+    ),
+    RemoteNoveltyItem(
+        itemId = "NOV-786-FETCHER",
+        release = "EVO4-786",
+        title = "Stato fetcher con ultima lettura grezzi in Evoluzione",
+        whatToCheck = "Aprire Altro > Evoluzione e leggere lo stato Google Health",
+        expected = "Lo stato dichiara l'ultimo dato grezzi solo da un giro reale di questa sessione; senza giro dichiara che la freschezza non e' presunta, mai un istante inventato",
+    ),
+    RemoteNoveltyItem(
+        itemId = "NOV-787-ANALISI",
+        release = "EVO4-787",
+        title = "Dettaglio analisi tecnica in Evoluzione",
+        whatToCheck = "In Evoluzione cercare la card ANALISI TECNICA",
+        expected = "Card presente con verdetto e righe tecniche dai dati locali; senza dati locali una sola riga breve che dichiara l'analisi non calcolabile, mai un verdetto inventato",
+    ),
+    RemoteNoveltyItem(
+        itemId = "NOV-788-WIDGET",
+        release = "EVO4-788",
+        title = "Widget alimentato dalla Home dashboard",
+        whatToCheck = "Guardare il widget in home del telefono dopo aver aperto Oggi con dati aggiornati",
+        expected = "Il widget mostra i passi solo se in dashboard sono di oggi con LED verde; con LED rosso o altro giorno selezionato il widget non viene alimentato da questa via",
+    ),
+    RemoteNoveltyItem(
+        itemId = "NOV-790-BARRA",
+        release = "EVO4-790",
+        title = "Barra globale rifinita in ogni schermata",
+        whatToCheck = "Aprire Allenamento, Diario, Altro e una schermata secondaria e guardare la barra",
+        expected = "Barra presente e funzionante in ogni schermata, un po' piu' bassa, un pelo trasparente, un po' piu' stretta; navigazione tra le voci senza schermate bloccate",
+    ),
+    RemoteNoveltyItem(
+        itemId = "NOV-790-OFF",
+        release = "EVO4-790",
+        title = "Ricerca Open Food Facts automatica con lista",
+        whatToCheck = "Nella chat alimenti scrivere un cibo assente dal database locale (es. un prodotto mai salvato) con la quantita'",
+        expected = "La ricerca parte in automatico e mostra una lista di risultati reali selezionabili (nome, marca, kcal e macro per 100 g); il risultato scelto si applica con la quantita' scritta; un guasto di rete si dichiara come ricerca non riuscita, mai come non trovato",
+    ),
+    RemoteNoveltyItem(
+        itemId = "NOV-791-DISTANZA",
+        release = "EVO4-791",
+        title = "Ultima riga raggiungibile in ogni schermata",
+        whatToCheck = "In una schermata secondaria lunga (es. Diario o Storici) scorrere fino in fondo",
+        expected = "L'ultima riga si legge per intero sopra la barra fluttuante, mai coperta, in ogni schermata e non solo in Home",
+    ),
+)
+
+data class RemoteNoveltiesState(
+    val items: List<RemoteNoveltyItem>,
+    val verifiedIds: List<String>,
+    val verifiedCount: Int,
+    val unknownRejected: Int,
+    val duplicateRejected: Int,
+    /** Vero solo quando OGNI voce e' stata dichiarata verificata a vista. */
+    val allVerified: Boolean,
+    val statusText: String,
+)
+
+fun buildRemoteNoveltiesState(declaredVerifiedIds: List<String>): RemoteNoveltiesState {
+    val known = RemoteNoveltiesChecklist.map { it.itemId }.toSet()
+    var unknownRejected = 0
+    var duplicateRejected = 0
+    val verified = ArrayList<String>()
+    val seen = HashSet<String>()
+    for (raw in declaredVerifiedIds) {
+        val id = raw.trim()
+        if (id !in known) { unknownRejected++; continue }
+        if (!seen.add(id)) { duplicateRejected++; continue }
+        verified.add(id)
+    }
+    val all = verified.size == RemoteNoveltiesChecklist.size
+    return RemoteNoveltiesState(
+        items = RemoteNoveltiesChecklist,
+        verifiedIds = verified,
+        verifiedCount = verified.size,
+        unknownRejected = unknownRejected,
+        duplicateRejected = duplicateRejected,
+        allVerified = all,
+        statusText = when {
+            verified.isEmpty() ->
+                "Verifica remota novita' 784-791: ${RemoteNoveltiesChecklist.size} voci preparate, 0 verificate a vista — tutte NON provate sul dispositivo, mai presunte"
+            all ->
+                "Verifica remota novita' 784-791: tutte le ${verified.size} voci dichiarate verificate a vista sul dispositivo"
+            else ->
+                "Verifica remota novita' 784-791: ${verified.size}/${RemoteNoveltiesChecklist.size} voci dichiarate verificate a vista; le altre restano NON provate, mai presunte"
+        },
+    )
+}
+
+fun remoteNoveltiesChecklistText(): String =
+    RemoteNoveltiesChecklist.joinToString("\n") { item ->
+        "${item.itemId} (${item.release}) ${item.title}: ${item.whatToCheck} -> ${item.expected}"
+    }
