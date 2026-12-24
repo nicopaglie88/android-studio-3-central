@@ -1224,6 +1224,18 @@ class EvoluzioneViewModel(
         // testo checklist completo con riga artefatto esportabile
         // e prossimo passo di collaudo nominato.
         val localDays = repository.snapshotsBetween("2000-01-01", today.toString()).size
+        // Passo 471: dettaglio analisi tecnica del mattino in
+        // Evoluzione (la Home dashboard non la mostra piu'): stessi
+        // dati locali della Home (35 giorni: baseline 28 + settimana
+        // acuta), calcolo puro buildMorningAnalysis via
+        // MorningDetailLogic, nessun dato = dichiarazione onesta.
+        val morningHistory = repository.snapshotsBetween(today.minusDays(34).toString(), today.toString())
+        val morningDiaries = morningHistory.associate { snap ->
+            snap.recordDate to repository.diary(snap.recordDate)
+        }
+        val morningText471 = morningDetailText(
+            buildMorningDetail(morningHistory, morningDiaries, today.toString())
+        )
         val checklistBaseEvidence = ChecklistEvidence(
             rawReadOk = ghRawLastBuild != null,
             hcImportOk = hcLastAggregates.isNotEmpty(),
@@ -1314,6 +1326,7 @@ class EvoluzioneViewModel(
             // dichiarati); INC-01/INC-10 dalle derivazioni oneste
             // sugli stati reali di Aggiornamenti/Allegati.
             checklistText = checklistTextFull,
+            morningText = morningText471,
             hcCanRequestPermissions = availability != null &&
                 HealthConnectPermissionRequest.canRequest(availability, hcMissing),
             hcRequestText = availability?.let {

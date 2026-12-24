@@ -165,6 +165,21 @@ fun EvoluzioneScreen(state: EvoluzioneUiState, onBack: () -> Unit = {}, onSyncNo
                 Text(it, style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
             }
 
+            // Passo 471: dettaglio analisi tecnica del mattino —
+            // e' qui (Evoluzione) che la specifica della Home
+            // dashboard la dichiara consultabile, non in Home.
+            state.morningText?.let { morning ->
+                Column(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.Surface)
+                        .padding(AppDensity.CARD_PADDING_DP.dp),
+                ) {
+                    Text("ANALISI TECNICA", style = MaterialTheme.typography.labelLarge,
+                        color = EvoTokens.SilverDim, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
+                    Text(morning, style = MaterialTheme.typography.bodySmall, color = EvoTokens.Silver)
+                }
+            }
+
             state.rows.forEach { row -> SourceCard(row) }
         }
     }

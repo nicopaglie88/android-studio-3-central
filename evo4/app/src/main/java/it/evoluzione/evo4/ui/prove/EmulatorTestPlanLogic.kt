@@ -199,15 +199,17 @@ val EmulatorTestPlan: List<EmulatorScenario> = listOf(
     ),
     EmulatorScenario(
         id = "analisi_mattino",
-        title = "Analisi del mattino visibile in Home con le letture di trend",
+        title = "Analisi tecnica consultabile in Evoluzione, fuori dalla Home dashboard",
         steps = listOf(
-            "Aprire la schermata Oggi sulla build corrente con dati locali presenti",
-            "Controllare a vista la card «Analisi del mattino»: verdetto e righe carico, energia, peso, passi, trend sonno, trend FC a riposo, trend HRV, trend SpO2 e trend distanza",
-            "Catturare screenshot_analisi_mattino con la card visibile",
+            "Aprire la schermata Oggi sulla build corrente con dati locali presenti e controllare che la dashboard a sezioni NON mostri paragrafi di analisi del mattino (passo 467)",
+            "Aprire Evoluzione e controllare a vista la card «ANALISI TECNICA»: verdetto e righe carico, energia, peso, passi, trend sonno, trend FC a riposo, trend HRV, trend SpO2 e trend distanza (passo 471)",
+            "Catturare screenshot_analisi_mattino con la card in Evoluzione visibile",
         ),
         assertions = listOf(
-            "La card mostra le letture di trend (peso, passi, sonno, FC a riposo, HRV, SpO2, distanza) come medie di 7 giorni contro baseline personale, mai il singolo giorno giudicato da solo (fronte 5, passi 390-396)",
+            "La card in Evoluzione mostra le letture di trend (peso, passi, sonno, FC a riposo, HRV, SpO2, distanza) come medie di 7 giorni contro baseline personale, mai il singolo giorno giudicato da solo (fronte 5, passi 390-396)",
             "Le letture non calcolabili sono dichiarate NON calcolabile col motivo, mai stimate",
+            "Senza dati locali la card dichiara in una riga breve che l'analisi non e' calcolabile, mai un verdetto inventato (passo 471)",
+            "La Home dashboard non contiene i paragrafi dell'analisi: al massimo una riga breve per sezione (correzione Home dashboard, Nicola 2026-12-24)",
         ),
         artifactIds = listOf("screenshot_analisi_mattino"),
     ),

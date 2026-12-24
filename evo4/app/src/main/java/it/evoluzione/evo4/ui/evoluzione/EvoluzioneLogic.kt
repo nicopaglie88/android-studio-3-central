@@ -80,6 +80,8 @@ data class EvoluzioneUiState(
     val ghRawImportLabel: String = it.evoluzione.evo4.data.googlehealth.GoogleHealthRawTransport.RAW_IMPORT_LABEL,
     /** Prontezza collaudo dispositivo dagli esiti reali di sessione (passo 383); null = non calcolata. */
     val checklistText: String? = null,
+    /** Dettaglio analisi tecnica del mattino (passo 471, MorningDetailLogic); null = non calcolata. */
+    val morningText: String? = null,
 )
 
 /** Etichetta del pulsante di sync manuale: dichiara la finestra reale sincronizzata. */
@@ -110,6 +112,7 @@ fun buildEvoluzioneState(
     ghRawRunning: Boolean = false,
     ghRawImportLabel: String = it.evoluzione.evo4.data.googlehealth.GoogleHealthRawTransport.RAW_IMPORT_LABEL,
     checklistText: String? = null,
+    morningText: String? = null,
 ): EvoluzioneUiState {
     val bySource = statuses.associateBy { it.source }
     val rows = EvoluzioneCatalog.map { entry ->
@@ -144,7 +147,7 @@ fun buildEvoluzioneState(
         hcCanRequestPermissions = hcCanRequestPermissions, hcRequestText = hcRequestText,
         ghStatusText = ghStatusText, ghSummary = ghSummary, ghRunning = ghRunning,
         ghRawText = ghRawText, ghRawRunning = ghRawRunning, ghRawImportLabel = ghRawImportLabel,
-        checklistText = checklistText)
+        checklistText = checklistText, morningText = morningText)
 }
 
 /** Stato attuale reale dell'app: nessuna fonte collegata finché un collegamento reale non esiste. */
@@ -166,7 +169,9 @@ fun currentEvoluzioneState(
     ghRawRunning: Boolean = false,
     ghRawImportLabel: String = it.evoluzione.evo4.data.googlehealth.GoogleHealthRawTransport.RAW_IMPORT_LABEL,
     checklistText: String? = null,
+    morningText: String? = null,
 ): EvoluzioneUiState =
     buildEvoluzioneState(statuses, syncWatermarkId, localDays, lastSyncSummary, syncRunning,
         hcStatusText, hcSummary, hcRunning, hcCanRequestPermissions, hcRequestText,
-        ghStatusText, ghSummary, ghRunning, ghRawText, ghRawRunning, ghRawImportLabel, checklistText)
+        ghStatusText, ghSummary, ghRunning, ghRawText, ghRawRunning, ghRawImportLabel, checklistText,
+        morningText)
