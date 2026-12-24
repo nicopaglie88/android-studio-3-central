@@ -111,4 +111,32 @@ class GoogleHealthRawResumeHolder {
      *  calcolato PRIMA di candidateFor, cosi' anche lo scarto per stantio resta dichiarato. */
     fun noticeFor(dates: List<String>, nowEpochMillis: Long): String? =
         GoogleHealthRawResumeNotice.noticeFor(stored, storedDates, dates, storedEpochMillis, nowEpochMillis)
+
+    /** Fascio avviso+candidato di ripresa (passo 461). */
+    data class NoticeAndCandidate(
+        val notice: String?,
+        val candidate: GoogleHealthRawReadResult?,
+    )
+
+    /**
+     * Passo 461: AVVISO E CANDIDATO DELLO STESSO PARZIALE DA UN'UNICA
+     * SCELTA CON UN UNICO ISTANTE. Finora runRawRound chiamava
+     * noticeFor (passo 421) e candidateFor (passo 420) con due
+     * System.currentTimeMillis() campionati in due punti diversi del
+     * giro: sul confine di stantio (7 giorni) l'avviso poteva
+     * dichiarare il parziale riprendibile mentre il candidato lo
+     * scartava per stantio (svuotando il custode), o l'avviso poteva
+     * dichiarare lo scarto mentre il candidato era ancora valido —
+     * due decisioni incoerenti sullo stesso parziale nella stessa
+     * riga/giro. Ora un solo istante decide per entrambi, nell'ordine
+     * del passo 421 (avviso PRIMA del candidato, cosi' lo scarto per
+     * stantio resta dichiarato anche quando candidateFor svuota il
+     * custode). Equivalenza totale con noticeFor + candidateFor
+     * sequenziali a parita' di istante; mai valori inventati.
+     */
+    fun noticeAndCandidateFor(dates: List<String>, nowEpochMillis: Long): NoticeAndCandidate {
+        val notice = noticeFor(dates, nowEpochMillis)
+        val candidate = candidateFor(dates, nowEpochMillis)
+        return NoticeAndCandidate(notice, candidate)
+    }
 }

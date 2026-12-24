@@ -907,3 +907,20 @@ strumentato è stato eseguito.
   ripristinato.
   Scenari (11), artefatti schermate chiave (7) e regressioni
   da campo (3) invariati.
+
+## Aggiunto al passo 461
+
+- Scenario `schermate_chiave` esteso (fronte 1): avviso
+  e candidato di ripresa dello stesso parziale passano
+  da un'unica scelta con un unico istante (passo 461)
+  — la funzione fascio unica noticeAndCandidateFor
+  del custode calcola l'avviso (passo 421) prima del
+  candidato (passo 420) campionando un solo istante;
+  prima runRawRound chiamava le due funzioni con due
+  istanti campionati in punti diversi del giro e sul
+  confine di stantio (7 giorni) le due decisioni
+  potevano divergere (avviso riprendibile con
+  candidato scartato, o avviso di scarto con candidato
+  valido); mai valori duplicati o inventati.
+  Scenari (11), artefatti schermate chiave (7) e regressioni
+  da campo (3) invariati.

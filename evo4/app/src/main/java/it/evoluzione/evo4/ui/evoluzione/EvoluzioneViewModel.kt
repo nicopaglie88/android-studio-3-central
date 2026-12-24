@@ -340,7 +340,15 @@ class EvoluzioneViewModel(
         // Passo 421: l'avviso di ripresa si calcola PRIMA del candidato
         // (che puo' svuotare il custode per stantio): la decisione del
         // passo 420 diventa cosi' visibile in schermata, mai silenziosa.
-        val currentNotice = holder.noticeFor(dates, System.currentTimeMillis())
+        // Passo 461: avviso (421) e candidato (420) dello stesso
+        // parziale passano dal fascio unico noticeAndCandidateFor
+        // con UN solo istante campionato: prima erano due chiamate
+        // con due istanti diversi e sul confine di stantio potevano
+        // divergere (avviso riprendibile / candidato scartato, o
+        // viceversa). Il candidato del fascio si usa sotto, al posto
+        // della seconda chiamata.
+        val noticeAndCandidate = holder.noticeAndCandidateFor(dates, System.currentTimeMillis())
+        val currentNotice = noticeAndCandidate.notice
         // Passo 452: il primario PRE-giro (es. ripristinato
         // all'apertura, passo 432) si cattura PRIMA di ogni
         // sovrascrittura: se il custode del giro e' muto e il
@@ -458,7 +466,9 @@ class EvoluzioneViewModel(
                 bundlePrimary = inRoundBundlePrimary,
             )
         // Passo 420: candidato con controllo di stantio sull'orologio reale.
-        val candidate = holder.candidateFor(dates, System.currentTimeMillis())
+        // Passo 461: il candidato e' quello del fascio unico sopra
+        // (stesso istante dell'avviso), non una seconda chiamata.
+        val candidate = noticeAndCandidate.candidate
         val resumeReader = if (candidate != null) resolveRawResumeReader() else null
         val roundResult = if (resumeReader != null && candidate != null) {
             resumeReader(dates, candidate)
