@@ -31,16 +31,19 @@ data class FloatingBarSpec(
 const val FLOATING_BAR_CORNER_RADIUS_DP: Int = 30
 
 /**
- * Margine orizzontale (passo 473, collaudo Nicola 2026-12-24 06:30):
- * barra un po' PIU' STRETTA — 28dp per lato (era 10dp al passo 469).
+ * Margine orizzontale (passo 477, collaudo Nicola 2026-12-24 07:31):
+ * la rifinitura 473 (28dp) l'aveva resa TROPPO STRETTA — «Altro»
+ * tagliata al bordo: ALLUNGATA a ~14dp per lato, cosi' le 5 voci
+ * entrano intere senza scorrimento alle larghezze reali.
  */
-const val FLOATING_BAR_H_MARGIN_DP: Int = 28
+const val FLOATING_BAR_H_MARGIN_DP: Int = 14
 
 /**
  * Spazio tra la barra e il bordo inferiore (oltre agli insets di
- * sistema; passo 473): barra un po' PIU' BASSA — 6dp (era 12dp).
+ * sistema; passo 477): la 473 l'aveva spinta troppo in basso (6dp) —
+ * risollevata a ~12dp, sempre sopra la barra di sistema via insets.
  */
-const val FLOATING_BAR_BOTTOM_GAP_DP: Int = 6
+const val FLOATING_BAR_BOTTOM_GAP_DP: Int = 12
 
 /** Alpha dello sfondo (passo 473): un pelo trasparente, 0,90. */
 const val FLOATING_BAR_BACKGROUND_ALPHA: Float = 0.90f

@@ -17,12 +17,81 @@ import java.util.UUID
  * EvoRepository.saveMeal/deleteMeal. Il fabbisogno viene dallo snapshot di
  * oggi (total_calories_kcal), mai stimato: se manca, nessun residuo.
  */
-class DiarioViewModel(private val repository: EvoRepository) : ViewModel() {
+/** Stato della ricerca alimenti nel modulo «Aggiungi voce» (passo 477). */
+data class DiarioItemSearchState(
+    val query: String = "",
+    val localResults: List<it.evoluzione.evo4.data.model.FoodItemRecord> = emptyList(),
+    val webResults: List<it.evoluzione.evo4.data.model.FoodItemRecord> = emptyList(),
+    val webStatus: it.evoluzione.evo4.ui.foodchat.OffSearchStatus? = null,
+    val searching: Boolean = false,
+    val statusText: String? = null,
+    /** Compilazione campi richiesta dalla scelta di un risultato (id crescente). */
+    val fill: DiarioItemFill? = null,
+    val fillId: Int = 0,
+)
+
+class DiarioViewModel(
+    private val repository: EvoRepository,
+    private val localCatalogProvider: () -> List<it.evoluzione.evo4.data.model.FoodItemRecord> = { emptyList() },
+    private val webFetcher: it.evoluzione.evo4.ui.foodchat.OpenFoodFactsFetcher? = null,
+) : ViewModel() {
 
     private val _state = MutableStateFlow<DiarioState?>(null)
     val state: StateFlow<DiarioState?> = _state
 
+    private val _itemSearch = MutableStateFlow(DiarioItemSearchState())
+    val itemSearch: StateFlow<DiarioItemSearchState> = _itemSearch
+
     private var selectedMealId: String? = null
+
+    /**
+     * Ricerca nel modulo «Aggiungi voce» (passo 477): STESSA ricerca
+     * della chat alimenti — prima il database integrato/storico
+     * (pasti locali + catalogo locale, via buildIntegratedCatalog e
+     * searchFoods), poi Open Food Facts in automatico SOLO se il
+     * locale non trova nulla (stesso fetcher/parser/ordinamento 473).
+     * Stati onesti via diarioSearchStatusText.
+     */
+    fun searchItemFood(query: String) {
+        val q = query.trim()
+        if (q.isEmpty() || _itemSearch.value.searching) return
+        _itemSearch.value = DiarioItemSearchState(query = q, searching = true,
+            statusText = "Ricerca di «$q» nel database…")
+        viewModelScope.launch {
+            val catalog = it.evoluzione.evo4.ui.foodchat.buildIntegratedCatalog(
+                repository.allLocalMeals(), localCatalogProvider())
+            val local = it.evoluzione.evo4.ui.foodsearch.searchFoods(catalog, q).results
+            if (!diarioShouldSearchWeb(local)) {
+                _itemSearch.value = DiarioItemSearchState(query = q, localResults = local,
+                    statusText = diarioSearchStatusText(q, local.size, null, 0))
+                return@launch
+            }
+            val fetcher = webFetcher
+            if (fetcher == null) {
+                _itemSearch.value = DiarioItemSearchState(query = q,
+                    webStatus = it.evoluzione.evo4.ui.foodchat.OffSearchStatus.NETWORK_ERROR,
+                    statusText = "Nessun risultato nel database per «$q» e ricerca in rete non collegata in questa build: compila i valori a mano")
+                return@launch
+            }
+            _itemSearch.value = DiarioItemSearchState(query = q,
+                statusText = diarioSearchStatusText(q, 0, null, 0))
+            val json = try { fetcher.searchJson(q) } catch (e: Exception) { null }
+            val result = it.evoluzione.evo4.ui.foodchat.parseOpenFoodFacts(json, q)
+            _itemSearch.value = DiarioItemSearchState(query = q,
+                webResults = result.proposals, webStatus = result.status,
+                statusText = diarioSearchStatusText(q, 0, result.status, result.proposals.size))
+        }
+    }
+
+    /** Scelta di un risultato (locale o web): compila i campi del modulo, scalati sulla quantita' scritta. */
+    fun selectItemResult(index: Int, fromWeb: Boolean, quantityG: Double?) {
+        val s = _itemSearch.value
+        val result = (if (fromWeb) s.webResults else s.localResults).getOrNull(index) ?: return
+        _itemSearch.value = s.copy(
+            fill = diarioItemFill(result, quantityG), fillId = s.fillId + 1,
+            statusText = "«${result.foodName}» scelto: campi compilati" +
+                if (quantityG != null && quantityG > 0.0) " per ${quantityG} g — controlla e aggiungi la voce" else " (valori per 100 g) — controlla e aggiungi la voce")
+    }
 
     fun load(date: LocalDate = LocalDate.now()) {
         viewModelScope.launch {

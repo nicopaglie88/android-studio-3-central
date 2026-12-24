@@ -39,6 +39,9 @@ fun DiarioScreen(
     onFoodChatConfirmWeb: (Int) -> Unit = {},
     onFoodChatRejectWeb: (Int) -> Unit = {},
     onFoodChatSelectWeb: (Int, Int) -> Unit = { _, _ -> },
+    itemSearchState: DiarioItemSearchState? = null,
+    onItemSearch: (String) -> Unit = {},
+    onItemSelectResult: (Int, Boolean, Double?) -> Unit = { _, _, _ -> },
     onBack: () -> Unit = {},
     onAddMeal: (String) -> Unit = {},
     onSelectMeal: (String) -> Unit = {},
@@ -56,6 +59,23 @@ fun DiarioScreen(
     var itemFat by remember { mutableStateOf("") }
 
     fun num(s: String): Double? = s.replace(',', '.').toDoubleOrNull()
+
+    fun fmt(v: Double?): String = when {
+        v == null -> ""
+        v == v.toLong().toDouble() -> v.toLong().toString()
+        else -> ((v * 10).toLong() / 10.0).toString()
+    }
+
+    // Passo 477: un risultato scelto nella ricerca compila i campi del modulo.
+    androidx.compose.runtime.LaunchedEffect(itemSearchState?.fillId) {
+        val fill = itemSearchState?.fill ?: return@LaunchedEffect
+        if ((itemSearchState?.fillId ?: 0) == 0) return@LaunchedEffect
+        itemName = fill.foodName
+        itemKcal = fmt(fill.kcal)
+        itemProtein = fmt(fill.proteinG)
+        itemCarbs = fmt(fill.carbsG)
+        itemFat = fmt(fill.fatG)
+    }
 
     Scaffold(containerColor = EvoTokens.Bg) { padding ->
         Column(
@@ -135,6 +155,27 @@ fun DiarioScreen(
                     Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
                     OutlinedTextField(itemName, { itemName = it }, label = { Text("Alimento") },
                         singleLine = true, modifier = Modifier.fillMaxWidth())
+                    // Passo 477: dal campo Alimento parte la STESSA ricerca della chat
+                    // alimenti (database integrato/storico, poi Open Food Facts in
+                    // automatico); il risultato scelto compila i campi qui sotto,
+                    // che restano modificabili a mano prima del salvataggio.
+                    Text("CERCA ALIMENTO", style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Primary,
+                        fontWeight = FontWeight.Bold, modifier = Modifier.clickable {
+                            if (itemName.isNotBlank()) onItemSearch(itemName)
+                        })
+                    itemSearchState?.statusText?.let {
+                        Text(it, style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
+                    }
+                    itemSearchState?.localResults?.forEachIndexed { idx, r ->
+                        Text("${r.foodName}${r.brand?.let { b -> " · $b" } ?: ""} — ${fmt(r.caloriesKcal)} kcal/100 g",
+                            style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver,
+                            modifier = Modifier.clickable { onItemSelectResult(idx, false, num(itemQty)) })
+                    }
+                    itemSearchState?.webResults?.forEachIndexed { idx, r ->
+                        Text("${r.foodName}${r.brand?.let { b -> " · $b" } ?: ""} — ${fmt(r.caloriesKcal)} kcal/100 g (rete)",
+                            style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver,
+                            modifier = Modifier.clickable { onItemSelectResult(idx, true, num(itemQty)) })
+                    }
                     Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(AppDensity.SCREEN_V_PADDING_DP.dp)) {
                         OutlinedTextField(itemQty, { itemQty = it.filter { c -> c.isDigit() || c == ',' || c == '.' } },

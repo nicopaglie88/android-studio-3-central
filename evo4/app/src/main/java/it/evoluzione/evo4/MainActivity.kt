@@ -419,13 +419,10 @@ class MainActivity : ComponentActivity() {
         }
         val sedutaViewModel = SedutaViewModel(repository)
         val planEditViewModel = PlanEditViewModel(repository)
-        val diarioViewModel = DiarioViewModel(repository)
-        val foodChatPrefs = getSharedPreferences("evo4_foodchat", MODE_PRIVATE)
-        lateinit var foodChatViewModel: FoodChatViewModel
-        foodChatViewModel = FoodChatViewModel(repository, object : FoodChatStore {
-            override fun readRaw(): String? = foodChatPrefs.getString("foods", null)
-            override fun writeRaw(raw: String) { foodChatPrefs.edit().putString("foods", raw).apply() }
-        }, localCatalogProvider = {
+        // Passo 477: catalogo locale e fetcher Open Food Facts CONDIVISI
+        // tra chat alimenti e ricerca nel modulo Diario (stessa ricerca,
+        // nessuna duplicazione divergente).
+        val sharedLocalCatalogProvider: () -> List<it.evoluzione.evo4.data.model.FoodItemRecord> = {
             parseBarcodeCatalog(getSharedPreferences("evo4_barcode", MODE_PRIVATE).getString("catalog", null)).map { f ->
                 it.evoluzione.evo4.data.model.FoodItemRecord(
                     foodName = f.name, quantity = 100.0, quantityUnit = "g",
@@ -433,8 +430,8 @@ class MainActivity : ComponentActivity() {
                     carbohydrateG = f.nutrients.carbsG, fatG = f.nutrients.fatG,
                     fiberG = f.nutrients.fiberG, brand = null)
             }
-        }, onMealSaved = { diarioViewModel.load() },
-        webFetcher = it.evoluzione.evo4.ui.foodchat.OpenFoodFactsFetcher { query ->
+        }
+        val sharedOffFetcher = it.evoluzione.evo4.ui.foodchat.OpenFoodFactsFetcher { query ->
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                 runCatching {
                     val conn = java.net.URL(
@@ -446,7 +443,17 @@ class MainActivity : ComponentActivity() {
                     conn.inputStream.bufferedReader().use { it.readText() }
                 }.getOrNull()
             }
-        })
+        }
+        val diarioViewModel = DiarioViewModel(repository,
+            localCatalogProvider = sharedLocalCatalogProvider,
+            webFetcher = sharedOffFetcher)
+        val foodChatPrefs = getSharedPreferences("evo4_foodchat", MODE_PRIVATE)
+        lateinit var foodChatViewModel: FoodChatViewModel
+        foodChatViewModel = FoodChatViewModel(repository, object : FoodChatStore {
+            override fun readRaw(): String? = foodChatPrefs.getString("foods", null)
+            override fun writeRaw(raw: String) { foodChatPrefs.edit().putString("foods", raw).apply() }
+        }, localCatalogProvider = sharedLocalCatalogProvider, onMealSaved = { diarioViewModel.load() },
+        webFetcher = sharedOffFetcher)
         val misuraViewModel = MisuraViewModel(repository)
         val altroViewModel = AltroViewModel(repository)
         val storiciViewModel = StoriciViewModel(repository)
@@ -1833,6 +1840,7 @@ class MainActivity : ComponentActivity() {
                     }
                 } else if (showDiario) {
                     val diarioState by diarioViewModel.state.collectAsState()
+                    val diarioItemSearch by diarioViewModel.itemSearch.collectAsState()
                     val foodChatState by foodChatViewModel.state.collectAsState()
                     val currentDiario = diarioState
                     if (currentDiario == null) {
@@ -1852,6 +1860,9 @@ class MainActivity : ComponentActivity() {
                             onFoodChatConfirmWeb = { foodChatViewModel.confirmWeb(it) },
                             onFoodChatRejectWeb = { foodChatViewModel.rejectWeb(it) },
                             onFoodChatSelectWeb = { li, pi -> foodChatViewModel.selectWebProposal(li, pi) },
+                            itemSearchState = diarioItemSearch,
+                            onItemSearch = { diarioViewModel.searchItemFood(it) },
+                            onItemSelectResult = { idx, web, qty -> diarioViewModel.selectItemResult(idx, web, qty) },
                             onBack = { showDiario = false; viewModel.load() },
                             onAddMeal = { diarioViewModel.addMeal(it) },
                             onSelectMeal = { diarioViewModel.selectMeal(it) },

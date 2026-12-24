@@ -1045,3 +1045,10 @@ strumentato è stato eseguito.
 - Checklist di verifica remota ora CONSULTABILE IN APP (RemoteNoveltiesScreen + RemoteNoveltiesViewModel, voce «Checklist verifica remota» in Altro): prima del passo 476 la checklist del passo 475 era solo logica pura senza schermata. Le dichiarazioni di vista reale si salvano in locale (SharedPreferences evo4_prove, chiave remote_novelties) con serialize/parse canonici in ordine checklist: id ignoti e duplicati scartati, roundtrip stabile provato su host; senza dichiarazioni lo stato resta 0 verificate, tutte NON provate.
 - Scenario `schermate_chiave` esteso con l'asserzione 476 (checklist remota in app, dichiarazioni persistite, mai verificate dalla sola apertura).
   Scenari (11), artefatti schermate chiave (7) e regressioni da campo (3) invariati.
+
+## Aggiunto al passo 477
+
+- Rifinitura barra 2 da collaudo (la 473 era troppo stretta e bassa): margini laterali 14dp, spazio sotto 12dp, alpha 0,90 invariata; a 390dp le 5 voci entrano intere senza scorrimento.
+- Ricerca alimenti nel modulo «Aggiungi voce al pasto» del Diario (DiarioFoodSearchLogic + DiarioViewModel.searchItemFood): stessa ricerca della chat alimenti (database integrato/storico prima, Open Food Facts automatico poi, stesso fetcher condiviso in MainActivity), lista selezionabile, compilazione campi scalata sulla quantita' scritta, stati onesti (rete != non trovato).
+- Scenario `schermate_chiave` esteso con le asserzioni 477 (barra allungata/risollevata; ricerca nel Diario).
+  Scenari (11), artefatti schermate chiave (7) e regressioni da campo (3) invariati.
