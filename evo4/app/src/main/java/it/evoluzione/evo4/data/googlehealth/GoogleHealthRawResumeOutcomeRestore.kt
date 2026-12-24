@@ -195,4 +195,37 @@ object GoogleHealthRawResumeOutcomeRestore {
         if (GoogleHealthRawResumeAge.isStale(shortEpochMillis, nowEpochMillis)) return null
         return STALE_HISTORY_TEXT
     }
+
+    /**
+     * Passo 436 (fronte 1): RIPRISTINO DENTRO IL GIRO allineato
+     * alle regole dell'apertura. Anello residuo dei passi
+     * 423/425/426: il ripristino dentro il primo giro per slot
+     * (ensureRawResumeRestored) leggeva SOLO il record dello slot
+     * del giro e lo trattava da solo — un record dello slot
+     * corrente STANTIO dichiarava lo stantio generico anche se
+     * l'altro slot portava un esito FRESCO (all'apertura, passo
+     * 425, il fresco vince e lo stantio non si mostra), e un giro
+     * senza record sul suo slot non vedeva mai l'esito fresco
+     * dell'altro slot. Qui la scelta e' la stessa dell'apertura
+     * ([pickFreshWithAge] senza sessione toccata): precedenza
+     * allo storico tra freschi, fresco vince su stantio, entrambi
+     * stanti (o un solo stantio senza freschi) = STANTIO
+     * dichiarato, eta' dichiarata solo da istante noto, mai un
+     * esito inventato.
+     */
+    fun restoredInRound(
+        shortText: String?,
+        shortEpochMillis: Long,
+        historyText: String?,
+        historyEpochMillis: Long,
+        nowEpochMillis: Long,
+    ): String? = pickFreshWithAge(
+        sessionTouched = false,
+        sessionText = null,
+        shortText = shortText,
+        shortEpochMillis = shortEpochMillis,
+        historyText = historyText,
+        historyEpochMillis = historyEpochMillis,
+        nowEpochMillis = nowEpochMillis,
+    )
 }

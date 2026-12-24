@@ -511,3 +511,17 @@ strumentato è stato eseguito.
   = nessuna nota, mai uno stantio inventato.
   Scenari (11), artefatti schermate chiave (7) e regressioni
   da campo (3) invariati.
+
+## Aggiunto al passo 436
+
+- Scenario `schermate_chiave` esteso (fronte 1): il RIPRISTINO
+  DENTRO IL GIRO segue le stesse regole dell'apertura
+  (passi 425/426) — al primo giro l'esito persistito si sceglie
+  su entrambi gli slot: precedenza allo storico tra freschi,
+  fresco che vince sullo stantio anche se lo stantio e' dello
+  slot del giro; un giro il cui slot non ha record mostra
+  l'esito fresco dell'altro slot; entrambi stanti o un solo
+  stantio senza freschi = STANTIO dichiarato; eta' solo da
+  istante noto, mai un esito inventato.
+  Scenari (11), artefatti schermate chiave (7) e regressioni
+  da campo (3) invariati.

@@ -254,22 +254,25 @@ class EvoluzioneViewModel(
         }
         // Passo 423: al primo giro per slot, l'esito persistito torna
         // visibile se in questa sessione non ce n'e' ancora uno.
+        // Passo 436: il ripristino dentro il giro segue le stesse
+        // regole dell'apertura (passi 425/426) su ENTRAMBI gli slot:
+        // il fresco vince sullo stantio anche se lo stantio e' dello
+        // slot del giro, e l'esito fresco dell'altro slot non sparisce
+        // se lo slot del giro non ha un record.
         if (ghRawResumeOutcomeText == null) {
             rawResumeOutcomeLoader?.let { loader ->
                 runCatching {
-                    // Passo 425: un esito persistito STANTIO (oltre 7 giorni,
-                    // istante noto) non si ripristina nemmeno dentro il giro.
-                    val rec = it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeOutcomeStore.parseOutcomeRecord(loader(slot))
-                    if (rec != null && !it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeAge.isStale(rec.createdEpochMillis, System.currentTimeMillis())) {
-                        // Passo 426: anche dentro il giro l'esito ripristinato
-                        // porta l'eta' dichiarata, mai mostrato come attuale.
-                        val suffix = it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeOutcomeRestore.ageSuffix(rec.createdEpochMillis, System.currentTimeMillis())
-                        ghRawResumeOutcomeText = if (suffix != null) "${rec.text} · $suffix" else rec.text
-                    } else if (rec != null && ghRawResumeOutcomeText == null) {
-                        // Passo 426: uno stantio dentro il giro si DICHIARA
-                        // (prima era scartato in silenzio), come all'apertura (425).
-                        ghRawResumeOutcomeText = it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeOutcomeRestore.STALE_TEXT
-                    }
+                    val store = it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeOutcomeStore
+                    val shortRec = store.parseOutcomeRecord(loader(it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeStore.SLOT_SHORT))
+                    val historyRec = store.parseOutcomeRecord(loader(it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeStore.SLOT_HISTORY))
+                    val restored = it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeOutcomeRestore.restoredInRound(
+                        shortText = shortRec?.text,
+                        shortEpochMillis = shortRec?.createdEpochMillis ?: 0,
+                        historyText = historyRec?.text,
+                        historyEpochMillis = historyRec?.createdEpochMillis ?: 0,
+                        nowEpochMillis = System.currentTimeMillis(),
+                    )
+                    if (restored != null) ghRawResumeOutcomeText = restored
                 }
             }
         }
