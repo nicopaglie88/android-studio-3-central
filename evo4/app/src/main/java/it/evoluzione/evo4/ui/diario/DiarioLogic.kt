@@ -23,9 +23,11 @@ import it.evoluzione.evo4.ui.home.fmtIntIT
  */
 val MEAL_TYPES: List<Pair<String, String>> = listOf(
     "breakfast" to "Colazione",
+    "postworkout" to "Postworkout",
     "lunch" to "Pranzo",
-    "dinner" to "Cena",
     "snack" to "Spuntino",
+    "dinner" to "Cena",
+    "prenanna" to "Prenanna",
 )
 
 fun mealTypeLabel(code: String): String =
@@ -78,6 +80,33 @@ fun itemDetail(item: FoodItemRecord): String {
     return listOfNotNull(qty, kcal).joinToString(" · ")
 }
 
+/** Riga del RIEPILOGO PASTI (layout Diario passo 484): uno slot per pasto, in ordine fisso. */
+data class MealSlotSummary(
+    val mealType: String,
+    val label: String,
+    /** Pasto reale salvato per questo tipo; null = slot vuoto dichiarato. */
+    val meal: FoodMealRecord?,
+    val items: List<FoodItemRecord>,
+    val totalsText: String,
+) {
+    val isEmpty: Boolean get() = items.isEmpty()
+}
+
+/** Riepilogo a SEI pasti: slot in ordine fisso, somme solo dalle voci reali salvate. */
+fun buildMealSlots(diary: DayDiary): List<MealSlotSummary> = MEAL_TYPES.map { (code, label) ->
+    val items = diary.meals.filter { it.mealType == code }.flatMap { it.items }
+    val kcal = items.sumOf { it.caloriesKcal ?: 0.0 }
+    val p = items.sumOf { it.proteinG ?: 0.0 }
+    val c = items.sumOf { it.carbohydrateG ?: 0.0 }
+    val f = items.sumOf { it.fatG ?: 0.0 }
+    MealSlotSummary(code, label, diary.meals.firstOrNull { it.mealType == code }, items,
+        "${fmtIntIT(kcal)} kcal · P ${fmtIntIT(p)}g · C ${fmtIntIT(c)}g · G ${fmtIntIT(f)}g")
+}
+
+fun dayTotalsText(diary: DayDiary): String =
+    "${fmtIntIT(diary.totalCaloriesKcal)} kcal · P ${fmtIntIT(diary.totalProteinG)}g · " +
+        "C ${fmtIntIT(diary.totalCarbohydrateG)}g · G ${fmtIntIT(diary.totalFatG)}g"
+
 data class DiarioState(
     val date: String,
     val meals: List<FoodMealRecord>,
@@ -85,6 +114,9 @@ data class DiarioState(
     val totalsText: String?,
     val residualText: String?,
     val emptyText: String?,
+    /** Riepilogo pasti a 6 slot (passo 484): sempre presente, anche a giornata vuota. */
+    val summary: List<MealSlotSummary> = emptyList(),
+    val dayTotalText: String = "",
 )
 
 fun buildDiario(date: String, diary: DayDiary, requirementKcal: Double?): DiarioState {
@@ -93,12 +125,14 @@ fun buildDiario(date: String, diary: DayDiary, requirementKcal: Double?): Diario
     }
     if (meals.isEmpty()) {
         return DiarioState(date, emptyList(), "Nessun pasto oggi", null, null,
-            "Nessun pasto registrato oggi: aggiungi il primo pasto qui sotto")
+            "Nessun pasto registrato oggi: aggiungi il primo pasto qui sotto",
+            buildMealSlots(diary), dayTotalsText(diary))
     }
     val totals = "${meals.size} pasti · ${fmtIntIT(diary.totalCaloriesKcal)} kcal · " +
         "P ${fmtIntIT(diary.totalProteinG)}g · C ${fmtIntIT(diary.totalCarbohydrateG)}g · G ${fmtIntIT(diary.totalFatG)}g"
     val residual = requirementKcal?.let {
         "Residuo sul fabbisogno: ~${fmtIntIT(diary.residualKcal(it))} kcal"
     }
-    return DiarioState(date, meals, "Oggi ${fmtIntIT(diary.totalCaloriesKcal)} kcal", totals, residual, null)
+    return DiarioState(date, meals, "Oggi ${fmtIntIT(diary.totalCaloriesKcal)} kcal", totals, residual, null,
+        buildMealSlots(diary), dayTotalsText(diary))
 }

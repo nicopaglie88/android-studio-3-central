@@ -1090,3 +1090,10 @@ strumentato è stato eseguito.
 - Checklist di verifica remota estesa alla novita' 801 (NOV-801-CHAT-DIARIO): 16 voci, intervallo 784-801; le dichiarazioni salvate per le voci precedenti restano valide (parse canonico in ordine checklist), la nuova voce parte NON verificata.
 - Scenario `schermate_chiave` esteso con le asserzioni 483 (chat Diario subito visibile; checklist 801, dichiarazioni legacy valide).
   Scenari (11), artefatti schermate chiave (7) e regressioni da campo (3) invariati.
+
+## Aggiunto al passo 484
+
+- Nuovo layout Diario (mockup approvato «04-Diario-EVO4.png»): riepilogo pasti a SEI slot in ordine fisso (Colazione, Postworkout, Pranzo, Spuntino, Cena, Prenanna) con somme per pasto e TOTALE GIORNATA; una sola azione in alto («+ Aggiungi pasto») che apre Chat (pasto riconosciuto dal testo, es. «postworkout 50g farina avena», quantita' scritta mai richiesta una seconda volta, nessun blocco informativo iniziale — fonti sotto «Database e fonti ›», ingressi Testo/Fotocamera/Foto-screen via OCR) e Lista pasti (per pasto: Manuale con ricerca 477, Codice a barre, Chat col pasto fissato).
+- Checklist di verifica remota estesa alla novita' 802 (NOV-802-DIARIO6): 17 voci, intervallo 784-802; le dichiarazioni salvate per le voci precedenti restano valide (parse canonico in ordine checklist), la nuova voce parte NON verificata.
+- Scenario `schermate_chiave` esteso con le asserzioni 484 (layout Diario 6 pasti; checklist 802, dichiarazioni legacy valide).
+  Scenari (11), artefatti schermate chiave (7) e regressioni da campo (3) invariati.

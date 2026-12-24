@@ -5,6 +5,7 @@ import it.evoluzione.evo4.data.model.FoodMealRecord
 import it.evoluzione.evo4.ui.diario.MEAL_TYPES
 import it.evoluzione.evo4.ui.diario.addItem
 import it.evoluzione.evo4.ui.diario.createMeal
+import it.evoluzione.evo4.ui.diario.mealTypeLabel
 import it.evoluzione.evo4.ui.foodsearch.normalizeFoodText
 import it.evoluzione.evo4.ui.foodsearch.searchFoods
 import it.evoluzione.evo4.ui.home.fmtDecIT
@@ -394,3 +395,92 @@ fun mergeChatFoods(existing: List<FoodItemRecord>, newFoods: List<FoodItemRecord
     }
     return byKey.values.toList()
 }
+
+// ---- Passo 484: riconoscimento del PASTO dal testo della chat + pannello fonti ----
+
+/** Parole chiave pasto (forma normalizzata) -> codice pasto, dalla piu' lunga alla piu' corta. */
+val MEAL_KEYWORDS: List<Pair<String, String>> = listOf(
+    "post workout" to "postworkout",
+    "postworkout" to "postworkout",
+    "pre nanna" to "prenanna",
+    "prenanna" to "prenanna",
+    "colazione" to "breakfast",
+    "spuntino" to "snack",
+    "pranzo" to "lunch",
+    "cena" to "dinner",
+)
+
+data class MealDetection(val mealType: String?, val cleanedText: String)
+
+/**
+ * Riconosce il nome del pasto scritto nel messaggio (es. «postworkout
+ * 50g farina avena» -> pasto Postworkout, testo «50g farina avena»).
+ * La parola chiave viene rimossa dal testo da analizzare; se non c'e'
+ * nessuna parola chiave, mealType = null e il pasto va CHIESTO, mai
+ * indovinato in silenzio.
+ */
+fun detectMealInText(text: String): MealDetection {
+    val normalized = text.lowercase().replace('-', ' ').replace(Regex("""\s+"""), " ").trim()
+    for ((keyword, code) in MEAL_KEYWORDS) {
+        val idx = normalized.indexOf(keyword)
+        if (idx < 0) continue
+        val before = normalized.substring(0, idx)
+        val after = normalized.substring(idx + keyword.length)
+        // parola intera: i caratteri ai lati non devono essere lettere
+        val okBefore = before.isEmpty() || !before.last().isLetter()
+        val okAfter = after.isEmpty() || !after.first().isLetter()
+        if (!okBefore || !okAfter) continue
+        val cleaned = (before + " " + after).replace(Regex("""\s+"""), " ")
+            .trim().trim(',', ';', ':').trim()
+        return MealDetection(code, cleaned)
+    }
+    return MealDetection(null, text.trim())
+}
+
+data class FoodChatMealParse(
+    val parse: FoodChatParse,
+    /** Pasto riconosciuto o fissato; null = da chiedere esplicitamente. */
+    val mealType: String?,
+    val mealMissing: Boolean,
+    val statusText: String,
+)
+
+/**
+ * Analisi chat del nuovo Diario (passo 484): se [fixedMealType] e' dato
+ * (chat aperta da Lista pasti) il pasto e' quello e non si riconosce dal
+ * testo; altrimenti il pasto si riconosce dalle parole chiave e, se
+ * assente, mealMissing = true con richiesta esplicita nello stato.
+ * La quantita' scritta nel messaggio resta quella della proposta
+ * (quantityWasProposed = false): non viene richiesta una seconda volta.
+ */
+fun parseFoodChatWithMeal(text: String, catalog: List<FoodItemRecord>, fixedMealType: String? = null): FoodChatMealParse {
+    if (fixedMealType != null && MEAL_TYPES.any { it.first == fixedMealType }) {
+        val parse = parseFoodChat(text, catalog)
+        return FoodChatMealParse(parse, fixedMealType, false,
+            parse.statusText + " · pasto: " + mealTypeLabel(fixedMealType))
+    }
+    val detection = detectMealInText(text)
+    val parse = parseFoodChat(detection.cleanedText, catalog)
+    return if (detection.mealType != null) {
+        FoodChatMealParse(parse, detection.mealType, false,
+            parse.statusText + " · pasto riconosciuto: " + mealTypeLabel(detection.mealType))
+    } else {
+        FoodChatMealParse(parse, null, true,
+            parse.statusText + " · per quale pasto e'? Dimmelo nel messaggio (es. «pranzo …») o sceglilo prima di salvare: non lo indovino")
+    }
+}
+
+/** Testi del pannello «Database e fonti ›»: visibili SOLO al tap, mai in testa alla chat. */
+val CHAT_SOURCES_PANEL_LINES: List<String> = listOf(
+    "Database privato: gli alimenti tuoi — storico dei pasti e quelli salvati da te.",
+    "Database pubblico: Open Food Facts — oltre 4 milioni di prodotti reali.",
+    "Fonti dei valori: prima cerca nel tuo database; se manca, in Open Food Facts. I valori dalla rete entrano solo dopo la tua conferma.",
+)
+
+/**
+ * Testi iniziali della chat (passo 484): SOLO titolo, link alle fonti,
+ * scelte di ingresso e azione — NESSUN blocco informativo iniziale.
+ */
+val CHAT_INITIAL_TEXTS: List<String> = listOf(
+    "Chat alimenti", "Database e fonti ›", "Testo scritto", "Fotocamera", "Foto / screen", "Analizza",
+)

@@ -1,10 +1,10 @@
 package it.evoluzione.evo4.ui.prove
 
 /**
- * CHECKLIST DI VERIFICA REMOTA DELLE NOVITA' 784-801 (passo 475,
+ * CHECKLIST DI VERIFICA REMOTA DELLE NOVITA' 784-802 (passo 475,
  * estesa ai passi 478, 480, 481, 482 e 483 con le novita' 793-801; preparazione alla
  * prossima sessione remota concordata sul S25).
- * - elenca SOLO le novita' chiuse su host nelle release 784-801 che
+ * - elenca SOLO le novita' chiuse su host nelle release 784-802 che
  *   restano dichiarate «non provate» nel cancello di release: cosa
  *   guardare a vista sul dispositivo e cosa deve risultare;
  * - una voce risulta verificata SOLO se il suo id viene dichiarato
@@ -137,6 +137,13 @@ val RemoteNoveltiesChecklist: List<RemoteNoveltyItem> = listOf(
         whatToCheck = "Aprire il Diario e guardare in alto, sopra i pasti, appena la schermata si apre (anche con rete lenta)",
         expected = "La card «Chat alimenti» compare SUBITO all'apertura, costruita dai dati gia' sul telefono, con la sync storica dichiarata in corso; al termine della sync la card si aggiorna (testo di sync e dimensione catalogo) senza sparire ne' azzerarsi; un errore di sync lascia la card visibile con la dichiarazione onesta, mai il Diario senza chat",
     ),
+    RemoteNoveltyItem(
+        itemId = "NOV-802-DIARIO6",
+        release = "EVO4-802",
+        title = "Nuovo layout Diario: riepilogo a 6 pasti e Aggiungi pasto a due opzioni",
+        whatToCheck = "Aprire il Diario: guardare il riepilogo pasti e toccare «+ Aggiungi pasto», poi provare la chat con «postworkout 50g farina avena» e la Lista pasti",
+        expected = "La pagina mostra in alto solo il tasto grande «+ Aggiungi pasto» e il RIEPILOGO PASTI con i sei pasti in ordine (Colazione, Postworkout, Pranzo, Spuntino, Cena, Prenanna), somme per pasto e TOTALE GIORNATA; la chat riconosce il pasto Postworkout e usa i 50 g scritti senza richiederli; la Lista pasti offre per ogni pasto Manuale, Codice a barre e Chat; nessun blocco informativo in testa alla chat (le fonti stanno sotto «Database e fonti ›»)",
+    ),
 )
 
 data class RemoteNoveltiesState(
@@ -172,11 +179,11 @@ fun buildRemoteNoveltiesState(declaredVerifiedIds: List<String>): RemoteNoveltie
         allVerified = all,
         statusText = when {
             verified.isEmpty() ->
-                "Verifica remota novita' 784-801: ${RemoteNoveltiesChecklist.size} voci preparate, 0 verificate a vista — tutte NON provate sul dispositivo, mai presunte"
+                "Verifica remota novita' 784-802: ${RemoteNoveltiesChecklist.size} voci preparate, 0 verificate a vista — tutte NON provate sul dispositivo, mai presunte"
             all ->
-                "Verifica remota novita' 784-801: tutte le ${verified.size} voci dichiarate verificate a vista sul dispositivo"
+                "Verifica remota novita' 784-802: tutte le ${verified.size} voci dichiarate verificate a vista sul dispositivo"
             else ->
-                "Verifica remota novita' 784-801: ${verified.size}/${RemoteNoveltiesChecklist.size} voci dichiarate verificate a vista; le altre restano NON provate, mai presunte"
+                "Verifica remota novita' 784-802: ${verified.size}/${RemoteNoveltiesChecklist.size} voci dichiarate verificate a vista; le altre restano NON provate, mai presunte"
         },
     )
 }

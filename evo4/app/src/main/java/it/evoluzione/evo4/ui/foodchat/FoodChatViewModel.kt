@@ -32,6 +32,9 @@ data class FoodChatUiState(
     val webResultsIndex: Int = -1,
     /** Esito distinto dell'ultima ricerca OFF (passo 473). */
     val webStatus: OffSearchStatus? = null,
+    /** Pasto riconosciuto dal testo o fissato dalla Lista pasti (passo 484); null = da chiedere. */
+    val mealType: String? = null,
+    val mealMissing: Boolean = false,
 )
 
 /**
@@ -69,6 +72,8 @@ class FoodChatViewModel(
     private var webResults: List<FoodItemRecord> = emptyList()
     private var webResultsIndex: Int = -1
     private var webStatus: OffSearchStatus? = null
+    private var mealType: String? = null
+    private var mealMissing: Boolean = false
 
     private fun current(saved: String? = null): FoodChatUiState = FoodChatUiState(
         catalogSize = catalog.size,
@@ -81,6 +86,8 @@ class FoodChatViewModel(
         webResults = webResults,
         webResultsIndex = webResultsIndex,
         webStatus = webStatus,
+        mealType = mealType,
+        mealMissing = mealMissing,
     )
 
     private suspend fun rebuildCatalog() {
@@ -126,10 +133,16 @@ class FoodChatViewModel(
         }
     }
 
-    fun analyze(text: String) {
-        val parse = parseFoodChat(text, catalog)
+    fun analyze(text: String, fixedMealType: String? = null) {
+        // Passo 484: il pasto si riconosce dal testo («postworkout 50g
+        // farina avena») o e' fissato dalla Lista pasti; se manca, va
+        // chiesto esplicitamente, mai indovinato.
+        val mealParse = parseFoodChatWithMeal(text, catalog, fixedMealType)
+        val parse = mealParse.parse
+        mealType = mealParse.mealType
+        mealMissing = mealParse.mealMissing
         lines = parse.lines
-        parseStatus = parse.statusText
+        parseStatus = mealParse.statusText
         webResults = emptyList()
         webResultsIndex = -1
         webStatus = null
