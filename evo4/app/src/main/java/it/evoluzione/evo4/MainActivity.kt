@@ -187,6 +187,7 @@ import it.evoluzione.evo4.ui.theme.EvoTokens
  * con chiave (setup di Nicola) parte il trasporto PostgREST reale.
  */
 class MainActivity : ComponentActivity() {
+    @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // Passo 406: registro dell'ultimo crash — un gestore di

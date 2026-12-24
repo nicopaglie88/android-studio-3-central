@@ -80,6 +80,7 @@ fun HomeScreen(state: HomeState, onCardClick: (String) -> Unit = {}, onDateChang
         // schermata; qui resta solo la distanza finale del contenuto.
       }
     }
+}
 @Composable
 private fun CardBox(modifier: Modifier = Modifier, onClick: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     Column(
