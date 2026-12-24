@@ -46,6 +46,7 @@ class PlanEditViewModel(private val repository: EvoRepository) : ViewModel() {
     fun importPdf(bytes: ByteArray, suggestedName: String) {
         viewModelScope.launch {
             val text = it.evoluzione.evo4.data.pdf.extractPdfText(bytes)
+            val fontsWithoutMap = it.evoluzione.evo4.data.pdf.pdfFontsWithoutToUnicode(bytes)
             val result = if (text.isBlank()) null else parsePlanText(
                 text, UUID.randomUUID().toString(),
                 suggestedName.trim().ifEmpty { "Scheda importata" },
@@ -57,7 +58,7 @@ class PlanEditViewModel(private val repository: EvoRepository) : ViewModel() {
                 plans = plans,
                 selected = result?.plan ?: _state.value?.selected
                     ?: plans.firstOrNull { it.isActive } ?: plans.firstOrNull(),
-                importReport = pdfImportSummary(result),
+                importReport = pdfImportSummary(result, fontsWithoutMap),
             )
         }
     }

@@ -41,6 +41,57 @@ private val exerciseRegex = Regex(
     """^(.+?)\s+(\d{1,2})\s*[x×]\s*(\d{1,3}(?:\s*[-–]\s*\d{1,3})?)\s*(?:(\d{1,4})\s*(''|"|″|')|(\d{1,4})\s*(?:s|sec))?\s*(.*)$"""
 )
 
+/**
+ * Formato a COLONNE dei PDF veri di Nicola (guida gennaio 2027,
+ * lotto 521): «Nome  6-10  150  2 | 3 | 3 | 3» = ripetizioni,
+ * pausa in secondi (dichiarato nel PDF: «Le pause sono in secondi»),
+ * poi le serie per ciascuna SETTIMANA 1..4. Le serie importate sono
+ * quelle dell'ULTIMA settimana (regime pieno); la progressione
+ * completa va nelle note dell'esercizio, mai persa in silenzio.
+ * Un marcatore di colonna «S»/«T» (spinta/trazione) a inizio riga
+ * viene tolto dal nome e conservato nelle note.
+ */
+private val columnExerciseRegex = Regex(
+    """^(.+?)\s+(\d{1,2})\s*[-–]\s*(\d{1,2})(\s+per lato)?\s+(\d{1,4})\s+(\d{1,2})((?:\s*\|\s*\d{1,2})*)\s*$"""
+)
+
+private data class ColumnRow(
+    val name: String, val reps: String, val restSeconds: Int,
+    val sets: Int, val note: String?,
+)
+
+private fun parseColumnRow(line: String): ColumnRow? {
+    val m = columnExerciseRegex.matchEntire(line) ?: return null
+    var name = m.groupValues[1].trim().trimEnd('|').trim()
+    if (name.contains(" | ")) {
+        val head = name.substringBefore(" | ")
+        val tail = name.substringAfter(" | ")
+        if (tail.firstOrNull()?.isDigit() == true) name = head
+    }
+    val notes = mutableListOf<String>()
+    // Marcatore spinta/trazione come token separato a inizio nome.
+    val firstToken = name.substringBefore(' ')
+    if ((firstToken == "S" || firstToken == "T") && name.length > 2) {
+        notes += if (firstToken == "S") "spinta (S nel PDF)" else "trazione (T nel PDF)"
+        name = name.substring(2).trim()
+    }
+    if (name.isEmpty() || name.none { it.isLetter() }) return null
+    val weekSets = mutableListOf(m.groupValues[6].toInt())
+    for (w in Regex("""\d{1,2}""").findAll(m.groupValues[7])) weekSets += w.value.toInt()
+    if (weekSets.any { it !in 1..MAX_TARGET_SETS }) return null
+    if (weekSets.size > 1 && weekSets.distinct().size > 1) {
+        notes += "serie per settimana nel PDF: " + weekSets.joinToString("/")
+    }
+    if (m.groupValues[4].isNotBlank()) notes += "per lato"
+    return ColumnRow(
+        name = name,
+        reps = "${m.groupValues[2]}-${m.groupValues[3]}",
+        restSeconds = m.groupValues[5].toInt(),
+        sets = weekSets.last(),
+        note = notes.joinToString(" · ").takeIf { it.isNotEmpty() },
+    )
+}
+
 private val skipPrefixes = listOf(
     "ATLETA", "ESERCIZIO", "MARGINE", "PROGRESSIONE", "RISCALDAMENTO",
     "NOTA", "PESI ", "SERIE X",
@@ -49,6 +100,7 @@ private val skipPrefixes = listOf(
 private fun isDayHeader(line: String): Boolean {
     val up = line.uppercase()
     if (exerciseRegex.matches(line)) return false
+    if (parseColumnRow(line) != null) return false
     if (WEEKDAYS.any { up.startsWith(it) }) return true
     // «GAMBE A», «PARTE SUPERIORE B»: maiuscola, senza cifre, lunga >= 4.
     return line.length >= 4 && line == up && line.none { it.isDigit() } &&
@@ -82,12 +134,27 @@ fun parsePlanText(
         val line = raw.trim().replace(Regex("""\s+"""), " ")
         if (line.isEmpty()) continue
         val up = line.uppercase()
+        // Le righe di ESEMPIO (pagine «come leggere» dei PDF veri,
+        // lotto 521) non sono esercizi: mai importarle come tali.
+        if (up.startsWith("ESEMPIO")) { skipped++; continue }
         if (skipPrefixes.any { up.startsWith(it) } && !exerciseRegex.matches(line)) { skipped++; continue }
         if (isDayHeader(line)) {
             days.add(mutableListOf()); labels.add(dayLabel(line)); continue
         }
         val m = exerciseRegex.matchEntire(line)
-        if (m == null) { skipped++; continue }
+        if (m == null) {
+            // Formato a colonne dei PDF veri (lotto 521).
+            val col = parseColumnRow(line)
+            if (col == null) { skipped++; continue }
+            ensureDay()
+            days.last() += PlanExerciseRecord(
+                position = days.last().size, exerciseName = col.name,
+                targetSets = col.sets, targetReps = col.reps,
+                targetWeightKg = null, restSeconds = col.restSeconds,
+                notes = col.note,
+            )
+            continue
+        }
         ensureDay()
         val rawName = m.groupValues[1].trim()
         val starred = rawName.trimEnd('|', ' ').endsWith("*")
@@ -127,9 +194,18 @@ fun parsePlanText(
     )
 }
 
-/** Riepilogo onesto dell'import per la schermata Schede. */
-fun pdfImportSummary(result: PdfImportResult?): String = when (result) {
-    null -> "Import non riuscito: nessun esercizio riconosciuto nel testo del PDF (PDF senza testo leggibile o formato diverso)"
-    else -> "Scheda importata: ${result.daysFound} giornate · ${result.exercisesFound} esercizi" +
-        if (result.skippedLines > 0) " · ${result.skippedLines} righe non riconosciute, ignorate" else ""
+/**
+ * Riepilogo onesto dell'import per la schermata Schede: dice SEMPRE
+ * quante giornate/esercizi ha creato e dichiara i font senza mappa
+ * caratteri (testo letto in codifica base, mai inventato).
+ */
+fun pdfImportSummary(result: PdfImportResult?, fontsWithoutMap: List<String> = emptyList()): String {
+    val base = when (result) {
+        null -> "Import non riuscito: nessun esercizio riconosciuto nel testo del PDF (PDF senza testo leggibile o formato diverso)"
+        else -> "Scheda importata: ${result.daysFound} giornate · ${result.exercisesFound} esercizi" +
+            if (result.skippedLines > 0) " · ${result.skippedLines} righe non riconosciute, ignorate" else ""
+    }
+    return if (fontsWithoutMap.isEmpty()) base
+    else base + " · font senza mappa caratteri: " + fontsWithoutMap.joinToString(", ") +
+        " (testo letto in codifica base)"
 }
