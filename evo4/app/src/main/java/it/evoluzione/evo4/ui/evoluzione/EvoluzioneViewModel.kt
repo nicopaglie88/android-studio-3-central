@@ -240,6 +240,7 @@ class EvoluzioneViewModel(
     private fun ensureRawResumeRestored(
         holder: it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeHolder,
         slot: String,
+        nowEpochMillis: Long,
     ) {
         val already = if (slot == it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeStore.SLOT_HISTORY) {
             ghRawResumeRestoredHistory
@@ -286,13 +287,21 @@ class EvoluzioneViewModel(
                 // campionavano System.currentTimeMillis() due volte e
                 // sul confine di stantio potevano divergere. Ogni
                 // valore si assegna solo se assente (guardie 453).
+                // Passo 463: l'istante NON si campiona qui: e'
+                // nowEpochMillis, l'istante unico del giro passato
+                // da runRawRound (passo 462 esteso al ripristino
+                // in-giro) — prima questo fascio e il restoreFrom
+                // sotto campionavano due istanti propri, prima
+                // ancora dell'istante del giro, e sul confine di
+                // stantio potevano divergere dalle altre decisioni
+                // di ripresa dello stesso giro.
                 val bundle = it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeOutcomeRestore.outcomeRestoreBundleInRound(
                     sessionTouched = ghRawResumeOutcomeSessionTouched,
                     shortText = shortRec?.text,
                     shortEpochMillis = shortRec?.createdEpochMillis ?: 0,
                     historyText = historyRec?.text,
                     historyEpochMillis = historyRec?.createdEpochMillis ?: 0,
-                    nowEpochMillis = System.currentTimeMillis(),
+                    nowEpochMillis = nowEpochMillis,
                 )
                 if (ghRawResumeOutcomeText == null && bundle.primary != null) ghRawResumeOutcomeText = bundle.primary
                 if (ghRawResumeSecondaryOutcomeText == null) {
@@ -307,7 +316,10 @@ class EvoluzioneViewModel(
         val loader = rawResumeLoader ?: return
         // Un record guasto non riprende nulla (restoreFrom lo rifiuta);
         // passo 420: nemmeno un record stantio (oltre 7 giorni) riprende.
-        runCatching { holder.restoreFrom(loader(slot), System.currentTimeMillis()) }
+        // Passo 463: anche il ripristino del custode usa
+        // l'istante unico del giro (nowEpochMillis), non un
+        // istante proprio: vedi il commento al passo 458 sopra.
+        runCatching { holder.restoreFrom(loader(slot), nowEpochMillis) }
     }
 
     /** Passo 419: registra l'esito nel custode e persiste il record di ripresa (null = cancellato). */
@@ -336,7 +348,17 @@ class EvoluzioneViewModel(
         // quelli ripristinati prima (superati dalla regola 445).
         val secondaryOutcomeBeforeRound = ghRawResumeSecondaryOutcomeText
         val staleHistoryNoteBeforeRound = ghRawResumeStaleHistoryNoteText
-        ensureRawResumeRestored(holder, slot)
+        // Passo 463: l'istante unico del giro si campiona QUI, in
+        // testa al giro, PRIMA del ripristino in-giro: il passo 462
+        // lo campionava dopo ensureRawResumeRestored, che dentro
+        // di se' campionava due istanti propri (fascio esiti 458
+        // e restoreFrom del custode) — sul confine di stantio il
+        // ripristino in-giro poteva divergere dalle decisioni del
+        // fascio custode (461) e del fascio avvisi (459) dello
+        // stesso giro. Ora roundNowEpochMillis vale per TUTTE le
+        // decisioni di ripresa del giro, ripristino incluso.
+        val roundNowEpochMillis = System.currentTimeMillis()
+        ensureRawResumeRestored(holder, slot, roundNowEpochMillis)
         // Passo 421: l'avviso di ripresa si calcola PRIMA del candidato
         // (che puo' svuotare il custode per stantio): la decisione del
         // passo 420 diventa cosi' visibile in schermata, mai silenziosa.
@@ -348,7 +370,7 @@ class EvoluzioneViewModel(
         // viceversa). Il candidato del fascio si usa sotto, al posto
         // della seconda chiamata.
         // Passo 462: l'istante del giro si campiona UNA sola volta
-        // qui e vale per TUTTE le decisioni di ripresa del giro:
+        // e vale per TUTTE le decisioni di ripresa del giro:
         // anche il fascio avvisi in-giro del passo 459, che prima
         // campionava un secondo System.currentTimeMillis() nel suo
         // ramo, riceve lo stesso istante — sul confine di stantio
@@ -357,7 +379,9 @@ class EvoluzioneViewModel(
         // parziale nella stessa riga (es. candidato valido dal
         // custode e avvisi persistiti dichiarati stantii, o
         // viceversa).
-        val roundNowEpochMillis = System.currentTimeMillis()
+        // Passo 463: l'istante e' roundNowEpochMillis, campionato
+        // in testa al giro prima del ripristino in-giro (vedi
+        // sopra), non qui: nessuna seconda campionatura.
         val noticeAndCandidate = holder.noticeAndCandidateFor(dates, roundNowEpochMillis)
         val currentNotice = noticeAndCandidate.notice
         // Passo 452: il primario PRE-giro (es. ripristinato

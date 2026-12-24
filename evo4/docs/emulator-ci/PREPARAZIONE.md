@@ -943,3 +943,23 @@ strumentato è stato eseguito.
   duplicati o inventati.
   Scenari (11), artefatti schermate chiave (7) e regressioni
   da campo (3) invariati.
+
+## Aggiunto al passo 463
+
+- Scenario `schermate_chiave` esteso (fronte 1): il
+  ripristino dentro il giro usa lo stesso istante unico
+  del giro (passo 463) — runRawRound campiona
+  roundNowEpochMillis in testa, prima di
+  ensureRawResumeRestored, e lo passa al ripristino
+  in-giro, che lo usa sia per il fascio esiti
+  outcomeRestoreBundleInRound (passo 458) sia per
+  restoreFrom del custode; prima il ripristino
+  campionava due istanti propri, prima ancora
+  dell'istante del giro del passo 462, e sul confine
+  di stantio (7 giorni) poteva divergere dalle altre
+  decisioni di ripresa dello stesso giro (custode
+  ripristinato fresco con esito dichiarato stantio, o
+  custode rifiutato con esito mostrato fresco); mai
+  valori duplicati o inventati.
+  Scenari (11), artefatti schermate chiave (7) e regressioni
+  da campo (3) invariati.
