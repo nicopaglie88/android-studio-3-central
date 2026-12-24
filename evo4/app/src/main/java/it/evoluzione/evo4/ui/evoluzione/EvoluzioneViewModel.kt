@@ -222,6 +222,13 @@ class EvoluzioneViewModel(
      * fuori dal thread principale, come il segnalino 497.
      */
     private val workoutSyncPusher: (suspend () -> it.evoluzione.evo4.data.sync.WorkoutSyncResult)? = null,
+    /**
+     * Ripristino schede/sedute da Neon (lotto 503): provider che scarica
+     * le 6 tabelle e importa in locale solo gli id assenti. Gira in
+     * manualRefresh SOLO dopo un invio completo o con locale vuoto
+     * (WorkoutPullLogic.pullAllowed): mai sopra un invio parziale.
+     */
+    private val workoutPuller: (suspend () -> it.evoluzione.evo4.data.sync.WorkoutPullResult)? = null,
 ) : ViewModel() {
 
     /** Lettore grezzi effettivo per questo giro: provider di sessione se presente, altrimenti quello fisso. */
@@ -1010,6 +1017,21 @@ class EvoluzioneViewModel(
             if (workoutResult != null) {
                 manualRefreshText = manualRefreshText + " " +
                     it.evoluzione.evo4.data.sync.WorkoutSyncLogic.statusText(workoutResult)
+            }
+            // Lotto 503: ripristino da Neon nello stesso tocco, solo
+            // con invio completo o locale vuoto (pullAllowed): importa
+            // gli id assenti in locale, mai sovrascrive il locale.
+            if (workoutResult != null &&
+                it.evoluzione.evo4.data.sync.WorkoutPullLogic.pullAllowed(workoutResult.outcome)) {
+                val pullResult = workoutPuller?.let { puller ->
+                    runCatching {
+                        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { puller() }
+                    }.getOrNull()
+                }
+                if (pullResult != null) {
+                    manualRefreshText = manualRefreshText + " " +
+                        it.evoluzione.evo4.data.sync.WorkoutPullLogic.statusText(pullResult)
+                }
             }
             manualRefreshRunning = false
             refresh(today)

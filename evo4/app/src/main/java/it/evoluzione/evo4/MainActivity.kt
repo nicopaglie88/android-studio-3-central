@@ -335,6 +335,34 @@ class MainActivity : ComponentActivity() {
                 })
                 client.send(repository.allPlans(), repository.allSessions())
             },
+            // Lotto 503: ripristino schede/sedute da Neon nello stesso
+            // «Aggiorna» (dopo l'invio, se completo): scarica le 6
+            // tabelle e importa in locale SOLO gli id assenti, cosi'
+            // un telefono nuovo ritrova lo storico dopo l'accesso.
+            workoutPuller = {
+                val client = it.evoluzione.evo4.data.sync.WorkoutPullHttpClient({
+                    it.evoluzione.evo4.data.remote.AppRemoteConfig.neonConfig(
+                        BuildConfig.SUPABASE_API_KEY,
+                        it.evoluzione.evo4.data.remote.deserializeAuthSession(authPrefsEarly.getString("session", null)),
+                        System.currentTimeMillis(),
+                    )
+                })
+                val fetched = client.fetch()
+                if (fetched.outcome != it.evoluzione.evo4.data.sync.WorkoutPullOutcome.FETCHED) {
+                    fetched
+                } else {
+                    val plansToApply = it.evoluzione.evo4.data.sync.WorkoutPullLogic.plansToApply(
+                        repository.allPlans().map { p -> p.id }.toSet(), fetched.plans)
+                    val sessionsToApply = it.evoluzione.evo4.data.sync.WorkoutPullLogic.sessionsToApply(
+                        repository.allSessions().map { s -> s.id }.toSet(), fetched.sessions)
+                    for (plan in plansToApply) repository.savePlan(plan)
+                    for (session in sessionsToApply) repository.saveSession(session)
+                    fetched.copy(
+                        plansApplied = plansToApply.size,
+                        sessionsApplied = sessionsToApply.size,
+                    )
+                }
+            },
             refreshSignalStatusReader = { requestId ->
                 it.evoluzione.evo4.data.remote.RefreshRequestHttpClient({
                     it.evoluzione.evo4.data.remote.AppRemoteConfig.neonConfig(
