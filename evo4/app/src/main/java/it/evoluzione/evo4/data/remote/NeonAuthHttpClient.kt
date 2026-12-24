@@ -89,14 +89,17 @@ class NeonAuthHttpClient(
         if (sessionToken != null) return exchangeJwt(sessionToken, email.trim(), nowEpochMs)
         // Primo accesso: account non ancora esistente su Neon Auth
         // (400/401/403/404) -> UNA registrazione, poi lo stesso
-        // scambio. Se la registrazione fallisce, vale il fallimento
-        // dell'accesso (es. password errata su account esistente).
+        // scambio. Se la registrazione viene tentata e fallisce,
+        // vale il SUO fallimento (correzione 491: mai ingoiarlo —
+        // sul guasto 810 il 400 MISSING_ORIGIN della registrazione
+        // restava invisibile dietro il 401 del sign-in).
         if (failure != null && (status == 400 || status == 401 || status == 403 || status == 404)) {
             val signUpRequest = buildNeonSignUpRequest(authBaseUrl, email, password)
             if (signUpRequest != null) {
                 val (upStatus, upBody, upHeaders) = poster.execute(signUpRequest)
-                val (upToken, _) = parseNeonSignInResponse(upStatus, upBody, upHeaders)
+                val (upToken, upFailure) = parseNeonSignInResponse(upStatus, upBody, upHeaders)
                 if (upToken != null) return exchangeJwt(upToken, email.trim(), nowEpochMs)
+                if (upFailure != null) return upFailure
             }
         }
         return failure ?: SupabaseSignInResult.Failure(

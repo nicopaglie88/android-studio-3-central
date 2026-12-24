@@ -64,7 +64,9 @@ fun main() {
     // B5. Scambio JWT: richiesta e parsing con scadenza dal claim exp.
     val tokenReq = buildNeonTokenRequest(NEON_AUTH_BASE_URL, "sess1")!!
     check490(tokenReq.method == "GET" && tokenReq.url == "$NEON_AUTH_BASE_URL/token", "token url")
-    check490(tokenReq.headers["Authorization"] == "Bearer sess1", "token bearer")
+    // Correzione 491: scambio solo col Cookie firmato, mai Bearer grezzo (401 provato dal vivo).
+    check490(tokenReq.headers["Cookie"] == "__Secure-neon-auth.session_token=sess1", "token cookie")
+    check490(!tokenReq.headers.containsKey("Authorization"), "token senza bearer")
     check490(buildNeonTokenRequest(NEON_AUTH_BASE_URL, " ") == null, "token senza sessione")
     val jwt = fakeJwt(nowSec + 3600)
     check490(neonJwtExpiryEpochMs(jwt) == (nowSec + 3600) * 1000, "exp dal jwt")

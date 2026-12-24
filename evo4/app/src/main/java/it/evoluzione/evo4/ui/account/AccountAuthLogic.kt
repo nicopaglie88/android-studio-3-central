@@ -42,8 +42,8 @@ fun buildAccountAuthUiState(
     val valid = session?.isValidAt(nowEpochMs) == true
     val status = when {
         !apiKeyPresent ->
-            "Accesso Supabase non utilizzabile: chiave per-progetto non cablata in questa build"
-        signingIn -> "Accesso Supabase: tentativo in corso…"
+            "Accesso Neon non utilizzabile: endpoint di accesso non cablato in questa build"
+        signingIn -> "Accesso Neon: tentativo in corso…"
         else -> authSessionStatusText(session, nowEpochMs)
     }
     return AccountAuthUiState(

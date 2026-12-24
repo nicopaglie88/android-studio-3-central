@@ -305,11 +305,11 @@ fun deserializeAuthSession(raw: String?): SupabaseAuthSession? {
 fun authUserTokenPresent(session: SupabaseAuthSession?, nowEpochMs: Long): Boolean =
     session?.isValidAt(nowEpochMs) == true
 
-/** Testo onesto sullo stato sessione: mai token, mai successi presunti. */
+/** Testo onesto sullo stato sessione: mai token, mai successi presunti. (Dal lotto 490 la sessione e' Neon Auth: etichetta Neon, correzione 491.) */
 fun authSessionStatusText(session: SupabaseAuthSession?, nowEpochMs: Long): String = when {
-    session == null -> "Accesso Supabase: nessuna sessione in app; login non ancora eseguito"
-    session.isValidAt(nowEpochMs) -> "Accesso Supabase: sessione attiva per ${session.email}"
+    session == null -> "Accesso Neon: nessuna sessione in app; login non ancora eseguito"
+    session.isValidAt(nowEpochMs) -> "Accesso Neon: sessione attiva per ${session.email}"
     !session.refreshToken.isNullOrBlank() ->
-        "Accesso Supabase: sessione scaduta per ${session.email}; rinnovo automatico con il token salvato"
-    else -> "Accesso Supabase: sessione scaduta per ${session.email}; serve un nuovo accesso"
+        "Accesso Neon: sessione scaduta per ${session.email}; rinnovo automatico con il token salvato"
+    else -> "Accesso Neon: sessione scaduta per ${session.email}; serve un nuovo accesso"
 }

@@ -17,10 +17,14 @@ import java.util.Base64
  *    di sessione `__Secure-neon-auth.session_token` in Set-Cookie.
  *    Il token di sessione e' OPACO e longevo: nell'app vive nel campo
  *    refreshToken della sessione salvata (stesso store del passo 412).
- * 2. GET {auth}/token con il token di sessione (Bearer + cookie) ->
- *    {"token": "<JWT>"}: il JWT firmato (EdDSA, JWKS pubblica) e' la
+ * 2. GET {auth}/token con il COOKIE di sessione FIRMATO COMPLETO
+ *    (valore intero letto dal Set-Cookie, token+firma) -> {"token":
+ *    "<JWT>"}: il JWT firmato (EdDSA, JWKS pubblica) e' la
  *    credenziale per la Data API Neon (ruolo `authenticated`, RLS).
  *    La scadenza si legge dal claim `exp` del JWT, mai presunta.
+ *    (Correzione 491, guasto da collaudo 810 provato dal vivo: col
+ *    token grezzo via Bearer lo scambio risponde 401; la
+ *    registrazione senza header Origin risponde 400 MISSING_ORIGIN.)
  * 3. RINNOVO = ripetere il passo 2 col token di sessione salvato:
  *    finche' la sessione e' viva il JWT si rinnova senza nuovo login;
  *    un 401 al passo 2 = sessione scaduta/revocata (serve un nuovo
@@ -120,52 +124,84 @@ fun buildNeonSignInRequest(authBaseUrl: String, email: String, password: String)
     )
 }
 
+/** Origine (schema://host[:porta]) della base URL auth, per l'header Origin. Null se la base non e' un URL http(s) leggibile. */
+fun neonOriginOf(authBaseUrl: String): String? {
+    val base = authBaseUrl.trim().trimEnd('/')
+    val schemeIdx = base.indexOf("://")
+    if (schemeIdx <= 0) return null
+    val host = base.substring(schemeIdx + 3).substringBefore('/')
+    if (host.isEmpty()) return null
+    return base.substring(0, schemeIdx + 3) + host
+}
+
 /**
  * Richiesta di REGISTRAZIONE (primo accesso): Better Auth richiede
  * anche `name`; si usa la parte locale dell'email (nome account gia'
  * noto di Nicola sulle sue registrazioni), mai un nome inventato.
+ * Header `Origin` OBBLIGATORIO (correzione 491): senza, il server
+ * risponde 400 MISSING_ORIGIN e l'account non viene creato (provato
+ * dal vivo il 2026-12-24 sul guasto da collaudo 810).
  */
 fun buildNeonSignUpRequest(authBaseUrl: String, email: String, password: String): NeonHttpRequest? {
     val base = authBaseUrl.trim().trimEnd('/')
     val validEmail = neonEmailValid(email) ?: return null
     if (base.isEmpty() || password.isEmpty()) return null
+    val origin = neonOriginOf(base) ?: return null
     val name = validEmail.substringBefore('@')
     val body = "{\"name\":\"" + neonJsonEscape(name) + "\",\"email\":\"" + neonJsonEscape(validEmail) +
         "\",\"password\":\"" + neonJsonEscape(password) + "\"}"
     return NeonHttpRequest(
         method = "POST",
         url = "$base/sign-up/email",
-        headers = mapOf("Content-Type" to "application/json"),
+        headers = mapOf("Content-Type" to "application/json", "Origin" to origin),
         body = body,
     )
 }
 
 /**
- * Token di sessione dalla risposta di sign-in/sign-up: priorita'
- * all'header `set-auth-token`, poi al campo `token` del corpo, poi
- * al cookie di sessione in `set-cookie`. Null = risposta senza
- * sessione utilizzabile (mai una sessione presunta).
- * [headers] con chiavi in minuscolo (il client HTTP le normalizza).
+ * Valore COMPLETO del cookie di sessione firmato dal Set-Cookie:
+ * tutto cio' che segue `nome=` fino al primo `;` (inizio degli
+ * attributi) — token + firma, senza tagli su virgole o punti.
+ * Null se il cookie di sessione non e' presente.
  */
-fun neonSessionTokenFromResponse(body: String?, headers: Map<String, String>): String? {
-    headers["set-auth-token"]?.trim()?.takeIf { it.isNotEmpty() }?.let { return it }
-    if (!body.isNullOrBlank()) {
-        neonJsonStringField(body, "token")?.takeIf { it.isNotBlank() }?.let { return it }
-    }
+fun neonSessionCookieValue(headers: Map<String, String>): String? {
     val cookie = headers["set-cookie"] ?: return null
-    for (part in cookie.split(',', ';')) {
-        val trimmed = part.trim()
-        for (name in listOf("__Secure-neon-auth.session_token=", "neon-auth.session_token=", "__Secure-better-auth.session_token=", "better-auth.session_token=")) {
-            if (trimmed.startsWith(name)) {
-                val value = trimmed.removePrefix(name).trim()
-                if (value.isNotEmpty()) return value
-            }
-        }
+    for (name in listOf("__Secure-neon-auth.session_token=", "neon-auth.session_token=", "__Secure-better-auth.session_token=", "better-auth.session_token=")) {
+        val idx = cookie.indexOf(name)
+        if (idx < 0) continue
+        val start = idx + name.length
+        val semi = cookie.indexOf(';', start)
+        val value = cookie.substring(start, if (semi < 0) cookie.length else semi).trim()
+        if (value.isNotEmpty()) return value
     }
     return null
 }
 
-/** Richiesta di scambio sessione -> JWT per la Data API (GET /token). Il token di sessione viaggia in header, mai in URL. */
+/**
+ * Token di sessione dalla risposta di sign-in/sign-up: PRIMA il
+ * cookie di sessione FIRMATO COMPLETO da Set-Cookie (correzione
+ * 491: e' l'unica credenziale che GET /token accetta — provato dal
+ * vivo; il token grezzo da header/corpo da' 401), poi l'header
+ * `set-auth-token`, poi il campo `token` del corpo. Null = risposta
+ * senza sessione utilizzabile (mai una sessione presunta).
+ * [headers] con chiavi in minuscolo (il client HTTP le normalizza).
+ */
+fun neonSessionTokenFromResponse(body: String?, headers: Map<String, String>): String? {
+    neonSessionCookieValue(headers)?.let { return it }
+    headers["set-auth-token"]?.trim()?.takeIf { it.isNotEmpty() }?.let { return it }
+    if (!body.isNullOrBlank()) {
+        neonJsonStringField(body, "token")?.takeIf { it.isNotBlank() }?.let { return it }
+    }
+    return null
+}
+
+/**
+ * Richiesta di scambio sessione -> JWT per la Data API (GET /token).
+ * Autenticazione SOLO col Cookie di sessione firmato completo
+ * (correzione 491, provato dal vivo: il Bearer col token grezzo
+ * risponde 401). Il valore salvato nella sessione (refreshToken) e'
+ * quindi il valore cookie completo. Mai in URL.
+ */
 fun buildNeonTokenRequest(authBaseUrl: String, sessionToken: String?): NeonHttpRequest? {
     val base = authBaseUrl.trim().trimEnd('/')
     val token = sessionToken?.trim().orEmpty()
@@ -174,7 +210,6 @@ fun buildNeonTokenRequest(authBaseUrl: String, sessionToken: String?): NeonHttpR
         method = "GET",
         url = "$base/token",
         headers = mapOf(
-            "Authorization" to "Bearer $token",
             "Cookie" to "__Secure-neon-auth.session_token=$token",
         ),
         body = null,
