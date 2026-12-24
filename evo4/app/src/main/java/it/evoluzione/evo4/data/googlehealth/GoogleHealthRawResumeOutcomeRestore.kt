@@ -321,6 +321,58 @@ object GoogleHealthRawResumeOutcomeRestore {
         )
     }
 
+    /** Compagni esito dentro un giro indipendenti dal primario (passo 453). */
+    data class InRoundOutcomeCompanions(
+        val secondary: String?,
+        val staleHistoryNote: String?,
+    )
+
+    /**
+     * Passo 453 (fronte 1): COMPAGNI ESITO DENTRO IL GIRO
+     * INDIPENDENTI DAL PRIMARIO. Difetto trovato rileggendo
+     * ensureRawResumeRestored in EvoluzioneViewModel alla luce
+     * dei passi 437/442: il fascio dentro il giro si calcolava
+     * SOLO se l'esito primario era ancora nullo — secondario
+     * breve (437/434) e nota di stantio storico (437/435)
+     * erano ostaggio della guardia sul primario, mentre
+     * all'apertura ogni compagno ha la sua guardia (passi
+     * 434/435). Con primario gia' presente (ripristinato
+     * all'apertura) e compagni assenti, il primo giro della
+     * sessione non li calcolava affatto: i record persistiti
+     * dell'altro slot restavano senza dichiarazione per tutta
+     * la sessione, anche quando il fascio li avrebbe dichiarati.
+     * Qui i compagni hanno la loro funzione pura, con la
+     * guardia di sessione del passo 442 e le regole dei passi
+     * 437/434/435 invariate, calcolabile a prescindere dal
+     * primario: il chiamante assegna il primario solo se
+     * assente e ogni compagno solo se assente. Il check del
+     * passo 453 prova l'equivalenza totale coi compagni del
+     * fascio 442 su ogni combinazione di record, e che i
+     * compagni esistono anche quando il primario del fascio
+     * e' presente — mai compagni inventati.
+     */
+    fun outcomeCompanionsInRound(
+        sessionTouched: Boolean,
+        shortText: String?,
+        shortEpochMillis: Long,
+        historyText: String?,
+        historyEpochMillis: Long,
+        nowEpochMillis: Long,
+    ): InRoundOutcomeCompanions {
+        val bundle = outcomeBundleInRound(
+            sessionTouched = sessionTouched,
+            shortText = shortText,
+            shortEpochMillis = shortEpochMillis,
+            historyText = historyText,
+            historyEpochMillis = historyEpochMillis,
+            nowEpochMillis = nowEpochMillis,
+        )
+        return InRoundOutcomeCompanions(
+            secondary = bundle.secondary,
+            staleHistoryNote = bundle.staleHistoryNote,
+        )
+    }
+
     /** Compagni persistiti che restano validi DOPO un giro (passo 445). */
     data class RoundOutcomeCompanions(
         val secondary: String?,

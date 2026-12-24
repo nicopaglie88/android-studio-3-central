@@ -771,3 +771,19 @@ strumentato è stato eseguito.
   inventato.
   Scenari (11), artefatti schermate chiave (7) e regressioni
   da campo (3) invariati.
+
+## Aggiunto al passo 453
+
+- Scenario `schermate_chiave` esteso (fronte 1): i
+  compagni esito dentro il giro sono indipendenti dal
+  primario (passo 453) — il ripristino dentro il giro
+  calcola l'esito secondario breve e la nota di stantio
+  dello storico con la loro funzione pura anche quando
+  l'esito primario e' gia' presente (es. ripristinato
+  all'apertura), con guardie separate per ogni compagno
+  come all'apertura (passi 424/434/435); mai compagni
+  tenuti in ostaggio dalla guardia sul primario, mai
+  compagni inventati, e con sessione gia' toccata da un
+  giro nessun compagno persistito resuscita (guardia 442).
+  Scenari (11), artefatti schermate chiave (7) e regressioni
+  da campo (3) invariati.

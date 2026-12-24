@@ -259,21 +259,27 @@ class EvoluzioneViewModel(
         // il fresco vince sullo stantio anche se lo stantio e' dello
         // slot del giro, e l'esito fresco dell'altro slot non sparisce
         // se lo slot del giro non ha un record.
-        if (ghRawResumeOutcomeText == null) {
-            rawResumeOutcomeLoader?.let { loader ->
-                runCatching {
-                    val store = it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeOutcomeStore
-                    val shortRec = store.parseOutcomeRecord(loader(it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeStore.SLOT_SHORT))
-                    val historyRec = store.parseOutcomeRecord(loader(it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeStore.SLOT_HISTORY))
-                    // Passo 442: il ripristino dentro il giro passa dal
-                    // fascio con guardia di sessione: se un giro ha gia'
-                    // toccato la sessione (anche fissando un esito null),
-                    // il persistito non resuscita primario, secondario
-                    // ne' nota di stantio — come all'apertura (passo 424).
-                    // Passo 437: dentro il giro si dichiarano anche
-                    // l'esito secondario dello slot breve (434) e la
-                    // nota di stantio dello slot storico (435), che
-                    // finora si calcolavano solo all'apertura.
+        rawResumeOutcomeLoader?.let { loader ->
+            runCatching {
+                val store = it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeOutcomeStore
+                val shortRec = store.parseOutcomeRecord(loader(it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeStore.SLOT_SHORT))
+                val historyRec = store.parseOutcomeRecord(loader(it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeStore.SLOT_HISTORY))
+                // Passo 442: il ripristino dentro il giro passa dal
+                // fascio con guardia di sessione: se un giro ha gia'
+                // toccato la sessione (anche fissando un esito null),
+                // il persistito non resuscita primario, secondario
+                // ne' nota di stantio — come all'apertura (passo 424).
+                // Passo 437: dentro il giro si dichiarano anche
+                // l'esito secondario dello slot breve (434) e la
+                // nota di stantio dello slot storico (435), che
+                // finora si calcolavano solo all'apertura.
+                // Passo 453: primario e compagni hanno guardie
+                // separate, come all'apertura (passi 424/434/435):
+                // il primario si assegna solo se assente, e i
+                // compagni si calcolano con la loro funzione pura
+                // anche quando il primario e' gia' presente — non
+                // piu' ostaggio della guardia sul primario.
+                if (ghRawResumeOutcomeText == null) {
                     val bundle = it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeOutcomeRestore.outcomeBundleInRound(
                         sessionTouched = ghRawResumeOutcomeSessionTouched,
                         shortText = shortRec?.text,
@@ -283,11 +289,21 @@ class EvoluzioneViewModel(
                         nowEpochMillis = System.currentTimeMillis(),
                     )
                     if (bundle.primary != null) ghRawResumeOutcomeText = bundle.primary
+                }
+                if (ghRawResumeSecondaryOutcomeText == null || ghRawResumeStaleHistoryNoteText == null) {
+                    val companions = it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeOutcomeRestore.outcomeCompanionsInRound(
+                        sessionTouched = ghRawResumeOutcomeSessionTouched,
+                        shortText = shortRec?.text,
+                        shortEpochMillis = shortRec?.createdEpochMillis ?: 0,
+                        historyText = historyRec?.text,
+                        historyEpochMillis = historyRec?.createdEpochMillis ?: 0,
+                        nowEpochMillis = System.currentTimeMillis(),
+                    )
                     if (ghRawResumeSecondaryOutcomeText == null) {
-                        ghRawResumeSecondaryOutcomeText = bundle.secondary
+                        ghRawResumeSecondaryOutcomeText = companions.secondary
                     }
                     if (ghRawResumeStaleHistoryNoteText == null) {
-                        ghRawResumeStaleHistoryNoteText = bundle.staleHistoryNote
+                        ghRawResumeStaleHistoryNoteText = companions.staleHistoryNote
                     }
                 }
             }
