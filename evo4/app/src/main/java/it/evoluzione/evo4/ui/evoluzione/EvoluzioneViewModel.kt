@@ -265,37 +265,29 @@ class EvoluzioneViewModel(
                     val store = it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeOutcomeStore
                     val shortRec = store.parseOutcomeRecord(loader(it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeStore.SLOT_SHORT))
                     val historyRec = store.parseOutcomeRecord(loader(it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeStore.SLOT_HISTORY))
-                    val restored = it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeOutcomeRestore.restoredInRound(
+                    // Passo 442: il ripristino dentro il giro passa dal
+                    // fascio con guardia di sessione: se un giro ha gia'
+                    // toccato la sessione (anche fissando un esito null),
+                    // il persistito non resuscita primario, secondario
+                    // ne' nota di stantio — come all'apertura (passo 424).
+                    // Passo 437: dentro il giro si dichiarano anche
+                    // l'esito secondario dello slot breve (434) e la
+                    // nota di stantio dello slot storico (435), che
+                    // finora si calcolavano solo all'apertura.
+                    val bundle = it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeOutcomeRestore.outcomeBundleInRound(
+                        sessionTouched = ghRawResumeOutcomeSessionTouched,
                         shortText = shortRec?.text,
                         shortEpochMillis = shortRec?.createdEpochMillis ?: 0,
                         historyText = historyRec?.text,
                         historyEpochMillis = historyRec?.createdEpochMillis ?: 0,
                         nowEpochMillis = System.currentTimeMillis(),
                     )
-                    if (restored != null) ghRawResumeOutcomeText = restored
-                    // Passo 437: dentro il giro si dichiarano anche
-                    // l'esito secondario dello slot breve (434) e la
-                    // nota di stantio dello slot storico (435), che
-                    // finora si calcolavano solo all'apertura.
+                    if (bundle.primary != null) ghRawResumeOutcomeText = bundle.primary
                     if (ghRawResumeSecondaryOutcomeText == null) {
-                        ghRawResumeSecondaryOutcomeText =
-                            it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeOutcomeRestore.secondaryOutcomeInRound(
-                                shortText = shortRec?.text,
-                                shortEpochMillis = shortRec?.createdEpochMillis ?: 0,
-                                historyText = historyRec?.text,
-                                historyEpochMillis = historyRec?.createdEpochMillis ?: 0,
-                                nowEpochMillis = System.currentTimeMillis(),
-                            )
+                        ghRawResumeSecondaryOutcomeText = bundle.secondary
                     }
                     if (ghRawResumeStaleHistoryNoteText == null) {
-                        ghRawResumeStaleHistoryNoteText =
-                            it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeOutcomeRestore.staleHistoryNoteInRound(
-                                shortText = shortRec?.text,
-                                shortEpochMillis = shortRec?.createdEpochMillis ?: 0,
-                                historyText = historyRec?.text,
-                                historyEpochMillis = historyRec?.createdEpochMillis ?: 0,
-                                nowEpochMillis = System.currentTimeMillis(),
-                            )
+                        ghRawResumeStaleHistoryNoteText = bundle.staleHistoryNote
                     }
                 }
             }

@@ -599,3 +599,17 @@ strumentato è stato eseguito.
   breve (passo 439), mai duplicati o avvisi inventati.
   Scenari (11), artefatti schermate chiave (7) e regressioni
   da campo (3) invariati.
+
+## Aggiunto al passo 442
+
+- Scenario `schermate_chiave` esteso (fronte 1): il
+  ripristino degli esiti DENTRO IL GIRO rispetta la guardia
+  di sessione (passo 442) — se un giro ha gia' toccato la
+  sessione, anche fissando un esito null, il primo giro
+  dell'altro slot non ripristina dai record persistiti ne'
+  l'esito primario, ne' il secondario, ne' la nota di
+  stantio dello storico; il persistito non resuscita un
+  esito superato, come all'apertura (passo 424); con la
+  sessione non toccata valgono le regole dei passi 436/437.
+  Scenari (11), artefatti schermate chiave (7) e regressioni
+  da campo (3) invariati.

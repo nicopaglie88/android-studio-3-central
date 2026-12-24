@@ -279,4 +279,45 @@ object GoogleHealthRawResumeOutcomeRestore {
         historyEpochMillis = historyEpochMillis,
         nowEpochMillis = nowEpochMillis,
     )
+
+    /** Esiti ripristinati dentro un giro (passo 442): primario, secondario e nota di stantio, o tutti null. */
+    data class InRoundOutcomeBundle(
+        val primary: String?,
+        val secondary: String?,
+        val staleHistoryNote: String?,
+    )
+
+    /**
+     * Passo 442 (fronte 1): RIPRISTINO DENTRO IL GIRO CON GUARDIA
+     * DI SESSIONE. Difetto trovato rileggendo il percorso dei
+     * passi 436/437: il ripristino dentro il giro
+     * (ensureRawResumeRestored) NON controllava se la sessione
+     * era gia' stata toccata da un giro, mentre all'apertura la
+     * guardia c'e' (passo 424: il persistito non resuscita mai un
+     * esito superato dalla sessione). Scenario reale: un primo
+     * giro di uno slot fissa l'esito di sessione — anche null,
+     * quando il giro non passa dal lettore con ripresa — e il
+     * primo giro dell'ALTRO slot (ripristino una-tantum per slot)
+     * ripristinava primario, secondario e nota di stantio dai
+     * record persistiti, resuscitando un esito che la sessione
+     * corrente aveva gia' superato. Qui la scelta e' pura e
+     * completa: sessione toccata = fascio tutto null (vale
+     * l'esito di sessione, anche null); sessione non toccata =
+     * le regole dei passi 436/437 invariate, mai esiti inventati.
+     */
+    fun outcomeBundleInRound(
+        sessionTouched: Boolean,
+        shortText: String?,
+        shortEpochMillis: Long,
+        historyText: String?,
+        historyEpochMillis: Long,
+        nowEpochMillis: Long,
+    ): InRoundOutcomeBundle {
+        if (sessionTouched) return InRoundOutcomeBundle(null, null, null)
+        return InRoundOutcomeBundle(
+            primary = restoredInRound(shortText, shortEpochMillis, historyText, historyEpochMillis, nowEpochMillis),
+            secondary = secondaryOutcomeInRound(shortText, shortEpochMillis, historyText, historyEpochMillis, nowEpochMillis),
+            staleHistoryNote = staleHistoryNoteInRound(shortText, shortEpochMillis, historyText, historyEpochMillis, nowEpochMillis),
+        )
+    }
 }
