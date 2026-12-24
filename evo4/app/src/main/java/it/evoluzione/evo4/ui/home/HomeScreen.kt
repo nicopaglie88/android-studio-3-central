@@ -47,15 +47,22 @@ fun HomeScreen(state: HomeState, onCardClick: (String) -> Unit = {}) {
         ) {
             SyncStrip(state.sync) { onCardClick("evoluzione") }
             HeroCard(state.hero) { onCardClick("allenamento") }
-            state.morning?.let { MorningCard(it) { onCardClick("andamento") } }
-            BalanceCard(state.balance) { onCardClick("diario") }
-            state.goalBar?.let { GoalBarCard(it) { onCardClick("diario") } }
-            Row(horizontalArrangement = Arrangement.spacedBy(HomeDensity.ROW_SPACING_DP.dp)) {
-                Box(Modifier.weight(1f)) { StepsCard(state.steps) { onCardClick("passi") } }
-                Box(Modifier.weight(1f)) { BodyCard(state.body) { onCardClick("corpo") } }
+            // Dashboard stile EVO 2.0 (passo 467): SOLO sezioni con
+            // freschezza a colori; analisi del mattino e trend NON
+            // compaiono piu' in Home come paragrafi (restano nel
+            // dettaglio/Evoluzione).
+            state.dashboard?.sections?.forEach { section ->
+                DashboardSection(section) {
+                    onCardClick(
+                        when (section.title) {
+                            "CORPO" -> "corpo"
+                            "ATTIVITÀ" -> "passi"
+                            "DIARIO OGGI" -> "diario"
+                            else -> "andamento"
+                        },
+                    )
+                }
             }
-            DiaryCard(state.diary) { onCardClick("diario") }
-            TrendCard(state.trend, state.goalsLines) { onCardClick("andamento") }
         }
     }
     if (showQuickAdd) {
@@ -149,148 +156,56 @@ private fun HeroCard(h: HeroState, onClick: () -> Unit) {
 }
 
 @Composable
-private fun BalanceCard(b: BalanceState, onClick: () -> Unit) {
-    CardBox(onClick = onClick) {
-        CardLabel("BILANCIO OGGI")
-        Spacer(Modifier.height(HomeDensity.LABEL_GAP_DP.dp))
-        when (b) {
-            is BalanceState.Ready -> {
-                Text("${fmtSignedKcal(b.deltaKcal)} · ${b.label}", style = MaterialTheme.typography.displaySmall.copy(fontSize = HomeDensity.BALANCE_NUMBER_SP.sp), color = if (b.isDeficit) EvoTokens.Primary else EvoTokens.Silver, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(HomeDensity.LABEL_GAP_DP.dp))
-                LinearProgressIndicator(progress = { b.progress }, color = EvoTokens.Primary, trackColor = EvoTokens.Divider)
-                Spacer(Modifier.height(HomeDensity.LABEL_GAP_DP.dp))
-                Text(b.detail, style = MaterialTheme.typography.bodySmall.copy(fontSize = HomeDensity.SMALL_SP.sp), color = EvoTokens.SilverDim)
-            }
-            is BalanceState.NotCalculable -> Text("Delta non calcolabile — ${b.reason}", color = EvoTokens.Silver)
-            is BalanceState.ProfileIncomplete -> Text(b.reason, color = EvoTokens.Silver)
-            BalanceState.Empty -> Text("N/D — registra il primo pasto o collega una fonte", color = EvoTokens.Silver)
+private fun FreshDot(m: DashMetric) {
+    // Regola freschezza a colori (passo 467): verde = aggiornato,
+    // rosso = fermo o mai arrivato; testo breve, mai paragrafi.
+    val color = if (m.fresh == FreshKind.FRESH) EvoTokens.Primary else EvoTokens.Danger
+    Text("● ${m.freshText}", style = MaterialTheme.typography.labelSmall.copy(fontSize = HomeDensity.SMALL_SP.sp), color = color, maxLines = 1)
+}
+
+@Composable
+private fun DashboardSection(section: DashSection, onClick: () -> Unit) {
+    Column(
+        Modifier.fillMaxWidth().clickable { onClick() }
+            .padding(vertical = 4.dp),
+    ) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom) {
+            Text(section.title, style = MaterialTheme.typography.labelLarge.copy(fontSize = HomeDensity.LABEL_SP.sp, letterSpacing = 1.6.sp), color = EvoTokens.Gold, fontWeight = FontWeight.Bold)
+            Text(section.sourceLabel, style = MaterialTheme.typography.bodySmall.copy(fontSize = HomeDensity.SMALL_SP.sp), color = EvoTokens.SilverDim)
         }
-    }
-}
-
-@Composable
-private fun GoalBarCard(g: GoalBarState, onClick: () -> Unit) {
-    // P1-17: barra obiettivo kcal/proteine con residuo. Segmento
-    // calcolabile: barra grafica (frazione gia' ferma a [0,1] dalla
-    // logica) + riga con percentuale che puo' superare 100 e residuo
-    // con segno. Segmento non calcolabile: solo il motivo dichiarato
-    // (es. proteine senza obiettivo impostato), nessuna barra finta.
-    CardBox(onClick = onClick) {
-        CardLabel("OBIETTIVO DI OGGI")
-        Spacer(Modifier.height(HomeDensity.LABEL_GAP_DP.dp))
-        listOf(g.kcal, g.protein).forEach { seg ->
-            if (seg.calculable) {
-                Text(seg.line, style = MaterialTheme.typography.bodyMedium.copy(fontSize = HomeDensity.BODY_SP.sp), color = EvoTokens.Silver)
-                Spacer(Modifier.height(4.dp))
-                LinearProgressIndicator(progress = { seg.barFraction }, color = EvoTokens.Primary, trackColor = EvoTokens.Divider)
-            } else {
-                Text("${seg.label}: ${seg.reason}", style = MaterialTheme.typography.bodyMedium.copy(fontSize = HomeDensity.BODY_SP.sp), color = EvoTokens.Gold)
-            }
-            Spacer(Modifier.height(HomeDensity.LABEL_GAP_DP.dp))
-        }
-        Text(g.residualLine, style = MaterialTheme.typography.bodySmall.copy(fontSize = HomeDensity.SMALL_SP.sp), color = EvoTokens.SilverDim)
-    }
-}
-
-@Composable
-private fun StepsCard(s: StepsState, onClick: () -> Unit) {
-    CardBox(onClick = onClick) {
-        CardLabel("PASSI")
-        Spacer(Modifier.height(HomeDensity.LABEL_GAP_DP.dp))
-        when (s) {
-            is StepsState.Ready -> {
-                Text(fmtIntIT(s.total), style = MaterialTheme.typography.titleLarge.copy(fontSize = HomeDensity.CARD_NUMBER_SP.sp), color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
-                if (s.cardioSteps != null && s.dailySteps != null) {
-                    Text("Cardio ${fmtIntIT(s.cardioSteps)}", style = MaterialTheme.typography.bodyMedium.copy(fontSize = HomeDensity.BODY_SP.sp), color = EvoTokens.Gold)
-                    Text("Quotidiani ${fmtIntIT(s.dailySteps)}", style = MaterialTheme.typography.bodyMedium.copy(fontSize = HomeDensity.BODY_SP.sp), color = EvoTokens.Info)
-                } else {
-                    Text("Dettaglio cardio/quotidiani N/D", style = MaterialTheme.typography.bodySmall.copy(fontSize = HomeDensity.SMALL_SP.sp), color = EvoTokens.SilverDim)
-                }
-                Text("Fonte ${s.sourceLabel}${s.sourceTime?.let { " · $it" } ?: ""}", style = MaterialTheme.typography.bodySmall.copy(fontSize = HomeDensity.SMALL_SP.sp), color = EvoTokens.SilverDim)
-            }
-            StepsState.NoSource -> Text("Collega una fonte per i passi", color = EvoTokens.Silver)
-            is StepsState.Waiting -> Text("N/D · ${s.lastDataLabel}", color = EvoTokens.Silver)
-        }
-    }
-}
-
-@Composable
-private fun BodyCard(b: BodyState, onClick: () -> Unit) {
-    CardBox(onClick = onClick) {
-        CardLabel("CORPO / RECUPERO")
-        Spacer(Modifier.height(HomeDensity.LABEL_GAP_DP.dp))
-        when (b) {
-            is BodyState.Ready -> {
-                Text("${fmtDecIT(b.weightKg)} kg${b.delta7dKg?.let { " · ${fmtDecIT(it)} /7g" } ?: ""}", style = MaterialTheme.typography.titleLarge.copy(fontSize = HomeDensity.CARD_NUMBER_SP.sp), color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
-                Text(b.sleepLabel, style = MaterialTheme.typography.bodyMedium.copy(fontSize = HomeDensity.BODY_SP.sp), color = EvoTokens.Silver)
-                Text(if (b.stale) "dato del ${b.weightDateLabel} · pesati per aggiornare" else "Fonte ${b.sourceLabel} · ${b.weightDateLabel}", style = MaterialTheme.typography.bodySmall.copy(fontSize = HomeDensity.SMALL_SP.sp), color = if (b.stale) EvoTokens.Gold else EvoTokens.SilverDim)
-            }
-            BodyState.NoWeight -> Text("Nessuna pesata · Tocca per registrare", color = EvoTokens.Silver)
-        }
-    }
-}
-
-@Composable
-private fun DiaryCard(d: DiaryHomeState, onClick: () -> Unit) {
-    CardBox(onClick = onClick) {
-        CardLabel("DIARIO OGGI")
-        Spacer(Modifier.height(HomeDensity.LABEL_GAP_DP.dp))
-        Text(d.summary, style = MaterialTheme.typography.titleMedium.copy(fontSize = HomeDensity.DIARY_SUMMARY_SP.sp), color = EvoTokens.Silver)
-        d.residualLabel?.let { Text(it, style = MaterialTheme.typography.bodyMedium.copy(fontSize = HomeDensity.BODY_SP.sp), color = EvoTokens.SilverDim) }
-        if (d.offline) Text("Diario offline: i pasti sono salvati sul telefono e si sincronizzeranno da soli", style = MaterialTheme.typography.bodySmall.copy(fontSize = HomeDensity.SMALL_SP.sp), color = EvoTokens.Gold)
-        Spacer(Modifier.height(HomeDensity.LABEL_GAP_DP.dp))
-        Text("+ Pasto", style = MaterialTheme.typography.labelLarge, color = EvoTokens.Primary, modifier = Modifier.clickable { onClick() })
-    }
-}
-
-@Composable
-private fun MorningCard(m: MorningAnalysisState, onClick: () -> Unit) {
-    CardBox(onClick = onClick) {
-        CardLabel("ANALISI DEL MATTINO · BASELINE 28 GIORNI")
-        Spacer(Modifier.height(HomeDensity.LABEL_GAP_DP.dp))
-        Text(m.verdict.label, style = MaterialTheme.typography.titleMedium.copy(fontSize = HomeDensity.DIARY_SUMMARY_SP.sp), color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
-        m.lines.forEach { line ->
-            Text(line, style = MaterialTheme.typography.bodyMedium.copy(fontSize = HomeDensity.BODY_SP.sp), color = EvoTokens.SilverDim)
-        }
-        Text(m.statusText, style = MaterialTheme.typography.bodySmall.copy(fontSize = HomeDensity.SMALL_SP.sp), color = EvoTokens.SilverDim)
-    }
-}
-
-@Composable
-private fun TrendCard(t: TrendState, goalsLines: List<String> = emptyList(), onClick: () -> Unit) {
-    CardBox(onClick = onClick) {
-        CardLabel("TREND 7 GIORNI")
-        Spacer(Modifier.height(HomeDensity.LABEL_GAP_DP.dp))
-        when (t) {
-            is TrendState.Ready -> {
-                Text(t.summary, style = MaterialTheme.typography.bodyMedium.copy(fontSize = HomeDensity.BODY_SP.sp), color = EvoTokens.Silver)
-                t.sparkline?.let { spark ->
-                    Spacer(Modifier.height(HomeDensity.LABEL_GAP_DP.dp))
-                    // Sparkline Canvas sui dati puri di TrendSparkline: segmenti
-                    // separati ai buchi (nessuna interpolazione, SPEC §2.7).
-                    androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(HomeDensity.SPARK_HEIGHT_DP.dp)) {
-                        val stepX = if (spark.slots.size > 1) size.width / (spark.slots.size - 1) else size.width
-                        val pad = 6f
-                        fun pt(i: Int): androidx.compose.ui.geometry.Offset {
-                            val y = spark.normalizedY[i] ?: 0.5
-                            return androidx.compose.ui.geometry.Offset(stepX * i, pad + (1f - y.toFloat()) * (size.height - 2 * pad))
-                        }
-                        spark.segments.forEach { seg ->
-                            for (k in 0 until seg.size - 1) drawLine(EvoTokens.Silver, pt(seg[k]), pt(seg[k + 1]), strokeWidth = 3f)
-                            seg.forEach { i -> drawCircle(EvoTokens.Primary, radius = 5f, center = pt(i)) }
-                        }
+        Spacer(Modifier.height(6.dp))
+        HorizontalDivider(color = EvoTokens.Divider, thickness = 2.dp)
+        if (section.big.isNotEmpty()) {
+            Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                section.big.forEach { m ->
+                    Column(Modifier.weight(1f)) {
+                        Text(m.valueText, style = MaterialTheme.typography.headlineMedium.copy(fontSize = 24.sp), color = EvoTokens.Silver, fontWeight = FontWeight.Bold, maxLines = 1)
+                        Text(m.label, style = MaterialTheme.typography.bodySmall.copy(fontSize = HomeDensity.SMALL_SP.sp), color = EvoTokens.SilverDim)
+                        FreshDot(m)
                     }
                 }
             }
-            is TrendState.Insufficient -> Text("Trend disponibile dopo 3 giorni di dati", color = EvoTokens.Silver)
         }
-        if (goalsLines.isNotEmpty()) {
-            Spacer(Modifier.height(10.dp))
-            CardLabel("OBIETTIVI")
-            Spacer(Modifier.height(6.dp))
-            goalsLines.forEach { line ->
-                Text(line, style = MaterialTheme.typography.bodyMedium.copy(fontSize = HomeDensity.BODY_SP.sp), color = EvoTokens.Silver)
+        section.rows.forEach { m ->
+            Row(
+                Modifier.fillMaxWidth().padding(vertical = 7.dp),
+                horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(m.label, style = MaterialTheme.typography.bodyMedium.copy(fontSize = HomeDensity.BODY_SP.sp), color = EvoTokens.Silver)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(m.valueText, style = MaterialTheme.typography.bodyLarge.copy(fontSize = HomeDensity.BODY_SP.sp), color = EvoTokens.Silver, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                    FreshDot(m)
+                }
             }
+            HorizontalDivider(color = EvoTokens.Divider.copy(alpha = 0.5f), thickness = 1.dp)
+        }
+        section.progress?.let { p ->
+            Spacer(Modifier.height(8.dp))
+            LinearProgressIndicator(progress = { p }, color = EvoTokens.Primary, trackColor = EvoTokens.Divider, modifier = Modifier.fillMaxWidth())
+        }
+        section.note?.let {
+            Spacer(Modifier.height(6.dp))
+            Text(it, style = MaterialTheme.typography.bodySmall.copy(fontSize = HomeDensity.SMALL_SP.sp), color = EvoTokens.SilverDim)
         }
     }
 }

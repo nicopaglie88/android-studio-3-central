@@ -134,5 +134,15 @@ fun assembleHome(input: HomeWeekInput): HomeState {
     val morningSnapshots = if (input.historySnapshots.isNotEmpty()) input.historySnapshots else input.weekSnapshots
     val morningDiaries = if (input.historyDiaries.isNotEmpty()) input.historyDiaries else input.weekDiaries
     val morning = buildMorningAnalysis(morningSnapshots, morningDiaries, todayIso)
-    return base.copy(trend = trend, morning = morning)
+    // Dashboard stile EVO 2.0 (passo 467): valori = ultimo dato reale
+    // disponibile nello storico passato (35 giorni dal ViewModel),
+    // con freschezza per dato; la Home mostra SOLO questa, analisi e
+    // trend restano calcolati per il dettaglio/Evoluzione.
+    val dashboard = buildDashboard(
+        history = morningSnapshots.ifEmpty { input.weekSnapshots },
+        todayIso = todayIso,
+        diary = input.diary,
+        requirementKcal = requirement,
+    )
+    return base.copy(trend = trend, morning = morning, dashboard = dashboard)
 }

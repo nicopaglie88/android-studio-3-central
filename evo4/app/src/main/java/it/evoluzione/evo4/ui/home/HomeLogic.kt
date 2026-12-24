@@ -82,6 +82,13 @@ data class HomeState(
      * stati costruiti fuori da [assembleHome] (mai renderizzata).
      */
     val morning: MorningAnalysisState? = null,
+    /**
+     * Dashboard stile EVO 2.0 (passo 467): sezioni CORPO/ATTIVITA'/
+     * SALUTE/SONNO/DIARIO con freschezza a colori, da
+     * [buildDashboard]; null solo per stati costruiti fuori da
+     * [assembleHome] (mai renderizzata).
+     */
+    val dashboard: HomeDashboard? = null,
 )
 
 /** Input per la prossima azione (precedenza SPEC §2.2). */
