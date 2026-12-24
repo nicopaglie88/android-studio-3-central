@@ -249,6 +249,67 @@ object GoogleHealthRawResumeOutcomeRestore {
         ),
     )
 
+    /** Fascio esito completo all'apertura in un'unica scelta pura (passo 456). */
+    data class AtOpenOutcomeBundle(
+        val primary: String?,
+        val secondary: String?,
+        val staleHistoryNote: String?,
+    )
+
+    /**
+     * Passo 456 (fronte 1): FASCIO ESITO ALL'APERTURA IN
+     * UN'UNICA SCELTA PURA, CON UN UNICO ISTANTE. Difetto
+     * trovato rileggendo ensureRawResumeOutcomeRestoredAtOpen
+     * alla luce del passo 455: primario (pickFreshWithAge) e
+     * compagni (outcomeCompanionsAtOpen, passo 455) venivano
+     * ancora calcolati con DUE chiamate separate, e il
+     * ViewModel campionava System.currentTimeMillis() DUE
+     * VOLTE — un istante per il primario e un altro per i
+     * compagni. Sul confine di stantio (7 giorni, passo 425)
+     * le due scelte potevano divergere: primario scelto come
+     * fresco con un istante e compagni valutati stanti con
+     * l'altro, o viceversa — due dichiarazioni incoerenti
+     * nella stessa riga. Qui primario e compagni nascono da
+     * UNA sola funzione pura con UN solo istante: regole
+     * 424-426 (primario) e 434/435 (compagni) invariate. Il
+     * chiamante assegna primario e ogni compagno solo se
+     * assenti. Il check del passo 456 prova l'equivalenza
+     * totale con pickFreshWithAge + outcomeCompanionsAtOpen
+     * a parita' di istante su ogni combinazione di
+     * record/eta'/sessione — mai esiti duplicati o inventati.
+     */
+    fun outcomeBundleAtOpen(
+        sessionTouched: Boolean,
+        sessionText: String?,
+        shortText: String?,
+        shortEpochMillis: Long,
+        historyText: String?,
+        historyEpochMillis: Long,
+        nowEpochMillis: Long,
+    ): AtOpenOutcomeBundle {
+        val companions = outcomeCompanionsAtOpen(
+            sessionTouched = sessionTouched,
+            shortText = shortText,
+            shortEpochMillis = shortEpochMillis,
+            historyText = historyText,
+            historyEpochMillis = historyEpochMillis,
+            nowEpochMillis = nowEpochMillis,
+        )
+        return AtOpenOutcomeBundle(
+            primary = pickFreshWithAge(
+                sessionTouched = sessionTouched,
+                sessionText = sessionText,
+                shortText = shortText,
+                shortEpochMillis = shortEpochMillis,
+                historyText = historyText,
+                historyEpochMillis = historyEpochMillis,
+                nowEpochMillis = nowEpochMillis,
+            ),
+            secondary = companions.secondary,
+            staleHistoryNote = companions.staleHistoryNote,
+        )
+    }
+
     /**
      * Passo 436 (fronte 1): RIPRISTINO DENTRO IL GIRO allineato
      * alle regole dell'apertura. Anello residuo dei passi

@@ -821,3 +821,19 @@ strumentato è stato eseguito.
   nessun compagno persistito resuscita.
   Scenari (11), artefatti schermate chiave (7) e regressioni
   da campo (3) invariati.
+
+## Aggiunto al passo 456
+
+- Scenario `schermate_chiave` esteso (fronte 1): il
+  fascio esito all'apertura passa da un'unica scelta
+  pura con un unico istante (passo 456) — il ripristino
+  esiti all'apertura calcola primario, esito secondario
+  breve e nota di stantio dello storico con la funzione
+  fascio unica outcomeBundleAtOpen, che campiona un
+  solo istante per tutte e tre le scelte; prima le due
+  chiamate separate campionavano l'istante due volte e
+  sul confine di stantio (7 giorni) potevano divergere;
+  mai esiti duplicati o inventati, e con sessione gia'
+  toccata da un giro nessun esito persistito resuscita.
+  Scenari (11), artefatti schermate chiave (7) e regressioni
+  da campo (3) invariati.

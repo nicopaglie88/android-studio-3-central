@@ -607,16 +607,6 @@ class EvoluzioneViewModel(
             // Passo 425: all'apertura vale la scelta con scadenza onesta:
             // uno slot stantio non si mostra come attuale, lo stantio si dichiara.
             // Passo 426: l'esito scelto porta l'ETA' dichiarata se l'istante e' noto.
-            val picked = it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeOutcomeRestore.pickFreshWithAge(
-                sessionTouched = ghRawResumeOutcomeSessionTouched,
-                sessionText = ghRawResumeOutcomeText,
-                shortText = shortRec?.text,
-                shortEpochMillis = shortRec?.createdEpochMillis ?: 0,
-                historyText = historyRec?.text,
-                historyEpochMillis = historyRec?.createdEpochMillis ?: 0,
-                nowEpochMillis = System.currentTimeMillis(),
-            )
-            if (picked != null && ghRawResumeOutcomeText == null) ghRawResumeOutcomeText = picked
             // Passo 434: con esiti su entrambi gli slot, anche quello
             // dello slot breve (non vincitore ai passi 424-426) si dichiara.
             // Passo 435: con breve fresco e storico STANTIO, il
@@ -626,22 +616,27 @@ class EvoluzioneViewModel(
             // pura unica outcomeCompanionsAtOpen (speculare al
             // passo 454 per gli avvisi), con guardie separate:
             // ogni compagno si assegna solo se assente.
-            if (ghRawResumeSecondaryOutcomeText == null || ghRawResumeStaleHistoryNoteText == null) {
-                val companions =
-                    it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeOutcomeRestore.outcomeCompanionsAtOpen(
-                        sessionTouched = ghRawResumeOutcomeSessionTouched,
-                        shortText = shortRec?.text,
-                        shortEpochMillis = shortRec?.createdEpochMillis ?: 0,
-                        historyText = historyRec?.text,
-                        historyEpochMillis = historyRec?.createdEpochMillis ?: 0,
-                        nowEpochMillis = System.currentTimeMillis(),
-                    )
-                if (ghRawResumeSecondaryOutcomeText == null) {
-                    ghRawResumeSecondaryOutcomeText = companions.secondary
-                }
-                if (ghRawResumeStaleHistoryNoteText == null) {
-                    ghRawResumeStaleHistoryNoteText = companions.staleHistoryNote
-                }
+            // Passo 456: primario e compagni passano da UN'UNICA
+            // scelta pura outcomeBundleAtOpen con UN solo istante
+            // campionato: prima le due chiamate separate
+            // campionavano System.currentTimeMillis() due volte e
+            // sul confine di stantio potevano divergere.
+            val bundle =
+                it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeOutcomeRestore.outcomeBundleAtOpen(
+                    sessionTouched = ghRawResumeOutcomeSessionTouched,
+                    sessionText = ghRawResumeOutcomeText,
+                    shortText = shortRec?.text,
+                    shortEpochMillis = shortRec?.createdEpochMillis ?: 0,
+                    historyText = historyRec?.text,
+                    historyEpochMillis = historyRec?.createdEpochMillis ?: 0,
+                    nowEpochMillis = System.currentTimeMillis(),
+                )
+            if (bundle.primary != null && ghRawResumeOutcomeText == null) ghRawResumeOutcomeText = bundle.primary
+            if (ghRawResumeSecondaryOutcomeText == null) {
+                ghRawResumeSecondaryOutcomeText = bundle.secondary
+            }
+            if (ghRawResumeStaleHistoryNoteText == null) {
+                ghRawResumeStaleHistoryNoteText = bundle.staleHistoryNote
             }
         }
     }
