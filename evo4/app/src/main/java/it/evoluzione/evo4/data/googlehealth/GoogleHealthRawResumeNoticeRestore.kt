@@ -124,6 +124,38 @@ object GoogleHealthRawResumeNoticeRestore {
         nowEpochMillis = nowEpochMillis,
     )
 
+    /**
+     * Passo 439 (fronte 1): AVVISO DELLO SLOT STORICO NEI GIRI
+     * DELLO SLOT BREVE. Anello residuo del passo 438: il
+     * secondario dentro il giro si calcolava SOLO nei giri dello
+     * slot storico (dove il primario e' lo storico e il breve fa
+     * da secondario, passo 433). In un giro dello slot BREVE,
+     * invece, con avvisi su entrambi gli slot l'avviso dello
+     * slot storico spariva: il primario era l'avviso del custode
+     * breve (o il ripiego 438, che con entrambi gli slot sceglie
+     * gia' lo storico) e nessuna voce dichiarava lo storico come
+     * informazione a se'. Qui torna SOLO quando entrambi gli
+     * slot portano un avviso, etichettato «Avviso slot storico»:
+     * ripresa dichiarata con pagine ed eta', scarto per altra
+     * finestra dichiarato, record stantio = stantio dichiarato
+     * (mai l'avviso vecchio mostrato come attuale). Un solo slot
+     * con avviso o nessun record valido = null, mai un avviso
+     * duplicato o inventato. Il chiamante la usa nei giri dello
+     * slot breve, dove il primario non e' per costruzione lo
+     * storico del custode.
+     */
+    fun historyNoticeInRound(
+        shortRaw: String?,
+        historyRaw: String?,
+        shortDates: List<String>,
+        historyDates: List<String>,
+        nowEpochMillis: Long,
+    ): String? {
+        slotNotice(shortRaw, shortDates, nowEpochMillis) ?: return null
+        val historyNotice = slotNotice(historyRaw, historyDates, nowEpochMillis) ?: return null
+        return "Avviso slot storico: $historyNotice"
+    }
+
     private fun slotNotice(raw: String?, dates: List<String>, nowEpochMillis: Long): String? {
         val rec = GoogleHealthRawResumeStore.parse(raw) ?: return null
         return GoogleHealthRawResumeNotice.noticeFor(

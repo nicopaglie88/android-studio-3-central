@@ -554,3 +554,17 @@ strumentato è stato eseguito.
   o duplicati.
   Scenari (11), artefatti schermate chiave (7) e regressioni
   da campo (3) invariati.
+
+## Aggiunto al passo 439
+
+- Scenario `schermate_chiave` esteso (fronte 1): nei giri
+  dello slot BREVE, con avvisi di ripresa su entrambi gli
+  slot, compare anche l'avviso dello slot storico
+  etichettato «Avviso slot storico» (passo 439), simmetrico
+  all'avviso secondario breve dei giri storici (passo 438):
+  ripresa dichiarata con pagine, scarto per altra finestra
+  dichiarato, record stantio = STANTIO dichiarato; con un
+  solo slot con avviso nessun avviso storico, mai duplicati
+  o avvisi inventati.
+  Scenari (11), artefatti schermate chiave (7) e regressioni
+  da campo (3) invariati.

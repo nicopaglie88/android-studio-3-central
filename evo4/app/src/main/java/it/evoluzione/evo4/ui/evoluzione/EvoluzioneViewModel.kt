@@ -343,7 +343,7 @@ class EvoluzioneViewModel(
         // la finestra del giro per il suo slot, le finestre
         // standard (refetch breve / storica del ponte auth) per
         // l'altro slot, come al ripristino all'apertura (432).
-        if (currentNotice == null || ghRawResumeSecondaryNoticeText == null) {
+        if (currentNotice == null || ghRawResumeSecondaryNoticeText == null || ghRawResumeHistoryNoticeText == null) {
             rawResumeLoader?.let { loader ->
                 runCatching {
                     val todayIso = LocalDate.now().toString()
@@ -371,6 +371,20 @@ class EvoluzioneViewModel(
                     if (isHistory && ghRawResumeSecondaryNoticeText == null) {
                         ghRawResumeSecondaryNoticeText =
                             it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeNoticeRestore.secondaryNoticeInRound(
+                                shortRaw = loader(it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeStore.SLOT_SHORT),
+                                historyRaw = loader(it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeStore.SLOT_HISTORY),
+                                shortDates = shortDates,
+                                historyDates = historyDates,
+                                nowEpochMillis = System.currentTimeMillis(),
+                            )
+                    }
+                    // Passo 439: nei giri dello slot BREVE, con avvisi
+                    // su entrambi gli slot, anche l'avviso dello slot
+                    // storico si dichiara (historyNoticeInRound),
+                    // simmetrico al secondario breve dei giri storici.
+                    if (!isHistory && ghRawResumeHistoryNoticeText == null) {
+                        ghRawResumeHistoryNoticeText =
+                            it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeNoticeRestore.historyNoticeInRound(
                                 shortRaw = loader(it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeStore.SLOT_SHORT),
                                 historyRaw = loader(it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeStore.SLOT_HISTORY),
                                 shortDates = shortDates,
@@ -446,6 +460,8 @@ class EvoluzioneViewModel(
     private var ghRawResumeSecondaryOutcomeText: String? = null
     /** Passo 435: nota di stantio dello slot storico all'apertura, quando il primario e' il breve fresco. */
     private var ghRawResumeStaleHistoryNoteText: String? = null
+    /** Passo 439: avviso dello slot storico nei giri dello slot breve, quando entrambi gli slot portano un avviso. */
+    private var ghRawResumeHistoryNoticeText: String? = null
 
     /**
      * Passo 424: all'apertura di Evoluzione (refresh) l'esito di
@@ -1051,6 +1067,7 @@ class EvoluzioneViewModel(
                 " · Cancello lettura: " + rawGateText() +
                 (ghRawResumeNoticeText?.let { " · $it" } ?: "") +
                 (ghRawResumeSecondaryNoticeText?.let { " · $it" } ?: "") +
+                (ghRawResumeHistoryNoticeText?.let { " · $it" } ?: "") +
                 (ghRawResumeOutcomeText?.let { " · $it" } ?: "") +
                 (ghRawResumeSecondaryOutcomeText?.let { " · $it" } ?: "") +
                 (ghRawResumeStaleHistoryNoteText?.let { " · $it" } ?: "") +
