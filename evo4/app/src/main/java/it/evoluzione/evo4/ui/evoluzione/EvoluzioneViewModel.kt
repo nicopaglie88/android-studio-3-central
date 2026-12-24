@@ -367,6 +367,8 @@ class EvoluzioneViewModel(
     private var ghRawResumeSecondaryNoticeText: String? = null
     /** Passo 434: esito secondario (slot breve) all'apertura, quando entrambi gli slot portano un esito. */
     private var ghRawResumeSecondaryOutcomeText: String? = null
+    /** Passo 435: nota di stantio dello slot storico all'apertura, quando il primario e' il breve fresco. */
+    private var ghRawResumeStaleHistoryNoteText: String? = null
 
     /**
      * Passo 424: all'apertura di Evoluzione (refresh) l'esito di
@@ -405,6 +407,20 @@ class EvoluzioneViewModel(
             if (ghRawResumeSecondaryOutcomeText == null) {
                 ghRawResumeSecondaryOutcomeText =
                     it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeOutcomeRestore.secondaryOutcomeAtOpen(
+                        sessionTouched = ghRawResumeOutcomeSessionTouched,
+                        shortText = shortRec?.text,
+                        shortEpochMillis = shortRec?.createdEpochMillis ?: 0,
+                        historyText = historyRec?.text,
+                        historyEpochMillis = historyRec?.createdEpochMillis ?: 0,
+                        nowEpochMillis = System.currentTimeMillis(),
+                    )
+            }
+            // Passo 435: con breve fresco e storico STANTIO, il
+            // primario (425) mostra il breve e lo stantio dello
+            // storico va dichiarato, non scartato in silenzio.
+            if (ghRawResumeStaleHistoryNoteText == null) {
+                ghRawResumeStaleHistoryNoteText =
+                    it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeOutcomeRestore.staleHistoryNoteAtOpen(
                         sessionTouched = ghRawResumeOutcomeSessionTouched,
                         shortText = shortRec?.text,
                         shortEpochMillis = shortRec?.createdEpochMillis ?: 0,
@@ -960,6 +976,7 @@ class EvoluzioneViewModel(
                 (ghRawResumeSecondaryNoticeText?.let { " · $it" } ?: "") +
                 (ghRawResumeOutcomeText?.let { " · $it" } ?: "") +
                 (ghRawResumeSecondaryOutcomeText?.let { " · $it" } ?: "") +
+                (ghRawResumeStaleHistoryNoteText?.let { " · $it" } ?: "") +
                 (GoogleHealthRawFailureHistoryLogic.failureTextFresh(ghRawFailureHistory, System.currentTimeMillis())?.let { " · $it" } ?: "") +
                 (GoogleHealthRawFailureHistoryLogic.recurrenceTextFresh(ghRawFailureHistory, System.currentTimeMillis())?.let { " · $it" } ?: "") +
                 (GoogleHealthRawFailureHistoryLogic.lastFailureAgeTextFresh(ghRawFailureHistory, System.currentTimeMillis())?.let { " · $it" } ?: "") +

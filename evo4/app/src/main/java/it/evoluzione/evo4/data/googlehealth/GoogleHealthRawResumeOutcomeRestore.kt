@@ -163,4 +163,36 @@ object GoogleHealthRawResumeOutcomeRestore {
         val suffix = ageSuffix(shortEpochMillis, nowEpochMillis)
         return if (suffix != null) "Esito slot breve: $shortText · $suffix" else "Esito slot breve: $shortText"
     }
+
+    const val STALE_HISTORY_TEXT: String =
+        "Esito slot storico: STANTIO dichiarato (passo 435): l'esito salvato dello slot storico ha oltre 7 giorni e non viene mostrato come attuale; vale l'esito fresco dello slot breve"
+
+    /**
+     * Passo 435 (fronte 1): STANTIO DELLO SLOT STORICO DICHIARATO
+     * all'apertura. Anello residuo dei passi 425/434: con esito
+     * breve FRESCO ed esito storico STANTIO, la scelta primaria
+     * (425) mostra il breve e lo storico vecchio spariva in
+     * silenzio — a differenza dello slot breve, il cui stantio il
+     * passo 434 dichiara. Qui torna SOLO in quel caso esatto:
+     * - storico stantio + breve presente e fresco = nota di
+     *   stantio dello slot storico, mai l'esito vecchio mostrato;
+     * - entrambi stanti o solo lo storico stantio = lo dichiara
+     *   gia' il primario (STALE_TEXT del passo 425), nota nulla;
+     * - storico fresco/assente, istante ignoto (mai stantio
+     *   inventato) o sessione toccata da un giro = null.
+     */
+    fun staleHistoryNoteAtOpen(
+        sessionTouched: Boolean,
+        shortText: String?,
+        shortEpochMillis: Long,
+        historyText: String?,
+        historyEpochMillis: Long,
+        nowEpochMillis: Long,
+    ): String? {
+        if (sessionTouched) return null
+        if (historyText == null || shortText == null) return null
+        if (!GoogleHealthRawResumeAge.isStale(historyEpochMillis, nowEpochMillis)) return null
+        if (GoogleHealthRawResumeAge.isStale(shortEpochMillis, nowEpochMillis)) return null
+        return STALE_HISTORY_TEXT
+    }
 }

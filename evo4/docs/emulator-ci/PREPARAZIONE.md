@@ -497,3 +497,17 @@ strumentato è stato eseguito.
   nessun esito secondario compare, mai uno inventato.
   Scenari (11), artefatti schermate chiave (7) e regressioni
   da campo (3) invariati.
+
+## Aggiunto al passo 435
+
+- Scenario `schermate_chiave` esteso (fronte 1): lo STANTIO
+  dello SLOT STORICO e' dichiarato quando all'apertura vince
+  il breve fresco (passi 425/434) — con esito breve fresco ed
+  esito storico STANTIO la schermata dichiara la nota «Esito
+  slot storico: STANTIO dichiarato» e mostra solo l'esito
+  breve, mai l'esito storico vecchio come attuale; entrambi
+  stanti o solo storico stantio = lo dichiara gia' il testo
+  primario; storico fresco, istante ignoto o sessione toccata
+  = nessuna nota, mai uno stantio inventato.
+  Scenari (11), artefatti schermate chiave (7) e regressioni
+  da campo (3) invariati.
