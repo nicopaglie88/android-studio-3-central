@@ -42,6 +42,15 @@ data class HomeWeekInput(
      */
     val historySnapshots: List<DaySnapshot> = emptyList(),
     val historyDiaries: Map<String, DayDiary> = emptyMap(),
+    /**
+     * Navigazione per data (passo 468): giorno scelto in Home; null o
+     * oggi = vista di oggi. Per un altro giorno il ViewModel passa
+     * anche snapshot e diario di quel giorno esatto, cosi' valori e
+     * LED si riferiscono al giorno scelto.
+     */
+    val selectedIso: String? = null,
+    val selectedSnapshot: DaySnapshot? = null,
+    val selectedDiary: DayDiary? = null,
 )
 
 fun sourceLabelFor(source: String): String = when (source) {
@@ -134,15 +143,33 @@ fun assembleHome(input: HomeWeekInput): HomeState {
     val morningSnapshots = if (input.historySnapshots.isNotEmpty()) input.historySnapshots else input.weekSnapshots
     val morningDiaries = if (input.historyDiaries.isNotEmpty()) input.historyDiaries else input.weekDiaries
     val morning = buildMorningAnalysis(morningSnapshots, morningDiaries, todayIso)
-    // Dashboard stile EVO 2.0 (passo 467): valori = ultimo dato reale
-    // disponibile nello storico passato (35 giorni dal ViewModel),
-    // con freschezza per dato; la Home mostra SOLO questa, analisi e
-    // trend restano calcolati per il dettaglio/Evoluzione.
-    val dashboard = buildDashboard(
-        history = morningSnapshots.ifEmpty { input.weekSnapshots },
-        todayIso = todayIso,
-        diary = input.diary,
-        requirementKcal = requirement,
-    )
+    // Dashboard stile EVO 2.0 (passi 467-468): vista di oggi = ultimo
+    // dato reale disponibile nello storico passato (35 giorni dal
+    // ViewModel); vista di un altro giorno (navigazione per data) =
+    // valori e LED del giorno scelto. La Home mostra SOLO questa,
+    // analisi e trend restano calcolati per il dettaglio/Evoluzione.
+    val dashHistory = morningSnapshots.ifEmpty { input.weekSnapshots }
+    val selectedIso = input.selectedIso?.takeIf { it != todayIso }
+    val dashboard = if (selectedIso == null) {
+        buildDashboard(
+            history = dashHistory,
+            todayIso = todayIso,
+            diary = input.diary,
+            requirementKcal = requirement,
+        )
+    } else {
+        val selSnap = input.selectedSnapshot
+            ?: dashHistory.firstOrNull { it.recordDate == selectedIso }
+        val selHistory = if (selSnap != null && dashHistory.none { it.recordDate == selectedIso })
+            dashHistory + selSnap else dashHistory
+        buildDashboard(
+            history = selHistory,
+            todayIso = todayIso,
+            diary = input.selectedDiary ?: input.historyDiaries[selectedIso]
+                ?: DayDiary(selectedIso, emptyList()),
+            requirementKcal = selSnap?.value("total_calories_kcal"),
+            selectedIso = selectedIso,
+        )
+    }
     return base.copy(trend = trend, morning = morning, dashboard = dashboard)
 }

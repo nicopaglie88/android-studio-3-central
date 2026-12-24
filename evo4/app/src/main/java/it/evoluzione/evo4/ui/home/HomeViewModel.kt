@@ -24,9 +24,12 @@ class HomeViewModel(
     private val _state = MutableStateFlow<HomeState?>(null)
     val state: StateFlow<HomeState?> = _state
 
-    fun load(today: LocalDate = LocalDate.now()) {
+    fun load(today: LocalDate = LocalDate.now(), selected: LocalDate = today) {
         viewModelScope.launch {
             val todayIso = today.toString()
+            // Navigazione per data (passo 468): mai oltre oggi.
+            val selectedDay = if (selected.isAfter(today)) today else selected
+            val selectedIso = selectedDay.toString()
             val weekStartIso = today.minusDays(6).toString()
             val todaySnapshot = repository.snapshot(todayIso)
             val diary = repository.diary(todayIso)
@@ -60,6 +63,9 @@ class HomeViewModel(
                     settings = settingsProvider(),
                     historySnapshots = historySnapshots,
                     historyDiaries = historyDiaries,
+                    selectedIso = selectedIso,
+                    selectedSnapshot = if (selectedIso != todayIso) repository.snapshot(selectedIso) else null,
+                    selectedDiary = if (selectedIso != todayIso) repository.diary(selectedIso) else null,
                 ),
             )
         }

@@ -1943,7 +1943,13 @@ class MainActivity : ComponentActivity() {
                             Text("Caricamento dati locali…", color = EvoTokens.Silver)
                         }
                     } else {
-                        HomeScreen(current, onCardClick = { route ->
+                        HomeScreen(current, onDateChange = { iso ->
+                            // Navigazione per data (passo 468): ricarica
+                            // la Home col giorno scelto (mai oltre oggi).
+                            runCatching { java.time.LocalDate.parse(iso) }.getOrNull()?.let { day ->
+                                viewModel.load(selected = day)
+                            }
+                        }, onCardClick = { route ->
                             val kind = DetailKind.fromRoute(route)
                             if (route == "allenamento") {
                                 allenamentoViewModel.load()

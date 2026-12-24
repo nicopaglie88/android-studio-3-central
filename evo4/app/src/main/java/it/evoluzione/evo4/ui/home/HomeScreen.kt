@@ -34,7 +34,7 @@ import it.evoluzione.evo4.ui.theme.EvoTokens
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun HomeScreen(state: HomeState, onCardClick: (String) -> Unit = {}) {
+fun HomeScreen(state: HomeState, onCardClick: (String) -> Unit = {}, onDateChange: (String) -> Unit = {}) {
     var showQuickAdd by remember { mutableStateOf(false) }
     Scaffold(
         containerColor = EvoTokens.Bg,
@@ -46,9 +46,15 @@ fun HomeScreen(state: HomeState, onCardClick: (String) -> Unit = {}) {
             verticalArrangement = Arrangement.spacedBy(HomeDensity.CARD_SPACING_DP.dp),
         ) {
             SyncStrip(state.sync) { onCardClick("evoluzione") }
+            // Navigazione per data (passo 468): frecce ‹ › e scelta del
+            // giorno al tocco sulla data; la dashboard sotto mostra
+            // valori e LED del giorno scelto.
+            state.dashboard?.let { dash ->
+                DateSelector(dash.selectedIso, dash.todayIso, onDateChange)
+            }
             HeroCard(state.hero) { onCardClick("allenamento") }
-            // Dashboard stile EVO 2.0 (passo 467): SOLO sezioni con
-            // freschezza a colori; analisi del mattino e trend NON
+            // Dashboard stile EVO 2.0 (passi 467-468): SOLO sezioni con
+            // LED di freschezza (verde/rosso, nessun testo); analisi del mattino e trend NON
             // compaiono piu' in Home come paragrafi (restano nel
             // dettaglio/Evoluzione).
             state.dashboard?.sections?.forEach { section ->
@@ -57,7 +63,7 @@ fun HomeScreen(state: HomeState, onCardClick: (String) -> Unit = {}) {
                         when (section.title) {
                             "CORPO" -> "corpo"
                             "ATTIVITÀ" -> "passi"
-                            "DIARIO OGGI" -> "diario"
+                            "DIARIO OGGI", "DIARIO" -> "diario"
                             else -> "andamento"
                         },
                     )
@@ -156,11 +162,68 @@ private fun HeroCard(h: HeroState, onClick: () -> Unit) {
 }
 
 @Composable
-private fun FreshDot(m: DashMetric) {
-    // Regola freschezza a colori (passo 467): verde = aggiornato,
-    // rosso = fermo o mai arrivato; testo breve, mai paragrafi.
-    val color = if (m.fresh == FreshKind.FRESH) EvoTokens.Primary else EvoTokens.Danger
-    Text("● ${m.freshText}", style = MaterialTheme.typography.labelSmall.copy(fontSize = HomeDensity.SMALL_SP.sp), color = color, maxLines = 1)
+private fun LedDot(m: DashMetric) {
+    // Regola freschezza FINALE (passo 468, Nicola 2026-12-24 05:40):
+    // accanto al dato SOLO un LED piccolino — verde = aggiornato,
+    // rosso = non aggiornato/fermo. Nessuna scritta di freschezza e
+    // nessun testo colorato: valori e descrizioni restano normali.
+    val color = if (m.fresh.ledGreen()) EvoTokens.Primary else EvoTokens.Danger
+    Box(Modifier.size(8.dp).clip(CircleShape).background(color))
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun DateSelector(selectedIso: String, todayIso: String, onDateChange: (String) -> Unit) {
+    var showPicker by remember { mutableStateOf(false) }
+    Row(
+        Modifier.fillMaxWidth().padding(vertical = 2.dp),
+        horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically,
+    ) {
+        TextButton(onClick = { onDateChange(shiftDateIso(selectedIso, -1)) }) {
+            Text("‹", style = MaterialTheme.typography.headlineSmall, color = EvoTokens.Silver)
+        }
+        Text(
+            dateLabelIT(selectedIso),
+            style = MaterialTheme.typography.titleMedium.copy(fontSize = HomeDensity.BODY_SP.sp),
+            color = EvoTokens.Silver, fontWeight = FontWeight.Bold,
+            modifier = Modifier.clickable { showPicker = true }.padding(horizontal = 8.dp, vertical = 6.dp),
+        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (selectedIso != todayIso) {
+                TextButton(onClick = { onDateChange(todayIso) }) {
+                    Text("Oggi", color = EvoTokens.PrimarySoft)
+                }
+            }
+            TextButton(
+                onClick = { onDateChange(shiftDateIso(selectedIso, 1)) },
+                enabled = canGoForward(selectedIso, todayIso),
+            ) {
+                Text("›", style = MaterialTheme.typography.headlineSmall,
+                    color = if (canGoForward(selectedIso, todayIso)) EvoTokens.Silver else EvoTokens.SilverDim)
+            }
+        }
+    }
+    if (showPicker) {
+        val pickerState = rememberDatePickerState(
+            initialSelectedDateMillis = runCatching {
+                java.time.LocalDate.parse(selectedIso).toEpochDay() * 86_400_000L
+            }.getOrNull(),
+        )
+        DatePickerDialog(
+            onDismissRequest = { showPicker = false },
+            confirmButton = {
+                TextButton(onClick = {
+                    showPicker = false
+                    pickerState.selectedDateMillis?.let { millis ->
+                        val picked = java.time.LocalDate.ofEpochDay(millis / 86_400_000L).toString()
+                        // Mai oltre oggi: un giorno futuro si ferma a oggi.
+                        onDateChange(if (canGoForward(picked, todayIso) || picked == todayIso) picked else todayIso)
+                    }
+                }) { Text("OK") }
+            },
+            dismissButton = { TextButton(onClick = { showPicker = false }) { Text("Annulla") } },
+        ) { DatePicker(state = pickerState, showModeToggle = false) }
+    }
 }
 
 @Composable
@@ -180,8 +243,10 @@ private fun DashboardSection(section: DashSection, onClick: () -> Unit) {
                 section.big.forEach { m ->
                     Column(Modifier.weight(1f)) {
                         Text(m.valueText, style = MaterialTheme.typography.headlineMedium.copy(fontSize = 24.sp), color = EvoTokens.Silver, fontWeight = FontWeight.Bold, maxLines = 1)
-                        Text(m.label, style = MaterialTheme.typography.bodySmall.copy(fontSize = HomeDensity.SMALL_SP.sp), color = EvoTokens.SilverDim)
-                        FreshDot(m)
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(m.label, style = MaterialTheme.typography.bodySmall.copy(fontSize = HomeDensity.SMALL_SP.sp), color = EvoTokens.SilverDim)
+                            LedDot(m)
+                        }
                     }
                 }
             }
@@ -194,7 +259,7 @@ private fun DashboardSection(section: DashSection, onClick: () -> Unit) {
                 Text(m.label, style = MaterialTheme.typography.bodyMedium.copy(fontSize = HomeDensity.BODY_SP.sp), color = EvoTokens.Silver)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(m.valueText, style = MaterialTheme.typography.bodyLarge.copy(fontSize = HomeDensity.BODY_SP.sp), color = EvoTokens.Silver, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                    FreshDot(m)
+                    LedDot(m)
                 }
             }
             HorizontalDivider(color = EvoTokens.Divider.copy(alpha = 0.5f), thickness = 1.dp)

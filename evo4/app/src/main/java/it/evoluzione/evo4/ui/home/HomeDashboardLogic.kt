@@ -3,25 +3,39 @@ package it.evoluzione.evo4.ui.home
 import it.evoluzione.evo4.data.model.DayDiary
 import it.evoluzione.evo4.data.model.DaySnapshot
 import java.time.LocalDate
-import java.time.temporal.ChronoUnit
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import kotlin.math.roundToLong
 
 /**
  * Dashboard Home stile EVO 2.0 (passo 467, richiesta di Nicola del
- * 2026-12-24 05:35 dal collaudo reale): sezioni divise da linee con
- * titolo e fonte, valori grandi + righe, freschezza a colori per dato.
+ * 2026-12-24 05:35 dal collaudo reale; regola freschezza corretta al
+ * passo 468, versione FINALE di Nicola 2026-12-24 05:40-05:41):
+ * sezioni divise da linee con titolo e fonte, valori grandi + righe.
  * Logica pura, verificabile su host; la schermata rende solo questo.
  *
- * Regole (dal disegno approvato «03-Home-dashboard-EVO4»):
- * - valore mostrato = ULTIMO dato reale disponibile per quella fonte,
- *   anche di giorni prima: mai zeri finti presentati come dati di oggi;
- * - freschezza per dato: FRESH (verde) se il dato e' di oggi, STALE
- *   (rosso) se e' di un giorno precedente («fermo da ieri» / «fermo
- *   da N giorni»), MISSING (rosso) se non e' mai arrivato («mai
- *   arrivato», una riga breve, mai paragrafi tecnici);
+ * REGOLA FRESCHEZZA A LED (versione finale, vale QUESTA):
+ * - accanto a ogni dato SOLO un LED piccolino: verde = aggiornato,
+ *   rosso = non aggiornato/fermo;
+ * - NESSUNA scritta di freschezza («aggiornato», «fermo da ieri») e
+ *   NESSUN testo colorato: descrizioni e valori restano nei colori
+ *   normali, decide solo il LED ([DashMetric.fresh]);
+ * - un dato mai arrivato: riga breve «N/D» con LED rosso, mai
+ *   paragrafi tecnici;
+ * - il dettaglio di quando un dato e' fermo vive in Evoluzione.
+ *
+ * Valori e NAVIGAZIONE PER DATA (passo 468, Nicola 2026-12-24 05:46):
+ * - vista di oggi (selectedIso == todayIso): valore = ULTIMO dato
+ *   reale disponibile per quella fonte, anche di giorni prima (il LED
+ *   rosso lo dichiara); mai zeri finti presentati come dati di oggi;
+ * - vista di un altro giorno (selectedIso != todayIso): valori e LED
+ *   si riferiscono al GIORNO SCELTO — valore di quel giorno, LED
+ *   verde se il dato e' presente per quel giorno, rosso se assente.
+ *
+ * Altre regole:
  * - nessun paragrafo dell'analisi del mattino o dei trend in Home:
  *   l'analisi tecnica resta calcolata e consultabile in Evoluzione;
- * - temperature notturna: nessun codice parametro esiste nel backend
+ * - temperatura notturna: nessun codice parametro esiste nel backend
  *   (schema 39 parametri) ne' nei mapping app -> la riga NON viene
  *   inventata e non compare; comparira' quando una fonte reale la
  *   portera' (derivazioni fetcher lato server).
@@ -30,12 +44,14 @@ import kotlin.math.roundToLong
  */
 enum class FreshKind { FRESH, STALE, MISSING }
 
+/** LED acceso verde solo se il dato e' aggiornato; altrimenti rosso. */
+fun FreshKind.ledGreen(): Boolean = this == FreshKind.FRESH
+
 data class DashMetric(
     val label: String,
     /** Testo valore gia' formattato IT; «N/D» se il dato non e' mai arrivato. */
     val valueText: String,
-    /** Testo breve di freschezza: «oggi», «fermo da ieri», «mai arrivato»... */
-    val freshText: String,
+    /** Solo stato LED: FRESH = LED verde, STALE/MISSING = LED rosso. */
     val fresh: FreshKind,
 )
 
@@ -52,32 +68,42 @@ data class DashSection(
     val note: String? = null,
 )
 
-data class HomeDashboard(val sections: List<DashSection>)
+data class HomeDashboard(
+    val sections: List<DashSection>,
+    /** Giorno mostrato dalla dashboard (navigazione per data, passo 468). */
+    val selectedIso: String,
+    /** Oggi reale, per frecce in avanti e ritorno rapido a oggi. */
+    val todayIso: String,
+)
 
-/** Freschezza di un dato giornaliero rispetto a oggi. */
-fun freshnessFor(recordDate: String?, todayIso: String): Pair<FreshKind, String> {
-    if (recordDate == null) return FreshKind.MISSING to "mai arrivato"
+/**
+ * Stato LED di un dato giornaliero rispetto al giorno di riferimento:
+ * FRESH (verde) se il dato e' di quel giorno, STALE (rosso) se e' di
+ * un giorno precedente, MISSING (rosso) se non e' mai arrivato.
+ * Nessun testo: la freschezza in Home e' solo il LED.
+ */
+fun freshnessFor(recordDate: String?, referenceIso: String): FreshKind {
+    if (recordDate == null) return FreshKind.MISSING
     val days = runCatching {
-        ChronoUnit.DAYS.between(LocalDate.parse(recordDate), LocalDate.parse(todayIso))
-    }.getOrNull() ?: return FreshKind.MISSING to "mai arrivato"
-    return when {
-        days <= 0L -> FreshKind.FRESH to "oggi"
-        days == 1L -> FreshKind.STALE to "fermo da ieri"
-        else -> FreshKind.STALE to "fermo da $days giorni"
-    }
+        java.time.temporal.ChronoUnit.DAYS.between(LocalDate.parse(recordDate), LocalDate.parse(referenceIso))
+    }.getOrNull() ?: return FreshKind.MISSING
+    return if (days <= 0L) FreshKind.FRESH else FreshKind.STALE
 }
+
+/** Giorno spostato di [days] (frecce ‹ › del selettore di data). */
+fun shiftDateIso(iso: String, days: Long): String =
+    runCatching { LocalDate.parse(iso).plusDays(days).toString() }.getOrDefault(iso)
+
+/** La freccia in avanti e' attiva solo se il giorno scelto precede oggi. */
+fun canGoForward(selectedIso: String, todayIso: String): Boolean =
+    runCatching { LocalDate.parse(selectedIso).isBefore(LocalDate.parse(todayIso)) }.getOrDefault(false)
+
+/** Etichetta breve italiana del giorno scelto, es. «gio 24 dic 2026». */
+fun dateLabelIT(iso: String): String = runCatching {
+    LocalDate.parse(iso).format(DateTimeFormatter.ofPattern("EEE d MMM uuuu", Locale.ITALIAN))
+}.getOrDefault(iso)
 
 private data class LatestValue(val value: Double, val date: String, val source: String)
-
-private fun latestOf(history: List<DaySnapshot>, vararg codes: String): LatestValue? {
-    for (snap in history.sortedByDescending { it.recordDate }) {
-        for (code in codes) {
-            val rec = snap.values[code]
-            if (rec?.valueNumeric != null) return LatestValue(rec.valueNumeric, snap.recordDate, rec.source)
-        }
-    }
-    return null
-}
 
 fun buildDashboard(
     history: List<DaySnapshot>,
@@ -85,16 +111,30 @@ fun buildDashboard(
     diary: DayDiary,
     requirementKcal: Double?,
     stepsSplit: Pair<Double, Double>? = null,
+    selectedIso: String = todayIso,
 ): HomeDashboard {
-    fun metric(label: String, latest: LatestValue?, format: (Double) -> String): DashMetric {
-        val (kind, freshText) = freshnessFor(latest?.date, todayIso)
-        return DashMetric(label, latest?.let { format(it.value) } ?: "N/D", freshText, kind)
+    // Vista di un altro giorno: solo i valori di quel giorno esatto.
+    val exactDate: String? = if (selectedIso != todayIso) selectedIso else null
+    val referenceIso = selectedIso
+
+    fun latestOf(vararg codes: String): LatestValue? {
+        val snaps = history.filter { exactDate == null || it.recordDate == exactDate }
+            .sortedByDescending { it.recordDate }
+        for (snap in snaps) {
+            for (code in codes) {
+                val rec = snap.values[code]
+                if (rec?.valueNumeric != null) return LatestValue(rec.valueNumeric, snap.recordDate, rec.source)
+            }
+        }
+        return null
     }
+    fun metric(label: String, latest: LatestValue?, format: (Double) -> String): DashMetric =
+        DashMetric(label, latest?.let { format(it.value) } ?: "N/D", freshnessFor(latest?.date, referenceIso))
     fun intFmt(unit: String = ""): (Double) -> String = { v -> fmtIntIT(v) + unit }
     fun decFmt(unit: String = ""): (Double) -> String = { v -> fmtDecIT(v) + unit }
 
     // ---- CORPO (fonte = origine reale del record peso) ----
-    val weight = latestOf(history, "weight_kg")
+    val weight = latestOf("weight_kg")
     val bodySource = weight?.let {
         if (it.source == "zepp") "Bilancia Zepp" else sourceLabelFor(it.source)
     } ?: "Bilancia Zepp"
@@ -102,67 +142,68 @@ fun buildDashboard(
         title = "CORPO", sourceLabel = bodySource,
         big = listOf(
             metric("Peso", weight, decFmt(" kg")),
-            metric("Grasso", latestOf(history, "fat_percent"), decFmt(" %")),
-            metric("Muscolo", latestOf(history, "muscle_mass_kg", "skeletal_muscle_kg"), decFmt(" kg")),
+            metric("Grasso", latestOf("fat_percent"), decFmt(" %")),
+            metric("Muscolo", latestOf("muscle_mass_kg", "skeletal_muscle_kg"), decFmt(" kg")),
         ),
         rows = listOf(
-            metric("Acqua", latestOf(history, "water_percent"), decFmt(" %")),
-            metric("Massa ossea", latestOf(history, "bone_mass_kg"), decFmt(" kg")),
-            metric("Grasso viscerale", latestOf(history, "visceral_fat"), intFmt()),
-            metric("Metabolismo basale", latestOf(history, "bmr_kcal"), intFmt(" kcal")),
+            metric("Acqua", latestOf("water_percent"), decFmt(" %")),
+            metric("Massa ossea", latestOf("bone_mass_kg"), decFmt(" kg")),
+            metric("Grasso viscerale", latestOf("visceral_fat"), intFmt()),
+            metric("Metabolismo basale", latestOf("bmr_kcal"), intFmt(" kcal")),
         ),
     )
 
     // ---- ATTIVITA' (Fitbit Air) ----
-    val steps = latestOf(history, "steps")
+    val steps = latestOf("steps")
     val actSource = steps?.let { sourceLabelFor(it.source) } ?: "Fitbit Air"
-    val trainingMin = latestOf(history, "cardio_training_min", "strength_training_min")
+    val trainingMin = latestOf("cardio_training_min", "strength_training_min")
     val activeMin: LatestValue? = run {
         // Minuti attivi = somma dei minuti di allenamento DELLO STESSO
-        // giorno piu' recente che ne ha almeno uno (mai somme tra giorni).
-        val snap = history.sortedByDescending { it.recordDate }.firstOrNull {
-            it.value("cardio_training_min") != null || it.value("strength_training_min") != null
-        } ?: return@run null
+        // giorno (nella vista per data: del giorno scelto); mai somme
+        // tra giorni diversi.
+        val snap = history.filter { exactDate == null || it.recordDate == exactDate }
+            .sortedByDescending { it.recordDate }.firstOrNull {
+                it.value("cardio_training_min") != null || it.value("strength_training_min") != null
+            } ?: return@run null
         val total = (snap.value("cardio_training_min") ?: 0.0) + (snap.value("strength_training_min") ?: 0.0)
         LatestValue(total, snap.recordDate, trainingMin?.source ?: "health_connect")
     }
     val actRows = mutableListOf<DashMetric>()
     if (stepsSplit != null) {
-        val (kind, freshText) = freshnessFor(steps?.date, todayIso)
-        actRows += DashMetric("Passi cardio (sedute)", fmtIntIT(stepsSplit.first), freshText, kind)
-        actRows += DashMetric("Passi quotidiani", fmtIntIT(stepsSplit.second), freshText, kind)
+        val kind = freshnessFor(steps?.date, referenceIso)
+        actRows += DashMetric("Passi cardio (sedute)", fmtIntIT(stepsSplit.first), kind)
+        actRows += DashMetric("Passi quotidiani", fmtIntIT(stepsSplit.second), kind)
     }
     actRows += metric("Minuti attivi", activeMin, intFmt())
     val attivita = DashSection(
         title = "ATTIVITÀ", sourceLabel = actSource,
         big = listOf(
             metric("Passi", steps, intFmt()),
-            metric("Distanza", latestOf(history, "distance_km"), decFmt(" km")),
-            metric("Kcal totali", latestOf(history, "total_calories_kcal"), intFmt()),
+            metric("Distanza", latestOf("distance_km"), decFmt(" km")),
+            metric("Kcal totali", latestOf("total_calories_kcal"), intFmt()),
         ),
         rows = actRows,
     )
 
     // ---- SALUTE (Fitbit Air) ----
-    val healthSource = latestOf(history, "resting_hr_bpm")?.let { sourceLabelFor(it.source) } ?: "Fitbit Air"
+    val healthSource = latestOf("resting_hr_bpm")?.let { sourceLabelFor(it.source) } ?: "Fitbit Air"
     val salute = DashSection(
         title = "SALUTE", sourceLabel = healthSource,
         rows = listOf(
-            metric("FC a riposo", latestOf(history, "resting_hr_bpm"), intFmt(" bpm")),
-            metric("HRV (RMSSD)", latestOf(history, "hrv_ms"), intFmt(" ms")),
-            metric("SpO2 media notte", latestOf(history, "spo2_percent"), decFmt(" %")),
-            metric("Respiro", latestOf(history, "respiratory_rate"), decFmt(" /min")),
+            metric("FC a riposo", latestOf("resting_hr_bpm"), intFmt(" bpm")),
+            metric("HRV (RMSSD)", latestOf("hrv_ms"), intFmt(" ms")),
+            metric("SpO2 media notte", latestOf("spo2_percent"), decFmt(" %")),
+            metric("Respiro", latestOf("respiratory_rate"), decFmt(" /min")),
         ),
     )
 
     // ---- SONNO (Fitbit Air): fasi dalla stessa notte della durata ----
-    val sleepSnap = history.sortedByDescending { it.recordDate }
+    val sleepSnap = history.filter { exactDate == null || it.recordDate == exactDate }
+        .sortedByDescending { it.recordDate }
         .firstOrNull { it.value("sleep_duration_min") != null }
-    val sleepDate = sleepSnap?.recordDate
-    val (sleepKind, sleepFresh) = freshnessFor(sleepDate, todayIso)
+    val sleepKind = freshnessFor(sleepSnap?.recordDate, referenceIso)
     fun sleepMetric(label: String, value: Double?, format: (Double) -> String) =
-        DashMetric(label, value?.let(format) ?: "N/D",
-            if (sleepDate == null) "mai arrivato" else if (label == "Durata") sleepFresh else sleepFresh, sleepKind)
+        DashMetric(label, value?.let(format) ?: "N/D", sleepKind)
     val phasesText = sleepSnap?.let { s ->
         val deep = s.value("sleep_deep_min"); val rem = s.value("sleep_rem_min"); val light = s.value("sleep_light_min")
         if (deep == null && rem == null && light == null) null
@@ -175,24 +216,23 @@ fun buildDashboard(
             sleepMetric("Efficienza", sleepSnap?.value("sleep_efficiency")) { "${it.roundToLong()} %" },
         ),
         rows = listOfNotNull(
-            phasesText?.let { DashMetric("Profondo / REM / Leggero", it, sleepFresh, sleepKind) },
+            phasesText?.let { DashMetric("Profondo / REM / Leggero", it, sleepKind) },
         ),
     )
 
-    // ---- DIARIO OGGI ----
+    // ---- DIARIO (del giorno mostrato) ----
     val intake = diary.totalCaloriesKcal
-    val diaryFresh = if (diary.meals.isNotEmpty()) FreshKind.FRESH to "oggi"
-        else FreshKind.MISSING to "nessun pasto"
+    val diaryKind = if (diary.meals.isNotEmpty()) FreshKind.FRESH else FreshKind.MISSING
     val diario = DashSection(
-        title = "DIARIO OGGI", sourceLabel = "Bilancio",
+        title = if (exactDate == null) "DIARIO OGGI" else "DIARIO", sourceLabel = "Bilancio",
         rows = listOf(
             DashMetric("Assunte / Obiettivo",
                 if (requirementKcal != null) "${fmtIntIT(intake)} / ${fmtIntIT(requirementKcal)} kcal"
                 else "${fmtIntIT(intake)} kcal · obiettivo N/D",
-                diaryFresh.second, diaryFresh.first),
+                diaryKind),
             DashMetric("Proteine · Carbo · Grassi",
                 "${fmtIntIT(diary.totalProteinG)} · ${fmtIntIT(diary.totalCarbohydrateG)} · ${fmtIntIT(diary.totalFatG)} g",
-                diaryFresh.second, diaryFresh.first),
+                diaryKind),
         ),
         progress = requirementKcal?.takeIf { it > 0 }?.let {
             (intake / it).toFloat().coerceIn(0f, 1f)
@@ -200,5 +240,5 @@ fun buildDashboard(
         note = requirementKcal?.let { "Residuo: ${fmtIntIT(it - intake)} kcal" },
     )
 
-    return HomeDashboard(listOf(corpo, attivita, salute, sonno, diario))
+    return HomeDashboard(listOf(corpo, attivita, salute, sonno, diario), selectedIso, todayIso)
 }

@@ -33,13 +33,13 @@ fun main() {
     val corpo = dash.sections[0]
     check(corpo.sourceLabel == "Bilancia Zepp") { "fonte corpo dall'origine reale del record peso: ${corpo.sourceLabel}" }
     check(corpo.big.map { it.valueText } == listOf("89,3 kg", "31,7 %", "51,7 kg")) { "corpo grandi: ${corpo.big}" }
-    check(corpo.big.all { it.fresh == FreshKind.STALE && it.freshText == "fermo da ieri" }) {
+    check(corpo.big.all { it.fresh == FreshKind.STALE && !it.fresh.ledGreen() }) {
         "ultimo dato reale di ieri mostrato e dichiarato fermo (rosso), mai finto di oggi: ${corpo.big}" }
     check(corpo.rows.map { it.label } == listOf("Acqua", "Massa ossea", "Grasso viscerale", "Metabolismo basale")) { "righe corpo: ${corpo.rows}" }
     check(corpo.rows[3].valueText == "1.741 kcal") { "BMR formattato IT: ${corpo.rows[3]}" }
 
     val att = dash.sections[1]
-    check(att.big[0].valueText == "21.304" && att.big[0].fresh == FreshKind.FRESH && att.big[0].freshText == "oggi") { "passi di oggi verdi: ${att.big[0]}" }
+    check(att.big[0].valueText == "21.304" && att.big[0].fresh == FreshKind.FRESH && att.big[0].fresh.ledGreen()) { "passi di oggi LED verde: ${att.big[0]}" }
     check(att.big[2].valueText == "3.637") { "kcal totali: ${att.big[2]}" }
     check(att.rows.map { it.label } == listOf("Minuti attivi") && att.rows[0].valueText == "96") {
         "senza split reale niente righe cardio/quotidiani inventate; minuti attivi = somma stesso giorno: ${att.rows}" }
@@ -49,7 +49,7 @@ fun main() {
 
     val salute = dash.sections[2]
     val spo2 = salute.rows.first { it.label == "SpO2 media notte" }
-    check(spo2.valueText == "N/D" && spo2.fresh == FreshKind.MISSING && spo2.freshText == "mai arrivato") {
+    check(spo2.valueText == "N/D" && spo2.fresh == FreshKind.MISSING && !spo2.fresh.ledGreen()) {
         "dato mai arrivato: riga breve rossa, nessun paragrafo tecnico: $spo2" }
     check(salute.rows.none { it.label.contains("Temperatura") }) {
         "temperatura: nessun codice nel backend, riga non inventata" }
@@ -65,7 +65,7 @@ fun main() {
     check(diarioSec.note == "Residuo: 1.460 kcal") { "residuo diario: ${diarioSec.note}" }
 
     // Nessun testo tecnico da analisi/trend deve poter comparire in Home.
-    val allTexts = dash.sections.flatMap { s -> s.big + s.rows }.flatMap { listOf(it.label, it.valueText, it.freshText) } +
+    val allTexts = dash.sections.flatMap { s -> s.big + s.rows }.flatMap { listOf(it.label, it.valueText) } +
         dash.sections.mapNotNull { it.note }
     check(allTexts.none { it.contains("NON calcolabile") || it.contains("baseline") || it.contains("minimo") }) {
         "nessun paragrafo tecnico in dashboard: $allTexts" }
@@ -79,10 +79,10 @@ fun main() {
     check(empty.sections[0].big.all { it.fresh == FreshKind.MISSING }) { "vuoto: freschezza MISSING ovunque nel corpo" }
 
     // Freschezza: confini esatti.
-    check(freshnessFor("2026-12-24", todayIso) == (FreshKind.FRESH to "oggi")) { "oggi fresco" }
-    check(freshnessFor("2026-12-23", todayIso) == (FreshKind.STALE to "fermo da ieri")) { "ieri fermo da ieri" }
-    check(freshnessFor("2026-12-20", todayIso) == (FreshKind.STALE to "fermo da 4 giorni")) { "4 giorni" }
-    check(freshnessFor(null, todayIso) == (FreshKind.MISSING to "mai arrivato")) { "null mai arrivato" }
+    check(freshnessFor("2026-12-24", todayIso) == FreshKind.FRESH) { "oggi LED verde" }
+    check(freshnessFor("2026-12-23", todayIso) == FreshKind.STALE) { "ieri LED rosso (fermo)" }
+    check(freshnessFor("2026-12-20", todayIso) == FreshKind.STALE) { "4 giorni LED rosso" }
+    check(freshnessFor(null, todayIso) == FreshKind.MISSING) { "null LED rosso (mai arrivato)" }
 
     // Integrazione assemblatore: la Home porta la dashboard e l'analisi
     // resta calcolata (consultabile fuori dalla Home).
