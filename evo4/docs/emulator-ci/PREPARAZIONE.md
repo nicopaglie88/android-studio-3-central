@@ -1012,3 +1012,8 @@ strumentato è stato eseguito.
   fresca con esito stantio, o viceversa).
   Scenari (11), artefatti schermate chiave (7) e regressioni
   da campo (3) invariati.
+
+## Aggiunto ai passi 467-470
+
+- Scenario `schermate_chiave` esteso: dashboard Home a sezioni (467), freschezza solo a LED e navigazione per data (468), barra inferiore fluttuante stile EVO 2.0 (469) — tre chiusure da collaudo reale che non avevano asserzioni nel piano — e stato fetcher in Evoluzione con l'ultima lettura grezzi reale o freschezza dichiarata non presunta (470, `statusTextWithLastRaw` da `latestFetchedAtIso`).
+  Scenari (11), artefatti schermate chiave (7) e regressioni da campo (3) invariati.

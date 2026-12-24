@@ -1272,7 +1272,7 @@ class EvoluzioneViewModel(
             hcStatusText = hcStatusText,
             hcSummary = hcSummary,
             hcRunning = hcRunning,
-            ghStatusText = GoogleHealthImport.statusText(ghServerConfigured, googleHealthOauthConsentGranted),
+            ghStatusText = GoogleHealthImport.statusTextWithLastRaw(ghServerConfigured, googleHealthOauthConsentGranted, ghRawLastBuild?.latestFetchedAtIso),
             ghSummary = ghSummary,
             ghRunning = ghRunning,
             // Passi 248-250: esito dell'ultimo giro grezzi se presente;

@@ -95,6 +95,32 @@ object GoogleHealthImport {
         else -> "Collegata"
     }
 
+    /**
+     * Stato con l'ULTIMA LETTURA GREZZI REALE (passo 470, stati onesti
+     * fetcher): «Collegata» da sola dice solo che fetcher e consenso
+     * sono verificati (passo 415), non che i dati siano freschi. Se in
+     * questa sessione un giro grezzi ha portato un istante reale
+     * (latestFetchedAtIso dell'archivio), lo stato lo dichiara; se
+     * nessun giro e' ancora avvenuto, lo stato dichiara che la
+     * freschezza NON e' presunta, mai un'ora inventata. Prerequisiti
+     * mancanti: testo invariato di [statusText].
+     */
+    fun statusTextWithLastRaw(
+        serverConfigured: Boolean,
+        oauthConsentGranted: Boolean,
+        latestFetchedAtIso: String?,
+    ): String {
+        if (!isConnected(serverConfigured, oauthConsentGranted)) {
+            return statusText(serverConfigured, oauthConsentGranted)
+        }
+        val latest = latestFetchedAtIso?.trim()?.takeIf { it.isNotEmpty() }
+        return if (latest == null) {
+            "Collegata — ultima lettura grezzi non ancora vista in questa sessione: freschezza non presunta"
+        } else {
+            "Collegata — ultimo dato grezzi: $latest"
+        }
+    }
+
     /** Finestra import: stesse regole della sync (1..31 giorni, data ISO), ordine crescente. */
     fun windowDates(endIso: String, days: Int = IMPORT_DAYS): List<String> =
         SyncCoordinator.recentDates(endIso, days)
