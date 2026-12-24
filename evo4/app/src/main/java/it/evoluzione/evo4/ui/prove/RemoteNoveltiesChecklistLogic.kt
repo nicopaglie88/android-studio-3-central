@@ -1,10 +1,10 @@
 package it.evoluzione.evo4.ui.prove
 
 /**
- * CHECKLIST DI VERIFICA REMOTA DELLE NOVITA' 784-822 (passo 475,
- * estesa ai passi 478, 480, 481, 482, 483, 484, 485 e 492 e al lotto 509 con le novita' 816-822 e misure corpo; preparazione alla
+ * CHECKLIST DI VERIFICA REMOTA DELLE NOVITA' 784-825 (passo 475,
+ * estesa ai passi 478, 480, 481, 482, 483, 484, 485 e 492, al lotto 509 con le novita' 816-822 e misure corpo e al lotto 512 con le novita' 825 (innesco storico CORPO dai lotti 510/511); preparazione alla
  * prossima sessione remota concordata sul S25).
- * - elenca SOLO le novita' chiuse su host nelle release 784-822 che
+ * - elenca SOLO le novita' chiuse su host nelle release 784-825 che
  *   restano dichiarate «non provate» nel cancello di release: cosa
  *   guardare a vista sul dispositivo e cosa deve risultare;
  * - una voce risulta verificata SOLO se il suo id viene dichiarato
@@ -186,6 +186,20 @@ val RemoteNoveltiesChecklist: List<RemoteNoveltyItem> = listOf(
         whatToCheck = "In Evoluzione avviare la sincronizzazione (tasto Aggiorna), poi aprire Oggi e guardare la sezione CORPO",
         expected = "CORPO mostra l'ultimo set reale della bilancia (grasso, muscolo, acqua, massa ossea, grasso viscerale) anche se vecchio di settimane, con LED rosso se oltre 7 giorni; una pesata con composizione a zero non sostituisce mai l'ultimo valore reale; il peso di oggi resta con LED verde",
     ),
+    RemoteNoveltyItem(
+        itemId = "NOV-825-AGGIORNA-STORICO",
+        release = "EVO4-825+",
+        title = "Tasto Aggiorna in Home: scarico storico e ricarica automatica",
+        whatToCheck = "In Home toccare la riga Aggiorna (Zepp/Health), attendere la fine del giro senza cambiare schermata, poi leggere il testo di esito in Evoluzione",
+        expected = "Al termine del giro la Home si ricarica da sola e la sezione CORPO mostra l'ultimo set reale della bilancia (grasso 31,7%, muscolo 51,7 kg, acqua 48,7%, massa ossea 3,1 kg, grasso viscerale 14) con LED rosso perche' vecchio di oltre 7 giorni; il testo di esito dichiara anche lo scarico storico da ottobre 2026, mai la parola aggiornato prima che i dati nuovi siano arrivati e letti in app",
+    ),
+    RemoteNoveltyItem(
+        itemId = "NOV-825-HOME-AUTOSYNC",
+        release = "EVO4-825+",
+        title = "Apertura Home: scarico storico automatico se CORPO e' vuoto o vecchio",
+        whatToCheck = "Aprire l'app su Oggi senza passare da Evoluzione, con lo store locale CORPO vuoto oppure con l'ultimo set vecchio di oltre 7 giorni",
+        expected = "La Home si mostra subito dai dati locali senza bloccarsi; lo scarico storico parte da solo una sola volta nella sessione e al termine la sezione CORPO si popola con l'ultimo valore reale per metrica e LED a tre bande (verde oggi, giallo 1-7 giorni, rosso oltre 7 giorni); con un set recente (entro 7 giorni) o senza sessione remota nessun giro parte",
+    ),
 )
 
 data class RemoteNoveltiesState(
@@ -221,11 +235,11 @@ fun buildRemoteNoveltiesState(declaredVerifiedIds: List<String>): RemoteNoveltie
         allVerified = all,
         statusText = when {
             verified.isEmpty() ->
-                "Verifica remota novita' 784-822: ${RemoteNoveltiesChecklist.size} voci preparate, 0 verificate a vista — tutte NON provate sul dispositivo, mai presunte"
+                "Verifica remota novita' 784-825: ${RemoteNoveltiesChecklist.size} voci preparate, 0 verificate a vista — tutte NON provate sul dispositivo, mai presunte"
             all ->
-                "Verifica remota novita' 784-822: tutte le ${verified.size} voci dichiarate verificate a vista sul dispositivo"
+                "Verifica remota novita' 784-825: tutte le ${verified.size} voci dichiarate verificate a vista sul dispositivo"
             else ->
-                "Verifica remota novita' 784-822: ${verified.size}/${RemoteNoveltiesChecklist.size} voci dichiarate verificate a vista; le altre restano NON provate, mai presunte"
+                "Verifica remota novita' 784-825: ${verified.size}/${RemoteNoveltiesChecklist.size} voci dichiarate verificate a vista; le altre restano NON provate, mai presunte"
         },
     )
 }
