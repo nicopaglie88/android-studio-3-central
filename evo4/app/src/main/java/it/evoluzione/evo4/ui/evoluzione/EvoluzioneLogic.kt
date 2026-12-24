@@ -82,6 +82,10 @@ data class EvoluzioneUiState(
     val checklistText: String? = null,
     /** Dettaglio analisi tecnica del mattino (passo 471, MorningDetailLogic); null = non calcolata. */
     val morningText: String? = null,
+    /** Stato onesto del tasto «Aggiorna» entrambi i canali (passo 479, ManualRefreshLogic); null = mai premuto in questa sessione. */
+    val manualRefreshText: String? = null,
+    /** True mentre il tasto «Aggiorna» sta eseguendo la rilettura locale: niente doppie richieste. */
+    val manualRefreshRunning: Boolean = false,
 )
 
 /** Etichetta del pulsante di sync manuale: dichiara la finestra reale sincronizzata. */
@@ -113,6 +117,8 @@ fun buildEvoluzioneState(
     ghRawImportLabel: String = it.evoluzione.evo4.data.googlehealth.GoogleHealthRawTransport.RAW_IMPORT_LABEL,
     checklistText: String? = null,
     morningText: String? = null,
+    manualRefreshText: String? = null,
+    manualRefreshRunning: Boolean = false,
 ): EvoluzioneUiState {
     val bySource = statuses.associateBy { it.source }
     val rows = EvoluzioneCatalog.map { entry ->
@@ -147,7 +153,8 @@ fun buildEvoluzioneState(
         hcCanRequestPermissions = hcCanRequestPermissions, hcRequestText = hcRequestText,
         ghStatusText = ghStatusText, ghSummary = ghSummary, ghRunning = ghRunning,
         ghRawText = ghRawText, ghRawRunning = ghRawRunning, ghRawImportLabel = ghRawImportLabel,
-        checklistText = checklistText, morningText = morningText)
+        checklistText = checklistText, morningText = morningText,
+        manualRefreshText = manualRefreshText, manualRefreshRunning = manualRefreshRunning)
 }
 
 /** Stato attuale reale dell'app: nessuna fonte collegata finché un collegamento reale non esiste. */
@@ -170,8 +177,10 @@ fun currentEvoluzioneState(
     ghRawImportLabel: String = it.evoluzione.evo4.data.googlehealth.GoogleHealthRawTransport.RAW_IMPORT_LABEL,
     checklistText: String? = null,
     morningText: String? = null,
+    manualRefreshText: String? = null,
+    manualRefreshRunning: Boolean = false,
 ): EvoluzioneUiState =
     buildEvoluzioneState(statuses, syncWatermarkId, localDays, lastSyncSummary, syncRunning,
         hcStatusText, hcSummary, hcRunning, hcCanRequestPermissions, hcRequestText,
         ghStatusText, ghSummary, ghRunning, ghRawText, ghRawRunning, ghRawImportLabel, checklistText,
-        morningText)
+        morningText, manualRefreshText, manualRefreshRunning)

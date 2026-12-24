@@ -1058,3 +1058,9 @@ strumentato è stato eseguito.
 - Checklist di verifica remota ESTESA alle novita' 793-794 (RemoteNoveltiesChecklistLogic): da 9 a 12 voci — NOV-793-CHECKLIST (checklist consultabile in app, dichiarazioni persistite), NOV-794-BARRA2 (barra allungata/risollevata, 5 voci intere senza scorrimento), NOV-794-DIARIO (ricerca alimenti nel modulo del Diario). Le dichiarazioni gia' salvate per le voci 784-791 restano valide (parse canonico in ordine checklist); le nuove voci partono NON verificate, mai presunte.
 - Scenario `schermate_chiave` esteso con l'asserzione 478 (checklist 784-794, 12 voci, dichiarazioni legacy valide).
   Scenari (11), artefatti schermate chiave (7) e regressioni da campo (3) invariati.
+
+## Aggiunto al passo 479
+
+- Tasto «Aggiorna» per entrambi i canali in Evoluzione (ManualRefreshLogic, decisione Nicola 2026-12-24 08:01): un solo comando — rilettura immediata Health Connect sul telefono + stato onesto del segnalino server on-demand per Google Health e Zepp (contratto payload in ManualRefreshLogic.signalPayload). Finche' il segnalino lato backend non e' attivo (lavoro delle linee fetcher Google e ponte Zepp), lo stato dichiara NOT_CONFIGURED: richiesta server NON registrata, mai il contrario. «Aggiornato» solo con prova: giro grezzi reale con istante posteriore alla richiesta letto in app (isUpdated). Cadenza automatica esistente invariata.
+- Scenario `schermate_chiave` esteso con l'asserzione 479 (tasto Aggiorna, stati onesti, mai «aggiornato» alla sola pressione).
+  Scenari (11), artefatti schermate chiave (7) e regressioni da campo (3) invariati.

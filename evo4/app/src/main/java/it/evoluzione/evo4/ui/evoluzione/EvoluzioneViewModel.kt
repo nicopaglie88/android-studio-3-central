@@ -623,6 +623,10 @@ class EvoluzioneViewModel(
     private var hcMissing: Set<String> = emptySet()
     private var ghSummary: String? = null
     private var ghRunning: Boolean = false
+    /** Passo 479: stato onesto del tasto «Aggiorna» entrambi i canali (ManualRefreshLogic). */
+    private var manualRefreshText: String? = null
+    private var manualRefreshRunning: Boolean = false
+    private var manualRefreshRequestedAtIso: String? = null
     private var ghRawResultText: String? = null
     /** Passo 421: avviso di ripresa grezzi dichiarato in schermata (null = nessun parziale). */
     private var ghRawResumeNoticeText: String? = null
@@ -916,6 +920,36 @@ class EvoluzioneViewModel(
             hcRunning = false
             refresh(today)
         }
+    }
+
+    /**
+     * Tasto «Aggiorna» entrambi i canali (passo 479, decisione Nicola
+     * 2026-12-24 08:01): (a) rilegge SUBITO Health Connect riusando
+     * [importHealthConnect] (stesso percorso provato, inclusa la bilancia
+     * Zepp come fonte distinta); (b) per il segnalino server l'app NON ha
+     * ancora un canale di registrazione attivo: lo stato dichiara
+     * NOT_CONFIGURED (richiesta server NON registrata, mai il contrario).
+     * Il segnalino lato backend (tabella/controllo a ogni giro) e' lavoro
+     * delle linee fetcher Google e ponte Zepp, registrato in work-state;
+     * quando quelle linee lo accendono, qui bastera' portare l'esito reale
+     * REGISTERED/NETWORK_ERROR da ManualRefreshLogic. «Aggiornato» si
+     * dichiara solo in refresh() se un giro grezzi reale posteriore alla
+     * richiesta viene letto in app (ManualRefreshLogic.isUpdated).
+     * Doppia pressione mentre la rilettura locale gira = ignorata.
+     */
+    fun manualRefresh(today: LocalDate = LocalDate.now()) {
+        if (manualRefreshRunning || hcRunning) return
+        manualRefreshRunning = true
+        manualRefreshRequestedAtIso = java.time.Instant.now().toString()
+        _state.value = _state.value?.copy(manualRefreshRunning = true)
+        importHealthConnect(today)
+        manualRefreshText = ManualRefreshLogic.statusText(
+            RefreshSignalOutcome.NOT_CONFIGURED,
+            manualRefreshRequestedAtIso!!,
+            hcReadDone = healthConnectReader != null,
+        )
+        manualRefreshRunning = false
+        viewModelScope.launch { refresh(today) }
     }
 
     /**
@@ -1236,6 +1270,11 @@ class EvoluzioneViewModel(
         val morningText471 = morningDetailText(
             buildMorningDetail(morningHistory, morningDiaries, today.toString())
         )
+        // Passo 479: «aggiornato» solo con prova — un giro grezzi reale
+        // posteriore alla richiesta del tasto «Aggiorna» letto in app.
+        if (ManualRefreshLogic.isUpdated(manualRefreshRequestedAtIso, ghRawLastBuild?.latestFetchedAtIso)) {
+            manualRefreshText = ManualRefreshLogic.updatedText(ghRawLastBuild!!.latestFetchedAtIso)
+        }
         val checklistBaseEvidence = ChecklistEvidence(
             rawReadOk = ghRawLastBuild != null,
             hcImportOk = hcLastAggregates.isNotEmpty(),
@@ -1327,6 +1366,8 @@ class EvoluzioneViewModel(
             // sugli stati reali di Aggiornamenti/Allegati.
             checklistText = checklistTextFull,
             morningText = morningText471,
+            manualRefreshText = manualRefreshText,
+            manualRefreshRunning = manualRefreshRunning,
             hcCanRequestPermissions = availability != null &&
                 HealthConnectPermissionRequest.canRequest(availability, hcMissing),
             hcRequestText = availability?.let {

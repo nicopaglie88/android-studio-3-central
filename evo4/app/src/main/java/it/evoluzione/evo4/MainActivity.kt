@@ -1982,6 +1982,7 @@ class MainActivity : ComponentActivity() {
                         EvoluzioneScreen(currentEvo,
                             onBack = { showEvoluzione = false; viewModel.load() },
                             onSyncNow = { evoluzioneViewModel.syncNow() },
+                            onManualRefresh = { evoluzioneViewModel.manualRefresh() },
                             onImportHealthConnect = { evoluzioneViewModel.importHealthConnect() },
                             onImportGoogleHealth = { evoluzioneViewModel.importGoogleHealth() },
                             onImportGoogleHealthRaw = { evoluzioneViewModel.importGoogleHealthRaw() },
