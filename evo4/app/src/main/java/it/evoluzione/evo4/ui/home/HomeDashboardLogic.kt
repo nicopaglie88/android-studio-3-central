@@ -47,12 +47,39 @@ enum class FreshKind { FRESH, STALE, MISSING }
 /** LED acceso verde solo se il dato e' aggiornato; altrimenti rosso. */
 fun FreshKind.ledGreen(): Boolean = this == FreshKind.FRESH
 
+/**
+ * Banda LED a tre colori (lotto 493): vale SOLO per la sezione CORPO
+ * (bilancia Zepp), regola dettata da Nicola il 2026-12-24 16:55 —
+ * VERDE = misura di oggi; GIALLO = vecchia da 1 a 7 giorni di
+ * calendario; ROSSO = piu' vecchia di 7 giorni o mai arrivata.
+ * Le altre sezioni restano verde/rosso via [FreshKind].
+ */
+enum class LedBand { GREEN, YELLOW, RED }
+
+fun bodyLedBand(recordDate: String?, referenceIso: String): LedBand {
+    if (recordDate == null) return LedBand.RED
+    val days = runCatching {
+        java.time.temporal.ChronoUnit.DAYS.between(LocalDate.parse(recordDate), LocalDate.parse(referenceIso))
+    }.getOrNull() ?: return LedBand.RED
+    return when {
+        days <= 0L -> LedBand.GREEN
+        days <= 7L -> LedBand.YELLOW
+        else -> LedBand.RED
+    }
+}
+
 data class DashMetric(
     val label: String,
     /** Testo valore gia' formattato IT; «N/D» se il dato non e' mai arrivato. */
     val valueText: String,
     /** Solo stato LED: FRESH = LED verde, STALE/MISSING = LED rosso. */
     val fresh: FreshKind,
+    /**
+     * Banda LED effettiva da disegnare: per le metriche CORPO e' la
+     * banda a tre colori di [bodyLedBand]; per le altre e' derivata
+     * da [fresh] (verde/rosso). Default = derivata da fresh.
+     */
+    val ledBand: LedBand = if (fresh == FreshKind.FRESH) LedBand.GREEN else LedBand.RED,
 )
 
 data class DashSection(
@@ -116,6 +143,12 @@ fun buildDashboard(
     requirementKcal: Double?,
     stepsSplit: Pair<Double, Double>? = null,
     selectedIso: String = todayIso,
+    /** Profilo BMR calcolato (lotto 493): altezza/anno/sesso da Impostazioni. */
+    heightCm: Int? = null,
+    birthYear: Int? = null,
+    sex: String? = null,
+    /** Minuti da mezzanotte per il BMR pro-rata; null = mezzanotte (0). */
+    nowMinutesOfDay: Int? = null,
 ): HomeDashboard {
     // Vista di un altro giorno: solo i valori di quel giorno esatto.
     val exactDate: String? = if (selectedIso != todayIso) selectedIso else null
@@ -138,22 +171,49 @@ fun buildDashboard(
     fun decFmt(unit: String = ""): (Double) -> String = { v -> fmtDecIT(v) + unit }
 
     // ---- CORPO (fonte = origine reale del record peso) ----
+    // Regola LED CORPO (Nicola 2026-12-24 16:55, lotto 493): ogni
+    // metrica usa la SUA ultima rilevazione (latestOf per-metrica, gia'
+    // indipendente) e il LED a tre bande per eta' del dato.
+    fun bodyMetric(label: String, latest: LatestValue?, format: (Double) -> String): DashMetric {
+        val base = metric(label, latest, format)
+        return base.copy(ledBand = bodyLedBand(latest?.date, referenceIso))
+    }
     val weight = latestOf("weight_kg")
     val bodySource = weight?.let {
         if (it.source == "zepp") "Bilancia Zepp" else sourceLabelFor(it.source)
     } ?: "Bilancia Zepp"
+    // BMR CALCOLATO dall'app (Mifflin-St Jeor, lotto 493): se il
+    // profilo e' completo sostituisce in CORPO il BMR della bilancia;
+    // il bilancio energetico del Diario usa SOLO quello calcolato.
+    val activeKcalLatest = latestOf("active_calories_kcal")
+    val energyBalance: EnergyBalance? = if (exactDate == null) {
+        computeEnergyBalance(
+            weightKg = weight?.value,
+            heightCm = heightCm, birthYear = birthYear, sex = sex,
+            referenceIso = referenceIso,
+            nowMinutesOfDay = nowMinutesOfDay ?: 0,
+            activeKcal = activeKcalLatest?.value,
+        )
+    } else null
+    val computedBmrMetric: DashMetric? = energyBalance?.let { eb ->
+        DashMetric(
+            "Metabolismo basale (calcolato)", "${fmtIntIT(eb.bmrKcal)} kcal",
+            freshnessFor(weight?.date, referenceIso),
+            ledBand = bodyLedBand(weight?.date, referenceIso),
+        )
+    }
     val corpo = DashSection(
         title = "CORPO", sourceLabel = bodySource,
         big = listOf(
-            metric("Peso", weight, decFmt(" kg")),
-            metric("Grasso", latestOf("fat_percent"), decFmt(" %")),
-            metric("Muscolo", latestOf("muscle_mass_kg", "skeletal_muscle_kg"), decFmt(" kg")),
+            bodyMetric("Peso", weight, decFmt(" kg")),
+            bodyMetric("Grasso", latestOf("fat_percent"), decFmt(" %")),
+            bodyMetric("Muscolo", latestOf("muscle_mass_kg", "skeletal_muscle_kg"), decFmt(" kg")),
         ),
         rows = listOf(
-            metric("Acqua", latestOf("water_percent"), decFmt(" %")),
-            metric("Massa ossea", latestOf("bone_mass_kg"), decFmt(" kg")),
-            metric("Grasso viscerale", latestOf("visceral_fat"), intFmt()),
-            metric("Metabolismo basale", latestOf("bmr_kcal"), intFmt(" kcal")),
+            bodyMetric("Acqua", latestOf("water_percent"), decFmt(" %")),
+            bodyMetric("Massa ossea", latestOf("bone_mass_kg"), decFmt(" kg")),
+            bodyMetric("Grasso viscerale", latestOf("visceral_fat"), intFmt()),
+            computedBmrMetric ?: bodyMetric("Metabolismo basale", latestOf("bmr_kcal"), intFmt(" kcal")),
         ),
     )
 
@@ -178,7 +238,8 @@ fun buildDashboard(
         actRows += DashMetric("Passi cardio (sedute)", fmtIntIT(stepsSplit.first), kind)
         actRows += DashMetric("Passi quotidiani", fmtIntIT(stepsSplit.second), kind)
     }
-    actRows += metric("Minuti attivi", activeMin, intFmt())
+    // Ore attive (lotto 493, punto C5): le ORE dai minuti attivi reali.
+    actRows += metric("Ore attive", activeMin) { fmtDurationMin(it) }
     val attivita = DashSection(
         title = "ATTIVITÀ", sourceLabel = actSource,
         big = listOf(
@@ -224,27 +285,41 @@ fun buildDashboard(
         ),
     )
 
-    // ---- DIARIO (del giorno mostrato) ----
+    // ---- DIARIO (del giorno mostrato) — PRIMA sezione (lotto 493) ----
+    // Bilancio energetico stile EVO 2.0: ASSUNTE e DISPENDIO. Il
+    // dispendio usa il BMR CALCOLATO dall'app (mai Zepp/Google):
+    // «fino a ora» = BMR pro-rata da mezzanotte + attive reali;
+    // «presunto fine giornata» = BMR 24 ore + attive accumulate.
+    // Senza profilo completo o senza attive reali: riga breve «N/D».
     val intake = diary.totalCaloriesKcal
     val diaryKind = if (diary.meals.isNotEmpty()) FreshKind.FRESH else FreshKind.MISSING
+    val activeKind = freshnessFor(activeKcalLatest?.date, referenceIso)
+    val diarioRows = mutableListOf<DashMetric>()
+    diarioRows += DashMetric("Assunte / Obiettivo",
+        if (requirementKcal != null) "${fmtIntIT(intake)} / ${fmtIntIT(requirementKcal)} kcal"
+        else "${fmtIntIT(intake)} kcal · obiettivo N/D",
+        diaryKind)
+    if (exactDate == null) {
+        diarioRows += DashMetric("Dispendio fino a ora",
+            energyBalance?.let { "${fmtIntIT(it.soFarKcal)} kcal" } ?: "N/D", activeKind)
+        diarioRows += DashMetric("Dispendio presunto fine giornata",
+            energyBalance?.let { "${fmtIntIT(it.projectedKcal)} kcal" } ?: "N/D", activeKind)
+    }
+    diarioRows += DashMetric("Proteine · Carbo · Grassi",
+        "${fmtIntIT(diary.totalProteinG)} · ${fmtIntIT(diary.totalCarbohydrateG)} · ${fmtIntIT(diary.totalFatG)} g",
+        diaryKind)
     val diario = DashSection(
-        title = if (exactDate == null) "DIARIO OGGI" else "DIARIO", sourceLabel = "Bilancio",
-        rows = listOf(
-            DashMetric("Assunte / Obiettivo",
-                if (requirementKcal != null) "${fmtIntIT(intake)} / ${fmtIntIT(requirementKcal)} kcal"
-                else "${fmtIntIT(intake)} kcal · obiettivo N/D",
-                diaryKind),
-            DashMetric("Proteine · Carbo · Grassi",
-                "${fmtIntIT(diary.totalProteinG)} · ${fmtIntIT(diary.totalCarbohydrateG)} · ${fmtIntIT(diary.totalFatG)} g",
-                diaryKind),
-        ),
+        title = if (exactDate == null) "DIARIO DI OGGI" else "DIARIO", sourceLabel = "Bilancio",
+        rows = diarioRows,
         progress = requirementKcal?.takeIf { it > 0 }?.let {
             (intake / it).toFloat().coerceIn(0f, 1f)
         },
         note = requirementKcal?.let { "Residuo: ${fmtIntIT(it - intake)} kcal" },
     )
 
-    val sections = listOf(corpo, attivita, salute, sonno, diario)
+    // Ordine sezioni (lotto 493, punto C): DIARIO DI OGGI, ATTIVITA',
+    // CORPO, SALUTE, SONNO. La riga «Aggiorna» resta in cima in Home.
+    val sections = listOf(diario, attivita, corpo, salute, sonno)
     // Stati canale per la riga «Aggiorna» (passo 480): Zepp = sezione
     // CORPO (bilancia), Health = ATTIVITA'/SALUTE/SONNO (Fitbit Air).
     return HomeDashboard(

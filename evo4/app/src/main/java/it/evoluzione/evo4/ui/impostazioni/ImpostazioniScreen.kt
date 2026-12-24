@@ -33,6 +33,7 @@ fun ImpostazioniScreen(
     state: ImpostazioniUiState,
     onBack: () -> Unit = {},
     onSave: (stepGoal: String, weeklyWorkouts: String, weightGoal: String) -> Unit = { _, _, _ -> },
+    onSaveProfile: (heightCm: String, birthYear: String, sex: String) -> Unit = { _, _, _ -> },
     groupsState: SettingsGroupsUiState? = null,
     onSetGroupsQuery: (String) -> Unit = {},
     onClearGroupsQuery: () -> Unit = {},
@@ -44,6 +45,9 @@ fun ImpostazioniScreen(
     var weight by remember(state.settings) {
         mutableStateOf(state.settings.weightGoalKg?.let { formatKgIt(it) } ?: "")
     }
+    var height by remember(state.settings) { mutableStateOf(state.settings.heightCm?.toString() ?: "") }
+    var birthYear by remember(state.settings) { mutableStateOf(state.settings.birthYear?.toString() ?: "") }
+    var sex by remember(state.settings) { mutableStateOf(state.settings.sex ?: "") }
     Scaffold(containerColor = EvoTokens.Bg) { padding ->
         Column(
             Modifier.padding(padding).verticalScroll(rememberScrollState())
@@ -83,6 +87,23 @@ fun ImpostazioniScreen(
                 Spacer(Modifier.height(AppDensity.CARD_SPACING_DP.dp))
                 Text("Salva obiettivi", style = MaterialTheme.typography.labelLarge, color = EvoTokens.Primary,
                     modifier = Modifier.clickable { onSave(stepGoal, weekly, weight) })
+                Spacer(Modifier.height(AppDensity.CARD_SPACING_DP.dp))
+                Text(state.profileText, style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver)
+                Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
+                OutlinedTextField(height, { height = it.filter { c -> c.isDigit() } },
+                    label = { Text("Altezza cm (100–250)") },
+                    singleLine = true, modifier = Modifier.fillMaxWidth())
+                Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
+                OutlinedTextField(birthYear, { birthYear = it.filter { c -> c.isDigit() } },
+                    label = { Text("Anno di nascita") },
+                    singleLine = true, modifier = Modifier.fillMaxWidth())
+                Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
+                OutlinedTextField(sex, { sex = it.filter { c -> c.isLetter() }.take(1) },
+                    label = { Text("Sesso per il BMR: M o F") },
+                    singleLine = true, modifier = Modifier.fillMaxWidth())
+                Spacer(Modifier.height(AppDensity.CARD_SPACING_DP.dp))
+                Text("Salva profilo", style = MaterialTheme.typography.labelLarge, color = EvoTokens.Primary,
+                    modifier = Modifier.clickable { onSaveProfile(height, birthYear, sex) })
                 val msg = state.savedMessage
                 if (msg != null) {
                     Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))

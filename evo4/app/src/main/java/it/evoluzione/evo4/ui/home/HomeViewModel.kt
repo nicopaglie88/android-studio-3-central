@@ -64,6 +64,7 @@ class HomeViewModel(
                     historySnapshots = historySnapshots,
                     historyDiaries = historyDiaries,
                     selectedIso = selectedIso,
+                    nowMinutesOfDay = java.time.LocalTime.now().let { it.hour * 60 + it.minute },
                     selectedSnapshot = if (selectedIso != todayIso) repository.snapshot(selectedIso) else null,
                     selectedDiary = if (selectedIso != todayIso) repository.diary(selectedIso) else null,
                 ),

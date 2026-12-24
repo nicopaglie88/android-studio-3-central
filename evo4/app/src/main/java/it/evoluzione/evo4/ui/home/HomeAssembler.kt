@@ -51,6 +51,8 @@ data class HomeWeekInput(
     val selectedIso: String? = null,
     val selectedSnapshot: DaySnapshot? = null,
     val selectedDiary: DayDiary? = null,
+    /** Minuti da mezzanotte (lotto 493): per il BMR pro-rata in Home. */
+    val nowMinutesOfDay: Int? = null,
 )
 
 fun sourceLabelFor(source: String): String = when (source) {
@@ -156,6 +158,10 @@ fun assembleHome(input: HomeWeekInput): HomeState {
             todayIso = todayIso,
             diary = input.diary,
             requirementKcal = requirement,
+            heightCm = input.settings.heightCm,
+            birthYear = input.settings.birthYear,
+            sex = input.settings.sex,
+            nowMinutesOfDay = input.nowMinutesOfDay,
         )
     } else {
         val selSnap = input.selectedSnapshot

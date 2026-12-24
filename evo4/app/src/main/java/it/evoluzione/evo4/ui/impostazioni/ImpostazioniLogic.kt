@@ -16,6 +16,15 @@ data class EvoSettings(
     val weeklyWorkoutsGoal: Int = DEFAULT_WEEKLY_WORKOUTS,
     /** Obiettivo peso in kg; null = non impostato (mai uno zero finto). */
     val weightGoalKg: Double? = null,
+    /**
+     * Profilo per il BMR calcolato dall'app (lotto 493, pacchetto
+     * 2026-12-24 17:36): altezza in cm, anno di nascita, sesso («M»/«F»).
+     * Tutti null finche' Nicola non li inserisce in app: MAI precompilati
+     * da valori noti fuori dall'app.
+     */
+    val heightCm: Int? = null,
+    val birthYear: Int? = null,
+    val sex: String? = null,
 ) {
     companion object {
         const val DEFAULT_STEP_GOAL = 10_000
@@ -26,7 +35,36 @@ data class EvoSettings(
         const val MAX_WEEKLY_WORKOUTS = 7
         const val MIN_WEIGHT_GOAL_KG = 30.0
         const val MAX_WEIGHT_GOAL_KG = 300.0
+        const val MIN_HEIGHT_CM = 100
+        const val MAX_HEIGHT_CM = 250
+        const val MIN_BIRTH_YEAR = 1920
+        const val MAX_BIRTH_YEAR = 2021
     }
+}
+
+/** Altezza cm: intero in [100,250]; vuoto = valido con null (campo cancellato). */
+fun parseHeightCm(text: String): Pair<Boolean, Int?> {
+    val t = text.trim()
+    if (t.isEmpty()) return true to null
+    val v = t.toIntOrNull()
+    return if (v != null && v in EvoSettings.MIN_HEIGHT_CM..EvoSettings.MAX_HEIGHT_CM) true to v
+    else false to null
+}
+
+/** Anno di nascita: intero in [1920,2021]; vuoto = valido con null. */
+fun parseBirthYear(text: String): Pair<Boolean, Int?> {
+    val t = text.trim()
+    if (t.isEmpty()) return true to null
+    val v = t.toIntOrNull()
+    return if (v != null && v in EvoSettings.MIN_BIRTH_YEAR..EvoSettings.MAX_BIRTH_YEAR) true to v
+    else false to null
+}
+
+/** Sesso per la formula BMR: «M» o «F»; vuoto = valido con null. */
+fun parseSex(text: String): Pair<Boolean, String?> {
+    val t = text.trim().uppercase()
+    if (t.isEmpty()) return true to null
+    return if (t == "M" || t == "F") true to t else false to null
 }
 
 /** Esito parse peso: valido con valore (null = obiettivo cancellato) oppure non valido. */
@@ -59,7 +97,10 @@ fun parseWeightGoal(text: String): WeightGoalParse {
 fun serializeSettings(s: EvoSettings): String = buildString {
     append("stepGoal=").append(s.stepGoal).append('\n')
     append("weeklyWorkouts=").append(s.weeklyWorkoutsGoal).append('\n')
-    append("weightGoalKg=").append(s.weightGoalKg?.toString().orEmpty())
+    append("weightGoalKg=").append(s.weightGoalKg?.toString().orEmpty()).append('\n')
+    append("heightCm=").append(s.heightCm?.toString().orEmpty()).append('\n')
+    append("birthYear=").append(s.birthYear?.toString().orEmpty()).append('\n')
+    append("sex=").append(s.sex.orEmpty())
 }
 
 /** Parse tollerante: ogni campo corrotto/mancante ricade sul SUO default. */
@@ -77,6 +118,18 @@ fun parseSettings(raw: String?): EvoSettings {
             "weightGoalKg" -> {
                 val p = parseWeightGoal(value)
                 if (p.valid) out.copy(weightGoalKg = p.value) else out
+            }
+            "heightCm" -> {
+                val (ok, v) = parseHeightCm(value)
+                if (ok) out.copy(heightCm = v) else out
+            }
+            "birthYear" -> {
+                val (ok, v) = parseBirthYear(value)
+                if (ok) out.copy(birthYear = v) else out
+            }
+            "sex" -> {
+                val (ok, v) = parseSex(value)
+                if (ok) out.copy(sex = v) else out
             }
             else -> out
         }
@@ -109,9 +162,33 @@ fun saveSettings(
     if (steps == null || weekly == null || !weight.valid) {
         return false to buildImpostazioni(current, savedMessage = "Valori non validi: non ho salvato nulla")
     }
-    val updated = EvoSettings(stepGoal = steps, weeklyWorkoutsGoal = weekly, weightGoalKg = weight.value)
+    // Il profilo (altezza/anno/sesso) si conserva: lo gestisce saveProfile.
+    val updated = current.copy(stepGoal = steps, weeklyWorkoutsGoal = weekly, weightGoalKg = weight.value)
     store.writeRaw(serializeSettings(updated))
     return true to buildImpostazioni(updated, savedMessage = "Obiettivi salvati su questo dispositivo")
+}
+
+/**
+ * Salvataggio del PROFILO BMR (lotto 493): altezza, anno di nascita,
+ * sesso. Campo vuoto = campo cancellato (valido); valore fuori range =
+ * salvataggio rifiutato, nulla scritto. Gli obiettivi restano invariati.
+ */
+fun saveProfile(
+    store: SettingsStore,
+    heightText: String,
+    birthYearText: String,
+    sexText: String,
+): Pair<Boolean, ImpostazioniUiState> {
+    val (hOk, h) = parseHeightCm(heightText)
+    val (yOk, y) = parseBirthYear(birthYearText)
+    val (sOk, s) = parseSex(sexText)
+    val current = parseSettings(store.readRaw())
+    if (!hOk || !yOk || !sOk) {
+        return false to buildImpostazioni(current, savedMessage = "Profilo non valido: non ho salvato nulla")
+    }
+    val updated = current.copy(heightCm = h, birthYear = y, sex = s)
+    store.writeRaw(serializeSettings(updated))
+    return true to buildImpostazioni(updated, savedMessage = "Profilo salvato su questo dispositivo")
 }
 
 fun formatIntIt(value: Int): String =
@@ -131,10 +208,17 @@ data class ImpostazioniUiState(
     val summaryText: String,
     val noteText: String,
     val savedMessage: String?,
+    /** Riga profilo BMR (lotto 493): altezza/anno/sesso o «non impostato». */
+    val profileText: String = "",
 )
 
 fun buildImpostazioni(settings: EvoSettings, savedMessage: String? = null): ImpostazioniUiState {
     val weightText = settings.weightGoalKg?.let { formatKgIt(it) } ?: "non impostato"
+    val profileParts = listOfNotNull(
+        settings.heightCm?.let { "altezza $it cm" },
+        settings.birthYear?.let { "nato nel $it" },
+        settings.sex?.let { if (it == "M") "uomo" else "donna" },
+    )
     return ImpostazioniUiState(
         settings = settings,
         stepGoalText = "Obiettivo passi giornalieri: ${formatIntIt(settings.stepGoal)}",
@@ -143,5 +227,7 @@ fun buildImpostazioni(settings: EvoSettings, savedMessage: String? = null): Impo
         summaryText = "Obiettivi personali salvati su questo dispositivo",
         noteText = "Obiettivi locali: non cambiano i dati sul server.",
         savedMessage = savedMessage,
+        profileText = if (profileParts.isEmpty()) "Profilo BMR: non impostato (altezza, anno di nascita, sesso)"
+            else "Profilo BMR: " + profileParts.joinToString(" · "),
     )
 }

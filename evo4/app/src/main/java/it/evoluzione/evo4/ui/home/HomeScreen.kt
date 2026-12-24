@@ -225,7 +225,13 @@ private fun LedDot(m: DashMetric) {
     // accanto al dato SOLO un LED piccolino — verde = aggiornato,
     // rosso = non aggiornato/fermo. Nessuna scritta di freschezza e
     // nessun testo colorato: valori e descrizioni restano normali.
-    val color = if (m.fresh.ledGreen()) EvoTokens.Primary else EvoTokens.Danger
+    // Eccezione CORPO (lotto 493, Nicola 2026-12-24 16:55): banda a
+    // tre colori — verde oggi, GIALLO 1-7 giorni, rosso oltre.
+    val color = when (m.ledBand) {
+        LedBand.GREEN -> EvoTokens.Primary
+        LedBand.YELLOW -> EvoTokens.Gold
+        LedBand.RED -> EvoTokens.Danger
+    }
     Box(Modifier.size(8.dp).clip(CircleShape).background(color))
 }
 

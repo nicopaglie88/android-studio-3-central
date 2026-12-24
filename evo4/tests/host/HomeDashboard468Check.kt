@@ -32,8 +32,8 @@ fun main() {
         "LED verde solo se aggiornato; STALE e MISSING = LED rosso" }
     val dashToday = buildDashboard(history, todayIso, diaryToday, 2700.0)
     check(dashToday.selectedIso == todayIso && dashToday.todayIso == todayIso) { "dashboard ancorata a oggi di default" }
-    check(dashToday.sections[0].big[0].valueText == "89,3 kg" && dashToday.sections[0].big[0].fresh == FreshKind.STALE) {
-        "vista oggi: ultimo dato reale (ieri) mostrato con LED rosso, mai finto di oggi: ${dashToday.sections[0].big[0]}" }
+    check(dashToday.sections[2].big[0].valueText == "89,3 kg" && dashToday.sections[2].big[0].fresh == FreshKind.STALE) {
+        "vista oggi: ultimo dato reale (ieri) mostrato, mai finto di oggi: ${dashToday.sections[2].big[0]}" }
     check(dashToday.sections[1].big[0].fresh == FreshKind.FRESH) { "passi di oggi: LED verde" }
     val allTexts = dashToday.sections.flatMap { s -> listOf(s.title, s.sourceLabel) + (s.big + s.rows).flatMap { listOf(it.label, it.valueText) } } +
         dashToday.sections.mapNotNull { it.note }
@@ -50,21 +50,21 @@ fun main() {
     // --- Vista giorno scelto: valori e LED di quel giorno ---
     val dash23 = buildDashboard(history, todayIso, diary23, 3637.0, selectedIso = "2026-12-23")
     check(dash23.selectedIso == "2026-12-23") { "dashboard del giorno scelto" }
-    check(dash23.sections[0].big[0].valueText == "89,3 kg" && dash23.sections[0].big[0].fresh == FreshKind.FRESH) {
-        "giorno scelto: peso di quel giorno con LED verde (presente quel giorno): ${dash23.sections[0].big[0]}" }
+    check(dash23.sections[2].big[0].valueText == "89,3 kg" && dash23.sections[2].big[0].fresh == FreshKind.FRESH) {
+        "giorno scelto: peso di quel giorno con LED verde (presente quel giorno): ${dash23.sections[2].big[0]}" }
     check(dash23.sections[1].big[0].valueText == "N/D" && dash23.sections[1].big[0].fresh == FreshKind.MISSING) {
         "giorno scelto: passi assenti quel giorno = N/D con LED rosso, NON i passi di oggi: ${dash23.sections[1].big[0]}" }
-    check(dash23.sections[3].big[0].valueText == "N/D" && dash23.sections[3].big[0].fresh == FreshKind.MISSING) {
-        "giorno scelto: sonno assente quel giorno = LED rosso: ${dash23.sections[3].big[0]}" }
-    check(dash23.sections[4].title == "DIARIO" && dash23.sections[4].rows[0].valueText == "2.000 / 3.637 kcal"
-        && dash23.sections[4].rows[0].fresh == FreshKind.FRESH) {
-        "diario del giorno scelto con i suoi pasti e il suo obiettivo: ${dash23.sections[4]}" }
+    check(dash23.sections[4].big[0].valueText == "N/D" && dash23.sections[4].big[0].fresh == FreshKind.MISSING) {
+        "giorno scelto: sonno assente quel giorno = LED rosso: ${dash23.sections[4].big[0]}" }
+    check(dash23.sections[0].title == "DIARIO" && dash23.sections[0].rows[0].valueText == "2.000 / 3.637 kcal"
+        && dash23.sections[0].rows[0].fresh == FreshKind.FRESH) {
+        "diario del giorno scelto con i suoi pasti e il suo obiettivo: ${dash23.sections[0]}" }
 
     // Giorno senza nulla: tutto N/D LED rosso, diario vuoto onesto.
     val dash20 = buildDashboard(history, todayIso, DayDiary("2026-12-20", emptyList()), null, selectedIso = "2026-12-20")
     check(dash20.sections.all { s -> (s.big + s.rows).all { it.fresh != FreshKind.FRESH } }) {
         "giorno vuoto: nessun LED verde: ${dash20.sections}" }
-    check(dash20.sections[4].progress == null) { "giorno vuoto: diario senza barra inventata" }
+    check(dash20.sections[0].progress == null) { "giorno vuoto: diario senza barra inventata" }
 
     // --- Integrazione assemblatore: selectedIso passa dal ViewModel ---
     val st = assembleHome(HomeWeekInput(d24, diaryToday, listOf(d24), mapOf(todayIso to diaryToday),
@@ -72,14 +72,14 @@ fun main() {
         sync = SyncStripState(SyncKind.NOT_CONNECTED, "x"),
         historySnapshots = history, historyDiaries = mapOf(todayIso to diaryToday),
         selectedIso = "2026-12-23", selectedSnapshot = d23, selectedDiary = diary23))
-    check(st.dashboard!!.selectedIso == "2026-12-23" && st.dashboard!!.sections[0].big[0].valueText == "89,3 kg"
-        && st.dashboard!!.sections[0].big[0].fresh == FreshKind.FRESH) {
+    check(st.dashboard!!.selectedIso == "2026-12-23" && st.dashboard!!.sections[2].big[0].valueText == "89,3 kg"
+        && st.dashboard!!.sections[2].big[0].fresh == FreshKind.FRESH) {
         "assemblatore: dashboard del giorno scelto dai dati di quel giorno: ${st.dashboard}" }
     val stToday = assembleHome(HomeWeekInput(d24, diaryToday, listOf(d24), mapOf(todayIso to diaryToday),
         listOf("2026-12-23" to 89.3), hasAnyPlan = true, inProgressWorkout = null,
         sync = SyncStripState(SyncKind.NOT_CONNECTED, "x"),
         historySnapshots = history, historyDiaries = mapOf(todayIso to diaryToday)))
-    check(stToday.dashboard!!.selectedIso == todayIso && stToday.dashboard!!.sections[0].big[0].fresh == FreshKind.STALE) {
+    check(stToday.dashboard!!.selectedIso == todayIso && stToday.dashboard!!.sections[2].big[0].fresh == FreshKind.STALE) {
         "assemblatore senza scelta: vista oggi invariata (ultimo dato, LED rosso se fermo)" }
 
     println("HomeDashboard468Check OK: LED-only (verde aggiornato / rosso fermo o mai arrivato, nessuna scritta di freschezza, nessun testo colorato), navigazione per data (frecce, avanti bloccata a oggi, etichetta IT), vista giorno scelto con valori e LED di quel giorno (assente = N/D LED rosso, mai valori di oggi), diario del giorno scelto, integrazione assemblatore")

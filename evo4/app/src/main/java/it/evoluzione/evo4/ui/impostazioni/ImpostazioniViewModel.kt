@@ -24,4 +24,11 @@ class ImpostazioniViewModel(private val store: SettingsStore) : ViewModel() {
         _state.value = newState
         return saved
     }
+
+    /** Profilo BMR (lotto 493): altezza/anno di nascita/sesso per il calcolo in Home. */
+    fun saveProfile(heightText: String, birthYearText: String, sexText: String): Boolean {
+        val (saved, newState) = saveProfile(store, heightText, birthYearText, sexText)
+        _state.value = newState
+        return saved
+    }
 }

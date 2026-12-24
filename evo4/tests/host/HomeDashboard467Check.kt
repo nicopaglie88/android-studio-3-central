@@ -27,10 +27,10 @@ fun main() {
     val diary = DayDiary(todayIso, listOf(meal("m", todayIso, 1240.0, 92.0, 118.0, 41.0)))
 
     val dash = buildDashboard(listOf(yesterday, today), todayIso, diary, 2700.0)
-    check(dash.sections.map { it.title } == listOf("CORPO", "ATTIVITÀ", "SALUTE", "SONNO", "DIARIO OGGI")) {
+    check(dash.sections.map { it.title } == listOf("DIARIO DI OGGI", "ATTIVITÀ", "CORPO", "SALUTE", "SONNO")) {
         "sezioni del disegno in ordine: ${dash.sections.map { it.title }}" }
 
-    val corpo = dash.sections[0]
+    val corpo = dash.sections[2]
     check(corpo.sourceLabel == "Bilancia Zepp") { "fonte corpo dall'origine reale del record peso: ${corpo.sourceLabel}" }
     check(corpo.big.map { it.valueText } == listOf("89,3 kg", "31,7 %", "51,7 kg")) { "corpo grandi: ${corpo.big}" }
     check(corpo.big.all { it.fresh == FreshKind.STALE && !it.fresh.ledGreen() }) {
@@ -41,13 +41,13 @@ fun main() {
     val att = dash.sections[1]
     check(att.big[0].valueText == "21.304" && att.big[0].fresh == FreshKind.FRESH && att.big[0].fresh.ledGreen()) { "passi di oggi LED verde: ${att.big[0]}" }
     check(att.big[2].valueText == "3.637") { "kcal totali: ${att.big[2]}" }
-    check(att.rows.map { it.label } == listOf("Minuti attivi") && att.rows[0].valueText == "96") {
+    check(att.rows.map { it.label } == listOf("Ore attive") && att.rows[0].valueText == "1h36") {
         "senza split reale niente righe cardio/quotidiani inventate; minuti attivi = somma stesso giorno: ${att.rows}" }
     val attSplit = buildDashboard(listOf(yesterday, today), todayIso, diary, 2700.0, stepsSplit = 6420.0 to 14884.0)
-    check(attSplit.sections[1].rows.map { it.label } == listOf("Passi cardio (sedute)", "Passi quotidiani", "Minuti attivi")) {
+    check(attSplit.sections[1].rows.map { it.label } == listOf("Passi cardio (sedute)", "Passi quotidiani", "Ore attive")) {
         "split reale passato -> righe split presenti: ${attSplit.sections[1].rows}" }
 
-    val salute = dash.sections[2]
+    val salute = dash.sections[3]
     val spo2 = salute.rows.first { it.label == "SpO2 media notte" }
     check(spo2.valueText == "N/D" && spo2.fresh == FreshKind.MISSING && !spo2.fresh.ledGreen()) {
         "dato mai arrivato: riga breve rossa, nessun paragrafo tecnico: $spo2" }
@@ -55,11 +55,11 @@ fun main() {
         "temperatura: nessun codice nel backend, riga non inventata" }
     check(salute.rows.first { it.label == "FC a riposo" }.valueText == "64 bpm") { "FC riposo: ${salute.rows}" }
 
-    val sonno = dash.sections[3]
+    val sonno = dash.sections[4]
     check(sonno.big[0].valueText == "7h12" && sonno.big[1].valueText == "86 %") { "sonno grandi: ${sonno.big}" }
     check(sonno.rows.single().valueText == "1h20 · 1h45 · 3h50") { "fasi stessa notte: ${sonno.rows}" }
 
-    val diarioSec = dash.sections[4]
+    val diarioSec = dash.sections[0]
     check(diarioSec.rows[0].valueText == "1.240 / 2.700 kcal") { "diario assunte/obiettivo: ${diarioSec.rows[0]}" }
     check(diarioSec.progress != null && kotlin.math.abs(diarioSec.progress!! - 1240f / 2700f) < 0.001f) { "barra diario: ${diarioSec.progress}" }
     check(diarioSec.note == "Residuo: 1.460 kcal") { "residuo diario: ${diarioSec.note}" }
@@ -75,8 +75,8 @@ fun main() {
     check(empty.sections.size == 5 && empty.sections.all { s ->
         (s.big + s.rows).all { it.valueText == "N/D" || it.label == "Assunte / Obiettivo" || it.label == "Proteine · Carbo · Grassi" }
     }) { "vuoto onesto: ${empty.sections}" }
-    check(empty.sections[4].progress == null && empty.sections[4].note == null) { "diario vuoto senza barra ne' residuo inventati" }
-    check(empty.sections[0].big.all { it.fresh == FreshKind.MISSING }) { "vuoto: freschezza MISSING ovunque nel corpo" }
+    check(empty.sections[0].progress == null && empty.sections[0].note == null) { "diario vuoto senza barra ne' residuo inventati" }
+    check(empty.sections[2].big.all { it.fresh == FreshKind.MISSING }) { "vuoto: freschezza MISSING ovunque nel corpo" }
 
     // Freschezza: confini esatti.
     check(freshnessFor("2026-12-24", todayIso) == FreshKind.FRESH) { "oggi LED verde" }
@@ -91,8 +91,8 @@ fun main() {
         sync = SyncStripState(SyncKind.NOT_CONNECTED, "x"),
         historySnapshots = listOf(yesterday, today), historyDiaries = mapOf(todayIso to diary)))
     check(st.dashboard != null && st.dashboard!!.sections.size == 5) { "assemblatore: dashboard presente in HomeState" }
-    check(st.dashboard!!.sections[0].big[0].valueText == "89,3 kg") {
-        "assemblatore: dashboard usa lo storico (peso di ieri), non solo oggi: ${st.dashboard!!.sections[0].big[0]}" }
+    check(st.dashboard!!.sections[2].big[0].valueText == "89,3 kg") {
+        "assemblatore: dashboard usa lo storico (peso di ieri), non solo oggi: ${st.dashboard!!.sections[2].big[0]}" }
     check(st.morning != null) { "analisi del mattino resta calcolata per il dettaglio: ${st.morning}" }
 
     println("HomeDashboard467Check OK: sezioni CORPO/ATTIVITA/SALUTE/SONNO/DIARIO del disegno, ultimo dato reale con freschezza verde oggi / rossa fermo da ieri / mai arrivato breve, split solo se reale, temperatura non inventata (nessun codice backend), nessun paragrafo tecnico, diario con barra e residuo, vuoto onesto, integrazione assemblatore sullo storico")
