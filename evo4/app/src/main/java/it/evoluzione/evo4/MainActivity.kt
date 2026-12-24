@@ -1955,6 +1955,7 @@ class MainActivity : ComponentActivity() {
                         val manualControl by manualSessionViewModel.control.collectAsState()
                         val sessionsView by manualSessionViewModel.view.collectAsState()
                         val manualMessage by manualSessionViewModel.message.collectAsState()
+                        val manualSummary by manualSessionViewModel.summary.collectAsState()
                         val monitorState by sessionMonitorViewModel.state.collectAsState()
                         AllenamentoScreen(currentAllenamento,
                             manualControl = manualControl,
@@ -1962,6 +1963,8 @@ class MainActivity : ComponentActivity() {
                             manualMessage = manualMessage,
                             onManualStart = { t -> manualSessionViewModel.start(t, System.currentTimeMillis() / 1000) },
                             onManualStop = { manualSessionViewModel.stop(System.currentTimeMillis() / 1000) },
+                            manualSummary = manualSummary,
+                            onDismissSummary = { manualSessionViewModel.dismissSummary() },
                             monitorStatus = it.evoluzione.evo4.ui.sessioni.SessionMonitorLogic.statusText(monitorState),
                             monitorRunning = monitorState.running,
                             onMonitorStart = { sessionMonitorViewModel.startMonitor(System.currentTimeMillis() / 1000) },

@@ -8,6 +8,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
@@ -38,6 +42,8 @@ fun AllenamentoScreen(
     manualMessage: String? = null,
     onManualStart: (it.evoluzione.evo4.ui.sessioni.ManualSessionType) -> Unit = {},
     onManualStop: () -> Unit = {},
+    manualSummary: it.evoluzione.evo4.ui.sessioni.MergedSession? = null,
+    onDismissSummary: () -> Unit = {},
     monitorStatus: String? = null,
     monitorRunning: Boolean = false,
     onMonitorStart: () -> Unit = {},
@@ -61,31 +67,91 @@ fun AllenamentoScreen(
                 Text(state.header, style = MaterialTheme.typography.titleMedium.copy(fontSize = AppDensity.ENTRY_TITLE_SP.sp), color = EvoTokens.Silver)
             }
             if (manualControl != null && sessionsView != null) {
+                // Lotto 494 (pacchetto 2026-12-24 17:36, punto B): TRE
+                // QUADRATI con icona e scritta, titolo centrato; un tap
+                // chiede conferma e avvia, tap sullo stesso quadrato a
+                // sessione attiva chiede conferma e termina; sotto, i
+                // dati di registrazione in corso; a fine sessione il
+                // riquadro di riepilogo che chiude solo Nicola.
+                var pendingSquare by remember { mutableStateOf<it.evoluzione.evo4.ui.sessioni.ManualSessionType?>(null) }
                 Column(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.Surface).padding(AppDensity.CARD_PADDING_DP.dp),
                 ) {
-                    Text("Sessione manuale", style = MaterialTheme.typography.titleMedium.copy(fontSize = AppDensity.ENTRY_TITLE_SP.sp), color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
+                    Text("Sessione manuale", style = MaterialTheme.typography.titleMedium.copy(fontSize = AppDensity.ENTRY_TITLE_SP.sp),
+                        color = EvoTokens.Silver, fontWeight = FontWeight.Bold,
+                        modifier = Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                     Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
-                    if (manualControl.isActive) {
-                        Text("In corso: ${manualControl.activeType} — tocca STOP per chiudere e confrontare con l'automatica",
-                            style = MaterialTheme.typography.bodyMedium.copy(fontSize = AppDensity.BODY_SP.sp), color = EvoTokens.Primary)
-                        Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
-                        Text("STOP", style = MaterialTheme.typography.bodyMedium.copy(fontSize = AppDensity.BODY_SP.sp), color = EvoTokens.Primary,
-                            fontWeight = FontWeight.Bold, modifier = Modifier.clickable { onManualStop() })
-                    } else {
-                        // Passo 407: azioni impilate, una per riga intera —
-                        // in riga «Avvia CAMMINATA» si spezzava su due righe.
-                        Column(verticalArrangement = Arrangement.spacedBy(AppDensity.INNER_GAP_DP.dp)) {
-                            it.evoluzione.evo4.ui.sessioni.ManualSessionType.values().forEach { t ->
-                                Text("Avvia $t", style = MaterialTheme.typography.bodyMedium.copy(fontSize = AppDensity.BODY_SP.sp),
-                                    color = EvoTokens.Primary, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false,
-                                    modifier = Modifier.clickable { onManualStart(t) })
+                    Row(horizontalArrangement = Arrangement.spacedBy(AppDensity.INNER_GAP_DP.dp)) {
+                        it.evoluzione.evo4.ui.sessioni.manualSquares().forEach { square ->
+                            val isActiveSquare = manualControl.isActive && manualControl.activeType == square.type
+                            Column(
+                                Modifier.weight(1f).clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp))
+                                    .background(if (isActiveSquare) EvoTokens.Primary else EvoTokens.SurfaceAlt)
+                                    .clickable { pendingSquare = square.type }
+                                    .padding(vertical = 14.dp),
+                                horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
+                            ) {
+                                val icon = when (square.iconKey) {
+                                    "FitnessCenter" -> androidx.compose.material.icons.Icons.Filled.FitnessCenter
+                                    "DirectionsRun" -> androidx.compose.material.icons.Icons.Filled.DirectionsRun
+                                    else -> androidx.compose.material.icons.Icons.Filled.DirectionsWalk
+                                }
+                                Icon(icon, contentDescription = square.label,
+                                    tint = if (isActiveSquare) EvoTokens.OnPrimary else EvoTokens.Silver,
+                                    modifier = Modifier.size(36.dp))
+                                Spacer(Modifier.height(6.dp))
+                                Text(square.label, style = MaterialTheme.typography.bodyMedium.copy(fontSize = AppDensity.BODY_SP.sp),
+                                    color = if (isActiveSquare) EvoTokens.OnPrimary else EvoTokens.Silver,
+                                    fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
                             }
                         }
+                    }
+                    val liveLines = it.evoluzione.evo4.ui.sessioni.liveSessionLines(
+                        manualControl, System.currentTimeMillis() / 1000)
+                    liveLines.forEach { line ->
+                        Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
+                        Text(line, style = MaterialTheme.typography.bodyMedium.copy(fontSize = AppDensity.BODY_SP.sp), color = EvoTokens.Primary)
                     }
                     manualMessage?.let {
                         Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
                         Text(it, style = MaterialTheme.typography.bodySmall.copy(fontSize = AppDensity.SMALL_SP.sp), color = EvoTokens.SilverDim)
+                    }
+                }
+                pendingSquare?.let { tapped ->
+                    val action = it.evoluzione.evo4.ui.sessioni.squareTapAction(manualControl, tapped)
+                    AlertDialog(
+                        onDismissRequest = { pendingSquare = null },
+                        title = { Text("Sessione manuale") },
+                        text = { Text(it.evoluzione.evo4.ui.sessioni.squareConfirmText(action, tapped, manualControl)) },
+                        confirmButton = {
+                            TextButton(onClick = {
+                                pendingSquare = null
+                                when (action) {
+                                    it.evoluzione.evo4.ui.sessioni.SquareTapAction.CONFIRM_START -> onManualStart(tapped)
+                                    it.evoluzione.evo4.ui.sessioni.SquareTapAction.CONFIRM_STOP -> onManualStop()
+                                    it.evoluzione.evo4.ui.sessioni.SquareTapAction.BLOCKED_OTHER_ACTIVE -> Unit
+                                }
+                            }) { Text(if (action == it.evoluzione.evo4.ui.sessioni.SquareTapAction.BLOCKED_OTHER_ACTIVE) "OK" else "Conferma") }
+                        },
+                        dismissButton = {
+                            if (action != it.evoluzione.evo4.ui.sessioni.SquareTapAction.BLOCKED_OTHER_ACTIVE) {
+                                TextButton(onClick = { pendingSquare = null }) { Text("Annulla") }
+                            }
+                        },
+                    )
+                }
+                manualSummary?.let { merged ->
+                    Column(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.SurfaceAlt).padding(AppDensity.CARD_PADDING_DP.dp),
+                    ) {
+                        Text("Riepilogo sessione", style = MaterialTheme.typography.titleMedium.copy(fontSize = AppDensity.ENTRY_TITLE_SP.sp), color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
+                        it.evoluzione.evo4.ui.sessioni.summaryLines(merged).forEach { line ->
+                            Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
+                            Text(line, style = MaterialTheme.typography.bodyMedium.copy(fontSize = AppDensity.BODY_SP.sp), color = EvoTokens.Silver)
+                        }
+                        Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
+                        Text("Chiudi riepilogo", style = MaterialTheme.typography.bodyMedium.copy(fontSize = AppDensity.BODY_SP.sp), color = EvoTokens.Primary,
+                            fontWeight = FontWeight.Bold, modifier = Modifier.clickable { onDismissSummary() })
                     }
                 }
                 Column(

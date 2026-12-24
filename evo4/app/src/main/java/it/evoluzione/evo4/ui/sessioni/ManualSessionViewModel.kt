@@ -26,6 +26,13 @@ class ManualSessionViewModel(private val store: ManualSessionStore) : ViewModel(
     private val _message = MutableStateFlow<String?>(null)
     val message: StateFlow<String?> = _message
 
+    // Lotto 494: riquadro di riepilogo di fine sessione — resta visibile
+    // finche' Nicola non lo chiude con un suo gesto (dismissSummary).
+    private val _summary = MutableStateFlow<MergedSession?>(null)
+    val summary: StateFlow<MergedSession?> = _summary
+
+    fun dismissSummary() { _summary.value = null }
+
     private val _view = MutableStateFlow(buildSessionsView(null, emptyList(), monitoringConnected = false))
     val view: StateFlow<SessionsViewState> = _view
 
@@ -67,6 +74,7 @@ class ManualSessionViewModel(private val store: ManualSessionStore) : ViewModel(
         _control.value = result.state
         store.writeRaw(serializeManualControl(result.state))
         _message.value = result.closedNow?.let { "sessione ${it.type} chiusa: ${verdictText(it)}" }
+        if (result.closedNow != null) _summary.value = result.closedNow
         refreshView()
     }
 
