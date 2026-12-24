@@ -366,6 +366,35 @@ object GoogleHealthRawResumeNoticeRestore {
         history = if (isHistory) null else history,
     )
 
+    /**
+     * Passo 446 (fronte 1): AVVISO PRIMARIO DOPO IL GIRO. Difetto
+     * trovato rileggendo runRawRound alla luce dei passi 422/445:
+     * l'avviso primario e' quello del custode calcolato PRIMA del
+     * giro (passo 421, serve a rendere visibile la decisione di
+     * ripresa/scarto presa in quel giro), ma a fine giro restava
+     * in riga invariato anche quando il giro aveva TENTATO la
+     * ripresa: l'avviso diceva ancora «parziale in attesa di
+     * ripresa alla pagina N» accanto all'esito del giro (passo
+     * 422) che dichiarava la ripresa completata, di nuovo
+     * parziale a un'altra pagina o fallita — due dichiarazioni
+     * in contraddizione, e la pagina di ripresa dell'avviso era
+     * quella VECCHIA, non quella del nuovo parziale che il
+     * chiamante registra nel custode dopo il giro. Qui la
+     * regola e' secca:
+     * - ripresa tentata in questo giro = l'avviso pre-giro e'
+     *   superato dall'esito del giro (null): vale l'esito 422 e,
+     *   dal giro successivo, l'avviso del nuovo parziale;
+     * - nessuna ripresa tentata (nessun candidato: giro da zero
+     *   o scarto/stantio dichiarati dal custode) = l'avviso
+     *   pre-giro resta, e' la dichiarazione del custode per
+     *   questo giro e nulla lo ha superato;
+     * - avviso gia' null resta null, mai inventato.
+     */
+    fun primaryNoticeAfterRound(
+        resumeAttempted: Boolean,
+        preRoundNotice: String?,
+    ): String? = if (resumeAttempted) null else preRoundNotice
+
     private fun slotNotice(raw: String?, dates: List<String>, nowEpochMillis: Long): String? {
         val rec = GoogleHealthRawResumeStore.parse(raw) ?: return null
         return GoogleHealthRawResumeNotice.noticeFor(

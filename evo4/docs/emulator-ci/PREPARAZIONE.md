@@ -661,3 +661,19 @@ strumentato è stato eseguito.
   mai un compagno inventato.
   Scenari (11), artefatti schermate chiave (7) e regressioni
   da campo (3) invariati.
+
+## Aggiunto al passo 446
+
+- Scenario `schermate_chiave` esteso (fronte 1): l'avviso
+  primario di ripresa dopo il giro (passo 446) — se il giro
+  ha tentato la ripresa, l'avviso pre-giro «in attesa di
+  ripresa alla pagina N» non resta in riga accanto
+  all'esito del giro (ripresa completata, di nuovo parziale
+  o fallita), perche' la sua pagina e' quella vecchia e
+  l'esito del giro (passo 422) lo ha superato; se nessuna
+  ripresa e' stata tentata, l'avviso del custode (scarto o
+  STANTIO dichiarati) resta; mai un avviso pre-giro
+  mostrato come attuale dopo una ripresa tentata, mai un
+  avviso inventato.
+  Scenari (11), artefatti schermate chiave (7) e regressioni
+  da campo (3) invariati.

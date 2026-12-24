@@ -436,6 +436,16 @@ class EvoluzioneViewModel(
         )
         ghRawResumeSecondaryNoticeText = noticeCompanions.secondary
         ghRawResumeHistoryNoticeText = noticeCompanions.history
+        // Passo 446: se questo giro ha TENTATO la ripresa, l'avviso
+        // primario pre-giro (passo 421) e' superato dall'esito del
+        // giro (passo 422): non resta in riga con la pagina vecchia
+        // accanto all'esito nuovo. Senza ripresa tentata l'avviso
+        // del custode (scarto/stantio dichiarati) resta valido.
+        ghRawResumeNoticeText =
+            it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeNoticeRestore.primaryNoticeAfterRound(
+                resumeAttempted = resumeReader != null,
+                preRoundNotice = ghRawResumeNoticeText,
+            )
         return roundResult
     }
 
