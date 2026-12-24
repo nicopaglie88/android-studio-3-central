@@ -1097,3 +1097,10 @@ strumentato è stato eseguito.
 - Checklist di verifica remota estesa alla novita' 802 (NOV-802-DIARIO6): 17 voci, intervallo 784-802; le dichiarazioni salvate per le voci precedenti restano valide (parse canonico in ordine checklist), la nuova voce parte NON verificata.
 - Scenario `schermate_chiave` esteso con le asserzioni 484 (layout Diario 6 pasti; checklist 802, dichiarazioni legacy valide).
   Scenari (11), artefatti schermate chiave (7) e regressioni da campo (3) invariati.
+
+## Aggiunto al passo 485
+
+- Correzioni Diario da collaudo 802: ingressi della chat alimenti a UN TAP (Fotocamera = cattura di sistema immediata con OCR che entra da solo nell'analisi chat; Foto / screen = selettore immagini immediato con lo stesso passaggio; Microfono = dettatura vocale di sistema in italiano, testo nel campo modificabile, indisponibilita' dichiarata onestamente); scanner barcode reale (Google Code Scanner) che si apre al primo tap e avvia subito la ricerca locale col codice letto.
+- Checklist di verifica remota estesa alla novita' 803 (NOV-803-DIARIO-INPUT): 18 voci, intervallo 784-803; le dichiarazioni salvate per le voci precedenti restano valide (parse canonico in ordine checklist), la nuova voce parte NON verificata.
+- Scenario `schermate_chiave` esteso con le asserzioni 485 (ingressi chat a un tap + OCR in analisi; scanner barcode a un tap; checklist 803, dichiarazioni legacy valide).
+  Scenari (11), artefatti schermate chiave (7) e regressioni da campo (3) invariati.

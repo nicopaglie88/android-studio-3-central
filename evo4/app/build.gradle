@@ -61,6 +61,10 @@ dependencies {
     implementation 'androidx.health.connect:connect-client:1.1.0'
     // ML Kit Text Recognition 16.0.1 (modello latino integrato nell'APK, on-device): motore OCR (MlKitOcrEngine, passo 342).
     implementation 'com.google.mlkit:text-recognition:16.0.1'
+    // Google Code Scanner (passo 485): scanner barcode a tutto schermo
+    // di sistema, nessun permesso fotocamera; il codice letto entra
+    // nella ricerca locale esistente.
+    implementation 'com.google.android.gms:play-services-code-scanner:16.1.0'
     // Vico: aggiunto nel lotto grafici.
     // Test strumentati (passo 349): versioni stabili note su Google Maven.
     androidTestImplementation 'androidx.test.ext:junit:1.2.1'

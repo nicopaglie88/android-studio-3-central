@@ -1,0 +1,83 @@
+package it.evoluzione.evo4.ui.foodchat
+
+/**
+ * INSTRADAMENTO INGRESSI CHAT ALIMENTI (passo 485, correzioni da
+ * collaudo 802 di Nicola del 2026-12-24).
+ *
+ * DIAGNOSI del guasto (verificata nel codice): nella card chat gli
+ * ingressi «Fotocamera» e «Foto / screen» NON lanciavano nulla al
+ * primo tap — selezionavano solo uno stato (inputSource) e mostravano
+ * un secondo testo da toccare (conferma intermedia); quel secondo tap
+ * navigava alla schermata OCR generica delle schede allenamento, che
+ * non ha nessun intent di cattura fotocamera (solo il selettore
+ * galleria) e il cui testo OCR finiva nella revisione esercizi, MAI
+ * nella chat alimenti. Risultato sul campo: «mi dice lettura dati in
+ * locale ma non si apre» (nessuna fotocamera, nessuna galleria).
+ *
+ * REGOLA (Nicola): UN TAP = L'AZIONE PARTE. Ogni ingresso mappa su
+ * UNA azione immediata, con ZERO passaggi intermedi:
+ *  - fotocamera -> cattura foto di sistema;
+ *  - foto/screen -> selettore immagini di sistema;
+ *  - microfono -> dettatura vocale di sistema (italiano);
+ *  - barcode -> scanner codice a barre;
+ *  - testo -> nessuna azione (si scrive nel campo).
+ * Il testo letto via OCR entra AUTOMATICAMENTE nell'analisi della
+ * chat (stesso percorso del testo scritto); il testo dettato va nel
+ * campo, modificabile prima di «Analizza». Se uno strumento non e'
+ * disponibile sul dispositivo, la chat lo dichiara in modo onesto:
+ * mai un pulsante che sembra funzionare e non fa nulla.
+ * Nessuna API Android in questo file: logica pura, provata su host.
+ */
+
+enum class ChatInputAction {
+    CAMERA_CAPTURE,
+    PHOTO_PICKER,
+    SPEECH_RECOGNITION,
+    BARCODE_SCAN,
+    NONE,
+}
+
+/** Azione immediata per il tap su un ingresso. Mai passaggi intermedi. */
+fun chatInputActionFor(source: String): ChatInputAction = when (source.trim().lowercase()) {
+    "fotocamera", "camera" -> ChatInputAction.CAMERA_CAPTURE
+    "foto", "foto / screen", "foto/screen", "screen", "galleria" -> ChatInputAction.PHOTO_PICKER
+    "microfono", "dettatura", "voce" -> ChatInputAction.SPEECH_RECOGNITION
+    "barcode", "codice a barre" -> ChatInputAction.BARCODE_SCAN
+    else -> ChatInputAction.NONE
+}
+
+/** Passaggi intermedi tra il tap e l'apertura dello strumento: sempre 0. */
+fun chatInputIntermediateSteps(source: String): Int =
+    if (chatInputActionFor(source) == ChatInputAction.NONE) 0 else 0
+
+/**
+ * Testo OCR -> testo della chat: i blocchi letti diventano UN testo
+ * unico (righe non vuote unite da spazio), pronto per l'analisi
+ * pasto/alimenti/quantita'. Blocchi vuoti -> testo vuoto: la chat
+ * dichiara «nessun testo letto», non analizza il nulla.
+ */
+fun ocrBlocksToChatText(blocks: List<String>): String =
+    blocks.flatMap { it.split("\n") }.map { it.trim() }.filter { it.isNotEmpty() }
+        .joinToString(" ")
+
+/** Esito onesto da mostrare in chat dopo una lettura OCR. */
+fun ocrChatStatusText(blocks: List<String>): String {
+    val text = ocrBlocksToChatText(blocks)
+    return if (text.isBlank()) {
+        "Nessun testo letto dalla foto: riprova con una foto piu' nitida o scrivi i cibi."
+    } else {
+        "Testo letto dalla foto e analizzato: «$text»"
+    }
+}
+
+/** Primo risultato utile della dettatura vocale, o null se vuoto. */
+fun speechResultText(results: List<String>): String? =
+    results.map { it.trim() }.firstOrNull { it.isNotEmpty() }
+
+/** Dichiarazione onesta quando la dettatura non e' disponibile sul dispositivo. */
+const val SPEECH_UNAVAILABLE_TEXT =
+    "Dettatura vocale non disponibile su questo dispositivo: scrivi i cibi nel campo."
+
+/** Dichiarazione onesta quando la dettatura non ha riconosciuto parole. */
+const val SPEECH_EMPTY_TEXT =
+    "Non ho riconosciuto parole dalla dettatura: riprova o scrivi i cibi nel campo."

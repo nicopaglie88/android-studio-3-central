@@ -58,7 +58,6 @@ fun DiarioScreen(
     onRemoveItem: (mealId: String, itemIndex: Int) -> Unit = { _, _ -> },
     onRemoveMeal: (String) -> Unit = {},
     onOpenBarcode: () -> Unit = {},
-    onOpenOcr: (String) -> Unit = {},
 ) {
     var showAddPanel by remember { mutableStateOf(false) }
     var listMealCode by remember { mutableStateOf<String?>(null) }
@@ -104,7 +103,7 @@ fun DiarioScreen(
                         onConfirmWeb = onFoodChatConfirmWeb,
                         onRejectWeb = onFoodChatRejectWeb,
                         onSelectWebProposal = onFoodChatSelectWeb,
-                        onPhotoSource = onOpenOcr)
+
                 }
 
                 // OPZIONE 2 · LISTA PASTI
@@ -153,7 +152,7 @@ fun DiarioScreen(
                             onRejectWeb = onFoodChatRejectWeb,
                             onSelectWebProposal = onFoodChatSelectWeb,
                             fixedMealType = listMealCode,
-                            onPhotoSource = onOpenOcr)
+    
                     }
                 }
                 if (listMethod == "manuale" && listMealCode != null) {

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Passo 485: il FileProvider espone SOLO la cache foto della chat. -->
+<paths>
+    <cache-path name="chat_foto" path="chat_foto/" />
+</paths>

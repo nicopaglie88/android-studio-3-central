@@ -1,10 +1,10 @@
 package it.evoluzione.evo4.ui.prove
 
 /**
- * CHECKLIST DI VERIFICA REMOTA DELLE NOVITA' 784-802 (passo 475,
- * estesa ai passi 478, 480, 481, 482 e 483 con le novita' 793-801; preparazione alla
+ * CHECKLIST DI VERIFICA REMOTA DELLE NOVITA' 784-803 (passo 475,
+ * estesa ai passi 478, 480, 481, 482, 483, 484 e 485 con le novita' 793-803; preparazione alla
  * prossima sessione remota concordata sul S25).
- * - elenca SOLO le novita' chiuse su host nelle release 784-802 che
+ * - elenca SOLO le novita' chiuse su host nelle release 784-803 che
  *   restano dichiarate «non provate» nel cancello di release: cosa
  *   guardare a vista sul dispositivo e cosa deve risultare;
  * - una voce risulta verificata SOLO se il suo id viene dichiarato
@@ -144,6 +144,13 @@ val RemoteNoveltiesChecklist: List<RemoteNoveltyItem> = listOf(
         whatToCheck = "Aprire il Diario: guardare il riepilogo pasti e toccare «+ Aggiungi pasto», poi provare la chat con «postworkout 50g farina avena» e la Lista pasti",
         expected = "La pagina mostra in alto solo il tasto grande «+ Aggiungi pasto» e il RIEPILOGO PASTI con i sei pasti in ordine (Colazione, Postworkout, Pranzo, Spuntino, Cena, Prenanna), somme per pasto e TOTALE GIORNATA; la chat riconosce il pasto Postworkout e usa i 50 g scritti senza richiederli; la Lista pasti offre per ogni pasto Manuale, Codice a barre e Chat; nessun blocco informativo in testa alla chat (le fonti stanno sotto «Database e fonti ›»)",
     ),
+    RemoteNoveltyItem(
+        itemId = "NOV-803-DIARIO-INPUT",
+        release = "EVO4-803",
+        title = "Diario: ingressi chat a un tap (fotocamera, foto, microfono) e scanner barcode",
+        whatToCheck = "Nel Diario aprire «+ Aggiungi pasto» e toccare una sola volta Fotocamera, Foto / screen e Microfono nella chat; poi da Lista pasti toccare Codice a barre e scansionare un prodotto",
+        expected = "UN TAP solo: la fotocamera si apre subito (nessuna conferma intermedia), la foto scattata viene letta e il testo entra da solo nell'analisi della chat; Foto / screen apre subito il selettore immagini e vale lo stesso passaggio OCR-chat; Microfono avvia la dettatura in italiano e il testo va nel campo, modificabile prima di Analizza (se la dettatura non e' disponibile, la chat lo dichiara); lo scanner barcode si apre al primo tap e il codice letto parte subito in ricerca",
+    ),
 )
 
 data class RemoteNoveltiesState(
@@ -179,11 +186,11 @@ fun buildRemoteNoveltiesState(declaredVerifiedIds: List<String>): RemoteNoveltie
         allVerified = all,
         statusText = when {
             verified.isEmpty() ->
-                "Verifica remota novita' 784-802: ${RemoteNoveltiesChecklist.size} voci preparate, 0 verificate a vista — tutte NON provate sul dispositivo, mai presunte"
+                "Verifica remota novita' 784-803: ${RemoteNoveltiesChecklist.size} voci preparate, 0 verificate a vista — tutte NON provate sul dispositivo, mai presunte"
             all ->
-                "Verifica remota novita' 784-802: tutte le ${verified.size} voci dichiarate verificate a vista sul dispositivo"
+                "Verifica remota novita' 784-803: tutte le ${verified.size} voci dichiarate verificate a vista sul dispositivo"
             else ->
-                "Verifica remota novita' 784-802: ${verified.size}/${RemoteNoveltiesChecklist.size} voci dichiarate verificate a vista; le altre restano NON provate, mai presunte"
+                "Verifica remota novita' 784-803: ${verified.size}/${RemoteNoveltiesChecklist.size} voci dichiarate verificate a vista; le altre restano NON provate, mai presunte"
         },
     )
 }

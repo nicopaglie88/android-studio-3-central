@@ -1872,8 +1872,7 @@ class MainActivity : ComponentActivity() {
                             },
                             onRemoveItem = { mealId, idx -> diarioViewModel.removeItem(mealId, idx) },
                             onRemoveMeal = { diarioViewModel.removeMeal(it) },
-                            onOpenBarcode = { showDiario = false; showBarcode = true },
-                            onOpenOcr = { showDiario = false; showOcr = true })
+                            onOpenBarcode = { showDiario = false; showBarcode = true })
                     }
                 } else if (showSchede) {
                     val schedeState by planEditViewModel.state.collectAsState()

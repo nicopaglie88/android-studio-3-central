@@ -18,8 +18,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.google.mlkit.vision.barcode.common.Barcode
+import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
+import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 import it.evoluzione.evo4.ui.ocrlabel.LabelNutrients
 import it.evoluzione.evo4.ui.ocrlabel.formatLabelNumber
 import it.evoluzione.evo4.ui.theme.AppDensity
@@ -31,9 +35,11 @@ import it.evoluzione.evo4.ui.theme.EvoTokens
  * catalogo locale degli alimenti gia' associati sul dispositivo;
  * un codice valido ma assente viene dichiarato non trovato, senza
  * ricerche in rete e senza valori inventati, e puo' essere
- * associato dichiarando nome e valori dall'etichetta. ONESTA': lo
- * scanner camera reale non e' ancora collegato — qui il codice si
- * digita o si incolla, come lo leggerebbe lo scanner.
+ * associato dichiarando nome e valori dall'etichetta. Dal passo 485:
+ * scanner fotocamera REALE collegato (Google Code Scanner di
+ * sistema, si apre al primo tap, nessun permesso fotocamera): il
+ * codice letto compila il campo e parte subito la ricerca locale.
+ * Il codice si puo' anche digitare o incollare a mano (riserva).
  */
 @Composable
 fun BarcodeScreen(
@@ -54,7 +60,33 @@ fun BarcodeScreen(
     var assocFiber by remember { mutableStateOf("") }
     var assocSalt by remember { mutableStateOf("") }
     var assocPortion by remember { mutableStateOf("") }
+    var scanStatus by remember { mutableStateOf<String?>(null) }
     val lookup = state.lastLookup
+    val context = LocalContext.current
+    fun launchScanner() {
+        // Passo 485: UN TAP = lo scanner si apre subito.
+        val options = GmsBarcodeScannerOptions.Builder()
+            .setBarcodeFormats(Barcode.FORMAT_ALL_FORMATS)
+            .enableAutoZoom()
+            .build()
+        GmsBarcodeScanning.getClient(context, options).startScan()
+            .addOnSuccessListener { barcode ->
+                val raw = barcode.rawValue
+                if (!raw.isNullOrBlank()) {
+                    codeText = raw
+                    scanStatus = null
+                    onLookup(raw)
+                } else {
+                    scanStatus = "Codice letto ma vuoto: riprova o digitalo a mano."
+                }
+            }
+            .addOnCanceledListener {
+                scanStatus = "Scansione annullata: nessun codice letto."
+            }
+            .addOnFailureListener { e ->
+                scanStatus = "Scanner non disponibile su questo dispositivo (${e.message ?: "errore"}): digita il codice a mano."
+            }
+    }
     Scaffold(containerColor = EvoTokens.Bg) { padding ->
         Column(
             Modifier.padding(padding).verticalScroll(rememberScrollState())
@@ -71,9 +103,9 @@ fun BarcodeScreen(
                 Text(state.statusText, style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Gold)
                 Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
                 Text(
-                    "Catalogo e storico sono salvati in locale su questo dispositivo. Lo scanner " +
-                        "camera reale non e' ancora collegato: per ora digiti o incolli qui sotto il " +
-                        "codice, come lo leggerebbe lo scanner, e la ricerca avviene solo in locale.",
+                    "Catalogo e storico sono salvati in locale su questo dispositivo. " +
+                        "Scansiona il codice con la fotocamera oppure digitalo qui sotto: " +
+                        "la ricerca avviene solo in locale.",
                     style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
                 state.savedMessage?.let { msg ->
                     Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
@@ -85,6 +117,12 @@ fun BarcodeScreen(
             ) {
                 Text("Cerca un codice", style = MaterialTheme.typography.titleMedium,
                     color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
+                Button(onClick = { launchScanner() }) { Text("Scansiona con la fotocamera") }
+                scanStatus?.let { msg ->
+                    Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
+                    Text(msg, style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
+                }
                 Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
                 OutlinedTextField(value = codeText, onValueChange = { codeText = it },
                     label = { Text("Codice a barre (EAN-8, UPC-A, EAN-13 o GTIN-14)") },

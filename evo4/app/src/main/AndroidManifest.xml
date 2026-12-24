@@ -38,6 +38,14 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <!-- FileProvider (passo 485): foto scattata dalla chat alimenti
+             in cache privata, letta via OCR on-device. -->
+        <provider android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false" android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/evo_file_paths" />
+        </provider>
         <!-- Servizio foreground monitoraggio sessioni (passo 360). -->
         <service android:name=".ui.sessioni.SessionMonitorService" android:exported="false"
             android:foregroundServiceType="health" />

@@ -12,8 +12,20 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.FileProvider
+import android.app.Activity
+import android.content.Intent
+import android.net.Uri
+import android.speech.RecognizerIntent
+import android.speech.SpeechRecognizer
+import it.evoluzione.evo4.data.ocr.MlKitOcrEngine
+import java.io.File
 import it.evoluzione.evo4.ui.diario.MEAL_TYPES
 import it.evoluzione.evo4.ui.home.fmtIntIT
 import it.evoluzione.evo4.ui.theme.AppDensity
@@ -41,13 +53,78 @@ fun FoodChatCard(
     onRejectWeb: (Int) -> Unit = {},
     onSelectWebProposal: (Int, Int) -> Unit = { _, _ -> },
     fixedMealType: String? = null,
-    onPhotoSource: (String) -> Unit = {},
 ) {
     var text by remember { mutableStateOf("") }
     var mealType by remember { mutableStateOf("lunch") }
     var showSources by remember { mutableStateOf(false) }
-    var inputSource by remember { mutableStateOf("testo") }
+    var inputStatus by remember { mutableStateOf<String?>(null) }
     fun num(s: String): Double? = s.replace(',', '.').toDoubleOrNull()
+
+    // Passo 485 — UN TAP = L'AZIONE PARTE (correzione collaudo 802):
+    // i launcher stanno QUI nella card, nessun passaggio intermedio,
+    // nessuna navigazione a schermate generiche. Fotocamera = intent
+    // di cattura di sistema; Foto/screen = selettore immagini di
+    // sistema; il testo OCR entra da solo nell'analisi della chat.
+    // Microfono = dettatura di sistema in italiano, testo nel campo
+    // modificabile prima di «Analizza»; se non disponibile, dichiarato.
+    val context = LocalContext.current
+    var pendingCameraUri by remember { mutableStateOf<Uri?>(null) }
+    fun handleOcrImage(uri: Uri) {
+        MlKitOcrEngine.recognize(context, uri) { blocks, error ->
+            if (blocks != null) {
+                val joined = ocrBlocksToChatText(blocks)
+                inputStatus = ocrChatStatusText(blocks)
+                if (joined.isNotBlank()) {
+                    text = joined
+                    onAnalyze(joined)
+                }
+            } else {
+                inputStatus = "Lettura della foto non riuscita (${error ?: "errore OCR"}): scrivi i cibi nel campo."
+            }
+        }
+    }
+    val cameraLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.TakePicture()) { ok ->
+        val uri = pendingCameraUri
+        if (ok && uri != null) handleOcrImage(uri)
+        else if (!ok) inputStatus = "Foto non scattata: nessun testo letto."
+    }
+    val photoPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) handleOcrImage(uri)
+    }
+    val speechLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()) { result ->
+        val spoken = if (result.resultCode == Activity.RESULT_OK) {
+            speechResultText(
+                result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS) ?: emptyList())
+        } else null
+        if (spoken != null) {
+            text = if (text.isBlank()) spoken else "$text $spoken"
+            inputStatus = null
+        } else if (result.resultCode == Activity.RESULT_OK) {
+            inputStatus = SPEECH_EMPTY_TEXT
+        }
+    }
+    fun launchCamera() {
+        val dir = File(context.cacheDir, "chat_foto").apply { mkdirs() }
+        val file = File(dir, "chat_${System.currentTimeMillis()}.jpg")
+        val uri = FileProvider.getUriForFile(context, context.packageName + ".fileprovider", file)
+        pendingCameraUri = uri
+        cameraLauncher.launch(uri)
+    }
+    fun launchSpeech() {
+        if (!SpeechRecognizer.isRecognitionAvailable(context)) {
+            inputStatus = SPEECH_UNAVAILABLE_TEXT
+            return
+        }
+        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, "it-IT")
+            putExtra(RecognizerIntent.EXTRA_PROMPT, "Di' i cibi e le quantita'")
+        }
+        speechLauncher.launch(intent)
+    }
 
     Column(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp))
@@ -74,18 +151,25 @@ fun FoodChatCard(
             label = { Text("Cibi, es. postworkout 50g farina avena") },
             modifier = Modifier.fillMaxWidth())
         Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
+        // Passo 485: ogni voce PARTE al primo tap — fotocamera,
+        // selettore immagini e dettatura si aprono subito, senza
+        // selezioni o conferme intermedie.
         Row(horizontalArrangement = Arrangement.spacedBy(AppDensity.CARD_SPACING_DP.dp)) {
-            listOf("testo" to "Testo scritto", "fotocamera" to "Fotocamera", "foto" to "Foto / screen").forEach { (mode, label) ->
-                Text(label, style = MaterialTheme.typography.bodyMedium,
-                    color = if (inputSource == mode) EvoTokens.Primary else EvoTokens.SilverDim,
-                    fontWeight = if (inputSource == mode) FontWeight.Bold else FontWeight.Normal,
-                    modifier = Modifier.clickable { inputSource = mode })
-            }
+            Text("Fotocamera", style = MaterialTheme.typography.bodyMedium,
+                color = EvoTokens.Primary, fontWeight = FontWeight.Bold,
+                modifier = Modifier.clickable { launchCamera() })
+            Text("Foto / screen", style = MaterialTheme.typography.bodyMedium,
+                color = EvoTokens.Primary, fontWeight = FontWeight.Bold,
+                modifier = Modifier.clickable {
+                    photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                })
+            Text("Microfono", style = MaterialTheme.typography.bodyMedium,
+                color = EvoTokens.Primary, fontWeight = FontWeight.Bold,
+                modifier = Modifier.clickable { launchSpeech() })
         }
-        if (inputSource != "testo") {
-            Text(if (inputSource == "fotocamera") "Apri fotocamera (lettura OCR)" else "Scegli foto / screen (lettura OCR)",
-                style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Primary,
-                fontWeight = FontWeight.Bold, modifier = Modifier.clickable { onPhotoSource(inputSource) })
+        inputStatus?.let {
+            Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
+            Text(it, style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
         }
         Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
         Text("Analizza", style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Primary,

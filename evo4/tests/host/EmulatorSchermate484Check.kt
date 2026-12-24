@@ -5,7 +5,7 @@ fun main() {
     val s = EmulatorTestPlan.first { it.id == "schermate_chiave" }
     check(s.assertions.any { it.contains("484") && it.contains("6 pasti") }) { "asserzione 484 layout Diario mancante" }
     check(s.assertions.any { it.contains("484") && it.contains("NOV-802-DIARIO6") }) { "asserzione 484 checklist 802 mancante" }
-    check(s.assertions.any { it.contains("784-802") && it.contains("17 voci") }) { "asserzione checklist aggiornata a 17 voci 784-802 mancante" }
+    check(s.assertions.any { it.contains("784-803") && it.contains("18 voci") }) { "asserzione checklist aggiornata a 18 voci 784-803 mancante" }
     check(s.assertions.any { it.contains("483") }) { "asserzioni precedenti perse" }
     check(EmulatorKeyScreenArtifacts.size == 7 && EmulatorFieldRegressionScenarioIds.size == 3) { "conteggi piano invariati" }
     check(buildEmulatorPlanCoverage().complete) { "copertura piano completa" }
