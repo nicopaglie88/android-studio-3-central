@@ -355,4 +355,44 @@ object GoogleHealthRawResumeOutcomeRestore {
         secondary = if (isHistory) secondary else null,
         staleHistoryNote = if (isHistory) null else staleHistoryNote,
     )
+
+    /** Compagni esito dopo il giro consapevoli dell'origine in-giro (passo 449). */
+    data class RoundOutcomeCompanionsInRound(
+        val secondary: String?,
+        val staleHistoryNote: String?,
+    )
+
+    /**
+     * Passo 449 (fronte 1): COMPAGNI ESITO DOPO IL GIRO
+     * CONSAPEVOLI DELL'ORIGINE IN-GIRO. Difetto speculare a
+     * quello corretto per gli avvisi al passo 448, trovato
+     * rileggendo runRawRound alla luce dei passi 437/445:
+     * la regola 445 azzera a fine giro il compagno esito
+     * dello slot del giro, ma l'esito secondario breve e la
+     * nota di stantio dello storico possono essere assegnati
+     * DENTRO questo stesso giro dal ripristino in-giro
+     * (fascio del passo 437, via ensureRawResumeRestored):
+     * in un giro storico la nota di stantio appena calcolata
+     * e in un giro breve l'esito secondario appena calcolato
+     * non sono compagni persistiti superati dal giro, sono
+     * dichiarazioni di questo giro, e la regola 445 li
+     * azzerava subito: il passo 437 non arrivava mai a
+     * schermo a fine giro. Regole:
+     * - compagno assegnato DENTRO questo giro = resta, in
+     *   qualunque slot (e' attuale per costruzione);
+     * - compagno preesistente (ripristinato prima del giro)
+     *   dello slot del giro = superato (regola 445, null);
+     * - compagno preesistente dell'altro slot = resta (445);
+     * - compagni gia' null restano null, mai inventati.
+     */
+    fun companionsAfterRoundInRoundAware(
+        isHistory: Boolean,
+        secondary: String?,
+        staleHistoryNote: String?,
+        secondaryAssignedInRound: Boolean,
+        staleHistoryAssignedInRound: Boolean,
+    ): RoundOutcomeCompanionsInRound = RoundOutcomeCompanionsInRound(
+        secondary = if (secondaryAssignedInRound || isHistory) secondary else null,
+        staleHistoryNote = if (staleHistoryAssignedInRound || !isHistory) staleHistoryNote else null,
+    )
 }

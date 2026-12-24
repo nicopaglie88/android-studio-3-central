@@ -318,6 +318,13 @@ class EvoluzioneViewModel(
         dates: List<String>,
         slot: String = it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeStore.SLOT_SHORT,
     ): GoogleHealthRawReadResult {
+        // Passo 449: origine dei compagni esito — valori presenti
+        // PRIMA del ripristino in-giro, per distinguere a fine
+        // giro i compagni assegnati dentro QUESTO giro dal
+        // fascio del passo 437 (via ensureRawResumeRestored) da
+        // quelli ripristinati prima (superati dalla regola 445).
+        val secondaryOutcomeBeforeRound = ghRawResumeSecondaryOutcomeText
+        val staleHistoryNoteBeforeRound = ghRawResumeStaleHistoryNoteText
         ensureRawResumeRestored(holder, slot)
         // Passo 421: l'avviso di ripresa si calcola PRIMA del candidato
         // (che puo' svuotare il custode per stantio): la decisione del
@@ -428,10 +435,16 @@ class EvoluzioneViewModel(
         // e avviso storico etichettato per gli avvisi); i compagni
         // dell'ALTRO slot restano validi, il giro non li tocca.
         val isHistoryRound = slot == it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeStore.SLOT_HISTORY
-        val outcomeCompanions = it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeOutcomeRestore.companionsAfterRound(
+        // Passo 449: i compagni esito assegnati dentro QUESTO
+        // giro dal ripristino in-giro (passo 437) non sono
+        // compagni persistiti superati: restano. Per i
+        // preesistenti vale la regola 445.
+        val outcomeCompanions = it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeOutcomeRestore.companionsAfterRoundInRoundAware(
             isHistory = isHistoryRound,
             secondary = ghRawResumeSecondaryOutcomeText,
             staleHistoryNote = ghRawResumeStaleHistoryNoteText,
+            secondaryAssignedInRound = secondaryOutcomeBeforeRound == null && ghRawResumeSecondaryOutcomeText != null,
+            staleHistoryAssignedInRound = staleHistoryNoteBeforeRound == null && ghRawResumeStaleHistoryNoteText != null,
         )
         ghRawResumeSecondaryOutcomeText = outcomeCompanions.secondary
         ghRawResumeStaleHistoryNoteText = outcomeCompanions.staleHistoryNote
