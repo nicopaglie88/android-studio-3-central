@@ -378,6 +378,24 @@ class EvoluzioneViewModel(
                                 nowEpochMillis = System.currentTimeMillis(),
                             )
                     }
+                    // Passo 440: nei giri dello slot BREVE in cui il
+                    // custode breve non dichiara nulla, il primario
+                    // qui sopra arriva dal ripiego cross-slot (438)
+                    // che con entrambi gli slot sceglie lo storico:
+                    // l'avviso dello slot breve si dichiara allora
+                    // come secondario (secondaryNoticeInShortRound,
+                    // regole del passo 433), mai come duplicato del
+                    // primario del custode quando questo dichiara.
+                    if (!isHistory && currentNotice == null && ghRawResumeSecondaryNoticeText == null) {
+                        ghRawResumeSecondaryNoticeText =
+                            it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeNoticeRestore.secondaryNoticeInShortRound(
+                                shortRaw = loader(it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeStore.SLOT_SHORT),
+                                historyRaw = loader(it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeStore.SLOT_HISTORY),
+                                shortDates = shortDates,
+                                historyDates = historyDates,
+                                nowEpochMillis = System.currentTimeMillis(),
+                            )
+                    }
                     // Passo 439: nei giri dello slot BREVE, con avvisi
                     // su entrambi gli slot, anche l'avviso dello slot
                     // storico si dichiara (historyNoticeInRound),

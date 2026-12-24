@@ -568,3 +568,20 @@ strumentato è stato eseguito.
   o avvisi inventati.
   Scenari (11), artefatti schermate chiave (7) e regressioni
   da campo (3) invariati.
+
+## Aggiunto al passo 440
+
+- Scenario `schermate_chiave` esteso (fronte 1): nei giri
+  dello slot BREVE in cui il custode breve non dichiara
+  nulla e l'avviso primario dentro il giro viene dal
+  ripiego cross-slot del passo 438 (che con avvisi su
+  entrambi gli slot sceglie lo storico), compare anche
+  l'avviso secondario dello slot breve etichettato
+  «Avviso slot breve» (passo 440), con le regole del
+  passo 433: ripresa azionabile o scarto dichiarato,
+  record stantio = STANTIO dichiarato; se il custode
+  breve dichiara, il suo avviso e' gia' il primario e
+  nessun secondario breve compare, mai duplicati o
+  avvisi inventati.
+  Scenari (11), artefatti schermate chiave (7) e regressioni
+  da campo (3) invariati.

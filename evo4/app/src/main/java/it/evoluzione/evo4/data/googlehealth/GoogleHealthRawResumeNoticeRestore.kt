@@ -156,6 +156,43 @@ object GoogleHealthRawResumeNoticeRestore {
         return "Avviso slot storico: $historyNotice"
     }
 
+    /**
+     * Passo 440 (fronte 1): AVVISO SECONDARIO DELLO SLOT BREVE
+     * NEI GIRI DELLO SLOT BREVE QUANDO IL PRIMARIO E' IL
+     * RIPIEGO CROSS-SLOT. Anello residuo dei passi 438/439: in un giro
+     * dello slot breve il secondario breve si calcolava SOLO
+     * nei giri storici (438). Se in un giro breve il custode
+     * dello slot non dichiara nulla e il primario arriva dal
+     * ripiego cross-slot del passo 438 — che con avvisi su
+     * entrambi gli slot sceglie lo STORICO per precedenza —
+     * l'avviso dello slot breve (ripresa azionabile o scarto
+     * dichiarato) spariva in silenzio, mentre all'apertura
+     * (passo 433) sarebbe stato dichiarato come secondario.
+     * Qui valgono le regole del passo 433 senza sessione
+     * toccata ([secondaryNoticeAtOpen]): entrambi gli slot
+     * con avviso = avviso breve etichettato «Avviso slot
+     * breve»; altrimenti null, mai un duplicato o un avviso
+     * inventato. Il chiamante la usa nei giri dello slot
+     * breve SOLO quando l'avviso del custode breve e' nullo
+     * (primario = ripiego storico): se il custode dichiara,
+     * il suo avviso E' gia' il primario e un secondario breve
+     * lo duplicherebbe.
+     */
+    fun secondaryNoticeInShortRound(
+        shortRaw: String?,
+        historyRaw: String?,
+        shortDates: List<String>,
+        historyDates: List<String>,
+        nowEpochMillis: Long,
+    ): String? = secondaryNoticeAtOpen(
+        sessionTouched = false,
+        shortRaw = shortRaw,
+        historyRaw = historyRaw,
+        shortDates = shortDates,
+        historyDates = historyDates,
+        nowEpochMillis = nowEpochMillis,
+    )
+
     private fun slotNotice(raw: String?, dates: List<String>, nowEpochMillis: Long): String? {
         val rec = GoogleHealthRawResumeStore.parse(raw) ?: return null
         return GoogleHealthRawResumeNotice.noticeFor(
