@@ -323,6 +323,18 @@ class MainActivity : ComponentActivity() {
                     )
                 }).send(it.evoluzione.evo4.data.remote.RefreshRequestFamily.BOTH)
             },
+            // Lotti 499/500: invio schede/sedute locali verso Neon a
+            // ogni «Aggiorna» manuale, con la sessione corrente.
+            workoutSyncPusher = {
+                val client = it.evoluzione.evo4.data.sync.WorkoutSyncHttpClient({
+                    it.evoluzione.evo4.data.remote.AppRemoteConfig.neonConfig(
+                        BuildConfig.SUPABASE_API_KEY,
+                        it.evoluzione.evo4.data.remote.deserializeAuthSession(authPrefsEarly.getString("session", null)),
+                        System.currentTimeMillis(),
+                    )
+                })
+                client.send(repository.allPlans(), repository.allSessions())
+            },
             refreshSignalStatusReader = { requestId ->
                 it.evoluzione.evo4.data.remote.RefreshRequestHttpClient({
                     it.evoluzione.evo4.data.remote.AppRemoteConfig.neonConfig(

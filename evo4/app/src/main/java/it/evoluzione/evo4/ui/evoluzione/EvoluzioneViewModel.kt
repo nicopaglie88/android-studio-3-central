@@ -215,6 +215,13 @@ class EvoluzioneViewModel(
     private val refreshSignalSender: (() -> it.evoluzione.evo4.data.remote.RefreshSignalSendResult)? = null,
     /** Lotto 497: rilettura dello stato della propria richiesta (pending -> done/failed) a ogni refresh. */
     private val refreshSignalStatusReader: ((Long) -> it.evoluzione.evo4.data.remote.RefreshRequestRecord?)? = null,
+    /**
+     * Invio schede/sedute verso Neon (lotti 499/500): provider che legge
+     * schede/sedute locali e le invia con verifica conteggi. Null = non
+     * cablato: nessuna dichiarazione di invio. Gira in manualRefresh
+     * fuori dal thread principale, come il segnalino 497.
+     */
+    private val workoutSyncPusher: (suspend () -> it.evoluzione.evo4.data.sync.WorkoutSyncResult)? = null,
 ) : ViewModel() {
 
     /** Lettore grezzi effettivo per questo giro: provider di sessione se presente, altrimenti quello fisso. */
@@ -990,6 +997,19 @@ class EvoluzioneViewModel(
                 it.evoluzione.evo4.data.remote.RefreshSignalSendOutcome.NO_SESSION ->
                     it.evoluzione.evo4.data.remote.RefreshRequestLogic.NO_SESSION_TEXT
                 else -> it.evoluzione.evo4.data.remote.RefreshRequestLogic.NETWORK_ERROR_TEXT
+            }
+            // Lotti 499/500: invio schede/sedute verso Neon nello
+            // stesso tocco «Aggiorna» (esito onesto appeso al testo:
+            // inviato solo se completo, verificato solo se i conteggi
+            // riletti coincidono; parziale/fallito dichiarati).
+            val workoutResult = workoutSyncPusher?.let { pusher ->
+                runCatching {
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { pusher() }
+                }.getOrNull()
+            }
+            if (workoutResult != null) {
+                manualRefreshText = manualRefreshText + " " +
+                    it.evoluzione.evo4.data.sync.WorkoutSyncLogic.statusText(workoutResult)
             }
             manualRefreshRunning = false
             refresh(today)
