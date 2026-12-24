@@ -1,10 +1,10 @@
 package it.evoluzione.evo4.ui.prove
 
 /**
- * CHECKLIST DI VERIFICA REMOTA DELLE NOVITA' 784-794 (passo 475,
- * estesa al passo 478 con le novita' 793-794; preparazione alla
+ * CHECKLIST DI VERIFICA REMOTA DELLE NOVITA' 784-797 (passo 475,
+ * estesa ai passi 478 e 480 con le novita' 793-797; preparazione alla
  * prossima sessione remota concordata sul S25).
- * - elenca SOLO le novita' chiuse su host nelle release 784-794 che
+ * - elenca SOLO le novita' chiuse su host nelle release 784-797 che
  *   restano dichiarate «non provate» nel cancello di release: cosa
  *   guardare a vista sul dispositivo e cosa deve risultare;
  * - una voce risulta verificata SOLO se il suo id viene dichiarato
@@ -109,6 +109,13 @@ val RemoteNoveltiesChecklist: List<RemoteNoveltyItem> = listOf(
         whatToCheck = "In Diario, nel modulo Aggiungi voce al pasto, scrivere un alimento nel campo Alimento e toccare CERCA ALIMENTO, poi scegliere un risultato",
         expected = "Parte la stessa ricerca della chat alimenti (prima database integrato/storico, poi Open Food Facts con lista selezionabile); il risultato scelto compila i campi del modulo scalati sulla quantita' scritta, modificabili a mano; un guasto di rete si dichiara come ricerca non riuscita, mai come non trovato",
     ),
+    RemoteNoveltyItem(
+        itemId = "NOV-797-AGGIORNA",
+        release = "EVO4-797",
+        title = "Tasto Aggiorna per entrambi i canali in Evoluzione",
+        whatToCheck = "In Evoluzione toccare «Aggiorna (Health Connect + server)» e leggere lo stato che compare",
+        expected = "Parte subito la rilettura Health Connect sul telefono; lo stato dichiara onestamente che il segnalino server non e' ancora attivo (richiesta server NON registrata); mai «aggiornato» alla sola pressione del tasto",
+    ),
 )
 
 data class RemoteNoveltiesState(
@@ -144,11 +151,11 @@ fun buildRemoteNoveltiesState(declaredVerifiedIds: List<String>): RemoteNoveltie
         allVerified = all,
         statusText = when {
             verified.isEmpty() ->
-                "Verifica remota novita' 784-794: ${RemoteNoveltiesChecklist.size} voci preparate, 0 verificate a vista — tutte NON provate sul dispositivo, mai presunte"
+                "Verifica remota novita' 784-797: ${RemoteNoveltiesChecklist.size} voci preparate, 0 verificate a vista — tutte NON provate sul dispositivo, mai presunte"
             all ->
-                "Verifica remota novita' 784-794: tutte le ${verified.size} voci dichiarate verificate a vista sul dispositivo"
+                "Verifica remota novita' 784-797: tutte le ${verified.size} voci dichiarate verificate a vista sul dispositivo"
             else ->
-                "Verifica remota novita' 784-794: ${verified.size}/${RemoteNoveltiesChecklist.size} voci dichiarate verificate a vista; le altre restano NON provate, mai presunte"
+                "Verifica remota novita' 784-797: ${verified.size}/${RemoteNoveltiesChecklist.size} voci dichiarate verificate a vista; le altre restano NON provate, mai presunte"
         },
     )
 }

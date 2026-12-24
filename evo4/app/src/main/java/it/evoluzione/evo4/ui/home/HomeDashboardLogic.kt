@@ -74,6 +74,10 @@ data class HomeDashboard(
     val selectedIso: String,
     /** Oggi reale, per frecce in avanti e ritorno rapido a oggi. */
     val todayIso: String,
+    /** Canale Zepp aggiornato (passo 480): almeno un LED verde nella sezione CORPO. */
+    val zeppFresh: Boolean = false,
+    /** Canale Google Health/Fitbit aggiornato (passo 480): almeno un LED verde in ATTIVITA'/SALUTE/SONNO. */
+    val healthFresh: Boolean = false,
 )
 
 /**
@@ -240,5 +244,12 @@ fun buildDashboard(
         note = requirementKcal?.let { "Residuo: ${fmtIntIT(it - intake)} kcal" },
     )
 
-    return HomeDashboard(listOf(corpo, attivita, salute, sonno, diario), selectedIso, todayIso)
+    val sections = listOf(corpo, attivita, salute, sonno, diario)
+    // Stati canale per la riga «Aggiorna» (passo 480): Zepp = sezione
+    // CORPO (bilancia), Health = ATTIVITA'/SALUTE/SONNO (Fitbit Air).
+    return HomeDashboard(
+        sections, selectedIso, todayIso,
+        zeppFresh = HomeRefreshBarLogic.channelFresh(listOf(corpo)),
+        healthFresh = HomeRefreshBarLogic.channelFresh(listOf(attivita, salute, sonno)),
+    )
 }

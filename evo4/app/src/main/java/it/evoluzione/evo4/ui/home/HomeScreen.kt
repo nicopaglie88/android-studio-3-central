@@ -37,7 +37,7 @@ import it.evoluzione.evo4.ui.theme.EvoTokens
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun HomeScreen(state: HomeState, onCardClick: (String) -> Unit = {}, onDateChange: (String) -> Unit = {}) {
+fun HomeScreen(state: HomeState, onCardClick: (String) -> Unit = {}, onDateChange: (String) -> Unit = {}, onRefresh: () -> Unit = {}) {
     Scaffold(
         containerColor = EvoTokens.Bg,
     ) { padding ->
@@ -47,7 +47,11 @@ fun HomeScreen(state: HomeState, onCardClick: (String) -> Unit = {}, onDateChang
                 .padding(horizontal = HomeDensity.SCREEN_H_PADDING_DP.dp, vertical = HomeDensity.SCREEN_V_PADDING_DP.dp),
             verticalArrangement = Arrangement.spacedBy(HomeDensity.CARD_SPACING_DP.dp),
         ) {
-            SyncStrip(state.sync) { onCardClick("evoluzione") }
+            // Riga «Aggiorna» (passo 480): al posto della vecchia
+            // striscia sync, nella stessa posizione in alto. Tutta la
+            // riga e' il tasto di aggiornamento manuale di entrambi i
+            // canali; il contorno dice lo stato complessivo.
+            HomeRefreshBar(state.dashboard) { onRefresh() }
             // Navigazione per data (passo 468): frecce ‹ › e scelta del
             // giorno al tocco sulla data; la dashboard sotto mostra
             // valori e LED del giorno scelto.
@@ -96,21 +100,51 @@ private fun CardLabel(text: String, color: androidx.compose.ui.graphics.Color = 
 }
 
 @Composable
-private fun SyncStrip(s: SyncStripState, onClick: () -> Unit) {
-    val dot = when (s.kind) {
-        SyncKind.OK, SyncKind.NO_NEWS -> EvoTokens.Primary
-        SyncKind.STALE -> EvoTokens.Gold
-        SyncKind.ERROR -> EvoTokens.Danger
-        SyncKind.NOT_CONNECTED -> EvoTokens.SilverDim
+private fun HomeRefreshBar(dashboard: HomeDashboard?, onClick: () -> Unit) {
+    // Forma (passo 480, Nicola 2026-12-24 08:07): riga a tutta
+    // larghezza, altezza ridotta, tutta cliccabile; «Zepp» da una
+    // parte e «Health» dall'altra, separate da una barra verticale
+    // corta; contorno verde/giallo/rosso secondo HomeRefreshBarLogic.
+    // Distintivi con i colori dei due servizi e le loro scritte: le
+    // icone originali delle app non sono asset del progetto.
+    val borderColor = when (
+        HomeRefreshBarLogic.borderFor(dashboard?.zeppFresh ?: false, dashboard?.healthFresh ?: false)
+    ) {
+        HomeRefreshBorder.GREEN -> EvoTokens.Primary
+        HomeRefreshBorder.YELLOW -> EvoTokens.Gold
+        HomeRefreshBorder.RED -> EvoTokens.Danger
     }
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(HomeDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.SurfaceAlt)
-            .clickable { onClick() }.padding(horizontal = HomeDensity.SYNC_H_PADDING_DP.dp, vertical = HomeDensity.SYNC_V_PADDING_DP.dp),
+        Modifier.fillMaxWidth().height(HomeRefreshBarLogic.ROW_HEIGHT_DP.dp)
+            .clip(RoundedCornerShape(HomeDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.SurfaceAlt)
+            .border(2.dp, borderColor, RoundedCornerShape(HomeDensity.CARD_RADIUS_DP.dp))
+            .clickable { onClick() }.padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center,
     ) {
-        Box(Modifier.size(10.dp).clip(CircleShape).background(dot))
-        Spacer(Modifier.width(10.dp))
-        Text(s.text, style = MaterialTheme.typography.bodySmall.copy(fontSize = HomeDensity.SMALL_SP.sp), color = EvoTokens.Silver)
+        ChannelBadge("Z", androidx.compose.ui.graphics.Color(0xFFFF6900), HomeRefreshBarLogic.ZEPP_LABEL)
+        Spacer(Modifier.width(18.dp))
+        Box(
+            Modifier.width(2.dp)
+                .height((HomeRefreshBarLogic.ROW_HEIGHT_DP * HomeRefreshBarLogic.DIVIDER_HEIGHT_FRACTION).dp)
+                .background(EvoTokens.SilverDim),
+        )
+        Spacer(Modifier.width(18.dp))
+        ChannelBadge("H", androidx.compose.ui.graphics.Color(0xFF4285F4), HomeRefreshBarLogic.HEALTH_LABEL)
+    }
+}
+
+@Composable
+private fun ChannelBadge(letter: String, color: androidx.compose.ui.graphics.Color, label: String) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            Modifier.size(24.dp).clip(CircleShape).background(color),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(letter, style = MaterialTheme.typography.labelLarge, color = androidx.compose.ui.graphics.Color.White, fontWeight = FontWeight.Bold)
+        }
+        Spacer(Modifier.width(8.dp))
+        Text(label, style = MaterialTheme.typography.bodyMedium.copy(fontSize = HomeDensity.BODY_SP.sp), color = EvoTokens.Silver, fontWeight = FontWeight.SemiBold)
     }
 }
 

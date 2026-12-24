@@ -1064,3 +1064,10 @@ strumentato è stato eseguito.
 - Tasto «Aggiorna» per entrambi i canali in Evoluzione (ManualRefreshLogic, decisione Nicola 2026-12-24 08:01): un solo comando — rilettura immediata Health Connect sul telefono + stato onesto del segnalino server on-demand per Google Health e Zepp (contratto payload in ManualRefreshLogic.signalPayload). Finche' il segnalino lato backend non e' attivo (lavoro delle linee fetcher Google e ponte Zepp), lo stato dichiara NOT_CONFIGURED: richiesta server NON registrata, mai il contrario. «Aggiornato» solo con prova: giro grezzi reale con istante posteriore alla richiesta letto in app (isUpdated). Cadenza automatica esistente invariata.
 - Scenario `schermate_chiave` esteso con l'asserzione 479 (tasto Aggiorna, stati onesti, mai «aggiornato» alla sola pressione).
   Scenari (11), artefatti schermate chiave (7) e regressioni da campo (3) invariati.
+
+## Aggiunto al passo 480
+
+- Riga «Aggiorna» in Home (HomeRefreshBarLogic, forma dettata da Nicola il 2026-12-24 08:07-08:08): sostituisce la vecchia striscia «Sync non collegata · dati locali sul telefono» nella stessa posizione in alto; riga a tutta larghezza alta 44dp, tutta cliccabile, stesso comando manuale per entrambi i canali del passo 479; dentro «Zepp» e «Health» separate da una barra verticale corta (meta' altezza); contorno VERDE/GIALLO/ROSSO dalla sintesi dei due stati canale, derivati dai LED delle sezioni dashboard (Zepp = CORPO, Health = ATTIVITA'/SALUTE/SONNO). Distintivi con colori e scritte dei due servizi: le icone originali delle app non sono asset del progetto.
+- Checklist di verifica remota estesa alla novita' 797 (NOV-797-AGGIORNA): 13 voci, intervallo 784-797; le dichiarazioni salvate per le voci precedenti restano valide (parse canonico in ordine checklist), la nuova voce parte NON verificata.
+- Scenario `schermate_chiave` esteso con le asserzioni 480 (riga Aggiorna in Home; checklist 797).
+  Scenari (11), artefatti schermate chiave (7) e regressioni da campo (3) invariati.

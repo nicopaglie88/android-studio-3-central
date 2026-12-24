@@ -2016,7 +2016,12 @@ class MainActivity : ComponentActivity() {
                             Text("Caricamento dati locali…", color = EvoTokens.Silver)
                         }
                     } else {
-                        HomeScreen(current, onDateChange = { iso ->
+                        HomeScreen(current, onRefresh = {
+                            // Riga «Aggiorna» in Home (passo 480): stesso
+                            // comando manuale per entrambi i canali del
+                            // tasto in Evoluzione (passo 479).
+                            evoluzioneViewModel.manualRefresh()
+                        }, onDateChange = { iso ->
                             // Navigazione per data (passo 468): ricarica
                             // la Home col giorno scelto (mai oltre oggi).
                             runCatching { java.time.LocalDate.parse(iso) }.getOrNull()?.let { day ->
