@@ -196,6 +196,59 @@ object GoogleHealthRawResumeOutcomeRestore {
         return STALE_HISTORY_TEXT
     }
 
+    /** Compagni esito all'apertura in un'unica scelta pura (passo 455). */
+    data class AtOpenOutcomeCompanions(
+        val secondary: String?,
+        val staleHistoryNote: String?,
+    )
+
+    /**
+     * Passo 455 (fronte 1): COMPAGNI ESITO ALL'APERTURA IN
+     * UN'UNICA SCELTA PURA. Asimmetria residua trovata rileggendo
+     * ensureRawResumeOutcomeRestoredAtOpen alla luce del passo
+     * 454: gli AVVISI all'apertura hanno dal passo 454 la loro
+     * funzione compagni pura (noticeCompanionsAtOpen), mentre gli
+     * ESITI all'apertura venivano ancora calcolati nel ViewModel
+     * con due chiamate separate e slegate (passi 434 e 435) —
+     * nessun contratto unico e puro che garantisca la coppia:
+     * secondario breve (434) e nota di stantio storico (435)
+     * nascono dalle stesse regole e dalla stessa guardia di
+     * sessione, e un domani una modifica a una delle due chiamate
+     * nel ViewModel potrebbe divergere dall'altra in silenzio.
+     * Qui la coppia ha la sua funzione pura, regole 434/435
+     * invariate, calcolabile a prescindere dal primario: il
+     * chiamante assegna il primario solo se assente e ogni
+     * compagno solo se assente. Il check del passo 455 prova
+     * l'equivalenza totale con secondaryOutcomeAtOpen e
+     * staleHistoryNoteAtOpen su ogni combinazione di
+     * record/eta'/sessione — mai compagni duplicati o inventati.
+     */
+    fun outcomeCompanionsAtOpen(
+        sessionTouched: Boolean,
+        shortText: String?,
+        shortEpochMillis: Long,
+        historyText: String?,
+        historyEpochMillis: Long,
+        nowEpochMillis: Long,
+    ): AtOpenOutcomeCompanions = AtOpenOutcomeCompanions(
+        secondary = secondaryOutcomeAtOpen(
+            sessionTouched = sessionTouched,
+            shortText = shortText,
+            shortEpochMillis = shortEpochMillis,
+            historyText = historyText,
+            historyEpochMillis = historyEpochMillis,
+            nowEpochMillis = nowEpochMillis,
+        ),
+        staleHistoryNote = staleHistoryNoteAtOpen(
+            sessionTouched = sessionTouched,
+            shortText = shortText,
+            shortEpochMillis = shortEpochMillis,
+            historyText = historyText,
+            historyEpochMillis = historyEpochMillis,
+            nowEpochMillis = nowEpochMillis,
+        ),
+    )
+
     /**
      * Passo 436 (fronte 1): RIPRISTINO DENTRO IL GIRO allineato
      * alle regole dell'apertura. Anello residuo dei passi

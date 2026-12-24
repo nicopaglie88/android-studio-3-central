@@ -804,3 +804,20 @@ strumentato è stato eseguito.
   nessun avviso persistito resuscita.
   Scenari (11), artefatti schermate chiave (7) e regressioni
   da campo (3) invariati.
+
+## Aggiunto al passo 455
+
+- Scenario `schermate_chiave` esteso (fronte 1): i
+  compagni esito all'apertura passano da un'unica
+  scelta pura (passo 455) — il ripristino esiti
+  all'apertura calcola l'esito secondario breve e la
+  nota di stantio dello storico con la funzione
+  compagni unica outcomeCompanionsAtOpen, speculare
+  a quella degli avvisi del passo 454, con guardie
+  separate per ogni compagno e primario assegnato
+  solo se assente; mai due chiamate slegate che
+  possono divergere, mai compagni duplicati o
+  inventati, e con sessione gia' toccata da un giro
+  nessun compagno persistito resuscita.
+  Scenari (11), artefatti schermate chiave (7) e regressioni
+  da campo (3) invariati.

@@ -619,23 +619,16 @@ class EvoluzioneViewModel(
             if (picked != null && ghRawResumeOutcomeText == null) ghRawResumeOutcomeText = picked
             // Passo 434: con esiti su entrambi gli slot, anche quello
             // dello slot breve (non vincitore ai passi 424-426) si dichiara.
-            if (ghRawResumeSecondaryOutcomeText == null) {
-                ghRawResumeSecondaryOutcomeText =
-                    it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeOutcomeRestore.secondaryOutcomeAtOpen(
-                        sessionTouched = ghRawResumeOutcomeSessionTouched,
-                        shortText = shortRec?.text,
-                        shortEpochMillis = shortRec?.createdEpochMillis ?: 0,
-                        historyText = historyRec?.text,
-                        historyEpochMillis = historyRec?.createdEpochMillis ?: 0,
-                        nowEpochMillis = System.currentTimeMillis(),
-                    )
-            }
             // Passo 435: con breve fresco e storico STANTIO, il
             // primario (425) mostra il breve e lo stantio dello
             // storico va dichiarato, non scartato in silenzio.
-            if (ghRawResumeStaleHistoryNoteText == null) {
-                ghRawResumeStaleHistoryNoteText =
-                    it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeOutcomeRestore.staleHistoryNoteAtOpen(
+            // Passo 455: i due compagni passano dalla loro funzione
+            // pura unica outcomeCompanionsAtOpen (speculare al
+            // passo 454 per gli avvisi), con guardie separate:
+            // ogni compagno si assegna solo se assente.
+            if (ghRawResumeSecondaryOutcomeText == null || ghRawResumeStaleHistoryNoteText == null) {
+                val companions =
+                    it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeOutcomeRestore.outcomeCompanionsAtOpen(
                         sessionTouched = ghRawResumeOutcomeSessionTouched,
                         shortText = shortRec?.text,
                         shortEpochMillis = shortRec?.createdEpochMillis ?: 0,
@@ -643,6 +636,12 @@ class EvoluzioneViewModel(
                         historyEpochMillis = historyRec?.createdEpochMillis ?: 0,
                         nowEpochMillis = System.currentTimeMillis(),
                     )
+                if (ghRawResumeSecondaryOutcomeText == null) {
+                    ghRawResumeSecondaryOutcomeText = companions.secondary
+                }
+                if (ghRawResumeStaleHistoryNoteText == null) {
+                    ghRawResumeStaleHistoryNoteText = companions.staleHistoryNote
+                }
             }
         }
     }
