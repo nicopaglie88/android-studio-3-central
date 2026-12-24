@@ -365,6 +365,8 @@ class EvoluzioneViewModel(
     private var ghRawResumeNoticeRestoredAtOpen: Boolean = false
     /** Passo 433: avviso secondario (slot breve) all'apertura, quando entrambi gli slot portano un avviso. */
     private var ghRawResumeSecondaryNoticeText: String? = null
+    /** Passo 434: esito secondario (slot breve) all'apertura, quando entrambi gli slot portano un esito. */
+    private var ghRawResumeSecondaryOutcomeText: String? = null
 
     /**
      * Passo 424: all'apertura di Evoluzione (refresh) l'esito di
@@ -398,6 +400,19 @@ class EvoluzioneViewModel(
                 nowEpochMillis = System.currentTimeMillis(),
             )
             if (picked != null && ghRawResumeOutcomeText == null) ghRawResumeOutcomeText = picked
+            // Passo 434: con esiti su entrambi gli slot, anche quello
+            // dello slot breve (non vincitore ai passi 424-426) si dichiara.
+            if (ghRawResumeSecondaryOutcomeText == null) {
+                ghRawResumeSecondaryOutcomeText =
+                    it.evoluzione.evo4.data.googlehealth.GoogleHealthRawResumeOutcomeRestore.secondaryOutcomeAtOpen(
+                        sessionTouched = ghRawResumeOutcomeSessionTouched,
+                        shortText = shortRec?.text,
+                        shortEpochMillis = shortRec?.createdEpochMillis ?: 0,
+                        historyText = historyRec?.text,
+                        historyEpochMillis = historyRec?.createdEpochMillis ?: 0,
+                        nowEpochMillis = System.currentTimeMillis(),
+                    )
+            }
         }
     }
 
@@ -944,6 +959,7 @@ class EvoluzioneViewModel(
                 (ghRawResumeNoticeText?.let { " · $it" } ?: "") +
                 (ghRawResumeSecondaryNoticeText?.let { " · $it" } ?: "") +
                 (ghRawResumeOutcomeText?.let { " · $it" } ?: "") +
+                (ghRawResumeSecondaryOutcomeText?.let { " · $it" } ?: "") +
                 (GoogleHealthRawFailureHistoryLogic.failureTextFresh(ghRawFailureHistory, System.currentTimeMillis())?.let { " · $it" } ?: "") +
                 (GoogleHealthRawFailureHistoryLogic.recurrenceTextFresh(ghRawFailureHistory, System.currentTimeMillis())?.let { " · $it" } ?: "") +
                 (GoogleHealthRawFailureHistoryLogic.lastFailureAgeTextFresh(ghRawFailureHistory, System.currentTimeMillis())?.let { " · $it" } ?: "") +

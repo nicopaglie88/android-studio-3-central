@@ -123,4 +123,44 @@ object GoogleHealthRawResumeOutcomeRestore {
         if (shortText != null && historyText != null) return historyText
         return historyText ?: shortText
     }
+
+    const val STALE_SHORT_TEXT: String =
+        "Esito slot breve: STANTIO dichiarato (passo 434): l'esito salvato dello slot breve ha oltre 7 giorni, non viene mostrato come attuale"
+
+    /**
+     * Passo 434 (fronte 1): ESITO SECONDARIO all'apertura. Come per
+     * l'avviso al passo 433, la scelta primaria (424/425/426) con
+     * esiti su entrambi gli slot mostra solo lo STORICO: l'esito
+     * dello slot breve spariva in silenzio. Qui torna SOLO quando
+     * entrambi gli slot portano un esito e la sessione non e' stata
+     * toccata da un giro, etichettato «Esito slot breve»:
+     * - breve fresco = suo testo, con l'eta' dichiarata (426) se
+     *   l'istante e' noto, mai inventata;
+     * - breve STANTIO (oltre 7 giorni, passo 425) = stantio
+     *   dichiarato per lo slot breve, mai l'esito vecchio mostrato
+     *   come attuale;
+     * - un solo slot con esito, sessione toccata o nessun esito =
+     *   null, mai un secondo esito duplicato o inventato.
+     */
+    fun secondaryOutcomeAtOpen(
+        sessionTouched: Boolean,
+        shortText: String?,
+        shortEpochMillis: Long,
+        historyText: String?,
+        historyEpochMillis: Long,
+        nowEpochMillis: Long,
+    ): String? {
+        if (sessionTouched) return null
+        if (shortText == null || historyText == null) return null
+        val shortStale = GoogleHealthRawResumeAge.isStale(shortEpochMillis, nowEpochMillis)
+        val historyStale = GoogleHealthRawResumeAge.isStale(historyEpochMillis, nowEpochMillis)
+        // Breve fresco + storico stantio: il primario (425) e' gia'
+        // il breve stesso, un secondario lo duplicherebbe.
+        if (historyStale && !shortStale) return null
+        // Entrambi stanti: lo stantio e' gia' dichiarato dal primario.
+        if (shortStale && historyStale) return null
+        if (shortStale) return STALE_SHORT_TEXT
+        val suffix = ageSuffix(shortEpochMillis, nowEpochMillis)
+        return if (suffix != null) "Esito slot breve: $shortText · $suffix" else "Esito slot breve: $shortText"
+    }
 }

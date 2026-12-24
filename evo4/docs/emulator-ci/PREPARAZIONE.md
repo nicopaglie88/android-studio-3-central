@@ -481,3 +481,19 @@ strumentato è stato eseguito.
   secondario compare, mai un duplicato o un avviso inventato.
   Scenari (11), artefatti schermate chiave (7) e regressioni
   da campo (3) invariati.
+
+## Aggiunto al passo 434
+
+- Scenario `schermate_chiave` esteso (fronte 1): l'ESITO dello
+  SLOT BREVE non sparisce quando all'apertura vince lo storico
+  (passi 424-426) — con esiti di ripresa su entrambi gli slot la
+  schermata dichiara ANCHE l'esito secondario etichettato
+  «Esito slot breve» con la sua eta' se nota; un esito breve
+  STANTIO con storico fresco e' dichiarato stantio per lo slot
+  breve, mai mostrato come attuale; breve fresco con storico
+  stantio (il breve e' gia' il primario) o entrambi stanti =
+  nessun secondario, mai un duplicato; con un solo slot che
+  porta un esito, o con la sessione gia' toccata da un giro,
+  nessun esito secondario compare, mai uno inventato.
+  Scenari (11), artefatti schermate chiave (7) e regressioni
+  da campo (3) invariati.
