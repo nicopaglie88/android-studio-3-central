@@ -1127,11 +1127,10 @@ class MainActivity : ComponentActivity() {
                         else -> viewModel.load()
                     }
                 }
-                // Lotto 522: catena schermate secondarie estratta in funzione
-                // composable locale (cattura view model e flag di navigazione):
-                // Evo4Root aveva superato il limite JVM di 64 KB per metodo
-                // (CI 830: MethodTooLargeException).
-                @Composable
+                // Lotti 522-525: la catena delle schermate secondarie vive
+                // nella funzione membro SecondaryScreensSection (Evo4Root
+                // aveva superato il limite JVM di 64 KB per metodo, CI 830);
+                // qui resta solo la scelta di quale schermata e' aperta.
                 val secondaryId: String? = when {
                     showHcGranularita -> "hcGranularita"
                     showHcSync -> "hcSync"
@@ -2014,7 +2013,11 @@ class MainActivity : ComponentActivity() {
     // l'annotazione non si applicava e ogni chiamata @Composable
     // nella funzione risultava fuori contesto. Lotto 525: import
     // aggiunto; la catena if/else-if resta (forma della catena
-    // originale, che compilava).
+    // originale, che compilava). Lotto 526: annotazione @Composable
+    // ripristinata sulla funzione (era caduta nella riscrittura del
+    // commento del 525) e rimossa l'annotazione orfana rimasta sopra
+    // secondaryId dalla funzione locale del 522 (CI 834).
+    @Composable
     private fun SecondaryScreensSection(id: String, hcGranularityViewModel: HcGranularityViewModel, hcHistorySyncViewModel: HcHistorySyncViewModel, freshnessViewModel: FreshnessViewModel, accessibilityViewModel: AccessibilityViewModel, personalizationViewModel: PersonalizationViewModel, perceivedLoadViewModel: PerceivedLoadViewModel, formulasViewModel: FormulasViewModel, syncStatusViewModel: SyncStatusViewModel, masterFlowsViewModel: MasterFlowsViewModel, acceptanceGatesViewModel: AcceptanceGatesViewModel, widgetShortcutsViewModel: WidgetShortcutsViewModel, checklistEvidenceViewModel: ChecklistEvidenceViewModel, deviceTestReadinessViewModel: DeviceTestReadinessViewModel, remoteNoveltiesViewModel: RemoteNoveltiesViewModel, screenshotQaViewModel: ScreenshotQaViewModel, chatGuideViewModel: ChatGuideViewModel, accountViewModel: AccountViewModel, onBackToAltro: (String) -> Unit) {
         if (id == "hcGranularita") {
                             val hcGranularityState by hcGranularityViewModel.state.collectAsState()
