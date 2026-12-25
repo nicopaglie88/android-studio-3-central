@@ -288,13 +288,43 @@ data class ImpostazioniUiState(
     val profileText: String = "",
 )
 
-fun buildImpostazioni(settings: EvoSettings, savedMessage: String? = null): ImpostazioniUiState {
+/**
+ * Eta' dagli anni (lotto 571, audit A12): anno corrente − anno di
+ * nascita; null se fuori da un intervallo plausibile (10–100) — mai
+ * un'eta' inventata. E' l'eta' «a fine anno corrente»: il compleanno
+ * esatto non e' noto all'app (solo l'anno di nascita e' salvato).
+ */
+fun profileAgeYears(birthYear: Int?, currentYear: Int): Int? {
+    val age = birthYear?.let { currentYear - it } ?: return null
+    return age.takeIf { it in 10..100 }
+}
+
+/**
+ * Rapporto vita/altezza (lotto 571, audit A12: il campo Vita era
+ * salvato ma non usato da nessun calcolo): vita/altezza con due
+ * decimali in formato italiano; null se manca uno dei due valori o
+ * se fuori intervallo plausibile (0,30–1,20).
+ */
+fun waistHeightRatioText(waistCm: Int?, heightCm: Int?): String? {
+    if (waistCm == null || heightCm == null || heightCm <= 0) return null
+    val ratio = waistCm.toDouble() / heightCm.toDouble()
+    if (ratio !in 0.30..1.20) return null
+    return String.format(java.util.Locale.ITALY, "%.2f", ratio)
+}
+
+fun buildImpostazioni(
+    settings: EvoSettings,
+    savedMessage: String? = null,
+    currentYear: Int = java.time.LocalDate.now().year,
+): ImpostazioniUiState {
     val weightText = settings.weightGoalKg?.let { formatKgIt(it) } ?: "non impostato"
+    val age = profileAgeYears(settings.birthYear, currentYear)
     val profileParts = listOfNotNull(
         settings.heightCm?.let { "altezza $it cm" },
-        settings.birthYear?.let { "nato nel $it" },
+        settings.birthYear?.let { y -> "nato nel $y" + (age?.let { " · $it anni" } ?: "") },
         settings.sex?.let { if (it == "M") "uomo" else "donna" },
         settings.waistCm?.let { "vita $it cm" },
+        waistHeightRatioText(settings.waistCm, settings.heightCm)?.let { "vita/altezza $it" },
     )
     return ImpostazioniUiState(
         settings = settings,
