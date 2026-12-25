@@ -46,9 +46,10 @@ fun main() {
     check(computeEnergyBalance(89.0, 179, 1987, "M", "2026-12-24", 720, null) == null) {
         "senza calorie attive reali: dispendio non dichiarato" }
 
-    // (f) profilo: default vuoto (mai precompilato), round-trip, salvataggio
-    check(EvoSettings().heightCm == null && EvoSettings().birthYear == null && EvoSettings().sex == null) {
-        "profilo vuoto di default: nessun valore precompilato" }
+    // (f) profilo: altezza precompilata 169 (confermata da Nicola, lotto 550),
+    // anno/sesso mai precompilati, round-trip, salvataggio
+    check(EvoSettings().heightCm == 169 && EvoSettings().birthYear == null && EvoSettings().sex == null) {
+        "default: altezza 169 confermata, anno/sesso non precompilati" }
     val prof = EvoSettings(heightCm = 179, birthYear = 1987, sex = "M")
     check(parseSettings(serializeSettings(prof)) == prof) { "round-trip profilo in serialize/parse" }
     check(parseSettings(serializeSettings(EvoSettings())) == EvoSettings()) { "round-trip default invariato" }
@@ -98,5 +99,5 @@ fun main() {
     check(dashNoProfile.sections[2].rows.first { it.label.startsWith("Metabolismo") }.valueText == "1.741 kcal") {
         "senza profilo: in CORPO resta il BMR della bilancia come misura della bilancia" }
 
-    println("HomeEnergy493Check OK: LED corpo a 3 bande con confini di calendario, BMR Mifflin-St Jeor calcolato (non Zepp), dispendio fino-a-ora/presunto da attive reali, ordine sezioni pacchetto, ore attive, profilo EvoSettings senza precompilazione")
+    println("HomeEnergy493Check OK: LED corpo a 3 bande con confini di calendario, BMR Mifflin-St Jeor calcolato (non Zepp), dispendio fino-a-ora/presunto da attive reali, ordine sezioni pacchetto, ore attive, profilo EvoSettings con sola altezza 169 precompilata (confermata da Nicola)")
 }

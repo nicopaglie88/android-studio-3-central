@@ -19,10 +19,14 @@ data class EvoSettings(
     /**
      * Profilo per il BMR calcolato dall'app (lotto 493, pacchetto
      * 2026-12-24 17:36): altezza in cm, anno di nascita, sesso («M»/«F»).
-     * Tutti null finche' Nicola non li inserisce in app: MAI precompilati
-     * da valori noti fuori dall'app.
+     * Altezza PRECOMPILATA a 169 cm (lotto 550): valore CONFERMATO da
+     * Nicola il 2026-12-25 («come ho dettato ora», supersede i 179 cm
+     * della guida di gennaio 2027); resta modificabile e cancellabile
+     * in app (campo svuotato in modo esplicito = null persistito).
+     * Anno di nascita e sesso restano null finche' Nicola non li
+     * inserisce in app: MAI precompilati.
      */
-    val heightCm: Int? = null,
+    val heightCm: Int? = PREFILLED_HEIGHT_CM,
     val birthYear: Int? = null,
     val sex: String? = null,
     /**
@@ -41,6 +45,8 @@ data class EvoSettings(
         const val MAX_WEEKLY_WORKOUTS = 7
         const val MIN_WEIGHT_GOAL_KG = 30.0
         const val MAX_WEIGHT_GOAL_KG = 300.0
+        /** Altezza precompilata di Nicola, confermata il 2026-12-25 (lotto 550). */
+        const val PREFILLED_HEIGHT_CM = 169
         const val MIN_HEIGHT_CM = 100
         const val MAX_HEIGHT_CM = 250
         const val MIN_BIRTH_YEAR = 1920
