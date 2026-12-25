@@ -6,7 +6,7 @@ fun main() {
     check(s.assertions.any { it.contains("485") && it.contains("UN TAP") }) { "asserzione 485 ingressi chat mancante" }
     check(s.assertions.any { it.contains("485") && it.contains("SCANNER BARCODE") }) { "asserzione 485 scanner mancante" }
     check(s.assertions.any { it.contains("485") && it.contains("NOV-804-DIARIO-INPUT") }) { "asserzione 485 checklist 804 mancante" }
-    check(s.assertions.any { it.contains("784-853") && it.contains("46 voci") }) { "asserzione checklist aggiornata a 18 voci 784-804 mancante" }
+    check(s.assertions.any { it.contains("784-856") && it.contains("47 voci") }) { "asserzione checklist aggiornata a 18 voci 784-804 mancante" }
     check(s.assertions.any { it.contains("484") }) { "asserzioni precedenti perse" }
     check(EmulatorKeyScreenArtifacts.size == 7 && EmulatorFieldRegressionScenarioIds.size == 3) { "conteggi piano invariati" }
     check(buildEmulatorPlanCoverage().complete) { "copertura piano completa" }

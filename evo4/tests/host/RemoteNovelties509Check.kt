@@ -1,7 +1,7 @@
 import it.evoluzione.evo4.ui.prove.*
 /** Lotto 509: checklist estesa alle novita' 816/819/822 e misure CORPO — 23 voci, nuove voci NON verificate. */
 fun main() {
-    check(RemoteNoveltiesChecklist.size == 46) { "voci attese 23: ${RemoteNoveltiesChecklist.size}" }
+    check(RemoteNoveltiesChecklist.size == 47) { "voci attese 23: ${RemoteNoveltiesChecklist.size}" }
     val ids = RemoteNoveltiesChecklist.map { it.itemId }
     check(ids.indexOf("NOV-816-PDF") > ids.indexOf("NOV-812-HC")) { "816 dopo 812 in ordine checklist" }
     check(ids.indexOf("NOV-819-AGGIORNA-WORKOUT") > ids.indexOf("NOV-816-PDF")) { "819 dopo 816" }
@@ -12,7 +12,7 @@ fun main() {
     check(RemoteNoveltiesChecklist.single { it.itemId == "NOV-CORPO-STORICO" }.expected.contains("composizione a zero")) { "atteso corpo con guardia zero" }
     val legacy = parseRemoteNoveltiesVerified("NOV-812-HC\nNOV-784-LED")
     val st = buildRemoteNoveltiesState(legacy)
-    check(st.verifiedCount == 2 && st.statusText.contains("784-853") && st.statusText.contains("2/46")) { "stato legacy onesto: ${st.statusText}" }
+    check(st.verifiedCount == 2 && st.statusText.contains("784-856") && st.statusText.contains("2/47")) { "stato legacy onesto: ${st.statusText}" }
     check(st.verifiedIds.none { it.startsWith("NOV-816") || it.startsWith("NOV-819") || it.startsWith("NOV-822") || it.startsWith("NOV-825") || it == "NOV-CORPO-STORICO" }) { "nuove voci mai verificate per estensione" }
     println("RemoteNovelties509Check OK")
 }
