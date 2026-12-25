@@ -143,26 +143,26 @@ fun buildChatGuideState(
         when (spec.id) {
             "pasto" -> GuideStepStatus(spec, meal != null, when {
                 meal != null -> "Passo pasto completo: ${meal.second} dichiarato"
-                unknownMeal -> "Passo pasto NON completo: tipo «$mealCode» sconosciuto rifiutato, mai mappato a indovinare"
-                else -> "Passo pasto NON completo: tipo pasto non dichiarato, mai presunto"
+                unknownMeal -> "Passo pasto non completo: tipo «$mealCode» sconosciuto, non accettato"
+                else -> "Passo pasto non completo: tipo di pasto non indicato"
             })
             "alimento" -> GuideStepStatus(spec, foodName != null,
                 if (foodName != null) "Passo alimento completo: «$foodName» dichiarato"
-                else "Passo alimento NON completo: nome alimento non dichiarato, mai inventato dalla chat")
+                else "Passo alimento non completo: nome dell'alimento non indicato")
             "quantita" -> GuideStepStatus(spec, quantityValid, when {
-                quantityValid -> "Passo quantita' completo: ${proposal.quantity} ${quantityUnit ?: "(unita' NON dichiarata)"} dichiarati"
-                invalidQuantity -> "Passo quantita' NON completo: quantita' ${proposal.quantity} non positiva o non finita rifiutata, mai corretta"
-                else -> "Passo quantita' NON completo: quantita' non dichiarata, mai stimata"
+                quantityValid -> "Passo quantita' completo: ${proposal.quantity} ${quantityUnit ?: "(unita' non indicata)"}"
+                invalidQuantity -> "Passo quantita' non completo: quantita' ${proposal.quantity} non valida (deve essere positiva): non accettata"
+                else -> "Passo quantita' non completo: quantita' non indicata"
             })
             "valori" -> GuideStepStatus(spec, caloriesValid, when {
                 caloriesValid -> "Passo valori completo: kcal dichiarate ${proposal.caloriesKcal}" +
                     if (invalidValues > 0) ", ma $invalidValues valori dichiarati non validi rifiutati" else ""
-                proposal.caloriesKcal != null -> "Passo valori NON completo: kcal ${proposal.caloriesKcal} negative o non finite rifiutate, mai corrette"
-                else -> "Passo valori NON completo: kcal non dichiarate, mai inventate; i macro assenti restano N/D onesti"
+                proposal.caloriesKcal != null -> "Passo valori non completo: kcal ${proposal.caloriesKcal} non valide (negative): non accettate"
+                else -> "Passo valori non completo: kcal non indicate; i macro mancanti restano senza valore"
             })
             else -> GuideStepStatus(spec, proposal.reviewConfirmed,
                 if (proposal.reviewConfirmed) "Passo revisione completo: conferma esplicita dichiarata"
-                else "Passo revisione NON completo: conferma NON dichiarata, mai presunta dall'arrivo del messaggio in chat")
+                else "Passo revisione non completo: conferma non ancora data")
         }
     }
     val allStepsComplete = steps.all { it.complete }
@@ -188,32 +188,32 @@ fun buildChatGuideState(
         fatG = proposal.fatG?.takeIf { validAmount(it, strictlyPositive = false) },
         statusText = "Bozza da chat guidata pronta dai soli dati dichiarati: ${meal.second}, «$foodName», " +
             "quantita' ${proposal.quantity} ${quantityUnit ?: ""}, ${proposal.caloriesKcal} kcal; " +
-            "inserimento reale nel Diario NON collegato, dichiarato: la bozza non e' inserita automaticamente",
+            "l'inserimento nel Diario non parte da questa pagina: la bozza non entra da sola",
     ) else null
     val blockedReason = when {
         draft != null -> null
         !proposal.reviewConfirmed && steps.dropLast(1).all { it.complete } ->
-            "Bozza bloccata: manca solo la conferma esplicita di revisione dichiarata, mai presunta"
-        else -> "Bozza bloccata: passi guida non completi (${steps.filter { !it.complete }.joinToString(", ") { it.spec.id }}), nessun inserimento inventato"
+            "Bozza non pronta: manca solo la conferma esplicita della revisione"
+        else -> "Bozza non pronta: passi da completare (${steps.filter { !it.complete }.joinToString(", ") { it.spec.id }})"
     }
 
     val complete = allStepsComplete && missingA11y.isEmpty() &&
         !unknownMeal && !invalidQuantity && invalidValues == 0 && unknownA11y == 0 && duplicateA11y == 0
 
     val statusText = buildString {
-        append("Guida diario da chat dai soli dati dichiarati: passi completi ${steps.count { it.complete }}/${steps.size}")
+        append("Guida diario da chat: passi completi ${steps.count { it.complete }}/${steps.size}")
         if (draft != null) append("; bozza pronta per ${draft.mealLabel}, «${draft.foodName}», ${draft.caloriesKcal} kcal")
         else append("; ").append(blockedReason)
         append("; accessibilita' dichiarata ${declaredA11y.size}/${specIds.size}")
-        if (missingA11y.isNotEmpty()) append(" (mancano: ${missingA11y.joinToString(", ")}, mai presunti soddisfatti)")
+        if (missingA11y.isNotEmpty()) append(" (mancano: ${missingA11y.joinToString(", ")}, da indicare)")
         if (unknownMeal) append("; tipo pasto sconosciuto rifiutato")
-        if (invalidQuantity) append("; quantita' non valida rifiutata, mai corretta")
-        if (invalidValues > 0) append("; $invalidValues valori nutrizionali non validi rifiutati, mai corretti")
+        if (invalidQuantity) append("; quantita' non valida, non accettata")
+        if (invalidValues > 0) append("; $invalidValues valori nutrizionali non validi, non accettati")
         if (unknownA11y > 0) append("; $unknownA11y requisiti accessibilita' sconosciuti rifiutati")
         if (duplicateA11y > 0) append("; $duplicateA11y requisiti accessibilita' duplicati rifiutati (vale la prima dichiarazione)")
-        append(if (complete) "; guida completa dichiarata con inserimento accessibile dichiarato"
-        else "; guida completa NON dichiarata")
-        append("; inserimento reale nel Diario NON collegato, dichiarato: nessun inserimento automatico da chat")
+        append(if (complete) "; guida completa"
+        else "; guida non ancora completa")
+        append("; l'inserimento nel Diario non parte da questa pagina")
     }
     return ChatGuideState(steps, draft, blockedReason, declaredA11y, missingA11y,
         unknownMeal, invalidQuantity, invalidValues, unknownA11y, duplicateA11y,
@@ -301,7 +301,7 @@ fun setDeclaredChatProposal(
 ): ChatProposalResult {
     val texts = listOf(proposal.mealType, proposal.foodName, proposal.quantityUnit)
     if (texts.any { it != null && (it.contains('|') || it.contains('\n')) })
-        return ChatProposalResult(declared, "Campo testuale con separatori non ammessi (| o a capo): rifiutato, mai riscritto in silenzio")
+        return ChatProposalResult(declared, "Campo di testo con caratteri non ammessi (| o a capo): non accettato")
     return ChatProposalResult(proposal, null)
 }
 
@@ -314,7 +314,7 @@ fun addDeclaredA11y(
 ): ChatA11yResult {
     val k = id.trim()
     if (ChatGuideA11ySpec.none { it.id == k })
-        return ChatA11yResult(declared, "Requisito accessibilita' «$k» sconosciuto alla struttura: rifiutato, mai mappato a indovinare")
+        return ChatA11yResult(declared, "Requisito accessibilita' «$k» non previsto: non accettato")
     if (k in declared)
         return ChatA11yResult(declared, "Requisito accessibilita' «$k» gia' dichiarato: rifiutato, vale la prima dichiarazione")
     return ChatA11yResult(declared + k, null)

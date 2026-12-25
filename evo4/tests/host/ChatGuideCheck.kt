@@ -45,11 +45,11 @@ fun main() {
 
     val empty = buildChatGuideState(DeclaredChatProposal(), emptyList())
     check(!empty.complete && empty.draft == null && empty.steps.none { it.complete } && empty.missingA11y.size == 3) { "vuoto onesto: ${empty.statusText}" }
-    check(empty.statusText.contains("mai presunt")) { "vuoto: nulla presunto" }
+    check(empty.statusText.contains("guida non ancora completa")) { "vuoto: guida incompleta detta in chiaro" }
 
     val partial = buildChatGuideState(DeclaredChatProposal(mealType = "snack", foodName = "Yogurt"), emptyList())
     check(partial.draft == null && partial.steps.count { it.complete } == 2 &&
-        partial.steps.first { it.spec.id == "valori" }.statusText.contains("mai inventate")) { "parziale onesto: 2/5 passi, valori mai inventati, macro assenti N/D" }
+        partial.steps.first { it.spec.id == "valori" }.statusText.contains("kcal non indicate")) { "parziale onesto: 2/5 passi, valori mancanti detti in chiaro" }
 
     val noMacro = buildChatGuideState(fullProposal.copy(proteinG = null, carbohydrateG = null, fatG = null), allA11y)
     check(noMacro.complete && noMacro.draft != null && noMacro.draft!!.proteinG == null) { "macro assenti restano N/D onesti e non bloccano: le sole kcal dichiarate completano il passo valori" }
