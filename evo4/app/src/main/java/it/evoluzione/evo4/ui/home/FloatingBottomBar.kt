@@ -9,7 +9,13 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import Icons.Filled.Add
+import Icons.Filled.Circle
 import androidx.compose.material.icons.filled.Dashboard
+import Icons.Filled.FitnessCenter
+import Icons.Filled.Home
+import Icons.Filled.MenuBook
+import Icons.Filled.MoreHoriz
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -58,7 +64,7 @@ fun FloatingBottomBar(
                 if (spec.horizontalScroll) Modifier.horizontalScroll(rememberScrollState())
                 else Modifier.fillMaxWidth(),
             )
-            .padding(horizontal = 6.dp, vertical = 8.dp),
+            .padding(horizontal = 6.dp, vertical = FLOATING_BAR_VERTICAL_PADDING_DP.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         EvoBottomBar.forEach { item ->
@@ -71,17 +77,17 @@ fun FloatingBottomBar(
                 is BottomBarItem.Dest -> {
                     val selected = item.destination.route == selectedRoute
                     if (item.destination == it.evoluzione.evo4.navigation.EvoDestination.DASHBOARD) {
-                        // Lotto 582: tasto centrale DASHBOARD — cerchio
-                        // verde con icona riepilogo, etichetta sotto.
-                        Column(
+                        // Lotto 589: tasto centrale DASHBOARD piu' grande
+                        // e in evidenza — cerchio verde, sola icona.
+                        Box(
                             itemModifier
                                 .clip(RoundedCornerShape(16.dp))
                                 .clickable { if (!selected) onNavigate(item.destination.route) }
-                                .padding(vertical = 4.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
+                                .padding(vertical = 2.dp),
+                            contentAlignment = Alignment.Center,
                         ) {
                             Box(
-                                Modifier.size(HomeDensity.QUICK_ADD_SIZE_DP.dp).offset(y = (-10).dp)
+                                Modifier.size(FLOATING_BAR_CENTER_SIZE_DP.dp).offset(y = (-12).dp)
                                     .clip(CircleShape).background(EvoTokens.Primary),
                                 contentAlignment = Alignment.Center,
                             ) {
@@ -89,51 +95,47 @@ fun FloatingBottomBar(
                                     Icons.Filled.Dashboard,
                                     contentDescription = DashboardLogic.LABEL,
                                     tint = EvoTokens.OnPrimary,
+                                    modifier = Modifier.size(FLOATING_BAR_CENTER_ICON_SIZE_DP.dp),
                                 )
                             }
-                            Text(
-                                DashboardLogic.LABEL,
-                                maxLines = 1, softWrap = false,
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontSize = navLabelSpec(DashboardLogic.LABEL).fontSizeSp.sp, letterSpacing = 0.sp,
-                                ),
-                                color = EvoTokens.Primary,
-                                fontWeight = FontWeight.Bold,
-                            )
                         }
                     } else {
-                        Column(
+                        // Lotto 589: SOLE ICONE vere (niente etichette,
+                        // niente segnaposto «•»): nome accessibile dalla
+                        // label della destinazione.
+                        Box(
                             itemModifier
                                 .clip(RoundedCornerShape(16.dp))
                                 .clickable { if (!selected) onNavigate(item.destination.route) }
-                                .padding(vertical = 4.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
+                                .padding(vertical = 6.dp),
+                            contentAlignment = Alignment.Center,
                         ) {
-                            Text("•", color = if (selected) EvoTokens.Primary else EvoTokens.SilverDim)
-                            val labelSpec = navLabelSpec(item.destination.label)
-                            Text(
-                                item.destination.label,
-                                maxLines = labelSpec.maxLines, softWrap = labelSpec.softWrap,
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontSize = labelSpec.fontSizeSp.sp, letterSpacing = 0.sp,
-                                ),
-                                color = if (selected) EvoTokens.Primary else EvoTokens.Silver,
-                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                            androidx.compose.material3.Icon(
+                                imageVector = when (floatingBarIconName(item.destination.route)) {
+                                    "home" -> Icons.Filled.Home
+                                    "fitness" -> Icons.Filled.FitnessCenter
+                                    "book" -> Icons.Filled.MenuBook
+                                    "more" -> Icons.Filled.MoreHoriz
+                                    else -> Icons.Filled.Circle
+                                },
+                                contentDescription = item.destination.label,
+                                tint = if (selected) EvoTokens.Primary else EvoTokens.Silver,
+                                modifier = Modifier.size(FLOATING_BAR_ICON_SIZE_DP.dp),
                             )
                         }
                     }
                 }
-                // Lotto 582: ultima voce della barra scorrevole —
+                // Ultima voce della barra scorrevole: sola icona «+»,
                 // apre gli inserimenti manuali (stesso foglio di prima).
                 BottomBarItem.Insert -> Box(
-                    itemModifier.clickable { onQuickAdd() }.padding(horizontal = 6.dp),
+                    itemModifier.clickable { onQuickAdd() }.padding(horizontal = 6.dp, vertical = 6.dp),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text(
-                        DashboardLogic.INSERT_LABEL,
-                        maxLines = 1, softWrap = false,
-                        color = EvoTokens.Primary, fontWeight = FontWeight.Bold,
-                        style = MaterialTheme.typography.labelMedium,
+                    androidx.compose.material3.Icon(
+                        Icons.Filled.Add,
+                        contentDescription = DashboardLogic.INSERT_LABEL,
+                        tint = EvoTokens.Primary,
+                        modifier = Modifier.size(FLOATING_BAR_ICON_SIZE_DP.dp),
                     )
                 }
             }

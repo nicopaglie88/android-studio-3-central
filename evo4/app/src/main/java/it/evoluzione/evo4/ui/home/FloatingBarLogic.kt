@@ -48,6 +48,29 @@ const val FLOATING_BAR_BOTTOM_GAP_DP: Int = 12
 /** Alpha dello sfondo (passo 473): un pelo trasparente, 0,90. */
 const val FLOATING_BAR_BACKGROUND_ALPHA: Float = 0.90f
 
+/**
+ * RIFINITURA BARRA (Nicola, 2026-12-25 16:11, dalla vista reale della
+ * 872): barra piu' SOTTILE in verticale, voci a SOLE ICONE (niente
+ * etichette di testo), tasto centrale Dashboard PIU' GRANDE e in
+ * evidenza. Le icone sono icone vere: il vecchio segnaposto «•»
+ * rendeva le voci come puntini minuscoli (guasto visto sul campo).
+ */
+const val FLOATING_BAR_ICON_SIZE_DP: Int = 26
+const val FLOATING_BAR_CENTER_SIZE_DP: Int = 60
+const val FLOATING_BAR_CENTER_ICON_SIZE_DP: Int = 30
+const val FLOATING_BAR_VERTICAL_PADDING_DP: Int = 4
+
+/** Nome icona per rotta: mappa pura, la schermata la traduce in Icons. */
+fun floatingBarIconName(route: String): String = when (route) {
+    "oggi" -> "home"
+    "allenamento" -> "fitness"
+    "dashboard" -> "dashboard"
+    "diario" -> "book"
+    "altro" -> "more"
+    "insert" -> "add"
+    else -> "dot"
+}
+
 /** Larghezza minima di una voce: sotto questa le etichette si stringono. */
 const val FLOATING_BAR_ITEM_MIN_WIDTH_DP: Int = 68
 
