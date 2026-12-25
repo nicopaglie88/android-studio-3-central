@@ -424,6 +424,13 @@ val RemoteNoveltiesChecklist: List<RemoteNoveltyItem> = listOf(
         whatToCheck = "Aprire l'app e guardare i dati; poi toccare «Aggiorna» in Home e restare nella pagina",
         expected = "All'apertura i dati si rileggono sul posto (Health Connect + Neon) e, se fermi oltre soglia, parte la richiesta ai fetcher; al tap su Aggiorna la riga mostra l'attesa e, quando i fetcher completano, i valori si aggiornano SUL POSTO senza chiudere e riaprire l'app; oltre 15 minuti la riga dichiara «ancora in arrivo», mai «aggiornato» senza dati letti (lotto 598)",
     ),
+    RemoteNoveltyItem(
+        itemId = "NOV-880-KCAL-TOTALI-HC",
+        release = "EVO4-881+",
+        title = "Kcal totali del giorno da Health Connect sul telefono (sistema EVO 2.0)",
+        whatToCheck = "Concedere il nuovo permesso Health Connect «calorie totali» se richiesto, poi guardare la Home (sezione Attivita', motore spento) o il dettaglio del giorno e confrontare le kcal totali con quelle mostrate da Google Health/Fitbit per lo stesso giorno",
+        expected = "Le kcal totali sono il totale Fitbit del giorno letto da Health Connect sul telefono (come in EVO 2.0), con LED di freschezza del giorno stesso; i giorni senza lettura Health Connect mostrano l'archivio server come riserva; il dispendio del Diario resta quello del motore (BMR calcolato + attive), distinto dal totale (lotto 602)",
+    ),
 )
 
 
