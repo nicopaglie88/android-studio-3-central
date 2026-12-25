@@ -63,9 +63,9 @@ fun buildHcSyncPlan(): HcSyncPlan = HcSyncPlan(
     periodicHours = HC_SYNC_PERIODIC_HOURS,
     requiresNetwork = HC_SYNC_REQUIRES_NETWORK,
     workerEnqueued = false,
-    statusText = "Piano sync Health Connect dichiarato: finestra $HC_SYNC_WINDOW_DAYS giorni, " +
+    statusText = "Piano di aggiornamento Health Connect: finestra $HC_SYNC_WINDOW_DAYS giorni, " +
         "lavoro periodico ogni $HC_SYNC_PERIODIC_HOURS ore con vincolo di rete; " +
-        "arruolamento reale in WorkManager non ancora collegato, mai presunto attivo",
+        "l'attivazione automatica in background non e' ancora collegata a questa pagina",
 )
 
 data class HcHistoryDay(
@@ -117,7 +117,7 @@ fun buildHcHistoryState(
             rejectedRecords = 0,
             outsideWindowRecords = 0,
             daysWithoutData = 0,
-            statusText = "Storico Health Connect non calcolabile: data finale «$endDate» non valida (serve AAAA-MM-GG, data di calendario reale), mai corretta",
+            statusText = "Storico Health Connect non disponibile: data finale «$endDate» non valida (serve AAAA-MM-GG, una data reale)",
         )
     val start = end.minusDays((HC_SYNC_WINDOW_DAYS - 1).toLong())
 
@@ -145,7 +145,7 @@ fun buildHcHistoryState(
             date = d.toString(),
             records = recs.toList(),
             statusText = if (recs.isEmpty()) {
-                "$d: nessun dato Health Connect, dichiarato senza dati, mai zero inventato"
+                "$d: nessun dato Health Connect"
             } else {
                 "$d: ${recs.size} record validi importati"
             },
@@ -160,10 +160,10 @@ fun buildHcHistoryState(
         rejectedRecords = rejected,
         outsideWindowRecords = outside,
         daysWithoutData = without,
-        statusText = "Storico Health Connect $start → $end ($HC_SYNC_WINDOW_DAYS giorni dichiarati): " +
-            "$imported record importati, $without giorni senza dati dichiarati" +
+        statusText = "Storico Health Connect $start → $end ($HC_SYNC_WINDOW_DAYS giorni): " +
+            "$imported record importati, $without giorni senza dati" +
             (if (rejected > 0) ", $rejected record rifiutati e conteggiati" else "") +
-            (if (outside > 0) ", $outside record fuori finestra conteggiati e mai importati" else ""),
+            (if (outside > 0) ", $outside record fuori finestra, conteggiati e non importati" else ""),
     )
 }
 
@@ -200,7 +200,7 @@ fun mergeHcSyncBatch(existing: List<HcSample>, batch: List<HcSample>): HcSyncMer
         history = merged.toList(),
         addedRecords = added,
         alreadyPresentRecords = already,
-        statusText = "Sync Health Connect: $added record aggiunti, $already gia' presenti dichiarati, nessun duplicato",
+        statusText = "Sync Health Connect: $added record aggiunti, $already gia' presenti, nessun duplicato",
     )
 }
 
@@ -229,9 +229,9 @@ fun buildHcSyncStatusState(lastSync: HcLastSync?): HcSyncStatusState {
         plan = plan,
         lastSync = valid,
         statusText = if (valid == null) {
-            "Health Connect: mai sincronizzato in questa schermata (dichiarato); ${plan.statusText}"
+            "Health Connect: nessun aggiornamento registrato in questa schermata; ${plan.statusText}"
         } else {
-            "Health Connect: ultimo sync dichiarato il ${valid.date} con ${valid.addedRecords} record aggiunti; ${plan.statusText}"
+            "Health Connect: ultimo aggiornamento il ${valid.date} con ${valid.addedRecords} record aggiunti; ${plan.statusText}"
         },
     )
 }
@@ -327,7 +327,7 @@ fun addHcPendingRecord(pending: List<HcSample>, sample: HcSample): HcPendingResu
     val day = parseIsoDayOrNull(sample.date)
         ?: return HcPendingResult(pending, "Data «${sample.date}» non valida (serve AAAA-MM-GG, data di calendario reale): record rifiutato")
     if (!sample.value.isFinite() || sample.value < sample.kind.minValue || sample.value > sample.kind.maxValue) {
-        return HcPendingResult(pending, "Valore ${sample.value} fuori dall'intervallo dichiarato per ${sample.kind.label} (${sample.kind.minValue}–${sample.kind.maxValue} ${sample.kind.unit}): record rifiutato, mai corretto")
+        return HcPendingResult(pending, "Valore ${sample.value} fuori dall'intervallo previsto per ${sample.kind.label} (${sample.kind.minValue}–${sample.kind.maxValue} ${sample.kind.unit}): record non accettato")
     }
     val normalized = HcSample(sample.kind, day.toString(), sample.value)
     if (pending.any { hcRecordKey(it) == hcRecordKey(normalized) }) {
@@ -374,7 +374,7 @@ fun runHcDeclaredSync(
 ): HcSyncRunResult {
     val endDate = parseHcSyncEndDate(endDateRaw)
         ?: return HcSyncRunResult(historyRecords, previousLastSync, null, null,
-            "Data finale «$endDateRaw» non valida o non impostata (serve AAAA-MM-GG, data di calendario reale): sync rifiutato, mai corretto")
+            "Data finale «$endDateRaw» non valida o non impostata (serve AAAA-MM-GG, una data reale): aggiornamento non eseguito")
     val batchState = buildHcHistoryState(grantedPermissions, pendingRecords, endDate)
     val candidates = batchState.days.flatMap { it.records }
     val merge = mergeHcSyncBatch(historyRecords, candidates)

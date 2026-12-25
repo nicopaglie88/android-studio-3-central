@@ -33,7 +33,7 @@ import it.evoluzione.evo4.ui.healthconnect.setHcKindGranted
 fun main() {
     check(HC_SYNC_WINDOW_DAYS == 7 && HC_SYNC_PERIODIC_HOURS == 6L) { "finestra 7 giorni e periodo 6 ore dichiarati" }
     val plan = buildHcSyncPlan()
-    check(!plan.workerEnqueued && plan.requiresNetwork && plan.statusText.contains("non ancora collegato")) { "piano WorkManager dichiarato, mai presunto arruolato: $plan" }
+    check(!plan.workerEnqueued && plan.requiresNetwork && plan.statusText.contains("non e' ancora collegata")) { "piano WorkManager dichiarato, mai presunto arruolato: $plan" }
 
     val granted = setOf(
         "android.permission.health.READ_SLEEP",
@@ -52,7 +52,7 @@ fun main() {
     val h = buildHcHistoryState(granted, records, "2026-12-20")
     check(h.endDate == "2026-12-20" && h.days.size == 7 && h.days.first().date == "2026-12-14" && h.days.last().date == "2026-12-20") { "finestra esatta 7 giorni inclusiva: ${h.days.map { it.date }}" }
     check(h.importedRecords == 3 && h.rejectedRecords == 3 && h.outsideWindowRecords == 2) { "conteggi onesti importati/rifiutati/fuori finestra: $h" }
-    check(h.daysWithoutData == 5 && h.days.first { it.date == "2026-12-15" }.statusText.contains("mai zero inventato")) { "giorni senza dati dichiarati, mai riempiti: $h" }
+    check(h.daysWithoutData == 5 && h.days.first { it.date == "2026-12-15" }.statusText.contains("nessun dato Health Connect")) { "giorni senza dati detti in chiaro: $h" }
     check(h.days.last().records.size == 2 && h.statusText.contains("5 giorni senza dati")) { "storico per giorno derivato: ${h.statusText}" }
 
     val bad = buildHcHistoryState(granted, records, "2026-02-30")
@@ -76,9 +76,9 @@ fun main() {
 
     // Ultimo sync: mai inventato, roundtrip tollerante
     val never = buildHcSyncStatusState(null)
-    check(never.lastSync == null && never.statusText.contains("mai sincronizzato")) { "mai sincronizzato dichiarato: ${never.statusText}" }
+    check(never.lastSync == null && never.statusText.contains("nessun aggiornamento registrato")) { "nessun aggiornamento registrato, detto in chiaro: ${never.statusText}" }
     val done = buildHcSyncStatusState(HcLastSync("2026-12-20", 3))
-    check(done.lastSync?.addedRecords == 3 && done.statusText.contains("ultimo sync dichiarato il 2026-12-20")) { "ultimo sync dai soli dati dichiarati: ${done.statusText}" }
+    check(done.lastSync?.addedRecords == 3 && done.statusText.contains("ultimo aggiornamento il 2026-12-20")) { "ultimo aggiornamento dai dati registrati: ${done.statusText}" }
     check(buildHcSyncStatusState(HcLastSync("2026-02-30", 3)).lastSync == null) { "ultimo sync con data irreale scartato dichiarato" }
     check(parseHcLastSync(serializeHcLastSync(HcLastSync("2026-12-20", 3))) == HcLastSync("2026-12-20", 3)) { "ultimo sync roundtrip" }
     check(parseHcLastSync(null) == null && parseHcLastSync("") == null && parseHcLastSync("riga-corrotta") == null && parseHcLastSync("2026-12-20|-1") == null) { "ultimo sync parse tollerante onesto" }
@@ -136,7 +136,7 @@ fun main() {
     check(ui.history?.importedRecords == 2 && ui.batchPreview?.importedRecords == 2 && ui.endDate == "2026-12-20" && ui.lastSync == run1.lastSync) { "storico e anteprima lotto derivati dai soli dichiarati: ${ui.history?.statusText}" }
     check(parseHcGrantedPermissions(store.permissionsRaw) == granted && parseHcSamples(store.pendingRaw) == pending && parseHcSamples(store.historyRaw) == run1.historyRecords && parseHcLastSync(store.lastSyncRaw) == run1.lastSync && parseHcSyncEndDate(store.endDateRaw) == "2026-12-20") { "rilettura esatta da store di permessi, lotto, storico, ultimo sync e data finale" }
     val noDate = buildHcHistorySyncUiState(granted, pending, emptyList(), null, null)
-    check(noDate.endDate == null && noDate.history == null && noDate.batchPreview == null && noDate.statusText.contains("mai sincronizzato")) { "senza data finale dichiarata: nessun storico calcolato e mai sincronizzato dichiarato" }
+    check(noDate.endDate == null && noDate.history == null && noDate.batchPreview == null && noDate.statusText.contains("nessun aggiornamento registrato")) { "senza data finale: nessun storico calcolato e nessun aggiornamento registrato" }
     val grantedSync = setHcKindGranted(emptySet(), HcDataKind.SLEEP, true)
     check(buildHcHistorySyncUiState(grantedSync, emptyList(), emptyList(), "2026-12-20", null).history?.daysWithoutData == 7) { "storico vuoto in finestra: 7 giorni senza dati dichiarati" }
 
