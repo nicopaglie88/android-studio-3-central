@@ -1213,7 +1213,10 @@ class MainActivity : ComponentActivity() {
                             Text("Caricamento dati locali…", color = EvoTokens.Silver)
                         }
                     } else {
+                        val dashEvoState by evoluzioneViewModel.state.collectAsState()
                         it.evoluzione.evo4.ui.home.DashboardScreen(currentDash,
+                            refreshStatusText = it.evoluzione.evo4.ui.home.HomeRefreshBarLogic.rowStatusText(
+                                dashEvoState?.manualRefreshRunning ?: false, dashEvoState?.manualRefreshText),
                             onRefresh = { evoluzioneViewModel.manualRefresh() },
                             onNavigate = { route -> barNavigate(route) })
                     }
@@ -2026,7 +2029,9 @@ class MainActivity : ComponentActivity() {
                             Text("Caricamento dati locali…", color = EvoTokens.Silver)
                         }
                     } else {
-                        HomeScreen(current, onRefresh = {
+                        val homeEvoState by evoluzioneViewModel.state.collectAsState()
+                        HomeScreen(current, refreshStatusText = it.evoluzione.evo4.ui.home.HomeRefreshBarLogic.rowStatusText(
+                            homeEvoState?.manualRefreshRunning ?: false, homeEvoState?.manualRefreshText), onRefresh = {
                             // Riga «Aggiorna» in Home (passo 480): stesso
                             // comando manuale per entrambi i canali del
                             // tasto in Evoluzione (passo 479).

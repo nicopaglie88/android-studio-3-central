@@ -28,8 +28,27 @@ object RefreshWaitLogic {
     /** Intervallo tra due controlli di stato della richiesta: ~25 s. */
     const val POLL_INTERVAL_MS: Long = 25_000L
 
-    /** Tetto dell'attesa attiva: 15 minuti, poi stato onesto «in arrivo». */
-    const val MAX_WAIT_MS: Long = 15 * 60_000L
+    /**
+     * Tetto dell'attesa attiva: 25 minuti, poi stato onesto «in
+     * arrivo». Lotto 601 (campo, build 880): il tetto da 15 minuti
+     * scadeva PRIMA che il giro server in coda finisse (tap→dati
+     * ~19+ min con due richieste in coda), e l'app restava ferma.
+     */
+    const val MAX_WAIT_MS: Long = 25 * 60_000L
+
+    /**
+     * Ogni quanti controlli di stato l'attesa fa anche una rilettura
+     * sul posto (lotto 601): se il giro di UN'ALTRA richiesta porta
+     * dati nuovi sul server mentre questa e' ancora in coda, le
+     * schermate si aggiornano senza aspettare la propria richiesta
+     * (campo 880: passi fermi a 8.956 mentre il server aveva 9.008
+     * dal giro precedente gia' chiuso).
+     */
+    const val INTERIM_RELOAD_EVERY_POLLS: Int = 4
+
+    /** Rilettura intermedia al controllo n. [pollCount] (1-based). */
+    fun shouldInterimReload(pollCount: Int): Boolean =
+        pollCount > 0 && pollCount % INTERIM_RELOAD_EVERY_POLLS == 0
 
     /** Soglia dichiarata per la richiesta automatica all'apertura: 2 ore. */
     const val OPEN_STALE_THRESHOLD_MS: Long = 2 * 3_600_000L
@@ -51,7 +70,7 @@ object RefreshWaitLogic {
 
     /** Testo a tetto scaduto: in arrivo, NON aggiornato. */
     const val TIMEOUT_TEXT: String =
-        "Aggiornamento ancora in arrivo: i fetcher non hanno completato entro 15 minuti. " +
+        "Aggiornamento ancora in arrivo: i fetcher non hanno completato entro 25 minuti. " +
             "I dati nuovi appariranno appena letti in app; resta la cadenza automatica."
 
     /** Testo mentre l'attesa attiva e' in corso (solo riga «Aggiorna»). */

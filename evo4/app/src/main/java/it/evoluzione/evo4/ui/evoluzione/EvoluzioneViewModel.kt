@@ -1128,9 +1128,11 @@ class EvoluzioneViewModel(
         val reader = refreshSignalStatusReader ?: return
         refreshWaitRunning = true
         val startedAtMs = System.currentTimeMillis()
+        var pollCount = 0
         try {
             while (true) {
                 kotlinx.coroutines.delay(RefreshWaitLogic.POLL_INTERVAL_MS)
+                pollCount++
                 val elapsed = System.currentTimeMillis() - startedAtMs
                 val record = runCatching {
                     kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { reader(requestId) }
@@ -1156,9 +1158,20 @@ class EvoluzioneViewModel(
                     RefreshWaitLogic.WaitAction.STOP_TIMEOUT -> {
                         manualRefreshText = RefreshWaitLogic.TIMEOUT_TEXT
                         refresh(today)
+                        // Lotto 601: anche a tetto scaduto la Home si
+                        // ricarica sul posto con gli ultimi dati letti.
+                        onManualRefreshCompleted?.invoke()
                         return
                     }
                     RefreshWaitLogic.WaitAction.KEEP_WAITING -> {
+                        // Lotto 601: rilettura intermedia sul posto —
+                        // se un giro server di un'altra richiesta ha
+                        // portato dati nuovi, le schermate si
+                        // aggiornano senza attendere questa richiesta.
+                        if (RefreshWaitLogic.shouldInterimReload(pollCount)) {
+                            refresh(today)
+                            onManualRefreshCompleted?.invoke()
+                        }
                         manualRefreshText = RefreshWaitLogic.waitingText(elapsed)
                         _state.value = _state.value?.copy(
                             manualRefreshText = manualRefreshText,

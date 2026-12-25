@@ -12,7 +12,7 @@ import java.io.File
  */
 fun main() {
     check(RefreshWaitLogic.POLL_INTERVAL_MS in 20_000L..30_000L) { "intervallo polling fuori 20-30 s: ${RefreshWaitLogic.POLL_INTERVAL_MS}" }
-    check(RefreshWaitLogic.MAX_WAIT_MS == 15 * 60_000L) { "tetto attesa: ${RefreshWaitLogic.MAX_WAIT_MS}" }
+    check(RefreshWaitLogic.MAX_WAIT_MS == 25 * 60_000L) // lotto 601: tetto alzato da 15 a 25 min (giro in coda ~19+ min sul campo) { "tetto attesa: ${RefreshWaitLogic.MAX_WAIT_MS}" }
     check(RefreshWaitLogic.OPEN_STALE_THRESHOLD_MS == 2 * 3_600_000L) { "soglia apertura: ${RefreshWaitLogic.OPEN_STALE_THRESHOLD_MS}" }
 
     check(RefreshWaitLogic.nextAction(RefreshRequestStatus.DONE, 1_000L) == RefreshWaitLogic.WaitAction.RELOAD_IN_PLACE) { "DONE deve ricaricare sul posto" }
@@ -40,5 +40,5 @@ fun main() {
     val main = File("app/src/main/java/it/evoluzione/evo4/MainActivity.kt").readText()
     check(main.contains("evoluzioneViewModel.refreshOnOpen()")) { "MainActivity non chiama refreshOnOpen all'avvio" }
 
-    println("RefreshWait598Check OK: polling 25 s, tetto 15 min, DONE ricarica sul posto, soglia apertura 2 h / copertura oggi")
+    println("RefreshWait598Check OK: polling 25 s, tetto 25 min (lotto 601), DONE ricarica sul posto, soglia apertura 2 h / copertura oggi")
 }

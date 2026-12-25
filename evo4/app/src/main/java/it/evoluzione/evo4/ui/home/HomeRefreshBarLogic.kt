@@ -97,4 +97,33 @@ object HomeRefreshBarLogic {
     /** Canale aggiornato se almeno un dato delle sue sezioni ha LED verde. */
     fun channelFresh(sections: List<DashSection>): Boolean =
         sections.any { section -> (section.big + section.rows).any { it.fresh.ledGreen() } }
+
+    // ---- Stato di attesa NELLA riga (lotto 601, residuo AGG-598
+    // provato sul campo sulla build 880, 2026-12-25 20:51-21:13):
+    // al tap su «Aggiorna» la richiesta partiva e l'attesa attiva
+    // (lotto 598) aggiornava solo il testo in Evoluzione: nella riga
+    // in Home/Dashboard non si vedeva NESSUNO stato di lavoro.
+    // Qui la riga mostra indicatore + testo breve finche' l'attesa
+    // e' in corso; a esito chiuso (fatto/fallito) la riga torna ai
+    // due canali e il dettaglio resta in Evoluzione. Mai dichiarare
+    // «aggiornato» nella riga: quello stato non esiste qui.
+    const val WAITING_TEXT: String = "Aggiornamento in corso…"
+    const val ARRIVING_TEXT: String = "Aggiornamento in arrivo…"
+
+    /**
+     * Testo breve di stato per la riga, o null se la riga deve
+     * mostrare i due canali. In corso: aggiornamento manuale in
+     * esecuzione, attesa attiva (testo «Aggiornamento in corso…» di
+     * RefreshWaitLogic) o richiesta appena registrata in attesa dei
+     * fetcher. Tetto scaduto: «in arrivo», mai «aggiornato».
+     */
+    fun rowStatusText(running: Boolean, statusText: String?): String? = when {
+        running -> WAITING_TEXT
+        statusText == null -> null
+        statusText.startsWith("Aggiornamento in corso") -> WAITING_TEXT
+        statusText.startsWith("Aggiornamento ancora in arrivo") -> ARRIVING_TEXT
+        statusText.startsWith("Richiesta di aggiornamento") -> WAITING_TEXT
+        statusText.startsWith("Richiesta n.") && statusText.contains("registrata") -> WAITING_TEXT
+        else -> null
+    }
 }

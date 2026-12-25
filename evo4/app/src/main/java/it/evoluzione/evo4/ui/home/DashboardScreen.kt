@@ -45,6 +45,7 @@ fun DashboardScreen(
     state: HomeState,
     onRefresh: () -> Unit = {},
     onNavigate: (String) -> Unit = {},
+    refreshStatusText: String? = null,
 ) {
     val dash = state.dashboard
     val sum = dash?.summary
@@ -55,7 +56,7 @@ fun DashboardScreen(
     ) {
         Text(DashboardLogic.LABEL, style = MaterialTheme.typography.headlineSmall,
             color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
-        HomeRefreshBar(dash) { onRefresh() }
+        HomeRefreshBar(dash, refreshStatusText) { onRefresh() }
         if (state.hero.kind == HeroKind.RESUME_WORKOUT) {
             Row(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0xFF14231A))
@@ -84,21 +85,21 @@ fun DashboardScreen(
                         style = MaterialTheme.typography.labelLarge.copy(letterSpacing = 1.6.sp),
                         color = Color(0xFF9BE8BE), fontWeight = FontWeight.Bold)
                     Text(DashboardLogic.deltaText(sum?.deltaKcal),
-                        style = MaterialTheme.typography.headlineLarge, color = Color.White, fontWeight = FontWeight.ExtraBold)
+                        style = MaterialTheme.typography.headlineMedium, color = Color.White, fontWeight = FontWeight.ExtraBold)
                     Text("a fine giornata · presunte ${sum?.projectedKcal?.let { fmtIntIT(it) } ?: "N/D"} kcal in 24 h",
                         style = MaterialTheme.typography.bodySmall, color = Color(0xFFB9C6D4))
                 }
             }
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(DashboardLogic.BILANCIO_SPACER_DP.dp))
             HorizontalDivider(color = Color.White.copy(alpha = 0.13f))
             VsBar("Consumate finora", sum?.soFarKcal, EvoTokens.Primary,
                 DashboardLogic.vsFraction(sum?.soFarKcal, sum?.projectedKcal))
             VsBar("Assunte finora", sum?.intakeKcal, EvoTokens.Gold,
                 DashboardLogic.vsFraction(sum?.intakeKcal, sum?.projectedKcal))
             if (sum != null) {
-                Spacer(Modifier.height(7.dp))
+                Spacer(Modifier.height(DashboardLogic.BILANCIO_SPACER_DP.dp))
                 HorizontalDivider(color = Color.White.copy(alpha = 0.13f))
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(DashboardLogic.BILANCIO_SPACER_DP.dp))
                 Text("MACRO ASSUNTI / OBIETTIVO",
                     style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.3.sp),
                     color = Color(0xFF9BE8BE), fontWeight = FontWeight.Bold)
@@ -193,7 +194,6 @@ fun DashboardScreen(
                 })
             }
         }
-        Spacer(Modifier.height(FLOATING_BAR_CONTENT_CLEARANCE_DP.dp))
     }
 }
 
@@ -223,12 +223,12 @@ private fun RingBox(percent: Int?) {
 
 @Composable
 private fun VsBar(label: String, valueKcal: Double?, color: Color, fraction: Float) {
-    Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+    Row(Modifier.fillMaxWidth().padding(top = DashboardLogic.VS_BAR_TOP_DP.dp), horizontalArrangement = Arrangement.SpaceBetween) {
         Text(label, style = MaterialTheme.typography.bodySmall, color = Color(0xFFB9C6D4))
         Text(valueKcal?.let { "${fmtIntIT(it)} kcal" } ?: "N/D",
             style = MaterialTheme.typography.bodySmall, color = Color.White, fontWeight = FontWeight.Bold)
     }
-    Box(Modifier.fillMaxWidth().padding(top = 3.dp).height(7.dp).clip(RoundedCornerShape(4.dp))
+    Box(Modifier.fillMaxWidth().padding(top = 2.dp).height(DashboardLogic.VS_BAR_HEIGHT_DP.dp).clip(RoundedCornerShape(4.dp))
         .background(Color.White.copy(alpha = 0.14f))) {
         Box(Modifier.fillMaxWidth(fraction).fillMaxHeight().clip(RoundedCornerShape(4.dp)).background(color))
     }
@@ -236,7 +236,7 @@ private fun VsBar(label: String, valueKcal: Double?, color: Color, fraction: Flo
 
 @Composable
 private fun MacroBar592(name: String, takenG: Double, goalG: Int, color: Color) {
-    Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically,
+    Row(Modifier.fillMaxWidth().padding(top = DashboardLogic.MACRO_BAR_TOP_DP.dp), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(9.dp)) {
         Box(Modifier.size(9.dp).clip(RoundedCornerShape(3.dp)).background(color))
         Text(name, style = MaterialTheme.typography.bodySmall, color = Color(0xFFE6EDF5), modifier = Modifier.width(82.dp))
@@ -251,7 +251,7 @@ private fun MacroBar592(name: String, takenG: Double, goalG: Int, color: Color) 
 
 @Composable
 private fun SparkCanvas(spark: WeekSparkline) {
-    Canvas(Modifier.fillMaxWidth().height(22.dp).padding(top = 4.dp)) {
+    Canvas(Modifier.fillMaxWidth().height(DashboardLogic.SPARK_HEIGHT_DP.dp).padding(top = 4.dp)) {
         val w = size.width; val h = size.height
         val xs = spark.slots.indices.map { i -> if (spark.slots.size <= 1) w / 2 else w * i / (spark.slots.size - 1) }
         for (seg in spark.segments) {
@@ -282,7 +282,7 @@ private fun MinuteCell(icon: @Composable () -> Unit) {
 
 @Composable
 private fun HealthRow(k: String, v: String) {
-    Row(Modifier.fillMaxWidth().padding(top = 5.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+    Row(Modifier.fillMaxWidth().padding(top = DashboardLogic.HEALTH_ROW_TOP_DP.dp), horizontalArrangement = Arrangement.SpaceBetween) {
         Text(k, style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
         Text(v, style = MaterialTheme.typography.bodySmall, color = Color.White, fontWeight = FontWeight.Bold)
     }

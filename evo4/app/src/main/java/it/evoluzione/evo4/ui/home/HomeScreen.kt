@@ -38,7 +38,7 @@ import it.evoluzione.evo4.ui.theme.EvoTokens
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun HomeScreen(state: HomeState, onCardClick: (String) -> Unit = {}, onDateChange: (String) -> Unit = {}, onRefresh: () -> Unit = {}) {
+fun HomeScreen(state: HomeState, onCardClick: (String) -> Unit = {}, onDateChange: (String) -> Unit = {}, onRefresh: () -> Unit = {}, refreshStatusText: String? = null) {
     Scaffold(
         containerColor = EvoTokens.Bg,
     ) { padding ->
@@ -52,7 +52,7 @@ fun HomeScreen(state: HomeState, onCardClick: (String) -> Unit = {}, onDateChang
             // striscia sync, nella stessa posizione in alto. Tutta la
             // riga e' il tasto di aggiornamento manuale di entrambi i
             // canali; il contorno dice lo stato complessivo.
-            HomeRefreshBar(state.dashboard) { onRefresh() }
+            HomeRefreshBar(state.dashboard, refreshStatusText) { onRefresh() }
             // Navigazione per data (passo 468): frecce ‹ › e scelta del
             // giorno al tocco sulla data; la dashboard sotto mostra
             // valori e LED del giorno scelto.
@@ -104,7 +104,7 @@ private fun CardLabel(text: String, color: androidx.compose.ui.graphics.Color = 
 }
 
 @Composable
-fun HomeRefreshBar(dashboard: HomeDashboard?, onClick: () -> Unit) {
+fun HomeRefreshBar(dashboard: HomeDashboard?, statusText: String? = null, onClick: () -> Unit) {
     // Forma (passo 480, Nicola 2026-12-24 08:07): riga a tutta
     // larghezza, altezza ridotta, tutta cliccabile; «Zepp» da una
     // parte e «Health» dall'altra, separate da una barra verticale
@@ -127,15 +127,27 @@ fun HomeRefreshBar(dashboard: HomeDashboard?, onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
     ) {
-        ChannelChannel(ChannelIconLogic.ZEPP_SPEC)
-        Spacer(Modifier.width(18.dp))
-        Box(
-            Modifier.width(2.dp)
-                .height((HomeRefreshBarLogic.ROW_HEIGHT_DP * HomeRefreshBarLogic.DIVIDER_HEIGHT_FRACTION).dp)
-                .background(EvoTokens.SilverDim),
-        )
-        Spacer(Modifier.width(18.dp))
-        ChannelChannel(ChannelIconLogic.HEALTH_SPEC)
+        if (statusText != null) {
+            // Lotto 601: stato di attesa VISIBILE nella riga (prima
+            // viveva solo in Evoluzione e la riga sembrava ferma).
+            CircularProgressIndicator(
+                modifier = Modifier.size(18.dp),
+                color = borderColor, strokeWidth = 2.dp,
+            )
+            Spacer(Modifier.width(10.dp))
+            Text(statusText, style = MaterialTheme.typography.bodyMedium.copy(fontSize = HomeDensity.BODY_SP.sp),
+                color = EvoTokens.Silver, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        } else {
+            ChannelChannel(ChannelIconLogic.ZEPP_SPEC)
+            Spacer(Modifier.width(18.dp))
+            Box(
+                Modifier.width(2.dp)
+                    .height((HomeRefreshBarLogic.ROW_HEIGHT_DP * HomeRefreshBarLogic.DIVIDER_HEIGHT_FRACTION).dp)
+                    .background(EvoTokens.SilverDim),
+            )
+            Spacer(Modifier.width(18.dp))
+            ChannelChannel(ChannelIconLogic.HEALTH_SPEC)
+        }
     }
 }
 
