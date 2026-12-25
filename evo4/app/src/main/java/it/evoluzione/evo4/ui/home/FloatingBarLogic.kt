@@ -119,3 +119,55 @@ fun floatingBarSpec(screenWidthDp: Int): FloatingBarSpec = FloatingBarSpec(
 /** True se l'etichetta entra intera nella larghezza minima di voce. */
 fun floatingBarLabelFits(label: String): Boolean =
     navLabelFits(label, navLabelSpec(label).fontSizeSp, FLOATING_BAR_ITEM_MIN_WIDTH_DP - 8)
+
+// ---- Barra a SCOMPARSA (lotto 604, scelta A di Nicola 2026-12-25
+// 22:01, mockup «12-Dashboard-armoniosa-A»): logica pura della
+// visibilita', la schermata/contenitore rende solo questa. ----
+
+/** Ritardo di auto-scomparsa sulle pagine a facciata unica: ~3 s senza tocchi. */
+const val BAR_AUTO_HIDE_DELAY_MS: Long = 3000L
+
+/** Maniglia che resta a barra nascosta: linea sottile ~5dp, centrata, neutra. */
+const val BAR_HANDLE_HEIGHT_DP: Int = 5
+const val BAR_HANDLE_WIDTH_DP: Int = 64
+
+/** Zona di richiamo al bordo inferiore: tocco o swipe verso l'alto da qui riapre la barra. */
+const val BAR_HANDLE_ZONE_HEIGHT_DP: Int = 28
+
+/** Soglia (dp) oltre la quale un delta di scorrimento cambia la visibilita'. */
+const val BAR_SCROLL_DELTA_THRESHOLD_DP: Int = 4
+
+/**
+ * Visibilita' dopo un periodo senza tocchi: SOLO le pagine a
+ * facciata unica (Dashboard) nascondono la barra dopo il ritardo;
+ * sulle pagine con scorrimento la barra resta finche' non si scorre.
+ */
+fun barVisibleAfterIdle(facadePage: Boolean, visible: Boolean, idleMs: Long): Boolean =
+    if (!facadePage) visible else visible && idleMs < BAR_AUTO_HIDE_DELAY_MS
+
+/**
+ * Visibilita' dopo uno scorrimento (pagine con scroll): scorrere
+ * verso il BASSO (delta positivo = contenuto che scorre in su) la
+ * nasconde, scorrere verso l'ALTO la mostra; a inizio pagina
+ * (atTop) e' SEMPRE visibile. Delta sotto soglia: invariata.
+ */
+fun barVisibleAfterScroll(visible: Boolean, scrollDownDp: Int, atTop: Boolean): Boolean = when {
+    atTop -> true
+    scrollDownDp > BAR_SCROLL_DELTA_THRESHOLD_DP -> false
+    scrollDownDp < -BAR_SCROLL_DELTA_THRESHOLD_DP -> true
+    else -> visible
+}
+
+/**
+ * Distanza inferiore dei contenuti secondo visibilita' e tipo di
+ * pagina (spec. punto 1c): facciata unica = ALTEZZA PIENA (0, la
+ * barra/maniglia e' overlay e non riserva spazio); pagine con
+ * scroll a barra visibile = clearance piena (l'ultima riga resta
+ * raggiungibile sopra la barra); a barra nascosta = solo la zona
+ * della maniglia, mai la clearance piena.
+ */
+fun barContentClearanceDp(visible: Boolean, facadePage: Boolean): Int = when {
+    facadePage -> 0
+    visible -> FLOATING_BAR_CONTENT_CLEARANCE_DP
+    else -> BAR_HANDLE_ZONE_HEIGHT_DP
+}

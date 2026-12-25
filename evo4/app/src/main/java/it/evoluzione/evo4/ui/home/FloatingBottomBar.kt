@@ -3,6 +3,7 @@ package it.evoluzione.evo4.ui.home
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -23,6 +24,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -42,6 +44,36 @@ import it.evoluzione.evo4.ui.theme.EvoTokens
  * 28dp). Voci, etichette intere su una riga (NavLabelLogic) e
  * scorrimento orizzontale quando le voci non entrano: invariati.
  */
+/**
+ * Maniglia della barra a scomparsa (lotto 604): a barra nascosta
+ * resta SOLO questa linea sottile centrata al bordo inferiore
+ * (sopra gli insets di sistema). La zona di tocco e' piu' alta
+ * della linea: tocco sull'area o swipe verso l'alto dal bordo
+ * richiama la barra (onReveal).
+ */
+@Composable
+fun FloatingBarHandle(onReveal: () -> Unit, modifier: Modifier = Modifier) {
+    Box(
+        modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+            .height(BAR_HANDLE_ZONE_HEIGHT_DP.dp)
+            .clickable { onReveal() }
+            .pointerInput(Unit) {
+                detectVerticalDragGestures { _, dragAmount ->
+                    if (dragAmount < -4f) onReveal()
+                }
+            },
+        contentAlignment = Alignment.BottomCenter,
+    ) {
+        Box(
+            Modifier.padding(bottom = 7.dp).width(BAR_HANDLE_WIDTH_DP.dp)
+                .height(BAR_HANDLE_HEIGHT_DP.dp).clip(RoundedCornerShape(3.dp))
+                .background(EvoTokens.SilverDim.copy(alpha = 0.55f)),
+        )
+    }
+}
+
 @Composable
 fun FloatingBottomBar(
     selectedRoute: String,

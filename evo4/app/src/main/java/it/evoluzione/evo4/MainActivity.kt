@@ -1151,6 +1151,12 @@ class MainActivity : ComponentActivity() {
                 val currentDetail = detailKind
                 var showQuickAddGlobal by remember { mutableStateOf(false) }
                 var showDashboard by remember { mutableStateOf(false) }
+                // Lotto 604: barra a SCOMPARSA (scelta A di Nicola) —
+                // stato di visibilita' e ultimo tocco nel contenitore;
+                // la logica pura e' in FloatingBarLogic (barVisible*).
+                var barVisible by remember { mutableStateOf(true) }
+                var barLastTouchMs by remember { mutableStateOf(System.currentTimeMillis()) }
+                var barFacadePageRef by remember { mutableStateOf(false) }
                 // Passo 473: barra fluttuante a livello di contenitore app.
                 val closeAllScreens: () -> Unit = { showDashboard = false; showEvoluzione = false; showAllenamento = false; showSeduta = false; showSchede = false; showDiario = false; showAltro = false; showStorici = false; showBackup = false; showAggiornamenti = false; showAccount = false; showAllegati = false; showNotifiche = false; showSicurezza = false; showCancellazione = false; showDiagnostica = false; showRegistro = false; showMisurePers = false; showPianificazione = false; showSostituzioni = false; showCardio = false; showOcr = false; showOcrLabel = false; showBarcode = false; showMealCopy = false; showFoodSearch = false; showDimagrimento = false; showGrafici = false; showHcGranularita = false; showHcSync = false; showFreschezza = false; showAccessibilita = false; showPersonalizzazione = false; showCarico = false; showFormule = false; showStatoSync = false; showGuidaChat = false; showScreenshotQa = false; showFlussiMaestro = false; showAccettazione = false; showWidget = false; showProve = false; showPianoCollaudo = false; showChecklistRemota = false; showImpostazioni = false; showMisura = false; detailKind = null }
                 val barSelectedRoute = when {
@@ -1171,6 +1177,52 @@ class MainActivity : ComponentActivity() {
                         "misura", "acqua" -> { misuraFocusWater = route == "acqua"; misuraViewModel.load(); showMisura = true }
                         "evoluzione" -> { evoluzioneViewModel.load(); showEvoluzione = true }
                         else -> viewModel.load()
+                    }
+                }
+                // Lotto 604: a ogni cambio pagina la barra parte
+                // VISIBILE; sulle pagine a facciata unica (Dashboard)
+                // scompare da sola dopo ~3 s senza tocchi.
+                val barFacadePage = showDashboard
+                barFacadePageRef = barFacadePage
+                androidx.compose.runtime.LaunchedEffect(barSelectedRoute) {
+                    barVisible = true
+                    barLastTouchMs = System.currentTimeMillis()
+                }
+                androidx.compose.runtime.LaunchedEffect(barVisible, barLastTouchMs, barFacadePage) {
+                    if (barVisible && barFacadePage) {
+                        kotlinx.coroutines.delay(it.evoluzione.evo4.ui.home.BAR_AUTO_HIDE_DELAY_MS)
+                        if (System.currentTimeMillis() - barLastTouchMs >=
+                            it.evoluzione.evo4.ui.home.BAR_AUTO_HIDE_DELAY_MS) {
+                            barVisible = it.evoluzione.evo4.ui.home.barVisibleAfterIdle(
+                                facadePage = true, visible = true,
+                                idleMs = System.currentTimeMillis() - barLastTouchMs)
+                        }
+                    }
+                }
+                // Lotto 604: pagine con scroll — scorrendo in basso la
+                // barra si nasconde, scorrendo in alto riappare
+                // (NestedScroll sul contenitore: i delta arrivano
+                // dalle liste interne; segno convertito dalla logica).
+                val barScrollConnection = remember {
+                    object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {
+                        override fun onPreScroll(
+                            available: androidx.compose.ui.geometry.Offset,
+                            source: androidx.compose.ui.input.nestedscroll.NestedScrollSource,
+                        ): androidx.compose.ui.geometry.Offset {
+                            if (!barFacadePageRef) {
+                                val scrollDownDp = when {
+                                    available.y < -12f -> 5
+                                    available.y > 12f -> -5
+                                    else -> 0
+                                }
+                                if (scrollDownDp != 0) {
+                                    barVisible = it.evoluzione.evo4.ui.home.barVisibleAfterScroll(
+                                        barVisible, scrollDownDp, atTop = false)
+                                    if (barVisible) barLastTouchMs = System.currentTimeMillis()
+                                }
+                            }
+                            return androidx.compose.ui.geometry.Offset.Zero
+                        }
                     }
                 }
                 // Lotti 522-525: la catena delle schermate secondarie vive
@@ -1197,14 +1249,18 @@ class MainActivity : ComponentActivity() {
                     showAccount -> "account"
                     else -> null
                 }
-                androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
-                // Passo 474: distanza inferiore del contenitore per TUTTE
-                // le schermate (floatingBarContainerClearanceDp): l'ultima
-                // riga resta raggiungibile sopra la barra fluttuante
-                // globale, che resta overlay sul Box esterno.
+                androidx.compose.foundation.layout.Box(
+                    Modifier.fillMaxSize()
+                        .androidx.compose.ui.input.nestedscroll.nestedScroll(barScrollConnection)) {
+                // Passo 474 + lotto 604: distanza inferiore del
+                // contenitore secondo visibilita' della barra a
+                // scomparsa (barContentClearanceDp): facciata unica
+                // (Dashboard) = altezza piena, nessun spazio riservato;
+                // pagine con scroll = clearance piena a barra visibile,
+                // solo zona maniglia a barra nascosta.
                 androidx.compose.foundation.layout.Box(
                     Modifier.fillMaxSize().padding(
-                        bottom = it.evoluzione.evo4.ui.home.floatingBarContainerClearanceDp().dp)) {
+                        bottom = it.evoluzione.evo4.ui.home.barContentClearanceDp(barVisible, barFacadePage).dp)) {
                 if (showDashboard) {
                     val dashHomeState by viewModel.state.collectAsState()
                     val currentDash = dashHomeState
@@ -2070,14 +2126,28 @@ class MainActivity : ComponentActivity() {
                     }
                 }
                 } // fine contenitore schermate con distanza inferiore (passo 474)
-                // Barra fluttuante globale (passo 473): visibile e
-                // funzionante in OGNI schermata, sopra il contenuto.
-                it.evoluzione.evo4.ui.home.FloatingBottomBar(
-                    selectedRoute = barSelectedRoute,
-                    onQuickAdd = { showQuickAddGlobal = true },
-                    onNavigate = barNavigate,
+                // Barra fluttuante globale (passo 473) a SCOMPARSA
+                // (lotto 604): scivola in basso quando si nasconde;
+                // a barra nascosta resta solo la maniglia di richiamo
+                // al bordo inferiore (tocco/swipe in alto = riappare).
+                androidx.compose.animation.AnimatedVisibility(
+                    visible = barVisible,
+                    enter = androidx.compose.animation.slideInVertically { it },
+                    exit = androidx.compose.animation.slideOutVertically { it },
                     modifier = Modifier.align(Alignment.BottomCenter),
-                )
+                ) {
+                    it.evoluzione.evo4.ui.home.FloatingBottomBar(
+                        selectedRoute = barSelectedRoute,
+                        onQuickAdd = { barLastTouchMs = System.currentTimeMillis(); showQuickAddGlobal = true },
+                        onNavigate = { route -> barLastTouchMs = System.currentTimeMillis(); barNavigate(route) },
+                    )
+                }
+                if (!barVisible) {
+                    it.evoluzione.evo4.ui.home.FloatingBarHandle(
+                        onReveal = { barVisible = true; barLastTouchMs = System.currentTimeMillis() },
+                        modifier = Modifier.align(Alignment.BottomCenter),
+                    )
+                }
                 }
                 if (showQuickAddGlobal) {
                     androidx.compose.material3.ModalBottomSheet(
