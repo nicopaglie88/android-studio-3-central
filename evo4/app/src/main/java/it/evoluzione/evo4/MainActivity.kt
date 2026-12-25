@@ -220,23 +220,44 @@ class MainActivity : ComponentActivity() {
                 throw throwable
             }
         }
+        // Lotto 558: ensurer di sessione del repository, assegnato
+        // piu' sotto quando il client Auth esiste; i provider della
+        // sorgente remota lo leggono A OGNI LETTURA (mai alla
+        // costruzione). Senza ensurer (lettura partita prima
+        // dell'assegnazione) vale la config dalla sessione salvata,
+        // come prima del lotto.
+        var repoSessionEnsurerRef: it.evoluzione.evo4.data.remote.SessionEnsurer? = null
         val db = EvoDatabaseFactory.create(this)
         val repository = EvoRepository(
             dailyDao = db.dailyValueDao(),
             foodDao = db.foodDao(),
             syncStateDao = db.syncStateDao(),
-            remote = RemoteSourceFactory.create(
-                // Lotto 490 (Neon): la sorgente remota usa la Data API
-                // Neon col JWT della sessione salvata, se valida a
-                // questo avvio; senza sessione le letture dichiarano
-                // l'esito reale (mai dati presunti).
-                AppRemoteConfig.neonConfig(
-                    BuildConfig.SUPABASE_API_KEY,
-                    it.evoluzione.evo4.data.remote.deserializeAuthSession(
-                        getSharedPreferences("evo4_auth", MODE_PRIVATE).getString("session", null)),
-                    System.currentTimeMillis(),
-                )
-            ) { UrlConnectionHttpGet() },
+            remote = it.evoluzione.evo4.data.remote.SessionRemoteDataSource(
+                // Lotto 558 (guasto CORPO 2026-12-25): la sorgente del
+                // repository risolve la config a ogni lettura tramite
+                // l'ensurer (rinnovo incluso) — prima il trasporto era
+                // costruito una sola volta qui, col JWT valido in
+                // questo istante, e restava morto a JWT scaduto.
+                configProvider = {
+                    repoSessionEnsurerRef?.ensuredConfig(System.currentTimeMillis())
+                        ?: AppRemoteConfig.neonConfig(
+                            BuildConfig.SUPABASE_API_KEY,
+                            it.evoluzione.evo4.data.remote.deserializeAuthSession(
+                                getSharedPreferences("evo4_auth", MODE_PRIVATE).getString("session", null)),
+                            System.currentTimeMillis(),
+                        )
+                },
+                peekProvider = {
+                    repoSessionEnsurerRef?.peekConfig(System.currentTimeMillis())
+                        ?: AppRemoteConfig.neonPeekConfig(
+                            BuildConfig.SUPABASE_API_KEY,
+                            it.evoluzione.evo4.data.remote.deserializeAuthSession(
+                                getSharedPreferences("evo4_auth", MODE_PRIVATE).getString("session", null)),
+                            System.currentTimeMillis(),
+                        )
+                },
+                httpFactory = { UrlConnectionHttpGet() },
+            ),
             workoutDao = db.workoutDao(),
         )
         // Sync periodica WorkManager (politica SyncSchedule, KEEP: nessun duplicato ai riavvii).
@@ -999,21 +1020,19 @@ class MainActivity : ComponentActivity() {
         // PRIMA di costruire la config, persiste la sessione
         // rinnovata nello store condiviso e svuota lo store solo
         // se il server ha rifiutato il rinnovo (revoca reale).
+        // Lotto 558: l'implementazione e' la classe condivisa
+        // SessionEnsurer (stessa semantica del 514), usata anche
+        // dalla sorgente remota del repository e dal worker.
+        val sessionEnsurer = it.evoluzione.evo4.data.remote.SessionEnsurer(
+            readRaw = { authPrefs.getString("session", null) },
+            writeRaw = { raw -> authPrefs.edit().putString("session", raw).apply() },
+            clearRaw = { authPrefs.edit().remove("session").apply() },
+            refreshFn = { session, now -> supabaseAuthClient.refreshSession(session, now) },
+            apiKey = BuildConfig.SUPABASE_API_KEY,
+        )
+        repoSessionEnsurerRef = sessionEnsurer
         neonSessionEnsurerRef = {
-            val saved = it.evoluzione.evo4.data.remote.deserializeAuthSession(authPrefs.getString("session", null))
-            val result = it.evoluzione.evo4.data.remote.SessionEnsureLogic.ensure(
-                saved, System.currentTimeMillis(),
-            ) { session -> supabaseAuthClient.refreshSession(session, System.currentTimeMillis()) }
-            when (result.outcome) {
-                it.evoluzione.evo4.data.remote.SessionEnsureOutcome.RENEWED ->
-                    authPrefs.edit().putString("session",
-                        it.evoluzione.evo4.data.remote.serializeAuthSession(result.session)).apply()
-                it.evoluzione.evo4.data.remote.SessionEnsureOutcome.REFRESH_REJECTED ->
-                    authPrefs.edit().remove("session").apply()
-                else -> Unit
-            }
-            it.evoluzione.evo4.data.remote.AppRemoteConfig.neonConfig(
-                BuildConfig.SUPABASE_API_KEY, result.session, System.currentTimeMillis())
+            sessionEnsurer.ensuredConfig(System.currentTimeMillis())
         }
         val accountViewModel = AccountViewModel(object : SessionStore {
             override fun readRaw(): String? = accountPrefs.getString("session", null)

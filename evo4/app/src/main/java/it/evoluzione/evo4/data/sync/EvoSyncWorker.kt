@@ -34,13 +34,28 @@ import java.util.concurrent.TimeUnit
 class EvoSyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         val db = EvoDatabaseFactory.create(applicationContext)
+        // Lotto 558: anche il worker legge con la sessione Neon
+        // (ensurer condiviso sullo store «evo4_auth»): prima la
+        // config era dalla sola chiave build-time, senza sessione —
+        // su Neon nessuna lettura riusciva mai in background.
+        val authPrefs = applicationContext.getSharedPreferences("evo4_auth", Context.MODE_PRIVATE)
+        val authClient = it.evoluzione.evo4.data.remote.NeonAuthHttpClient()
+        val sessionEnsurer = it.evoluzione.evo4.data.remote.SessionEnsurer(
+            readRaw = { authPrefs.getString("session", null) },
+            writeRaw = { raw -> authPrefs.edit().putString("session", raw).apply() },
+            clearRaw = { authPrefs.edit().remove("session").apply() },
+            refreshFn = { session, now -> authClient.refreshSession(session, now) },
+            apiKey = BuildConfig.SUPABASE_API_KEY,
+        )
         val repository = EvoRepository(
             dailyDao = db.dailyValueDao(),
             foodDao = db.foodDao(),
             syncStateDao = db.syncStateDao(),
-            remote = RemoteSourceFactory.create(
-                AppRemoteConfig.fromBuildKey(BuildConfig.SUPABASE_API_KEY)
-            ) { UrlConnectionHttpGet() },
+            remote = it.evoluzione.evo4.data.remote.SessionRemoteDataSource(
+                configProvider = { sessionEnsurer.ensuredConfig(System.currentTimeMillis()) },
+                peekProvider = { sessionEnsurer.peekConfig(System.currentTimeMillis()) },
+                httpFactory = { UrlConnectionHttpGet() },
+            ),
             workoutDao = db.workoutDao(),
         )
         if (!repository.isRemoteConnected()) {

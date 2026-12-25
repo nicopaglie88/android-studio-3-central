@@ -239,9 +239,17 @@ class EvoRepository(
         return totals
     }
 
-    /** True se la sorgente remota e' un trasporto reale (non il segnaposto non collegato). */
+    /**
+     * True se la sorgente remota e' un trasporto reale (non il segnaposto
+     * non collegato). Lotto 558: con la sorgente a sessione il giudizio
+     * e' sulla config di valutazione corrente (sessione valida o
+     * rinnovabile), non su una fotografia all'avvio.
+     */
     fun isRemoteConnected(): Boolean =
-        remote !== it.evoluzione.evo4.data.remote.NotConnectedRemoteDataSource
+        when (val r = remote) {
+            is it.evoluzione.evo4.data.remote.SessionRemoteDataSource -> r.isConnectedNow()
+            else -> r !== it.evoluzione.evo4.data.remote.NotConnectedRemoteDataSource
+        }
 
     /**
      * Sync orchestrata degli ultimi [days] giorni fino a [endIso] (inclusa):

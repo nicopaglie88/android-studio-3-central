@@ -29,4 +29,23 @@ object AppRemoteConfig {
         val token = if (session?.isValidAt(nowEpochMs) == true) session.accessToken else ""
         return SupabaseRestConfig(apiKey = rawKey?.trim().orEmpty(), bearerToken = token)
     }
+
+    /**
+     * Config di SOLA VALUTAZIONE per il gate «remoto collegato»
+     * (lotto 558): il token e' presente se la sessione e' valida
+     * OPPURE e' scaduta ma rinnovabile (token di sessione salvato
+     * presente: al primo uso vero l'ensurer la rinnova). Mai usare
+     * questa config per costruire un trasporto di lettura: un token
+     * scaduto verrebbe rifiutato dal server; le letture passano da
+     * SessionEnsurer.ensuredConfig.
+     */
+    fun neonPeekConfig(rawKey: String?, session: SupabaseAuthSession?, nowEpochMs: Long): SupabaseRestConfig {
+        val token = when {
+            session == null -> ""
+            session.isValidAt(nowEpochMs) -> session.accessToken
+            !session.refreshToken.isNullOrBlank() -> session.accessToken
+            else -> ""
+        }
+        return SupabaseRestConfig(apiKey = rawKey?.trim().orEmpty(), bearerToken = token)
+    }
 }
