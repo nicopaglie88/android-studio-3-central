@@ -100,6 +100,23 @@ data class DashSection(
     val note: String? = null,
 )
 
+/**
+ * Riepilogo per la PAGINA DASHBOARD (lotto 582, mockup approvato
+ * 07-Dashboard-EVO4): valori gia' calcolati dalla dashboard Home
+ * (motore tempo reale lotto 493/547), mai ricalcolati altrove.
+ * deltaKcal = assunte - dispendio presunto (negativo = deficit).
+ */
+data class DashboardSummary(
+    val intakeKcal: Double,
+    val soFarKcal: Double?,
+    val projectedKcal: Double?,
+    val deltaKcal: Double?,
+    val proteinG: Double, val carbsG: Double, val fatG: Double,
+    val proteinGoalG: Int, val carbsGoalG: Int, val fatGoalG: Int,
+    val cardioMin: Double?, val strengthMin: Double?,
+    val sleepText: String?,
+)
+
 data class HomeDashboard(
     val sections: List<DashSection>,
     /** Giorno mostrato dalla dashboard (navigazione per data, passo 468). */
@@ -110,6 +127,8 @@ data class HomeDashboard(
     val zeppFresh: Boolean = false,
     /** Canale Google Health/Fitbit aggiornato (passo 480): almeno un LED verde in ATTIVITA'/SALUTE/SONNO. */
     val healthFresh: Boolean = false,
+    /** Riepilogo pagina Dashboard (lotto 582); null solo per stati costruiti fuori da buildDashboard. */
+    val summary: DashboardSummary? = null,
 )
 
 /**
@@ -220,6 +239,10 @@ fun buildDashboard(
     heightCm: Int? = null,
     birthYear: Int? = null,
     sex: String? = null,
+    /** Obiettivi macro del Diario (lotto 582): da EvoSettings, default protocollo. */
+    proteinGoalG: Int = 170,
+    carbsGoalG: Int = 275,
+    fatGoalG: Int = 80,
     /** Minuti da mezzanotte per il BMR pro-rata; null = mezzanotte (0). */
     nowMinutesOfDay: Int? = null,
 ): HomeDashboard {
@@ -483,9 +506,31 @@ fun buildDashboard(
     val sections = listOf(diario, attivita, corpo, salute, sonno)
     // Stati canale per la riga «Aggiorna» (passo 480): Zepp = sezione
     // CORPO (bilancia), Health = ATTIVITA'/SALUTE/SONNO (Fitbit Air).
+    // Minuti del giorno in vista per tipo (lotto 582): cardio e pesi
+    // separati, mai sommati in un unico numero senza fonte.
+    val daySnap582 = history.filter { it.recordDate == referenceIso }
+    val cardioMin582 = daySnap582.firstNotNullOfOrNull { it.value("cardio_training_min") }
+    val strengthMin582 = daySnap582.firstNotNullOfOrNull { it.value("strength_training_min") }
+    val sleepText582 = sleepSnap?.value("sleep_duration_min")?.let { dur ->
+        buildString {
+            append(fmtDurationMin(dur))
+            dayOf("resting_hr_bpm")?.let { append(" · FC riposo ${fmtIntIT(it.value)}") }
+            dayOf("hrv_ms")?.let { append(" · HRV ${fmtIntIT(it.value)} ms") }
+        }
+    }
     return HomeDashboard(
         sections, selectedIso, todayIso,
         zeppFresh = HomeRefreshBarLogic.channelFresh(listOf(corpo)),
         healthFresh = HomeRefreshBarLogic.channelFresh(listOf(attivita, salute, sonno)),
+        summary = DashboardSummary(
+            intakeKcal = intake,
+            soFarKcal = energyBalance?.soFarKcal,
+            projectedKcal = energyBalance?.projectedKcal,
+            deltaKcal = energyBalance?.let { intake - it.projectedKcal },
+            proteinG = diary.totalProteinG, carbsG = diary.totalCarbohydrateG, fatG = diary.totalFatG,
+            proteinGoalG = proteinGoalG, carbsGoalG = carbsGoalG, fatGoalG = fatGoalG,
+            cardioMin = cardioMin582, strengthMin = strengthMin582,
+            sleepText = sleepText582,
+        ),
     )
 }

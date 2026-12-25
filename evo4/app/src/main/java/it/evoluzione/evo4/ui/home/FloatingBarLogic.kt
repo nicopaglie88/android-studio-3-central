@@ -57,8 +57,8 @@ const val FLOATING_BAR_INNER_PADDING_DP: Int = 12
 /** Distanza finale del contenuto: l'ultima riga scorre fin sopra la barra. */
 const val FLOATING_BAR_CONTENT_CLEARANCE_DP: Int = 96
 
-/** Numero di voci della barra (4 destinazioni + azione rapida centrale). */
-const val FLOATING_BAR_ITEM_COUNT: Int = 5
+/** Numero di voci della barra (lotto 582: 5 destinazioni + «+ Inserisci» finale). */
+const val FLOATING_BAR_ITEM_COUNT: Int = 6
 
 /** Larghezza totale minima della barra per contenere tutte le voci. */
 fun floatingBarMinContentWidthDp(itemCount: Int = FLOATING_BAR_ITEM_COUNT): Int =

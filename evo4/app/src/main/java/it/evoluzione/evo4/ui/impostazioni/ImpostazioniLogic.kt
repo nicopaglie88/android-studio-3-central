@@ -35,6 +35,16 @@ data class EvoSettings(
      * mai precompilato dai valori noti fuori dall'app.
      */
     val waistCm: Int? = null,
+    /**
+     * Obiettivi MACRO del Diario (lotto 582, dettatura Nicola
+     * 2026-12-25 15:04): proteine/carboidrati/grassi in grammi,
+     * modificabili da Nicola in Impostazioni. Default = protocollo
+     * adottato (170/275/80 g). L'obiettivo KCAL resta automatico
+     * (= dispendio presunto), mai un campo macro.
+     */
+    val proteinGoalG: Int = DEFAULT_PROTEIN_GOAL_G,
+    val carbsGoalG: Int = DEFAULT_CARBS_GOAL_G,
+    val fatGoalG: Int = DEFAULT_FAT_GOAL_G,
 ) {
     companion object {
         const val DEFAULT_STEP_GOAL = 10_000
@@ -51,6 +61,11 @@ data class EvoSettings(
         const val MAX_HEIGHT_CM = 250
         const val MIN_BIRTH_YEAR = 1920
         const val MAX_BIRTH_YEAR = 2021
+        const val DEFAULT_PROTEIN_GOAL_G = 170
+        const val DEFAULT_CARBS_GOAL_G = 275
+        const val DEFAULT_FAT_GOAL_G = 80
+        const val MIN_MACRO_GOAL_G = 0
+        const val MAX_MACRO_GOAL_G = 1000
         const val MIN_WAIST_CM = 40
         const val MAX_WAIST_CM = 200
     }
@@ -116,7 +131,10 @@ fun parseWeightGoal(text: String): WeightGoalParse {
     }
 }
 
-/** Serializzazione deterministica (ordine campi fisso). */
+/** Macro in grammi: intero in [0,1000]; altro = null (rifiutato). */
+fun parseMacroGoal(text: String): Int? =
+    text.trim().toIntOrNull()?.takeIf { it in EvoSettings.MIN_MACRO_GOAL_G..EvoSettings.MAX_MACRO_GOAL_G }
+
 fun serializeSettings(s: EvoSettings): String = buildString {
     append("stepGoal=").append(s.stepGoal).append('\n')
     append("weeklyWorkouts=").append(s.weeklyWorkoutsGoal).append('\n')
@@ -124,7 +142,10 @@ fun serializeSettings(s: EvoSettings): String = buildString {
     append("heightCm=").append(s.heightCm?.toString().orEmpty()).append('\n')
     append("birthYear=").append(s.birthYear?.toString().orEmpty()).append('\n')
     append("sex=").append(s.sex.orEmpty()).append('\n')
-    append("waistCm=").append(s.waistCm?.toString().orEmpty())
+    append("waistCm=").append(s.waistCm?.toString().orEmpty()).append('\n')
+    append("proteinGoalG=").append(s.proteinGoalG).append('\n')
+    append("carbsGoalG=").append(s.carbsGoalG).append('\n')
+    append("fatGoalG=").append(s.fatGoalG)
 }
 
 /** Parse tollerante: ogni campo corrotto/mancante ricade sul SUO default. */
@@ -155,6 +176,9 @@ fun parseSettings(raw: String?): EvoSettings {
                 val (ok, v) = parseSex(value)
                 if (ok) out.copy(sex = v) else out
             }
+            "proteinGoalG" -> parseMacroGoal(value)?.let { out.copy(proteinGoalG = it) } ?: out
+            "carbsGoalG" -> parseMacroGoal(value)?.let { out.copy(carbsGoalG = it) } ?: out
+            "fatGoalG" -> parseMacroGoal(value)?.let { out.copy(fatGoalG = it) } ?: out
             "waistCm" -> {
                 val (ok, v) = parseWaistCm(value)
                 if (ok) out.copy(waistCm = v) else out

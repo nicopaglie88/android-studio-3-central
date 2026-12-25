@@ -57,8 +57,8 @@ fun main() {
 
     val custom = EvoSettings(stepGoal = 12_000, weeklyWorkoutsGoal = 4, weightGoalKg = 82.5)
     val raw = serializeSettings(custom)
-    check(raw == "stepGoal=12000\nweeklyWorkouts=4\nweightGoalKg=82.5\nheightCm=169\nbirthYear=\nsex=\nwaistCm=") {
-        "serializzazione deterministica (7 campi, ordine fisso): $raw"
+    check(raw == "stepGoal=12000\nweeklyWorkouts=4\nweightGoalKg=82.5\nheightCm=169\nbirthYear=\nsex=\nwaistCm=\nproteinGoalG=170\ncarbsGoalG=275\nfatGoalG=80") {
+        "serializzazione deterministica (10 campi, ordine fisso): $raw"
     }
     check(parseSettings(raw) == custom) { "round-trip: ${parseSettings(raw)}" }
     check(parseSettings(serializeSettings(defaults)) == defaults) { "round-trip default (peso assente, altezza 169)" }

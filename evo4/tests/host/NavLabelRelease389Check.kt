@@ -9,15 +9,15 @@ import it.evoluzione.evo4.ui.home.navLabelStaysWhole
 fun check(cond: Boolean, msg: String) { if (!cond) throw AssertionError(msg) }
 
 fun main() {
-    // (1) Barra: le 5 etichette reali, ognuna su una riga sola, parola intera.
+    // (1) Barra: le 6 etichette reali, ognuna su una riga sola, parola intera.
     val fromBar = EvoBottomBar.map { item ->
         when (item) {
             is BottomBarItem.Dest -> item.destination.label
-            BottomBarItem.QuickAdd -> "+"
+            BottomBarItem.Insert -> "+ Inserisci"
         }
     }
     check(fromBar == NAV_BAR_LABELS, "etichette barra diverse da NAV_BAR_LABELS: $fromBar")
-    check(NAV_BAR_LABELS.size == 5, "la barra deve avere 5 etichette")
+    check(NAV_BAR_LABELS.size == 6, "la barra deve avere 6 etichette")
     NAV_BAR_LABELS.forEach { label ->
         val spec = navLabelSpec(label)
         check(spec.maxLines == 1, "$label: maxLines deve essere 1, era ${spec.maxLines}")

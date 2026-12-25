@@ -206,6 +206,9 @@ fun assembleHome(input: HomeWeekInput): HomeState {
             birthYear = input.settings.birthYear,
             sex = input.settings.sex,
             nowMinutesOfDay = input.nowMinutesOfDay,
+            proteinGoalG = input.settings.proteinGoalG,
+            carbsGoalG = input.settings.carbsGoalG,
+            fatGoalG = input.settings.fatGoalG,
         )
     } else {
         val selSnap = input.selectedSnapshot

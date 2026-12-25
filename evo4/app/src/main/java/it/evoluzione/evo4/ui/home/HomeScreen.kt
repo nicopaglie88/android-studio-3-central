@@ -106,7 +106,7 @@ private fun CardLabel(text: String, color: androidx.compose.ui.graphics.Color = 
 }
 
 @Composable
-private fun HomeRefreshBar(dashboard: HomeDashboard?, onClick: () -> Unit) {
+fun HomeRefreshBar(dashboard: HomeDashboard?, onClick: () -> Unit) {
     // Forma (passo 480, Nicola 2026-12-24 08:07): riga a tutta
     // larghezza, altezza ridotta, tutta cliccabile; «Zepp» da una
     // parte e «Health» dall'altra, separate da una barra verticale

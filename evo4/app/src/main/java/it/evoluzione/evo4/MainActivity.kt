@@ -1146,10 +1146,12 @@ class MainActivity : ComponentActivity() {
                 var detailKind by remember { mutableStateOf<DetailKind?>(null) }
                 val currentDetail = detailKind
                 var showQuickAddGlobal by remember { mutableStateOf(false) }
+                var showDashboard by remember { mutableStateOf(false) }
                 // Passo 473: barra fluttuante a livello di contenitore app.
-                val closeAllScreens: () -> Unit = { showEvoluzione = false; showAllenamento = false; showSeduta = false; showSchede = false; showDiario = false; showAltro = false; showStorici = false; showBackup = false; showAggiornamenti = false; showAccount = false; showAllegati = false; showNotifiche = false; showSicurezza = false; showCancellazione = false; showDiagnostica = false; showRegistro = false; showMisurePers = false; showPianificazione = false; showSostituzioni = false; showCardio = false; showOcr = false; showOcrLabel = false; showBarcode = false; showMealCopy = false; showFoodSearch = false; showDimagrimento = false; showGrafici = false; showHcGranularita = false; showHcSync = false; showFreschezza = false; showAccessibilita = false; showPersonalizzazione = false; showCarico = false; showFormule = false; showStatoSync = false; showGuidaChat = false; showScreenshotQa = false; showFlussiMaestro = false; showAccettazione = false; showWidget = false; showProve = false; showPianoCollaudo = false; showChecklistRemota = false; showImpostazioni = false; showMisura = false; detailKind = null }
+                val closeAllScreens: () -> Unit = { showDashboard = false; showEvoluzione = false; showAllenamento = false; showSeduta = false; showSchede = false; showDiario = false; showAltro = false; showStorici = false; showBackup = false; showAggiornamenti = false; showAccount = false; showAllegati = false; showNotifiche = false; showSicurezza = false; showCancellazione = false; showDiagnostica = false; showRegistro = false; showMisurePers = false; showPianificazione = false; showSostituzioni = false; showCardio = false; showOcr = false; showOcrLabel = false; showBarcode = false; showMealCopy = false; showFoodSearch = false; showDimagrimento = false; showGrafici = false; showHcGranularita = false; showHcSync = false; showFreschezza = false; showAccessibilita = false; showPersonalizzazione = false; showCarico = false; showFormule = false; showStatoSync = false; showGuidaChat = false; showScreenshotQa = false; showFlussiMaestro = false; showAccettazione = false; showWidget = false; showProve = false; showPianoCollaudo = false; showChecklistRemota = false; showImpostazioni = false; showMisura = false; detailKind = null }
                 val barSelectedRoute = when {
                     showAllenamento || showSeduta || showSchede -> "allenamento"
+                    showDashboard -> "dashboard"
                     showDiario -> "diario"
                     showAltro || showEvoluzione || showStorici || showBackup || showAggiornamenti ||
                         showAccount || showImpostazioni || showMisura || currentDetail != null -> "altro"
@@ -1158,6 +1160,7 @@ class MainActivity : ComponentActivity() {
                 val barNavigate: (String) -> Unit = { route ->
                     closeAllScreens()
                     when (route) {
+                        "dashboard" -> { viewModel.load(); showDashboard = true }
                         "allenamento" -> { allenamentoDayPicker = false; allenamentoViewModel.load(); showAllenamento = true }
                         "diario" -> { diarioViewModel.load(); foodChatViewModel.load(); showDiario = true }
                         "altro" -> { altroViewModel.load(); showAltro = true }
@@ -1198,7 +1201,19 @@ class MainActivity : ComponentActivity() {
                 androidx.compose.foundation.layout.Box(
                     Modifier.fillMaxSize().padding(
                         bottom = it.evoluzione.evo4.ui.home.floatingBarContainerClearanceDp().dp)) {
-                if (showMisura) {
+                if (showDashboard) {
+                    val dashHomeState by viewModel.state.collectAsState()
+                    val currentDash = dashHomeState
+                    if (currentDash == null) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Text("Caricamento dati locali…", color = EvoTokens.Silver)
+                        }
+                    } else {
+                        it.evoluzione.evo4.ui.home.DashboardScreen(currentDash,
+                            onRefresh = { evoluzioneViewModel.manualRefresh() },
+                            onNavigate = { route -> barNavigate(route) })
+                    }
+                } else if (showMisura) {
                     val misuraState by misuraViewModel.state.collectAsState()
                     val currentMisura = misuraState
                     if (currentMisura == null) {

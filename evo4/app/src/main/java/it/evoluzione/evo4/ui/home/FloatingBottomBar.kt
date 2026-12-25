@@ -68,34 +68,71 @@ fun FloatingBottomBar(
             when (item) {
                 is BottomBarItem.Dest -> {
                     val selected = item.destination.route == selectedRoute
-                    Column(
-                        itemModifier
-                            .clip(RoundedCornerShape(16.dp))
-                            .clickable { if (!selected) onNavigate(item.destination.route) }
-                            .padding(vertical = 4.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        Text("•", color = if (selected) EvoTokens.Primary else EvoTokens.SilverDim)
-                        val labelSpec = navLabelSpec(item.destination.label)
-                        Text(
-                            item.destination.label,
-                            maxLines = labelSpec.maxLines, softWrap = labelSpec.softWrap,
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontSize = labelSpec.fontSizeSp.sp, letterSpacing = 0.sp,
-                            ),
-                            color = if (selected) EvoTokens.Primary else EvoTokens.Silver,
-                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-                        )
+                    if (item.destination == it.evoluzione.evo4.navigation.EvoDestination.DASHBOARD) {
+                        // Lotto 582: tasto centrale DASHBOARD — cerchio
+                        // verde con icona riepilogo, etichetta sotto.
+                        Column(
+                            itemModifier
+                                .clip(RoundedCornerShape(16.dp))
+                                .clickable { if (!selected) onNavigate(item.destination.route) }
+                                .padding(vertical = 4.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            Box(
+                                Modifier.size(HomeDensity.QUICK_ADD_SIZE_DP.dp).offset(y = (-10).dp)
+                                    .clip(CircleShape).background(EvoTokens.Primary),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                androidx.compose.material3.Icon(
+                                    androidx.compose.material.icons.Icons.Filled.Dashboard,
+                                    contentDescription = DashboardLogic.LABEL,
+                                    tint = EvoTokens.OnPrimary,
+                                )
+                            }
+                            Text(
+                                DashboardLogic.LABEL,
+                                maxLines = 1, softWrap = false,
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontSize = navLabelSpec(DashboardLogic.LABEL).fontSizeSp.sp, letterSpacing = 0.sp,
+                                ),
+                                color = EvoTokens.Primary,
+                                fontWeight = FontWeight.Bold,
+                            )
+                        }
+                    } else {
+                        Column(
+                            itemModifier
+                                .clip(RoundedCornerShape(16.dp))
+                                .clickable { if (!selected) onNavigate(item.destination.route) }
+                                .padding(vertical = 4.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            Text("•", color = if (selected) EvoTokens.Primary else EvoTokens.SilverDim)
+                            val labelSpec = navLabelSpec(item.destination.label)
+                            Text(
+                                item.destination.label,
+                                maxLines = labelSpec.maxLines, softWrap = labelSpec.softWrap,
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontSize = labelSpec.fontSizeSp.sp, letterSpacing = 0.sp,
+                                ),
+                                color = if (selected) EvoTokens.Primary else EvoTokens.Silver,
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                            )
+                        }
                     }
                 }
-                BottomBarItem.QuickAdd -> Box(itemModifier, contentAlignment = Alignment.Center) {
-                    Box(
-                        Modifier.size(HomeDensity.QUICK_ADD_SIZE_DP.dp).offset(y = (-10).dp)
-                            .clip(CircleShape).background(EvoTokens.Primary).clickable { onQuickAdd() },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text("+", color = EvoTokens.OnPrimary, fontWeight = FontWeight.Bold)
-                    }
+                // Lotto 582: ultima voce della barra scorrevole —
+                // apre gli inserimenti manuali (stesso foglio di prima).
+                BottomBarItem.Insert -> Box(
+                    itemModifier.clickable { onQuickAdd() }.padding(horizontal = 6.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        DashboardLogic.INSERT_LABEL,
+                        maxLines = 1, softWrap = false,
+                        color = EvoTokens.Primary, fontWeight = FontWeight.Bold,
+                        style = MaterialTheme.typography.labelMedium,
+                    )
                 }
             }
         }
