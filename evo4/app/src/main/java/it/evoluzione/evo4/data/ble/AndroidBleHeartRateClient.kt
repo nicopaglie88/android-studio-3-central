@@ -2,6 +2,7 @@ package it.evoluzione.evo4.data.ble
 
 import android.annotation.SuppressLint
 import android.bluetooth.BluetoothAdapter
+import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothGatt
 import android.bluetooth.BluetoothGattCallback
 import android.bluetooth.BluetoothGattCharacteristic
@@ -12,6 +13,7 @@ import android.bluetooth.le.ScanFilter
 import android.bluetooth.le.ScanResult
 import android.bluetooth.le.ScanSettings
 import android.content.Context
+import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.os.Handler
 import android.os.Looper
@@ -21,11 +23,15 @@ import kotlinx.coroutines.flow.StateFlow
 import java.util.UUID
 
 /**
- * Trasporto BLE Android del battito live (passo 238): scan filtrato
- * sul servizio Heart Rate 0x180D, connessione GATT, discovery,
+ * Trasporto BLE Android del battito live (passo 238; sequenza
+ * corretta al lotto 595 dopo il guasto sul campo del 2026-12-25
+ * 19:18, «ricerca infinita»): la connessione segue l'ordine provato
+ * dalla sonda (BleConnectSequenceLogic) — diretta all'indirizzo
+ * salvato, diretta al bonded «Fitbit Air», aggancio al dispositivo
+ * gia' connesso di sistema, scansione filtrata 0x180D SOLO come
+ * riserva e con timeout; poi connessione GATT, discovery,
  * attivazione notifiche sulla caratteristica 0x2A37 (CCCD) e parsing
- * dei campioni con HeartRateMeasurement (passo 237). Le decisioni di
- * stato/testo restano in BleTransportLogic + BleHeartRateSession.
+ * dei campioni con HeartRateMeasurement (passo 237).
  *
  * Stato onesto: la fase passa a NOTIFYING solo dopo la scrittura del
  * CCCD; i campioni contano solo se il parsing riesce (malformati
@@ -51,6 +57,22 @@ class AndroidBleHeartRateClient(private val context: Context) {
     private var gatt: BluetoothGatt? = null
     private var scanning = false
 
+    // Lotto 595: sequenza di collegamento (passo corrente, timeout
+    // per passo, indirizzo salvato del dispositivo, notifiche mai
+    // raggiunte in questa sequenza = fallimento del passo).
+    private val prefs: SharedPreferences by lazy {
+        context.getSharedPreferences("evo4_ble", Context.MODE_PRIVATE)
+    }
+    private var currentStep: BleConnectStep? = null
+    private var notifiedThisSequence = false
+    private val stepHandler = Handler(Looper.getMainLooper())
+    private var stepTimeout: Runnable? = null
+
+    private fun savedAddress(): String? = prefs.getString("hr_device_address", null)
+    private fun saveAddress(address: String) {
+        prefs.edit().putString("hr_device_address", address).apply()
+    }
+
     // Passo 381: riconnessione decisa da BleReconnectLogic (logica
     // pura): codici GATT registrati, attesa crescente, generazione.
     private val _reconnect = MutableStateFlow(BleReconnectState())
@@ -73,9 +95,10 @@ class AndroidBleHeartRateClient(private val context: Context) {
     private val scanCallback = object : ScanCallback() {
         override fun onScanResult(callbackType: Int, result: ScanResult) {
             stopScan()
+            cancelStepTimeout()
             _phase.value = BleTransportLogic.onDeviceFound()
-            val auto = BleRobustnessLogic.useAutoConnect(maxOf(_reconnect.value.attempt, 1))
-            gatt = result.device.connectGatt(context, auto, gattCallback)
+            armStepTimeout(BleConnectStep.SCAN_FALLBACK)
+            connectTo(result.device)
         }
 
         override fun onScanFailed(errorCode: Int) {
@@ -95,6 +118,17 @@ class AndroidBleHeartRateClient(private val context: Context) {
                 _phase.value = BleTransportLogic.onDisconnected()
                 g.close(); gatt = null
                 notifyingSinceSec = null
+                cancelStepTimeout()
+                if (!notifiedThisSequence && currentStep != null && !_reconnect.value.stoppedByUser) {
+                    // Lotto 595: il passo diretto e' fallito prima
+                    // delle notifiche: si registra il codice e si
+                    // passa al passo successivo della sequenza.
+                    val (next, _) = BleReconnectLogic.onDisconnected(
+                        _reconnect.value, status, System.currentTimeMillis() / 1000)
+                    _reconnect.value = next
+                    advanceStep()
+                    return
+                }
                 // Passo 381: codice registrato e riconnessione decisa
                 // dalla logica pura (mai dopo uno stop dell'utente).
                 val (next, decision) = BleReconnectLogic.onDisconnected(
@@ -111,6 +145,7 @@ class AndroidBleHeartRateClient(private val context: Context) {
             if (characteristic == null) {
                 _lastError.value = "servizio Heart Rate non trovato sul dispositivo"
                 _phase.value = BleTransportLogic.onServicesDiscovered(false)
+                if (!notifiedThisSequence) advanceStep()
                 return
             }
             g.setCharacteristicNotification(characteristic, true)
@@ -139,6 +174,11 @@ class AndroidBleHeartRateClient(private val context: Context) {
                 if (status == BluetoothGatt.GATT_SUCCESS) {
                     notifyingSinceSec = System.currentTimeMillis() / 1000
                     _reconnect.value = BleReconnectLogic.onConnected(_reconnect.value)
+                    // Lotto 595: primo collegamento riuscito: l'indirizzo
+                    // diventa la via diretta dei prossimi avvii.
+                    notifiedThisSequence = true
+                    cancelStepTimeout()
+                    saveAddress(g.device.address)
                 }
             }
         }
@@ -164,7 +204,7 @@ class AndroidBleHeartRateClient(private val context: Context) {
         pendingRetry?.let { retryHandler.removeCallbacks(it) }
         val runnable = Runnable {
             if (BleReconnectLogic.retryDue(_reconnect.value, generation, System.currentTimeMillis() / 1000)) {
-                beginScan()
+                beginSequence()
             }
         }
         pendingRetry = runnable
@@ -189,10 +229,97 @@ class AndroidBleHeartRateClient(private val context: Context) {
         return decision.shouldRetry
     }
 
-    /** Avvia scan+connessione se prerequisiti ok; altrimenti dichiara la fase mancante. */
+    /** Avvia la sequenza di collegamento se prerequisiti ok; altrimenti dichiara la fase mancante. */
     fun start() {
         _reconnect.value = BleReconnectLogic.onStart(_reconnect.value)
-        beginScan()
+        beginSequence()
+    }
+
+    /**
+     * Lotto 595: avvia (o riavvia dopo un retry) la sequenza provata
+     * dalla sonda: diretta salvata -> diretta bonded -> aggancio di
+     * sistema -> scansione di riserva con timeout. Mai scansione
+     * come prima e unica via, mai attese infinite.
+     */
+    private fun beginSequence() {
+        if (!hasPermissions()) { _phase.value = BlePhase.NO_PERMISSION; return }
+        val ad = adapter
+        if (ad == null || !ad.isEnabled) { _phase.value = BlePhase.BLUETOOTH_OFF; return }
+        notifiedThisSequence = false
+        currentStep = BleConnectSequenceLogic.firstStep(savedAddress() != null)
+        executeStep()
+    }
+
+    private fun executeStep() {
+        val step = currentStep ?: return
+        if (_reconnect.value.stoppedByUser) return
+        _lastError.value = null
+        when (step) {
+            BleConnectStep.SAVED_DIRECT -> {
+                val address = savedAddress()
+                val device = address?.let { runCatching { adapter?.getRemoteDevice(it) }.getOrNull() }
+                if (device == null) { advanceStep(); return }
+                _phase.value = BlePhase.CONNECTING
+                armStepTimeout(step)
+                connectTo(device)
+            }
+            BleConnectStep.BONDED_DIRECT -> {
+                val device = runCatching { adapter?.bondedDevices }
+                    .getOrNull()?.firstOrNull { BleConnectSequenceLogic.isTargetName(it.name) }
+                if (device == null) { advanceStep(); return }
+                _phase.value = BlePhase.CONNECTING
+                armStepTimeout(step)
+                connectTo(device)
+            }
+            BleConnectStep.SYSTEM_CONNECTED -> {
+                val manager = context.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager
+                val device = runCatching { manager?.getConnectedDevices(BluetoothProfile.GATT) }
+                    .getOrNull()?.firstOrNull { BleConnectSequenceLogic.isTargetName(it.name) }
+                if (device == null) { advanceStep(); return }
+                _phase.value = BlePhase.CONNECTING
+                armStepTimeout(step)
+                connectTo(device)
+            }
+            BleConnectStep.SCAN_FALLBACK -> beginScan()
+        }
+    }
+
+    /** Passo successivo dopo un fallimento; a passi esauriti dichiara «non trovato». */
+    private fun advanceStep() {
+        cancelStepTimeout()
+        gatt?.close(); gatt = null
+        val next = currentStep?.let { BleConnectSequenceLogic.nextStepAfterFailure(it) }
+        if (next == null) {
+            currentStep = null
+            _lastError.value = BleConnectSequenceLogic.notFoundText()
+            _phase.value = BlePhase.FAILED
+            return
+        }
+        currentStep = next
+        executeStep()
+    }
+
+    private fun armStepTimeout(step: BleConnectStep) {
+        cancelStepTimeout()
+        val runnable = Runnable {
+            // Finestra del passo scaduta senza notifiche: passo fallito.
+            if (!notifiedThisSequence && currentStep == step && !_reconnect.value.stoppedByUser) {
+                stopScan()
+                advanceStep()
+            }
+        }
+        stepTimeout = runnable
+        stepHandler.postDelayed(runnable, BleConnectSequenceLogic.timeoutSec(step) * 1000)
+    }
+
+    private fun cancelStepTimeout() {
+        stepTimeout?.let { stepHandler.removeCallbacks(it) }
+        stepTimeout = null
+    }
+
+    private fun connectTo(device: BluetoothDevice) {
+        val auto = BleRobustnessLogic.useAutoConnect(maxOf(_reconnect.value.attempt, 1))
+        gatt = device.connectGatt(context, auto, gattCallback, BluetoothDevice.TRANSPORT_LE)
     }
 
     private fun beginScan() {
@@ -204,6 +331,7 @@ class AndroidBleHeartRateClient(private val context: Context) {
         }
         _phase.value = BlePhase.SCANNING
         scanning = true
+        armStepTimeout(BleConnectStep.SCAN_FALLBACK)
         val filter = ScanFilter.Builder()
             .setServiceUuid(ParcelUuid.fromString(HeartRateMeasurement.SERVICE_UUID)).build()
         val settings = ScanSettings.Builder()
@@ -214,6 +342,7 @@ class AndroidBleHeartRateClient(private val context: Context) {
     fun stop() {
         _reconnect.value = BleReconnectLogic.onStopByUser(_reconnect.value)
         pendingRetry?.let { retryHandler.removeCallbacks(it) }; pendingRetry = null
+        cancelStepTimeout(); currentStep = null
         notifyingSinceSec = null
         stopScan()
         gatt?.disconnect(); gatt?.close(); gatt = null
