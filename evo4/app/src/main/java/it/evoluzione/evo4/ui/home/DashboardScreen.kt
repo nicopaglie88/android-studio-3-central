@@ -35,9 +35,9 @@ fun DashboardScreen(
     val dash = state.dashboard
     val sum = dash?.summary
     Column(
-        Modifier.fillMaxSize().background(EvoTokens.Bg)
-            .padding(horizontal = HomeDensity.SCREEN_H_PADDING_DP.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        Modifier.fillMaxSize().background(EvoTokens.Bg).statusBarsPadding()
+            .padding(horizontal = HomeDensity.SCREEN_H_PADDING_DP.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Text(DashboardLogic.LABEL, style = MaterialTheme.typography.headlineSmall,
             color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
@@ -48,7 +48,7 @@ fun DashboardScreen(
             Row(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(EvoTokens.Surface)
                     .border(1.dp, EvoTokens.Primary, RoundedCornerShape(12.dp))
-                    .clickable { onNavigate("allenamento") }.padding(horizontal = 13.dp, vertical = 9.dp),
+                    .clickable { onNavigate(DashboardLogic.tapRouteFor(DashboardLogic.Block.ACTIVE_WORKOUT)) }.padding(horizontal = 13.dp, vertical = 9.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text("Allenamento attivo · ${state.hero.title}",
@@ -60,7 +60,7 @@ fun DashboardScreen(
         // BILANCIO: delta atteso in grande + tre celle + macro.
         Column(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(EvoTokens.Surface)
-                .clickable { onNavigate("diario") }.padding(14.dp),
+                .clickable { onNavigate(DashboardLogic.tapRouteFor(DashboardLogic.Block.BALANCE)) }.padding(12.dp),
         ) {
             Text("BILANCIO DI OGGI", style = MaterialTheme.typography.labelLarge.copy(letterSpacing = 1.6.sp),
                 color = EvoTokens.Gold, fontWeight = FontWeight.Bold)
@@ -71,32 +71,37 @@ fun DashboardScreen(
             }
             Text("A fine giornata: dispendio presunto − calorie assunte",
                 style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(8.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 DashCell(Modifier.weight(1f), sum?.soFarKcal?.let { "${fmtIntIT(it)} kcal" } ?: "N/D", "Consumate finora")
                 DashCell(Modifier.weight(1f), sum?.projectedKcal?.let { "${fmtIntIT(it)} kcal" } ?: "N/D", "Presunte fine giornata")
                 DashCell(Modifier.weight(1f), sum?.let { "${fmtIntIT(it.intakeKcal)} kcal" } ?: "N/D", "Assunte finora")
             }
             if (sum != null) {
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(8.dp))
                 MacroBar("Proteine", sum.proteinG, sum.proteinGoalG)
                 MacroBar("Carboidrati", sum.carbsG, sum.carbsGoalG)
                 MacroBar("Grassi", sum.fatG, sum.fatGoalG)
             }
         }
         // Peso · Passi · Distanza dalle sezioni reali della Home.
+        // Ogni cella e' toccabile verso il suo dettaglio (lotto 587,
+        // spec. approvata: ogni blocco della Dashboard porta al dettaglio).
         val corpo = dash?.sections?.firstOrNull { it.title == "CORPO" }
         val attivita = dash?.sections?.firstOrNull { it.title == "ATTIVITÀ" }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            DashCell(Modifier.weight(1f), corpo?.big?.getOrNull(0)?.valueText ?: "N/D", "Peso")
-            DashCell(Modifier.weight(1f), attivita?.big?.getOrNull(0)?.valueText ?: "N/D", "Passi")
-            DashCell(Modifier.weight(1f), attivita?.big?.getOrNull(1)?.valueText ?: "N/D", "Distanza")
+            DashCell(Modifier.weight(1f).clickable { onNavigate(DashboardLogic.tapRouteFor(DashboardLogic.Block.WEIGHT)) },
+                corpo?.big?.getOrNull(0)?.valueText ?: "N/D", "Peso")
+            DashCell(Modifier.weight(1f).clickable { onNavigate(DashboardLogic.tapRouteFor(DashboardLogic.Block.STEPS)) },
+                attivita?.big?.getOrNull(0)?.valueText ?: "N/D", "Passi")
+            DashCell(Modifier.weight(1f).clickable { onNavigate(DashboardLogic.tapRouteFor(DashboardLogic.Block.DISTANCE)) },
+                attivita?.big?.getOrNull(1)?.valueText ?: "N/D", "Distanza")
         }
         // Minuti attivi: SOLE icone (cuore rosso = cardio, manubrio
         // verde = pesi, colori fissati da Nicola) e minuti.
         Row(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(EvoTokens.Surface)
-                .clickable { onNavigate("allenamento") }.padding(horizontal = 14.dp, vertical = 10.dp),
+                .clickable { onNavigate(DashboardLogic.tapRouteFor(DashboardLogic.Block.ACTIVE_MINUTES)) }.padding(horizontal = 14.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(22.dp),
         ) {
             Text("MINUTI ATTIVI", style = MaterialTheme.typography.labelLarge.copy(letterSpacing = 1.4.sp),
@@ -115,7 +120,7 @@ fun DashboardScreen(
         // Salute · Sonno compatto.
         Row(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(EvoTokens.Surface)
-                .clickable { onNavigate("andamento") }.padding(horizontal = 14.dp, vertical = 10.dp),
+                .clickable { onNavigate(DashboardLogic.tapRouteFor(DashboardLogic.Block.HEALTH_SLEEP)) }.padding(horizontal = 14.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text("SALUTE · SONNO", style = MaterialTheme.typography.labelLarge.copy(letterSpacing = 1.4.sp),
