@@ -52,6 +52,8 @@ fun AllenamentoScreen(
     monitorRunning: Boolean = false,
     onMonitorStart: () -> Unit = {},
     onMonitorStop: () -> Unit = {},
+    /** Lotto 528: aperto da «Cambia programma» in Home = scelta giornata subito visibile. */
+    startWithDayPicker: Boolean = false,
 ) {
     Scaffold(containerColor = EvoTokens.Bg) { padding ->
         Column(
@@ -69,6 +71,72 @@ fun AllenamentoScreen(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.SurfaceAlt).padding(AppDensity.CARD_PADDING_DP.dp),
             ) {
                 Text(state.header, style = MaterialTheme.typography.titleMedium.copy(fontSize = AppDensity.ENTRY_TITLE_SP.sp), color = EvoTokens.Silver)
+            }
+            state.theoretical?.let { theo ->
+                // Lotto 528 (Nicola 2026-12-24 23:41): SCHEDA TEORICA
+                // della giornata proposta — anteprima di sola lettura;
+                // «Cambia giornata» mostra le altre giornate della
+                // scheda attiva e la scelta vale per questa data;
+                // l'avvio parte solo dopo la conferma e registra la
+                // seduta sulla giornata SCELTA (ViewModel, nota di
+                // scelta nella seduta se diversa dalla proposta).
+                var chosenPosition by remember(theo.planId, theo.proposed.position) { mutableStateOf<Int?>(null) }
+                var showDayPicker by remember(theo.planId) { mutableStateOf(startWithDayPicker) }
+                var confirmStart by remember(theo.planId) { mutableStateOf(false) }
+                val effectiveDay = theo.dayChoices.firstOrNull { it.position == chosenPosition } ?: theo.proposed
+                val effectiveLines = it.evoluzione.evo4.ui.allenamento.PlanDayChoiceLogic.theoreticalLines(effectiveDay)
+                Column(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.Surface).padding(AppDensity.CARD_PADDING_DP.dp),
+                ) {
+                    Text("SCHEDA TEORICA — ${effectiveDay.label}", style = MaterialTheme.typography.titleMedium.copy(fontSize = AppDensity.ENTRY_TITLE_SP.sp),
+                        color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
+                    Text("${theo.planName} · ${it.evoluzione.evo4.ui.allenamento.PlanDayChoiceLogic.theoreticalSummary(effectiveDay)}",
+                        style = MaterialTheme.typography.bodySmall.copy(fontSize = AppDensity.SMALL_SP.sp), color = EvoTokens.SilverDim)
+                    if (effectiveDay.position != theo.proposed.position) {
+                        Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
+                        Text("Giornata scelta da te (proposta: ${theo.proposed.label})",
+                            style = MaterialTheme.typography.bodySmall.copy(fontSize = AppDensity.SMALL_SP.sp), color = EvoTokens.Primary)
+                    }
+                    effectiveLines.forEach { line ->
+                        Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
+                        Text(line, style = MaterialTheme.typography.bodyMedium.copy(fontSize = AppDensity.BODY_SP.sp), color = EvoTokens.Silver)
+                    }
+                    Spacer(Modifier.height(AppDensity.CARD_SPACING_DP.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(AppDensity.INNER_GAP_DP.dp)) {
+                        Button(onClick = { confirmStart = true }) { Text("Inizia questa giornata", fontWeight = FontWeight.Bold) }
+                        OutlinedButton(onClick = { showDayPicker = !showDayPicker }) { Text("Cambia giornata", color = EvoTokens.Silver) }
+                    }
+                    if (showDayPicker) {
+                        theo.dayChoices.forEach { choice ->
+                            Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
+                            Text(
+                                (if (choice.position == effectiveDay.position) "● " else "○ ") + choice.label,
+                                style = MaterialTheme.typography.bodyMedium.copy(fontSize = AppDensity.BODY_SP.sp),
+                                color = if (choice.position == effectiveDay.position) EvoTokens.Primary else EvoTokens.Silver,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.fillMaxWidth().clickable {
+                                    chosenPosition = choice.position
+                                    showDayPicker = false
+                                }.padding(vertical = 6.dp),
+                            )
+                        }
+                    }
+                }
+                if (confirmStart) {
+                    AlertDialog(
+                        onDismissRequest = { confirmStart = false },
+                        title = { Text("Iniziare la giornata?") },
+                        text = { Text("${effectiveDay.label} — ${theo.planName}. La seduta viene registrata su questa giornata.") },
+                        confirmButton = {
+                            TextButton(onClick = {
+                                confirmStart = false
+                                onStartDay(theo.planId, effectiveDay.position)
+                            }) { Text("Conferma") }
+                        },
+                        dismissButton = { TextButton(onClick = { confirmStart = false }) { Text("Annulla") } },
+                    )
+                }
             }
             if (manualControl != null && sessionsView != null) {
                 // Lotto 494 (pacchetto 2026-12-24 17:36, punto B): TRE

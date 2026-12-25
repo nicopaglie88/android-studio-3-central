@@ -59,7 +59,12 @@ fun HomeScreen(state: HomeState, onCardClick: (String) -> Unit = {}, onDateChang
             state.dashboard?.let { dash ->
                 DateSelector(dash.selectedIso, dash.todayIso, onDateChange)
             }
-            HeroCard(state.hero) { onCardClick("allenamento") }
+            // Lotto 528: azione principale -> scheda teorica della
+            // giornata proposta in Allenamento; «Cambia programma» ->
+            // stessa schermata con la scelta giornata gia' aperta.
+            HeroCard(state.hero,
+                onPrimary = { onCardClick("allenamento") },
+                onSecondary = { onCardClick("allenamento-cambia") })
             // Dashboard stile EVO 2.0 (passi 467-468): SOLO sezioni con
             // LED di freschezza (verde/rosso, nessun testo); analisi del mattino e trend NON
             // compaiono piu' in Home come paragrafi (restano nel
@@ -197,11 +202,11 @@ private fun ChannelAppIcon(spec: ChannelIconSpec) {
 }
 
 @Composable
-private fun HeroCard(h: HeroState, onClick: () -> Unit) {
+private fun HeroCard(h: HeroState, onPrimary: () -> Unit, onSecondary: () -> Unit = onPrimary) {
     Column(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(HomeDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.HeroBg)
             .border(1.dp, EvoTokens.HeroBorder, RoundedCornerShape(HomeDensity.CARD_RADIUS_DP.dp))
-            .clickable { onClick() }.padding(HomeDensity.CARD_PADDING_DP.dp),
+            .clickable { onPrimary() }.padding(HomeDensity.CARD_PADDING_DP.dp),
     ) {
         CardLabel("PROSSIMA AZIONE", EvoTokens.PrimarySoft)
         Spacer(Modifier.height(HomeDensity.LABEL_GAP_DP.dp))
@@ -209,11 +214,11 @@ private fun HeroCard(h: HeroState, onClick: () -> Unit) {
         h.subtitle?.let { Text(it, style = MaterialTheme.typography.bodyMedium.copy(fontSize = HomeDensity.BODY_SP.sp), color = EvoTokens.SilverDim) }
         Spacer(Modifier.height(HomeDensity.INNER_GAP_DP.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Button(onClick = onClick, colors = ButtonDefaults.buttonColors(containerColor = EvoTokens.Primary, contentColor = EvoTokens.OnPrimary), shape = RoundedCornerShape(14.dp), modifier = Modifier.height(HomeDensity.BUTTON_HEIGHT_DP.dp)) {
+            Button(onClick = onPrimary, colors = ButtonDefaults.buttonColors(containerColor = EvoTokens.Primary, contentColor = EvoTokens.OnPrimary), shape = RoundedCornerShape(14.dp), modifier = Modifier.height(HomeDensity.BUTTON_HEIGHT_DP.dp)) {
                 Text(h.primaryAction, fontWeight = FontWeight.Bold)
             }
             h.secondaryAction?.let {
-                OutlinedButton(onClick = onClick, shape = RoundedCornerShape(14.dp), modifier = Modifier.height(HomeDensity.BUTTON_HEIGHT_DP.dp)) { Text(it, color = EvoTokens.Silver) }
+                OutlinedButton(onClick = onSecondary, shape = RoundedCornerShape(14.dp), modifier = Modifier.height(HomeDensity.BUTTON_HEIGHT_DP.dp)) { Text(it, color = EvoTokens.Silver) }
             }
         }
     }

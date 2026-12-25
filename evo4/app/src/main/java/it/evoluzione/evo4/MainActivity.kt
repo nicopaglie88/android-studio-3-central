@@ -1060,6 +1060,9 @@ class MainActivity : ComponentActivity() {
             EvoTheme {
                 var showEvoluzione by remember { mutableStateOf(false) }
                 var showAllenamento by remember { mutableStateOf(false) }
+                // Lotto 528: «Cambia programma» dalla Home apre
+                // Allenamento con la scelta giornata gia' visibile.
+                var allenamentoDayPicker by remember { mutableStateOf(false) }
                 var showSeduta by remember { mutableStateOf(false) }
                 var showSchede by remember { mutableStateOf(false) }
                 var showDiario by remember { mutableStateOf(false) }
@@ -1119,7 +1122,7 @@ class MainActivity : ComponentActivity() {
                 val barNavigate: (String) -> Unit = { route ->
                     closeAllScreens()
                     when (route) {
-                        "allenamento" -> { allenamentoViewModel.load(); showAllenamento = true }
+                        "allenamento" -> { allenamentoDayPicker = false; allenamentoViewModel.load(); showAllenamento = true }
                         "diario" -> { diarioViewModel.load(); foodChatViewModel.load(); showDiario = true }
                         "altro" -> { altroViewModel.load(); showAltro = true }
                         "misura", "acqua" -> { misuraFocusWater = route == "acqua"; misuraViewModel.load(); showMisura = true }
@@ -1843,6 +1846,7 @@ class MainActivity : ComponentActivity() {
                         val manualSummary by manualSessionViewModel.summary.collectAsState()
                         val monitorState by sessionMonitorViewModel.state.collectAsState()
                         AllenamentoScreen(currentAllenamento,
+                            startWithDayPicker = allenamentoDayPicker,
                             manualControl = manualControl,
                             sessionsView = sessionsView,
                             manualMessage = manualMessage,
@@ -1942,7 +1946,8 @@ class MainActivity : ComponentActivity() {
                             }
                         }, onCardClick = { route ->
                             val kind = DetailKind.fromRoute(route)
-                            if (route == "allenamento") {
+                            if (route == "allenamento" || route == "allenamento-cambia") {
+                                allenamentoDayPicker = route == "allenamento-cambia"
                                 allenamentoViewModel.load()
                                 showAllenamento = true
                             } else if (route == "diario") {

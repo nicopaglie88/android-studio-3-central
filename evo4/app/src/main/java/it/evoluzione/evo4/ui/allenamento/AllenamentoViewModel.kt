@@ -37,11 +37,16 @@ class AllenamentoViewModel(private val repository: EvoRepository) : ViewModel() 
             val plan = repository.allPlans().firstOrNull { it.id == planId } ?: return@launch
             val day = plan.days.firstOrNull { it.position == dayPosition } ?: return@launch
             val sessionId = UUID.randomUUID().toString()
+            // Lotto 528: se Nicola avvia una giornata diversa dalla
+            // proposta, la seduta nasce su QUELLA giornata e la scelta
+            // e' dichiarata nelle note della seduta stessa.
+            val note = PlanDayChoiceLogic.sessionNoteForChoice(
+                plan, repository.allSessions(), today.toString(), dayPosition)
             repository.saveSession(
                 WorkoutSessionRecord.fromPlanDay(
                     id = sessionId, plan = plan, day = day,
                     sessionDate = today.toString(), startedAt = Instant.now().toString(),
-                ))
+                ).let { if (note != null) it.copy(notes = note) else it })
             onCreated(sessionId)
             load(today)
         }

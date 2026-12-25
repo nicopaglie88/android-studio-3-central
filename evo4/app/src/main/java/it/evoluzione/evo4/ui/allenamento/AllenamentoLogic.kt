@@ -33,6 +33,20 @@ data class SessionRow(
     val volumeText: String?,
 )
 
+/**
+ * Lotto 528: scheda teorica della giornata proposta dalla scheda
+ * attiva (anteprima di sola lettura) + giornate tra cui Nicola puo'
+ * cambiare. Null se la scheda attiva non ha giornate.
+ */
+data class TheoreticalDayView(
+    val planId: String,
+    val planName: String,
+    val proposed: PlanDayRecord,
+    val lines: List<String>,
+    val summary: String,
+    val dayChoices: List<PlanDayRecord>,
+)
+
 data class AllenamentoState(
     val header: String,
     /** Seduta in corso da riprendere, se esiste. */
@@ -44,6 +58,8 @@ data class AllenamentoState(
     val recentCompleted: List<SessionRow>,
     /** Stato vuoto onesto quando non c'e' nulla da mostrare. */
     val emptyText: String?,
+    /** Lotto 528: teorica della giornata proposta; null = nessuna. */
+    val theoretical: TheoreticalDayView? = null,
 )
 
 data class AllenamentoInput(
@@ -98,5 +114,20 @@ fun buildAllenamento(input: AllenamentoInput): AllenamentoState {
         "Nessuna scheda e nessuna seduta su questo telefono: le schede si creano qui, le sedute restano locali finche' la sync server non e' approvata"
     else null
 
-    return AllenamentoState(header, active, drafts, planRows, recent, emptyText)
+    // Lotto 528: teorica della giornata proposta dalla scheda attiva
+    // (stessa proposta della Home, PlanDayChoiceLogic lotto 527).
+    val theoretical = orderedPlans.firstOrNull()?.let { plan ->
+        PlanDayChoiceLogic.proposedDay(plan, input.sessions, input.todayIso)?.let { proposed ->
+            TheoreticalDayView(
+                planId = plan.id,
+                planName = plan.name,
+                proposed = proposed,
+                lines = PlanDayChoiceLogic.theoreticalLines(proposed),
+                summary = PlanDayChoiceLogic.theoreticalSummary(proposed),
+                dayChoices = PlanDayChoiceLogic.orderedDays(plan),
+            )
+        }
+    }
+
+    return AllenamentoState(header, active, drafts, planRows, recent, emptyText, theoretical)
 }
