@@ -1,10 +1,10 @@
 package it.evoluzione.evo4.ui.prove
 
 /**
- * CHECKLIST DI VERIFICA REMOTA DELLE NOVITA' 784-857 (passo 475,
+ * CHECKLIST DI VERIFICA REMOTA DELLE NOVITA' 784-859 (passo 475,
  * estesa ai passi 478, 480, 481, 482, 483, 484, 485 e 492, al lotto 509 con le novita' 816-822 e misure corpo, al lotto 512 con le novita' 825 (innesco storico CORPO dai lotti 510/511), al lotto 529 con le novita' 826 (rinnovo sessione su Aggiorna, ripartenza monitoraggio, LED coerenti col valore, lotti 514-517), 835 (Home torna a oggi, import PDF veri, lotti 518-521) e scelta giorno (scheda teorica e cambio giornata, lotti 527/528) e al lotto 537 con le novita' 838 (nome scheda dal file PDF, lotto 531; ripartenza monitoraggio senza crash e registro con catena cause, lotto 532), 839 (elimina scheda con conteggi per scheda, lotto 533; reset data Diario alla ripresa, lotto 534) e 840 (avvio PESI con scelta unica manuale/giornata, lotto 535; apertura scheda con pausa, pesi e storico per esercizio, lotto 536) e al lotto 541 con le novita' 841 (eliminazione seduta con propagazione, lotto 539; eliminazione giornata esplicita ed elimina scheda anche dalla lista, lotti 539/540; peso diretto numerico in seduta, lotto 540) e al lotto 548 con le novita' 846 (guardia prerequisito permesso prima dell'avvio del monitoraggio, rinvio con restart_pending e startForeground protetto, lotto 544) e 848 (fix raddoppio import PDF sul file vero nuova.pdf, lotto 545; motore dispendio completato con riscontro Katch-McArdle e vita opzionale nel profilo, lotto 546; Home dal motore in tempo reale con obiettivo Diario automatico, lotto 547 — voci 848 preparate per la build che le contiene) e al lotto 552 con la novita' 850 (profilo con altezza 169 cm precompilata e confermata da Nicola, lotto 550; check motore/dashboard allineati ai valori reali, lotto 551 — voce 850 preparata per la build che la contiene) e al lotto 559 con la novita' 856 (CORPO che si aggiorna da Neon: sorgente remota del repository e del worker con sessione risolta e rinnovata a ogni lettura, lotto 558 — voce 856 preparata per la build che la contiene) e al lotto 561 con la novita' 857 (Home: solo CORPO usa l'ultimo valore, le altre sezioni mostrano solo il giorno in vista, lotto 560 — voce 857 preparata per la build che la contiene); preparazione alla
  * prossima sessione remota concordata sul S25).
- * - elenca SOLO le novita' chiuse su host nelle release 784-857 che
+ * - elenca SOLO le novita' chiuse su host nelle release 784-859 che
  *   restano dichiarate «non provate» nel cancello di release: cosa
  *   guardare a vista sul dispositivo e cosa deve risultare;
  * - una voce risulta verificata SOLO se il suo id viene dichiarato
@@ -361,7 +361,22 @@ val RemoteNoveltiesChecklist: List<RemoteNoveltyItem> = listOf(
         whatToCheck = "In un giorno senza allenamento guardare «Ore attive» in ATTIVITA' e «Respiro» in SALUTE; poi spostarsi col selettore di data sul giorno dell'ultima seduta e guardare le stesse voci e «Kcal totali»",
         expected = "Nel giorno senza allenamento «Ore attive» e' N/D (mai i minuti dell'ultima seduta, guasto visto il 2026-12-25: 3h50 di un altro giorno) e «Respiro» e' N/D se quel giorno non ha il dato; nella vista del giorno della seduta compaiono i SUOI minuti e le SUE kcal totali; solo CORPO/BIA continua a mostrare l'ultimo set reale con la sua banda LED (regola di Nicola 2026-12-25 13:30, lotto 560)",
     ),
+    RemoteNoveltyItem(
+        itemId = "NOV-858-DATA-TORNA",
+        release = "EVO4-858+",
+        title = "Selettore data Home: ritorno a oggi come pulsante «Torna a oggi»",
+        whatToCheck = "In Home spostarsi col selettore su un giorno passato e guardare la riga della data; poi premere il pulsante e controllare la freccia avanti su oggi",
+        expected = "Accanto alla data del giorno passato NON compare la scritta «Oggi» leggibile come etichetta di quel giorno (guasto visto il 2026-12-25 13:30 sulla vista 24/12): compare un pulsante «Torna a oggi» che riporta a oggi; la freccia avanti si disattiva su oggi e dal selettore non si puo' andare oltre oggi (lotto 562)",
+    ),
+    RemoteNoveltyItem(
+        itemId = "NOV-859-CORPO-VISTA",
+        release = "EVO4-859+",
+        title = "CORPO in vista passata: ultimo set reale fino al giorno in vista",
+        whatToCheck = "In Home spostarsi su un giorno passato senza pesata completa (es. un giorno con pesata a composizione zero o senza pesata) e guardare la sezione CORPO",
+        expected = "CORPO mostra l'ultimo set BIA reale fino a quel giorno (mai N/D perche' il giorno esatto non ha il set, audit A7 del 2026-12-25; mai un set di un giorno successivo alla vista), con la banda LED calcolata sull'eta' del set rispetto al giorno in vista; le altre sezioni restano sul solo giorno in vista (lotto 563)",
+    ),
 )
+
 
 data class RemoteNoveltiesState(
     val items: List<RemoteNoveltyItem>,
@@ -396,11 +411,11 @@ fun buildRemoteNoveltiesState(declaredVerifiedIds: List<String>): RemoteNoveltie
         allVerified = all,
         statusText = when {
             verified.isEmpty() ->
-                "Verifica remota novita' 784-857: ${RemoteNoveltiesChecklist.size} voci preparate, 0 verificate a vista — tutte NON provate sul dispositivo, mai presunte"
+                "Verifica remota novita' 784-859: ${RemoteNoveltiesChecklist.size} voci preparate, 0 verificate a vista — tutte NON provate sul dispositivo, mai presunte"
             all ->
-                "Verifica remota novita' 784-857: tutte le ${verified.size} voci dichiarate verificate a vista sul dispositivo"
+                "Verifica remota novita' 784-859: tutte le ${verified.size} voci dichiarate verificate a vista sul dispositivo"
             else ->
-                "Verifica remota novita' 784-857: ${verified.size}/${RemoteNoveltiesChecklist.size} voci dichiarate verificate a vista; le altre restano NON provate, mai presunte"
+                "Verifica remota novita' 784-859: ${verified.size}/${RemoteNoveltiesChecklist.size} voci dichiarate verificate a vista; le altre restano NON provate, mai presunte"
         },
     )
 }
