@@ -670,6 +670,10 @@ class EvoluzioneViewModel(
     private var manualRefreshRequestedAtIso: String? = null
     /** Lotto 497: id dell'ultima richiesta on-demand registrata in questa sessione (per la rilettura di stato). */
     private var manualRefreshRequestId: Long? = null
+    /** Lotto 598: attesa attiva della richiesta on-demand in corso (una sola). */
+    private var refreshWaitRunning: Boolean = false
+    /** Lotto 598: aggiornamento all'apertura gia' eseguito in questa sessione. */
+    private var openRefreshDone: Boolean = false
     private var ghRawResultText: String? = null
     /** Passo 421: avviso di ripresa grezzi dichiarato in schermata (null = nessun parziale). */
     private var ghRawResumeNoticeText: String? = null
@@ -1104,6 +1108,104 @@ class EvoluzioneViewModel(
             refresh(today)
             // Lotto 510: a giro finito la Home si ricarica da sola.
             onManualRefreshCompleted?.invoke()
+            // Lotto 598: attesa ATTIVA della richiesta on-demand — il
+            // giro si chiude in app, senza riapertura (prima i valori
+            // nuovi arrivavano solo alla riapertura, provato sul campo).
+            manualRefreshRequestId?.let { reqId -> awaitRefreshCompletion(today, reqId) }
+        }
+    }
+
+    /**
+     * Lotto 598: polling dello stato della richiesta on-demand su Neon
+     * ogni [RefreshWaitLogic.POLL_INTERVAL_MS] fino a completamento
+     * (tetto [RefreshWaitLogic.MAX_WAIT_MS]). A DONE: rilettura dati e
+     * ricarica delle schermate SUL POSTO (refresh + callback Home).
+     * A FAILED o a tetto: dichiarazione onesta, mai «aggiornato».
+     */
+    private suspend fun awaitRefreshCompletion(today: LocalDate, requestId: Long) {
+        if (refreshWaitRunning) return
+        val reader = refreshSignalStatusReader ?: return
+        refreshWaitRunning = true
+        val startedAtMs = System.currentTimeMillis()
+        try {
+            while (true) {
+                kotlinx.coroutines.delay(RefreshWaitLogic.POLL_INTERVAL_MS)
+                val elapsed = System.currentTimeMillis() - startedAtMs
+                val record = runCatching {
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { reader(requestId) }
+                }.getOrNull()
+                when (RefreshWaitLogic.nextAction(record?.status, elapsed)) {
+                    RefreshWaitLogic.WaitAction.RELOAD_IN_PLACE -> {
+                        manualRefreshText = record?.let {
+                            it.evoluzione.evo4.data.remote.RefreshRequestLogic.statusText(it)
+                        } ?: manualRefreshText
+                        manualRefreshRequestId = null
+                        refresh(today)
+                        onManualRefreshCompleted?.invoke()
+                        return
+                    }
+                    RefreshWaitLogic.WaitAction.STOP_FAILED -> {
+                        manualRefreshText = record?.let {
+                            it.evoluzione.evo4.data.remote.RefreshRequestLogic.statusText(it)
+                        } ?: manualRefreshText
+                        manualRefreshRequestId = null
+                        refresh(today)
+                        return
+                    }
+                    RefreshWaitLogic.WaitAction.STOP_TIMEOUT -> {
+                        manualRefreshText = RefreshWaitLogic.TIMEOUT_TEXT
+                        refresh(today)
+                        return
+                    }
+                    RefreshWaitLogic.WaitAction.KEEP_WAITING -> {
+                        manualRefreshText = RefreshWaitLogic.waitingText(elapsed)
+                        _state.value = _state.value?.copy(
+                            manualRefreshText = manualRefreshText,
+                            manualRefreshRunning = false,
+                        )
+                    }
+                }
+            }
+        } finally {
+            refreshWaitRunning = false
+        }
+    }
+
+    /**
+     * Lotto 598: aggiornamento ALL'APERTURA (una volta per sessione di
+     * processo, chiamato da MainActivity alla creazione): rilegge
+     * Health Connect e lo storico daily_values da Neon SUL POSTO e
+     * ricarica la Home; se i dati server sono fermi oltre la soglia di
+     * [RefreshWaitLogic] (istante grezzi > 2 ore o nessun dato di oggi
+     * in locale), registra anche la richiesta on-demand riusando
+     * [manualRefresh] — mai una richiesta a ogni apertura con dati
+     * freschi, mai «aggiornato» dichiarato senza lettura in app.
+     */
+    fun refreshOnOpen(today: LocalDate = LocalDate.now()) {
+        if (openRefreshDone) return
+        openRefreshDone = true
+        viewModelScope.launch {
+            importHealthConnect(today)
+            if (repository.isRemoteConnected()) {
+                runCatching {
+                    repository.syncDailyHistory(
+                        it.evoluzione.evo4.data.sync.DailyHistorySyncLogic.HISTORY_START_ISO,
+                        today.toString(),
+                    )
+                }
+            }
+            refresh(today)
+            onManualRefreshCompleted?.invoke()
+            val latestSnapshotDate = runCatching {
+                repository.snapshotsBetween(
+                    it.evoluzione.evo4.data.sync.DailyHistorySyncLogic.HISTORY_START_ISO,
+                    today.toString(),
+                ).maxByOrNull { it.recordDate }?.recordDate
+            }.getOrNull()
+            val stale = RefreshWaitLogic.shouldRequestOnOpen(
+                ghRawLastBuild?.latestFetchedAtIso, java.time.Instant.now().toString(),
+            ) || !RefreshWaitLogic.dataCoversToday(latestSnapshotDate, today.toString())
+            if (stale && !manualRefreshRunning) manualRefresh(today)
         }
     }
 

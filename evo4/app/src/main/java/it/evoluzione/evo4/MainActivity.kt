@@ -474,6 +474,10 @@ class MainActivity : ComponentActivity() {
                 edit.apply()
             },
         )
+        // Lotto 598: aggiornamento all'apertura — rilettura HC + Neon
+        // sul posto e, solo se l'ultimo dato server e' fermo oltre la
+        // soglia dichiarata in RefreshWaitLogic, richiesta on-demand.
+        evoluzioneViewModel.refreshOnOpen()
         val detailViewModel = DetailViewModel(repository)
         val allenamentoViewModel = AllenamentoViewModel(repository)
         val manualSessionPrefs = getSharedPreferences("evo4_sessioni", MODE_PRIVATE)
@@ -1873,10 +1877,27 @@ class MainActivity : ComponentActivity() {
                         onDispose { bleClient.stop() }
                     }
                     val sedutaState by sedutaViewModel.state.collectAsState()
+                    val sedutaNotFound by sedutaViewModel.notFound.collectAsState()
                     val currentSeduta = sedutaState
-                    if (currentSeduta == null) {
-                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            Text("Caricamento dati locali…", color = EvoTokens.Silver)
+                    if (currentSeduta == null && sedutaNotFound) {
+                        // Lotto 597 (S3b): seduta inesistente dichiarata,
+                        // con Indietro sempre visibile — mai caricamento
+                        // infinito senza via d'uscita.
+                        Column(Modifier.fillMaxSize().padding(16.dp)) {
+                            Text("‹ Indietro", color = EvoTokens.Primary, fontWeight = FontWeight.Bold,
+                                modifier = Modifier.clickable { showSeduta = false; allenamentoViewModel.load() })
+                            Spacer(Modifier.height(24.dp))
+                            Text("Seduta non trovata", color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
+                            Spacer(Modifier.height(8.dp))
+                            Text("Questa seduta non esiste piu' su questo telefono (forse e' stata eliminata).", color = EvoTokens.Silver)
+                        }
+                    } else if (currentSeduta == null) {
+                        Column(Modifier.fillMaxSize().padding(16.dp)) {
+                            Text("‹ Indietro", color = EvoTokens.Primary, fontWeight = FontWeight.Bold,
+                                modifier = Modifier.clickable { showSeduta = false; allenamentoViewModel.load() })
+                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                Text("Caricamento dati locali…", color = EvoTokens.Silver)
+                            }
                         }
                     } else {
                         SedutaScreen(currentSeduta,
@@ -1884,7 +1905,9 @@ class MainActivity : ComponentActivity() {
                             onToggleSet = { exPos, setPos -> sedutaViewModel.toggle(exPos, setPos) },
                             onQuickWeight = { exPos, setPos, steps -> sedutaViewModel.quickWeight(exPos, setPos, steps) },
                             onSetWeight = { exPos, setPos, kg -> sedutaViewModel.setWeight(exPos, setPos, kg) },
-                            onDeleteSession = { sedutaViewModel.deleteCurrent(); showSeduta = false; allenamentoViewModel.load() },
+                            // Lotto 597 (S3a): navigazione e ricarica SOLO
+                            // a cancellazione completata (onDone del VM).
+                            onDeleteSession = { sedutaViewModel.deleteCurrent { showSeduta = false; allenamentoViewModel.load() } },
                             onClose = { sedutaViewModel.close() },
                             hrLiveText = when {
                                 blePhase == it.evoluzione.evo4.data.ble.BlePhase.SCANNING ||

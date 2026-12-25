@@ -1,7 +1,7 @@
 import it.evoluzione.evo4.ui.prove.*
 /** Passo 478 (A): checklist estesa alle novita 793-797 — 13 voci, dichiarazioni 784-791 gia' salvate restano valide, nuove voci NON verificate. */
 fun main() {
-    check(RemoteNoveltiesChecklist.size == 55) { "voci attese 12: ${RemoteNoveltiesChecklist.size}" }
+    check(RemoteNoveltiesChecklist.size == 57) { "voci attese 12: ${RemoteNoveltiesChecklist.size}" }
     val ids = RemoteNoveltiesChecklist.map { it.itemId }
     check(ids.indexOf("NOV-793-CHECKLIST") > ids.indexOf("NOV-791-DISTANZA")) { "793 dopo 791 in ordine checklist" }
     check(ids.indexOf("NOV-794-BARRA2") > ids.indexOf("NOV-793-CHECKLIST") && ids.indexOf("NOV-794-DIARIO") > ids.indexOf("NOV-794-BARRA2")) { "794 dopo 793 in ordine checklist" }
@@ -11,7 +11,7 @@ fun main() {
     val legacy = parseRemoteNoveltiesVerified("NOV-791-DISTANZA\nNOV-784-LED")
     check(legacy == listOf("NOV-784-LED", "NOV-791-DISTANZA")) { "parse legacy in ordine checklist: $legacy" }
     val legacyState = buildRemoteNoveltiesState(legacy)
-    check(legacyState.verifiedCount == 2 && !legacyState.allVerified && legacyState.statusText.contains("784-878") && legacyState.statusText.contains("2/55")) { "stato legacy onesto su 13 voci: ${legacyState.statusText}" }
+    check(legacyState.verifiedCount == 2 && !legacyState.allVerified && legacyState.statusText.contains("784-878") && legacyState.statusText.contains("2/57")) { "stato legacy onesto su 13 voci: ${legacyState.statusText}" }
     // Le nuove voci partono NON verificate: mai presunte dall'estensione.
     check(legacyState.verifiedIds.none { it.startsWith("NOV-793") || it.startsWith("NOV-794") }) { "nuove voci mai verificate per estensione" }
     val ser = serializeRemoteNoveltiesVerified(listOf("NOV-794-DIARIO", "NOV-784-LED"))

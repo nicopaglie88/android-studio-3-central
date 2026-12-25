@@ -410,6 +410,20 @@ val RemoteNoveltiesChecklist: List<RemoteNoveltyItem> = listOf(
         whatToCheck = "Avviare una sessione di allenamento col Fitbit Air al polso e guardare la riga battito",
         expected = "Il battito arriva dalla connessione diretta al dispositivo associato (indirizzo salvato al primo collegamento); se il dispositivo non risponde, dopo i tentativi diretti e la scansione di riserva l'app dichiara «Fitbit Air non trovato» con l'indicazione di aprire Google Health per riattivare la condivisione — mai «ricerca in corso» senza fine (lotto 595)",
     ),
+    RemoteNoveltyItem(
+        itemId = "NOV-879-SESSIONE",
+        release = "EVO4-879+",
+        title = "Seduta in corso: ripresa dalle card in testa, annullamento a 0 serie, niente doppie attive",
+        whatToCheck = "Con una seduta in corso aprire Allenamento e toccare la card in testa (o «Prossima azione»); avviare una seduta vuota e guardare il pulsante in fondo alla sua schermata; provare ad avviare di nuovo la stessa giornata",
+        expected = "Le card in testa APRONO la seduta in corso; a 0 serie il pulsante dice «Annulla seduta» e con la conferma la seduta sparisce (la lista si aggiorna subito, senza fantasmi); aprire una seduta eliminata dichiara «Seduta non trovata» con Indietro; avviare la stessa giornata propone la ripresa della seduta esistente, mai una seconda attiva (lotto 597)",
+    ),
+    RemoteNoveltyItem(
+        itemId = "NOV-879-AGGIORNAMENTO",
+        release = "EVO4-879+",
+        title = "Aggiornamento all'apertura e attesa attiva del tasto Aggiorna",
+        whatToCheck = "Aprire l'app e guardare i dati; poi toccare «Aggiorna» in Home e restare nella pagina",
+        expected = "All'apertura i dati si rileggono sul posto (Health Connect + Neon) e, se fermi oltre soglia, parte la richiesta ai fetcher; al tap su Aggiorna la riga mostra l'attesa e, quando i fetcher completano, i valori si aggiornano SUL POSTO senza chiudere e riaprire l'app; oltre 15 minuti la riga dichiara «ancora in arrivo», mai «aggiornato» senza dati letti (lotto 598)",
+    ),
 )
 
 
