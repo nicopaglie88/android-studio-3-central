@@ -40,6 +40,8 @@ fun PlanEditScreen(
     onSetActive: () -> Unit = {},
     /** Import da PDF (lotto 495): byte del file scelto + nome suggerito. */
     onImportPdf: (ByteArray, String) -> Unit = { _, _ -> },
+    /** Eliminazione scheda selezionata (lotto 533). */
+    onDeletePlan: () -> Unit = {},
 ) {
     val importContext = androidx.compose.ui.platform.LocalContext.current
     val pdfLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
@@ -114,7 +116,7 @@ fun PlanEditScreen(
                 ) {
                     Text(plan.name + if (plan.isActive) " · attiva" else "",
                         style = MaterialTheme.typography.titleMedium, color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
-                    Text("${plan.days.size} giornate", style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
+                    Text(planSummary(plan), style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
                 }
             }
 
@@ -123,6 +125,18 @@ fun PlanEditScreen(
                 Text("Nessuna scheda su questo telefono: creane una qui sopra.",
                     style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver)
             } else {
+                var confirmDelete by remember(selected.id) { mutableStateOf(false) }
+                if (!confirmDelete) {
+                    Text("Elimina scheda", style = MaterialTheme.typography.bodyMedium,
+                        color = EvoTokens.Primary, fontWeight = FontWeight.Bold,
+                        modifier = Modifier.clickable { confirmDelete = true })
+                } else {
+                    Text("Confermi eliminazione di «${selected.name}»? Tocca per eliminare, oppure seleziona un'altra scheda per annullare",
+                        style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver)
+                    Text("Elimina definitivamente", style = MaterialTheme.typography.bodyMedium,
+                        color = EvoTokens.Primary, fontWeight = FontWeight.Bold,
+                        modifier = Modifier.clickable { confirmDelete = false; onDeletePlan() })
+                }
                 if (!selected.isActive) {
                     Text("Rendi attiva «${selected.name}»", style = MaterialTheme.typography.bodyMedium,
                         color = EvoTokens.Primary, fontWeight = FontWeight.Bold,

@@ -99,6 +99,19 @@ class PlanEditViewModel(private val repository: EvoRepository) : ViewModel() {
     fun removeExercise(dayPosition: Int, exercisePosition: Int) =
         mutate { removeExercise(it, dayPosition, exercisePosition, Instant.now().toString()) }
 
+    /** Eliminazione della scheda selezionata (lotto 533): fisica via repository + eventuale promozione della prima restante ad attiva. */
+    fun deleteSelected() {
+        val current = _state.value ?: return
+        val selected = current.selected ?: return
+        viewModelScope.launch {
+            val outcome = plansAfterDelete(current.plans, selected.id, Instant.now().toString())
+            if (!outcome.found) return@launch
+            repository.deletePlan(selected.id)
+            outcome.changedToSave.forEach { repository.savePlan(it) }
+            load(outcome.newSelectedId)
+        }
+    }
+
     fun setActive() {
         val current = _state.value ?: return
         val selected = current.selected ?: return

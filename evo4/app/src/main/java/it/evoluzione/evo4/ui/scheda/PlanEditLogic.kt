@@ -92,6 +92,47 @@ fun activateOnly(plans: List<WorkoutPlanRecord>, planId: String, nowIso: String)
         else plan.copy(isActive = shouldBeActive, updatedAt = nowIso)
     }.takeIf { changed -> plans.any { it.id == planId } && changed.isNotEmpty() } ?: emptyList()
 
+/**
+ * Riepilogo testuale di una SCHEDA per la lista editor (lotto 533):
+ * "4 giornate · 30 esercizi · 69 serie" — i conteggi per singola scheda
+ * rendono enumerabile a vista il contenuto di ogni import (mai solo il
+ * totale complessivo, che confonde piu' schede con un raddoppio).
+ */
+fun planSummary(plan: WorkoutPlanRecord): String =
+    "${plan.days.size} giornate · ${plan.days.sumOf { it.exercises.size }} esercizi · " +
+        "${plan.days.sumOf { day -> day.exercises.sumOf { it.targetSets } }} serie"
+
+/** Esito puro dell'eliminazione di una scheda (lotto 533). */
+data class DeletePlanOutcome(
+    val found: Boolean,
+    val deletedWasActive: Boolean,
+    /** Schede restanti dopo l'eliminazione. */
+    val remaining: List<WorkoutPlanRecord>,
+    /** Record cambiati da persistere (nuova attiva, se serve). */
+    val changedToSave: List<WorkoutPlanRecord>,
+    /** Scheda da selezionare dopo l'eliminazione (null = nessuna resta). */
+    val newSelectedId: String?,
+)
+
+/**
+ * Eliminazione scheda (lotto 533, dal collaudo in palestra del
+ * 2026-12-25: le schede non si potevano eliminare dall'interfaccia):
+ * id assente = nessun cambiamento. Se la scheda eliminata era l'attiva
+ * e ne restano altre, la prima restante diventa attiva (mai due attive,
+ * mai zero attive con schede presenti). La cancellazione fisica e la
+ * persistenza restano al ViewModel/repository.
+ */
+fun plansAfterDelete(plans: List<WorkoutPlanRecord>, planId: String, nowIso: String): DeletePlanOutcome {
+    val target = plans.firstOrNull { it.id == planId }
+        ?: return DeletePlanOutcome(false, false, plans, emptyList(), plans.firstOrNull { it.isActive }?.id ?: plans.firstOrNull()?.id)
+    val remaining = plans.filter { it.id != planId }
+    if (!target.isActive || remaining.isEmpty()) {
+        return DeletePlanOutcome(true, target.isActive, remaining, emptyList(), remaining.firstOrNull { it.isActive }?.id ?: remaining.firstOrNull()?.id)
+    }
+    val promoted = remaining.first().copy(isActive = true, updatedAt = nowIso)
+    return DeletePlanOutcome(true, true, listOf(promoted) + remaining.drop(1), listOf(promoted), promoted.id)
+}
+
 /** Riepilogo testuale di una giornata per la lista editor: "2 esercizi · 7 serie target". */
 fun daySummary(day: PlanDayRecord): String =
     "${day.exercises.size} esercizi · ${day.exercises.sumOf { it.targetSets }} serie target"

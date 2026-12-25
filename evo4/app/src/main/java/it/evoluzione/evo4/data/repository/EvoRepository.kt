@@ -432,6 +432,14 @@ class EvoRepository(
      * riscritti dal record, cosi' rimozioni e rinumerazioni non lasciano residui.
      * Replay dello stesso record = stesso contenuto, nessun duplicato.
      */
+    /** Eliminazione fisica di una scheda locale (lotto 533): esercizi, giornate, riga. */
+    suspend fun deletePlan(planId: String) {
+        val dao = workoutDao ?: return
+        dao.deletePlanExercisesOf(planId)
+        dao.deleteDaysOf(planId)
+        dao.deletePlanRow(planId)
+    }
+
     suspend fun savePlan(plan: it.evoluzione.evo4.data.model.WorkoutPlanRecord) {
         val dao = workoutDao ?: return
         dao.deleteDaysOf(plan.id)

@@ -81,6 +81,13 @@ interface WorkoutDao {
     @Query("DELETE FROM workout_plan_days_local WHERE planId = :planId")
     suspend fun deleteDaysOf(planId: String)
 
+    /** Eliminazione scheda (lotto 533): esercizi e riga scheda. */
+    @Query("DELETE FROM workout_plan_exercises_local WHERE planId = :planId")
+    suspend fun deletePlanExercisesOf(planId: String)
+
+    @Query("DELETE FROM workout_plans_local WHERE id = :planId")
+    suspend fun deletePlanRow(planId: String)
+
     @Query("SELECT * FROM workout_plans_local WHERE id = :planId")
     suspend fun planById(planId: String): WorkoutPlanEntity?
 

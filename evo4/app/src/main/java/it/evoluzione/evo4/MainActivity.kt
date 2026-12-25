@@ -1758,6 +1758,18 @@ class MainActivity : ComponentActivity() {
                     val diarioItemSearch by diarioViewModel.itemSearch.collectAsState()
                     val foodChatState by foodChatViewModel.state.collectAsState()
                     val currentDiario = diarioState
+                    // Lotto 534 (recidiva 518 dal collaudo in palestra
+                    // 2026-12-25): anche il Diario torna a OGGI alla
+                    // ripresa se il giorno e' cambiato con l'app in
+                    // memoria — il reset 518 copriva solo la Home.
+                    val diarioLifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+                    androidx.compose.runtime.DisposableEffect(diarioLifecycleOwner) {
+                        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+                            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) diarioViewModel.onResume()
+                        }
+                        diarioLifecycleOwner.lifecycle.addObserver(observer)
+                        onDispose { diarioLifecycleOwner.lifecycle.removeObserver(observer) }
+                    }
                     if (currentDiario == null) {
                         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                             Text("Caricamento dati locali…", color = EvoTokens.Silver)
@@ -1808,7 +1820,8 @@ class MainActivity : ComponentActivity() {
                             },
                             onRemoveExercise = { dayPos, exPos -> planEditViewModel.removeExercise(dayPos, exPos) },
                             onSetActive = { planEditViewModel.setActive() },
-                            onImportPdf = { bytes, name -> planEditViewModel.importPdf(bytes, name) })
+                            onImportPdf = { bytes, name -> planEditViewModel.importPdf(bytes, name) },
+                            onDeletePlan = { planEditViewModel.deleteSelected() })
                     }
                 } else if (showSeduta) {
                     // BLE: avvio/stop legati alla visibilita' della Seduta;
