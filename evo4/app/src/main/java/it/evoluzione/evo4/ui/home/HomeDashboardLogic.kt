@@ -414,11 +414,21 @@ fun buildDashboard(
         if (deep == null && rem == null && light == null) null
         else listOf(deep, rem, light).joinToString(" · ") { v -> v?.let { fmtDurationMin(it) } ?: "N/D" }
     }
+    // Lotto 574 (audit A4/A6): l'elaboratore server su Neon registra
+    // l'efficienza col codice sleep_efficiency_pct (popolato dal
+    // 2026-12-25), mentre l'app cercava solo sleep_efficiency: la riga
+    // restava N/D anche coi dati del giorno presenti. Stesso schema
+    // del lotto 506 (Muscolo): codice server prima, codice storico
+    // come ripiego; la ricerca resta nel giorno in vista (lotto 560).
+    val sleepEfficiency = sleepSnap?.value("sleep_efficiency_pct")
+        ?: sleepSnap?.value("sleep_efficiency")
+        ?: history.filter { it.recordDate == referenceIso }
+            .firstNotNullOfOrNull { it.value("sleep_efficiency_pct") ?: it.value("sleep_efficiency") }
     val sonno = DashSection(
         title = "SONNO", sourceLabel = sleepSnap?.values?.get("sleep_duration_min")?.let { sourceLabelFor(it.source) } ?: "Fitbit Air",
         big = listOf(
             sleepMetric("Durata", sleepSnap?.value("sleep_duration_min")) { fmtDurationMin(it) },
-            sleepMetric("Efficienza", sleepSnap?.value("sleep_efficiency")) { "${it.roundToLong()} %" },
+            sleepMetric("Efficienza", sleepEfficiency) { "${it.roundToLong()} %" },
         ),
         rows = listOfNotNull(
             phasesText?.let { DashMetric("Profondo / REM / Leggero", it, sleepKind) },
