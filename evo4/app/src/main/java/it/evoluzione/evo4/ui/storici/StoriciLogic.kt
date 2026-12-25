@@ -26,6 +26,19 @@ data class StoriciUiState(
     val totalRows: Int get() = sections.sumOf { it.rows.size }
 }
 
+/**
+ * Copertura dello storico locale (lotto 572): «dal <data piu' vecchia>
+ * al <data piu' recente>» sulle date ISO reali presenti; un solo
+ * giorno = «del <data>»; nessuna data = null (nessuna copertura da
+ * dichiarare). Date non ISO vengono ignorate, mai mostrate grezze.
+ */
+fun storiciCoverageText(dates: List<String>): String? {
+    val valid = dates.filter { runCatching { java.time.LocalDate.parse(it) }.isSuccess }.sorted()
+    if (valid.isEmpty()) return null
+    return if (valid.first() == valid.last()) "del ${valid.first()}"
+    else "dal ${valid.first()} al ${valid.last()}"
+}
+
 fun buildStorici(
     snapshots: List<DaySnapshot>,
     diariesByDate: Map<String, DayDiary>,
@@ -61,11 +74,20 @@ fun buildStorici(
                 "${s.completedSets}/${s.totalSets} serie completate")
         }
 
+    // Copertura temporale dichiarata (lotto 572, audit A12): lo storico
+    // LOCALE puo' coprire meno giorni dell'archivio sul server (da
+    // ottobre 2026); la testata dice da quando a quando arrivano i dati
+    // presenti sul telefono, mai una copertura presunta.
+    val allDates = weights.map { it.first } +
+        diariesByDate.values.flatMap { d -> d.meals.map { it.mealDate } } +
+        sessions.filter { it.status == SessionStatus.COMPLETED }.map { it.sessionDate }
+    val coverageText = storiciCoverageText(allDates)
     val headerText = when {
         misureRows.isEmpty() && mealRows.isEmpty() && workoutRows.isEmpty() ->
             "Nessuno storico ancora presente su questo dispositivo"
         else ->
-            "Storico locale: ${weights.size} pesate · ${mealRows.size} pasti · ${workoutRows.size} allenamenti completati"
+            "Storico locale: ${weights.size} pesate · ${mealRows.size} pasti · ${workoutRows.size} allenamenti completati" +
+                (coverageText?.let { " · $it" } ?: "")
     }
     return StoriciUiState(headerText, listOf(
         StoriciSection("Misure", misureRows, "Nessuna pesata registrata"),
