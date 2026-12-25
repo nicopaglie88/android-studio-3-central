@@ -8,7 +8,7 @@ import it.evoluzione.evo4.data.health.HealthConnectPlan
 fun main() {
     check("android.permission.health.READ_RESPIRATORY_RATE" in HealthConnectPlan.READ_PERMISSIONS) {
         "permesso respiro nel piano" }
-    check(HealthConnectPlan.READ_PERMISSIONS.size == 11) { "11 permessi nel piano" }
+    check(HealthConnectPlan.READ_PERMISSIONS.size == 12) { "12 permessi nel piano" }
 
     val now = 1_700_000_000L
     fun s(at: Long, rate: Double) = HealthConnectPlan.HcBreathSample(at, rate)

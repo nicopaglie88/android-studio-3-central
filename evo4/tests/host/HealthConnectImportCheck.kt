@@ -36,7 +36,7 @@ fun main() {
     // Testi onesti distinti.
     check(HealthConnectImport.statusText(HcAvailability.UNAVAILABLE, emptySet()).contains("non disponibile")) { "testo unavailable" }
     check(HealthConnectImport.statusText(HcAvailability.UPDATE_REQUIRED, emptySet()).contains("aggiornamento")) { "testo update" }
-    check(HealthConnectImport.statusText(HcAvailability.AVAILABLE, someMissing).contains("mancanti (10 di 11)")) { "testo permessi: ${HealthConnectImport.statusText(HcAvailability.AVAILABLE, someMissing)}" }
+    check(HealthConnectImport.statusText(HcAvailability.AVAILABLE, someMissing).contains("mancanti (11 di 12)")) { "testo permessi: ${HealthConnectImport.statusText(HcAvailability.AVAILABLE, someMissing)}" }
     check(HealthConnectImport.statusText(HcAvailability.AVAILABLE, emptySet()) == "Collegata") { "testo collegata" }
 
     // Dati reali-tipo 2026-12-18 (passi 24110, sonno 370) via mapping reale.

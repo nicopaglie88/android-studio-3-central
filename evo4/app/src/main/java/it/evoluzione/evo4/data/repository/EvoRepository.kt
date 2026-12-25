@@ -52,8 +52,11 @@ class EvoRepository(
 
     /** Scarica i daily di [recordDate] dal remoto e li applica in Room. Replay = tutto skipped. */
     suspend fun syncDaily(recordDate: String): ApplyResult {
-        val incoming = remote.fetchDailyValues(recordDate)
         val existing = dailyDao.byDate(recordDate).map { it.toRecord() }
+        // Lotto 602: il totale kcal server non sovrascrive il totale letto
+        // da Health Connect sul telefono (sistema EVO 2.0); resta riserva.
+        val incoming = it.evoluzione.evo4.data.health.TotalCaloriesSourceLogic
+            .filterServerIncoming(existing, remote.fetchDailyValues(recordDate))
         val scratch = existing.associateBy { it.naturalKey }.toMutableMap()
         val result = SyncEngine.applyDailyValues(scratch, incoming)
         if (incoming.isNotEmpty()) dailyDao.upsertAll(incoming.map { it.toEntity() })

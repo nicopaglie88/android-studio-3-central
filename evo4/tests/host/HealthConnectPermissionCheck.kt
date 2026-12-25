@@ -15,7 +15,7 @@ fun main() {
     val missingSet = setOf("android.permission.health.READ_STEPS")
 
     check(HealthConnectPermissionRequest.permissionsToRequest() == all) { "permessi richiesti = piano sola lettura" }
-    check(HealthConnectPermissionRequest.permissionsToRequest().size == 11) { "11 permessi" }
+    check(HealthConnectPermissionRequest.permissionsToRequest().size == 12) { "12 permessi" }
 
     // canRequest: solo AVAILABLE + mancanti.
     check(HealthConnectPermissionRequest.canRequest(HcAvailability.AVAILABLE, missingSet)) { "disponibile+mancanti = richiedibile" }
@@ -25,7 +25,7 @@ fun main() {
 
     // Testo pulsante con conteggio; nascosto quando non richiedibile.
     check(HealthConnectPermissionRequest.requestText(HcAvailability.AVAILABLE, missingSet)
-        ?.contains("1 di 11 mancanti") == true) { "testo conteggio" }
+        ?.contains("1 di 12 mancanti") == true) { "testo conteggio" }
     check(HealthConnectPermissionRequest.requestText(HcAvailability.AVAILABLE, emptySet()) == null) { "testo null se completo" }
     check(HealthConnectPermissionRequest.requestText(HcAvailability.UNAVAILABLE, missingSet) == null) { "testo null se non disponibile" }
 
@@ -36,7 +36,7 @@ fun main() {
     check(!HealthConnectPermissionRequest.isConnectedAfterResult(HcAvailability.AVAILABLE, oneMissing)) { "parziale != collegata" }
     check(!HealthConnectPermissionRequest.isConnectedAfterResult(HcAvailability.UNAVAILABLE, all)) { "non disponibile != collegata" }
     check(HealthConnectPermissionRequest.outcomeText(HcAvailability.AVAILABLE, all).contains("collegata")) { "esito piena" }
-    check(HealthConnectPermissionRequest.outcomeText(HcAvailability.AVAILABLE, oneMissing).contains("mancano ancora 1 di 11")) { "esito parziale" }
+    check(HealthConnectPermissionRequest.outcomeText(HcAvailability.AVAILABLE, oneMissing).contains("mancano ancora 1 di 12")) { "esito parziale" }
     check(HealthConnectPermissionRequest.outcomeText(HcAvailability.AVAILABLE, emptySet()).contains("Nessun permesso")) { "esito nessuna" }
     check(HealthConnectPermissionRequest.outcomeText(HcAvailability.UNAVAILABLE, emptySet()).contains("non disponibile")) { "esito non disponibile" }
 
@@ -47,5 +47,5 @@ fun main() {
     val uiDone = currentEvoluzioneState(5, null)
     check(!uiDone.hcCanRequestPermissions && uiDone.hcRequestText == null) { "UI default pulsante nascosto" }
 
-    println("HealthConnectPermissionCheck OK: launcher solo AVAILABLE+mancanti, richiesti gli 11 READ del piano, esiti piena/parziale(1 di 11)/nessuna/non-disponibile onesti, parziale mai collegata, UI pulsante visibile solo se richiedibile")
+    println("HealthConnectPermissionCheck OK: launcher solo AVAILABLE+mancanti, richiesti gli 12 READ del piano, esiti piena/parziale(1 di 12)/nessuna/non-disponibile onesti, parziale mai collegata, UI pulsante visibile solo se richiedibile")
 }

@@ -12,6 +12,7 @@ import androidx.health.connect.client.records.RestingHeartRateRecord
 import androidx.health.connect.client.records.RespiratoryRateRecord
 import androidx.health.connect.client.records.SleepSessionRecord
 import androidx.health.connect.client.records.StepsRecord
+import androidx.health.connect.client.records.TotalCaloriesBurnedRecord
 import androidx.health.connect.client.records.WeightRecord
 import androidx.health.connect.client.request.AggregateRequest
 import androidx.health.connect.client.request.ReadRecordsRequest
@@ -68,6 +69,7 @@ class HealthConnectReader(private val context: Context) {
                     DistanceRecord.DISTANCE_TOTAL,
                     FloorsClimbedRecord.FLOORS_CLIMBED_TOTAL,
                     ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL,
+                    TotalCaloriesBurnedRecord.ENERGY_TOTAL,
                     RestingHeartRateRecord.BPM_AVG,
                     HeartRateRecord.BPM_AVG,
                     SleepSessionRecord.SLEEP_DURATION_TOTAL,
@@ -122,6 +124,7 @@ class HealthConnectReader(private val context: Context) {
             distanceMeters = agg[DistanceRecord.DISTANCE_TOTAL]?.inMeters,
             floorsClimbed = agg[FloorsClimbedRecord.FLOORS_CLIMBED_TOTAL]?.let { Math.round(it) },
             activeCaloriesKcal = agg[ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL]?.inKilocalories,
+            totalCaloriesKcal = agg[TotalCaloriesBurnedRecord.ENERGY_TOTAL]?.inKilocalories,
             sleepDurationMin = sleepDuration,
             sleepDeepMin = sleep.deepMin,
             sleepLightMin = sleep.lightMin,

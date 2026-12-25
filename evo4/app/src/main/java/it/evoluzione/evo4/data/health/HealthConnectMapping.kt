@@ -30,6 +30,8 @@ data class HcDayAggregate(
     val distanceMeters: Double? = null,
     val floorsClimbed: Long? = null,
     val activeCaloriesKcal: Double? = null,
+    /** Totale giornaliero Fitbit da TotalCaloriesBurnedRecord (lotto 602, sistema EVO 2.0): aggregato deduplicato HC del giorno, mai somma calcolata dall'app. */
+    val totalCaloriesKcal: Double? = null,
     val sleepDurationMin: Long? = null,
     val sleepDeepMin: Long? = null,
     val sleepLightMin: Long? = null,
@@ -62,6 +64,7 @@ object HealthConnectMapping {
     const val MAX_DISTANCE_METERS: Double = 300_000.0
     const val MAX_FLOORS_PER_DAY: Long = 1_000L
     const val MAX_ACTIVE_KCAL: Double = 10_000.0
+    const val MAX_TOTAL_KCAL: Double = 15_000.0
     const val MAX_SLEEP_MIN: Long = 1_440L
     const val MIN_HR_BPM: Long = 25L
     const val MAX_HR_BPM: Long = 230L
@@ -93,6 +96,11 @@ object HealthConnectMapping {
             day.floorsClimbed != null && day.floorsClimbed in 0..MAX_FLOORS_PER_DAY, "piani fuori range")
         add("active_calories_kcal", day.activeCaloriesKcal, "kcal",
             day.activeCaloriesKcal != null && day.activeCaloriesKcal in 0.0..MAX_ACTIVE_KCAL, "calorie attive fuori range")
+        // Lotto 602: totale del giorno letto da Health Connect (sistema
+        // EVO 2.0, source «health_connect»): la Home lo preferisce
+        // all'archivio server, che resta riserva (TotalCaloriesSourceLogic).
+        add("total_calories_kcal", day.totalCaloriesKcal, "kcal",
+            day.totalCaloriesKcal != null && day.totalCaloriesKcal in 0.0..MAX_TOTAL_KCAL, "calorie totali fuori range")
         add("sleep_duration_min", day.sleepDurationMin?.toDouble(), "min",
             day.sleepDurationMin != null && day.sleepDurationMin in 0..MAX_SLEEP_MIN, "durata sonno fuori range 0-$MAX_SLEEP_MIN")
         add("sleep_deep_min", day.sleepDeepMin?.toDouble(), "min",
