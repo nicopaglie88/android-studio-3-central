@@ -1,9 +1,9 @@
 import it.evoluzione.evo4.ui.prove.*
 /** Lotto 548: checklist estesa alle novita' 846 (lotto 544) e 848 (lotti 545/546/547) — 44 voci, nuove voci NON verificate, dichiarazioni salvate restano valide. */
 fun main() {
-    check(RemoteNoveltiesChecklist.size == 47) { "voci attese 44: ${RemoteNoveltiesChecklist.size}" }
+    check(RemoteNoveltiesChecklist.size == 48) { "voci attese 44: ${RemoteNoveltiesChecklist.size}" }
     val ids = RemoteNoveltiesChecklist.map { it.itemId }
-    check(ids.toSet().size == 47) { "id univoci" }
+    check(ids.toSet().size == 48) { "id univoci" }
     check(ids.indexOf("NOV-846-FGS-GUARDIA") > ids.indexOf("NOV-841-PESO-DIRETTO")) { "846 dopo 841" }
     check(ids.indexOf("NOV-848-HOME-MOTORE") > ids.indexOf("NOV-848-KATCH-VITA")) { "home motore dopo katch/vita" }
     check(RemoteNoveltiesChecklist.single { it.itemId == "NOV-846-FGS-GUARDIA" }.expected.contains("restart_pending")) { "atteso rinvio FGS" }
@@ -12,9 +12,9 @@ fun main() {
     check(RemoteNoveltiesChecklist.single { it.itemId == "NOV-848-HOME-MOTORE" }.expected.contains("Delta: presunto")) { "atteso delta diario" }
     val legacy = parseRemoteNoveltiesVerified("NOV-841-PESO-DIRETTO\nNOV-784-LED")
     val st = buildRemoteNoveltiesState(legacy)
-    check(st.verifiedCount == 2 && st.statusText.contains("784-856") && st.statusText.contains("2/47")) { "stato legacy onesto: ${st.statusText}" }
+    check(st.verifiedCount == 2 && st.statusText.contains("784-857") && st.statusText.contains("2/48")) { "stato legacy onesto: ${st.statusText}" }
     check(st.verifiedIds.none { it.startsWith("NOV-846") || it.startsWith("NOV-848") }) { "nuove voci mai verificate per estensione" }
     val empty = buildRemoteNoveltiesState(emptyList())
-    check(empty.verifiedCount == 0 && !empty.allVerified && empty.statusText.contains("47 voci")) { "stato vuoto onesto: ${empty.statusText}" }
+    check(empty.verifiedCount == 0 && !empty.allVerified && empty.statusText.contains("48 voci")) { "stato vuoto onesto: ${empty.statusText}" }
     println("RemoteNovelties548Check OK")
 }
