@@ -24,8 +24,24 @@ class SessionMonitorRestartReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
         val prefs = context.getSharedPreferences("evo4_monitor", Context.MODE_PRIVATE)
         val wasRunning = prefs.getBoolean("running", false)
-        if (SessionServiceLogic.shouldRestartAfterSystemEvent(wasRunning, intent?.action)) {
-            SessionMonitorService.start(context)
+        if (!SessionServiceLogic.shouldRestartAfterSystemEvent(wasRunning, intent?.action)) return
+        // Lotto 532: la ripartenza NON e' piu' fatale. Se l'avvio da
+        // background viene rifiutato dal sistema (crash provato sul
+        // campo il 2026-12-25 sulla 837), l'eccezione viene
+        // registrata nel registro diagnostico (catena cause completa)
+        // e resta il segnale «restart_pending»: MainActivity ritenta
+        // l'avvio alla prossima apertura, in contesto foreground.
+        val started = SessionMonitorService.start(context) { e ->
+            try {
+                val record = it.evoluzione.evo4.data.googlehealth.GoogleHealthRawCrashGuard.crashRecord(
+                    e, "restart-receiver", System.currentTimeMillis())
+                context.getSharedPreferences("evo4_diagnostica", Context.MODE_PRIVATE).edit()
+                    .putString(
+                        "last_crash",
+                        it.evoluzione.evo4.data.googlehealth.GoogleHealthRawCrashGuard.serializeCrashRecord(record),
+                    ).commit()
+            } catch (_: Exception) { /* la registrazione non deve mai chiudere il ricevitore */ }
         }
+        prefs.edit().putBoolean(SessionServiceLogic.KEY_RESTART_PENDING, !started).apply()
     }
 }

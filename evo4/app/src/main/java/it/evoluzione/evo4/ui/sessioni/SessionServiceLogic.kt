@@ -75,6 +75,38 @@ object SessionServiceLogic {
     fun shouldRestartAfterSystemEvent(wasRunningPersisted: Boolean, action: String?): Boolean =
         wasRunningPersisted && action in systemRestartActions()
 
+    // Lotto 532 (crash PROVATO SUL CAMPO il 2026-12-25 sulla 837,
+    // registro in app letto da remoto: RuntimeException «Unable to
+    // start service SessionMonitorService» con l'intent di START
+    // all'aggiornamento — il ricevitore di ripartenza del lotto 515
+    // avviava il servizio foreground da background e l'eccezione
+    // NON catturata chiudeva il processo). La ripartenza da evento
+    // di sistema NON deve mai essere fatale: se l'avvio fallisce,
+    // resta un segnale persistito e l'avvio viene ritentato alla
+    // prossima apertura dell'app (contesto foreground, consentito).
+    /** Chiave prefs («evo4_monitor») del segnale «ripartenza da ritentare». */
+    const val KEY_RESTART_PENDING: String = "restart_pending"
+
+    /**
+     * Ritentativo all'apertura dell'app: SOLO se il monitoraggio era
+     * attivo per scelta esplicita E una ripartenza da evento di
+     * sistema e' fallita (segnale persistito). Mai avvii per default.
+     */
+    fun shouldRetryPendingRestart(wasRunningPersisted: Boolean, restartPending: Boolean): Boolean =
+        wasRunningPersisted && restartPending
+
+    /** Evento di sistema in parole semplici per la nota di ripartenza fallita. */
+    fun restartEventLabel(action: String?): String = when (action) {
+        ACTION_PACKAGE_REPLACED -> "aggiornamento dell'app"
+        ACTION_BOOT_COMPLETED -> "riavvio del telefono"
+        else -> "evento di sistema"
+    }
+
+    /** Nota onesta della ripartenza fallita: dichiara il ritentativo, mai un «attivo» falso. */
+    fun restartFailureNote(action: String?): String =
+        "Ripartenza del monitoraggio non riuscita dopo ${restartEventLabel(action)}: " +
+            "verra' ritentata alla prossima apertura dell'app"
+
     /** Frammenti che il manifest deve dichiarare per la ripartenza (check host sul manifest reale). */
     fun restartManifestFragments(): List<String> = listOf(
         PERMISSION_RECEIVE_BOOT_COMPLETED,

@@ -44,6 +44,14 @@ data class LastCrashRecord(
     val threadName: String,
     val type: String,
     val message: String,
+    /**
+     * Catena COMPLETA delle cause annidate (lotto 532): «Tipo: messaggio»
+     * per ogni causa, dalla piu' esterna alla radice. Il crash provato
+     * sul campo il 2026-12-25 (RuntimeException «Unable to start service
+     * SessionMonitorService») aveva la causa annidata TRONCATA dal
+     * registro a 4 campi: senza la radice la diagnosi restava a meta'.
+     */
+    val causes: List<String> = emptyList(),
 )
 
 object GoogleHealthRawCrashGuard {
@@ -87,18 +95,42 @@ object GoogleHealthRawCrashGuard {
         )
     }
 
-    /** Record del crash da conservare: tipo, messaggio troncato, thread e istante reali. */
+    /** Tetto dichiarato delle cause annidate conservate (oltre, la catena e' dichiarata tronca). */
+    const val MAX_CAUSES: Int = 8
+
+    /**
+     * Catena delle cause annidate (lotto 532): ogni causa come
+     * «Tipo: messaggio» (messaggio ripulito e troncato come il
+     * principale), cammino protetto dai cicli per identita', tetto
+     * [MAX_CAUSES] con marcatore esplicito se la catena continua.
+     */
+    fun causeChain(e: Throwable): List<String> {
+        val out = mutableListOf<String>()
+        val seen = java.util.Collections.newSetFromMap(java.util.IdentityHashMap<Throwable, Boolean>())
+        seen += e
+        var cur = e.cause
+        while (cur != null && seen.add(cur)) {
+            if (out.size >= MAX_CAUSES) { out += "… (catena piu' lunga del tetto di $MAX_CAUSES cause)"; break }
+            out += "${exceptionType(cur)}: ${exceptionMessage(cur)}"
+            cur = cur.cause
+        }
+        return out
+    }
+
+    /** Record del crash da conservare: tipo, messaggio troncato, thread, istante e catena cause. */
     fun crashRecord(e: Throwable, threadName: String, atEpochMillis: Long): LastCrashRecord =
         LastCrashRecord(
             atEpochMillis = atEpochMillis,
             threadName = threadName.trim().ifBlank { "thread ignoto" },
             type = exceptionType(e),
             message = exceptionMessage(e),
+            causes = causeChain(e),
         )
 
     /**
-     * Serializzazione a 4 campi «istante|thread|tipo|messaggio» con
-     * escape di %, | e a-capo: un solo valore, una sola riga, nessuna
+     * Serializzazione «istante|thread|tipo|messaggio|cause» con
+     * escape di %, | e a-capo; le cause sono unite da « <- » dopo
+     * l'escape di ciascuna: un solo valore, una sola riga, nessuna
      * chiave o token viaggia qui dentro (solo nomi tecnici).
      */
     fun serializeCrashRecord(record: LastCrashRecord): String =
@@ -107,26 +139,36 @@ object GoogleHealthRawCrashGuard {
             escapeField(record.threadName),
             escapeField(record.type),
             escapeField(record.message),
+            record.causes.joinToString(" <- ") { escapeField(it) },
         ).joinToString("|")
 
-    /** Parse tollerante: formato guasto o istante non valido = nessun record, mai un'eccezione. */
+    /**
+     * Parse tollerante: accetta il formato storico a 4 campi (cause
+     * assenti = lista vuota) e quello a 5; formato guasto o istante
+     * non valido = nessun record, mai un'eccezione.
+     */
     fun parseCrashRecord(raw: String?): LastCrashRecord? {
         if (raw.isNullOrBlank()) return null
         val parts = raw.split("|")
-        if (parts.size != 4) return null
+        if (parts.size != 4 && parts.size != 5) return null
         val at = parts[0].toLongOrNull() ?: return null
         if (at <= 0L) return null
         val thread = unescapeField(parts[1])
         val type = unescapeField(parts[2])
         val message = unescapeField(parts[3])
         if (type.isBlank()) return null
-        return LastCrashRecord(at, thread, type, message)
+        val causes = if (parts.size == 5 && parts[4].isNotBlank()) {
+            parts[4].split(" <- ").map { unescapeField(it) }.filter { it.isNotBlank() }
+        } else emptyList()
+        return LastCrashRecord(at, thread, type, message, causes)
     }
 
     /** Testo per la Diagnostica («Ultimo errore»): record assente = null, mai un errore inventato. */
     fun crashRecordText(record: LastCrashRecord?): String? {
         if (record == null) return null
-        return "Crash registrato: ${record.type} su thread «${record.threadName}»: ${record.message}"
+        val base = "Crash registrato: ${record.type} su thread «${record.threadName}»: ${record.message}"
+        return if (record.causes.isEmpty()) base
+        else base + " · cause: " + record.causes.joinToString(" <- ")
     }
 
     private fun escapeField(value: String): String =

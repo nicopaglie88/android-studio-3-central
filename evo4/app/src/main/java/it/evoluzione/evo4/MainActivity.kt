@@ -481,6 +481,23 @@ class MainActivity : ComponentActivity() {
             })
         sessionMonitorViewModel.serviceStartHook = { it.evoluzione.evo4.ui.sessioni.SessionMonitorService.start(this) }
         sessionMonitorViewModel.serviceStopHook = { it.evoluzione.evo4.ui.sessioni.SessionMonitorService.stop(this) }
+        // Lotto 532: ritentativo della ripartenza fallita da evento di
+        // sistema (segnale persistito dal ricevitore, decisione pura
+        // in SessionServiceLogic): qui il contesto e' foreground,
+        // l'avvio e' consentito; esito riuscito = segnale ripulito,
+        // esito fallito = segnale conservato per la prossima apertura.
+        if (it.evoluzione.evo4.ui.sessioni.SessionServiceLogic.shouldRetryPendingRestart(
+                monitorPrefs.getBoolean("running", false),
+                monitorPrefs.getBoolean(it.evoluzione.evo4.ui.sessioni.SessionServiceLogic.KEY_RESTART_PENDING, false),
+            )
+        ) {
+            val retried = it.evoluzione.evo4.ui.sessioni.SessionMonitorService.start(this)
+            if (retried) {
+                monitorPrefs.edit()
+                    .putBoolean(it.evoluzione.evo4.ui.sessioni.SessionServiceLogic.KEY_RESTART_PENDING, false)
+                    .apply()
+            }
+        }
         sessionMonitorViewModel.onDetection = { result, ticks, running -> manualSessionViewModel.setMonitor(result, ticks, running) }
         sessionMonitorViewModel.load()
         // Passo 411: base FC a riposo REALE per l'analisi sforzo, dai

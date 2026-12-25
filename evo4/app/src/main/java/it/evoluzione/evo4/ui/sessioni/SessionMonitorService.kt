@@ -166,10 +166,25 @@ class SessionMonitorService : Service() {
         private const val KEY_RUNNING = "running"
         private const val KEY_SERVICE_STATE = "service_state"
 
-        fun start(context: Context) {
-            ContextCompat.startForegroundService(
-                context, Intent(context, SessionMonitorService::class.java).setAction(SessionServiceLogic.ACTION_START)
-            )
+        /**
+         * Avvio del servizio foreground. Lotto 532: NON lancia MAI —
+         * ritorna true se la richiesta di avvio e' stata accettata,
+         * false se il sistema l'ha rifiutata (es. avvio da background
+         * dopo un aggiornamento: crash provato sul campo il
+         * 2026-12-25 sulla 837, quando l'eccezione non catturata
+         * chiudeva il processo). Il fallimento va a [onFailure] per
+         * la registrazione diagnostica e resta ritentabile.
+         */
+        fun start(context: Context, onFailure: ((Exception) -> Unit)? = null): Boolean {
+            return try {
+                ContextCompat.startForegroundService(
+                    context, Intent(context, SessionMonitorService::class.java).setAction(SessionServiceLogic.ACTION_START)
+                )
+                true
+            } catch (e: Exception) {
+                try { onFailure?.invoke(e) } catch (_: Exception) { /* la diagnostica non deve mai far fallire il chiamante */ }
+                false
+            }
         }
 
         fun stop(context: Context) {
