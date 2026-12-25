@@ -67,7 +67,7 @@ fun main() {
         DaySnapshot("2026-12-2$d", mapOf("weight_kg" to DailyValueRecord("weight_kg", "2026-12-2$d", 90.0, "kg", "test")))
     }
     val morning = buildMorningAnalysis(few, emptyMap(), "2026-12-24")
-    check(morning.weightText.contains("NON calcolabile") && morning.weightText.contains("pesate")) { "peso: conteggi conservati: ${morning.weightText}" }
+    check(morning.weightText.contains("NON calcolabile") && morning.weightText.contains("giorni con pesata")) { "peso: conteggi conservati (giorni con pesata, lotto 566): ${morning.weightText}" }
     val allText = morning.lines.joinToString("\n") + "\n" + morning.statusText
     check(!allText.contains("mai inventato") && !allText.contains("mai giudicat") && !allText.contains("mai stimato")) {
         "mattino: ripetizioni tagliate: $allText"

@@ -214,8 +214,11 @@ fun buildMorningAnalysis(
     // Peso (passo 390): il giudizio sul peso si fa sulla MEDIA degli
     // ultimi 7 giorni completi contro la baseline di 28 giorni (regola
     // del piano di Nicola), mai sulla singola pesata di oggi. Servono
-    // almeno 4 pesate sui 7 giorni e 7 sulla baseline; sotto, NON
-    // calcolabile dichiarato. Il peso NON entra nel verdetto di
+    // almeno 4 GIORNI con pesata sui 7 giorni e 7 sulla baseline
+    // (lotto 566, audit A10: gli snapshot sono giornalieri, un solo
+    // valore peso per giorno — il conteggio e' di giorni con pesata,
+    // mai di singole pesate: il 24/12 aveva 5 pesate reali ma conta
+    // come 1 giorno); sotto, NON calcolabile dichiarato. Il peso NON entra nel verdetto di
     // recupero: e' una lettura di trend, dichiarata a parte.
     val weight7 = last7.mapNotNull { it.value("weight_kg") }
     val weightBase = baseline.mapNotNull { it.value("weight_kg") }
@@ -223,13 +226,13 @@ fun buildMorningAnalysis(
     val weightText: String
     if (weight7.size < 4 || weightBase.size < MIN_BASELINE_DAYS) {
         weightAvg7 = null
-        weightText = "Peso: media 7 giorni NON calcolabile: ${weight7.size} pesate negli ultimi 7 giorni (minimo 4) e ${weightBase.size} nella baseline di 28 (minimo $MIN_BASELINE_DAYS)"
+        weightText = "Peso: media 7 giorni NON calcolabile: ${weight7.size} giorni con pesata negli ultimi 7 giorni (minimo 4) e ${weightBase.size} giorni con pesata nella baseline di 28 (minimo $MIN_BASELINE_DAYS)"
     } else {
         weightAvg7 = weight7.average()
         val baseAvg = weightBase.average()
         val diff = weightAvg7 - baseAvg
         val trend = when { diff <= -0.3 -> "in calo"; diff >= 0.3 -> "in aumento"; else -> "stabile" }
-        weightText = "Peso: media ultimi 7 giorni ${fmtDecIT(weightAvg7)} kg (${weight7.size} pesate) contro baseline ${fmtDecIT(baseAvg)} kg: ${if (diff >= 0) "+" else "−"}${fmtDecIT(abs(diff))} kg, $trend"
+        weightText = "Peso: media ultimi 7 giorni ${fmtDecIT(weightAvg7)} kg (${weight7.size} giorni con pesata) contro baseline ${fmtDecIT(baseAvg)} kg: ${if (diff >= 0) "+" else "−"}${fmtDecIT(abs(diff))} kg, $trend"
     }
 
     // Passi (passo 391): lettura di VOLUME sulla media degli ultimi 7
