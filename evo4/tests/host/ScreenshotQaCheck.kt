@@ -38,7 +38,7 @@ fun main() {
     check(!noTool.complete && !noTool.toolValid && !noTool.toolRejected && noTool.passedCombinations == 20) { "senza strumento dichiarato la copertura NON e' completa, mai presunta: ${noTool.statusText}" }
 
     val badTool = buildScreenshotQaState("screenshot_manual", allPassed())
-    check(!badTool.complete && badTool.toolRejected && badTool.statusText.contains("mai mappato")) { "strumento sconosciuto rifiutato, mai mappato su uno ammesso" }
+    check(!badTool.complete && badTool.toolRejected && badTool.statusText.contains("non riconosciuto")) { "strumento sconosciuto rifiutato, mai mappato su uno ammesso" }
 
     val mixedResults = allPassed().toMutableList()
     mixedResults.removeAll { it.caseId == "home" && it.fontId == "font_grande" && it.themeId == "scuro" }
@@ -54,7 +54,7 @@ fun main() {
 
     val empty = buildScreenshotQaState(null, emptyList())
     check(!empty.complete && empty.passedCombinations == 0 && empty.declaredCombinations == 0 && empty.cases.all { it.missingCombinations.size == 4 }) { "vuoto onesto: ${empty.statusText}" }
-    check(empty.statusText.contains("NON dichiarato")) { "vuoto: strumento mai presunto" }
+    check(empty.statusText.contains("strumento non indicato")) { "vuoto: strumento mai presunto" }
 
     check(parseScreenshotResults(serializeScreenshotResults(allPassed())) == allPassed()) { "roundtrip risultati esatto" }
     check(parseScreenshotResults("home|font_normale|chiaro|PASSED\nboh|font_normale|chiaro|PASSED\nhome|font_enorme|chiaro|PASSED\nhome|font_normale|chiaro|BOH\nriga-corrotta\nhome|font_normale|scuro|FAILED") ==

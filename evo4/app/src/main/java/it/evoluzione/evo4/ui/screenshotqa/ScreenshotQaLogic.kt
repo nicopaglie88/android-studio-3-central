@@ -149,10 +149,10 @@ fun buildScreenshotQaState(
             missingCombinations = missing,
             complete = caseComplete,
             statusText = when {
-                caseComplete -> "Caso ${spec.label}: $passed/$total combinazioni dichiarate superate (due font, due temi)"
+                caseComplete -> "Caso ${spec.label}: $passed/$total combinazioni superate (due caratteri, due temi)"
                 else -> "Caso ${spec.label}: $passed/$total combinazioni dichiarate superate" +
-                    (if (failed > 0) ", $failed fallite dichiarate mai convertite in superate" else "") +
-                    (if (missing.isNotEmpty()) ", mancanti mai presunte superate: ${missing.joinToString(", ")}" else "")
+                    (if (failed > 0) ", $failed fallite" else "") +
+                    (if (missing.isNotEmpty()) ", mancanti: ${missing.joinToString(", ")}" else "")
             },
         )
     }
@@ -163,18 +163,18 @@ fun buildScreenshotQaState(
         unknownRejected == 0 && duplicateRejected == 0
 
     val statusText = buildString {
-        append("Prove screenshot JVM dai soli risultati dichiarati: combinazioni superate $passedCombinations/$totalCombinations")
+        append("Prove screenshot: combinazioni superate $passedCombinations/$totalCombinations")
         append(when {
-            toolValid -> "; strumento dichiarato ammesso: $tool"
-            toolRejected -> "; strumento dichiarato «$tool» sconosciuto rifiutato, mai mappato a indovinare su uno ammesso"
-            else -> "; strumento NON dichiarato, mai presunto"
+            toolValid -> "; strumento: $tool"
+            toolRejected -> "; strumento \u00ab$tool\u00bb non riconosciuto: ignorato"
+            else -> "; strumento non indicato"
         })
-        if (failedCombinations > 0) append("; $failedCombinations combinazioni fallite dichiarate, mai convertite in superate")
-        if (unknownRejected > 0) append("; $unknownRejected risultati con schermata/font/tema sconosciuti rifiutati")
-        if (duplicateRejected > 0) append("; $duplicateRejected combinazioni duplicate rifiutate (vale la prima dichiarazione)")
-        append(if (complete) "; copertura screenshot completa dichiarata: 5 casi, due font e due temi, tutte superate"
-        else "; copertura screenshot completa NON dichiarata")
-        append("; runner screenshot JVM reale NON collegato, dichiarato: nessun screenshot eseguito da questa logica")
+        if (failedCombinations > 0) append("; $failedCombinations combinazioni fallite")
+        if (unknownRejected > 0) append("; $unknownRejected risultati con schermata, carattere o tema sconosciuti scartati")
+        if (duplicateRejected > 0) append("; $duplicateRejected combinazioni duplicate scartate")
+        append(if (complete) "; copertura completa: 5 casi, due caratteri e due temi, tutte superate"
+        else "; copertura non ancora completa")
+        append("; gli screenshot non vengono eseguiti da questa pagina")
     }
     return ScreenshotQaState(
         tool = tool, toolValid = toolValid, toolRejected = toolRejected,
@@ -255,7 +255,7 @@ fun setDeclaredScreenshotTool(
     tool: String?,
 ): ScreenshotToolResult {
     if (tool != null && (tool.contains('|') || tool.contains('\n')))
-        return ScreenshotToolResult(declared, "Strumento con separatori non ammessi (| o a capo): rifiutato, mai riscritto in silenzio")
+        return ScreenshotToolResult(declared, "Strumento non valido: contiene caratteri non ammessi (| o a capo)")
     return ScreenshotToolResult(tool?.trim()?.takeIf { it.isNotEmpty() }, null)
 }
 
