@@ -1,10 +1,10 @@
 package it.evoluzione.evo4.ui.prove
 
 /**
- * CHECKLIST DI VERIFICA REMOTA DELLE NOVITA' 784-825 (passo 475,
- * estesa ai passi 478, 480, 481, 482, 483, 484, 485 e 492, al lotto 509 con le novita' 816-822 e misure corpo e al lotto 512 con le novita' 825 (innesco storico CORPO dai lotti 510/511); preparazione alla
+ * CHECKLIST DI VERIFICA REMOTA DELLE NOVITA' 784-835 (passo 475,
+ * estesa ai passi 478, 480, 481, 482, 483, 484, 485 e 492, al lotto 509 con le novita' 816-822 e misure corpo, al lotto 512 con le novita' 825 (innesco storico CORPO dai lotti 510/511) e al lotto 529 con le novita' 826 (rinnovo sessione su Aggiorna, ripartenza monitoraggio, LED coerenti col valore, lotti 514-517), 835 (Home torna a oggi, import PDF veri, lotti 518-521) e scelta giorno (scheda teorica e cambio giornata, lotti 527/528); preparazione alla
  * prossima sessione remota concordata sul S25).
- * - elenca SOLO le novita' chiuse su host nelle release 784-825 che
+ * - elenca SOLO le novita' chiuse su host nelle release 784-835 che
  *   restano dichiarate «non provate» nel cancello di release: cosa
  *   guardare a vista sul dispositivo e cosa deve risultare;
  * - una voce risulta verificata SOLO se il suo id viene dichiarato
@@ -200,6 +200,48 @@ val RemoteNoveltiesChecklist: List<RemoteNoveltyItem> = listOf(
         whatToCheck = "Aprire l'app su Oggi senza passare da Evoluzione, con lo store locale CORPO vuoto oppure con l'ultimo set vecchio di oltre 7 giorni",
         expected = "La Home si mostra subito dai dati locali senza bloccarsi; lo scarico storico parte da solo una sola volta nella sessione e al termine la sezione CORPO si popola con l'ultimo valore reale per metrica e LED a tre bande (verde oggi, giallo 1-7 giorni, rosso oltre 7 giorni); con un set recente (entro 7 giorni) o senza sessione remota nessun giro parte",
     ),
+    RemoteNoveltyItem(
+        itemId = "NOV-826-RINNOVO",
+        release = "EVO4-826",
+        title = "Sessione rinnovata da sola su Aggiorna e sync",
+        whatToCheck = "Con sessione scaduta (oltre un'ora dall'ultimo accesso), toccare «Aggiorna» in Home senza aprire Account",
+        expected = "La richiesta viene registrata dopo il rinnovo automatico della sessione; «serve l'accesso in Account» compare solo se il rinnovo fallisce davvero; mai un nuovo login chiesto per la sola scadenza",
+    ),
+    RemoteNoveltyItem(
+        itemId = "NOV-826-MONITORAGGIO",
+        release = "EVO4-826",
+        title = "Monitoraggio sessioni riparte da solo dopo aggiornamento app e riavvio",
+        whatToCheck = "Con il monitoraggio attivo, installare un aggiornamento dell'app (o riavviare il telefono) e aprire Allenamento senza toccare «Avvia monitoraggio»",
+        expected = "Il monitoraggio risulta attivo da solo e le sessioni automatiche tornano a essere rilevate; se il monitoraggio era fermo prima, resta fermo e dichiarato",
+    ),
+    RemoteNoveltyItem(
+        itemId = "NOV-826-LED-VALORE",
+        release = "EVO4-826",
+        title = "LED coerente col valore mostrato (N/D mai verde)",
+        whatToCheck = "In Home guardare Sonno «Efficienza», Diario «Dispendio» e Attivita' «Kcal totali» quando il valore e' N/D o di un giorno diverso da passi e distanza",
+        expected = "Un valore N/D ha sempre LED rosso, mai verde; il LED delle kcal segue la data del record kcal stesso, non quella di passi o distanza; i testi della schermata Aggiornamenti sono brevi e in linguaggio utente",
+    ),
+    RemoteNoveltyItem(
+        itemId = "NOV-835-DATA-HOME",
+        release = "EVO4-835",
+        title = "Home torna a oggi al ritorno in app e al cambio giorno",
+        whatToCheck = "In Home navigare a ieri con le frecce, uscire dall'app e tornare; poi guardare la card Prossima azione mentre si guarda un giorno passato",
+        expected = "Al ritorno la Home mostra OGGI, non il giorno lasciato selezionato; guardando un giorno passato la card si riferisce al giorno selezionato, mai a «oggi»",
+    ),
+    RemoteNoveltyItem(
+        itemId = "NOV-835-PDF-VERI",
+        release = "EVO4-835",
+        title = "Import PDF scheda sui file veri di gennaio",
+        whatToCheck = "In Schede importare i due PDF veri della scheda di gennaio 2027 (Ottimizzata e Ipertrofia) scegliendo il file col selettore di sistema",
+        expected = "L'import crea 4 giornate e 30 esercizi per ciascun PDF, con pause lette e serie a regime pieno; il riepilogo dichiara giornate ed esercizi creati; mai «nessun esercizio riconosciuto» su questi file",
+    ),
+    RemoteNoveltyItem(
+        itemId = "NOV-835-TEORICA",
+        release = "EVO4-835",
+        title = "Scheda teorica della giornata e cambio giornata da Home",
+        whatToCheck = "In Home, dalla card Prossima azione aprire la scheda teorica della giornata proposta; poi usare «Cambia giornata», scegliere un'altra giornata e avviare la seduta con conferma",
+        expected = "La teorica mostra in sola lettura esercizi, serie x ripetizioni, pause e pesi della giornata; cambiando giornata la teorica si aggiorna su quella scelta e la seduta registrata e' sulla giornata scelta, dichiarata nella seduta; la proposta resta un consiglio, mai un vincolo",
+    ),
 )
 
 data class RemoteNoveltiesState(
@@ -235,11 +277,11 @@ fun buildRemoteNoveltiesState(declaredVerifiedIds: List<String>): RemoteNoveltie
         allVerified = all,
         statusText = when {
             verified.isEmpty() ->
-                "Verifica remota novita' 784-825: ${RemoteNoveltiesChecklist.size} voci preparate, 0 verificate a vista — tutte NON provate sul dispositivo, mai presunte"
+                "Verifica remota novita' 784-835: ${RemoteNoveltiesChecklist.size} voci preparate, 0 verificate a vista — tutte NON provate sul dispositivo, mai presunte"
             all ->
-                "Verifica remota novita' 784-825: tutte le ${verified.size} voci dichiarate verificate a vista sul dispositivo"
+                "Verifica remota novita' 784-835: tutte le ${verified.size} voci dichiarate verificate a vista sul dispositivo"
             else ->
-                "Verifica remota novita' 784-825: ${verified.size}/${RemoteNoveltiesChecklist.size} voci dichiarate verificate a vista; le altre restano NON provate, mai presunte"
+                "Verifica remota novita' 784-835: ${verified.size}/${RemoteNoveltiesChecklist.size} voci dichiarate verificate a vista; le altre restano NON provate, mai presunte"
         },
     )
 }

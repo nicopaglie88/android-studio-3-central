@@ -1,7 +1,7 @@
 import it.evoluzione.evo4.ui.prove.*
 /** Passo 492: checklist estesa alla novita' 812 (permessi Health Connect) — 19 voci, dichiarazioni legacy valide, nuova voce NON verificata. */
 fun main() {
-    check(RemoteNoveltiesChecklist.size == 19) { "voci attese 19: ${RemoteNoveltiesChecklist.size}" }
+    check(RemoteNoveltiesChecklist.size == 31) { "voci attese 19: ${RemoteNoveltiesChecklist.size}" }
     val item = RemoteNoveltiesChecklist.single { it.itemId == "NOV-812-HC" }
     check(item.release == "EVO4-812" && item.title.contains("Health Connect")) { "voce 812 errata: $item" }
     check(item.expected.contains("COMPARE")) { "atteso 812 senza schermata di sistema: ${item.expected}" }
@@ -10,7 +10,7 @@ fun main() {
     val legacy = parseRemoteNoveltiesVerified("NOV-804-DIARIO-INPUT\nNOV-784-LED")
     check(legacy == listOf("NOV-784-LED", "NOV-804-DIARIO-INPUT")) { "parse legacy in ordine checklist: $legacy" }
     val st = buildRemoteNoveltiesState(legacy)
-    check(st.verifiedCount == 2 && st.statusText.contains("784-812") && st.statusText.contains("2/19")) { "stato legacy onesto: ${st.statusText}" }
+    check(st.verifiedCount == 2 && st.statusText.contains("784-835") && st.statusText.contains("2/31")) { "stato legacy onesto: ${st.statusText}" }
     check(st.verifiedIds.none { it == "NOV-812-HC" }) { "nuova voce mai verificata per estensione" }
     println("RemoteNovelties492Check OK")
 }
