@@ -258,9 +258,12 @@ private fun DateSelector(selectedIso: String, todayIso: String, onDateChange: (S
             modifier = Modifier.clickable { showPicker = true }.padding(horizontal = 8.dp, vertical = 6.dp),
         )
         Row(verticalAlignment = Alignment.CenterVertically) {
-            if (selectedIso != todayIso) {
-                TextButton(onClick = { onDateChange(todayIso) }) {
-                    Text("Oggi", color = EvoTokens.PrimarySoft)
+            if (showBackToToday(selectedIso, todayIso)) {
+                // Lotto 562: pulsante vero con azione inequivocabile,
+                // mai la scritta «Oggi» che si leggeva come etichetta
+                // del giorno in vista (foto dal campo 2026-12-25 13:30).
+                OutlinedButton(onClick = { onDateChange(todayIso) }) {
+                    Text(BACK_TO_TODAY_LABEL, color = EvoTokens.PrimarySoft)
                 }
             }
             TextButton(
@@ -286,7 +289,7 @@ private fun DateSelector(selectedIso: String, todayIso: String, onDateChange: (S
                     pickerState.selectedDateMillis?.let { millis ->
                         val picked = java.time.LocalDate.ofEpochDay(millis / 86_400_000L).toString()
                         // Mai oltre oggi: un giorno futuro si ferma a oggi.
-                        onDateChange(if (canGoForward(picked, todayIso) || picked == todayIso) picked else todayIso)
+                        onDateChange(clampPickedToToday(picked, todayIso))
                     }
                 }) { Text("OK") }
             },

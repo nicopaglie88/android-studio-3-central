@@ -146,6 +146,27 @@ fun shiftDateIso(iso: String, days: Long): String =
 fun canGoForward(selectedIso: String, todayIso: String): Boolean =
     runCatching { LocalDate.parse(selectedIso).isBefore(LocalDate.parse(todayIso)) }.getOrDefault(false)
 
+/**
+ * Lotto 562 (nota dal campo 2026-12-25 13:35): l'azione di ritorno
+ * a oggi NON deve poter essere letta come etichetta del giorno in
+ * vista (la vecchia scritta «Oggi» accanto a «gio 24 dic 2026» si
+ * leggeva come nome di quel giorno). L'etichetta e' un'azione
+ * inequivocabile e in schermata ha forma da pulsante.
+ */
+const val BACK_TO_TODAY_LABEL: String = "Torna a oggi"
+
+/** Il ritorno a oggi compare SOLO guardando un giorno diverso da oggi (date valide). */
+fun showBackToToday(selectedIso: String, todayIso: String): Boolean {
+    if (selectedIso == todayIso) return false
+    return runCatching {
+        LocalDate.parse(selectedIso); LocalDate.parse(todayIso); true
+    }.getOrDefault(false)
+}
+
+/** Giorno scelto dal selettore: mai oltre oggi; un giorno futuro si ferma a oggi. */
+fun clampPickedToToday(pickedIso: String, todayIso: String): String =
+    if (canGoForward(pickedIso, todayIso) || pickedIso == todayIso) pickedIso else todayIso
+
 /** Etichetta breve italiana del giorno scelto, es. «gio 24 dic 2026». */
 fun dateLabelIT(iso: String): String = runCatching {
     LocalDate.parse(iso).format(DateTimeFormatter.ofPattern("EEE d MMM uuuu", Locale.ITALIAN))
