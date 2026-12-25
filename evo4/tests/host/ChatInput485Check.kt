@@ -20,7 +20,8 @@ fun main() {
     val text = ocrBlocksToChatText(listOf("postworkout 50g\nfarina avena", "  ", "100g riso"))
     check(text == "postworkout 50g farina avena 100g riso") { "testo OCR unito: $text" }
     check(ocrBlocksToChatText(emptyList()).isBlank()) { "nessun blocco -> testo vuoto" }
-    check(ocrChatStatusText(listOf("50g riso")).contains("analizzato")) { "stato OCR con testo: analizzato" }
+    check(ocrChatStatusText(listOf("50g riso")).contains("analizzata")) { "stato OCR con testo: analizzata" }
+    check(!ocrChatStatusText(listOf("50g riso")).contains("50g riso")) { "stato OCR: mai testo grezzo in chat (lotto 585)" }
     check(ocrChatStatusText(emptyList()).contains("Nessun testo letto")) { "stato OCR vuoto onesto" }
 
     // il testo OCR entra nell'analisi come il testo scritto (esempio guida)

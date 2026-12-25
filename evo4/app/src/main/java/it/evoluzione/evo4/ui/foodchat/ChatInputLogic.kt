@@ -60,13 +60,18 @@ fun ocrBlocksToChatText(blocks: List<String>): String =
     blocks.flatMap { it.split("\n") }.map { it.trim() }.filter { it.isNotEmpty() }
         .joinToString(" ")
 
-/** Esito onesto da mostrare in chat dopo una lettura OCR. */
+/**
+ * Esito onesto da mostrare in chat dopo una lettura OCR.
+ * Lotto 585: il testo OCR GREZZO non si stampa MAI in chat (Nicola:
+ * «parole che non avevano senso») — si dichiara solo che la foto e'
+ * stata letta; la proposta pulita arriva dall'analisi.
+ */
 fun ocrChatStatusText(blocks: List<String>): String {
     val text = ocrBlocksToChatText(blocks)
     return if (text.isBlank()) {
         "Nessun testo letto dalla foto: riprova con una foto piu' nitida o scrivi i cibi."
     } else {
-        "Testo letto dalla foto e analizzato: «$text»"
+        "Foto letta e analizzata."
     }
 }
 

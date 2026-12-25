@@ -113,9 +113,18 @@ data class FoodChatLine(
     val webProposal: FoodItemRecord? = null,
     /** Valori per 100 g dalla rete CONFERMATI da Nicola: valgono come inseriti a mano. */
     val webPer100: FoodItemRecord? = null,
+    /**
+     * Valori per 100 g da ETICHETTA NUTRIZIONALE fotografata (lotto 585):
+     * la riga e' pronta coi valori della tabella; il nome puo' essere
+     * provvisorio («Da etichetta») e in quel caso la voce entra nel
+     * Diario ma NON nel database privato.
+     */
+    val labelPer100: FoodItemRecord? = null,
+    /** True se la riga da etichetta ha un nome reale (letto o scritto da Nicola). */
+    val labelHasRealName: Boolean = false,
 ) {
     val found: Boolean get() = matched != null
-    val per100: FoodItemRecord? get() = matched ?: webPer100 ?: manualPer100
+    val per100: FoodItemRecord? get() = matched ?: labelPer100 ?: webPer100 ?: manualPer100
     val ready: Boolean get() = per100 != null
     private fun scaled(v: Double?): Double? = per100?.let { p -> v?.let { it * quantityG / 100.0 } }
     val caloriesKcal: Double? get() = scaled(per100?.caloriesKcal)
@@ -123,6 +132,9 @@ data class FoodChatLine(
     val carbohydrateG: Double? get() = scaled(per100?.carbohydrateG)
     val fatG: Double? get() = scaled(per100?.fatG)
     val statusText: String get() = when {
+        labelPer100 != null -> "da etichetta nutrizionale · ${fmtDecIT(quantityG)} g" +
+            (if (quantityWasProposed) " (quantita' proposta: scrivi la quantita' per legarla)" else "") +
+            (if (!labelHasRealName) " · nome non indicato: entra nel diario, non nel database" else "")
         matched != null -> "trovato nel database · ${fmtDecIT(quantityG)} g" +
             (if (quantityWasProposed) " (quantita' proposta)" else "")
         webPer100 != null -> "valori da Open Food Facts confermati da te · ${fmtDecIT(quantityG)} g"
@@ -340,6 +352,11 @@ fun buildChatMeal(id: String, mealDate: String, mealType: String, lines: List<Fo
             line.caloriesKcal, line.proteinG, line.carbohydrateG, line.fatG)
         if (line.matched == null && line.manualPer100 != null) newFoods += line.manualPer100
         if (line.matched == null && line.webPer100 != null) newFoods += line.webPer100
+        // Lotto 585: da etichetta il prodotto entra nel database privato
+        // SOLO con un nome reale; senza nome la voce resta nel pasto.
+        if (line.matched == null && line.labelPer100 != null && line.labelHasRealName) {
+            newFoods += line.labelPer100
+        }
     }
     if (meal.items.isEmpty()) {
         return FoodChatMealResult(null, excluded, emptyList(),
