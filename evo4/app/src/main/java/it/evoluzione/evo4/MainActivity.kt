@@ -1205,7 +1205,7 @@ class MainActivity : ComponentActivity() {
                         ImpostazioniScreen(currentImpostazioni,
                             onBack = { showImpostazioni = false; altroViewModel.load(); showAltro = true },
                             onSave = { s, w, kg -> impostazioniViewModel.save(s, w, kg) },
-                            onSaveProfile = { h, y, s -> impostazioniViewModel.saveProfile(h, y, s) },
+                            onSaveProfile = { h, y, s, w -> impostazioniViewModel.saveProfile(h, y, s, w) },
                             groupsState = groupsState,
                             onSetGroupsQuery = { settingsGroupsViewModel.setQuery(it) },
                             onClearGroupsQuery = { settingsGroupsViewModel.clearQuery() },

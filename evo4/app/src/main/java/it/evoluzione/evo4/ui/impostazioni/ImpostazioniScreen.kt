@@ -33,7 +33,7 @@ fun ImpostazioniScreen(
     state: ImpostazioniUiState,
     onBack: () -> Unit = {},
     onSave: (stepGoal: String, weeklyWorkouts: String, weightGoal: String) -> Unit = { _, _, _ -> },
-    onSaveProfile: (heightCm: String, birthYear: String, sex: String) -> Unit = { _, _, _ -> },
+    onSaveProfile: (heightCm: String, birthYear: String, sex: String, waistCm: String) -> Unit = { _, _, _, _ -> },
     groupsState: SettingsGroupsUiState? = null,
     onSetGroupsQuery: (String) -> Unit = {},
     onClearGroupsQuery: () -> Unit = {},
@@ -48,6 +48,7 @@ fun ImpostazioniScreen(
     var height by remember(state.settings) { mutableStateOf(state.settings.heightCm?.toString() ?: "") }
     var birthYear by remember(state.settings) { mutableStateOf(state.settings.birthYear?.toString() ?: "") }
     var sex by remember(state.settings) { mutableStateOf(state.settings.sex ?: "") }
+    var waist by remember(state.settings) { mutableStateOf(state.settings.waistCm?.toString() ?: "") }
     Scaffold(containerColor = EvoTokens.Bg) { padding ->
         Column(
             Modifier.padding(padding).verticalScroll(rememberScrollState())
@@ -101,9 +102,13 @@ fun ImpostazioniScreen(
                 OutlinedTextField(sex, { sex = it.filter { c -> c.isLetter() }.take(1) },
                     label = { Text("Sesso per il BMR: M o F") },
                     singleLine = true, modifier = Modifier.fillMaxWidth())
+                Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
+                OutlinedTextField(waist, { waist = it.filter { c -> c.isDigit() } },
+                    label = { Text("Vita cm (opzionale, 40–200)") },
+                    singleLine = true, modifier = Modifier.fillMaxWidth())
                 Spacer(Modifier.height(AppDensity.CARD_SPACING_DP.dp))
                 Text("Salva profilo", style = MaterialTheme.typography.labelLarge, color = EvoTokens.Primary,
-                    modifier = Modifier.clickable { onSaveProfile(height, birthYear, sex) })
+                    modifier = Modifier.clickable { onSaveProfile(height, birthYear, sex, waist) })
                 val msg = state.savedMessage
                 if (msg != null) {
                     Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))

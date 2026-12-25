@@ -29,7 +29,28 @@ data class EnergyBalance(
     val soFarKcal: Double,
     /** BMR intero 24 ore + attive accumulate. */
     val projectedKcal: Double,
+    /**
+     * Controllo incrociato Katch-McArdle (lotto 546, dettatura Nicola
+     * 2026-12-25 09:08): BMR dalla massa magra BIA reale, se esiste;
+     * null senza una percentuale di grasso reale. E' un RISCONTRO,
+     * non sostituisce Mifflin-St Jeor come BMR del motore.
+     */
+    val katchBmrKcal: Double? = null,
+    /** Katch − Mifflin (kcal); null senza riscontro Katch. */
+    val katchDeltaKcal: Double? = null,
 )
+
+/**
+ * Katch-McArdle: BMR = 370 + 21,6 × massa magra (kg), massa magra =
+ * peso × (1 − grasso%/100). Null se peso o grasso mancano o sono
+ * fuori da range plausibili (grasso 3–60 %): mai un riscontro inventato.
+ */
+fun katchMcArdleBmr(weightKg: Double?, fatPercent: Double?): Double? {
+    if (weightKg == null || !weightKg.isFinite() || weightKg <= 0) return null
+    if (fatPercent == null || !fatPercent.isFinite() || fatPercent !in 3.0..60.0) return null
+    val leanKg = weightKg * (1.0 - fatPercent / 100.0)
+    return 370.0 + 21.6 * leanKg
+}
 
 /** Mifflin-St Jeor: uomo 10p + 6,25a - 5e + 5; donna ... - 161. */
 fun mifflinStJeorBmr(weightKg: Double?, heightCm: Int?, ageYears: Int?, sex: String?): Double? {
@@ -64,16 +85,21 @@ fun computeEnergyBalance(
     referenceIso: String,
     nowMinutesOfDay: Int,
     activeKcal: Double?,
+    /** Grasso % BIA reale per il riscontro Katch (lotto 546); null = nessun riscontro. */
+    fatPercent: Double? = null,
 ): EnergyBalance? {
     val bmr = mifflinStJeorBmr(weightKg, heightCm, ageYearsAt(birthYear, referenceIso), sex) ?: return null
     if (activeKcal == null || !activeKcal.isFinite() || activeKcal < 0) return null
     val minutes = nowMinutesOfDay.coerceIn(0, 1440)
     val proRata = bmr * minutes / 1440.0
+    val katch = katchMcArdleBmr(weightKg, fatPercent)
     return EnergyBalance(
         bmrKcal = bmr,
         activeKcal = activeKcal,
         soFarKcal = proRata + activeKcal,
         projectedKcal = bmr + activeKcal,
+        katchBmrKcal = katch,
+        katchDeltaKcal = katch?.let { it - bmr },
     )
 }
 

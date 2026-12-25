@@ -25,6 +25,12 @@ data class EvoSettings(
     val heightCm: Int? = null,
     val birthYear: Int? = null,
     val sex: String? = null,
+    /**
+     * Circonferenza vita in cm (lotto 546, dettatura Nicola 2026-12-25
+     * 09:08): campo OPZIONALE del profilo, mai richiesto per il BMR e
+     * mai precompilato dai valori noti fuori dall'app.
+     */
+    val waistCm: Int? = null,
 ) {
     companion object {
         const val DEFAULT_STEP_GOAL = 10_000
@@ -39,7 +45,18 @@ data class EvoSettings(
         const val MAX_HEIGHT_CM = 250
         const val MIN_BIRTH_YEAR = 1920
         const val MAX_BIRTH_YEAR = 2021
+        const val MIN_WAIST_CM = 40
+        const val MAX_WAIST_CM = 200
     }
+}
+
+/** Vita cm: intero in [40,200]; vuoto = valido con null (campo opzionale cancellato). */
+fun parseWaistCm(text: String): Pair<Boolean, Int?> {
+    val t = text.trim()
+    if (t.isEmpty()) return true to null
+    val v = t.toIntOrNull()
+    return if (v != null && v in EvoSettings.MIN_WAIST_CM..EvoSettings.MAX_WAIST_CM) true to v
+    else false to null
 }
 
 /** Altezza cm: intero in [100,250]; vuoto = valido con null (campo cancellato). */
@@ -100,7 +117,8 @@ fun serializeSettings(s: EvoSettings): String = buildString {
     append("weightGoalKg=").append(s.weightGoalKg?.toString().orEmpty()).append('\n')
     append("heightCm=").append(s.heightCm?.toString().orEmpty()).append('\n')
     append("birthYear=").append(s.birthYear?.toString().orEmpty()).append('\n')
-    append("sex=").append(s.sex.orEmpty())
+    append("sex=").append(s.sex.orEmpty()).append('\n')
+    append("waistCm=").append(s.waistCm?.toString().orEmpty())
 }
 
 /** Parse tollerante: ogni campo corrotto/mancante ricade sul SUO default. */
@@ -130,6 +148,10 @@ fun parseSettings(raw: String?): EvoSettings {
             "sex" -> {
                 val (ok, v) = parseSex(value)
                 if (ok) out.copy(sex = v) else out
+            }
+            "waistCm" -> {
+                val (ok, v) = parseWaistCm(value)
+                if (ok) out.copy(waistCm = v) else out
             }
             else -> out
         }
@@ -178,15 +200,18 @@ fun saveProfile(
     heightText: String,
     birthYearText: String,
     sexText: String,
+    /** Vita opzionale (lotto 546): null = campo non toccato, si conserva il valore salvato. */
+    waistText: String? = null,
 ): Pair<Boolean, ImpostazioniUiState> {
     val (hOk, h) = parseHeightCm(heightText)
     val (yOk, y) = parseBirthYear(birthYearText)
     val (sOk, s) = parseSex(sexText)
     val current = parseSettings(store.readRaw())
-    if (!hOk || !yOk || !sOk) {
+    val (wOk, wParsed) = if (waistText == null) true to current.waistCm else parseWaistCm(waistText)
+    if (!hOk || !yOk || !sOk || !wOk) {
         return false to buildImpostazioni(current, savedMessage = "Profilo non valido: non ho salvato nulla")
     }
-    val updated = current.copy(heightCm = h, birthYear = y, sex = s)
+    val updated = current.copy(heightCm = h, birthYear = y, sex = s, waistCm = wParsed)
     store.writeRaw(serializeSettings(updated))
     return true to buildImpostazioni(updated, savedMessage = "Profilo salvato su questo dispositivo")
 }
@@ -218,6 +243,7 @@ fun buildImpostazioni(settings: EvoSettings, savedMessage: String? = null): Impo
         settings.heightCm?.let { "altezza $it cm" },
         settings.birthYear?.let { "nato nel $it" },
         settings.sex?.let { if (it == "M") "uomo" else "donna" },
+        settings.waistCm?.let { "vita $it cm" },
     )
     return ImpostazioniUiState(
         settings = settings,
