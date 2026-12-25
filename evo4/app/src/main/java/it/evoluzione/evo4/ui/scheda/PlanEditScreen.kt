@@ -34,8 +34,8 @@ fun PlanEditScreen(
     onSelect: (String) -> Unit = {},
     onAddDay: (String) -> Unit = {},
     onRemoveDay: (Int) -> Unit = {},
-    onAddExercise: (dayPosition: Int, name: String, sets: Int, reps: String?, weightKg: Double?) -> Unit =
-        { _, _, _, _, _ -> },
+    onAddExercise: (dayPosition: Int, name: String, sets: Int, reps: String?, weightKg: Double?, restSeconds: Int?) -> Unit =
+        { _, _, _, _, _, _ -> },
     onRemoveExercise: (dayPosition: Int, exercisePosition: Int) -> Unit = { _, _ -> },
     onSetActive: () -> Unit = {},
     /** Import da PDF (lotto 495): byte del file scelto + nome suggerito. */
@@ -71,6 +71,7 @@ fun PlanEditScreen(
     var exSets by remember { mutableStateOf("") }
     var exReps by remember { mutableStateOf("") }
     var exWeight by remember { mutableStateOf("") }
+    var exRest by remember { mutableStateOf("") }
     var exDay by remember { mutableStateOf(0) }
 
     Scaffold(containerColor = EvoTokens.Bg) { padding ->
@@ -156,11 +157,18 @@ fun PlanEditScreen(
                         day.exercises.forEach { ex ->
                             Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text("${ex.exerciseName} — ${ex.targetSets}×${ex.targetReps ?: "N/D"}" +
-                                    (ex.targetWeightKg?.let { " · $it kg" } ?: ""),
+                                // Lotto 536: riga completa con PAUSA e peso
+                                // target (exerciseRowText, logica pura).
+                                Text(exerciseRowText(ex),
                                     style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver)
                                 Text("rimuovi", style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim,
                                     modifier = Modifier.clickable { onRemoveExercise(day.position, ex.position) })
+                            }
+                            // Lotto 536: storico per esercizio dalle
+                            // sedute completate (vuoto = nulla mostrato).
+                            historyFor(ex.exerciseName, state.sessions).forEach { entry ->
+                                Text("Storico: ${historyLine(entry)}",
+                                    style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
                             }
                         }
                     }
@@ -193,6 +201,8 @@ fun PlanEditScreen(
                                 singleLine = true, modifier = Modifier.weight(1f))
                             OutlinedTextField(exWeight, { exWeight = it.filter { c -> c.isDigit() || c == ',' || c == '.' } },
                                 label = { Text("Kg") }, singleLine = true, modifier = Modifier.weight(1f))
+                            OutlinedTextField(exRest, { exRest = it.filter { c -> c.isDigit() } },
+                                label = { Text("Pausa (s)") }, singleLine = true, modifier = Modifier.weight(1f))
                         }
                         Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
                         Text("Giornata: ${selected.days.getOrNull(exDay)?.label ?: "—"} (tocca per cambiare)",
@@ -205,8 +215,9 @@ fun PlanEditScreen(
                                 val dayPos = selected.days.getOrNull(exDay)?.position
                                 if (exName.isNotBlank() && sets != null && dayPos != null) {
                                     onAddExercise(dayPos, exName, sets, exReps.ifBlank { null },
-                                        exWeight.replace(',', '.').toDoubleOrNull())
-                                    exName = ""; exSets = ""; exReps = ""; exWeight = ""
+                                        exWeight.replace(',', '.').toDoubleOrNull(),
+                                        exRest.toIntOrNull()?.takeIf { it > 0 })
+                                    exName = ""; exSets = ""; exReps = ""; exWeight = ""; exRest = ""
                                 }
                             })
                     }

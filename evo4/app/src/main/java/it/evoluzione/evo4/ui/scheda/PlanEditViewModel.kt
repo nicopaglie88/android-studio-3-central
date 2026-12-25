@@ -15,6 +15,8 @@ data class PlanEditState(
     val selected: WorkoutPlanRecord?,
     /** Esito dell'ultimo import da PDF (lotto 495): null = nessun import in questo giro. */
     val importReport: String? = null,
+    /** Sedute locali per lo storico per esercizio in apertura scheda (lotto 536). */
+    val sessions: List<it.evoluzione.evo4.data.model.WorkoutSessionRecord> = emptyList(),
 )
 
 /**
@@ -33,7 +35,7 @@ class PlanEditViewModel(private val repository: EvoRepository) : ViewModel() {
             val selected = plans.firstOrNull { it.id == selectId }
                 ?: _state.value?.selected?.let { cur -> plans.firstOrNull { it.id == cur.id } }
                 ?: plans.firstOrNull { it.isActive } ?: plans.firstOrNull()
-            _state.value = PlanEditState(plans, selected)
+            _state.value = PlanEditState(plans, selected, sessions = repository.allSessions())
         }
     }
 
@@ -59,6 +61,7 @@ class PlanEditViewModel(private val repository: EvoRepository) : ViewModel() {
                 selected = result?.plan ?: _state.value?.selected
                     ?: plans.firstOrNull { it.isActive } ?: plans.firstOrNull(),
                 importReport = pdfImportSummary(result, fontsWithoutMap),
+                sessions = repository.allSessions(),
             )
         }
     }

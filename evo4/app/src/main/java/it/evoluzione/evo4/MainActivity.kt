@@ -1815,8 +1815,8 @@ class MainActivity : ComponentActivity() {
                             onSelect = { planEditViewModel.select(it) },
                             onAddDay = { planEditViewModel.addDay(it) },
                             onRemoveDay = { planEditViewModel.removeDay(it) },
-                            onAddExercise = { dayPos, name, sets, reps, weight ->
-                                planEditViewModel.addExercise(dayPos, name, sets, reps, weight, null)
+                            onAddExercise = { dayPos, name, sets, reps, weight, rest ->
+                                planEditViewModel.addExercise(dayPos, name, sets, reps, weight, rest)
                             },
                             onRemoveExercise = { dayPos, exPos -> planEditViewModel.removeExercise(dayPos, exPos) },
                             onSetActive = { planEditViewModel.setActive() },
