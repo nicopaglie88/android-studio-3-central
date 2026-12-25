@@ -1,11 +1,11 @@
 import it.evoluzione.evo4.ui.prove.*
 /** Lotto 552: checklist estesa alla novita' 850 (lotto 550, altezza 169 precompilata) — 46 voci, nuova voce NON verificata, dichiarazioni salvate restano valide. */
 fun main() {
-    check(RemoteNoveltiesChecklist.size == 50) { "voci attese 46: ${RemoteNoveltiesChecklist.size}" }
+    check(RemoteNoveltiesChecklist.size == 53) { "voci attese 46: ${RemoteNoveltiesChecklist.size}" }
     val ids = RemoteNoveltiesChecklist.map { it.itemId }
-    check(ids.toSet().size == 50) { "id univoci" }
+    check(ids.toSet().size == 53) { "id univoci" }
     check(ids.indexOf("NOV-850-ALTEZZA-169") > ids.indexOf("NOV-848-HOME-MOTORE")) { "850 dopo 848" }
-    check(ids.indexOf("NOV-850-ALTEZZA-169") == ids.size - 6) { "altezza 169 dopo estensioni 555/559/561: ${ids.last()}" }
+    check(ids.indexOf("NOV-850-ALTEZZA-169") == ids.size - 9) { "altezza 169 dopo estensioni 555/559/561: ${ids.last()}" }
     val item = RemoteNoveltiesChecklist.single { it.itemId == "NOV-850-ALTEZZA-169" }
     check(item.expected.contains("169")) { "atteso 169" }
     check(item.expected.contains("mai sovrascritto")) { "atteso mai sovrascritto" }
@@ -13,9 +13,9 @@ fun main() {
     check(item.release == "EVO4-850+") { "release preparata: ${item.release}" }
     val legacy = parseRemoteNoveltiesVerified("NOV-848-HOME-MOTORE\nNOV-784-LED")
     val st = buildRemoteNoveltiesState(legacy)
-    check(st.verifiedCount == 2 && st.statusText.contains("784-859") && st.statusText.contains("2/50")) { "stato legacy onesto: ${st.statusText}" }
+    check(st.verifiedCount == 2 && st.statusText.contains("784-873") && st.statusText.contains("2/53")) { "stato legacy onesto: ${st.statusText}" }
     check(st.verifiedIds.none { it.startsWith("NOV-850") }) { "nuova voce mai verificata per estensione" }
     val empty = buildRemoteNoveltiesState(emptyList())
-    check(empty.verifiedCount == 0 && !empty.allVerified && empty.statusText.contains("50 voci")) { "stato vuoto onesto: ${empty.statusText}" }
+    check(empty.verifiedCount == 0 && !empty.allVerified && empty.statusText.contains("53 voci")) { "stato vuoto onesto: ${empty.statusText}" }
     println("RemoteNovelties552Check OK")
 }
