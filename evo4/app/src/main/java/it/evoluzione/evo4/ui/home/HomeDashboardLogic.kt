@@ -24,13 +24,18 @@ import kotlin.math.roundToLong
  *   paragrafi tecnici;
  * - il dettaglio di quando un dato e' fermo vive in Evoluzione.
  *
- * Valori e NAVIGAZIONE PER DATA (passo 468, Nicola 2026-12-24 05:46):
- * - vista di oggi (selectedIso == todayIso): valore = ULTIMO dato
- *   reale disponibile per quella fonte, anche di giorni prima (il LED
- *   rosso lo dichiara); mai zeri finti presentati come dati di oggi;
- * - vista di un altro giorno (selectedIso != todayIso): valori e LED
- *   si riferiscono al GIORNO SCELTO — valore di quel giorno, LED
- *   verde se il dato e' presente per quel giorno, rosso se assente.
+ * Valori e NAVIGAZIONE PER DATA (passo 468, Nicola 2026-12-24 05:46;
+ * REGOLA VINCOLANTE chiarita da Nicola il 2026-12-25 13:30, lotto
+ * 560): il ripiego sull'ULTIMO dato reale disponibile vale SOLO per
+ * la sezione CORPO/BIA (con la sua banda LED a tre colori). TUTTE le
+ * altre sezioni (ATTIVITA', SALUTE, SONNO, DIARIO) mostrano SOLO i
+ * dati del GIORNO IN VISTA (oggi o il giorno scelto): nessun valore
+ * ereditato da un altro giorno; dato del giorno assente = «N/D»
+ * (LED rosso), mai il valore di ieri presentato oggi. Prima del
+ * lotto 560 la vista di oggi ereditava l'ultimo valore per ogni
+ * sezione: «Ore attive» mostrava i minuti dell'ultima seduta in un
+ * giorno senza allenamento e la vista del giorno proprietario li
+ * dava invece «N/D» — le due viste si contraddicevano.
  *
  * Altre regole:
  * - nessun paragrafo dell'analisi del mattino o dei trend in Home:
@@ -200,6 +205,22 @@ fun buildDashboard(
         }
         return null
     }
+    /**
+     * Valore del SOLO giorno in vista (lotto 560): riservato a tutte
+     * le sezioni NON-CORPO. Mai un ripiego su altri giorni.
+     */
+    fun dayOf(vararg codes: String): LatestValue? {
+        // Piu' snapshot possono condividere la stessa data (fonti
+        // diverse fuse dal chiamante in momenti diversi): il codice
+        // si cerca in tutti gli snapshot di quel giorno, mai fuori.
+        for (snap in history.filter { it.recordDate == referenceIso }) {
+            for (code in codes) {
+                val rec = snap.values[code]
+                if (rec?.valueNumeric != null) return LatestValue(rec.valueNumeric, snap.recordDate, rec.source)
+            }
+        }
+        return null
+    }
     fun metric(label: String, latest: LatestValue?, format: (Double) -> String): DashMetric =
         DashMetric(label, latest?.let { format(it.value) } ?: "N/D", freshnessFor(latest?.date, referenceIso))
     fun intFmt(unit: String = ""): (Double) -> String = { v -> fmtIntIT(v) + unit }
@@ -220,7 +241,9 @@ fun buildDashboard(
     // BMR CALCOLATO dall'app (Mifflin-St Jeor, lotto 493): se il
     // profilo e' completo sostituisce in CORPO il BMR della bilancia;
     // il bilancio energetico del Diario usa SOLO quello calcolato.
-    val activeKcalLatest = latestOf("active_calories_kcal")
+    // Lotto 560: le kcal attive del motore sono quelle del giorno in
+    // vista (oggi, unica vista col motore attivo), mai di ieri.
+    val activeKcalLatest = dayOf("active_calories_kcal")
     // Grasso BIA reale (mai dai giorni a composizione zero, guardia
     // 506) per il riscontro Katch-McArdle del motore (lotto 546).
     fun biaLatestOf(vararg codes: String): LatestValue? {
@@ -281,18 +304,17 @@ fun buildDashboard(
         ),
     )
 
-    // ---- ATTIVITA' (Fitbit Air) ----
-    val steps = latestOf("steps")
+    // ---- ATTIVITA' (Fitbit Air) — SOLO giorno in vista (lotto 560) ----
+    val steps = dayOf("steps")
     val actSource = steps?.let { sourceLabelFor(it.source) } ?: "Fitbit Air"
-    val trainingMin = latestOf("cardio_training_min", "strength_training_min")
+    val trainingMin = dayOf("cardio_training_min", "strength_training_min")
     val activeMin: LatestValue? = run {
-        // Minuti attivi = somma dei minuti di allenamento DELLO STESSO
-        // giorno (nella vista per data: del giorno scelto); mai somme
-        // tra giorni diversi.
-        val snap = history.filter { exactDate == null || it.recordDate == exactDate }
-            .sortedByDescending { it.recordDate }.firstOrNull {
-                it.value("cardio_training_min") != null || it.value("strength_training_min") != null
-            } ?: return@run null
+        // Minuti attivi = somma dei minuti di allenamento DEL GIORNO
+        // IN VISTA; giorno senza allenamento = nessun valore (N/D),
+        // mai i minuti dell'ultima seduta di un altro giorno.
+        val snap = history.filter { it.recordDate == referenceIso }.firstOrNull {
+            it.value("cardio_training_min") != null || it.value("strength_training_min") != null
+        } ?: return@run null
         val total = (snap.value("cardio_training_min") ?: 0.0) + (snap.value("strength_training_min") ?: 0.0)
         LatestValue(total, snap.recordDate, trainingMin?.source ?: "health_connect")
     }
@@ -315,7 +337,7 @@ fun buildDashboard(
         title = "ATTIVITÀ", sourceLabel = actSource,
         big = listOf(
             metric("Passi", steps, intFmt()),
-            metric("Distanza", latestOf("distance_km"), decFmt(" km")),
+            metric("Distanza", dayOf("distance_km"), decFmt(" km")),
             // Lotto 547: col motore attivo le kcal in vista sono le
             // CONSUMATE finora (BMR pro-rata + attive reali), LED dalla
             // data del record attive. Senza motore resta il totale
@@ -323,26 +345,26 @@ fun buildDashboard(
             // record, mai da passi/distanza).
             if (energyBalance != null) DashMetric("Kcal consumate", fmtIntIT(energyBalance.soFarKcal),
                 freshnessForValue(true, activeKcalLatest?.date, referenceIso))
-            else metric("Kcal totali", latestOf("total_calories_kcal"), intFmt()),
+            else metric("Kcal totali", dayOf("total_calories_kcal"), intFmt()),
         ),
         rows = actRows,
     )
 
-    // ---- SALUTE (Fitbit Air) ----
-    val healthSource = latestOf("resting_hr_bpm")?.let { sourceLabelFor(it.source) } ?: "Fitbit Air"
+    // ---- SALUTE (Fitbit Air) — SOLO giorno in vista (lotto 560) ----
+    val healthSource = dayOf("resting_hr_bpm")?.let { sourceLabelFor(it.source) } ?: "Fitbit Air"
     val salute = DashSection(
         title = "SALUTE", sourceLabel = healthSource,
         rows = listOf(
-            metric("FC a riposo", latestOf("resting_hr_bpm"), intFmt(" bpm")),
-            metric("HRV (RMSSD)", latestOf("hrv_ms"), intFmt(" ms")),
-            metric("SpO2 media notte", latestOf("spo2_percent"), decFmt(" %")),
-            metric("Respiro", latestOf("respiratory_rate"), decFmt(" /min")),
+            metric("FC a riposo", dayOf("resting_hr_bpm"), intFmt(" bpm")),
+            metric("HRV (RMSSD)", dayOf("hrv_ms"), intFmt(" ms")),
+            metric("SpO2 media notte", dayOf("spo2_percent"), decFmt(" %")),
+            metric("Respiro", dayOf("respiratory_rate"), decFmt(" /min")),
         ),
     )
 
-    // ---- SONNO (Fitbit Air): fasi dalla stessa notte della durata ----
-    val sleepSnap = history.filter { exactDate == null || it.recordDate == exactDate }
-        .sortedByDescending { it.recordDate }
+    // ---- SONNO (Fitbit Air): SOLO la notte del giorno in vista
+    // (lotto 560); fasi dalla stessa notte della durata ----
+    val sleepSnap = history.filter { it.recordDate == referenceIso }
         .firstOrNull { it.value("sleep_duration_min") != null }
     val sleepKind = freshnessFor(sleepSnap?.recordDate, referenceIso)
     fun sleepMetric(label: String, value: Double?, format: (Double) -> String) =

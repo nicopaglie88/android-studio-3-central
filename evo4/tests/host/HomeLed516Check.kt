@@ -29,8 +29,17 @@ fun main() {
     val distanza = attivita.big.first { it.label == "Distanza" }
     val kcal = attivita.big.first { it.label == "Kcal totali" }
     check(passi.fresh == FreshKind.FRESH && distanza.fresh == FreshKind.FRESH) { "passi/distanza di oggi verdi: $passi $distanza" }
-    check(kcal.valueText == "3.769" && kcal.fresh == FreshKind.STALE && !kcal.fresh.ledGreen() && kcal.ledBand == LedBand.RED) {
-        "kcal di ieri: valore ultimo reale ma LED rosso per-metrica, mai verde per passi/distanza: $kcal" }
+    // AGGIORNATO al lotto 560 (regola di Nicola 2026-12-25 13:30):
+    // fuori da CORPO/BIA nessun valore ereditato da altri giorni —
+    // le kcal di ieri in vista di oggi sono N/D con LED rosso; nella
+    // vista del 23 compaiono invece le sue kcal con LED verde.
+    check(kcal.valueText == "N/D" && kcal.fresh == FreshKind.MISSING && kcal.ledBand == LedBand.RED) {
+        "kcal solo di ieri: in vista di oggi N/D rosso (regola 560), mai ereditate: $kcal" }
+    val dash23 = buildDashboard(listOf(d23, d24), todayIso, DayDiary("2026-12-23", emptyList()), null,
+        selectedIso = "2026-12-23")
+    val kcal23 = dash23.sections.first { it.title == "ATTIVITÀ" }.big.first { it.label == "Kcal totali" }
+    check(kcal23.valueText == "3.769" && kcal23.fresh == FreshKind.FRESH) {
+        "nella vista del 23 le SUE kcal compaiono verdi: $kcal23" }
 
     val sonno = dash.sections.first { it.title == "SONNO" }
     val durata = sonno.big.first { it.label == "Durata" }
