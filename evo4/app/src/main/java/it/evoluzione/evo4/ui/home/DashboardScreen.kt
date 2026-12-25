@@ -1,12 +1,13 @@
 package it.evoluzione.evo4.ui.home
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.DirectionsRun
+import androidx.compose.material.icons.filled.DirectionsWalk
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material3.*
@@ -14,17 +15,30 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import it.evoluzione.evo4.ui.theme.EvoTokens
 
 /**
- * Pagina DASHBOARD (lotto 582, mockup approvato 07-Dashboard-EVO4):
- * UNA sola facciata, NESSUNO scorrimento. Tutti i valori vengono
- * dalla dashboard Home gia' calcolata (motore tempo reale): qui
- * solo rendering. Ogni blocco e' toccabile e porta al dettaglio.
+ * Pagina DASHBOARD DINAMICA «MIX2» (lotto 593, mockup approvato
+ * «11-Dashboard-mix-macro-nel-bilancio.png», Nicola 2026-12-25
+ * 18:16-18:30): UNA sola facciata, NESSUNO scorrimento.
+ * - Riquadro BILANCIO unico con sfumatura verde-blu: ANELLO del
+ *   dispendio a sinistra, DEFICIT/SURPLUS atteso a destra, barre
+ *   Consumate vs Assunte e MACRO DENTRO il riquadro (colori del
+ *   mockup: proteine azzurro, carboidrati giallo, grassi viola).
+ * - Griglia: PESO (sparkline 7 giorni + chip delta), PASSI-DISTANZA,
+ *   MINUTI (cuore rosso cardio, manubrio verde pesi), SONNO-SALUTE.
+ * - Barre orarie dei passi: SOLO se i campioni orari esistono; il
+ *   summary non li porta, quindi qui solo numero e distanza (onesto).
+ * Ogni riquadro e' toccabile verso il dettaglio (rotte lotto 587).
  */
 @Composable
 fun DashboardScreen(
@@ -37,16 +51,14 @@ fun DashboardScreen(
     Column(
         Modifier.fillMaxSize().background(EvoTokens.Bg).statusBarsPadding()
             .padding(horizontal = HomeDensity.SCREEN_H_PADDING_DP.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(9.dp),
     ) {
         Text(DashboardLogic.LABEL, style = MaterialTheme.typography.headlineSmall,
             color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
         HomeRefreshBar(dash) { onRefresh() }
-        // Allenamento attivo: solo se una sessione e' davvero in corso
-        // (hero «Riprendi» della Home, stesso dato reale).
         if (state.hero.kind == HeroKind.RESUME_WORKOUT) {
             Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(EvoTokens.Surface)
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0xFF14231A))
                     .border(1.dp, EvoTokens.Primary, RoundedCornerShape(12.dp))
                     .clickable { onNavigate(DashboardLogic.tapRouteFor(DashboardLogic.Block.ACTIVE_WORKOUT)) }.padding(horizontal = 13.dp, vertical = 9.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -57,100 +69,203 @@ fun DashboardScreen(
                 Text("›", color = EvoTokens.Primary, fontWeight = FontWeight.Bold)
             }
         }
-        // BILANCIO: delta atteso in grande + tre celle + macro.
+        // ---- BILANCIO unico con sfumatura, anello e macro dentro ----
         Column(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(EvoTokens.Surface)
-                .clickable { onNavigate(DashboardLogic.tapRouteFor(DashboardLogic.Block.BALANCE)) }.padding(12.dp),
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
+                .background(Brush.horizontalGradient(listOf(Color(0xFF173D27), Color(0xFF122A3D))))
+                .border(1.dp, EvoTokens.Primary.copy(alpha = 0.35f), RoundedCornerShape(18.dp))
+                .clickable { onNavigate(DashboardLogic.tapRouteFor(DashboardLogic.Block.BALANCE)) }
+                .padding(horizontal = 14.dp, vertical = 11.dp),
         ) {
-            Text("BILANCIO DI OGGI", style = MaterialTheme.typography.labelLarge.copy(letterSpacing = 1.6.sp),
-                color = EvoTokens.Gold, fontWeight = FontWeight.Bold)
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(DashboardLogic.deltaText(sum?.deltaKcal),
-                    style = MaterialTheme.typography.displaySmall, color = EvoTokens.Silver, fontWeight = FontWeight.ExtraBold)
-                Text(DashboardLogic.deltaTag(sum?.deltaKcal), color = EvoTokens.Primary, fontWeight = FontWeight.Bold)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                RingBox(DashboardLogic.ringPercent(sum?.soFarKcal, sum?.projectedKcal))
+                Column(Modifier.weight(1f)) {
+                    Text(DashboardLogic.deltaTag(sum?.deltaKcal),
+                        style = MaterialTheme.typography.labelLarge.copy(letterSpacing = 1.6.sp),
+                        color = Color(0xFF9BE8BE), fontWeight = FontWeight.Bold)
+                    Text(DashboardLogic.deltaText(sum?.deltaKcal),
+                        style = MaterialTheme.typography.displaySmall, color = Color.White, fontWeight = FontWeight.ExtraBold)
+                    Text("a fine giornata · presunte ${sum?.projectedKcal?.let { fmtIntIT(it) } ?: "N/D"} kcal in 24 h",
+                        style = MaterialTheme.typography.bodySmall, color = Color(0xFFB9C6D4))
+                }
             }
-            Text("A fine giornata: dispendio presunto − calorie assunte",
-                style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
-            Spacer(Modifier.height(8.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                DashCell(Modifier.weight(1f), sum?.soFarKcal?.let { "${fmtIntIT(it)} kcal" } ?: "N/D", "Consumate finora")
-                DashCell(Modifier.weight(1f), sum?.projectedKcal?.let { "${fmtIntIT(it)} kcal" } ?: "N/D", "Presunte fine giornata")
-                DashCell(Modifier.weight(1f), sum?.let { "${fmtIntIT(it.intakeKcal)} kcal" } ?: "N/D", "Assunte finora")
-            }
+            Spacer(Modifier.height(9.dp))
+            HorizontalDivider(color = Color.White.copy(alpha = 0.13f))
+            VsBar("Consumate finora", sum?.soFarKcal, EvoTokens.Primary,
+                DashboardLogic.vsFraction(sum?.soFarKcal, sum?.projectedKcal))
+            VsBar("Assunte finora", sum?.intakeKcal, EvoTokens.Gold,
+                DashboardLogic.vsFraction(sum?.intakeKcal, sum?.projectedKcal))
             if (sum != null) {
-                Spacer(Modifier.height(8.dp))
-                MacroBar("Proteine", sum.proteinG, sum.proteinGoalG)
-                MacroBar("Carboidrati", sum.carbsG, sum.carbsGoalG)
-                MacroBar("Grassi", sum.fatG, sum.fatGoalG)
+                Spacer(Modifier.height(7.dp))
+                HorizontalDivider(color = Color.White.copy(alpha = 0.13f))
+                Spacer(Modifier.height(6.dp))
+                Text("MACRO ASSUNTI / OBIETTIVO",
+                    style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.3.sp),
+                    color = Color(0xFF9BE8BE), fontWeight = FontWeight.Bold)
+                MacroBar592("Proteine", sum.proteinG, sum.proteinGoalG, Color(0xFF4DA3E8))
+                MacroBar592("Carboidrati", sum.carbsG, sum.carbsGoalG, Color(0xFFE8B54D))
+                MacroBar592("Grassi", sum.fatG, sum.fatGoalG, Color(0xFFB07FE8))
             }
         }
-        // Peso · Passi · Distanza dalle sezioni reali della Home.
-        // Ogni cella e' toccabile verso il suo dettaglio (lotto 587,
-        // spec. approvata: ogni blocco della Dashboard porta al dettaglio).
+        // ---- Griglia: PESO | PASSI-DISTANZA ----
         val corpo = dash?.sections?.firstOrNull { it.title == "CORPO" }
         val attivita = dash?.sections?.firstOrNull { it.title == "ATTIVITÀ" }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            DashCell(Modifier.weight(1f).clickable { onNavigate(DashboardLogic.tapRouteFor(DashboardLogic.Block.WEIGHT)) },
-                corpo?.big?.getOrNull(0)?.valueText ?: "N/D", "Peso")
-            DashCell(Modifier.weight(1f).clickable { onNavigate(DashboardLogic.tapRouteFor(DashboardLogic.Block.STEPS)) },
-                attivita?.big?.getOrNull(0)?.valueText ?: "N/D", "Passi")
-            DashCell(Modifier.weight(1f).clickable { onNavigate(DashboardLogic.tapRouteFor(DashboardLogic.Block.DISTANCE)) },
-                attivita?.big?.getOrNull(1)?.valueText ?: "N/D", "Distanza")
-        }
-        // Minuti attivi: SOLE icone (cuore rosso = cardio, manubrio
-        // verde = pesi, colori fissati da Nicola) e minuti.
-        Row(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(EvoTokens.Surface)
-                .clickable { onNavigate(DashboardLogic.tapRouteFor(DashboardLogic.Block.ACTIVE_MINUTES)) }.padding(horizontal = 14.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(22.dp),
-        ) {
-            Text("MINUTI ATTIVI", style = MaterialTheme.typography.labelLarge.copy(letterSpacing = 1.4.sp),
-                color = EvoTokens.Gold, fontWeight = FontWeight.Bold)
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                Icon(Icons.Filled.Favorite, contentDescription = "Cardio", tint = Color(0xFFE5484D))
-                Text(DashboardLogic.minutesText(sum?.cardioMin), color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(11.dp)) {
+            Column(
+                Modifier.weight(1f).clip(RoundedCornerShape(18.dp)).background(EvoTokens.Surface)
+                    .border(1.dp, EvoTokens.Divider, RoundedCornerShape(18.dp))
+                    .clickable { onNavigate(DashboardLogic.tapRouteFor(DashboardLogic.Block.WEIGHT)) }.padding(12.dp),
+            ) {
+                Text("PESO", style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.3.sp),
+                    color = EvoTokens.SilverDim, fontWeight = FontWeight.Bold)
+                Text(corpo?.big?.getOrNull(0)?.valueText ?: "N/D",
+                    style = MaterialTheme.typography.headlineMedium, color = Color.White, fontWeight = FontWeight.ExtraBold)
+                val spark = sum?.weightSpark
+                if (spark != null && spark.available) {
+                    SparkCanvas(spark)
+                    val chip = DashboardLogic.weightDeltaChipText(spark)
+                    if (chip != null) {
+                        val drop = DashboardLogic.weightDeltaIsDrop(spark)
+                        Text(chip, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold,
+                            color = if (drop) EvoTokens.Primary else EvoTokens.Danger,
+                            modifier = Modifier.padding(top = 5.dp).clip(RoundedCornerShape(8.dp))
+                                .background(if (drop) Color(0xFF123B2A) else Color(0xFF3B2323)).padding(horizontal = 8.dp, vertical = 3.dp))
+                    }
+                }
             }
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                Icon(Icons.Filled.FitnessCenter, contentDescription = "Pesi", tint = Color(0xFF2FCE7E))
-                Text(DashboardLogic.minutesText(sum?.strengthMin), color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
+            Column(
+                Modifier.weight(1f).clip(RoundedCornerShape(18.dp)).background(EvoTokens.Surface)
+                    .border(1.dp, EvoTokens.Divider, RoundedCornerShape(18.dp))
+                    .clickable { onNavigate(DashboardLogic.tapRouteFor(DashboardLogic.Block.STEPS)) }.padding(12.dp),
+            ) {
+                Text("PASSI · DISTANZA", style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.3.sp),
+                    color = EvoTokens.SilverDim, fontWeight = FontWeight.Bold)
+                Text(attivita?.big?.getOrNull(0)?.valueText ?: "N/D",
+                    style = MaterialTheme.typography.headlineMedium, color = Color.White, fontWeight = FontWeight.ExtraBold)
+                Text("${attivita?.big?.getOrNull(1)?.valueText ?: "N/D"} percorsi oggi",
+                    style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim,
+                    modifier = Modifier.clickable { onNavigate(DashboardLogic.tapRouteFor(DashboardLogic.Block.DISTANCE)) })
             }
-            Spacer(Modifier.weight(1f))
-            Icon(Icons.Filled.DirectionsRun, contentDescription = null, tint = EvoTokens.SilverDim)
         }
-        // Salute · Sonno compatto.
-        Row(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(EvoTokens.Surface)
-                .clickable { onNavigate(DashboardLogic.tapRouteFor(DashboardLogic.Block.HEALTH_SLEEP)) }.padding(horizontal = 14.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text("SALUTE · SONNO", style = MaterialTheme.typography.labelLarge.copy(letterSpacing = 1.4.sp),
-                color = EvoTokens.Gold, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.width(14.dp))
-            Text(sum?.sleepText ?: "N/D", style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver)
+        // ---- Griglia: MINUTI | SONNO-SALUTE ----
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(11.dp)) {
+            Row(
+                Modifier.weight(1f).clip(RoundedCornerShape(18.dp)).background(EvoTokens.Surface)
+                    .border(1.dp, EvoTokens.Divider, RoundedCornerShape(18.dp))
+                    .clickable { onNavigate(DashboardLogic.tapRouteFor(DashboardLogic.Block.ACTIVE_MINUTES)) }
+                    .padding(12.dp),
+                horizontalArrangement = Arrangement.SpaceAround, verticalAlignment = Alignment.CenterVertically,
+            ) {
+                MinuteCell { Icon(Icons.Filled.Favorite, contentDescription = "Cardio", tint = Color(0xFFE5484D)) }
+                Text(DashboardLogic.minutesText(sum?.cardioMin), color = Color.White, fontWeight = FontWeight.Bold)
+                MinuteCell { Icon(Icons.Filled.FitnessCenter, contentDescription = "Pesi", tint = Color(0xFF2FCE7E)) }
+                Text(DashboardLogic.minutesText(sum?.strengthMin), color = Color.White, fontWeight = FontWeight.Bold)
+                if (state.hero.kind == HeroKind.RESUME_WORKOUT) {
+                    MinuteCell { Icon(Icons.Filled.DirectionsWalk, contentDescription = "In corso", tint = EvoTokens.Silver) }
+                    Text("attivo", color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodySmall)
+                }
+            }
+            Column(
+                Modifier.weight(1f).clip(RoundedCornerShape(18.dp)).background(EvoTokens.Surface)
+                    .border(1.dp, EvoTokens.Divider, RoundedCornerShape(18.dp))
+                    .clickable { onNavigate(DashboardLogic.tapRouteFor(DashboardLogic.Block.HEALTH_SLEEP)) }.padding(12.dp),
+            ) {
+                Text("SONNO · SALUTE", style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.3.sp),
+                    color = EvoTokens.SilverDim, fontWeight = FontWeight.Bold)
+                HealthRow("Sonno", buildString {
+                    append(sum?.sleepText?.substringBefore(" ·") ?: "N/D")
+                    sum?.sleepEffPct?.let { append(" · ${it.toInt()}%") }
+                })
+                HealthRow("FC riposo", sum?.restingHrBpm?.let { "${fmtIntIT(it)} bpm" } ?: "N/D")
+                HealthRow("HRV · SpO2", buildString {
+                    append(sum?.hrvMs?.let { "${fmtIntIT(it)} ms" } ?: "N/D")
+                    sum?.spo2Pct?.let { append(" · ${fmtIntIT(it)}%") }
+                })
+            }
         }
         Spacer(Modifier.height(FLOATING_BAR_CONTENT_CLEARANCE_DP.dp))
     }
 }
 
 @Composable
-private fun DashCell(modifier: Modifier, value: String, caption: String) {
-    Column(modifier) {
-        Text(value, style = MaterialTheme.typography.titleLarge, color = EvoTokens.Silver,
-            fontWeight = FontWeight.Bold, maxLines = 1)
-        Text(caption, style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
+private fun RingBox(percent: Int?) {
+    Box(Modifier.size(100.dp), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.fillMaxSize()) {
+            val stroke = 11.dp.toPx()
+            val inset = stroke / 2
+            val arcSize = Size(size.width - stroke, size.height - stroke)
+            drawArc(color = Color.White.copy(alpha = 0.16f), startAngle = -90f, sweepAngle = 360f,
+                useCenter = false, topLeft = Offset(inset, inset), size = arcSize, style = Stroke(stroke))
+            if (percent != null) {
+                drawArc(color = Color(0xFF2FCE7E), startAngle = -90f, sweepAngle = percent * 3.6f,
+                    useCenter = false, topLeft = Offset(inset, inset), size = arcSize,
+                    style = Stroke(stroke, cap = StrokeCap.Round))
+            }
+        }
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(percent?.let { "$it%" } ?: "N/D", color = Color.White,
+                fontWeight = FontWeight.ExtraBold, style = MaterialTheme.typography.titleLarge)
+            Text("del dispendio\ndi oggi", color = Color(0xFFB9C6D4),
+                style = MaterialTheme.typography.labelSmall, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        }
     }
 }
 
 @Composable
-private fun MacroBar(name: String, takenG: Double, goalG: Int) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        Text(name, style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver)
-        Text(DashboardLogic.macroText(takenG, goalG), style = MaterialTheme.typography.bodyMedium,
-            color = EvoTokens.Silver, fontWeight = FontWeight.SemiBold)
+private fun VsBar(label: String, valueKcal: Double?, color: Color, fraction: Float) {
+    Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+        Text(label, style = MaterialTheme.typography.bodySmall, color = Color(0xFFB9C6D4))
+        Text(valueKcal?.let { "${fmtIntIT(it)} kcal" } ?: "N/D",
+            style = MaterialTheme.typography.bodySmall, color = Color.White, fontWeight = FontWeight.Bold)
     }
-    LinearProgressIndicator(
-        progress = { DashboardLogic.macroFraction(takenG, goalG) },
-        color = EvoTokens.Primary, trackColor = EvoTokens.Divider,
-        modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp),
-    )
+    Box(Modifier.fillMaxWidth().padding(top = 3.dp).height(7.dp).clip(RoundedCornerShape(4.dp))
+        .background(Color.White.copy(alpha = 0.14f))) {
+        Box(Modifier.fillMaxWidth(fraction).fillMaxHeight().clip(RoundedCornerShape(4.dp)).background(color))
+    }
+}
+
+@Composable
+private fun MacroBar592(name: String, takenG: Double, goalG: Int, color: Color) {
+    Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+        Box(Modifier.size(9.dp).clip(RoundedCornerShape(3.dp)).background(color))
+        Text(name, style = MaterialTheme.typography.bodySmall, color = Color(0xFFE6EDF5), modifier = Modifier.width(82.dp))
+        Box(Modifier.weight(1f).height(6.dp).clip(RoundedCornerShape(3.dp)).background(Color.White.copy(alpha = 0.16f))) {
+            Box(Modifier.fillMaxWidth(DashboardLogic.macroFraction(takenG, goalG)).fillMaxHeight()
+                .clip(RoundedCornerShape(3.dp)).background(color))
+        }
+        Text(DashboardLogic.macroText(takenG, goalG), style = MaterialTheme.typography.bodySmall,
+            color = Color.White, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+@Composable
+private fun SparkCanvas(spark: WeekSparkline) {
+    Canvas(Modifier.fillMaxWidth().height(22.dp).padding(top = 4.dp)) {
+        val w = size.width; val h = size.height
+        val xs = spark.slots.indices.map { i -> if (spark.slots.size <= 1) w / 2 else w * i / (spark.slots.size - 1) }
+        for (seg in spark.segments) {
+            for (j in 0 until seg.size - 1) {
+                val a = seg[j]; val b = seg[j + 1]
+                val ya = spark.normalizedY[a] ?: continue; val yb = spark.normalizedY[b] ?: continue
+                drawLine(color = Color(0xFF4DA3E8),
+                    start = Offset(xs[a], h - (ya * h).toFloat()),
+                    end = Offset(xs[b], h - (yb * h).toFloat()),
+                    strokeWidth = 2.2.dp.toPx(), cap = StrokeCap.Round)
+            }
+        }
+    }
+}
+
+@Composable
+private fun MinuteCell(icon: @Composable () -> Unit) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) { icon() }
+}
+
+@Composable
+private fun HealthRow(k: String, v: String) {
+    Row(Modifier.fillMaxWidth().padding(top = 5.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+        Text(k, style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
+        Text(v, style = MaterialTheme.typography.bodySmall, color = Color.White, fontWeight = FontWeight.Bold)
+    }
 }

@@ -56,7 +56,7 @@ const val FLOATING_BAR_BACKGROUND_ALPHA: Float = 0.90f
  * rendeva le voci come puntini minuscoli (guasto visto sul campo).
  */
 const val FLOATING_BAR_ICON_SIZE_DP: Int = 26
-const val FLOATING_BAR_CENTER_SIZE_DP: Int = 60
+const val FLOATING_BAR_CENTER_SIZE_DP: Int = 62
 const val FLOATING_BAR_CENTER_ICON_SIZE_DP: Int = 30
 const val FLOATING_BAR_VERTICAL_PADDING_DP: Int = 4
 
