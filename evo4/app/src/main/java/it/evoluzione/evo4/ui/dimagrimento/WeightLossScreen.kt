@@ -69,11 +69,8 @@ fun WeightLossScreen(
                 Text(state.statusText, style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Gold)
                 Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
                 Text(
-                    "Ritmo e traguardo sono calcolati solo dai pesi dichiarati qui e salvati " +
-                        "in locale su questo dispositivo. La lettura automatica dalla bilancia " +
-                        "Zepp / Health Connect non e' ancora collegata a questa schermata, e " +
-                        "nemmeno i delta kcal giornalieri del diario: per questo il delta medio " +
-                        "qui sotto resta non calcolabile, mai presunto dai pasti.",
+                    "Ritmo e traguardo usano solo i pesi salvati qui. La bilancia e il diario " +
+                        "non sono ancora collegati a questa schermata: il delta medio resta non calcolabile.",
                     style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
                 state.savedMessage?.let { msg ->
                     Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
@@ -208,7 +205,7 @@ fun WeightLossScreen(
                 Text("Come funziona", style = MaterialTheme.typography.titleMedium,
                     color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
-                Text("Il ritmo e' la variazione tra primo e ultimo peso divisa per i giorni, in kg a settimana: serve almeno un secondo peso in una data diversa e non viene mai presunto da un singolo peso. Quando la lettura automatica dei pesi e i delta del diario saranno collegati, questa schermata li dichiarera' come fonte.",
+                Text("Il ritmo e' la variazione tra primo e ultimo peso divisa per i giorni, in kg a settimana: serve almeno un secondo peso in una data diversa.",
                     style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
             }
         }

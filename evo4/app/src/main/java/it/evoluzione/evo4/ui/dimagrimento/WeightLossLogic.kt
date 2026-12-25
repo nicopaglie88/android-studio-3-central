@@ -153,9 +153,9 @@ fun buildWeightLossState(
     val rateLine: String
     if (validPoints.size < 2 || currentDay == null) {
         rateReason = if (validPoints.isEmpty())
-            "ritmo non calcolabile: nessun peso valido dichiarato"
+            "ritmo non calcolabile: nessun peso valido"
         else
-            "ritmo non calcolabile: serve almeno un secondo peso in una data diversa, mai un ritmo presunto da un singolo peso"
+            "ritmo non calcolabile: serve almeno un secondo peso in una data diversa"
         rateLine = "Ritmo: $rateReason"
     } else {
         val firstDay = sortedDays.first()

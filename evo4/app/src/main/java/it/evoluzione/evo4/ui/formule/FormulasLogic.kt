@@ -138,9 +138,9 @@ fun buildFormulasState(
         val m = modSet.values[spec.id]
         val changed = b != null && m != null && b != m
         CoefficientResult(spec, b, m, changed, when {
-            b == null && m == null -> "${spec.label}: base e modificato NON dichiarati, mai presunti"
-            b == null -> "${spec.label}: base NON dichiarata, mai presunta (modificato dichiarato $m ${spec.unit})"
-            m == null -> "${spec.label}: modificato NON dichiarato, mai presunto (base dichiarata $b ${spec.unit})"
+            b == null && m == null -> "${spec.label}: base e valore modificato non impostati"
+            b == null -> "${spec.label}: base non impostata (valore modificato $m ${spec.unit})"
+            m == null -> "${spec.label}: valore modificato non impostato (base $b ${spec.unit})"
             changed -> "${spec.label}: da $b a $m ${spec.unit} (modificato dichiarato)"
             else -> "${spec.label}: $b ${spec.unit}, invariato tra base e modificato dichiarati"
         })
@@ -150,9 +150,9 @@ fun buildFormulasState(
         inputs.intakeKcal >= 0.0 && inputs.baseRequirementKcal >= 0.0 && inputs.dailySteps >= 0 && inputs.cardioMinutes >= 0
     val allDeclared = baseSet.values.size == FormulaCoefficientsSpec.size && modSet.values.size == FormulaCoefficientsSpec.size
     val blockedReason = when {
-        inputs == null -> "dati del giorno di anteprima NON dichiarati: anteprima mai inventata"
-        !inputsValid -> "dati del giorno di anteprima non validi (negativi o non finiti): anteprima mai calcolata su dati corretti in silenzio"
-        !allDeclared -> "coefficienti base ${baseSet.values.size}/${FormulaCoefficientsSpec.size} e modificati ${modSet.values.size}/${FormulaCoefficientsSpec.size} dichiarati: anteprima solo con tutti i coefficienti dichiarati, mai presunti"
+        inputs == null -> "dati del giorno mancanti: nessuna anteprima"
+        !inputsValid -> "dati del giorno non validi (negativi o non finiti): nessuna anteprima"
+        !allDeclared -> "coefficienti impostati: base ${baseSet.values.size}/${FormulaCoefficientsSpec.size}, modificati ${modSet.values.size}/${FormulaCoefficientsSpec.size}: l'anteprima richiede tutti i coefficienti"
         else -> null
     }
     val preview = if (blockedReason == null && inputs != null) {
@@ -161,22 +161,22 @@ fun buildFormulasState(
         val baseDelta = inputs.intakeKcal - baseReq
         val modDelta = inputs.intakeKcal - modReq
         DeltaPreview(baseReq, modReq, baseDelta, modDelta, modDelta - baseDelta,
-            "Anteprima dai soli dati dichiarati: fabbisogno base $baseReq kcal -> modificato $modReq kcal; " +
+            "Anteprima: fabbisogno base $baseReq kcal -> modificato $modReq kcal; " +
                 "delta (introiti - fabbisogno) $baseDelta -> $modDelta kcal; effetto sul delta ${modDelta - baseDelta} kcal")
     } else null
 
     val complete = preview != null && unknown == 0 && duplicates == 0 && outOfRange == 0
     val statusText = buildString {
-        append("Formule e coefficienti dichiarati: base ${baseSet.values.size}/${FormulaCoefficientsSpec.size}, ")
+        append("Formule e coefficienti: base ${baseSet.values.size}/${FormulaCoefficientsSpec.size}, ")
         append("modificati ${modSet.values.size}/${FormulaCoefficientsSpec.size}")
         append(" (${results.count { it.changed }} modificati rispetto alla base)")
         if (unknown > 0) append("; $unknown id sconosciuti rifiutati")
         if (duplicates > 0) append("; $duplicates duplicati rifiutati (vale la prima dichiarazione)")
         if (outOfRange > 0) append("; $outOfRange valori fuori intervallo rifiutati, mai limitati in silenzio")
         if (preview != null) append("; ").append(preview.statusText)
-        else append("; anteprima NON calcolata: $blockedReason")
-        append(if (complete) "; formule complete sui dati dichiarati" else "; formule complete NON dichiarate: restano i punti elencati sopra")
-        append("; applicazione reale ai calcoli dell'app NON collegata, dichiarata: il fabbisogno reale resta quello del backend")
+        else append("; nessuna anteprima: $blockedReason")
+        append(if (complete) "; formule complete" else "; formule incomplete: restano i punti elencati sopra")
+        append("; questi coefficienti non sono ancora applicati ai calcoli dell'app")
     }
     return FormulasState(results, baseSet.values.size, modSet.values.size, FormulaCoefficientsSpec.size,
         unknown, duplicates, outOfRange, preview, blockedReason, false, complete, statusText)

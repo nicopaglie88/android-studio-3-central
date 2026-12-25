@@ -48,11 +48,11 @@ fun main() {
     val empty = buildFormulasState(emptyList(), emptyList(), null)
     check(!empty.complete && empty.preview == null && empty.coefficients.all { it.baselineValue == null && it.modifiedValue == null }) { "vuoto onesto: ${empty.statusText}" }
     val noInputs = buildFormulasState(baseline, modified, null)
-    check(noInputs.preview == null && noInputs.previewBlockedReason!!.contains("NON dichiarati")) { "senza dati del giorno: nessuna anteprima inventata" }
+    check(noInputs.preview == null && noInputs.previewBlockedReason!!.contains("dati del giorno mancanti")) { "senza dati del giorno: nessuna anteprima inventata" }
     val badInputs = buildFormulasState(baseline, modified, DeltaPreviewInputs(-1.0, 1800.0, 8000, 30))
     check(badInputs.preview == null && badInputs.previewBlockedReason!!.contains("non validi")) { "dati del giorno negativi: anteprima mai calcolata" }
     val partial = buildFormulasState(baseline, modified.drop(1), inputs)
-    check(partial.preview == null && partial.declaredModified == 2 && partial.statusText.contains("mai presunti")) { "parziale onesto 2/3 modificati: ${partial.statusText}" }
+    check(partial.preview == null && partial.declaredModified == 2 && partial.statusText.contains("l'anteprima richiede tutti i coefficienti")) { "parziale onesto 2/3 modificati: ${partial.statusText}" }
 
     check(parseCoefficients(serializeCoefficients(modified)) == modified) { "roundtrip coefficienti esatto" }
     check(parseCoefficients("Rotto|x\nkcal_1000_passi|50\nkcal_1000_passi|60\nsconosciuto|1\nkcal_minuto_cardio|10,5") ==
