@@ -46,6 +46,33 @@ fun buildMisuraState(snapshot: DaySnapshot): MisuraState = MisuraState(
     waterLiters = snapshot.value(WATER_CODE),
 )
 
+/**
+ * Bozza LOCALE dei campi testo di Misura/Acqua (lotto 556 — propagazione
+ * della regola del lotto 554, guasto provato sul campo il 2026-12-25
+ * sulla build 852 in Impostazioni): i campi erano legati con
+ * `remember(state.weightKg)` / `remember(state.waterLiters)`, cosi' una
+ * ripubblicazione dello stato (es. il salvataggio dell'acqua ricarica lo
+ * snapshot e cambia waterLiters) REINIZIALIZZAVA anche il campo peso e
+ * cancellava il testo non salvato. Regola: la bozza nasce UNA volta
+ * (campi vuoti, come da disegno della schermata: si scrive il nuovo
+ * valore, non si modifica il salvato), vive in locale mentre Nicola
+ * scrive e viene applicata SOLO dai pulsanti di salvataggio; una
+ * ripubblicazione dello stato salvato non la sovrascrive MAI.
+ */
+data class MisuraFieldDrafts(
+    val weight: String = "",
+    val waterMl: String = "",
+)
+
+/** Bozza iniziale: campi vuoti (la schermata chiede il NUOVO valore). */
+fun draftsFromMisuraState(state: MisuraState): MisuraFieldDrafts = MisuraFieldDrafts()
+
+/**
+ * Stato salvato ripubblicato mentre l'utente scrive: la bozza in corso
+ * VINCE sempre, invariata. Solo un salvataggio esplicito la applica.
+ */
+fun misuraDraftsAfterSavedState(draft: MisuraFieldDrafts, saved: MisuraState): MisuraFieldDrafts = draft
+
 private fun parseDecimalIT(text: String): Double? {
     val v = text.trim().replace(',', '.').toDoubleOrNull() ?: return null
     return if (v.isNaN() || v.isInfinite()) null else v

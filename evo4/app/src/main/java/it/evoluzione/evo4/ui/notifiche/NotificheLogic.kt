@@ -163,6 +163,36 @@ fun buildNotificheState(
     )
 }
 
+/**
+ * Bozza LOCALE dei campi orari silenziosi (lotto 556 — propagazione
+ * della regola del lotto 554, guasto provato sul campo il 2026-12-25
+ * sulla build 852 in Impostazioni): i campi erano legati con
+ * `remember(state.prefs.quietStartMin)` / `remember(...quietEndMin)`,
+ * cosi' una ripubblicazione delle preferenze salvate (es. il toggle di
+ * una categoria o dell'anteprima, che salva e ripubblica le prefs)
+ * REINIZIALIZZAVA i campi dagli orari salvati e cancellava l'orario
+ * digitato e non ancora salvato. Regola: la bozza nasce UNA volta dai
+ * valori salvati, vive in locale mentre Nicola scrive e viene applicata
+ * SOLO a «Salva orari silenziosi»; una ripubblicazione non la
+ * sovrascrive MAI.
+ */
+data class NotificheFieldDrafts(
+    val quietStart: String,
+    val quietEnd: String,
+)
+
+/** Bozza iniziale dai soli valori salvati (formattazione della schermata). */
+fun draftsFromPrefs(prefs: NotificationPrefs): NotificheFieldDrafts = NotificheFieldDrafts(
+    quietStart = formatMinuteOfDay(prefs.quietStartMin),
+    quietEnd = formatMinuteOfDay(prefs.quietEndMin),
+)
+
+/**
+ * Preferenze salvate ripubblicate mentre l'utente scrive: la bozza in
+ * corso VINCE sempre, invariata. Solo «Salva orari silenziosi» la applica.
+ */
+fun notificheDraftsAfterSavedState(draft: NotificheFieldDrafts, saved: NotificationPrefs): NotificheFieldDrafts = draft
+
 // --- Persistenza locale preferenze (passo 49: schermata) ---
 
 /** «22:00» da minuti dal mezzanotte; fuori range = testo dichiarato non valido. */

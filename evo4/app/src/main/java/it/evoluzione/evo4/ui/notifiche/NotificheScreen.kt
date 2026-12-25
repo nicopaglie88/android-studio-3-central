@@ -41,8 +41,13 @@ fun NotificheScreen(
     onSetShowPreview: (Boolean) -> Unit = {},
     onSaveQuietWindow: (String, String) -> Unit = { _, _ -> },
 ) {
-    var quietStart by remember(state.prefs.quietStartMin) { mutableStateOf(formatMinuteOfDay(state.prefs.quietStartMin)) }
-    var quietEnd by remember(state.prefs.quietEndMin) { mutableStateOf(formatMinuteOfDay(state.prefs.quietEndMin)) }
+    // Lotto 556 (propagazione regola 554): bozza LOCALE nata UNA volta dai
+    // valori salvati e mai piu' riletta dalle prefs ripubblicate (un toggle
+    // categoria/anteprima non cancella piu' l'orario digitato non salvato);
+    // si applica solo a «Salva orari silenziosi».
+    val initialNotificheDrafts = remember { draftsFromPrefs(state.prefs) }
+    var quietStart by remember { mutableStateOf(initialNotificheDrafts.quietStart) }
+    var quietEnd by remember { mutableStateOf(initialNotificheDrafts.quietEnd) }
     Scaffold(containerColor = EvoTokens.Bg) { padding ->
         Column(
             Modifier.padding(padding).verticalScroll(rememberScrollState())

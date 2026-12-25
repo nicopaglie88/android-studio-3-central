@@ -44,8 +44,13 @@ fun MisuraScreen(
     onSaveWeight: (String) -> Unit = {},
     onAddWater: (String) -> Unit = {},
 ) {
-    var weight by remember(state.weightKg) { mutableStateOf("") }
-    var waterMl by remember(state.waterLiters) { mutableStateOf("") }
+    // Lotto 556 (propagazione regola 554): bozza LOCALE nata UNA volta e
+    // mai piu' riletta dallo stato salvato: una ripubblicazione di state
+    // (salvataggio acqua/peso, ricarica snapshot) non cancella piu' il
+    // testo non salvato nell'altro campo; si applica solo ai pulsanti.
+    val initialMisuraDrafts = remember { draftsFromMisuraState(state) }
+    var weight by remember { mutableStateOf(initialMisuraDrafts.weight) }
+    var waterMl by remember { mutableStateOf(initialMisuraDrafts.waterMl) }
     Scaffold(containerColor = EvoTokens.Bg) { padding ->
         Column(
             Modifier.padding(padding).verticalScroll(rememberScrollState())
