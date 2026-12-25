@@ -33,7 +33,7 @@
         <package android:name="com.google.android.apps.healthdata" />
     </queries>
 
-    <application android:label="EVO 4.0" android:theme="@style/Theme.Evo4">
+    <application android:label="EVO 4.0" android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher_round" android:theme="@style/Theme.Evo4">
         <activity android:name=".MainActivity" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
