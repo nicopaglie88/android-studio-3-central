@@ -1,12 +1,12 @@
 import it.evoluzione.evo4.ui.prove.*
-/** Lotto 537: checklist estesa alle novita' 838 (531/532), 839 (533/534) e 840 (535/536) — 37 voci, nuove voci NON verificate, dichiarazioni salvate restano valide. */
+/** Lotto 537: checklist estesa alle novita' 838 (531/532), 839 (533/534) e 840 (535/536) — 40 voci, nuove voci NON verificate, dichiarazioni salvate restano valide. */
 fun main() {
-    check(RemoteNoveltiesChecklist.size == 37) { "voci attese 37: ${RemoteNoveltiesChecklist.size}" }
+    check(RemoteNoveltiesChecklist.size == 40) { "voci attese 37: ${RemoteNoveltiesChecklist.size}" }
     val ids = RemoteNoveltiesChecklist.map { it.itemId }
-    check(ids.toSet().size == 37) { "id univoci" }
+    check(ids.toSet().size == 40) { "id univoci" }
     check(ids.indexOf("NOV-838-NOME-SCHEDA") > ids.indexOf("NOV-835-TEORICA")) { "838 dopo 835" }
     check(ids.indexOf("NOV-839-ELIMINA-SCHEDA") > ids.indexOf("NOV-838-MONITORAGGIO")) { "ordine 839" }
-    check(ids.last() == "NOV-840-SCHEDA-DETTAGLIO") { "dettaglio scheda in coda: ${ids.last()}" }
+    check(ids.indexOf("NOV-840-SCHEDA-DETTAGLIO") > ids.indexOf("NOV-840-PESI-SCELTA")) { "dettaglio scheda dopo scelta PESI (coda estesa dal lotto 541)" }
     check(RemoteNoveltiesChecklist.single { it.itemId == "NOV-838-NOME-SCHEDA" }.expected.contains("nome del file scelto")) { "atteso nome scheda" }
     check(RemoteNoveltiesChecklist.single { it.itemId == "NOV-838-MONITORAGGIO" }.expected.contains("NON si chiude")) { "atteso monitoraggio senza crash" }
     check(RemoteNoveltiesChecklist.single { it.itemId == "NOV-839-ELIMINA-SCHEDA" }.expected.contains("4/30")) { "atteso conteggi per scheda" }
@@ -15,9 +15,9 @@ fun main() {
     check(RemoteNoveltiesChecklist.single { it.itemId == "NOV-840-SCHEDA-DETTAGLIO" }.expected.contains("pausa in secondi")) { "atteso dettaglio scheda" }
     val legacy = parseRemoteNoveltiesVerified("NOV-835-TEORICA\nNOV-784-LED")
     val st = buildRemoteNoveltiesState(legacy)
-    check(st.verifiedCount == 2 && st.statusText.contains("784-840") && st.statusText.contains("2/37")) { "stato legacy onesto: ${st.statusText}" }
+    check(st.verifiedCount == 2 && st.statusText.contains("784-841") && st.statusText.contains("2/40")) { "stato legacy onesto: ${st.statusText}" }
     check(st.verifiedIds.none { it.startsWith("NOV-838") || it.startsWith("NOV-839") || it.startsWith("NOV-840") }) { "nuove voci mai verificate per estensione" }
     val empty = buildRemoteNoveltiesState(emptyList())
-    check(empty.verifiedCount == 0 && !empty.allVerified && empty.statusText.contains("37 voci")) { "stato vuoto onesto: ${empty.statusText}" }
+    check(empty.verifiedCount == 0 && !empty.allVerified && empty.statusText.contains("40 voci")) { "stato vuoto onesto: ${empty.statusText}" }
     println("RemoteNovelties537Check OK")
 }

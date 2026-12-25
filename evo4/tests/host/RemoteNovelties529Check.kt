@@ -1,9 +1,9 @@
 import it.evoluzione.evo4.ui.prove.*
-/** Lotti 529/530: checklist estesa alle novita' 826/835 e scelta giorno (527/528) — 37 voci, nuove voci NON verificate; piano prove aggiornato. */
+/** Lotti 529/530: checklist estesa alle novita' 826/835 e scelta giorno (527/528) — 40 voci, nuove voci NON verificate; piano prove aggiornato. */
 fun main() {
-    check(RemoteNoveltiesChecklist.size == 37) { "voci attese 31: ${RemoteNoveltiesChecklist.size}" }
+    check(RemoteNoveltiesChecklist.size == 40) { "voci attese 31: ${RemoteNoveltiesChecklist.size}" }
     val ids = RemoteNoveltiesChecklist.map { it.itemId }
-    check(ids.toSet().size == 37) { "id univoci" }
+    check(ids.toSet().size == 40) { "id univoci" }
     check(ids.indexOf("NOV-826-RINNOVO") > ids.indexOf("NOV-825-HOME-AUTOSYNC")) { "826 dopo 825" }
     check(ids.indexOf("NOV-835-PDF-VERI") > ids.indexOf("NOV-835-DATA-HOME")) { "ordine 835" }
     check(ids.indexOf("NOV-835-TEORICA") > ids.indexOf("NOV-835-PDF-VERI")) { "teorica dopo PDF veri (estesa dal lotto 537)" }
@@ -15,10 +15,10 @@ fun main() {
     check(RemoteNoveltiesChecklist.single { it.itemId == "NOV-835-TEORICA" }.expected.contains("giornata scelta")) { "atteso teorica scelta" }
     val legacy = parseRemoteNoveltiesVerified("NOV-812-HC\nNOV-784-LED")
     val st = buildRemoteNoveltiesState(legacy)
-    check(st.verifiedCount == 2 && st.statusText.contains("784-840") && st.statusText.contains("2/37")) { "stato legacy onesto: ${st.statusText}" }
+    check(st.verifiedCount == 2 && st.statusText.contains("784-841") && st.statusText.contains("2/40")) { "stato legacy onesto: ${st.statusText}" }
     check(st.verifiedIds.none { it.startsWith("NOV-826") || it.startsWith("NOV-835") }) { "nuove voci mai verificate per estensione" }
     val allAssertions = EmulatorTestPlan.flatMap { it.assertions }
-    check(allAssertions.any { it.contains("784-840") && it.contains("37 voci") }) { "piano prove aggiornato a 37 voci 784-840" }
+    check(allAssertions.any { it.contains("784-841") && it.contains("40 voci") }) { "piano prove aggiornato a 40 voci 784-841" }
     check(buildEmulatorPlanCoverage().complete) { "copertura piano completa" }
     println("RemoteNovelties529Check OK")
 }

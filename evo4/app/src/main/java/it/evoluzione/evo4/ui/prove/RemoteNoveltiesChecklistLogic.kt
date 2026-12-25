@@ -1,10 +1,10 @@
 package it.evoluzione.evo4.ui.prove
 
 /**
- * CHECKLIST DI VERIFICA REMOTA DELLE NOVITA' 784-840 (passo 475,
- * estesa ai passi 478, 480, 481, 482, 483, 484, 485 e 492, al lotto 509 con le novita' 816-822 e misure corpo, al lotto 512 con le novita' 825 (innesco storico CORPO dai lotti 510/511), al lotto 529 con le novita' 826 (rinnovo sessione su Aggiorna, ripartenza monitoraggio, LED coerenti col valore, lotti 514-517), 835 (Home torna a oggi, import PDF veri, lotti 518-521) e scelta giorno (scheda teorica e cambio giornata, lotti 527/528) e al lotto 537 con le novita' 838 (nome scheda dal file PDF, lotto 531; ripartenza monitoraggio senza crash e registro con catena cause, lotto 532), 839 (elimina scheda con conteggi per scheda, lotto 533; reset data Diario alla ripresa, lotto 534) e 840 (avvio PESI con scelta unica manuale/giornata, lotto 535; apertura scheda con pausa, pesi e storico per esercizio, lotto 536 — voci preparate per la build che li contiene); preparazione alla
+ * CHECKLIST DI VERIFICA REMOTA DELLE NOVITA' 784-841 (passo 475,
+ * estesa ai passi 478, 480, 481, 482, 483, 484, 485 e 492, al lotto 509 con le novita' 816-822 e misure corpo, al lotto 512 con le novita' 825 (innesco storico CORPO dai lotti 510/511), al lotto 529 con le novita' 826 (rinnovo sessione su Aggiorna, ripartenza monitoraggio, LED coerenti col valore, lotti 514-517), 835 (Home torna a oggi, import PDF veri, lotti 518-521) e scelta giorno (scheda teorica e cambio giornata, lotti 527/528) e al lotto 537 con le novita' 838 (nome scheda dal file PDF, lotto 531; ripartenza monitoraggio senza crash e registro con catena cause, lotto 532), 839 (elimina scheda con conteggi per scheda, lotto 533; reset data Diario alla ripresa, lotto 534) e 840 (avvio PESI con scelta unica manuale/giornata, lotto 535; apertura scheda con pausa, pesi e storico per esercizio, lotto 536) e al lotto 541 con le novita' 841 (eliminazione seduta con propagazione, lotto 539; eliminazione giornata esplicita ed elimina scheda anche dalla lista, lotti 539/540; peso diretto numerico in seduta, lotto 540 — voci preparate per la build che li contiene); preparazione alla
  * prossima sessione remota concordata sul S25).
- * - elenca SOLO le novita' chiuse su host nelle release 784-840 che
+ * - elenca SOLO le novita' chiuse su host nelle release 784-841 che
  *   restano dichiarate «non provate» nel cancello di release: cosa
  *   guardare a vista sul dispositivo e cosa deve risultare;
  * - una voce risulta verificata SOLO se il suo id viene dichiarato
@@ -284,6 +284,27 @@ val RemoteNoveltiesChecklist: List<RemoteNoveltyItem> = listOf(
         whatToCheck = "Aprire una scheda nell'editor e leggere le righe esercizio; aggiungere un esercizio col campo «Pausa (s)»; sotto una riga guardare lo storico",
         expected = "Ogni riga mostra nome, serie x ripetizioni, pausa in secondi, peso e note (la pausa non resta nascosta nei dati); il modulo di aggiunta accetta la pausa in secondi; sotto ogni esercizio compaiono le ultime sedute completate con quel esercizio (solo serie completate, piu' recente prima, mai eseguito = nulla mostrato)",
     ),
+    RemoteNoveltyItem(
+        itemId = "NOV-841-ELIMINA-SEDUTA",
+        release = "EVO4-842+",
+        title = "Eliminazione seduta con conferma",
+        whatToCheck = "Aprire una seduta e usare «Elimina seduta», confermare col secondo tocco e guardare la lista Allenamento; poi premere «Aggiorna» in Home",
+        expected = "La seduta sparisce dalla lista e non ricompare dopo l'aggiornamento (cancellazione propagata); senza conferma la seduta resta; mai cancellazioni al primo tocco",
+    ),
+    RemoteNoveltyItem(
+        itemId = "NOV-841-ELIMINAZIONI-SCHEDE",
+        release = "EVO4-842+",
+        title = "Elimina giornata esplicita ed elimina scheda anche dalla lista",
+        whatToCheck = "Nell'editor schede usare «Elimina giornata» con conferma; nella lista schede usare «Elimina scheda» su una riga con conferma",
+        expected = "La giornata sparisce e le restanti si rinumerano senza buchi; la scheda sparisce anche eliminandola dalla lista (stessa conferma in due tocchi dell'editor); se era attiva, la prima restante diventa attiva, mai due attive",
+    ),
+    RemoteNoveltyItem(
+        itemId = "NOV-841-PESO-DIRETTO",
+        release = "EVO4-842+",
+        title = "Peso diretto numerico in seduta",
+        whatToCheck = "In una seduta non chiusa scrivere un peso nel campo «Kg» di una serie (anche con la virgola) e premere «Applica kg»; provare anche un valore non valido",
+        expected = "Il peso della serie diventa quello scritto, ripetizioni invariate; valore non valido o fuori intervallo non cambia nulla e non inventa valori; gli stepper +/-2,5 kg restano disponibili",
+    ),
 )
 
 data class RemoteNoveltiesState(
@@ -319,11 +340,11 @@ fun buildRemoteNoveltiesState(declaredVerifiedIds: List<String>): RemoteNoveltie
         allVerified = all,
         statusText = when {
             verified.isEmpty() ->
-                "Verifica remota novita' 784-840: ${RemoteNoveltiesChecklist.size} voci preparate, 0 verificate a vista — tutte NON provate sul dispositivo, mai presunte"
+                "Verifica remota novita' 784-841: ${RemoteNoveltiesChecklist.size} voci preparate, 0 verificate a vista — tutte NON provate sul dispositivo, mai presunte"
             all ->
-                "Verifica remota novita' 784-840: tutte le ${verified.size} voci dichiarate verificate a vista sul dispositivo"
+                "Verifica remota novita' 784-841: tutte le ${verified.size} voci dichiarate verificate a vista sul dispositivo"
             else ->
-                "Verifica remota novita' 784-840: ${verified.size}/${RemoteNoveltiesChecklist.size} voci dichiarate verificate a vista; le altre restano NON provate, mai presunte"
+                "Verifica remota novita' 784-841: ${verified.size}/${RemoteNoveltiesChecklist.size} voci dichiarate verificate a vista; le altre restano NON provate, mai presunte"
         },
     )
 }
