@@ -64,6 +64,13 @@ data class HomeWeekInput(
     val selectedDiary: DayDiary? = null,
     /** Minuti da mezzanotte (lotto 493): per il BMR pro-rata in Home. */
     val nowMinutesOfDay: Int? = null,
+    /**
+     * Lotto 527: scheda attiva e sedute locali per la proposta di
+     * giornata in «Prossima azione» (PlanDayChoiceLogic). Null/vuote =
+     * nessuna proposta (comportamento precedente, mai inventata).
+     */
+    val activePlan: it.evoluzione.evo4.data.model.WorkoutPlanRecord? = null,
+    val planSessions: List<it.evoluzione.evo4.data.model.WorkoutSessionRecord> = emptyList(),
 )
 
 fun sourceLabelFor(source: String): String = when (source) {
@@ -102,12 +109,25 @@ fun assembleHome(input: HomeWeekInput): HomeState {
         else latestWeight?.let { listOf(it) } ?: emptyList()
 
     val stepsRecord = input.today.values["steps"]
+    // Lotto 527: proposta di giornata dalla scheda attiva — giorno
+    // della settimana dichiarato o rotazione dall'ultima completata.
+    // Il consiglio non vincola: la scelta resta di Nicola (lotto 528).
+    val proposedDay = input.activePlan?.let { plan ->
+        it.evoluzione.evo4.ui.allenamento.PlanDayChoiceLogic.proposedDay(plan, input.planSessions, todayIso)
+    }
     val base = buildHome(
         today = input.today,
         diary = input.diary,
         sync = input.sync,
         nextAction = NextActionInput(
             inProgressWorkout = input.inProgressWorkout,
+            todayWorkout = proposedDay?.let { day -> "${input.activePlan!!.name} · ${day.label}" },
+            todayWorkoutMeta = proposedDay?.let { day ->
+                it.evoluzione.evo4.ui.allenamento.PlanDayChoiceLogic.theoreticalSummary(day)
+            },
+            todayPlanId = input.activePlan?.id,
+            todayPlanDayPosition = proposedDay?.position,
+            planHasNoDays = input.activePlan != null && input.activePlan.days.isEmpty(),
             hasAnyPlan = input.hasAnyPlan,
             daysSinceWeight = daysSinceWeight,
             // Lotto 519: testi «oggi» solo se il giorno mostrato e' oggi.

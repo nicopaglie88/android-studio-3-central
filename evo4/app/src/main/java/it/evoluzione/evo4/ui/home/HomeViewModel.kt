@@ -120,6 +120,13 @@ class HomeViewModel(
                     historyDiaries = historyDiaries,
                     bodySnapshots = bodySnapshots,
                     selectedIso = selectedIso,
+                    // Lotto 527: scheda attiva (isActive prima, poi la
+                    // prima per nome come in Allenamento) e sedute per
+                    // la proposta di giornata in «Prossima azione».
+                    activePlan = repository.allPlans().let { plans ->
+                        plans.firstOrNull { it.isActive } ?: plans.sortedBy { it.name }.firstOrNull()
+                    },
+                    planSessions = repository.allSessions(),
                     nowMinutesOfDay = java.time.LocalTime.now().let { it.hour * 60 + it.minute },
                     selectedSnapshot = if (selectedIso != todayIso) repository.snapshot(selectedIso) else null,
                     selectedDiary = if (selectedIso != todayIso) repository.diary(selectedIso) else null,

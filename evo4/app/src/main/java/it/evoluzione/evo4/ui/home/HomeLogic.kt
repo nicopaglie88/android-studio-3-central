@@ -37,7 +37,13 @@ enum class SyncKind { OK, STALE, ERROR, NOT_CONNECTED, NO_NEWS }
 data class SyncStripState(val kind: SyncKind, val text: String)
 
 enum class HeroKind { RESUME_WORKOUT, TODAY_WORKOUT, MISSING_MEAL, MISSING_WEIGHT, REST, CREATE_FIRST_PLAN, ERROR }
-data class HeroState(val kind: HeroKind, val title: String, val subtitle: String?, val primaryAction: String, val secondaryAction: String?)
+data class HeroState(
+    val kind: HeroKind, val title: String, val subtitle: String?, val primaryAction: String, val secondaryAction: String?,
+    /** Lotto 527: scheda e giornata proposte dalla logica di scelta
+     *  (PlanDayChoiceLogic); null se la card non propone una giornata. */
+    val planId: String? = null,
+    val planDayPosition: Int? = null,
+)
 
 sealed interface BalanceState {
     data class Ready(val deltaKcal: Double, val intakeKcal: Double, val requirementKcal: Double, val isDeficit: Boolean, val label: String, val detail: String, val progress: Float) : BalanceState
@@ -105,6 +111,12 @@ data class NextActionInput(
     val viewingPastDay: Boolean = false,
     /** Lotto 519: etichetta del giorno mostrato (es. «mer 23 dic 2026»). */
     val selectedDayLabel: String? = null,
+    /** Lotto 527: scheda/giornata proposte (rotazione o giorno della
+     *  settimana) da PlanDayChoiceLogic; il consiglio non vincola. */
+    val todayPlanId: String? = null,
+    val todayPlanDayPosition: Int? = null,
+    /** Lotto 527: la scheda attiva esiste ma non ha giornate. */
+    val planHasNoDays: Boolean = false,
 )
 
 fun heroFrom(input: NextActionInput): HeroState = when {
@@ -114,8 +126,10 @@ fun heroFrom(input: NextActionInput): HeroState = when {
         input.selectedDayLabel?.let { "Giorno selezionato: $it" }, "Vedi programma", null)
     !input.planReadable -> HeroState(HeroKind.ERROR, "Programma non disponibile", "I tuoi dati sono al sicuro: apri Allenamento per riprovare", "Apri Allenamento", null)
     input.inProgressWorkout != null -> HeroState(HeroKind.RESUME_WORKOUT, input.inProgressWorkout, input.todayWorkoutMeta, "▶ Riprendi", "Cambia programma")
-    input.todayWorkout != null -> HeroState(HeroKind.TODAY_WORKOUT, input.todayWorkout, input.todayWorkoutMeta, "▶ Inizia", "Cambia programma")
+    input.todayWorkout != null -> HeroState(HeroKind.TODAY_WORKOUT, input.todayWorkout, input.todayWorkoutMeta, "▶ Inizia", "Cambia programma",
+        planId = input.todayPlanId, planDayPosition = input.todayPlanDayPosition)
     !input.hasAnyPlan -> HeroState(HeroKind.CREATE_FIRST_PLAN, "Crea la tua prima scheda", null, "Crea scheda", null)
+    input.planHasNoDays -> HeroState(HeroKind.REST, "Scheda senza giornate", "Aggiungi le giornate in Schede", "Apri Schede", null)
     input.missingMainMeal != null -> HeroState(HeroKind.MISSING_MEAL, "Registra ${input.missingMainMeal}", null, "+ Pasto", null)
     (input.daysSinceWeight ?: 0) > 3 -> HeroState(HeroKind.MISSING_WEIGHT, "Pesata mancante", "Ultima pesata ${input.daysSinceWeight} giorni fa", "Registra misura", null)
     input.isPlannedRestDay -> HeroState(HeroKind.REST, "Giorno di riposo programmato", null, "Vedi programma", null)
