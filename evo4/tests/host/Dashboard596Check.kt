@@ -16,7 +16,7 @@ fun main() {
     val scarce = buildWeekSparkline(end, listOf("2026-12-25" to 88.8))
     ck596(DashboardLogic.weightDeltaChipKind(scarce) == null, "storico scarso = nessuna chip")
     // Budget facciata unica (D1): anello e spaziature ridotti rispetto alla 876 (100/11/12/9).
-    ck596(DashboardLogic.RING_SIZE_DP == 84 && DashboardLogic.RING_SIZE_DP < 100, "anello ridotto")
+    ck596(DashboardLogic.RING_SIZE_DP <= 84 && DashboardLogic.RING_SIZE_DP < 100, "anello ridotto (84 al 596, ulteriormente ridotto al 600)")
     ck596(DashboardLogic.BILANCIO_V_PADDING_DP < 11 && DashboardLogic.TILE_PADDING_DP < 12, "padding ridotti")
     ck596(DashboardLogic.SECTION_GAP_DP < 9 && DashboardLogic.PAGE_V_PADDING_DP <= 8, "spaziature ridotte")
     // D3: didascalia anello una sola parola corta.

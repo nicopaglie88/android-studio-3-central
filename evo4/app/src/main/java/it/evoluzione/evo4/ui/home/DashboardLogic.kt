@@ -105,11 +105,53 @@ object DashboardLogic {
     // La 876 copriva MINUTI e SONNO-SALUTE con la barra fluttuante:
     // anello e spaziature ridotti finche' tutta la pagina sta sopra
     // la barra con la clearance prevista, senza scorrimento.
-    const val RING_SIZE_DP: Int = 84
-    const val BILANCIO_V_PADDING_DP: Int = 9
-    const val TILE_PADDING_DP: Int = 10
-    const val SECTION_GAP_DP: Int = 7
-    const val PAGE_V_PADDING_DP: Int = 6
+    // RESIDUO D1 (verifica remota build 880, 2026-12-25 20:45): la
+    // compressione 596 NON bastava — MINUTI e SONNO-SALUTE restavano
+    // tagliate a meta' dalla barra. Lotto 600: seconda compressione
+    // dichiarata (~160 dp di budget in meno, vedi facadeBudgetDp):
+    // anello 84->68, delta da headlineLarge a headlineMedium, barre
+    // confronto/macro piu' basse, sparkline 22->16, righe salute
+    // 5->3 di margine, e NIENTE spacer di clearance in coda (la
+    // pagina non scorre: lo spacer da 96 dp del 596 spingeva le
+    // tessere sotto la barra; la distanza dal contenitore la da'
+    // gia' il padding del contenitore in MainActivity).
+    const val RING_SIZE_DP: Int = 68
+    const val BILANCIO_V_PADDING_DP: Int = 7
+    const val TILE_PADDING_DP: Int = 8
+    const val SECTION_GAP_DP: Int = 5
+    const val PAGE_V_PADDING_DP: Int = 4
+    const val VS_BAR_TOP_DP: Int = 3
+    const val VS_BAR_HEIGHT_DP: Int = 6
+    const val MACRO_BAR_TOP_DP: Int = 4
+    const val BILANCIO_SPACER_DP: Int = 4
+    const val SPARK_HEIGHT_DP: Int = 16
+    const val HEALTH_ROW_TOP_DP: Int = 3
+    const val DASHBOARD_CLEARANCE_SPACER_DP: Int = 0
+
+    /**
+     * Budget stimato dell'altezza della facciata (dp), somma delle
+     * stime dichiarate dei componenti con le costanti qui sopra:
+     * titolo 34 + riga Aggiorna 44 + Bilancio (padding, riga anello/
+     * delta 76, divisori e spacer, 2 barre confronto, testata macro
+     * e 3 barre macro) + riga Peso/Passi (padding, etichetta, valore,
+     * sparkline, chip) + riga Minuti/Sonno-Salute (padding,
+     * etichetta, 3 righe salute) + spaziature tra sezioni + padding
+     * pagina. Stima su host, NON una misura sul dispositivo: la
+     * prova finale resta a vista sul S25 (voce NOV-876).
+     * Budget 596 equivalente: ~721 dp; lotto 600: ~559 dp.
+     */
+    fun facadeBudgetDp(): Int {
+        val bilancio = BILANCIO_V_PADDING_DP * 2 + 76 + BILANCIO_SPACER_DP + 1 +
+            2 * (18 + VS_BAR_TOP_DP + VS_BAR_HEIGHT_DP) +
+            BILANCIO_SPACER_DP + 1 + BILANCIO_SPACER_DP + 16 +
+            3 * (MACRO_BAR_TOP_DP + 18)
+        val rowWeightSteps = TILE_PADDING_DP * 2 + 16 + 34 +
+            (4 + SPARK_HEIGHT_DP) + (5 + 22)
+        val rowMinutesHealth = TILE_PADDING_DP * 2 + 16 +
+            3 * (HEALTH_ROW_TOP_DP + 18)
+        return 34 + 44 + bilancio + rowWeightSteps + rowMinutesHealth +
+            SECTION_GAP_DP * 5 + PAGE_V_PADDING_DP * 2 + DASHBOARD_CLEARANCE_SPACER_DP
+    }
 
     /** Testo dentro l'anello (fix D3): una sola parola corta, mai sopra l'arco. */
     const val RING_CAPTION: String = "dispendio"
