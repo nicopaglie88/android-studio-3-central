@@ -25,6 +25,13 @@ class ImpostazioniViewModel(private val store: SettingsStore) : ViewModel() {
         return saved
     }
 
+    /** Obiettivi macro Diario (lotto 583): modificabili da Nicola. */
+    fun saveMacroGoals(proteinText: String, carbsText: String, fatText: String): Boolean {
+        val (saved, newState) = saveMacroGoals(store, proteinText, carbsText, fatText)
+        _state.value = newState
+        return saved
+    }
+
     /** Profilo BMR (lotto 493; vita opzionale dal lotto 546). */
     fun saveProfile(heightText: String, birthYearText: String, sexText: String, waistText: String): Boolean {
         val (saved, newState) = saveProfile(store, heightText, birthYearText, sexText, waistText)

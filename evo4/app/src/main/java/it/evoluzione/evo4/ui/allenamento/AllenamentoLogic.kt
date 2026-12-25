@@ -64,6 +64,19 @@ data class AllenamentoState(
     val pesiStartOptions: List<PesiStartOption> = emptyList(),
 )
 
+/**
+ * «Prossima azione» (lotto 583, decisione di Nicola 2026-12-25 15:04):
+ * la card esce dalla Home/Oggi e vive qui in Allenamento. Testo dalla
+ * seduta in corso, dalla giornata teorica proposta o, in assenza,
+ * dall'intestazione di stato — mai un'azione inventata.
+ */
+fun nextActionText(state: AllenamentoState): String = when {
+    state.active != null -> "Riprendi la seduta in corso: ${state.active.title}"
+    state.theoretical != null -> "Oggi: ${state.theoretical.proposed.label} (${state.theoretical.planName}) — avvio dalla scheda teorica qui sotto"
+    state.plans.isEmpty() -> "Crea la tua prima scheda per iniziare"
+    else -> state.header
+}
+
 data class AllenamentoInput(
     val plans: List<WorkoutPlanRecord>,
     val sessions: List<WorkoutSessionRecord>,

@@ -34,6 +34,7 @@ fun ImpostazioniScreen(
     onBack: () -> Unit = {},
     onSave: (stepGoal: String, weeklyWorkouts: String, weightGoal: String) -> Unit = { _, _, _ -> },
     onSaveProfile: (heightCm: String, birthYear: String, sex: String, waistCm: String) -> Unit = { _, _, _, _ -> },
+    onSaveMacroGoals: (protein: String, carbs: String, fat: String) -> Unit = { _, _, _ -> },
     groupsState: SettingsGroupsUiState? = null,
     onSetGroupsQuery: (String) -> Unit = {},
     onClearGroupsQuery: () -> Unit = {},
@@ -52,6 +53,9 @@ fun ImpostazioniScreen(
     var birthYear by remember { mutableStateOf(initialDrafts.birthYear) }
     var sex by remember { mutableStateOf(initialDrafts.sex) }
     var waist by remember { mutableStateOf(initialDrafts.waist) }
+    var proteinGoal by remember { mutableStateOf(initialDrafts.proteinGoal) }
+    var carbsGoal by remember { mutableStateOf(initialDrafts.carbsGoal) }
+    var fatGoal by remember { mutableStateOf(initialDrafts.fatGoal) }
     Scaffold(containerColor = EvoTokens.Bg) { padding ->
         Column(
             Modifier.padding(padding).verticalScroll(rememberScrollState())
@@ -71,6 +75,7 @@ fun ImpostazioniScreen(
                 Text(state.stepGoalText, style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver)
                 Text(state.weeklyWorkoutsText, style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver)
                 Text(state.weightGoalText, style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver)
+                Text(state.macroGoalsText, style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver)
                 Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
                 Text(state.noteText, style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
             }
@@ -112,6 +117,21 @@ fun ImpostazioniScreen(
                 Spacer(Modifier.height(AppDensity.CARD_SPACING_DP.dp))
                 Text("Salva profilo", style = MaterialTheme.typography.labelLarge, color = EvoTokens.Primary,
                     modifier = Modifier.clickable { onSaveProfile(height, birthYear, sex, waist) })
+                Spacer(Modifier.height(AppDensity.CARD_SPACING_DP.dp))
+                OutlinedTextField(proteinGoal, { proteinGoal = it.filter { c -> c.isDigit() } },
+                    label = { Text("Obiettivo proteine g (0–1.000)") },
+                    singleLine = true, modifier = Modifier.fillMaxWidth())
+                Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
+                OutlinedTextField(carbsGoal, { carbsGoal = it.filter { c -> c.isDigit() } },
+                    label = { Text("Obiettivo carboidrati g (0–1.000)") },
+                    singleLine = true, modifier = Modifier.fillMaxWidth())
+                Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
+                OutlinedTextField(fatGoal, { fatGoal = it.filter { c -> c.isDigit() } },
+                    label = { Text("Obiettivo grassi g (0–1.000)") },
+                    singleLine = true, modifier = Modifier.fillMaxWidth())
+                Spacer(Modifier.height(AppDensity.CARD_SPACING_DP.dp))
+                Text("Salva obiettivi macro", style = MaterialTheme.typography.labelLarge, color = EvoTokens.Primary,
+                    modifier = Modifier.clickable { onSaveMacroGoals(proteinGoal, carbsGoal, fatGoal) })
                 val msg = state.savedMessage
                 if (msg != null) {
                     Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))

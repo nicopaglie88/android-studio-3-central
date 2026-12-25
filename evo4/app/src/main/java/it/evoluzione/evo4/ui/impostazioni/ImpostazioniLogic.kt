@@ -263,6 +263,10 @@ data class ImpostazioniFieldDrafts(
     val birthYear: String,
     val sex: String,
     val waist: String,
+    /** Obiettivi macro Diario (lotto 583): modificabili da Nicola. */
+    val proteinGoal: String = "",
+    val carbsGoal: String = "",
+    val fatGoal: String = "",
 )
 
 /** Bozza iniziale dai soli valori salvati (stessa formattazione della schermata). */
@@ -274,6 +278,9 @@ fun draftsFromSettings(s: EvoSettings): ImpostazioniFieldDrafts = ImpostazioniFi
     birthYear = s.birthYear?.toString() ?: "",
     sex = s.sex ?: "",
     waist = s.waistCm?.toString() ?: "",
+    proteinGoal = s.proteinGoalG.toString(),
+    carbsGoal = s.carbsGoalG.toString(),
+    fatGoal = s.fatGoalG.toString(),
 )
 
 /**
@@ -286,6 +293,34 @@ fun draftsAfterSavedState(draft: ImpostazioniFieldDrafts, saved: EvoSettings): I
 /** Salva gli obiettivi DALLA BOZZA (un solo gesto «Salva obiettivi»). */
 fun saveGoalsFromDrafts(store: SettingsStore, draft: ImpostazioniFieldDrafts): Pair<Boolean, ImpostazioniUiState> =
     saveSettings(store, draft.stepGoal, draft.weeklyWorkouts, draft.weightGoal)
+
+/**
+ * Salvataggio OBIETTIVI MACRO del Diario (lotto 583, decisione di Nicola
+ * 2026-12-25 15:04): proteine/carboidrati/grassi in grammi, modificabili;
+ * l'obiettivo kcal resta automatico (= dispendio presunto). Un valore
+ * fuori range rifiuta l'intero salvataggio, nulla scritto.
+ */
+fun saveMacroGoals(
+    store: SettingsStore,
+    proteinText: String,
+    carbsText: String,
+    fatText: String,
+): Pair<Boolean, ImpostazioniUiState> {
+    val p = parseMacroGoal(proteinText)
+    val c = parseMacroGoal(carbsText)
+    val f = parseMacroGoal(fatText)
+    val current = parseSettings(store.readRaw())
+    if (p == null || c == null || f == null) {
+        return false to buildImpostazioni(current, savedMessage = "Obiettivi macro non validi: non ho salvato nulla")
+    }
+    val updated = current.copy(proteinGoalG = p, carbsGoalG = c, fatGoalG = f)
+    store.writeRaw(serializeSettings(updated))
+    return true to buildImpostazioni(updated, savedMessage = "Obiettivi macro salvati su questo dispositivo")
+}
+
+/** Salva gli obiettivi macro DALLA BOZZA. */
+fun saveMacroGoalsFromDrafts(store: SettingsStore, draft: ImpostazioniFieldDrafts): Pair<Boolean, ImpostazioniUiState> =
+    saveMacroGoals(store, draft.proteinGoal, draft.carbsGoal, draft.fatGoal)
 
 /** Salva il profilo DALLA BOZZA (un solo gesto «Salva profilo» per tutti i campi). */
 fun saveProfileFromDrafts(store: SettingsStore, draft: ImpostazioniFieldDrafts): Pair<Boolean, ImpostazioniUiState> =
@@ -310,6 +345,8 @@ data class ImpostazioniUiState(
     val savedMessage: String?,
     /** Riga profilo BMR (lotto 493): altezza/anno/sesso o «non impostato». */
     val profileText: String = "",
+    /** Riga obiettivi macro Diario (lotto 583). */
+    val macroGoalsText: String = "",
 )
 
 /**
@@ -360,5 +397,6 @@ fun buildImpostazioni(
         savedMessage = savedMessage,
         profileText = if (profileParts.isEmpty()) "Profilo BMR: non impostato (altezza, anno di nascita, sesso)"
             else "Profilo BMR: " + profileParts.joinToString(" · "),
+        macroGoalsText = "Obiettivi macro Diario: proteine ${settings.proteinGoalG} g · carboidrati ${settings.carbsGoalG} g · grassi ${settings.fatGoalG} g (kcal: automatico)",
     )
 }

@@ -72,6 +72,14 @@ fun AllenamentoScreen(
             ) {
                 Text(state.header, style = MaterialTheme.typography.titleMedium.copy(fontSize = AppDensity.ENTRY_TITLE_SP.sp), color = EvoTokens.Silver)
             }
+            // Lotto 583: card «Prossima azione» spostata qui dalla Home.
+            Column(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.Surface).padding(AppDensity.CARD_PADDING_DP.dp),
+            ) {
+                Text("PROSSIMA AZIONE", style = MaterialTheme.typography.labelMedium, color = EvoTokens.Primary, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
+                Text(nextActionText(state), style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver)
+            }
             state.theoretical?.let { theo ->
                 // Lotto 528 (Nicola 2026-12-24 23:41): SCHEDA TEORICA
                 // della giornata proposta — anteprima di sola lettura;

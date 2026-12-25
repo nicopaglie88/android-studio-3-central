@@ -1240,6 +1240,7 @@ class MainActivity : ComponentActivity() {
                             onBack = { showImpostazioni = false; altroViewModel.load(); showAltro = true },
                             onSave = { s, w, kg -> impostazioniViewModel.save(s, w, kg) },
                             onSaveProfile = { h, y, s, w -> impostazioniViewModel.saveProfile(h, y, s, w) },
+                            onSaveMacroGoals = { p, c, f -> impostazioniViewModel.saveMacroGoals(p, c, f) },
                             groupsState = groupsState,
                             onSetGroupsQuery = { settingsGroupsViewModel.setQuery(it) },
                             onClearGroupsQuery = { settingsGroupsViewModel.clearQuery() },
