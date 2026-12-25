@@ -76,7 +76,27 @@ class SessionMonitorService : Service() {
     private fun startMonitoring(nowSec: Long) {
         if (controller != null) return
         ensureChannel()
-        startForegroundWith(buildNotification("Monitoraggio attivo: in attesa dei primi campioni"))
+        // Lotto 544: startForeground PROTETTO dentro il servizio —
+        // se il sistema rifiuta il FGS tipo health (SecurityException
+        // provata sul campo sulla 841), il processo NON deve morire:
+        // registro diagnostico, segnale restart_pending e stop pulito.
+        try {
+            startForegroundWith(buildNotification("Monitoraggio attivo: in attesa dei primi campioni"))
+        } catch (e: Exception) {
+            try {
+                val record = it.evoluzione.evo4.data.googlehealth.GoogleHealthRawCrashGuard.crashRecord(
+                    e, "service-startforeground", System.currentTimeMillis())
+                val diag = getSharedPreferences("evo4_diagnostica", MODE_PRIVATE)
+                diag.edit().putString(
+                    "last_crash",
+                    it.evoluzione.evo4.data.googlehealth.GoogleHealthRawCrashGuard.serializeCrashRecord(record),
+                ).commit()
+                getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                    .putBoolean(SessionServiceLogic.KEY_RESTART_PENDING, true).apply()
+            } catch (_: Exception) { /* la diagnostica non deve mai far fallire il servizio */ }
+            stopSelf()
+            return
+        }
         val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
         val c = SessionMonitorController(this, AndroidBleHeartRateClient(this)) { s ->
             prefs.edit()
@@ -176,6 +196,20 @@ class SessionMonitorService : Service() {
          * la registrazione diagnostica e resta ritentabile.
          */
         fun start(context: Context, onFailure: ((Exception) -> Unit)? = null): Boolean {
+            // Lotto 544: GUARDIA PREREQUISITO prima di qualsiasi avvio —
+            // senza un permesso prerequisito concesso (BODY_SENSORS o
+            // Health Connect READ_*), il FGS tipo health verrebbe
+            // rifiutato con SecurityException (crash 841): l'avvio si
+            // RINVIA (il chiamante lascia restart_pending) invece di
+            // tentarlo. In foreground l'app puo' chiedere i permessi.
+            val granted = SessionServiceLogic.healthFgsPrerequisitePermissions()
+                .filter { ContextCompat.checkSelfPermission(context, it) == android.content.pm.PackageManager.PERMISSION_GRANTED }
+                .toSet()
+            if (!SessionServiceLogic.canStartHealthFgs(granted)) {
+                val e = SecurityException(SessionServiceLogic.fgsPrerequisiteMissingNote())
+                try { onFailure?.invoke(e) } catch (_: Exception) { /* la diagnostica non deve mai far fallire il chiamante */ }
+                return false
+            }
             return try {
                 ContextCompat.startForegroundService(
                     context, Intent(context, SessionMonitorService::class.java).setAction(SessionServiceLogic.ACTION_START)

@@ -95,6 +95,44 @@ object SessionServiceLogic {
     fun shouldRetryPendingRestart(wasRunningPersisted: Boolean, restartPending: Boolean): Boolean =
         wasRunningPersisted && restartPending
 
+    // Lotto 544 (crash PROVATO SUL CAMPO il 2026-12-25 sulla 841,
+    // registro in app con catena cause completa del lotto 532:
+    // SecurityException «Starting FGS with type health ...
+    // targetSDK=36 requires permissions: all of the permissions
+    // [...]» da ActiveServices — la ripartenza da background del
+    // servizio foreground di tipo «health» viene RIFIUTATA quando
+    // il prerequisito permesso non e' detenuto in quel contesto:
+    // per il tipo health servono BODY_SENSORS oppure almeno un
+    // permesso Health Connect READ_* concesso; il solo
+    // FOREGROUND_SERVICE_HEALTH dichiarato NON basta). Il lotto 532
+    // rendeva l'avvio non fatale ma tentava comunque l'avvio
+    // destinato a fallire: qui la guardia sta PRIMA dell'avvio.
+    /** Permessi che soddisfano il prerequisito del FGS tipo health. */
+    fun healthFgsPrerequisitePermissions(): List<String> = listOf(
+        "android.permission.BODY_SENSORS",
+        "android.permission.BODY_SENSORS_BACKGROUND",
+        "android.permission.health.READ_HEART_RATE",
+        "android.permission.health.READ_STEPS",
+        "android.permission.health.READ_EXERCISE",
+        "android.permission.health.READ_HEART_RATE_VARIABILITY",
+        "android.permission.health.READ_OXYGEN_SATURATION",
+        "android.permission.health.READ_RESPIRATORY_RATE",
+        "android.permission.health.READ_SLEEP",
+    )
+
+    /**
+     * L'avvio del FGS tipo health e' consentito SOLO con almeno un
+     * permesso prerequisito CONCESSO; senza, l'avvio va RINVIATO
+     * (segnale restart_pending, ritentativo in foreground dove i
+     * permessi si possono chiedere), mai tentato alla cieca.
+     */
+    fun canStartHealthFgs(grantedPermissions: Set<String>): Boolean =
+        healthFgsPrerequisitePermissions().any { it in grantedPermissions }
+
+    /** Nota onesta dell'avvio rinviato per prerequisito mancante. */
+    fun fgsPrerequisiteMissingNote(): String =
+        "Avvio del monitoraggio rinviato: manca il permesso per il servizio in primo piano (sensori/Health Connect); verra' ritentato alla prossima apertura dell'app"
+
     /** Evento di sistema in parole semplici per la nota di ripartenza fallita. */
     fun restartEventLabel(action: String?): String = when (action) {
         ACTION_PACKAGE_REPLACED -> "aggiornamento dell'app"
