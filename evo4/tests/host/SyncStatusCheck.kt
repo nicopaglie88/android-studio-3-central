@@ -38,11 +38,11 @@ fun main() {
     check(!mixed.complete && mixed.duplicateEvents == 1 && mixed.unknownSourceEvents == 1 && mixed.invalidTimeEvents == 1) { "misto: duplicato/sconosciuto/futuro conteggiati: ${mixed.statusText}" }
     check(mixed.lastSuccessAtMillis == 900_000L && mixed.lastSuccessSourceId == "supabase") { "misto: eventi rifiutati mai contano per l'ultimo successo (futuro 1_100_000 mai accettato)" }
     check(mixed.latestError != null && mixed.latestError!!.atMillis == 950_000L && !mixed.latestError.completeDiagnostic && mixed.latestError.errorCode == null) { "misto: errore senza codice = diagnostica incompleta dichiarata, mai completata" }
-    check(mixed.sources.first { it.spec.id == "google_health" }.statusText.contains("errore dichiarato piu' recente")) { "misto: fonte con errore piu' recente del successo dichiarata" }
+    check(mixed.sources.first { it.spec.id == "google_health" }.statusText.contains("errore piu' recente alle")) { "misto: fonte con errore piu' recente del successo dichiarata" }
 
     val empty = buildUnifiedSyncState(emptyList(), now)
     check(!empty.complete && empty.lastSuccessAtMillis == null && empty.latestError == null && empty.sources.all { it.lastSuccessAtMillis == null }) { "vuoto onesto: ${empty.statusText}" }
-    check(empty.statusText.contains("MAI dichiarato")) { "vuoto: ultimo successo mai presunto" }
+    check(empty.statusText.contains("nessun aggiornamento riuscito finora")) { "vuoto: ultimo successo mai presunto" }
     val onlyFailures = buildUnifiedSyncState(listOf(DeclaredSyncEvent("supabase", SyncOutcome.FAILURE, 500_000L, errorCode = "NET", errorMessage = "offline")), now)
     check(onlyFailures.lastSuccessAtMillis == null && onlyFailures.totalSuccesses == 0 && onlyFailures.latestError!!.completeDiagnostic) { "solo errori: nessun successo presunto dai tentativi" }
     val zeroTime = buildUnifiedSyncState(listOf(DeclaredSyncEvent("supabase", SyncOutcome.SUCCESS, 0L)), now)

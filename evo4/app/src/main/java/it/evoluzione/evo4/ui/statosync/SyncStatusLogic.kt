@@ -120,10 +120,10 @@ fun buildUnifiedSyncState(
         val lastSuccess = mine.filter { it.outcome == SyncOutcome.SUCCESS }.maxOfOrNull { it.atMillis }
         val lastFailure = mine.filter { it.outcome == SyncOutcome.FAILURE }.maxOfOrNull { it.atMillis }
         SyncSourceStatus(spec, lastSuccess, lastFailure, mine.size, when {
-            mine.isEmpty() -> "${spec.label}: nessun evento sync dichiarato, stato mai presunto"
-            lastSuccess == null -> "${spec.label}: nessun successo dichiarato (${mine.size} eventi, ultimo errore dichiarato a $lastFailure), successo mai presunto"
-            lastFailure != null && lastFailure > lastSuccess -> "${spec.label}: ultimo successo dichiarato a $lastSuccess, ma errore dichiarato piu' recente a $lastFailure"
-            else -> "${spec.label}: ultimo successo dichiarato a $lastSuccess su ${mine.size} eventi dichiarati"
+            mine.isEmpty() -> "${spec.label}: nessun evento di sincronizzazione registrato"
+            lastSuccess == null -> "${spec.label}: nessun aggiornamento riuscito (${mine.size} eventi, ultimo errore alle $lastFailure)"
+            lastFailure != null && lastFailure > lastSuccess -> "${spec.label}: ultimo aggiornamento riuscito alle $lastSuccess, ma errore piu' recente alle $lastFailure"
+            else -> "${spec.label}: ultimo aggiornamento riuscito alle $lastSuccess su ${mine.size} eventi"
         })
     }
 
@@ -136,9 +136,9 @@ fun buildUnifiedSyncState(
         val message = f.errorMessage?.trim()?.takeIf { it.isNotEmpty() }
         val completeDiag = code != null && message != null
         SyncErrorDiagnostic(f.sourceId, specById.getValue(f.sourceId).label, f.atMillis, code, message, completeDiag,
-            "Errore sync piu' recente dichiarato: ${specById.getValue(f.sourceId).label} a ${f.atMillis}, " +
-                "codice ${code ?: "NON dichiarato, mai inventato"}, messaggio ${message ?: "NON dichiarato, mai inventato"}" +
-                if (completeDiag) "" else "; diagnostica incompleta dichiarata, mai completata a indovinare")
+            "Ultimo errore: ${specById.getValue(f.sourceId).label} alle ${f.atMillis}, " +
+                "codice ${code ?: "non indicato"}, messaggio ${message ?: "non indicato"}" +
+                if (completeDiag) "" else "; dettagli dell'errore incompleti")
     }
 
     val everySourceHasSuccess = sources.all { it.lastSuccessAtMillis != null }
@@ -149,17 +149,17 @@ fun buildUnifiedSyncState(
         unknown == 0 && duplicates == 0 && invalidTime == 0
 
     val statusText = buildString {
-        append("Stato sync unico dai soli eventi dichiarati: successi ${successes.size}, errori ${failures.size}")
-        if (lastSuccessEvent != null) append("; ultimo successo unico a ${lastSuccessEvent.atMillis} (${specById.getValue(lastSuccessEvent.sourceId).label})")
-        else append("; ultimo successo MAI dichiarato, mai presunto")
+        append("Stato sincronizzazione: ${successes.size} riuscite, ${failures.size} errori")
+        if (lastSuccessEvent != null) append("; ultimo aggiornamento riuscito alle ${lastSuccessEvent.atMillis} (${specById.getValue(lastSuccessEvent.sourceId).label})")
+        else append("; nessun aggiornamento riuscito finora")
         if (latestError != null) append("; ").append(latestError.statusText)
-        else append("; nessun errore dichiarato")
-        if (unknown > 0) append("; $unknown eventi con fonte sconosciuta rifiutati")
-        if (duplicates > 0) append("; $duplicates eventi duplicati rifiutati (vale la prima dichiarazione)")
-        if (invalidTime > 0) append("; $invalidTime eventi con istante non valido o futuro rifiutati, mai corretti")
-        append(if (complete) "; stato sync completo dichiarato per tutte le ${SyncSourcesSpec.size} fonti"
-        else "; stato sync completo NON dichiarato: restano le fonti senza successo o con errore piu' recente elencate sopra")
-        append("; motore di sync reale NON collegato, dichiarato: questa vista aggrega solo gli eventi dichiarati")
+        else append("; nessun errore registrato")
+        if (unknown > 0) append("; $unknown eventi con fonte sconosciuta scartati")
+        if (duplicates > 0) append("; $duplicates eventi duplicati scartati")
+        if (invalidTime > 0) append("; $invalidTime eventi con orario non valido scartati")
+        append(if (complete) "; tutte le ${SyncSourcesSpec.size} fonti risultano aggiornate"
+        else "; alcune fonti non risultano aggiornate (vedi elenco sopra)")
+        append("; questa pagina riassume gli eventi salvati sul telefono e non avvia sincronizzazioni")
     }
     return UnifiedSyncState(sources, lastSuccessEvent?.atMillis, lastSuccessEvent?.sourceId,
         successes.size, failures.size, unknown, duplicates, invalidTime, latestError, false, complete, statusText)
