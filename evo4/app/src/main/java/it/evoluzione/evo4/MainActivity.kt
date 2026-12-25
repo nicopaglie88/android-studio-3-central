@@ -1815,6 +1815,8 @@ class MainActivity : ComponentActivity() {
                             foodChatState = foodChatState,
                             onFoodChatAnalyze = { foodChatViewModel.analyze(it) },
                             onFoodChatAnalyzeFixed = { t, fixed -> foodChatViewModel.analyze(t, fixed) },
+                            onFoodChatAnalyzePhoto = { foodChatViewModel.analyzePhoto(it) },
+                            onFoodChatAnalyzePhotoFixed = { b, fixed -> foodChatViewModel.analyzePhoto(b, fixed) },
                             onFoodChatQuantity = { idx, q -> foodChatViewModel.setQuantity(idx, q) },
                             onFoodChatManual = { idx, k, pr, c, f -> foodChatViewModel.setManualValues(idx, k, pr, c, f) },
                             onFoodChatRemove = { foodChatViewModel.removeLine(it) },

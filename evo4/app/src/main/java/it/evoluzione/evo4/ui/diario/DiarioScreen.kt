@@ -38,6 +38,8 @@ fun DiarioScreen(
     foodChatState: it.evoluzione.evo4.ui.foodchat.FoodChatUiState? = null,
     onFoodChatAnalyze: (String) -> Unit = {},
     onFoodChatAnalyzeFixed: (String, String?) -> Unit = { t, _ -> onFoodChatAnalyze(t) },
+    onFoodChatAnalyzePhoto: (List<String>) -> Unit = {},
+    onFoodChatAnalyzePhotoFixed: (List<String>, String?) -> Unit = { b, _ -> onFoodChatAnalyzePhoto(b) },
     onFoodChatQuantity: (Int, Double?) -> Unit = { _, _ -> },
     onFoodChatManual: (Int, Double?, Double?, Double?, Double?) -> Unit = { _, _, _, _, _ -> },
     onFoodChatRemove: (Int) -> Unit = {},
@@ -95,6 +97,7 @@ fun DiarioScreen(
                 foodChatState?.let { chat ->
                     it.evoluzione.evo4.ui.foodchat.FoodChatCard(chat,
                         onAnalyze = onFoodChatAnalyze,
+                        onAnalyzePhoto = onFoodChatAnalyzePhoto,
                         onSetQuantity = onFoodChatQuantity,
                         onSetManual = onFoodChatManual,
                         onRemoveLine = onFoodChatRemove,
@@ -142,6 +145,7 @@ fun DiarioScreen(
                     foodChatState?.let { chat ->
                         it.evoluzione.evo4.ui.foodchat.FoodChatCard(chat,
                             onAnalyze = { t -> onFoodChatAnalyzeFixed(t, listMealCode) },
+                            onAnalyzePhoto = { b -> onFoodChatAnalyzePhotoFixed(b, listMealCode) },
                             onSetQuantity = onFoodChatQuantity,
                             onSetManual = onFoodChatManual,
                             onRemoveLine = onFoodChatRemove,

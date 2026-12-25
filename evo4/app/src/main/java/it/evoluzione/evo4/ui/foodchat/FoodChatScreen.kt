@@ -49,6 +49,10 @@ import it.evoluzione.evo4.ui.theme.EvoTokens
 fun FoodChatCard(
     state: FoodChatUiState,
     onAnalyze: (String) -> Unit = {},
+    // Lotto 585: le foto passano dai BLOCCHI OCR (il ViewModel prova
+    // prima la lettura come etichetta nutrizionale); ripiego storico
+    // = testo unito analizzato come testo scritto.
+    onAnalyzePhoto: (List<String>) -> Unit = { blocks -> onAnalyze(ocrBlocksToChatText(blocks)) },
     onSetQuantity: (Int, Double?) -> Unit = { _, _ -> },
     onSetManual: (Int, Double?, Double?, Double?, Double?) -> Unit = { _, _, _, _, _ -> },
     onRemoveLine: (Int) -> Unit = {},
@@ -77,11 +81,12 @@ fun FoodChatCard(
     fun handleOcrImage(uri: Uri) {
         MlKitOcrEngine.recognize(context, uri) { blocks, error ->
             if (blocks != null) {
-                val joined = ocrBlocksToChatText(blocks)
+                // Lotto 585: mai testo OCR grezzo in chat e mai nel
+                // campo: la foto va ai blocchi, la proposta pulita
+                // (etichetta o analisi) arriva dallo stato.
                 inputStatus = ocrChatStatusText(blocks)
-                if (joined.isNotBlank()) {
-                    text = joined
-                    onAnalyze(joined)
+                if (ocrBlocksToChatText(blocks).isNotBlank()) {
+                    onAnalyzePhoto(blocks)
                 }
             } else {
                 inputStatus = "Lettura della foto non riuscita (${error ?: "errore OCR"}): scrivi i cibi nel campo."

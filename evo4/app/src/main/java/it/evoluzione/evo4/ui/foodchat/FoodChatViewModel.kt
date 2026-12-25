@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import it.evoluzione.evo4.data.model.FoodItemRecord
 import it.evoluzione.evo4.data.repository.EvoRepository
+import it.evoluzione.evo4.ui.home.fmtDecIT
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -74,6 +75,11 @@ class FoodChatViewModel(
     private var webStatus: OffSearchStatus? = null
     private var mealType: String? = null
     private var mealMissing: Boolean = false
+    // Lotto 585: proposta da etichetta fotografata in attesa di
+    // quantita'/nome, e nome letto da una foto confezione in attesa
+    // della tabella (due foto = un prodotto).
+    private var pendingLabel: LabelPhotoProposal? = null
+    private var pendingPackagingName: String? = null
 
     private fun current(saved: String? = null): FoodChatUiState = FoodChatUiState(
         catalogSize = catalog.size,
@@ -133,7 +139,75 @@ class FoodChatViewModel(
         }
     }
 
+    /**
+     * Foto dalla chat (lotto 585): PRIMA tentativo etichetta via
+     * OcrLabelLogic. Tabella -> SOLO proposta pulita coi valori per
+     * 100 g (mai testo grezzo, mai analisi generica). Confezione ->
+     * nome conservato in attesa della tabella. Altro -> analisi
+     * testuale sul testo unito, senza stamparlo in chat.
+     */
+    fun analyzePhoto(blocks: List<String>, fixedMealType: String? = null) {
+        val cls = classifyPhotoBlocks(blocks)
+        when (cls.kind) {
+            PhotoPhotoKind.LABEL -> {
+                val base = cls.label!!
+                val merged = LabelPhotoProposal(base.name ?: pendingPackagingName, base.nutrients)
+                pendingLabel = merged
+                pendingPackagingName = null
+                if (fixedMealType != null) { mealType = fixedMealType; mealMissing = false }
+                lines = listOf(labelChatLine(merged))
+                parseStatus = merged.proposalText()
+                webResults = emptyList(); webResultsIndex = -1; webStatus = null
+                _state.value = current(parseStatus)
+            }
+            PhotoPhotoKind.PACKAGING -> {
+                val name = cls.packagingName!!
+                val pending = pendingLabel
+                if (pending != null) {
+                    // seconda foto = confezione: nome fuso nella proposta gia' aperta
+                    val merged = LabelPhotoProposal(name, pending.nutrients)
+                    pendingLabel = merged
+                    lines = lines.map { if (it.labelPer100 != null) bindLabelLine(it, null, name) else it }
+                    parseStatus = merged.proposalText()
+                    _state.value = current(parseStatus)
+                } else {
+                    pendingPackagingName = name
+                    parseStatus = "Nome letto dalla confezione: «$name». Ora fotografa la tabella nutrizionale."
+                    _state.value = current(parseStatus)
+                }
+            }
+            PhotoPhotoKind.FREE_TEXT -> {
+                if (cls.joinedText.isBlank()) {
+                    parseStatus = "Nessun testo letto dalla foto: riprova con una foto piu' nitida o scrivi i cibi."
+                    _state.value = current(parseStatus)
+                } else {
+                    analyze(cls.joinedText, fixedMealType)
+                }
+            }
+        }
+    }
+
     fun analyze(text: String, fixedMealType: String? = null) {
+        // Lotto 585: con una proposta da etichetta aperta, un messaggio
+        // di quantita' («200 grammi di questo») o quantita'+nome si LEGA
+        // alla proposta invece di passare dall'analisi generica.
+        val pending = pendingLabel
+        if (pending != null && lines.any { it.labelPer100 != null }) {
+            val detection = detectMealInText(text)
+            val binding = parseQuantityBinding(detection.cleanedText)
+            if (binding != null) {
+                if (detection.mealType != null) { mealType = detection.mealType; mealMissing = false }
+                if (fixedMealType != null) { mealType = fixedMealType; mealMissing = false }
+                lines = lines.map { if (it.labelPer100 != null) bindLabelLine(it, binding.grams, binding.name) else it }
+                val line = lines.first { it.labelPer100 != null }
+                pendingLabel = LabelPhotoProposal(
+                    if (line.labelHasRealName) line.requestedName else pending.name, pending.nutrients)
+                parseStatus = "Quantita' legata all'etichetta: ${line.requestedName} · " +
+                    "${fmtDecIT(line.quantityG)} g — salva il pasto quando vuoi."
+                _state.value = current(parseStatus)
+                return
+            }
+        }
         // Passo 484: il pasto si riconosce dal testo («postworkout 50g
         // farina avena») o e' fissato dalla Lista pasti; se manca, va
         // chiesto esplicitamente, mai indovinato.
@@ -261,6 +335,8 @@ class FoodChatViewModel(
             }
             lines = emptyList()
             parseStatus = null
+            pendingLabel = null
+            pendingPackagingName = null
             _state.value = current(result.statusText)
             onMealSaved()
         }
