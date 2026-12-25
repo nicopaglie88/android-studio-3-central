@@ -92,6 +92,47 @@ private fun fmtDelta(v: Double): String {
     return when { v < 0 -> "−$s kcal"; v > 0 -> "+$s kcal"; else -> "0 kcal" }
 }
 
+/**
+ * Bozza LOCALE dei campi «Dati dichiarati» (lotto 557 — propagazione
+ * della regola del lotto 554, guasto provato sul campo il 2026-12-25
+ * sulla build 852 in Impostazioni): gli 8 campi erano legati con
+ * `remember(d)` sull'INTERO oggetto dati dichiarati, cosi' QUALSIASI
+ * ripubblicazione dei dati salvati (es. dichiarare/rimuovere una rotta
+ * scorciatoia, che salva e ripubblica lo stato) REINIZIALIZZAVA tutti i
+ * campi dai valori salvati e cancellava ogni testo non salvato.
+ * Regola: la bozza nasce UNA volta dai valori salvati, vive in locale
+ * mentre Nicola scrive e viene applicata SOLO dal pulsante di
+ * salvataggio dati; una ripubblicazione non la sovrascrive MAI.
+ */
+data class WidgetFieldDrafts(
+    val delta: String,
+    val totalSteps: String,
+    val cardioSteps: String,
+    val dailySteps: String,
+    val stepsSource: String,
+    val stepsTime: String,
+    val actionTitle: String,
+    val actionRoute: String?,
+)
+
+/** Bozza iniziale dai soli valori salvati (formattazione della schermata). */
+fun draftsFromDeclaredData(d: DeclaredWidgetData): WidgetFieldDrafts = WidgetFieldDrafts(
+    delta = d.deltaKcal?.toString().orEmpty(),
+    totalSteps = d.totalSteps?.toString().orEmpty(),
+    cardioSteps = d.cardioSteps?.toString().orEmpty(),
+    dailySteps = d.dailySteps?.toString().orEmpty(),
+    stepsSource = d.stepsSource.orEmpty(),
+    stepsTime = d.stepsTimeLabel.orEmpty(),
+    actionTitle = d.nextActionTitle.orEmpty(),
+    actionRoute = d.nextActionRoute,
+)
+
+/**
+ * Dati salvati ripubblicati mentre l'utente scrive: la bozza in corso
+ * VINCE sempre, invariata. Solo il salvataggio esplicito la applica.
+ */
+fun widgetDraftsAfterSavedState(draft: WidgetFieldDrafts, saved: DeclaredWidgetData): WidgetFieldDrafts = draft
+
 fun buildWidgetShortcutsState(
     data: DeclaredWidgetData,
     declaredRoutes: Set<String>,

@@ -41,15 +41,19 @@ fun WidgetShortcutsScreen(
     onClearData: () -> Unit = {},
     onSetRoute: (String, Boolean) -> Unit = { _, _ -> },
 ) {
-    val d = state.data
-    var deltaText by remember(d) { mutableStateOf(d.deltaKcal?.toString().orEmpty()) }
-    var totalText by remember(d) { mutableStateOf(d.totalSteps?.toString().orEmpty()) }
-    var cardioText by remember(d) { mutableStateOf(d.cardioSteps?.toString().orEmpty()) }
-    var dailyText by remember(d) { mutableStateOf(d.dailySteps?.toString().orEmpty()) }
-    var sourceText by remember(d) { mutableStateOf(d.stepsSource.orEmpty()) }
-    var timeText by remember(d) { mutableStateOf(d.stepsTimeLabel.orEmpty()) }
-    var actionText by remember(d) { mutableStateOf(d.nextActionTitle.orEmpty()) }
-    var actionRoute by remember(d) { mutableStateOf(d.nextActionRoute) }
+    // Lotto 557 (propagazione regola 554): bozza LOCALE nata UNA volta dai
+    // valori salvati e mai piu' riletta dai dati ripubblicati (prima i campi
+    // erano remember(state.data): dichiarare una rotta cancellava tutti i
+    // testi non salvati); si applica solo al salvataggio dei dati.
+    val initialWidgetDrafts = remember { draftsFromDeclaredData(state.data) }
+    var deltaText by remember { mutableStateOf(initialWidgetDrafts.delta) }
+    var totalText by remember { mutableStateOf(initialWidgetDrafts.totalSteps) }
+    var cardioText by remember { mutableStateOf(initialWidgetDrafts.cardioSteps) }
+    var dailyText by remember { mutableStateOf(initialWidgetDrafts.dailySteps) }
+    var sourceText by remember { mutableStateOf(initialWidgetDrafts.stepsSource) }
+    var timeText by remember { mutableStateOf(initialWidgetDrafts.stepsTime) }
+    var actionText by remember { mutableStateOf(initialWidgetDrafts.actionTitle) }
+    var actionRoute by remember { mutableStateOf(initialWidgetDrafts.actionRoute) }
     Scaffold(containerColor = EvoTokens.Bg) { padding ->
         Column(
             Modifier.padding(padding).verticalScroll(rememberScrollState())
