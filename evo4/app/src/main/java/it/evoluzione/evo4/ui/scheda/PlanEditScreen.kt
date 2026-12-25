@@ -49,7 +49,18 @@ fun PlanEditScreen(
             val bytes = try {
                 importContext.contentResolver.openInputStream(uri)?.use { it.readBytes() }
             } catch (e: Exception) { null }
-            if (bytes != null) onImportPdf(bytes, "Scheda importata")
+            // Nome reale del file scelto (lotto 531): DISPLAY_NAME dal
+            // provider; se la query fallisce, importedPlanName ripiega
+            // su «Scheda importata» — mai un nome inventato.
+            val displayName = try {
+                importContext.contentResolver.query(
+                    uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME),
+                    null, null, null,
+                )?.use { c ->
+                    if (c.moveToFirst()) c.getString(0) else null
+                }
+            } catch (e: Exception) { null }
+            if (bytes != null) onImportPdf(bytes, importedPlanName(displayName))
         }
     }
     var newPlanName by remember { mutableStateOf("") }

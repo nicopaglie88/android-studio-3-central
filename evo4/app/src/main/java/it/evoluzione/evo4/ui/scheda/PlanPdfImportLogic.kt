@@ -195,6 +195,22 @@ fun parsePlanText(
 }
 
 /**
+ * Nome della scheda importata dal NOME REALE del file scelto
+ * (lotto 531): il picker prima passava sempre «Scheda importata» e
+ * le schede importate erano indistinguibili tra loro — rilievo del
+ * run 2026-12-25 07:03. Regole: si toglie l'estensione «.pdf»
+ * (qualsiasi maiuscola), spazi ai bordi ripuliti, nome vuoto/nullo
+ * o solo estensione -> ripiego «Scheda importata», lunghezza
+ * massima 80 caratteri (mai un nome-fiume dal file system).
+ */
+fun importedPlanName(displayName: String?): String {
+    var name = displayName?.trim().orEmpty()
+    if (name.endsWith(".pdf", ignoreCase = true)) name = name.dropLast(4).trim()
+    if (name.isEmpty()) return "Scheda importata"
+    return name.take(80)
+}
+
+/**
  * Riepilogo onesto dell'import per la schermata Schede: dice SEMPRE
  * quante giornate/esercizi ha creato e dichiara i font senza mappa
  * caratteri (testo letto in codifica base, mai inventato).

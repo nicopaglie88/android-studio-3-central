@@ -49,7 +49,7 @@ class PlanEditViewModel(private val repository: EvoRepository) : ViewModel() {
             val fontsWithoutMap = it.evoluzione.evo4.data.pdf.pdfFontsWithoutToUnicode(bytes)
             val result = if (text.isBlank()) null else parsePlanText(
                 text, UUID.randomUUID().toString(),
-                suggestedName.trim().ifEmpty { "Scheda importata" },
+                importedPlanName(suggestedName),
                 Instant.now().toString(),
             )
             if (result != null) repository.savePlan(result.plan)
