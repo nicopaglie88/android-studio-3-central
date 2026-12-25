@@ -95,15 +95,18 @@ data class AltroUiState(
 fun buildAltroState(localDays: Int, planCount: Int): AltroUiState {
     val days = localDays.coerceAtLeast(0)
     val plans = planCount.coerceAtLeast(0)
+    // Lotto 568 (audit A11): singolare/plurale corretti («1 scheda»).
+    val daysLabel = if (days == 1) "1 giorno" else "$days giorni"
+    val plansLabel = if (plans == 1) "1 scheda" else "$plans schede"
     val headerText = when {
         days == 0 && plans == 0 ->
             "Nessun dato locale su questo dispositivo: le sezioni si popolano con la prima sync o il primo inserimento"
         days == 0 ->
-            "Schede locali: $plans · nessun giorno di dati ancora presente"
+            "Schede locali: $plansLabel · nessun giorno di dati ancora presente"
         plans == 0 ->
-            "Dati locali: $days giorni · nessuna scheda ancora creata"
+            "Dati locali: $daysLabel · nessuna scheda ancora creata"
         else ->
-            "Dati locali: $days giorni · $plans schede"
+            "Dati locali: $daysLabel · $plansLabel"
     }
     return AltroUiState(headerText, AltroCatalog)
 }

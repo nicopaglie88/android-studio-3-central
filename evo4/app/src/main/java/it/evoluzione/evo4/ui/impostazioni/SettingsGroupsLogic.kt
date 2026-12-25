@@ -120,7 +120,7 @@ data class SettingsGroupsState(
 
 private fun entryResult(group: SettingsGroupSpec, entry: SettingsEntrySpec, state: SettingsEntryState?): SettingsEntryResult =
     SettingsEntryResult(group.id, entry, state, when (state) {
-        null -> "${entry.label}: stato NON dichiarato, mai presunto"
+        null -> "${entry.label}: stato non impostato"
         else -> "${entry.label}: ${state.label.lowercase()} (dichiarato)"
     })
 
@@ -150,18 +150,20 @@ fun buildSettingsGroupsState(declared: List<Pair<String, SettingsEntryState>>): 
             entryResult(g, e, st)
         }
         SettingsGroupResult(g, results, results.count { it.state != null },
-            "${g.title} (${g.checklistId}): ${results.count { it.state != null }} voci dichiarate su ${results.size}")
+            "${g.title}: ${results.count { it.state != null }} voci con stato su ${results.size}")
     }
     val declaredCount = total - undeclared.size
     val complete = undeclared.isEmpty() && unknown == 0 && duplicates == 0
     val statusText = buildString {
-        append("Impostazioni in ${SettingsGroupsSpec.size} gruppi dichiarati (P1-35): ")
-        append("stato dichiarato per $declaredCount voci su $total")
-        if (undeclared.isNotEmpty()) append("; ${undeclared.size} voci NON dichiarate, mai presunte: ${undeclared.joinToString("; ")}")
-        if (unknown > 0) append("; $unknown id voce sconosciuti rifiutati, mai mappati a indovinare")
-        if (duplicates > 0) append("; $duplicates dichiarazioni duplicate rifiutate")
-        append(if (complete) "; struttura completa sui dati dichiarati" else "; struttura completa NON dichiarata: restano i punti elencati sopra")
-        append("; questa vista dichiara gli stati, non applica modifiche")
+        // Lotto 568 (audit A11): testi da utente, niente codici
+        // checklist (P1-xx) ne' formule interne nei testi visibili.
+        append("Impostazioni in ${SettingsGroupsSpec.size} gruppi: ")
+        append("stato impostato per $declaredCount voci su $total")
+        if (undeclared.isNotEmpty()) append("; ${undeclared.size} voci senza stato: ${undeclared.joinToString("; ")}")
+        if (unknown > 0) append("; $unknown voci sconosciute ignorate")
+        if (duplicates > 0) append("; $duplicates stati duplicati ignorati")
+        append(if (complete) "; tutte le voci hanno uno stato" else "; restano voci senza stato")
+        append("; questa vista mostra gli stati, non applica modifiche")
     }
     return SettingsGroupsState(groups, total, declaredCount, undeclared, unknown, duplicates, complete, statusText)
 }
@@ -197,7 +199,7 @@ fun searchSettingsGroups(query: String, declared: List<Pair<String, SettingsEntr
         val hits = gr.entries.filter { normalizeQuery(it.entry.label).contains(q) }
         if (hits.isNotEmpty()) {
             out.add(SettingsGroupResult(gr.group, hits, hits.count { it.state != null },
-                "${gr.group.title} (${gr.group.checklistId}): ${hits.size} voci corrispondenti a «$q»"))
+                "${gr.group.title}: ${hits.size} voci corrispondenti a «$q»"))
             matched += hits.size
         }
     }

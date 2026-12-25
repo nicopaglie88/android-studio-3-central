@@ -32,8 +32,8 @@ fun main() {
         "obiettivi_calcoli/obiettivi" to SettingsEntryState.CONFIGURED,
         "account_sicurezza/blocco_app" to SettingsEntryState.DEFAULT,
     ))
-    check(!partial.complete && partial.declaredEntries == 2 && partial.undeclaredEntries.size == 25 && partial.statusText.contains("mai presunte")) { "parziale onesto: ${partial.statusText}" }
-    check(partial.groups.first { it.group.id == "notifiche" }.entries.all { it.state == null && it.statusText.contains("NON dichiarato") }) { "gruppo senza dichiarazioni: voci mai presunte" }
+    check(!partial.complete && partial.declaredEntries == 2 && partial.undeclaredEntries.size == 25 && partial.statusText.contains("voci senza stato")) { "parziale onesto: ${partial.statusText}" }
+    check(partial.groups.first { it.group.id == "notifiche" }.entries.all { it.state == null && it.statusText.contains("stato non impostato") }) { "gruppo senza dichiarazioni: voci mai presunte" }
 
     val mixed = buildSettingsGroupsState(listOf(
         "account_sicurezza/accesso" to SettingsEntryState.CONFIGURED,
