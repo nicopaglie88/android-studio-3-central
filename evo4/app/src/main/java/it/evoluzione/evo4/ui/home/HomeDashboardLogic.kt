@@ -115,6 +115,13 @@ data class DashboardSummary(
     val proteinGoalG: Int, val carbsGoalG: Int, val fatGoalG: Int,
     val cardioMin: Double?, val strengthMin: Double?,
     val sleepText: String?,
+    /** Sparkline peso 7 giorni (lotto 592): null se storico insufficiente. */
+    val weightSpark: WeekSparkline? = null,
+    /** Righe compatte Sonno/Salute per il riquadro Dashboard (lotto 592). */
+    val sleepEffPct: Double? = null,
+    val restingHrBpm: Double? = null,
+    val hrvMs: Double? = null,
+    val spo2Pct: Double? = null,
 )
 
 data class HomeDashboard(
@@ -518,6 +525,14 @@ fun buildDashboard(
             dayOf("hrv_ms")?.let { append(" · HRV ${fmtIntIT(it.value)} ms") }
         }
     }
+    // Lotto 592: serie peso degli ultimi 7 giorni fino al giorno in
+    // vista (una pesata per giorno, l'ultima vince) per sparkline e
+    // chip delta del riquadro PESO; storico scarso = nessuna sparkline.
+    val weightHistory592 = history.filter { it.recordDate <= referenceIso }
+        .sortedBy { it.recordDate }
+        .mapNotNull { snap -> snap.value("weight_kg")?.let { snap.recordDate to it } }
+    val weightSpark592 = runCatching { LocalDate.parse(referenceIso) }.getOrNull()
+        ?.let { buildWeekSparkline(it, weightHistory592) }
     return HomeDashboard(
         sections, selectedIso, todayIso,
         zeppFresh = HomeRefreshBarLogic.channelFresh(listOf(corpo)),
@@ -531,6 +546,11 @@ fun buildDashboard(
             proteinGoalG = proteinGoalG, carbsGoalG = carbsGoalG, fatGoalG = fatGoalG,
             cardioMin = cardioMin582, strengthMin = strengthMin582,
             sleepText = sleepText582,
+            weightSpark = weightSpark592,
+            sleepEffPct = sleepEfficiency,
+            restingHrBpm = dayOf("resting_hr_bpm")?.value,
+            hrvMs = dayOf("hrv_ms")?.value,
+            spo2Pct = dayOf("spo2_percent")?.value,
         ),
     )
 }
