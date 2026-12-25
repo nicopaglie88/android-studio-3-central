@@ -79,7 +79,7 @@ class ChatGuideViewModel(
 
     fun clearProposal() {
         proposal = DeclaredChatProposal()
-        persist("Proposta da chat guidata rimossa: di nuovo NON dichiarata, mai inventata")
+        persist("Proposta da chat guidata rimossa")
     }
 
     fun addA11y(id: String) {

@@ -113,7 +113,7 @@ fun FormulasScreen(
                     color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
                 val inp = state.inputs
-                Text(if (inp == null) "Dati del giorno NON dichiarati: anteprima mai inventata"
+                Text(if (inp == null) "Dati del giorno non impostati: nessuna anteprima"
                     else "Introiti ${inp.intakeKcal} kcal · fabbisogno base ${inp.baseRequirementKcal} kcal · ${inp.dailySteps} passi quotidiani · ${inp.cardioMinutes} minuti cardio (dichiarati)",
                     style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver)
                 Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))

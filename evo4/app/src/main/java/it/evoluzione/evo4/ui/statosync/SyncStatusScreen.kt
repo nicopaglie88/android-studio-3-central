@@ -93,7 +93,7 @@ fun SyncStatusScreen(
                     color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
                 Text(if (state.referenceNowMillis > 0L) "Riferimento dichiarato: ${state.referenceNowMillis} (epoch millis)"
-                    else "Riferimento NON dichiarato: gli eventi futuri non sono rifiutati e l'istante non e' mai presunto dall'orologio",
+                    else "Riferimento non impostato: gli eventi futuri non sono rifiutati",
                     style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver)
                 Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
                 OutlinedTextField(value = referenceText, onValueChange = { referenceText = it },
@@ -111,7 +111,7 @@ fun SyncStatusScreen(
                     color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
                 if (state.events.isEmpty()) {
-                    Text("Nessun evento sync dichiarato: ultimo successo MAI dichiarato, mai presunto",
+                    Text("Nessun evento di sincronizzazione salvato: nessun ultimo successo da mostrare",
                         style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver)
                 }
                 state.events.forEach { e ->

@@ -66,10 +66,8 @@ fun HcHistorySyncScreen(
                 Text(state.statusText, style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Gold)
                 Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
                 Text(
-                    "Permessi, lotto e storico qui sono DICHIARATI in questa schermata e salvati in locale " +
-                        "su questo dispositivo. La lettura reale da Health Connect e l'arruolamento reale del " +
-                        "worker WorkManager non sono ancora collegati a questa schermata: nessun valore viene " +
-                        "letto dal sistema e il piano in background non e' mai presunto attivo.",
+                    "Permessi, lotto e storico qui si salvano in locale su questo dispositivo. " +
+                        "La lettura da Health Connect e l'avvio automatico in background non sono ancora collegati a questa schermata.",
                     style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
                 state.savedMessage?.let { msg ->
                     Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
@@ -82,7 +80,7 @@ fun HcHistorySyncScreen(
                 Text("Finestra di sync e piano in background", style = MaterialTheme.typography.titleMedium,
                     color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
-                Text("Piano dichiarato: finestra di ${state.syncStatus.plan.windowDays} giorni, lavoro periodico ogni ${state.syncStatus.plan.periodicHours} ore, vincolo di rete: ${if (state.syncStatus.plan.requiresNetwork) "si'" else "no"}, arruolato in WorkManager: ${if (state.syncStatus.plan.workerEnqueued) "si'" else "no, non ancora collegato (dichiarato)"}",
+                Text("Piano salvato: finestra di ${state.syncStatus.plan.windowDays} giorni, ripetizione ogni ${state.syncStatus.plan.periodicHours} ore, rete necessaria: ${if (state.syncStatus.plan.requiresNetwork) "si'" else "no"}, avvio automatico attivo: ${if (state.syncStatus.plan.workerEnqueued) "si'" else "no, non ancora collegato"}",
                     style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver)
                 Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
                 OutlinedTextField(value = endDateText, onValueChange = { endDateText = it },
@@ -90,7 +88,7 @@ fun HcHistorySyncScreen(
                 Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
                 Button(onClick = { onSetEndDate(endDateText) }) { Text("Imposta data finale dichiarata") }
                 Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
-                Text(state.history?.statusText ?: "Finestra non calcolabile: data finale dichiarata non impostata o non valida, mai corretta e mai inventata.",
+                Text(state.history?.statusText ?: "Finestra non calcolabile: data finale non impostata o non valida.",
                     style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
             }
             Column(
@@ -186,7 +184,7 @@ fun HcHistorySyncScreen(
                 Text("Come funziona", style = MaterialTheme.typography.titleMedium,
                     color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
-                Text("Quando la lettura reale Health Connect e il worker WorkManager saranno collegati, questa schermata li dichiarera' come fonte e come arruolamento attivo solo dopo verifica reale. Fino ad allora lo storico mostra solo cio' che e' stato dichiarato e sincronizzato in questa schermata su questo dispositivo.",
+                Text("Quando la lettura da Health Connect e l'avvio automatico saranno collegati, questa schermata li mostrera' come attivi solo dopo una verifica reale. Fino ad allora lo storico mostra solo cio' che e' stato salvato e sincronizzato in questa schermata su questo dispositivo.",
                     style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
             }
         }

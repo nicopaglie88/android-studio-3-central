@@ -55,10 +55,8 @@ fun MasterFlowsScreen(
                 Text(state.statusText, style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Gold)
                 Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
                 Text(
-                    "Tutto cio' che questa schermata mostra e' DICHIARATO qui e salvato in locale su questo " +
-                        "dispositivo: gli esiti dei passi non vengono eseguiti in app. " +
-                        "L'esecuzione reale dei flussi sull'app NON e' collegata: un passo " +
-                        "assente resta NON dichiarato, mai presunto superato.",
+                    "Qui si salvano in locale i passi dei flussi da provare: gli esiti non vengono eseguiti in app. " +
+                        "Un passo senza esito resta senza esito.",
                     style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
                 state.savedMessage?.let { msg ->
                     Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))

@@ -70,10 +70,8 @@ fun WidgetShortcutsScreen(
                 Text(state.statusText, style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Gold)
                 Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
                 Text(
-                    "Tutto cio' che questa schermata mostra e' DICHIARATO qui e salvato in locale su questo " +
-                        "dispositivo. Il provider widget Android reale e' collegato dal passo 343 " +
-                        "(EvoWidgetProvider): disegna questi contenuti sul launcher, nessuna scorciatoia dinamica viene creata; " +
-                        "un valore assente resta NON dichiarato, mai inventato.",
+                    "Qui si salvano in locale i contenuti del widget: il widget li mostra sulla schermata iniziale del telefono. " +
+                        "Un valore mancante resta vuoto.",
                     style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
                 state.savedMessage?.let { msg ->
                     Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
@@ -99,7 +97,7 @@ fun WidgetShortcutsScreen(
                 Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
                 WidgetShortcutsSpec.forEach { spec ->
                     val present = spec.route in state.declaredRoutes
-                    Text("${spec.label} → ${spec.route}: ${if (present) "presente dichiarata" else "NON dichiarata, mai presunta"}",
+                    Text("${spec.label} → ${spec.route}: ${if (present) "presente" else "non presente"}",
                         style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver)
                     Button(onClick = { onSetRoute(spec.route, !present) }) {
                         Text(if (present) "Rimuovi" else "Dichiara presente")

@@ -55,7 +55,7 @@ class FormulasViewModel(
         val r = removeDeclaredCoefficient(if (isBaseline) baseline else modified, id)
         if (r.reason != null) { _state.value = current(r.reason); return }
         if (isBaseline) baseline = r.declared else modified = r.declared
-        persist("Coefficiente «${id.trim()}» rimosso dai ${if (isBaseline) "base" else "modificati"} dichiarati: di nuovo NON dichiarato, mai presunto")
+        persist("Coefficiente «${id.trim()}» rimosso dai ${if (isBaseline) "base" else "modificati"}: di nuovo non impostato")
     }
 
     fun removeBaseline(id: String) = removeCoefficient(true, id)
@@ -78,6 +78,6 @@ class FormulasViewModel(
     fun clearInputs() {
         if (inputs == null) { _state.value = current("Nessun dato del giorno dichiarato: rimozione rifiutata"); return }
         inputs = null
-        persist("Dati del giorno di anteprima rimossi: anteprima mai inventata senza dati dichiarati")
+        persist("Dati del giorno di anteprima rimossi: nessuna anteprima senza i dati del giorno")
     }
 }

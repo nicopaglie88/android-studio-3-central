@@ -98,7 +98,7 @@ fun ChatGuideScreen(
                 Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
                 ChatGuideA11ySpec.forEach { spec ->
                     val declared = spec.id in state.declaredA11y
-                    Text("${spec.label}: ${if (declared) "dichiarato" else "NON dichiarato, mai presunto soddisfatto"}",
+                    Text("${spec.label}: ${if (declared) "dichiarato" else "non impostato"}",
                         style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver)
                     Row(horizontalArrangement = Arrangement.spacedBy(AppDensity.SCREEN_V_PADDING_DP.dp)) {
                         Button(onClick = { onAddA11y(spec.id) }) { Text("Dichiara") }
@@ -114,9 +114,9 @@ fun ChatGuideScreen(
                     color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
                 val p = state.proposal
-                Text("Proposta salvata: pasto ${p.mealType ?: "NON dichiarato"}, alimento ${p.foodName ?: "NON dichiarato"}, " +
-                    "quantita' ${p.quantity ?: "NON dichiarata"} ${p.quantityUnit ?: ""}, kcal ${p.caloriesKcal ?: "NON dichiarate"}, " +
-                    "revisione ${if (p.reviewConfirmed) "confermata in modo dichiarato" else "NON confermata, mai presunta"}",
+                Text("Proposta salvata: pasto ${p.mealType ?: "non impostato"}, alimento ${p.foodName ?: "non impostato"}, " +
+                    "quantita' ${p.quantity ?: "non impostata"} ${p.quantityUnit ?: ""}, kcal ${p.caloriesKcal ?: "non impostate"}, " +
+                    "revisione ${if (p.reviewConfirmed) "confermata" else "non confermata"}",
                     style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver)
                 Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(AppDensity.SCREEN_V_PADDING_DP.dp)) {

@@ -58,10 +58,8 @@ fun ScreenshotQaScreen(
                 Text(state.statusText, style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Gold)
                 Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
                 Text(
-                    "Tutto cio' che questa schermata mostra e' DICHIARATO qui e salvato in locale su questo " +
-                        "dispositivo: i risultati delle prove screenshot non vengono eseguiti in app. " +
-                        "Il runner screenshot JVM reale (Paparazzi/Roborazzi) NON e' collegato: una " +
-                        "combinazione assente resta NON dichiarata, mai presunta superata.",
+                    "Qui si salvano in locale le prove screenshot da fare: i risultati non vengono eseguiti in app. " +
+                        "Il programma di prova esterno non e' collegato: una combinazione senza esito resta senza esito.",
                     style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
                 state.savedMessage?.let { msg ->
                     Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
@@ -85,7 +83,7 @@ fun ScreenshotQaScreen(
                 Text("Strumento dichiarato", style = MaterialTheme.typography.titleMedium,
                     color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
-                Text("Strumento salvato: ${state.qa.tool ?: "NON dichiarato, mai presunto"}" +
+                Text("Strumento salvato: ${state.qa.tool ?: "nessuno impostato"}" +
                     if (state.qa.toolRejected) " (sconosciuto, rifiutato: mai mappato su uno ammesso)" else "",
                     style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver)
                 Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
@@ -103,7 +101,7 @@ fun ScreenshotQaScreen(
                     color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
                 if (state.declaredResults.isEmpty()) {
-                    Text("Nessun risultato dichiarato: copertura 0/${state.qa.totalCombinations}, mai presunta.",
+                    Text("Nessun risultato salvato: copertura 0/${state.qa.totalCombinations}.",
                         style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver)
                 }
                 state.declaredResults.forEach { r ->

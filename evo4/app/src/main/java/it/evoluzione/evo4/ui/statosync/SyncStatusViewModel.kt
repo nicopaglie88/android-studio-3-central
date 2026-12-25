@@ -72,6 +72,6 @@ class SyncStatusViewModel(
     fun clearReference() {
         if (referenceNowMillis <= 0L) { _state.value = current("Nessun istante di riferimento dichiarato: rimozione rifiutata"); return }
         referenceNowMillis = 0L
-        persist("Istante di riferimento rimosso: di nuovo NON dichiarato, mai presunto dall'orologio")
+        persist("Istante di riferimento rimosso: nessun riferimento impostato")
     }
 }

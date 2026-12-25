@@ -41,12 +41,12 @@ class ScreenshotQaViewModel(
         val r = setDeclaredScreenshotTool(declaredTool, tool)
         if (r.reason != null) { _state.value = current(r.reason); return }
         declaredTool = r.tool
-        persist("Strumento screenshot dichiarato: ${declaredTool ?: "NON dichiarato, mai presunto"}")
+        persist("Strumento screenshot salvato: ${declaredTool ?: "nessuno impostato"}")
     }
 
     fun clearTool() {
         declaredTool = null
-        persist("Strumento screenshot rimosso: di nuovo NON dichiarato, mai presunto")
+        persist("Strumento screenshot rimosso: nessuno impostato")
     }
 
     fun addResult(caseId: String, fontId: String, themeId: String, outcome: ScreenshotOutcome) {
