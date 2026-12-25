@@ -1,6 +1,7 @@
 package it.evoluzione.evo4.ui.evoluzione
 
 import androidx.lifecycle.ViewModel
+import it.evoluzione.evo4.data.remote.RefreshRequestLogic
 import androidx.lifecycle.viewModelScope
 import it.evoluzione.evo4.data.googlehealth.GoogleHealthFetchOutcome
 import it.evoluzione.evo4.data.googlehealth.GoogleHealthImport
@@ -1137,7 +1138,7 @@ class EvoluzioneViewModel(
                 when (RefreshWaitLogic.nextAction(record?.status, elapsed)) {
                     RefreshWaitLogic.WaitAction.RELOAD_IN_PLACE -> {
                         manualRefreshText = record?.let {
-                            it.evoluzione.evo4.data.remote.RefreshRequestLogic.statusText(it)
+                            RefreshRequestLogic.statusText(it)
                         } ?: manualRefreshText
                         manualRefreshRequestId = null
                         refresh(today)
@@ -1146,7 +1147,7 @@ class EvoluzioneViewModel(
                     }
                     RefreshWaitLogic.WaitAction.STOP_FAILED -> {
                         manualRefreshText = record?.let {
-                            it.evoluzione.evo4.data.remote.RefreshRequestLogic.statusText(it)
+                            RefreshRequestLogic.statusText(it)
                         } ?: manualRefreshText
                         manualRefreshRequestId = null
                         refresh(today)

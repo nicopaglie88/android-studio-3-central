@@ -1883,17 +1883,17 @@ class MainActivity : ComponentActivity() {
                         // Lotto 597 (S3b): seduta inesistente dichiarata,
                         // con Indietro sempre visibile — mai caricamento
                         // infinito senza via d'uscita.
-                        Column(Modifier.fillMaxSize().padding(16.dp)) {
-                            Text("‹ Indietro", color = EvoTokens.Primary, fontWeight = FontWeight.Bold,
+                        androidx.compose.foundation.layout.Column(Modifier.fillMaxSize().padding(16.dp)) {
+                            Text("‹ Indietro", color = EvoTokens.Primary, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
                                 modifier = Modifier.clickable { showSeduta = false; allenamentoViewModel.load() })
                             Spacer(Modifier.height(24.dp))
-                            Text("Seduta non trovata", color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
+                            Text("Seduta non trovata", color = EvoTokens.Silver, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
                             Spacer(Modifier.height(8.dp))
                             Text("Questa seduta non esiste piu' su questo telefono (forse e' stata eliminata).", color = EvoTokens.Silver)
                         }
                     } else if (currentSeduta == null) {
-                        Column(Modifier.fillMaxSize().padding(16.dp)) {
-                            Text("‹ Indietro", color = EvoTokens.Primary, fontWeight = FontWeight.Bold,
+                        androidx.compose.foundation.layout.Column(Modifier.fillMaxSize().padding(16.dp)) {
+                            Text("‹ Indietro", color = EvoTokens.Primary, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
                                 modifier = Modifier.clickable { showSeduta = false; allenamentoViewModel.load() })
                             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                                 Text("Caricamento dati locali…", color = EvoTokens.Silver)
