@@ -1,10 +1,10 @@
 package it.evoluzione.evo4.ui.prove
 
 /**
- * CHECKLIST DI VERIFICA REMOTA DELLE NOVITA' 784-841 (passo 475,
- * estesa ai passi 478, 480, 481, 482, 483, 484, 485 e 492, al lotto 509 con le novita' 816-822 e misure corpo, al lotto 512 con le novita' 825 (innesco storico CORPO dai lotti 510/511), al lotto 529 con le novita' 826 (rinnovo sessione su Aggiorna, ripartenza monitoraggio, LED coerenti col valore, lotti 514-517), 835 (Home torna a oggi, import PDF veri, lotti 518-521) e scelta giorno (scheda teorica e cambio giornata, lotti 527/528) e al lotto 537 con le novita' 838 (nome scheda dal file PDF, lotto 531; ripartenza monitoraggio senza crash e registro con catena cause, lotto 532), 839 (elimina scheda con conteggi per scheda, lotto 533; reset data Diario alla ripresa, lotto 534) e 840 (avvio PESI con scelta unica manuale/giornata, lotto 535; apertura scheda con pausa, pesi e storico per esercizio, lotto 536) e al lotto 541 con le novita' 841 (eliminazione seduta con propagazione, lotto 539; eliminazione giornata esplicita ed elimina scheda anche dalla lista, lotti 539/540; peso diretto numerico in seduta, lotto 540 — voci preparate per la build che li contiene); preparazione alla
+ * CHECKLIST DI VERIFICA REMOTA DELLE NOVITA' 784-848 (passo 475,
+ * estesa ai passi 478, 480, 481, 482, 483, 484, 485 e 492, al lotto 509 con le novita' 816-822 e misure corpo, al lotto 512 con le novita' 825 (innesco storico CORPO dai lotti 510/511), al lotto 529 con le novita' 826 (rinnovo sessione su Aggiorna, ripartenza monitoraggio, LED coerenti col valore, lotti 514-517), 835 (Home torna a oggi, import PDF veri, lotti 518-521) e scelta giorno (scheda teorica e cambio giornata, lotti 527/528) e al lotto 537 con le novita' 838 (nome scheda dal file PDF, lotto 531; ripartenza monitoraggio senza crash e registro con catena cause, lotto 532), 839 (elimina scheda con conteggi per scheda, lotto 533; reset data Diario alla ripresa, lotto 534) e 840 (avvio PESI con scelta unica manuale/giornata, lotto 535; apertura scheda con pausa, pesi e storico per esercizio, lotto 536) e al lotto 541 con le novita' 841 (eliminazione seduta con propagazione, lotto 539; eliminazione giornata esplicita ed elimina scheda anche dalla lista, lotti 539/540; peso diretto numerico in seduta, lotto 540) e al lotto 548 con le novita' 846 (guardia prerequisito permesso prima dell'avvio del monitoraggio, rinvio con restart_pending e startForeground protetto, lotto 544) e 848 (fix raddoppio import PDF sul file vero nuova.pdf, lotto 545; motore dispendio completato con riscontro Katch-McArdle e vita opzionale nel profilo, lotto 546; Home dal motore in tempo reale con obiettivo Diario automatico, lotto 547 — voci 848 preparate per la build che le contiene); preparazione alla
  * prossima sessione remota concordata sul S25).
- * - elenca SOLO le novita' chiuse su host nelle release 784-841 che
+ * - elenca SOLO le novita' chiuse su host nelle release 784-848 che
  *   restano dichiarate «non provate» nel cancello di release: cosa
  *   guardare a vista sul dispositivo e cosa deve risultare;
  * - una voce risulta verificata SOLO se il suo id viene dichiarato
@@ -305,6 +305,34 @@ val RemoteNoveltiesChecklist: List<RemoteNoveltyItem> = listOf(
         whatToCheck = "In una seduta non chiusa scrivere un peso nel campo «Kg» di una serie (anche con la virgola) e premere «Applica kg»; provare anche un valore non valido",
         expected = "Il peso della serie diventa quello scritto, ripetizioni invariate; valore non valido o fuori intervallo non cambia nulla e non inventa valori; gli stepper +/-2,5 kg restano disponibili",
     ),
+    RemoteNoveltyItem(
+        itemId = "NOV-846-FGS-GUARDIA",
+        release = "EVO4-846",
+        title = "Ripartenza monitoraggio senza crash: guardia permesso FGS health",
+        whatToCheck = "Con il monitoraggio attivo, installare l'aggiornamento alla 846 e aprire l'app; poi guardare Allenamento e il Registro diagnostica",
+        expected = "Nessun dialogo di crash all'aggiornamento (SecurityException FGS health della 841 chiusa): se il prerequisito permesso manca in quel contesto, l'avvio e' RINVIATO con segnale restart_pending e riparte alla prima apertura in foreground, mai tentato e mai un'uscita silenziosa; un errore dentro startForeground resta nel registro e il servizio si ferma pulito",
+    ),
+    RemoteNoveltyItem(
+        itemId = "NOV-848-PDF-DEDUP",
+        release = "EVO4-848+",
+        title = "Re-import PDF nuova.pdf senza raddoppio (4 giornate, 30 esercizi)",
+        whatToCheck = "Eliminare la scheda doppia esistente, poi in Schede re-importare il file vero nuova.pdf e leggere il riepilogo della scheda creata",
+        expected = "La scheda creata dichiara 4 giornate e 30 esercizi (mai 8/60): l'estrattore non emette piu' il testo due volte e il parser scarta giornate identiche duplicate; i PDF guida di gennaio restano 4/30 ciascuno",
+    ),
+    RemoteNoveltyItem(
+        itemId = "NOV-848-KATCH-VITA",
+        release = "EVO4-848+",
+        title = "Motore dispendio: riscontro Katch-McArdle e vita opzionale nel profilo",
+        whatToCheck = "In Impostazioni guardare il campo «Vita cm (opzionale)» del profilo; in Home, sezione CORPO, cercare la riga «BMR Katch (riscontro)» con una composizione BIA reale presente",
+        expected = "La vita e' opzionale: vuota resta non impostata e non viene mai precompilata; la riga Katch compare solo con BIA reale e motore attivo e dichiara il riscontro verso Mifflin, che resta il BMR del motore; senza BIA reale nessuna riga Katch e nessun valore inventato",
+    ),
+    RemoteNoveltyItem(
+        itemId = "NOV-848-HOME-MOTORE",
+        release = "EVO4-848+",
+        title = "Home dal motore in tempo reale e obiettivo Diario automatico",
+        whatToCheck = "Con il profilo compilato, in Home guardare ATTIVITA' (Kcal consumate e Kcal presunte fine giornata) e DIARIO OGGI (obiettivo e Delta)",
+        expected = "ATTIVITA' mostra «Kcal consumate» = BMR pro-rata fino a ora + attive e la riga «Kcal presunte fine giornata» (il totale server non e' piu' il valore in vista, resta riscontro in Evoluzione); DIARIO usa come obiettivo il presunto fine giornata e dichiara «Delta: presunto - assunte»; senza profilo/motore restano i valori precedenti dichiarati, mai numeri inventati",
+    ),
 )
 
 data class RemoteNoveltiesState(
@@ -340,11 +368,11 @@ fun buildRemoteNoveltiesState(declaredVerifiedIds: List<String>): RemoteNoveltie
         allVerified = all,
         statusText = when {
             verified.isEmpty() ->
-                "Verifica remota novita' 784-841: ${RemoteNoveltiesChecklist.size} voci preparate, 0 verificate a vista — tutte NON provate sul dispositivo, mai presunte"
+                "Verifica remota novita' 784-848: ${RemoteNoveltiesChecklist.size} voci preparate, 0 verificate a vista — tutte NON provate sul dispositivo, mai presunte"
             all ->
-                "Verifica remota novita' 784-841: tutte le ${verified.size} voci dichiarate verificate a vista sul dispositivo"
+                "Verifica remota novita' 784-848: tutte le ${verified.size} voci dichiarate verificate a vista sul dispositivo"
             else ->
-                "Verifica remota novita' 784-841: ${verified.size}/${RemoteNoveltiesChecklist.size} voci dichiarate verificate a vista; le altre restano NON provate, mai presunte"
+                "Verifica remota novita' 784-848: ${verified.size}/${RemoteNoveltiesChecklist.size} voci dichiarate verificate a vista; le altre restano NON provate, mai presunte"
         },
     )
 }
