@@ -1,10 +1,10 @@
 package it.evoluzione.evo4.ui.prove
 
 /**
- * CHECKLIST DI VERIFICA REMOTA DELLE NOVITA' 784-835 (passo 475,
- * estesa ai passi 478, 480, 481, 482, 483, 484, 485 e 492, al lotto 509 con le novita' 816-822 e misure corpo, al lotto 512 con le novita' 825 (innesco storico CORPO dai lotti 510/511) e al lotto 529 con le novita' 826 (rinnovo sessione su Aggiorna, ripartenza monitoraggio, LED coerenti col valore, lotti 514-517), 835 (Home torna a oggi, import PDF veri, lotti 518-521) e scelta giorno (scheda teorica e cambio giornata, lotti 527/528); preparazione alla
+ * CHECKLIST DI VERIFICA REMOTA DELLE NOVITA' 784-840 (passo 475,
+ * estesa ai passi 478, 480, 481, 482, 483, 484, 485 e 492, al lotto 509 con le novita' 816-822 e misure corpo, al lotto 512 con le novita' 825 (innesco storico CORPO dai lotti 510/511), al lotto 529 con le novita' 826 (rinnovo sessione su Aggiorna, ripartenza monitoraggio, LED coerenti col valore, lotti 514-517), 835 (Home torna a oggi, import PDF veri, lotti 518-521) e scelta giorno (scheda teorica e cambio giornata, lotti 527/528) e al lotto 537 con le novita' 838 (nome scheda dal file PDF, lotto 531; ripartenza monitoraggio senza crash e registro con catena cause, lotto 532), 839 (elimina scheda con conteggi per scheda, lotto 533; reset data Diario alla ripresa, lotto 534) e 840 (avvio PESI con scelta unica manuale/giornata, lotto 535; apertura scheda con pausa, pesi e storico per esercizio, lotto 536 — voci preparate per la build che li contiene); preparazione alla
  * prossima sessione remota concordata sul S25).
- * - elenca SOLO le novita' chiuse su host nelle release 784-835 che
+ * - elenca SOLO le novita' chiuse su host nelle release 784-840 che
  *   restano dichiarate «non provate» nel cancello di release: cosa
  *   guardare a vista sul dispositivo e cosa deve risultare;
  * - una voce risulta verificata SOLO se il suo id viene dichiarato
@@ -242,6 +242,48 @@ val RemoteNoveltiesChecklist: List<RemoteNoveltyItem> = listOf(
         whatToCheck = "In Home, dalla card Prossima azione aprire la scheda teorica della giornata proposta; poi usare «Cambia giornata», scegliere un'altra giornata e avviare la seduta con conferma",
         expected = "La teorica mostra in sola lettura esercizi, serie x ripetizioni, pause e pesi della giornata; cambiando giornata la teorica si aggiorna su quella scelta e la seduta registrata e' sulla giornata scelta, dichiarata nella seduta; la proposta resta un consiglio, mai un vincolo",
     ),
+    RemoteNoveltyItem(
+        itemId = "NOV-838-NOME-SCHEDA",
+        release = "EVO4-838",
+        title = "Scheda importata col nome del file PDF scelto",
+        whatToCheck = "In Schede importare un PDF col selettore di sistema e leggere il nome della scheda creata nell'elenco",
+        expected = "La scheda porta il nome del file scelto (senza estensione .pdf), mai il nome fisso generico; con un nome non leggibile compare il ripiego dichiarato «Scheda importata»",
+    ),
+    RemoteNoveltyItem(
+        itemId = "NOV-838-MONITORAGGIO",
+        release = "EVO4-838",
+        title = "Ripartenza monitoraggio senza crash dopo aggiornamento",
+        whatToCheck = "Con il monitoraggio attivo, installare l'aggiornamento alla 838 e aprire l'app; poi guardare il Registro diagnostica",
+        expected = "L'app NON si chiude all'aggiornamento (crash 837 «Unable to start service SessionMonitorService» chiuso): il monitoraggio riparte da solo o alla prima apertura; un eventuale errore di ripartenza resta nel registro con la catena completa delle cause, mai un'uscita silenziosa",
+    ),
+    RemoteNoveltyItem(
+        itemId = "NOV-839-ELIMINA-SCHEDA",
+        release = "EVO4-839",
+        title = "Elimina scheda e conteggi per scheda nell'elenco",
+        whatToCheck = "In Schede leggere il riepilogo di ogni scheda in elenco, poi eliminare una scheda non attiva con la conferma in due tocchi e, a parte, la scheda attiva",
+        expected = "Ogni scheda dichiara «N giornate · M esercizi · S serie» (gli import si enumerano a vista: attesi 4/30 per ciascun PDF vero); l'eliminazione chiede conferma e rimuove la scheda; eliminando la scheda attiva, la prima restante diventa attiva, mai due attive insieme",
+    ),
+    RemoteNoveltyItem(
+        itemId = "NOV-839-DATA-DIARIO",
+        release = "EVO4-839",
+        title = "Diario torna a oggi alla ripresa",
+        whatToCheck = "In Diario navigare a un giorno passato, uscire dall'app e tornare il giorno dopo (o con data cambiata)",
+        expected = "Alla ripresa il Diario mostra OGGI, non il giorno lasciato selezionato (stessa regola della Home, recidiva 518 chiusa anche nel Diario); a pari giorno nessun reset",
+    ),
+    RemoteNoveltyItem(
+        itemId = "NOV-840-PESI-SCELTA",
+        release = "EVO4-840+",
+        title = "Avvio PESI: scelta unica manuale o giornata di scheda",
+        whatToCheck = "In Allenamento, senza sessione attiva, toccare il quadrato PESI e guardare il dialogo che si apre",
+        expected = "Un unico punto di scelta: prima «Sessione libera (manuale)», poi le giornate della scheda attiva in ordine con la proposta di oggi marcata e i conteggi esercizi/serie; libera avvia la sessione manuale, una giornata avvia la seduta su quella giornata; senza scheda attiva resta solo la libera, mai giornate inventate",
+    ),
+    RemoteNoveltyItem(
+        itemId = "NOV-840-SCHEDA-DETTAGLIO",
+        release = "EVO4-840+",
+        title = "Apertura scheda: pausa in riga, campo pausa e storico per esercizio",
+        whatToCheck = "Aprire una scheda nell'editor e leggere le righe esercizio; aggiungere un esercizio col campo «Pausa (s)»; sotto una riga guardare lo storico",
+        expected = "Ogni riga mostra nome, serie x ripetizioni, pausa in secondi, peso e note (la pausa non resta nascosta nei dati); il modulo di aggiunta accetta la pausa in secondi; sotto ogni esercizio compaiono le ultime sedute completate con quel esercizio (solo serie completate, piu' recente prima, mai eseguito = nulla mostrato)",
+    ),
 )
 
 data class RemoteNoveltiesState(
@@ -277,11 +319,11 @@ fun buildRemoteNoveltiesState(declaredVerifiedIds: List<String>): RemoteNoveltie
         allVerified = all,
         statusText = when {
             verified.isEmpty() ->
-                "Verifica remota novita' 784-835: ${RemoteNoveltiesChecklist.size} voci preparate, 0 verificate a vista — tutte NON provate sul dispositivo, mai presunte"
+                "Verifica remota novita' 784-840: ${RemoteNoveltiesChecklist.size} voci preparate, 0 verificate a vista — tutte NON provate sul dispositivo, mai presunte"
             all ->
-                "Verifica remota novita' 784-835: tutte le ${verified.size} voci dichiarate verificate a vista sul dispositivo"
+                "Verifica remota novita' 784-840: tutte le ${verified.size} voci dichiarate verificate a vista sul dispositivo"
             else ->
-                "Verifica remota novita' 784-835: ${verified.size}/${RemoteNoveltiesChecklist.size} voci dichiarate verificate a vista; le altre restano NON provate, mai presunte"
+                "Verifica remota novita' 784-840: ${verified.size}/${RemoteNoveltiesChecklist.size} voci dichiarate verificate a vista; le altre restano NON provate, mai presunte"
         },
     )
 }
