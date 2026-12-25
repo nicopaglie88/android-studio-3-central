@@ -191,6 +191,42 @@ fun AllenamentoScreen(
                 }
                 pendingSquare?.let { tapped ->
                     val action = it.evoluzione.evo4.ui.sessioni.squareTapAction(manualControl, tapped)
+                    // Lotto 535 (Nicola, collaudo palestra 837): al tap su
+                    // PESI senza sessione attiva, UN UNICO punto di scelta:
+                    // sessione libera oppure giornata della scheda attiva.
+                    if (tapped == it.evoluzione.evo4.ui.sessioni.ManualSessionType.PESI &&
+                        action == it.evoluzione.evo4.ui.sessioni.SquareTapAction.CONFIRM_START &&
+                        it.evoluzione.evo4.ui.allenamento.PesiStartChoiceLogic.hasPlanChoice(state.pesiStartOptions)) {
+                        AlertDialog(
+                            onDismissRequest = { pendingSquare = null },
+                            title = { Text("Avvia PESI — scegli") },
+                            text = {
+                                Column {
+                                    state.pesiStartOptions.forEach { opt ->
+                                        Column(
+                                            Modifier.fillMaxWidth().clickable {
+                                                pendingSquare = null
+                                                when (opt.kind) {
+                                                    it.evoluzione.evo4.ui.allenamento.PesiStartKind.MANUAL ->
+                                                        onManualStart(it.evoluzione.evo4.ui.sessioni.ManualSessionType.PESI)
+                                                    it.evoluzione.evo4.ui.allenamento.PesiStartKind.PLAN_DAY ->
+                                                        onStartDay(opt.planId!!, opt.dayPosition!!)
+                                                }
+                                            }.padding(vertical = 8.dp),
+                                        ) {
+                                            Text(opt.label, style = MaterialTheme.typography.bodyMedium.copy(fontSize = AppDensity.BODY_SP.sp),
+                                                color = EvoTokens.Primary, fontWeight = FontWeight.Bold)
+                                            Text(opt.detail, style = MaterialTheme.typography.bodySmall.copy(fontSize = AppDensity.SMALL_SP.sp),
+                                                color = EvoTokens.SilverDim)
+                                        }
+                                    }
+                                }
+                            },
+                            confirmButton = {},
+                            dismissButton = { TextButton(onClick = { pendingSquare = null }) { Text("Annulla") } },
+                        )
+                        return@let
+                    }
                     AlertDialog(
                         onDismissRequest = { pendingSquare = null },
                         title = { Text("Sessione manuale") },

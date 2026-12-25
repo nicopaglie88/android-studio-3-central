@@ -60,6 +60,8 @@ data class AllenamentoState(
     val emptyText: String?,
     /** Lotto 528: teorica della giornata proposta; null = nessuna. */
     val theoretical: TheoreticalDayView? = null,
+    /** Lotto 535: opzioni di avvio PESI in un unico punto (libera o giornata di scheda). */
+    val pesiStartOptions: List<PesiStartOption> = emptyList(),
 )
 
 data class AllenamentoInput(
@@ -129,5 +131,10 @@ fun buildAllenamento(input: AllenamentoInput): AllenamentoState {
         }
     }
 
-    return AllenamentoState(header, active, drafts, planRows, recent, emptyText, theoretical)
+    // Lotto 535: opzioni di avvio PESI dalla stessa scheda della
+    // teorica (attiva prima nell'ordinamento): libera + sue giornate.
+    val pesiStartOptions = PesiStartChoiceLogic.options(
+        orderedPlans.firstOrNull(), input.sessions, input.todayIso)
+
+    return AllenamentoState(header, active, drafts, planRows, recent, emptyText, theoretical, pesiStartOptions)
 }
