@@ -140,12 +140,28 @@ fun SedutaScreen(
             if (state.exercises.isEmpty()) {
                 Text("Seduta senza esercizi", style = MaterialTheme.typography.bodyMedium.copy(fontSize = AppDensity.BODY_SP.sp), color = EvoTokens.Silver)
             }
+            // Lotto 597 (S2): a 0 serie il pulsante principale diventa
+            // «Annulla seduta» — primo tocco chiede conferma nel
+            // pulsante stesso, secondo tocco elimina (stessa via
+            // dell'eliminazione seduta qui sotto).
+            var confirmCancel by androidx.compose.runtime.remember(state.session.id) {
+                androidx.compose.runtime.mutableStateOf(false)
+            }
+            val closeEnabled = state.closeAction != SedutaCloseAction.NONE
             Column(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp))
                     .background(if (state.canClose) EvoTokens.Primary else EvoTokens.Surface)
-                    .clickable(enabled = state.canClose) { onClose() }.padding(AppDensity.CARD_PADDING_DP.dp),
+                    .clickable(enabled = closeEnabled) {
+                        when (state.closeAction) {
+                            SedutaCloseAction.CLOSE -> onClose()
+                            SedutaCloseAction.CANCEL ->
+                                if (confirmCancel) onDeleteSession() else confirmCancel = true
+                            SedutaCloseAction.NONE -> Unit
+                        }
+                    }.padding(AppDensity.CARD_PADDING_DP.dp),
             ) {
-                Text(if (state.isClosed) "Seduta completata" else "Chiudi seduta",
+                Text(if (confirmCancel && state.closeAction == SedutaCloseAction.CANCEL)
+                        "Confermi annullamento? Tocca ancora per eliminare" else state.closeLabel,
                     style = MaterialTheme.typography.titleMedium.copy(fontSize = AppDensity.ENTRY_TITLE_SP.sp),
                     color = if (state.canClose) EvoTokens.Bg else EvoTokens.Silver, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))

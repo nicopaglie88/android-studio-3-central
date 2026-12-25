@@ -20,13 +20,27 @@ class SedutaViewModel(private val repository: EvoRepository) : ViewModel() {
     private val _state = MutableStateFlow<SedutaState?>(null)
     val state: StateFlow<SedutaState?> = _state
 
+    /**
+     * Lotto 597 (S3b): apertura di una seduta INESISTENTE (es. appena
+     * eliminata) dichiarata — mai caricamento infinito. True = la
+     * schermata mostra «Seduta non trovata» con Indietro sempre visibile.
+     */
+    private val _notFound = MutableStateFlow(false)
+    val notFound: StateFlow<Boolean> = _notFound
+
     /** Seduta precedente completata (per i pesi a fianco, lotto 495). */
     private var previous: WorkoutSessionRecord? = null
 
     fun open(sessionId: String) {
+        _notFound.value = false
+        _state.value = null
         viewModelScope.launch {
             val all = repository.allSessions()
-            val session = all.firstOrNull { it.id == sessionId } ?: return@launch
+            val session = all.firstOrNull { it.id == sessionId }
+            if (session == null) {
+                _notFound.value = true
+                return@launch
+            }
             val resumed = if (session.status == SessionStatus.DRAFT) {
                 session.copy(status = SessionStatus.ACTIVE,
                     startedAt = session.startedAt ?: Instant.now().toString())
@@ -74,12 +88,18 @@ class SedutaViewModel(private val repository: EvoRepository) : ViewModel() {
         update(exercisePosition, setPosition, set.reps, weightKg)
     }
 
-    /** Eliminazione fisica della seduta aperta (lotto 539). */
-    fun deleteCurrent() {
+    /**
+     * Eliminazione fisica della seduta aperta (lotto 539).
+     * Lotto 597 (S3a): [onDone] scatta SOLO a cancellazione completata —
+     * chi chiama ricarica la lista/naviga via da quel momento, mai prima
+     * (la corsa load/delete fotografava la seduta a meta' cancellazione).
+     */
+    fun deleteCurrent(onDone: () -> Unit = {}) {
         val current = _state.value?.session ?: return
         viewModelScope.launch {
             repository.deleteSession(current.id)
             _state.value = null
+            onDone()
         }
     }
 

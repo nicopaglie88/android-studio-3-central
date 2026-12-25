@@ -10,7 +10,8 @@ import it.evoluzione.evo4.ui.home.fmtDecIT
  * - progresso e volume contano SOLO le serie completate (come Allenamento);
  * - una seduta COMPLETED e' immutabile: toggle/modifiche la lasciano invariata;
  * - la chiusura richiede almeno una serie completata: chiudere una seduta
- *   vuota non e' consentito (sarebbe un dato falso nello storico);
+ *   vuota non e' consentito (sarebbe un dato falso nello storico); a 0
+ *   serie il pulsante principale diventa «Annulla seduta» (lotto 597);
  * - reps/kg null restano N/D nel testo, mai zero inventati.
  */
 data class SetRow(
@@ -32,6 +33,9 @@ data class ExerciseBlock(
     val previousText: String? = null,
 )
 
+/** Azione del pulsante principale a fondo seduta (lotto 597, S2). */
+enum class SedutaCloseAction { CLOSE, CANCEL, NONE }
+
 data class SedutaState(
     val session: WorkoutSessionRecord,
     val header: String,
@@ -41,6 +45,9 @@ data class SedutaState(
     val canClose: Boolean,
     val closeHint: String,
     val isClosed: Boolean,
+    /** Lotto 597 (S2): a 0 serie il pulsante principale ANNULLA la seduta. */
+    val closeAction: SedutaCloseAction = SedutaCloseAction.NONE,
+    val closeLabel: String = "Chiudi seduta",
 )
 
 private fun setDetail(reps: Int?, weightKg: Double?): String {
@@ -71,6 +78,14 @@ fun buildSeduta(
     }
     val closed = session.status == SessionStatus.COMPLETED
     val canClose = !closed && session.completedSets > 0
+    // Lotto 597 (S2, collaudo 2026-12-25 19:24): una seduta a 0 serie non
+    // si chiude ma si ANNULLA (eliminazione con conferma) — mai una
+    // seduta senza via d'uscita.
+    val closeAction = when {
+        closed -> SedutaCloseAction.NONE
+        session.completedSets > 0 -> SedutaCloseAction.CLOSE
+        else -> SedutaCloseAction.CANCEL
+    }
     return SedutaState(
         session = session,
         header = "$title · ${session.sessionDate}",
@@ -81,10 +96,16 @@ fun buildSeduta(
         canClose = canClose,
         closeHint = when {
             closed -> "Seduta completata${session.endedAt?.let { " · chiusa $it" } ?: ""}"
-            session.completedSets == 0 -> "Completa almeno una serie per poter chiudere la seduta"
+            session.completedSets == 0 -> "Nessuna serie completata: puoi annullare la seduta, viene eliminata"
             else -> "Chiudi la seduta: restera' nello storico come completata"
         },
         isClosed = closed,
+        closeAction = closeAction,
+        closeLabel = when (closeAction) {
+            SedutaCloseAction.CANCEL -> "Annulla seduta"
+            SedutaCloseAction.NONE -> "Seduta completata"
+            else -> "Chiudi seduta"
+        },
     )
 }
 

@@ -77,6 +77,33 @@ fun nextActionText(state: AllenamentoState): String = when {
     else -> state.header
 }
 
+/**
+ * Lotto 597 (S1, collaudo 2026-12-25 19:24): le card in testa ad
+ * Allenamento (intestazione «Seduta in corso» e «Prossima azione»)
+ * devono essere TOCCABILI e portare alla seduta in corso, come la card
+ * in lista. Id della seduta da riprendere, o null se non ce n'e' una
+ * attiva (le card restano testo, mai un tocco morto che promette).
+ */
+fun resumeTargetId(state: AllenamentoState): String? = state.active?.session?.id
+
+/**
+ * Lotto 597 (S4, collaudo 2026-12-25 19:24): su Neon risultavano DUE
+ * sedute ACTIVE della stessa giornata nello stesso giorno. All'avvio
+ * di una giornata, se esiste gia' una seduta ACTIVE (o DRAFT non
+ * scaduta) per quella giornata e quella data, si RIPRENDE quella —
+ * mai crearne una seconda.
+ */
+fun existingSessionForDay(
+    sessions: List<WorkoutSessionRecord>, dayLabel: String, dateIso: String,
+): WorkoutSessionRecord? = sessions
+    .filter {
+        it.planDayLabel == dayLabel && it.sessionDate == dateIso &&
+            (it.status == SessionStatus.ACTIVE ||
+                (it.status == SessionStatus.DRAFT && !WorkoutSessionRecord.isDraftExpired(it, dateIso)))
+    }
+    .sortedByDescending { it.startedAt ?: it.sessionDate }
+    .firstOrNull()
+
 data class AllenamentoInput(
     val plans: List<WorkoutPlanRecord>,
     val sessions: List<WorkoutSessionRecord>,

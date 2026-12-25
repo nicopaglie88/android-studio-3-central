@@ -36,6 +36,14 @@ class AllenamentoViewModel(private val repository: EvoRepository) : ViewModel() 
         viewModelScope.launch {
             val plan = repository.allPlans().firstOrNull { it.id == planId } ?: return@launch
             val day = plan.days.firstOrNull { it.position == dayPosition } ?: return@launch
+            // Lotto 597 (S4): seduta ACTIVE/DRAFT gia' esistente per
+            // questa giornata oggi = si RIPRENDE quella (onCreated col
+            // suo id), mai una seconda seduta sulla stessa giornata.
+            existingSessionForDay(repository.allSessions(), day.label, today.toString())?.let { existing ->
+                onCreated(existing.id)
+                load(today)
+                return@launch
+            }
             val sessionId = UUID.randomUUID().toString()
             // Lotto 528: se Nicola avvia una giornata diversa dalla
             // proposta, la seduta nasce su QUELLA giornata e la scelta

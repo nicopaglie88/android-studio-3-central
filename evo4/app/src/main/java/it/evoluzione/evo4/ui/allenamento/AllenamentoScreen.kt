@@ -67,14 +67,26 @@ fun AllenamentoScreen(
                 color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
             Text("Gestisci schede ›", style = MaterialTheme.typography.labelLarge.copy(fontSize = AppDensity.BACK_LABEL_SP.sp), color = EvoTokens.Primary,
                 fontWeight = FontWeight.Bold, modifier = Modifier.clickable { onEditPlans() })
+            // Lotto 597 (S1): con una seduta in corso, intestazione e
+            // «Prossima azione» sono TOCCABILI e la riprendono (prima
+            // erano testo morto; l'unica ripresa era la card in fondo).
+            val resumeId = resumeTargetId(state)
             Column(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.SurfaceAlt).padding(AppDensity.CARD_PADDING_DP.dp),
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.SurfaceAlt)
+                    .then(if (resumeId != null) Modifier.clickable { onResume(resumeId) } else Modifier)
+                    .padding(AppDensity.CARD_PADDING_DP.dp),
             ) {
                 Text(state.header, style = MaterialTheme.typography.titleMedium.copy(fontSize = AppDensity.ENTRY_TITLE_SP.sp), color = EvoTokens.Silver)
+                if (resumeId != null) {
+                    Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
+                    Text("Tocca per riprendere", style = MaterialTheme.typography.bodySmall.copy(fontSize = AppDensity.SMALL_SP.sp), color = EvoTokens.Primary, fontWeight = FontWeight.Bold)
+                }
             }
             // Lotto 583: card «Prossima azione» spostata qui dalla Home.
             Column(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.Surface).padding(AppDensity.CARD_PADDING_DP.dp),
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.Surface)
+                    .then(if (resumeId != null) Modifier.clickable { onResume(resumeId) } else Modifier)
+                    .padding(AppDensity.CARD_PADDING_DP.dp),
             ) {
                 Text("PROSSIMA AZIONE", style = MaterialTheme.typography.labelMedium, color = EvoTokens.Primary, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
