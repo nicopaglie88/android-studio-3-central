@@ -47,4 +47,24 @@ object DashboardLogic {
 
     /** Minuti attivi per icona: assente = «—», mai i minuti di un altro giorno. */
     fun minutesText(min: Double?): String = min?.let { "${it.roundToLong()}′" } ?: "—"
+
+    /** Blocchi della facciata: ognuno porta al suo dettaglio (spec. approvata). */
+    enum class Block { ACTIVE_WORKOUT, BALANCE, WEIGHT, STEPS, DISTANCE, ACTIVE_MINUTES, HEALTH_SLEEP }
+
+    /**
+     * Rotta di navigazione per blocco: BILANCIO -> Diario (assunte/macro),
+     * Peso -> Misura (dettaglio corpo/pesate), Passi e Distanza -> Oggi
+     * (sezione ATTIVITA' della Home), allenamento e minuti -> Allenamento,
+     * Salute-Sonno -> dettaglio andamento. Rotte gia' gestite dal
+     * contenitore (barNavigate), nessuna rotta inventata.
+     */
+    fun tapRouteFor(block: Block): String = when (block) {
+        Block.ACTIVE_WORKOUT -> "allenamento"
+        Block.BALANCE -> "diario"
+        Block.WEIGHT -> "misura"
+        Block.STEPS -> "oggi"
+        Block.DISTANCE -> "oggi"
+        Block.ACTIVE_MINUTES -> "allenamento"
+        Block.HEALTH_SLEEP -> "andamento"
+    }
 }
