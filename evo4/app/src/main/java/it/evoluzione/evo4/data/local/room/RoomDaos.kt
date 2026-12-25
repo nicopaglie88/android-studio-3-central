@@ -118,6 +118,13 @@ interface WorkoutDao {
     @Query("DELETE FROM workout_session_exercises_local WHERE sessionId = :sessionId")
     suspend fun deleteExercisesOf(sessionId: String)
 
+    /** Eliminazione seduta (lotto 539): serie e riga seduta. */
+    @Query("DELETE FROM workout_sets_local WHERE sessionId = :sessionId")
+    suspend fun deleteSetsOf(sessionId: String)
+
+    @Query("DELETE FROM workout_sessions_local WHERE id = :sessionId")
+    suspend fun deleteSessionRow(sessionId: String)
+
     @Query("SELECT * FROM workout_sessions_local WHERE id = :sessionId")
     suspend fun sessionById(sessionId: String): WorkoutSessionEntity?
 

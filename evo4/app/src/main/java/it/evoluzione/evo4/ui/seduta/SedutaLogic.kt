@@ -110,6 +110,30 @@ fun updateSet(
 }
 
 /**
+ * Eliminazione seduta (lotto 539, dal collaudo sul campo del 2026-12-25:
+ * le sedute non si potevano eliminare dall'interfaccia): ritorna la lista
+ * senza la seduta indicata; id assente = lista invariata. La cancellazione
+ * fisica (Room) e la propagazione Neon restano a ViewModel/repository.
+ */
+fun sessionsAfterDelete(
+    sessions: List<WorkoutSessionRecord>, sessionId: String,
+): List<WorkoutSessionRecord> = sessions.filter { it.id != sessionId }
+
+/**
+ * Inserimento peso DIRETTO numerico in seduta (lotto 540, dal collaudo sul
+ * campo del 2026-12-25: esistevano solo gli stepper ±2,5 kg): interpreta
+ * il testo digitato (virgola o punto decimale) e ritorna il peso in kg,
+ * oppure null se il testo non e' un numero valido nell'intervallo
+ * 0..1000 kg — mai un valore inventato o troncato in silenzio.
+ */
+fun parseDirectWeight(text: String): Double? {
+    val clean = text.trim().replace(',', '.')
+    if (clean.isEmpty()) return null
+    val value = clean.toDoubleOrNull() ?: return null
+    return value.takeIf { it.isFinite() && it in 0.0..1000.0 }
+}
+
+/**
  * Chiude la seduta: COMPLETED con endedAt, solo se attiva/bozza e con almeno
  * una serie completata. Altrimenti ritorna la seduta invariata.
  */

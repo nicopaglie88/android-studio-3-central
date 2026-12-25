@@ -468,6 +468,19 @@ class EvoRepository(
         for (session in sessionsToWrite) saveSession(session)
     }
 
+    /**
+     * Eliminazione fisica di una seduta locale (lotto 539): serie,
+     * esercizi, riga. La propagazione verso Neon avviene al giro
+     * «Aggiorna» (lotto 505: righe server assenti in locale cancellate,
+     * con blocco se il locale e' vuoto).
+     */
+    suspend fun deleteSession(sessionId: String) {
+        val dao = workoutDao ?: return
+        dao.deleteSetsOf(sessionId)
+        dao.deleteExercisesOf(sessionId)
+        dao.deleteSessionRow(sessionId)
+    }
+
     /** Persiste una seduta (REPLACE su PK UUID client): replay = nessun duplicato. */
     suspend fun saveSession(session: it.evoluzione.evo4.data.model.WorkoutSessionRecord) {
         val dao = workoutDao ?: return

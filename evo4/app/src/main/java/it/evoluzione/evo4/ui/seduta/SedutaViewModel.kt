@@ -66,6 +66,23 @@ class SedutaViewModel(private val repository: EvoRepository) : ViewModel() {
         }
     }
 
+    /** Peso DIRETTO numerico su una serie (lotto 540): reps invariati. */
+    fun setWeight(exercisePosition: Int, setPosition: Int, weightKg: Double) {
+        val current = _state.value?.session ?: return
+        val ex = current.exercises.firstOrNull { it.position == exercisePosition } ?: return
+        val set = ex.sets.firstOrNull { it.position == setPosition } ?: return
+        update(exercisePosition, setPosition, set.reps, weightKg)
+    }
+
+    /** Eliminazione fisica della seduta aperta (lotto 539). */
+    fun deleteCurrent() {
+        val current = _state.value?.session ?: return
+        viewModelScope.launch {
+            repository.deleteSession(current.id)
+            _state.value = null
+        }
+    }
+
     /** Chiude la seduta (COMPLETED, endedAt ora). Se non chiudibile, stato invariato. */
     fun close() {
         val current = _state.value?.session ?: return
