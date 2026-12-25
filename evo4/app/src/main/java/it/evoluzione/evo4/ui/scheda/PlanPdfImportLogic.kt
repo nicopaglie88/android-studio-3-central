@@ -180,11 +180,24 @@ fun parsePlanText(
     }
     val kept = labels.indices.filter { days[it].isNotEmpty() }
     if (kept.isEmpty()) return null
+    // DIFESA ANTI-RADDOPPIO (lotto 545, guasto provato sul file vero
+    // nuova.pdf): se il testo in ingresso contenesse comunque una
+    // giornata gia' vista — stessa etichetta E stessa sequenza di
+    // esercizi (nome/serie/reps/pausa/note) — la seconda copia viene
+    // scartata: un import non crea mai due giornate identiche.
+    // Giornate con stessa etichetta ma esercizi diversi restano.
+    val seenDaySignatures = mutableSetOf<String>()
+    val deduped = kept.filter { src ->
+        val signature = labels[src].lowercase() + "||" + days[src].joinToString("|") { e ->
+            "${e.exerciseName}#${e.targetSets}#${e.targetReps}#${e.restSeconds}#${e.notes}"
+        }
+        seenDaySignatures.add(signature)
+    }
     val plan = WorkoutPlanRecord(
         id = planId, name = planName.trim().ifEmpty { "Scheda importata" },
         notes = "Importata da PDF", isActive = false,
         createdAt = nowIso, updatedAt = nowIso,
-        days = kept.mapIndexed { i, src ->
+        days = deduped.mapIndexed { i, src ->
             PlanDayRecord(position = i, label = labels[src], exercises = days[src])
         },
     )

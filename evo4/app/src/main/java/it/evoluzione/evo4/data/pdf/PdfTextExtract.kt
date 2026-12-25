@@ -106,6 +106,15 @@ private fun parseObjects(pdf: ByteArray): List<PdfObject> {
     val raw = String(pdf, Charsets.ISO_8859_1)
     val header = Regex("""(\d+)\s+0\s+obj""")
     val objects = mutableListOf<PdfObject>()
+    // Offset delle parole «stream» gia' lette come flusso di un oggetto
+    // numerato: la scansione anonima qui sotto DEVE saltarli per offset
+    // esatto. GUASTO 2026-12-25 (lotto 545, provato su host sul file
+    // vero nuova.pdf di Nicola): la vecchia copertura euristica
+    // (finestra di 512 caratteri prima del flusso, «niente endobj»)
+    // falliva sui PDF reportlab — ogni flusso di contenuto veniva
+    // raccolto DUE volte (numerato + anonimo) e l'import creava
+    // 8 giornate/60 esercizi invece di 4/30.
+    val coveredStreamAt = mutableSetOf<Int>()
     for (m in header.findAll(raw)) {
         val num = m.groupValues[1].toInt()
         val bodyStart = m.range.last + 1
@@ -129,30 +138,26 @@ private fun parseObjects(pdf: ByteArray): List<PdfObject> {
                 stream = pdf.copyOfRange(start, end)
             }
         }
+        if (stream != null) coveredStreamAt += streamAt
         objects += PdfObject(num, dict, stream)
     }
     // Flussi «nudi» senza intestazione oggetto (PDF sintetici/minimi):
-    // raccolti come oggetti anonimi, senza dizionario.
-    val covered = objects.mapNotNull { o ->
-        val at = raw.indexOf("stream", 0)
-        if (o.streamRaw == null) null else o.num
-    }.toSet()
+    // raccolti come oggetti anonimi, senza dizionario. Un flusso gia'
+    // letto come oggetto numerato (offset in coveredStreamAt) non va
+    // MAI raccolto una seconda volta.
     var idx = 0
     var anon = 0
     while (true) {
         val s = raw.indexOf("stream", idx)
         if (s < 0) break
         if (s >= 3 && raw.substring(s - 3, s) == "end") { idx = s + 6; continue }
+        if (s in coveredStreamAt) { idx = s + 6; continue }
         var start = s + 6
         if (start < raw.length && raw[start] == '\r') start++
         if (start < raw.length && raw[start] == '\n') start++
         val e = raw.indexOf("endstream", start)
         if (e < 0) break
-        // Gia' coperto da un oggetto numerato se subito prima c'e' il suo obj.
-        val before = raw.substring(maxOf(0, s - 512), s)
-        val coveredByObj = covered.any { before.contains("$it 0 obj") } &&
-            !before.contains("endobj")
-        if (!coveredByObj) {
+        run {
             var end = e
             while (end > start && (raw[end - 1] == '\n' || raw[end - 1] == '\r')) end--
             anon++
