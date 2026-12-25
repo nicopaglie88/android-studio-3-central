@@ -237,17 +237,17 @@ fun buildAccessibilityAudit(
         fontCovered && rejectedText == 0
 
     val statusText = buildString {
-        append("Accessibilita' dichiarata: ")
-        append(if (themeMode != null) "tema ${themeMode.label}" else "tema NON dichiarato, mai presunto")
-        append(if (icon != null) ", icona «$icon» dichiarata" else ", icona NON dichiarata, mai presunta")
+        append("Accessibilita': ")
+        append(if (themeMode != null) "tema ${themeMode.label}" else "tema non impostato")
+        append(if (icon != null) ", icona «$icon»" else ", icona non impostata")
         append("; coppie AA conformi $passingPairs su ${pairResults.size}")
         if (rejectedPairs > 0) append(" ($rejectedPairs rifiutate per colori non validi)")
         append("; target >= $MIN_TARGET_DP dp conformi $passingTargets su ${targetResults.size}")
-        append(if (fontCovered) "; scenario font $REQUIRED_FONT_SCALE_PERCENT% coperto dalla scala dichiarata $scale%"
-               else "; scenario font $REQUIRED_FONT_SCALE_PERCENT% NON coperto: scala dichiarata ${scale?.toString() ?: "non valida"}, mai presunta")
+        append(if (fontCovered) "; scenario font $REQUIRED_FONT_SCALE_PERCENT% coperto (scala $scale%)"
+               else "; scenario font $REQUIRED_FONT_SCALE_PERCENT% NON coperto (scala ${scale?.toString() ?: "non valida"})")
         if (rejectedText > 0) append("; $rejectedText campioni di testo rifiutati")
-        append(if (fully) "; conformita' completa sui dati dichiarati" else "; conformita' completa NON dichiarata: restano i punti elencati sopra")
-        append("; lettura di tema/scala di sistema NON collegata, dichiarata")
+        append(if (fully) "; conformita' completa" else "; conformita' incompleta: restano i punti elencati sopra")
+        append("; tema e scala del sistema non vengono letti dall'app")
     }
     return AccessibilityAudit(
         themeMode = themeMode,

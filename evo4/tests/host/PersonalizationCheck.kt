@@ -46,7 +46,7 @@ fun main() {
     check(full.complete && full.effectiveHomeOrder == reordered && full.undeclaredHapticCategories.isEmpty() &&
         !full.themeApplicationConnected && !full.systemFollowConnected && !full.hapticsDeviceConnected) { "scenario completo dichiarato, applicazioni reali dichiarate non collegate: ${full.statusText}" }
     check(full.densityResults.map { it.scaledDp } == listOf(14.4, 9.0)) { "campioni scalati al 90%: ${full.densityResults}" }
-    check(full.statusText.contains("personalizzazione completa sui dati dichiarati")) { "riepilogo completo: ${full.statusText}" }
+    check(full.statusText.contains("personalizzazione completa")) { "riepilogo completo: ${full.statusText}" }
 
     val mixed = buildPersonalizationState(
         ThemePreference.SISTEMA, DensityMode.DENSA,
@@ -61,7 +61,7 @@ fun main() {
     val empty = buildPersonalizationState(null, null, emptyList(), emptyList(), emptyList())
     check(!empty.complete && empty.themePreference == null && empty.densityMode == null && empty.effectiveHomeOrder == null &&
         empty.undeclaredHapticCategories.size == 4 && empty.missingHomeIds == HOME_SECTION_IDS &&
-        empty.statusText.contains("tema NON dichiarato") && empty.statusText.contains("mai presunta standard")) { "vuoto onesto: tema/densita'/haptics mai presunti: ${empty.statusText}" }
+        empty.statusText.contains("tema non impostato") && empty.statusText.contains("densita' non impostata")) { "vuoto onesto: tema/densita'/haptics mai presunti: ${empty.statusText}" }
     val noDensity = buildPersonalizationState(ThemePreference.CHIARO, null, allHaptics, samples, HOME_SECTION_IDS)
     check(noDensity.rejectedDensitySamples == 2 && noDensity.densityResults.all { it.scaledDp == null }) { "senza densita' dichiarata i campioni sono rifiutati, mai scalati a standard presunto" }
     check(buildPersonalizationState(ThemePreference.CHIARO, DensityMode.STANDARD, allHaptics, samples, HOME_SECTION_IDS).effectiveHomeOrder == HOME_SECTION_IDS) { "ordine SPEC-HOME dichiarato per intero = permutazione completa" }

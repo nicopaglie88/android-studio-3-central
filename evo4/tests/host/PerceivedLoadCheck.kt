@@ -37,7 +37,7 @@ fun main() {
     check(mixed.skeletonResults.first { it.placeholder.sectionId == "trend" }.statusText.contains("mai arrotondato")) { "dimensioni diverse mai corrette" }
 
     val undeclared = buildPerceivedLoadState(null, false, placeholders, animations)
-    check(!undeclared.complete && undeclared.skeletonResults.none { it.stable } && undeclared.statusText.contains("mai presunto")) { "vuoto onesto: ${undeclared.statusText}" }
+    check(!undeclared.complete && undeclared.skeletonResults.none { it.stable } && undeclared.statusText.contains("caricamento non impostato")) { "vuoto onesto: ${undeclared.statusText}" }
     val empty = buildPerceivedLoadState("home", true, emptyList(), emptyList())
     check(!empty.complete && empty.skeletonResults.isEmpty()) { "nessun segnaposto/animazione dichiarati: mai inventati" }
 
@@ -52,7 +52,7 @@ fun main() {
     val uiFull = buildPerceivedLoadUiState("home", true, placeholders, animations)
     check(uiFull.perceived.complete && !uiFull.renderingConnected && uiFull.savedMessage == null) { "stato schermata completo: ${uiFull.statusText}" }
     val uiEmpty = buildPerceivedLoadUiState(null, false, emptyList(), emptyList())
-    check(!uiEmpty.perceived.complete && uiEmpty.screenId == null && uiEmpty.statusText.contains("mai presunto")) { "stato schermata vuoto onesto: ${uiEmpty.statusText}" }
+    check(!uiEmpty.perceived.complete && uiEmpty.screenId == null && uiEmpty.statusText.contains("caricamento non impostato")) { "stato schermata vuoto onesto: ${uiEmpty.statusText}" }
     val addedP = addSkeletonPlaceholder(placeholders, SkeletonPlaceholder("trend", 328.0, 80.0, 328.0, 80.0))
     check(addedP.reason == null && addedP.placeholders.size == 3) { "aggiunta segnaposto valida" }
     check(addSkeletonPlaceholder(placeholders, SkeletonPlaceholder("hero", 1.0, 1.0, 1.0, 1.0)).reason != null) { "duplicato segnaposto rifiutato senza modifiche" }

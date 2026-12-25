@@ -175,19 +175,19 @@ fun buildPersonalizationState(
         orderComplete && rejectedSamples == 0
 
     val statusText = buildString {
-        append("Personalizzazione dichiarata: ")
-        append(if (themePreference != null) "tema ${themePreference.label}" else "tema NON dichiarato, mai presunto")
-        append(if (densityMode != null) "; densita' ${densityMode.label} (${densityMode.factorPercent}%)" else "; densita' NON dichiarata, mai presunta standard")
+        append("Personalizzazione: ")
+        append(if (themePreference != null) "tema ${themePreference.label}" else "tema non impostato")
+        append(if (densityMode != null) "; densita' ${densityMode.label} (${densityMode.factorPercent}%)" else "; densita' non impostata")
         if (rejectedSamples > 0) append(" ($rejectedSamples campioni di spaziatura rifiutati)")
         append("; haptics dichiarati per ${keptHaptics.size} su ${HapticCategory.entries.size} categorie")
-        if (undeclared.isNotEmpty()) append(" (non dichiarate, mai presunte: ${undeclared.joinToString(", ") { it.label }})")
+        if (undeclared.isNotEmpty()) append(" (non impostate: ${undeclared.joinToString(", ") { it.label }})")
         if (rejectedDuplicates > 0) append(" ($rejectedDuplicates dichiarazioni haptics duplicate rifiutate)")
-        append(if (orderComplete) "; ordine Home completo sulle 6 sezioni SPEC-HOME" else "; ordine Home NON completo: nessun ordine efficace presunto, resta il riferimento SPEC-HOME")
+        append(if (orderComplete) "; ordine Home completo sulle 6 sezioni SPEC-HOME" else "; ordine Home incompleto: resta l'ordine standard")
         if (rejectedIds.isNotEmpty()) append(" (id sconosciuti rifiutati: ${rejectedIds.joinToString(", ")})")
         if (duplicateIds.isNotEmpty()) append(" (id duplicati rifiutati: ${duplicateIds.joinToString(", ")})")
         if (missing.isNotEmpty()) append(" (sezioni mancanti: ${missing.joinToString(", ")})")
-        append(if (complete) "; personalizzazione completa sui dati dichiarati" else "; personalizzazione completa NON dichiarata: restano i punti elencati sopra")
-        append("; applicazione tema, seguire-sistema, vibrazione reale e applicazione ordine alla Home reale NON collegati, dichiarati")
+        append(if (complete) "; personalizzazione completa" else "; personalizzazione incompleta: restano i punti elencati sopra")
+        append("; tema, vibrazione e ordine Home non sono ancora applicati dall'app")
     }
     return PersonalizationState(
         themePreference = themePreference,

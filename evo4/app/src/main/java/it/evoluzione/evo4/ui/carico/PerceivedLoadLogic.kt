@@ -91,7 +91,7 @@ fun buildPerceivedLoadState(
         val stable = loadingDeclared && positive && p.widthDp == p.finalWidthDp && p.heightDp == p.finalHeightDp
         if (!stable) unstable++
         skeletonResults.add(SkeletonResult(p, stable, when {
-            !loadingDeclared -> "${p.sectionId}: caricamento NON dichiarato per la schermata: skeleton mai presunto"
+            !loadingDeclared -> "${p.sectionId}: caricamento non impostato per la schermata"
             !positive -> "${p.sectionId}: dimensioni non positive dichiarate: segnaposto instabile, mai corretto"
             !stable -> "${p.sectionId}: segnaposto ${p.widthDp}x${p.heightDp} dp diverso dal finale ${p.finalWidthDp}x${p.finalHeightDp} dp: layout instabile dichiarato, mai arrotondato"
             else -> "${p.sectionId}: segnaposto ${p.widthDp}x${p.heightDp} dp uguale al finale dichiarato: layout stabile"
@@ -112,17 +112,17 @@ fun buildPerceivedLoadState(
     val complete = loadingDeclared && !screenId.isNullOrBlank() && skeletonResults.isNotEmpty() &&
         animationResults.isNotEmpty() && unstable == 0 && nonBrief == 0 && duplicateSections == 0 && duplicateAnimations == 0
     val statusText = buildString {
-        append("Carico percepito dichiarato: ")
-        append(if (!screenId.isNullOrBlank()) "schermata «$screenId»" else "schermata NON dichiarata, mai presunta")
-        append(if (loadingDeclared) "; caricamento dichiarato" else "; caricamento NON dichiarato: skeleton mai presunto")
+        append("Carico percepito: ")
+        append(if (!screenId.isNullOrBlank()) "schermata «$screenId»" else "schermata non impostata")
+        append(if (loadingDeclared) "; caricamento dichiarato" else "; caricamento non impostato")
         append("; segnaposto stabili ${skeletonResults.count { it.stable }} su ${skeletonResults.size}")
         if (unstable > 0) append(" ($unstable instabili)")
         if (duplicateSections > 0) append(" ($duplicateSections sezioni duplicate rifiutate)")
         append("; animazioni brevi ${animationResults.count { it.brief }} su ${animationResults.size} (limite $MAX_BRIEF_ANIMATION_MS ms)")
         if (nonBrief > 0) append(" ($nonBrief non brevi)")
         if (duplicateAnimations > 0) append(" ($duplicateAnimations animazioni duplicate rifiutate)")
-        append(if (complete) "; carico percepito completo sui dati dichiarati" else "; carico percepito completo NON dichiarato: restano i punti elencati sopra")
-        append("; rendering reale di skeleton e animazioni NON collegato, dichiarato")
+        append(if (complete) "; carico percepito completo" else "; carico percepito incompleto: restano i punti elencati sopra")
+        append("; anteprima reale non collegata")
     }
     return PerceivedLoadState(screenId?.takeIf { it.isNotBlank() }, loadingDeclared, skeletonResults, unstable,
         duplicateSections, animationResults, nonBrief, duplicateAnimations, false, complete, statusText)

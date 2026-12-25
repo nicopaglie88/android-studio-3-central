@@ -66,7 +66,7 @@ fun main() {
     val full = buildAccessibilityAudit(A11yThemeMode.SCURO, "Bozza B", tokenPairs, okTargets, samples, 130)
     check(full.fullyCompliant && full.passingPairs == 5 && full.failingPairs == 0 && full.passingTargets == 2 && full.fontScenarioCovered && !full.systemReadConnected) { "scenario completo dichiarato conforme, lettura sistema dichiarata non collegata: ${full.statusText}" }
     check(full.textResults.map { it.scaledSizeSp } == listOf(20.8, 15.6)) { "campioni scalati al 130%: ${full.textResults}" }
-    check(full.statusText.contains("conformita' completa sui dati dichiarati") && full.statusText.contains("icona «Bozza B»")) { "riepilogo completo dichiarato: ${full.statusText}" }
+    check(full.statusText.contains("conformita' completa") && full.statusText.contains("icona «Bozza B»")) { "riepilogo completo dichiarato: ${full.statusText}" }
 
     val mixed = buildAccessibilityAudit(
         A11yThemeMode.SCURO, "Bozza B",
@@ -88,7 +88,7 @@ fun main() {
 
     val empty = buildAccessibilityAudit(null, "  ", emptyList(), emptyList(), emptyList(), 130)
     check(!empty.fullyCompliant && empty.themeMode == null && empty.iconName == null && empty.passingPairs == 0 &&
-        empty.statusText.contains("tema NON dichiarato") && empty.statusText.contains("icona NON dichiarata")) { "vuoto onesto: tema/icona mai presunti: ${empty.statusText}" }
+        empty.statusText.contains("tema non impostato") && empty.statusText.contains("icona non impostata")) { "vuoto onesto: tema/icona mai presunti: ${empty.statusText}" }
     val badScale = buildAccessibilityAudit(A11yThemeMode.CHIARO, "Icona", tokenPairs, okTargets, samples + A11yTextSample("Rotto", 0.0), 0)
     check(badScale.fontScalePercent == null && badScale.rejectedTextSamples == 3 && !badScale.fontScenarioCovered) { "scala non valida: campioni rifiutati conteggiati, mai corretti: ${badScale.statusText}" }
 
