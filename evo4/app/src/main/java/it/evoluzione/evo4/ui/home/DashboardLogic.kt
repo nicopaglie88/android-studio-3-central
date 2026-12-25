@@ -87,6 +87,33 @@ object DashboardLogic {
     fun weightDeltaIsDrop(spark: WeekSparkline?): Boolean =
         (spark?.deltaKg ?: 0.0) < -0.05
 
+    /**
+     * Classe della chip delta peso (fix D2, verifica remota
+     * 2026-12-25 19:10): calo = DROP (verde), pari entro la soglia
+     * 0,05 kg = FLAT (NEUTRO, mai rosso: la 876 mostrava «0 kg»
+     * con fondo rosso), aumento = RISE (rosso). Null se la chip
+     * non e' calcolabile.
+     */
+    enum class WeightChipKind { DROP, FLAT, RISE }
+
+    fun weightDeltaChipKind(spark: WeekSparkline?): WeightChipKind? {
+        val d = spark?.takeIf { it.available }?.deltaKg ?: return null
+        return when { d < -0.05 -> WeightChipKind.DROP; d > 0.05 -> WeightChipKind.RISE; else -> WeightChipKind.FLAT }
+    }
+
+    // ---- Budget altezze facciata unica (fix D1, verifica remota 19:10) ----
+    // La 876 copriva MINUTI e SONNO-SALUTE con la barra fluttuante:
+    // anello e spaziature ridotti finche' tutta la pagina sta sopra
+    // la barra con la clearance prevista, senza scorrimento.
+    const val RING_SIZE_DP: Int = 84
+    const val BILANCIO_V_PADDING_DP: Int = 9
+    const val TILE_PADDING_DP: Int = 10
+    const val SECTION_GAP_DP: Int = 7
+    const val PAGE_V_PADDING_DP: Int = 6
+
+    /** Testo dentro l'anello (fix D3): una sola parola corta, mai sopra l'arco. */
+    const val RING_CAPTION: String = "dispendio"
+
     /** Minuti attivi per icona: assente = «—», mai i minuti di un altro giorno. */
     fun minutesText(min: Double?): String = min?.let { "${it.roundToLong()}′" } ?: "—"
 

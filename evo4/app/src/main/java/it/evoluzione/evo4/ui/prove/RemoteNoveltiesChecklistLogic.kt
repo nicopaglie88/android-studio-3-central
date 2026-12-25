@@ -403,6 +403,13 @@ val RemoteNoveltiesChecklist: List<RemoteNoveltyItem> = listOf(
         whatToCheck = "Aprire la Dashboard dal tasto centrale (62dp, sollevato) e guardare il riquadro Bilancio e la griglia sotto",
         expected = "Il Bilancio ha sfumatura verde-blu, ANELLO con la percentuale del dispendio di oggi gia' consumata, DEFICIT/SURPLUS atteso in grande, barre Consumate/Assunte e le tre barre MACRO colorate DENTRO il riquadro (proteine azzurro, carboidrati giallo, grassi viola); il riquadro PESO mostra sparkline degli ultimi 7 giorni e chip del delta solo con almeno 3 pesate nella finestra, mai dati inventati; Minuti a icone cuore rosso/manubrio verde e Sonno-Salute compatto in griglia; tutto in UNA facciata (lotti 592/593)",
     ),
+    RemoteNoveltyItem(
+        itemId = "NOV-878-BLE-DIRETTO",
+        release = "EVO4-878+",
+        title = "Battito live in sessione da connessione diretta al Fitbit Air associato",
+        whatToCheck = "Avviare una sessione di allenamento col Fitbit Air al polso e guardare la riga battito",
+        expected = "Il battito arriva dalla connessione diretta al dispositivo associato (indirizzo salvato al primo collegamento); se il dispositivo non risponde, dopo i tentativi diretti e la scansione di riserva l'app dichiara «Fitbit Air non trovato» con l'indicazione di aprire Google Health per riattivare la condivisione — mai «ricerca in corso» senza fine (lotto 595)",
+    ),
 )
 
 
@@ -439,11 +446,11 @@ fun buildRemoteNoveltiesState(declaredVerifiedIds: List<String>): RemoteNoveltie
         allVerified = all,
         statusText = when {
             verified.isEmpty() ->
-                "Verifica remota novita' 784-876: ${RemoteNoveltiesChecklist.size} voci preparate, 0 verificate a vista — tutte NON provate sul dispositivo, mai presunte"
+                "Verifica remota novita' 784-878: ${RemoteNoveltiesChecklist.size} voci preparate, 0 verificate a vista — tutte NON provate sul dispositivo, mai presunte"
             all ->
-                "Verifica remota novita' 784-876: tutte le ${verified.size} voci dichiarate verificate a vista sul dispositivo"
+                "Verifica remota novita' 784-878: tutte le ${verified.size} voci dichiarate verificate a vista sul dispositivo"
             else ->
-                "Verifica remota novita' 784-876: ${verified.size}/${RemoteNoveltiesChecklist.size} voci dichiarate verificate a vista; le altre restano NON provate, mai presunte"
+                "Verifica remota novita' 784-878: ${verified.size}/${RemoteNoveltiesChecklist.size} voci dichiarate verificate a vista; le altre restano NON provate, mai presunte"
         },
     )
 }

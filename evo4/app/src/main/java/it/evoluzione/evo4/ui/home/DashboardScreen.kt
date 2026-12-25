@@ -50,8 +50,8 @@ fun DashboardScreen(
     val sum = dash?.summary
     Column(
         Modifier.fillMaxSize().background(EvoTokens.Bg).statusBarsPadding()
-            .padding(horizontal = HomeDensity.SCREEN_H_PADDING_DP.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(9.dp),
+            .padding(horizontal = HomeDensity.SCREEN_H_PADDING_DP.dp, vertical = DashboardLogic.PAGE_V_PADDING_DP.dp),
+        verticalArrangement = Arrangement.spacedBy(DashboardLogic.SECTION_GAP_DP.dp),
     ) {
         Text(DashboardLogic.LABEL, style = MaterialTheme.typography.headlineSmall,
             color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
@@ -75,7 +75,7 @@ fun DashboardScreen(
                 .background(Brush.horizontalGradient(listOf(Color(0xFF173D27), Color(0xFF122A3D))))
                 .border(1.dp, EvoTokens.Primary.copy(alpha = 0.35f), RoundedCornerShape(18.dp))
                 .clickable { onNavigate(DashboardLogic.tapRouteFor(DashboardLogic.Block.BALANCE)) }
-                .padding(horizontal = 14.dp, vertical = 11.dp),
+                .padding(horizontal = 14.dp, vertical = DashboardLogic.BILANCIO_V_PADDING_DP.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 RingBox(DashboardLogic.ringPercent(sum?.soFarKcal, sum?.projectedKcal))
@@ -84,12 +84,12 @@ fun DashboardScreen(
                         style = MaterialTheme.typography.labelLarge.copy(letterSpacing = 1.6.sp),
                         color = Color(0xFF9BE8BE), fontWeight = FontWeight.Bold)
                     Text(DashboardLogic.deltaText(sum?.deltaKcal),
-                        style = MaterialTheme.typography.displaySmall, color = Color.White, fontWeight = FontWeight.ExtraBold)
+                        style = MaterialTheme.typography.headlineLarge, color = Color.White, fontWeight = FontWeight.ExtraBold)
                     Text("a fine giornata · presunte ${sum?.projectedKcal?.let { fmtIntIT(it) } ?: "N/D"} kcal in 24 h",
                         style = MaterialTheme.typography.bodySmall, color = Color(0xFFB9C6D4))
                 }
             }
-            Spacer(Modifier.height(9.dp))
+            Spacer(Modifier.height(6.dp))
             HorizontalDivider(color = Color.White.copy(alpha = 0.13f))
             VsBar("Consumate finora", sum?.soFarKcal, EvoTokens.Primary,
                 DashboardLogic.vsFraction(sum?.soFarKcal, sum?.projectedKcal))
@@ -114,7 +114,7 @@ fun DashboardScreen(
             Column(
                 Modifier.weight(1f).clip(RoundedCornerShape(18.dp)).background(EvoTokens.Surface)
                     .border(1.dp, EvoTokens.Divider, RoundedCornerShape(18.dp))
-                    .clickable { onNavigate(DashboardLogic.tapRouteFor(DashboardLogic.Block.WEIGHT)) }.padding(12.dp),
+                    .clickable { onNavigate(DashboardLogic.tapRouteFor(DashboardLogic.Block.WEIGHT)) }.padding(DashboardLogic.TILE_PADDING_DP.dp),
             ) {
                 Text("PESO", style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.3.sp),
                     color = EvoTokens.SilverDim, fontWeight = FontWeight.Bold)
@@ -124,19 +124,29 @@ fun DashboardScreen(
                 if (spark != null && spark.available) {
                     SparkCanvas(spark)
                     val chip = DashboardLogic.weightDeltaChipText(spark)
-                    if (chip != null) {
-                        val drop = DashboardLogic.weightDeltaIsDrop(spark)
+                    val chipKind = DashboardLogic.weightDeltaChipKind(spark)
+                    if (chip != null && chipKind != null) {
+                        val chipColor = when (chipKind) {
+                            DashboardLogic.WeightChipKind.DROP -> EvoTokens.Primary
+                            DashboardLogic.WeightChipKind.RISE -> EvoTokens.Danger
+                            DashboardLogic.WeightChipKind.FLAT -> EvoTokens.SilverDim
+                        }
+                        val chipBg = when (chipKind) {
+                            DashboardLogic.WeightChipKind.DROP -> Color(0xFF123B2A)
+                            DashboardLogic.WeightChipKind.RISE -> Color(0xFF3B2323)
+                            DashboardLogic.WeightChipKind.FLAT -> Color(0xFF2A2F36)
+                        }
                         Text(chip, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold,
-                            color = if (drop) EvoTokens.Primary else EvoTokens.Danger,
+                            color = chipColor,
                             modifier = Modifier.padding(top = 5.dp).clip(RoundedCornerShape(8.dp))
-                                .background(if (drop) Color(0xFF123B2A) else Color(0xFF3B2323)).padding(horizontal = 8.dp, vertical = 3.dp))
+                                .background(chipBg).padding(horizontal = 8.dp, vertical = 3.dp))
                     }
                 }
             }
             Column(
                 Modifier.weight(1f).clip(RoundedCornerShape(18.dp)).background(EvoTokens.Surface)
                     .border(1.dp, EvoTokens.Divider, RoundedCornerShape(18.dp))
-                    .clickable { onNavigate(DashboardLogic.tapRouteFor(DashboardLogic.Block.STEPS)) }.padding(12.dp),
+                    .clickable { onNavigate(DashboardLogic.tapRouteFor(DashboardLogic.Block.STEPS)) }.padding(DashboardLogic.TILE_PADDING_DP.dp),
             ) {
                 Text("PASSI · DISTANZA", style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.3.sp),
                     color = EvoTokens.SilverDim, fontWeight = FontWeight.Bold)
@@ -153,7 +163,7 @@ fun DashboardScreen(
                 Modifier.weight(1f).clip(RoundedCornerShape(18.dp)).background(EvoTokens.Surface)
                     .border(1.dp, EvoTokens.Divider, RoundedCornerShape(18.dp))
                     .clickable { onNavigate(DashboardLogic.tapRouteFor(DashboardLogic.Block.ACTIVE_MINUTES)) }
-                    .padding(12.dp),
+                    .padding(DashboardLogic.TILE_PADDING_DP.dp),
                 horizontalArrangement = Arrangement.SpaceAround, verticalAlignment = Alignment.CenterVertically,
             ) {
                 MinuteCell { Icon(Icons.Filled.Favorite, contentDescription = "Cardio", tint = Color(0xFFE5484D)) }
@@ -168,7 +178,7 @@ fun DashboardScreen(
             Column(
                 Modifier.weight(1f).clip(RoundedCornerShape(18.dp)).background(EvoTokens.Surface)
                     .border(1.dp, EvoTokens.Divider, RoundedCornerShape(18.dp))
-                    .clickable { onNavigate(DashboardLogic.tapRouteFor(DashboardLogic.Block.HEALTH_SLEEP)) }.padding(12.dp),
+                    .clickable { onNavigate(DashboardLogic.tapRouteFor(DashboardLogic.Block.HEALTH_SLEEP)) }.padding(DashboardLogic.TILE_PADDING_DP.dp),
             ) {
                 Text("SONNO · SALUTE", style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.3.sp),
                     color = EvoTokens.SilverDim, fontWeight = FontWeight.Bold)
@@ -189,7 +199,7 @@ fun DashboardScreen(
 
 @Composable
 private fun RingBox(percent: Int?) {
-    Box(Modifier.size(100.dp), contentAlignment = Alignment.Center) {
+    Box(Modifier.size(DashboardLogic.RING_SIZE_DP.dp), contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
             val stroke = 11.dp.toPx()
             val inset = stroke / 2
@@ -205,8 +215,8 @@ private fun RingBox(percent: Int?) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(percent?.let { "$it%" } ?: "N/D", color = Color.White,
                 fontWeight = FontWeight.ExtraBold, style = MaterialTheme.typography.titleLarge)
-            Text("del dispendio\ndi oggi", color = Color(0xFFB9C6D4),
-                style = MaterialTheme.typography.labelSmall, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            Text(DashboardLogic.RING_CAPTION, color = Color(0xFFB9C6D4),
+                style = MaterialTheme.typography.labelSmall, maxLines = 1)
         }
     }
 }
@@ -253,6 +263,14 @@ private fun SparkCanvas(spark: WeekSparkline) {
                     end = Offset(xs[b], h - (yb * h).toFloat()),
                     strokeWidth = 2.2.dp.toPx(), cap = StrokeCap.Round)
             }
+        }
+        // Fix D2: ogni pesata e' un punto visibile, anche isolata
+        // (segmento di un solo giorno): la 876 rendeva solo i
+        // segmenti con almeno due punti, lasciando un tratto solo.
+        spark.slots.indices.forEach { i ->
+            val y = spark.normalizedY[i] ?: return@forEach
+            drawCircle(color = Color(0xFF4DA3E8), radius = 2.4.dp.toPx(),
+                center = Offset(xs[i], h - (y * h).toFloat()))
         }
     }
 }

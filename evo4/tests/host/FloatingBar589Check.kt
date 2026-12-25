@@ -19,6 +19,6 @@ fun main() {
     check(bar.contains("FLOATING_BAR_CENTER_SIZE_DP")) { "centrale grande in barra" }
     val dash = File("app/src/main/java/it/evoluzione/evo4/ui/home/DashboardScreen.kt").readText()
     check(dash.contains("statusBarsPadding()")) { "titolo Dashboard sotto la barra di stato mai piu'" }
-    check(dash.contains("spacedBy(8.dp)")) { "spaziature Dashboard compatte" }
+    check(dash.contains("spacedBy(DashboardLogic.SECTION_GAP_DP.dp)")) { "spaziature Dashboard compatte" }
     println("FloatingBar589Check OK")
 }
