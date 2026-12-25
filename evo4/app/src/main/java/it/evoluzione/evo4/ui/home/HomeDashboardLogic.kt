@@ -119,6 +119,8 @@ data class DashboardSummary(
     val weightSpark: WeekSparkline? = null,
     /** Righe compatte Sonno/Salute per il riquadro Dashboard (lotto 592). */
     val sleepEffPct: Double? = null,
+    /** Minuti attivi totali del giorno (cardio+pesi) per la riga «Ore attive» della Dashboard armoniosa (lotto 605). */
+    val activeTotalMin: Double? = null,
     val restingHrBpm: Double? = null,
     val hrvMs: Double? = null,
     val spo2Pct: Double? = null,
@@ -548,6 +550,7 @@ fun buildDashboard(
             sleepText = sleepText582,
             weightSpark = weightSpark592,
             sleepEffPct = sleepEfficiency,
+            activeTotalMin = activeMin?.value,
             restingHrBpm = dayOf("resting_hr_bpm")?.value,
             hrvMs = dayOf("hrv_ms")?.value,
             spo2Pct = dayOf("spo2_percent")?.value,

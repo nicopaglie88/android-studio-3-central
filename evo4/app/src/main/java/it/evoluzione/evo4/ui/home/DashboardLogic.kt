@@ -147,14 +147,53 @@ object DashboardLogic {
             3 * (MACRO_BAR_TOP_DP + 18)
         val rowWeightSteps = TILE_PADDING_DP * 2 + 16 + 34 +
             (4 + SPARK_HEIGHT_DP) + (5 + 22)
+        // Lotto 605: la riga Minuti/Sonno-Salute vale l'altezza
+        // della tessera piu' alta (Sonno-Salute: testata + 4 righe
+        // separate; Minuti: testata + 3 righe) — altezze UGUALI in
+        // schermata via IntrinsicSize.Max sulla riga di griglia.
         val rowMinutesHealth = TILE_PADDING_DP * 2 + 16 +
-            3 * (HEALTH_ROW_TOP_DP + 18)
+            4 * (HEALTH_ROW_TOP_DP + 18)
         return 34 + 44 + bilancio + rowWeightSteps + rowMinutesHealth +
             SECTION_GAP_DP * 5 + PAGE_V_PADDING_DP * 2 + DASHBOARD_CLEARANCE_SPACER_DP
     }
 
     /** Testo dentro l'anello (fix D3): una sola parola corta, mai sopra l'arco. */
     const val RING_CAPTION: String = "dispendio"
+
+    // ---- Dashboard ARMONIOSA (lotto 605, scelta A di Nicola
+    // 2026-12-25 22:01, mockup «12-Dashboard-armoniosa-A»): griglia
+    // 2x2 sotto il Bilancio con ALTEZZE UGUALI per riga, gap 12dp,
+    // padding e raggi uguali per tutte le tessere. ----
+
+    const val GRID_GAP_DP: Int = 12
+    const val TILE_RADIUS_DP: Int = 18
+
+    /** Righe della tessera MINUTI ATTIVI: icona+nomi (mockup A, sostituisce «solo icone» per questa tessera). */
+    val MINUTES_ROW_LABELS: List<String> = listOf("Cardio", "Pesi", "Ore attive")
+
+    /** Ore attive dal totale minuti attivi del giorno: formato «0h56»; assente = «—». */
+    fun activeHoursText(totalMin: Double?): String {
+        if (totalMin == null) return "—"
+        val total = totalMin.roundToLong().coerceAtLeast(0)
+        return "${total / 60}h${(total % 60).toString().padStart(2, '0')}"
+    }
+
+    /**
+     * QUATTRO righe separate della tessera SONNO·SALUTE (mockup A):
+     * Sonno (durata · efficienza), FC riposo, HRV, SpO2 — una per
+     * dato, mai combinate («HRV · SpO2» in una riga sola si
+     * accavallava, guasto visto sul campo sulla 882). Etichetta e
+     * valore stanno su UNA riga sola in schermata (ellissi se serve).
+     */
+    fun healthRows(sum: DashboardSummary?): List<Pair<String, String>> = listOf(
+        "Sonno" to buildString {
+            append(sum?.sleepText?.substringBefore(" ·") ?: "N/D")
+            sum?.sleepEffPct?.let { append(" · ${it.toInt()}%") }
+        },
+        "FC riposo" to (sum?.restingHrBpm?.let { "${fmtIntIT(it)} bpm" } ?: "N/D"),
+        "HRV" to (sum?.hrvMs?.let { "${fmtIntIT(it)} ms" } ?: "N/D"),
+        "SpO2" to (sum?.spo2Pct?.let { "${fmtIntIT(it)}%" } ?: "N/D"),
+    )
 
     /** Minuti attivi per icona: assente = «—», mai i minuti di un altro giorno. */
     fun minutesText(min: Double?): String = min?.let { "${it.roundToLong()}′" } ?: "—"

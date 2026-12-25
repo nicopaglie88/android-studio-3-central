@@ -431,6 +431,20 @@ val RemoteNoveltiesChecklist: List<RemoteNoveltyItem> = listOf(
         whatToCheck = "Concedere il nuovo permesso Health Connect «calorie totali» se richiesto, poi guardare la Home (sezione Attivita', motore spento) o il dettaglio del giorno e confrontare le kcal totali con quelle mostrate da Google Health/Fitbit per lo stesso giorno",
         expected = "Le kcal totali sono il totale Fitbit del giorno letto da Health Connect sul telefono (come in EVO 2.0), con LED di freschezza del giorno stesso; i giorni senza lettura Health Connect mostrano l'archivio server come riserva; il dispendio del Diario resta quello del motore (BMR calcolato + attive), distinto dal totale (lotto 602)",
     ),
+    RemoteNoveltyItem(
+        itemId = "NOV-883-BARRA-SCOMPARSA",
+        release = "EVO4-883+",
+        title = "Barra a scomparsa: auto-hide, maniglia e richiamo",
+        whatToCheck = "Aprire la Dashboard e non toccare nulla per ~3 secondi; poi toccare il bordo inferiore (o scorrere verso l'alto dal bordo). In una pagina con scorrimento (Home/Diario), scorrere verso il basso e poi verso l'alto",
+        expected = "Sulla Dashboard la barra scivola in basso e SCOMPARE dopo ~3 s: resta solo la linea-maniglia sottile centrata e i contenuti usano l'altezza piena; tocco sul bordo inferiore o swipe verso l'alto la fa RIAPPARIRE (e riscompare dopo ~3 s). Sulle pagine con scroll la barra si nasconde scorrendo in basso e riappare scorrendo in alto, visibile a inizio pagina (lotto 604)",
+    ),
+    RemoteNoveltyItem(
+        itemId = "NOV-884-DASHBOARD-ARMONIOSA",
+        release = "EVO4-883+",
+        title = "Dashboard armoniosa: altezze uguali e Sonno-Salute senza accavallamenti",
+        whatToCheck = "Aprire la Dashboard e guardare la griglia 2x2 sotto il Bilancio (screenshot remoto)",
+        expected = "Peso e Passi-Distanza hanno la STESSA altezza, e Minuti attivi e Sonno-Salute hanno la STESSA altezza (niente spazio morto sotto Minuti); Minuti attivi mostra TRE righe nominate (Cardio rosso, Pesi verde, Ore attive) con valore a destra; Sonno-Salute mostra QUATTRO righe separate (Sonno, FC riposo, HRV, SpO2), ognuna su una riga sola con valore a destra, mai a capo e mai sovrapposte (lotto 605)",
+    ),
 )
 
 
