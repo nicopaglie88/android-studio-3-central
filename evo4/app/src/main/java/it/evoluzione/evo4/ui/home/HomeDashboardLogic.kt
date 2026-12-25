@@ -221,6 +221,21 @@ fun buildDashboard(
     // profilo e' completo sostituisce in CORPO il BMR della bilancia;
     // il bilancio energetico del Diario usa SOLO quello calcolato.
     val activeKcalLatest = latestOf("active_calories_kcal")
+    // Grasso BIA reale (mai dai giorni a composizione zero, guardia
+    // 506) per il riscontro Katch-McArdle del motore (lotto 546).
+    fun biaLatestOf(vararg codes: String): LatestValue? {
+        val snaps = history.filter { exactDate == null || it.recordDate == exactDate }
+            .filter { !isZeroCompositionDay(it) }
+            .sortedByDescending { it.recordDate }
+        for (snap in snaps) {
+            for (code in codes) {
+                val rec = snap.values[code]
+                if (rec?.valueNumeric != null) return LatestValue(rec.valueNumeric, snap.recordDate, rec.source)
+            }
+        }
+        return null
+    }
+    val fatLatest = biaLatestOf("fat_percent")
     val energyBalance: EnergyBalance? = if (exactDate == null) {
         computeEnergyBalance(
             weightKg = weight?.value,
@@ -228,6 +243,7 @@ fun buildDashboard(
             referenceIso = referenceIso,
             nowMinutesOfDay = nowMinutesOfDay ?: 0,
             activeKcal = activeKcalLatest?.value,
+            fatPercent = fatLatest?.value,
         )
     } else null
     val computedBmrMetric: DashMetric? = energyBalance?.let { eb ->
@@ -243,18 +259,7 @@ fun buildDashboard(
     // muscle_mass_calc_kg (prima l'app cercava solo muscle_mass_kg /
     // skeletal_muscle_kg: Muscolo sarebbe restato N/D anche con la
     // sync completa).
-    fun bodyLatestOf(vararg codes: String): LatestValue? {
-        val snaps = history.filter { exactDate == null || it.recordDate == exactDate }
-            .filter { !isZeroCompositionDay(it) }
-            .sortedByDescending { it.recordDate }
-        for (snap in snaps) {
-            for (code in codes) {
-                val rec = snap.values[code]
-                if (rec?.valueNumeric != null) return LatestValue(rec.valueNumeric, snap.recordDate, rec.source)
-            }
-        }
-        return null
-    }
+    fun bodyLatestOf(vararg codes: String): LatestValue? = biaLatestOf(*codes)
     val corpo = DashSection(
         title = "CORPO", sourceLabel = bodySource,
         big = listOf(
@@ -262,11 +267,17 @@ fun buildDashboard(
             bodyMetric("Grasso", bodyLatestOf("fat_percent"), decFmt(" %")),
             bodyMetric("Muscolo", bodyLatestOf("muscle_mass_kg", "muscle_mass_calc_kg", "skeletal_muscle_kg"), decFmt(" kg")),
         ),
-        rows = listOf(
+        rows = listOfNotNull(
             bodyMetric("Acqua", bodyLatestOf("water_percent"), decFmt(" %")),
             bodyMetric("Massa ossea", bodyLatestOf("bone_mass_kg"), decFmt(" kg")),
             bodyMetric("Grasso viscerale", bodyLatestOf("visceral_fat"), intFmt()),
             computedBmrMetric ?: bodyMetric("Metabolismo basale", latestOf("bmr_kcal"), intFmt(" kcal")),
+            // Riscontro Katch-McArdle (lotto 546): solo con BIA reale.
+            energyBalance?.katchBmrKcal?.let { katch ->
+                DashMetric("BMR Katch (riscontro)", "${fmtIntIT(katch)} kcal",
+                    freshnessFor(fatLatest?.date, referenceIso),
+                    ledBand = bodyLedBand(fatLatest?.date, referenceIso))
+            },
         ),
     )
 
@@ -293,14 +304,26 @@ fun buildDashboard(
     }
     // Ore attive (lotto 493, punto C5): le ORE dai minuti attivi reali.
     actRows += metric("Ore attive", activeMin) { fmtDurationMin(it) }
+    // Kcal presunte fine giornata dal motore (lotto 547): stessa riga
+    // logica del Diario, mai il totale server (che resta riscontro in
+    // Evoluzione, dettatura Nicola 2026-12-25 09:08).
+    if (energyBalance != null) {
+        actRows += DashMetric("Kcal presunte fine giornata", fmtIntIT(energyBalance.projectedKcal),
+            freshnessForValue(true, activeKcalLatest?.date, referenceIso))
+    }
     val attivita = DashSection(
         title = "ATTIVITÀ", sourceLabel = actSource,
         big = listOf(
             metric("Passi", steps, intFmt()),
             metric("Distanza", latestOf("distance_km"), decFmt(" km")),
-            // Lotto 516 (D): LED dalla data del record kcal stesso —
-            // passi/distanza di oggi non rendono verdi kcal di ieri.
-            metric("Kcal totali", latestOf("total_calories_kcal"), intFmt()),
+            // Lotto 547: col motore attivo le kcal in vista sono le
+            // CONSUMATE finora (BMR pro-rata + attive reali), LED dalla
+            // data del record attive. Senza motore resta il totale
+            // server «Kcal totali» (lotto 516: LED dalla data del suo
+            // record, mai da passi/distanza).
+            if (energyBalance != null) DashMetric("Kcal consumate", fmtIntIT(energyBalance.soFarKcal),
+                freshnessForValue(true, activeKcalLatest?.date, referenceIso))
+            else metric("Kcal totali", latestOf("total_calories_kcal"), intFmt()),
         ),
         rows = actRows,
     )
@@ -349,9 +372,14 @@ fun buildDashboard(
     // Senza profilo completo o senza attive reali: riga breve «N/D».
     val intake = diary.totalCaloriesKcal
     val diaryKind = if (diary.meals.isNotEmpty()) FreshKind.FRESH else FreshKind.MISSING
+    // Obiettivo AUTOMATICO (lotto 547, dettatura 2026-12-25 09:08):
+    // col motore attivo l'obiettivo del Diario e' il dispendio
+    // PRESUNTO fine giornata; senza motore resta il fabbisogno
+    // passato dal chiamante (totale server), mai un valore inventato.
+    val effectiveGoalKcal = energyBalance?.projectedKcal ?: requirementKcal
     val diarioRows = mutableListOf<DashMetric>()
     diarioRows += DashMetric("Assunte / Obiettivo",
-        if (requirementKcal != null) "${fmtIntIT(intake)} / ${fmtIntIT(requirementKcal)} kcal"
+        if (effectiveGoalKcal != null) "${fmtIntIT(intake)} / ${fmtIntIT(effectiveGoalKcal)} kcal"
         else "${fmtIntIT(intake)} kcal · obiettivo N/D",
         diaryKind)
     if (exactDate == null) {
@@ -368,10 +396,15 @@ fun buildDashboard(
     val diario = DashSection(
         title = if (exactDate == null) "DIARIO DI OGGI" else "DIARIO", sourceLabel = "Bilancio",
         rows = diarioRows,
-        progress = requirementKcal?.takeIf { it > 0 }?.let {
+        progress = effectiveGoalKcal?.takeIf { it > 0 }?.let {
             (intake / it).toFloat().coerceIn(0f, 1f)
         },
-        note = requirementKcal?.let { "Residuo: ${fmtIntIT(it - intake)} kcal" },
+        // Delta (lotto 547): col motore = presunto − assunte; col solo
+        // fabbisogno server resta l'etichetta storica «Residuo».
+        note = effectiveGoalKcal?.let {
+            if (energyBalance != null) "Delta: ${fmtIntIT(it - intake)} kcal"
+            else "Residuo: ${fmtIntIT(it - intake)} kcal"
+        },
     )
 
     // Ordine sezioni (lotto 493, punto C): DIARIO DI OGGI, ATTIVITA',
