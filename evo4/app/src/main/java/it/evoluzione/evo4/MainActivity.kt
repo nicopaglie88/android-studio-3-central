@@ -1821,7 +1821,8 @@ class MainActivity : ComponentActivity() {
                             onRemoveExercise = { dayPos, exPos -> planEditViewModel.removeExercise(dayPos, exPos) },
                             onSetActive = { planEditViewModel.setActive() },
                             onImportPdf = { bytes, name -> planEditViewModel.importPdf(bytes, name) },
-                            onDeletePlan = { planEditViewModel.deleteSelected() })
+                            onDeletePlan = { planEditViewModel.deleteSelected() },
+                            onDeletePlanById = { planId -> planEditViewModel.deletePlanById(planId) })
                     }
                 } else if (showSeduta) {
                     // BLE: avvio/stop legati alla visibilita' della Seduta;
@@ -1845,6 +1846,8 @@ class MainActivity : ComponentActivity() {
                             onBack = { showSeduta = false; allenamentoViewModel.load() },
                             onToggleSet = { exPos, setPos -> sedutaViewModel.toggle(exPos, setPos) },
                             onQuickWeight = { exPos, setPos, steps -> sedutaViewModel.quickWeight(exPos, setPos, steps) },
+                            onSetWeight = { exPos, setPos, kg -> sedutaViewModel.setWeight(exPos, setPos, kg) },
+                            onDeleteSession = { sedutaViewModel.deleteCurrent(); showSeduta = false; allenamentoViewModel.load() },
                             onClose = { sedutaViewModel.close() },
                             hrLiveText = when {
                                 blePhase == it.evoluzione.evo4.data.ble.BlePhase.SCANNING ||

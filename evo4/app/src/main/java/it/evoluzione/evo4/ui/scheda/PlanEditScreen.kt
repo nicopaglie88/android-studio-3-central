@@ -42,6 +42,8 @@ fun PlanEditScreen(
     onImportPdf: (ByteArray, String) -> Unit = { _, _ -> },
     /** Eliminazione scheda selezionata (lotto 533). */
     onDeletePlan: () -> Unit = {},
+    /** Eliminazione scheda direttamente dalla lista (lotto 540). */
+    onDeletePlanById: (String) -> Unit = {},
 ) {
     val importContext = androidx.compose.ui.platform.LocalContext.current
     val pdfLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
@@ -108,6 +110,7 @@ fun PlanEditScreen(
                 }
             }
 
+            var confirmDeleteId by remember { mutableStateOf<String?>(null) }
             state.plans.forEach { plan ->
                 val isSelected = plan.id == state.selected?.id
                 Column(
@@ -118,6 +121,19 @@ fun PlanEditScreen(
                     Text(plan.name + if (plan.isActive) " · attiva" else "",
                         style = MaterialTheme.typography.titleMedium, color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
                     Text(planSummary(plan), style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
+                    // Lotto 540: elimina scheda anche da qui, in lista,
+                    // con conferma in due tocchi (prima era solo nella
+                    // sezione della scheda selezionata, poco visibile).
+                    if (confirmDeleteId != plan.id) {
+                        Text("Elimina scheda", style = MaterialTheme.typography.bodySmall,
+                            color = EvoTokens.Primary, fontWeight = FontWeight.Bold,
+                            modifier = Modifier.clickable { confirmDeleteId = plan.id })
+                    } else {
+                        Text("Confermi eliminazione di «${plan.name}»?", style = MaterialTheme.typography.bodySmall, color = EvoTokens.Silver)
+                        Text("Elimina definitivamente", style = MaterialTheme.typography.bodySmall,
+                            color = EvoTokens.Primary, fontWeight = FontWeight.Bold,
+                            modifier = Modifier.clickable { confirmDeleteId = null; onDeletePlanById(plan.id) })
+                    }
                 }
             }
 
@@ -150,8 +166,19 @@ fun PlanEditScreen(
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Text(day.label, style = MaterialTheme.typography.titleMedium,
                                 color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
-                            Text("rimuovi", style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim,
-                                modifier = Modifier.clickable { onRemoveDay(day.position) })
+                            // Lotto 539: eliminazione giornata ESPLICITA e
+                            // con conferma in due tocchi (prima era un
+                            // «rimuovi» piccolo, non visibile al collaudo).
+                            var confirmDeleteDay by remember(day.position) { mutableStateOf(false) }
+                            if (!confirmDeleteDay) {
+                                Text("Elimina giornata", style = MaterialTheme.typography.bodySmall, color = EvoTokens.Primary,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.clickable { confirmDeleteDay = true })
+                            } else {
+                                Text("Confermi? Elimina", style = MaterialTheme.typography.bodySmall, color = EvoTokens.Primary,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.clickable { confirmDeleteDay = false; onRemoveDay(day.position) })
+                            }
                         }
                         Text(daySummary(day), style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
                         day.exercises.forEach { ex ->

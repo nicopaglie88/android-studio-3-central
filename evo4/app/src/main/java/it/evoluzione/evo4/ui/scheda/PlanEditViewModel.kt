@@ -104,12 +104,17 @@ class PlanEditViewModel(private val repository: EvoRepository) : ViewModel() {
 
     /** Eliminazione della scheda selezionata (lotto 533): fisica via repository + eventuale promozione della prima restante ad attiva. */
     fun deleteSelected() {
+        val selected = _state.value?.selected ?: return
+        deletePlanById(selected.id)
+    }
+
+    /** Eliminazione di una scheda qualsiasi dalla LISTA (lotto 540): stessa logica pura e stessa promozione della 533. */
+    fun deletePlanById(planId: String) {
         val current = _state.value ?: return
-        val selected = current.selected ?: return
         viewModelScope.launch {
-            val outcome = plansAfterDelete(current.plans, selected.id, Instant.now().toString())
+            val outcome = plansAfterDelete(current.plans, planId, Instant.now().toString())
             if (!outcome.found) return@launch
-            repository.deletePlan(selected.id)
+            repository.deletePlan(planId)
             outcome.changedToSave.forEach { repository.savePlan(it) }
             load(outcome.newSelectedId)
         }

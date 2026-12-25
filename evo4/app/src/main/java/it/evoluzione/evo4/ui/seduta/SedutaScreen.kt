@@ -32,6 +32,10 @@ fun SedutaScreen(
     onToggleSet: (exercisePosition: Int, setPosition: Int) -> Unit = { _, _ -> },
     /** Inserimento rapido peso (lotto 495): passi da 2,5 kg sulla serie. */
     onQuickWeight: (exercisePosition: Int, setPosition: Int, steps: Int) -> Unit = { _, _, _ -> },
+    /** Peso diretto numerico (lotto 540): kg gia' interpretati da parseDirectWeight. */
+    onSetWeight: (exercisePosition: Int, setPosition: Int, weightKg: Double) -> Unit = { _, _, _ -> },
+    /** Eliminazione seduta (lotto 539), dopo conferma in due tocchi. */
+    onDeleteSession: () -> Unit = {},
     onClose: () -> Unit = {},
     /** Testo battito live BLE (passo 238): null = riga non mostrata. */
     hrLiveText: String? = null,
@@ -97,6 +101,32 @@ fun SedutaScreen(
                                     color = EvoTokens.Primary, fontWeight = FontWeight.Bold,
                                     modifier = Modifier.clickable { onQuickWeight(row.exercisePosition, row.setPosition, +1) })
                             }
+                            // Lotto 540: inserimento peso DIRETTO numerico —
+                            // campo kg per serie, applicato solo se
+                            // parseDirectWeight lo interpreta (mai valori
+                            // inventati: testo non valido = nessun cambio).
+                            var weightText by androidx.compose.runtime.remember(row.exercisePosition, row.setPosition) {
+                                androidx.compose.runtime.mutableStateOf("")
+                            }
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(AppDensity.INNER_GAP_DP.dp),
+                                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                            ) {
+                                OutlinedTextField(
+                                    weightText,
+                                    { weightText = it.filter { c -> c.isDigit() || c == ',' || c == '.' } },
+                                    label = { Text("Kg") }, singleLine = true,
+                                    modifier = Modifier.width(110.dp),
+                                )
+                                Text("Applica kg", style = MaterialTheme.typography.bodySmall.copy(fontSize = AppDensity.SMALL_SP.sp),
+                                    color = EvoTokens.Primary, fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.clickable {
+                                        parseDirectWeight(weightText)?.let { kg ->
+                                            onSetWeight(row.exercisePosition, row.setPosition, kg)
+                                            weightText = ""
+                                        }
+                                    })
+                            }
                         }
                     }
                     block.volumeText?.let {
@@ -119,6 +149,22 @@ fun SedutaScreen(
                 Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
                 Text(state.closeHint, style = MaterialTheme.typography.bodySmall.copy(fontSize = AppDensity.SMALL_SP.sp),
                     color = if (state.canClose) EvoTokens.Bg else EvoTokens.SilverDim)
+            }
+            // Lotto 539: eliminazione seduta con conferma in due tocchi
+            // (stesso schema dell'eliminazione scheda del lotto 533).
+            var confirmDeleteSession by androidx.compose.runtime.remember(state.session.id) {
+                androidx.compose.runtime.mutableStateOf(false)
+            }
+            if (!confirmDeleteSession) {
+                Text("Elimina seduta", style = MaterialTheme.typography.bodyMedium.copy(fontSize = AppDensity.BODY_SP.sp),
+                    color = EvoTokens.Primary, fontWeight = FontWeight.Bold,
+                    modifier = Modifier.clickable { confirmDeleteSession = true })
+            } else {
+                Text("Confermi eliminazione di questa seduta? Tocca per eliminare, oppure torna indietro per annullare",
+                    style = MaterialTheme.typography.bodyMedium.copy(fontSize = AppDensity.BODY_SP.sp), color = EvoTokens.Silver)
+                Text("Elimina definitivamente", style = MaterialTheme.typography.bodyMedium.copy(fontSize = AppDensity.BODY_SP.sp),
+                    color = EvoTokens.Primary, fontWeight = FontWeight.Bold,
+                    modifier = Modifier.clickable { confirmDeleteSession = false; onDeleteSession() })
             }
         }
     }
