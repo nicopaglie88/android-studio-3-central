@@ -93,7 +93,25 @@ class DiarioViewModel(
                 if (quantityG != null && quantityG > 0.0) " per ${quantityG} g — controlla e aggiungi la voce" else " (valori per 100 g) — controlla e aggiungi la voce")
     }
 
+    /** Lotto 534: giorno dell'ultimo caricamento, per il reset alla ripresa. */
+    private var loadedDateIso: String? = null
+
+    /**
+     * Lotto 534 (recidiva 518): il Diario torna visibile/in primo piano.
+     * Se il giorno di calendario e' cambiato dall'ultimo caricamento (o
+     * lo stato e' su un giorno diverso da oggi), si ricarica su OGGI —
+     * stessa regola pura della Home (HomeDateLogic.shouldResetToToday).
+     */
+    fun onResume() {
+        val today = LocalDate.now()
+        if (it.evoluzione.evo4.ui.home.HomeDateLogic.shouldResetToToday(
+                _state.value?.date, today.toString(), loadedDateIso)) {
+            load(today)
+        }
+    }
+
     fun load(date: LocalDate = LocalDate.now()) {
+        loadedDateIso = date.toString()
         viewModelScope.launch {
             val iso = date.toString()
             val requirement = repository.snapshot(iso).value("total_calories_kcal")
