@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -84,7 +86,7 @@ fun FloatingBottomBar(
                                 contentAlignment = Alignment.Center,
                             ) {
                                 androidx.compose.material3.Icon(
-                                    androidx.compose.material.icons.Icons.Filled.Dashboard,
+                                    Icons.Filled.Dashboard,
                                     contentDescription = DashboardLogic.LABEL,
                                     tint = EvoTokens.OnPrimary,
                                 )
