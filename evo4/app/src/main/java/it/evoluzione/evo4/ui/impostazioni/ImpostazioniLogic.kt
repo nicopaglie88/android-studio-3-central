@@ -222,6 +222,51 @@ fun saveProfile(
     return true to buildImpostazioni(updated, savedMessage = "Profilo salvato su questo dispositivo")
 }
 
+/**
+ * Bozza LOCALE dei campi testo di Impostazioni (lotto 554, guasto provato
+ * sul campo il 2026-12-25 12:27-12:35 sulla build 852): il testo digitato
+ * in un campo SPARIVA quando il focus passava a un altro campo, perche'
+ * i campi rileggevano il valore SALVATO a ogni ripubblicazione dello
+ * stato. Regola: la bozza nasce UNA volta dai valori salvati, vive in
+ * locale mentre Nicola scrive, e viene applicata SOLO a «Salva»;
+ * una ripubblicazione dello stato salvato non la sovrascrive MAI.
+ */
+data class ImpostazioniFieldDrafts(
+    val stepGoal: String,
+    val weeklyWorkouts: String,
+    val weightGoal: String,
+    val height: String,
+    val birthYear: String,
+    val sex: String,
+    val waist: String,
+)
+
+/** Bozza iniziale dai soli valori salvati (stessa formattazione della schermata). */
+fun draftsFromSettings(s: EvoSettings): ImpostazioniFieldDrafts = ImpostazioniFieldDrafts(
+    stepGoal = s.stepGoal.toString(),
+    weeklyWorkouts = s.weeklyWorkoutsGoal.toString(),
+    weightGoal = s.weightGoalKg?.let { formatKgIt(it) } ?: "",
+    height = s.heightCm?.toString() ?: "",
+    birthYear = s.birthYear?.toString() ?: "",
+    sex = s.sex ?: "",
+    waist = s.waistCm?.toString() ?: "",
+)
+
+/**
+ * Stato salvato ripubblicato mentre l'utente scrive (cambio di focus,
+ * ricomposizione, ricarica): la bozza in corso VINCE sempre, invariata.
+ * Solo un salvataggio esplicito applica la bozza allo store.
+ */
+fun draftsAfterSavedState(draft: ImpostazioniFieldDrafts, saved: EvoSettings): ImpostazioniFieldDrafts = draft
+
+/** Salva gli obiettivi DALLA BOZZA (un solo gesto «Salva obiettivi»). */
+fun saveGoalsFromDrafts(store: SettingsStore, draft: ImpostazioniFieldDrafts): Pair<Boolean, ImpostazioniUiState> =
+    saveSettings(store, draft.stepGoal, draft.weeklyWorkouts, draft.weightGoal)
+
+/** Salva il profilo DALLA BOZZA (un solo gesto «Salva profilo» per tutti i campi). */
+fun saveProfileFromDrafts(store: SettingsStore, draft: ImpostazioniFieldDrafts): Pair<Boolean, ImpostazioniUiState> =
+    saveProfile(store, draft.height, draft.birthYear, draft.sex, draft.waist)
+
 fun formatIntIt(value: Int): String =
     value.toString().reversed().chunked(3).joinToString(".").reversed()
 

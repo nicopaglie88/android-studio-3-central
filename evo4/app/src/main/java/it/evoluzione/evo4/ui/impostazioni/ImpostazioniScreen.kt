@@ -40,15 +40,18 @@ fun ImpostazioniScreen(
     onSetEntryState: (String, SettingsEntryState) -> Unit = { _, _ -> },
     onRemoveEntryState: (String) -> Unit = {},
 ) {
-    var stepGoal by remember(state.settings) { mutableStateOf(state.settings.stepGoal.toString()) }
-    var weekly by remember(state.settings) { mutableStateOf(state.settings.weeklyWorkoutsGoal.toString()) }
-    var weight by remember(state.settings) {
-        mutableStateOf(state.settings.weightGoalKg?.let { formatKgIt(it) } ?: "")
-    }
-    var height by remember(state.settings) { mutableStateOf(state.settings.heightCm?.toString() ?: "") }
-    var birthYear by remember(state.settings) { mutableStateOf(state.settings.birthYear?.toString() ?: "") }
-    var sex by remember(state.settings) { mutableStateOf(state.settings.sex ?: "") }
-    var waist by remember(state.settings) { mutableStateOf(state.settings.waistCm?.toString() ?: "") }
+    // Lotto 554 (guasto campo 2026-12-25): bozza LOCALE nata UNA volta dai
+    // valori salvati (draftsFromSettings) e mai piu' riletta dallo stato
+    // salvato: una ripubblicazione di state.settings (cambio di focus,
+    // ricarica) non cancella piu' il testo non salvato; si applica a «Salva».
+    val initialDrafts = remember { draftsFromSettings(state.settings) }
+    var stepGoal by remember { mutableStateOf(initialDrafts.stepGoal) }
+    var weekly by remember { mutableStateOf(initialDrafts.weeklyWorkouts) }
+    var weight by remember { mutableStateOf(initialDrafts.weightGoal) }
+    var height by remember { mutableStateOf(initialDrafts.height) }
+    var birthYear by remember { mutableStateOf(initialDrafts.birthYear) }
+    var sex by remember { mutableStateOf(initialDrafts.sex) }
+    var waist by remember { mutableStateOf(initialDrafts.waist) }
     Scaffold(containerColor = EvoTokens.Bg) { padding ->
         Column(
             Modifier.padding(padding).verticalScroll(rememberScrollState())
@@ -137,7 +140,8 @@ private fun SettingsGroupsSection(
     onSetEntryState: (String, SettingsEntryState) -> Unit,
     onRemoveEntryState: (String) -> Unit,
 ) {
-    var query by remember(state.query) { mutableStateOf(state.query) }
+    // Lotto 554: stessa regola bozza locale anche per la ricerca gruppi.
+    var query by remember { mutableStateOf(state.query) }
     var showOther by remember { mutableStateOf(false) }
     val layout = remember { buildSettingsLayout() }
     Column(
