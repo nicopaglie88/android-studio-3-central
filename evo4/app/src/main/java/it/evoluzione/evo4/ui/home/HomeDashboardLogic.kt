@@ -138,6 +138,18 @@ fun freshnessFor(recordDate: String?, referenceIso: String): FreshKind {
 fun freshnessForValue(valuePresent: Boolean, recordDate: String?, referenceIso: String): FreshKind =
     if (!valuePresent) FreshKind.MISSING else freshnessFor(recordDate, referenceIso)
 
+/**
+ * LED della riga «Assunte / Obiettivo» del Diario (lotto 565, audit
+ * A8): semantica UNICA tra vista di oggi e viste passate. La riga
+ * mostra due dati del giorno in vista (assunte dal diario,
+ * obiettivo): verde se ALMENO UNO dei due e' un dato reale di quel
+ * giorno, rosso solo se mancano entrambi. Prima il LED seguiva i
+ * soli pasti: oggi con obiettivo presente e 0 assunte era rosso,
+ * un giorno passato con pasti ma obiettivo N/D era verde.
+ */
+fun diaryGoalRowKind(hasMeals: Boolean, goalKcal: Double?): FreshKind =
+    if (hasMeals || goalKcal != null) FreshKind.FRESH else FreshKind.MISSING
+
 /** Giorno spostato di [days] (frecce ‹ › del selettore di data). */
 fun shiftDateIso(iso: String, days: Long): String =
     runCatching { LocalDate.parse(iso).plusDays(days).toString() }.getOrDefault(iso)
@@ -430,7 +442,7 @@ fun buildDashboard(
     diarioRows += DashMetric("Assunte / Obiettivo",
         if (effectiveGoalKcal != null) "${fmtIntIT(intake)} / ${fmtIntIT(effectiveGoalKcal)} kcal"
         else "${fmtIntIT(intake)} kcal · obiettivo N/D",
-        diaryKind)
+        diaryGoalRowKind(diary.meals.isNotEmpty(), effectiveGoalKcal))
     if (exactDate == null) {
         diarioRows += DashMetric("Dispendio fino a ora",
             energyBalance?.let { "${fmtIntIT(it.soFarKcal)} kcal" } ?: "N/D",
