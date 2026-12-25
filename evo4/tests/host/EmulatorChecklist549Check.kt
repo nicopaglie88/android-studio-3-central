@@ -1,0 +1,10 @@
+import it.evoluzione.evo4.ui.prove.*
+/** Lotto 549: piano prove emulatore aggiornato alla checklist 784-848 (44 voci, novita' 846/848 incluse); copertura completa. */
+fun main() {
+    val allAssertions = EmulatorTestPlan.flatMap { it.assertions }
+    check(allAssertions.any { it.contains("784-848") && it.contains("44 voci") }) { "piano prove aggiornato a 44 voci 784-848" }
+    check(allAssertions.any { it.contains("NOV-848-HOME-MOTORE") && it.contains("guardia permesso FGS") }) { "piano prove cita le novita' 846/848" }
+    check(allAssertions.none { it.contains("40 voci") }) { "nessun conteggio superato nel piano" }
+    check(buildEmulatorPlanCoverage().complete) { "copertura piano completa" }
+    println("EmulatorChecklist549Check OK")
+}
