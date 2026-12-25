@@ -216,7 +216,11 @@ fun buildDashboard(
     val referenceIso = selectedIso
 
     fun latestOf(vararg codes: String): LatestValue? {
-        val snaps = history.filter { exactDate == null || it.recordDate == exactDate }
+        // Lotto 563 (audit A7): CORPO/BIA usa l'ultimo set reale
+        // fino al giorno in vista (<= giorno), anche nelle viste
+        // passate — mai solo il giorno esatto (vista 24/12 tutta
+        // N/D pur con il set del 15/12) e mai un set futuro.
+        val snaps = history.filter { it.recordDate <= referenceIso }
             .sortedByDescending { it.recordDate }
         for (snap in snaps) {
             for (code in codes) {
@@ -268,7 +272,9 @@ fun buildDashboard(
     // Grasso BIA reale (mai dai giorni a composizione zero, guardia
     // 506) per il riscontro Katch-McArdle del motore (lotto 546).
     fun biaLatestOf(vararg codes: String): LatestValue? {
-        val snaps = history.filter { exactDate == null || it.recordDate == exactDate }
+        // Lotto 563 (audit A7): come latestOf — ultimo set reale
+        // <= giorno in vista, saltando i giorni a composizione zero.
+        val snaps = history.filter { it.recordDate <= referenceIso }
             .filter { !isZeroCompositionDay(it) }
             .sortedByDescending { it.recordDate }
         for (snap in snaps) {
