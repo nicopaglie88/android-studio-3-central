@@ -23,7 +23,7 @@ fun main() {
 
     // Watermark reale (max change_log noto 14660): testo con id esatto
     val synced = currentEvoluzioneState(localDays = 5, syncWatermarkId = 14660L)
-    check(synced.syncText == "Ultima sync applicata: change_log fino a id 14660") { "sync id 14660: ${synced.syncText}" }
+    check(synced.syncText == "Ultima sincronizzazione applicata" && !synced.syncText.contains("change_log")) { "sync utente 567: ${synced.syncText}" }
 
     // Una fonte collegata: conteggio e stato puntuale, le altre restano non collegate
     val partial = buildEvoluzioneState(

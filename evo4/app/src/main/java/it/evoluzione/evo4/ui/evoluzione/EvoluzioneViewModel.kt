@@ -1475,9 +1475,10 @@ class EvoluzioneViewModel(
                 realEvidenceCount = realEvidenceCount,
             ),
         )
-        val checklistTextFull = deviceChecklistText(checklistEvidence) +
-            "\n" + checklistArtifactLine(checklistBaseEvidence) +
-            "\n" + deriveNextCollaudoStep(buildDeviceChecklist(checklistEvidence))
+        // Lotto 567 (audit A11): in Evoluzione va il testo DA UTENTE
+        // (niente codici INC ne' termini interni); il testo tecnico
+        // completo resta nell'export delle prove (checklistExport).
+        val checklistTextFull = deviceChecklistUserText(checklistEvidence)
         val watermark = repository.watermark()
         val reader = healthConnectReader
         if (reader != null && hcStatusText == null) {

@@ -132,6 +132,40 @@ fun buildDeviceChecklist(evidence: ChecklistEvidence): DeviceChecklistState {
     return DeviceChecklistState(items, ready, waiting, partial, summary)
 }
 
+/**
+ * Lotto 567 (audit A11): versione DA UTENTE dello stesso indice —
+ * nomi semplici, nessun codice INC, nessun termine interno; i
+ * conteggi sono gli stessi di [buildDeviceChecklist]. Il testo
+ * tecnico completo resta in [deviceChecklistText] per Diagnostica
+ * ed export delle prove, non piu' in primo piano in Evoluzione.
+ */
+fun deviceChecklistUserSubject(code: String): String = when {
+    code.startsWith("INC-01") -> "Aggiornamenti"
+    code.startsWith("INC-03") -> "Backup ed export"
+    code.startsWith("INC-04") -> "Storici"
+    code.startsWith("INC-09") -> "Fonti collegate"
+    code.startsWith("INC-10") -> "Allegati"
+    code.startsWith("INC-12") -> "Registro delle prove"
+    else -> "Controllo"
+}
+
+fun deviceChecklistUserText(evidence: ChecklistEvidence): String {
+    val state = buildDeviceChecklist(evidence)
+    val sb = StringBuilder()
+    sb.append("Controlli sul telefono: ${state.readyCount} pronti · ")
+    sb.append("${state.waitingCount} in attesa · ${state.partialCount} parziale")
+    sb.append(" — si completano provando l'app sul telefono.")
+    for (item in state.items) {
+        val label = when (item.readiness) {
+            ChecklistReadiness.PREREQUISITO_OK -> "pronto da provare"
+            ChecklistReadiness.IN_ATTESA -> "in attesa"
+            ChecklistReadiness.PARZIALE -> "parziale"
+        }
+        sb.append("\n• ${deviceChecklistUserSubject(item.code)}: $label")
+    }
+    return sb.toString()
+}
+
 /** Riga completa per la vista: riepilogo + dettaglio per voce. */
 fun deviceChecklistText(evidence: ChecklistEvidence): String {
     val state = buildDeviceChecklist(evidence)

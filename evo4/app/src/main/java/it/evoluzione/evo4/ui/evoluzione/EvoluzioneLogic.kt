@@ -146,7 +146,9 @@ fun buildEvoluzioneState(
     val syncText = if (syncWatermarkId == null) {
         "Sync mai eseguita su questo dispositivo"
     } else {
-        "Ultima sync applicata: change_log fino a id $syncWatermarkId"
+        // Lotto 567 (audit A11): testo da utente, niente termini
+        // interni (change_log/id) nella vista Evoluzione.
+        "Ultima sincronizzazione applicata"
     }
     return EvoluzioneUiState(headerText, syncText, rows, connectedCount, lastSyncSummary, syncRunning,
         hcStatusText = hcStatusText, hcSummary = hcSummary, hcRunning = hcRunning,
