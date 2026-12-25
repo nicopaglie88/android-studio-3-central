@@ -74,18 +74,18 @@ fun main() {
         "cardio_training_min" to 50.0, "strength_training_min" to 46.0)
     val diary = DayDiary(todayIso, listOf(meal("m", todayIso, 1240.0, 92.0, 118.0, 41.0)))
     val dash = buildDashboard(listOf(d20, d23, d24), todayIso, diary, 2700.0,
-        heightCm = 179, birthYear = 1987, sex = "M", nowMinutesOfDay = 720)
+        heightCm = 169, birthYear = 1987, sex = "M", nowMinutesOfDay = 720)
     check(dash.sections.map { it.title } == listOf("DIARIO DI OGGI", "ATTIVITÀ", "CORPO", "SALUTE", "SONNO")) {
         "ordine sezioni del pacchetto: ${dash.sections.map { it.title }}" }
     val diario = dash.sections[0]
-    check(diario.rows[1].label == "Dispendio fino a ora" && diario.rows[1].valueText == "1.709 kcal") {
-        "dispendio fino a ora in Home (BMR/2 909 + attive 800): ${diario.rows[1]}" }
-    check(diario.rows[2].label == "Dispendio presunto fine giornata" && diario.rows[2].valueText == "2.619 kcal") {
-        "dispendio presunto (BMR 1819 + attive 800): ${diario.rows[2]}" }
+    check(diario.rows[1].label == "Dispendio fino a ora" && diario.rows[1].valueText == "1.678 kcal") {
+        "dispendio fino a ora in Home (BMR/2 878 + attive 800): ${diario.rows[1]}" }
+    check(diario.rows[2].label == "Dispendio presunto fine giornata" && diario.rows[2].valueText == "2.556 kcal") {
+        "dispendio presunto (BMR 1756 + attive 800): ${diario.rows[2]}" }
     val corpo = dash.sections[2]
     val bmrRow = corpo.rows.first { it.label.startsWith("Metabolismo basale") }
-    check(bmrRow.label == "Metabolismo basale (calcolato)" && bmrRow.valueText == "1.819 kcal") {
-        "in CORPO il BMR e' quello CALCOLATO (1819), non quello Zepp (1741): $bmrRow" }
+    check(bmrRow.label == "Metabolismo basale (calcolato)" && bmrRow.valueText == "1.756 kcal") {
+        "in CORPO il BMR e' quello CALCOLATO (1756, con 169 cm confermati), non quello Zepp (1741): $bmrRow" }
     check(corpo.big[0].ledBand == LedBand.YELLOW) { "peso di ieri: LED giallo (1 giorno): ${corpo.big[0]}" }
     check(corpo.big[1].ledBand == LedBand.YELLOW && corpo.big[1].valueText == "32,0 %") {
         "grasso: ultima rilevazione per-metrica (20/12, 4 giorni) con LED giallo: ${corpo.big[1]}" }

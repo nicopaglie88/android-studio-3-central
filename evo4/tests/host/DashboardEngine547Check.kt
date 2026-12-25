@@ -21,8 +21,9 @@ fun main() {
 
     val todayIso = "2026-12-25"
     // Peso+grasso ieri (BIA reale), oggi passi/attive/totali server.
-    // BMR Mifflin (89 kg, 179 cm, 39 anni) = 1818,75; a mezzogiorno
-    // consumate = 909,375 + 800 = 1709,375 -> 1.709; presunte = 2618,75 -> 2.619.
+    // BMR Mifflin (89 kg, 169 cm confermati da Nicola, 39 anni) = 1756,25;
+    // a mezzogiorno consumate = 878,125 + 800 = 1678,125 -> 1.678;
+    // presunte = 2556,25 -> 2.556.
     // Katch (grasso 31,7%) = 1683,0 -> 1.683.
     val d24 = snap("2026-12-24", "zepp", "weight_kg" to 89.0, "fat_percent" to 31.7)
     val d25 = snap(todayIso, "health_connect",
@@ -30,21 +31,21 @@ fun main() {
         "total_calories_kcal" to 3637.0)
     val diary = DayDiary(todayIso, listOf(meal("m", todayIso, 1240.0, 92.0, 118.0, 41.0)))
     val dash = buildDashboard(listOf(d24, d25), todayIso, diary, 2700.0,
-        heightCm = 179, birthYear = 1987, sex = "M", nowMinutesOfDay = 720)
+        heightCm = 169, birthYear = 1987, sex = "M", nowMinutesOfDay = 720)
 
     val att = dash.sections.first { it.title == "ATTIVITÀ" }
     val consumate = att.big.first { it.label == "Kcal consumate" }
-    check(consumate.valueText == "1.709" && consumate.fresh == FreshKind.FRESH) {
+    check(consumate.valueText == "1.678" && consumate.fresh == FreshKind.FRESH) {
         "kcal consumate dal motore (pro-rata+attive), LED dal record attive: $consumate" }
     check(att.big.none { it.label == "Kcal totali" }) { "col motore il totale server non e' la kcal in vista: ${att.big}" }
     val presunte = att.rows.first { it.label == "Kcal presunte fine giornata" }
-    check(presunte.valueText == "2.619") { "kcal presunte in Attivita': $presunte" }
+    check(presunte.valueText == "2.556") { "kcal presunte in Attivita': $presunte" }
 
     val diario = dash.sections.first { it.title == "DIARIO DI OGGI" }
-    check(diario.rows[0].valueText == "1.240 / 2.619 kcal") {
-        "obiettivo automatico = presunto (2.619), non il fabbisogno passato (2.700): ${diario.rows[0]}" }
-    check(diario.note == "Delta: 1.379 kcal") { "delta = presunto - assunte: ${diario.note}" }
-    check(diario.progress != null && kotlin.math.abs(diario.progress!! - 1240f / 2618.75f) < 0.001f) {
+    check(diario.rows[0].valueText == "1.240 / 2.556 kcal") {
+        "obiettivo automatico = presunto (2.556), non il fabbisogno passato (2.700): ${diario.rows[0]}" }
+    check(diario.note == "Delta: 1.316 kcal") { "delta = presunto - assunte: ${diario.note}" }
+    check(diario.progress != null && kotlin.math.abs(diario.progress!! - 1240f / 2556.25f) < 0.001f) {
         "barra sul presunto: ${diario.progress}" }
 
     val corpo = dash.sections.first { it.title == "CORPO" }
