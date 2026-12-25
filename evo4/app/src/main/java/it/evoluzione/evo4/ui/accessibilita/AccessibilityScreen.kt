@@ -94,7 +94,7 @@ fun AccessibilityScreen(
                     }
                 }
                 Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
-                Text("Tema dichiarato: ${state.themeMode?.label ?: "nessuno, mai presunto"}",
+                Text("Tema: ${state.themeMode?.label ?: "nessuno impostato"}",
                     style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver)
                 Button(onClick = { onClearTheme() }) { Text("Rimuovi tema dichiarato") }
                 Spacer(Modifier.height(AppDensity.CARD_SPACING_DP.dp))

@@ -48,11 +48,11 @@ class AccessibilityViewModel(
     fun setTheme(mode: A11yThemeMode) { themeMode = mode; persist("Tema dichiarato: ${mode.label}") }
     fun clearTheme() {
         if (themeMode == null) { _state.value = current("Nessun tema dichiarato: rimozione rifiutata"); return }
-        themeMode = null; persist("Tema dichiarato rimosso: tema non dichiarato, mai presunto")
+        themeMode = null; persist("Tema rimosso: nessun tema impostato")
     }
     fun setIcon(text: String) {
         val v = text.trim()
-        if (v.isEmpty()) { _state.value = current("Nome icona vuoto: rifiutato, mai inventato"); return }
+        if (v.isEmpty()) { _state.value = current("Nome icona vuoto: non salvato"); return }
         iconName = v; persist("Icona dichiarata: «$v»")
     }
     fun clearIcon() {
@@ -61,7 +61,7 @@ class AccessibilityViewModel(
     }
     fun setScale(text: String) {
         val v = text.trim().toIntOrNull()
-        if (v == null || v !in 50..400) { _state.value = current("Scala font «$text» non valida (serve 50..400%): rifiutata, mai presunta di sistema"); return }
+        if (v == null || v !in 50..400) { _state.value = current("Scala font «$text» non valida (serve 50..400%): non salvata"); return }
         scale = v; persist("Scala font dichiarata: $v% (scenario 130% ${if (v >= REQUIRED_FONT_SCALE_PERCENT) "coperto" else "NON coperto"})")
     }
     fun addPair(name: String, fg: String, bg: String, large: Boolean) {

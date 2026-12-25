@@ -42,16 +42,16 @@ class PerceivedLoadViewModel(
     }
 
     fun setScreen(name: String) {
-        if (name.isBlank()) { _state.value = current("Nome schermata vuoto: rifiutato, mai inventato"); return }
+        if (name.isBlank()) { _state.value = current("Nome schermata vuoto: non salvato"); return }
         screenId = name.trim(); persist("Schermata dichiarata: «${name.trim()}»")
     }
     fun clearScreen() {
         if (screenId == null) { _state.value = current("Nessuna schermata dichiarata: rimozione rifiutata"); return }
-        screenId = null; persist("Schermata dichiarata rimossa: mai presunta")
+        screenId = null; persist("Schermata rimossa: nessuna impostata")
     }
     fun setLoading(declared: Boolean) {
         loading = declared
-        persist(if (declared) "Caricamento dichiarato per la schermata (rendering reale non collegato, dichiarato)" else "Caricamento NON dichiarato: skeleton mai presunto")
+        persist(if (declared) "Caricamento impostato per la schermata (la grafica reale non e' collegata)" else "Caricamento non impostato")
     }
     fun addPlaceholder(section: String, widthText: String, heightText: String, finalWidthText: String, finalHeightText: String) {
         fun num(t: String) = t.trim().replace(',', '.').toDoubleOrNull()

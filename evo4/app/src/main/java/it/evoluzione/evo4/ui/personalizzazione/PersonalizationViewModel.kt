@@ -47,12 +47,12 @@ class PersonalizationViewModel(
     fun setTheme(mode: ThemePreference) { theme = mode; persist("Tema dichiarato: ${mode.label} (applicazione al tema reale non collegata, dichiarata)") }
     fun clearTheme() {
         if (theme == null) { _state.value = current("Nessun tema dichiarato: rimozione rifiutata"); return }
-        theme = null; persist("Tema dichiarato rimosso: tema non dichiarato, mai presunto")
+        theme = null; persist("Tema rimosso: nessun tema impostato")
     }
     fun setDensity(mode: DensityMode) { density = mode; persist("Densita' dichiarata: ${mode.label} (${mode.factorPercent}%)") }
     fun clearDensity() {
         if (density == null) { _state.value = current("Nessuna densita' dichiarata: rimozione rifiutata"); return }
-        density = null; persist("Densita' dichiarata rimossa: mai presunta standard")
+        density = null; persist("Densita' rimossa: nessuna impostata")
     }
     fun setHaptic(category: HapticCategory, enabled: Boolean) {
         val r = setHapticPreference(haptics, HapticPreference(category, enabled))
@@ -61,7 +61,7 @@ class PersonalizationViewModel(
     fun removeHaptic(category: HapticCategory) {
         val r = removeHapticPreference(haptics, category)
         if (r.reason != null) { _state.value = current(r.reason); return }
-        haptics = r.haptics; persist("Dichiarazione haptics ${category.label} rimossa: categoria non dichiarata, mai presunta")
+        haptics = r.haptics; persist("Scelta vibrazione ${category.label} rimossa: categoria non impostata")
     }
     fun addSample(name: String, baseText: String) {
         val b = baseText.trim().replace(',', '.').toDoubleOrNull()

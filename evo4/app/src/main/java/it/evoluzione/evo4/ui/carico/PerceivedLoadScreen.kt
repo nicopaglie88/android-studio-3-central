@@ -83,9 +83,9 @@ fun PerceivedLoadScreen(
                 Text("Schermata e caricamento dichiarati", style = MaterialTheme.typography.titleMedium,
                     color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
-                Text("Schermata dichiarata: ${state.screenId ?: "nessuna, mai presunta"}",
+                Text("Schermata: ${state.screenId ?: "nessuna impostata"}",
                     style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver)
-                Text("Caricamento: ${if (state.loadingDeclared) "dichiarato" else "NON dichiarato: skeleton mai presunto"}",
+                Text("Caricamento: ${if (state.loadingDeclared) "impostato" else "non impostato"}",
                     style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver)
                 Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
                 OutlinedTextField(value = screenName, onValueChange = { screenName = it },

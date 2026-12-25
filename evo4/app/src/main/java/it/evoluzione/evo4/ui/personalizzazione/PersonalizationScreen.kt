@@ -87,7 +87,7 @@ fun PersonalizationScreen(
                     }
                 }
                 Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
-                Text("Tema dichiarato: ${state.themePreference?.label ?: "nessuno, mai presunto"}",
+                Text("Tema: ${state.themePreference?.label ?: "nessuno impostato"}",
                     style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver)
                 Button(onClick = { onClearTheme() }) { Text("Rimuovi tema dichiarato") }
             }
@@ -103,7 +103,7 @@ fun PersonalizationScreen(
                     }
                 }
                 Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
-                Text("Densita' dichiarata: ${state.densityMode?.let { "${it.label} (${it.factorPercent}%)" } ?: "nessuna, mai presunta standard"}",
+                Text("Densita': ${state.densityMode?.let { "${it.label} (${it.factorPercent}%)" } ?: "nessuna impostata"}",
                     style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver)
                 Button(onClick = { onClearDensity() }) { Text("Rimuovi densita' dichiarata") }
                 Spacer(Modifier.height(AppDensity.CARD_SPACING_DP.dp))
@@ -130,12 +130,12 @@ fun PersonalizationScreen(
                 Text("Haptics per categoria dichiarati", style = MaterialTheme.typography.titleMedium,
                     color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
-                Text("La vibrazione reale del dispositivo NON e' collegata: qui si dichiara solo l'interruttore per categoria; una categoria non dichiarata resta non dichiarata, mai presunta attiva o spenta.",
+                Text("Qui si imposta solo l'interruttore per categoria; la vibrazione del dispositivo non e' collegata. Una categoria senza scelta resta non impostata.",
                     style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver)
                 Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
                 HapticCategory.entries.forEach { category ->
                     val declared = state.haptics.firstOrNull { it.category == category }
-                    Text("${category.label}: ${declared?.let { if (it.enabled) "dichiarato attivo" else "dichiarato spento" } ?: "NON dichiarato, mai presunto"}",
+                    Text("${category.label}: ${declared?.let { if (it.enabled) "dichiarato attivo" else "dichiarato spento" } ?: "non impostata"}",
                         style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver)
                     Row(horizontalArrangement = Arrangement.spacedBy(AppDensity.SCREEN_V_PADDING_DP.dp)) {
                         Button(onClick = { onSetHaptic(category, true) }) { Text("Attivo") }
