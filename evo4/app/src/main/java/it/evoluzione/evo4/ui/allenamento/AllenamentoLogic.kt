@@ -72,9 +72,65 @@ data class AllenamentoState(
  */
 fun nextActionText(state: AllenamentoState): String = when {
     state.active != null -> "Riprendi la seduta in corso: ${state.active.title}"
-    state.theoretical != null -> "Oggi: ${state.theoretical.proposed.label} (${state.theoretical.planName}) — avvio dalla scheda teorica qui sotto"
+    // G7 (verifica remota 2026-12-25): la proposta e' A ROTAZIONE —
+    // mai «Oggi:» davanti a un nome-giorno diverso da oggi.
+    state.theoretical != null -> "Prossima giornata: ${state.theoretical.proposed.label} (${state.theoretical.planName}) — avvio dalla card proposta qui sotto"
     state.plans.isEmpty() -> "Crea la tua prima scheda per iniziare"
     else -> state.header
+}
+
+/**
+ * Pagina Allenamento «Palestra» (lotto 607, disegno approvato da Nicola
+ * il 2026-12-26, mockup 14): logica pura della nuova impaginazione.
+ * - UNA sola proposta (G7): etichetta fissa «Prossima giornata della
+ *   scheda», mai «Oggi» con un altro nome-giorno;
+ * - le altre giornate sono righe compatte avviabili al tocco;
+ * - monitoraggio in UNA parola (attivo/fermo), dettagli solo in
+ *   Evoluzione/Diagnostica;
+ * - G3: i due pulsanti della card proposta hanno la STESSA altezza
+ *   dichiarata (48dp) e testo su una riga;
+ * - G6: l'etichetta dei quadrati ha margine interno dichiarato, mai a
+ *   filo del bordo del quadrato.
+ */
+object GymHomeLogic {
+    /** Altezza unica dei pulsanti AVVIA / Cambia giornata (G3). */
+    const val PROPOSAL_BUTTON_HEIGHT_DP: Int = 48
+    /** Margine interno orizzontale dell'etichetta nei quadrati (G6). */
+    const val SQUARE_LABEL_H_PADDING_DP: Int = 6
+    /** Diametro del LED della riga monitoraggio compatta. */
+    const val MONITOR_LED_DP: Int = 9
+
+    /** Etichetta della card proposta: mai «Oggi», sempre la rotazione. */
+    fun proposalLabel(planName: String): String =
+        "PESI · PROSSIMA GIORNATA DELLA SCHEDA «${planName.uppercase()}»"
+
+    /** Dettaglio proposta: «8 esercizi · 17 serie · pause 90-150s». */
+    fun proposalDetail(day: PlanDayRecord): String {
+        val base = "${day.exercises.size} esercizi · ${day.exercises.sumOf { it.targetSets }} serie"
+        val rests = day.exercises.mapNotNull { it.restSeconds }.distinct().sorted()
+        return when {
+            rests.isEmpty() -> base
+            rests.size == 1 -> "$base · pausa ${rests.first()}s"
+            else -> "$base · pause ${rests.first()}-${rests.last()}s"
+        }
+    }
+
+    /** Giornate diverse dalla proposta, in ordine di scheda (righe «Le altre giornate»). */
+    fun otherDays(state: AllenamentoState): List<PlanDayRecord> {
+        val theo = state.theoretical ?: return emptyList()
+        return theo.dayChoices.filter { it.position != theo.proposed.position }
+    }
+
+    /** Riga compatta di una giornata alternativa: «7 esercizi · 17 serie». */
+    fun otherDayDetail(day: PlanDayRecord): String =
+        "${day.exercises.size} esercizi · ${day.exercises.sumOf { it.targetSets }} serie"
+
+    /** Stato monitoraggio in una parola sola (riga compatta palestra). */
+    fun monitorWord(running: Boolean): String = if (running) "attivo" else "fermo"
+
+    /** Testo della riga monitoraggio compatta: LED + stato in una parola. */
+    fun monitorRowText(running: Boolean): String =
+        "Rilevamento automatico ${monitorWord(running)}"
 }
 
 /**
@@ -146,7 +202,9 @@ fun buildAllenamento(input: AllenamentoInput): AllenamentoState {
         input.plans.isEmpty() -> "Nessuna scheda: crea la prima scheda per iniziare"
         else -> {
             val activePlan = orderedPlans.firstOrNull { it.isActive } ?: orderedPlans.first()
-            val nextDay = activePlan.days.minByOrNull { it.position }
+            // G7: l'intestazione usa la STESSA proposta a rotazione della
+            // card proposta — mai due giornate diverse nella stessa pagina.
+            val nextDay = PlanDayChoiceLogic.proposedDay(activePlan, input.sessions, input.todayIso)
             if (nextDay != null) "Prossima: ${activePlan.name} · ${nextDay.label}"
             else "${fmtIntIT(input.plans.size.toDouble())} schede · nessuna giornata definita"
         }

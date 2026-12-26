@@ -43,7 +43,9 @@ fun main() {
     val homeSrc = File("app/src/main/java/it/evoluzione/evo4/ui/home/HomeScreen.kt").readText()
     check(!homeSrc.contains("HeroCard(")) { "Home senza HeroCard" }
     val allSrc = File("app/src/main/java/it/evoluzione/evo4/ui/allenamento/AllenamentoScreen.kt").readText()
-    check(allSrc.contains("PROSSIMA AZIONE") && allSrc.contains("nextActionText(state)")) { "Allenamento con Prossima azione" }
+    // Lotto 607 (ridisegno palestra, G7): la card «PROSSIMA AZIONE» e'
+    // sostituita dalla card PROPOSTA unica a rotazione di GymHomeLogic.
+    check(allSrc.contains("GymHomeLogic.proposalLabel") && !allSrc.contains("PROSSIMA AZIONE")) { "Allenamento con proposta unica palestra" }
     val impSrc = File("app/src/main/java/it/evoluzione/evo4/ui/impostazioni/ImpostazioniScreen.kt").readText()
     check(impSrc.contains("Salva obiettivi macro") && impSrc.contains("onSaveMacroGoals")) { "Impostazioni con campi macro" }
     println("Dashboard583Check OK")

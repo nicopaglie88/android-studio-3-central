@@ -47,9 +47,11 @@ fun main() {
     check(state.recentCompleted.map { it.session.id } == listOf("done-1")) { "recenti: ${state.recentCompleted}" }
     check(state.emptyText == null) { "non vuoto" }
 
-    // Senza seduta attiva: header = prossima giornata della scheda attiva
+    // Senza seduta attiva: header = prossima giornata A ROTAZIONE della
+    // scheda attiva (G7, lotto 607: stessa proposta della card proposta —
+    // ultima completata Giorno A -> proposta Giorno B, mai contraddizioni).
     val noActive = buildAllenamento(AllenamentoInput(listOf(plan), listOf(done), "2026-12-19"))
-    check(noActive.header == "Prossima: Forza A/B · Giorno A") { "header prossima: ${noActive.header}" }
+    check(noActive.header == "Prossima: Forza A/B · Giorno B") { "header prossima: ${noActive.header}" }
     check(noActive.active == null && noActive.recentCompleted.size == 1) { "noActive: $noActive" }
 
     // Vuoto totale: stato onesto, nessuna scheda inventata
