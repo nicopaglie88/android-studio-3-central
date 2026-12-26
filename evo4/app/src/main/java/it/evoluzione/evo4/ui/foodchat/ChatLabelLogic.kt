@@ -251,14 +251,73 @@ fun parseQuantityBinding(rawText: String): QuantityBinding? {
     // Lotto 617 (E4-bis): i mai-nomi (foto/etichetta/questo/tabella…)
     // non diventano MAI un nome prodotto nemmeno nel binding: «200g
     // foto» lega la SOLA quantita' alla proposta da etichetta.
-    val restTokens = rest.split(Regex("""\s+""")).filter { it.isNotEmpty() }
-    val onlyNonFood = restTokens.isNotEmpty() &&
-        restTokens.all { it in NON_FOOD_WORDS || it == "di" || it == "de" }
+    // Lotto 618 (E4-ter): vale per l'intera FRASE di riferimenti
+    // («200 grammi della foto 1» = sola quantita' legata alla Foto 1).
+    val onlyNonFood = isNonFoodPhrase(rest)
     val name = if (rest in filler || onlyNonFood) null
         else rest.takeIf { it.length in 2..60 && it.any { c -> c.isLetter() } }
     if (grams == null && name == null) return null
     if (grams == null && rest.split(" ").size > 4) return null
     return QuantityBinding(grams, name)
+}
+
+/**
+ * Lotto 619 (E4-ter, requisito di Nicola del 2026-12-26 12:28): ogni
+ * foto caricata nella chat e' un OGGETTO NUMERATO e dichiarato
+ * («Foto 1 caricata», «Foto 2 caricata»…), persistente nella
+ * sessione del pannello e richiamabile nei messaggi successivi
+ * («200g di questo», «della foto 1»): il messaggio si lega a
+ * quell'oggetto e alla sua eventuale proposta etichetta, mai a
+ * un'analisi generica del riferimento.
+ */
+data class ChatPhoto(
+    val number: Int,
+    val kind: PhotoPhotoKind,
+    val label: LabelPhotoProposal? = null,
+    val packagingName: String? = null,
+) {
+    /** Dichiarazione visibile in chat appena la foto e' caricata. */
+    fun declarationText(): String = when (kind) {
+        PhotoPhotoKind.LABEL ->
+            "Foto $number caricata: etichetta nutrizionale letta (${label?.displayName ?: LABEL_PLACEHOLDER_NAME}) — " +
+                "scrivi la quantita' (es. «200g di questo» o «200g della foto $number») per legarla al pasto."
+        PhotoPhotoKind.PACKAGING ->
+            "Foto $number caricata: confezione${packagingName?.let { " — nome «$it»" } ?: ""}, nessuna tabella letta: " +
+                "fotografa la tabella nutrizionale o scrivi nome e quantita' del cibo."
+        PhotoPhotoKind.LABEL_UNREADABLE ->
+            "Foto $number caricata: tabella vista ma NON letta — riprova con una foto piu' dritta e vicina."
+        PhotoPhotoKind.FREE_TEXT ->
+            "Foto $number caricata: testo letto, nessuna tabella nutrizionale riconosciuta in questa foto."
+    }
+}
+
+/** Registra una foto nella sessione: numero progressivo (max esistente + 1), mai riusato. */
+fun registerChatPhoto(
+    existing: List<ChatPhoto>,
+    kind: PhotoPhotoKind,
+    label: LabelPhotoProposal? = null,
+    packagingName: String? = null,
+): Pair<List<ChatPhoto>, ChatPhoto> {
+    val photo = ChatPhoto((existing.maxOfOrNull { it.number } ?: 0) + 1, kind, label, packagingName)
+    return (existing + photo) to photo
+}
+
+/**
+ * Risolve il riferimento a una foto in un messaggio: «foto N» /
+ * «della foto N» = quella foto; un riferimento deittico («di questo»,
+ * «questa foto», «etichetta») senza numero = l'ULTIMA foto caricata.
+ * Nessun riferimento (o foto inesistente) = null.
+ */
+fun referencedChatPhoto(photos: List<ChatPhoto>, text: String): ChatPhoto? {
+    if (photos.isEmpty()) return null
+    val normalized = text.lowercase()
+    val explicit = Regex("""foto\s*(\d+)""").find(normalized)
+    if (explicit != null) {
+        return photos.firstOrNull { it.number == explicit.groupValues[1].toIntOrNull() }
+    }
+    val tokens = normalized.split(Regex("""[^a-z0-9]+""")).filter { it.isNotEmpty() }
+    val deictic = tokens.any { it in NON_FOOD_WORDS }
+    return if (deictic) photos.last() else null
 }
 
 /**

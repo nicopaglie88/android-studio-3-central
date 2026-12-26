@@ -57,6 +57,30 @@ val NON_FOOD_WORDS: Set<String> = setOf(
     "photo", "label", "immagine", "tabella",
 )
 
+/** Preposizioni/articoli che possono precedere un riferimento, mai un alimento da soli. */
+val PHRASE_FILLER_WORDS: Set<String> = setOf(
+    "di", "de", "da", "del", "della", "dello", "delle", "degli", "dei",
+    "il", "lo", "la", "le", "gli", "un", "una", "uno",
+)
+
+/**
+ * Lotto 618 (E4-ter, terza prova reale fallita sulla 891 il 2026-12-26
+ * 11:35): una FRASE di soli riferimenti («di questo», «della foto 1»,
+ * «di questa etichetta») non e' MAI un alimento. Il filtro del lotto
+ * 612 copriva solo la parola singola: «200g di questo» produceva la
+ * riga «di questo — NON trovato nel database» e partiva persino la
+ * ricerca in rete per un cibo inesistente. True se ogni parola e'
+ * un mai-nome, una preposizione/articolo o un numero (numero foto).
+ */
+fun isNonFoodPhrase(name: String): Boolean {
+    val tokens = normalizeFoodText(name).split(Regex("""\s+""")).filter { it.isNotEmpty() }
+    if (tokens.isEmpty()) return false
+    if (tokens.none { it in NON_FOOD_WORDS }) return false
+    return tokens.all {
+        it in NON_FOOD_WORDS || it in PHRASE_FILLER_WORDS || it.all { c -> c.isDigit() }
+    }
+}
+
 private fun per100(value: Double?, quantity: Double): Double? =
     value?.let { it * 100.0 / quantity }
 
@@ -239,6 +263,16 @@ fun parseFoodChat(text: String, catalog: List<FoodItemRecord>): FoodChatParse {
     }
     // virgole decimali italiane («0,1 kg») protette prima di spezzare sui separatori
     val protectedText = text.replace(Regex("""(\d),(\d)"""), "$1.$2")
+    // Lotto 618 (E4-ter): l'INTERO messaggio e' solo quantita' +
+    // riferimento («200 grammi della foto 1»): va intercettato PRIMA
+    // della segmentazione, che altrimenti spezza il numero foto in
+    // un segmento a se' e lo propone come cibo.
+    val wholeNoQty = protectedText.replace(
+        Regex("""\d+(?:[.,]\d+)?\s*(kg|grammi|gr|g|ml)?""", RegexOption.IGNORE_CASE), " ",
+    ).replace(Regex("""\s+"""), " ").trim()
+    if (wholeNoQty.isNotEmpty() && isNonFoodPhrase(wholeNoQty)) {
+        return FoodChatParse(emptyList(), 1, "Nessun cibo riconosciuto nel testo: 1 segmenti senza nome")
+    }
     val segments = protectedText.split(',', '\n', '+', ';')
         .flatMap { it.split(Regex("""\s+e\s+""")) }
         .flatMap { splitQuantityBlocks(it) }
@@ -246,12 +280,24 @@ fun parseFoodChat(text: String, catalog: List<FoodItemRecord>): FoodChatParse {
     var rejected = 0
     for (seg in segments) {
         if (seg.isBlank()) continue
+        // Lotto 618 (E4-ter): segmento di SOLA quantita' + riferimento
+        // («200 grammi della foto 1») — la segmentazione sui blocchi
+        // quantita' lo spezzerebbe in nomi assurdi («rammi della
+        // foto», «1»): tolta la quantita', se resta solo una frase di
+        // riferimenti il segmento e' rifiutato e dichiarato.
+        val segNoQty = seg.replace(
+            Regex("""\d+(?:[.,]\d+)?\s*(kg|grammi|gr|g|ml)?""", RegexOption.IGNORE_CASE), " ",
+        ).replace(Regex("""\s+"""), " ").trim()
+        if (segNoQty.isNotEmpty() && isNonFoodPhrase(segNoQty)) { rejected++; continue }
         val parts = parseSegment(seg)
         if (parts == null) { rejected++; continue }
+        // Un segmento di sole cifre non e' un cibo (es. il numero di
+        // una foto rimasto da solo dopo la segmentazione).
+        if (parts.name.none { it.isLetter() }) { rejected++; continue }
         // Lotto 612 (E4): «foto», «etichetta», «questo» e simili NON sono
         // mai nomi di cibo (collaudo 2026-12-26: «colazione 200g foto»
         // aveva proposto l'alimento «foto» dal database).
-        if (normalizeFoodText(parts.name) in NON_FOOD_WORDS) { rejected++; continue }
+        if (normalizeFoodText(parts.name) in NON_FOOD_WORDS || isNonFoodPhrase(parts.name)) { rejected++; continue }
         val match = searchFoods(catalog, parts.name).results.firstOrNull()
         lines += FoodChatLine(
             requestedName = parts.name,
