@@ -90,7 +90,7 @@ fun main() {
     val engine = File("app/src/main/java/it/evoluzione/evo4/data/ocr/MlKitOcrEngine.kt").readText()
     ck652(engine.contains("planOcrTiles") && engine.contains("mergeOcrBlocks"),
         "il motore esegue piano ritagli e fusione della logica pura")
-    ck652(!engine.contains("inSampleSize"),
+    ck652(!engine.contains("inSampleSize =") && !engine.contains("BitmapFactory.Options"),
         "nessun campionamento ridotto nella decodifica (piena risoluzione)")
     println("OcrZoom652Check OK")
 }
