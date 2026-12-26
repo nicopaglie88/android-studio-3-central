@@ -37,6 +37,7 @@ fun DiagnosticaScreen(
     onSetCrashEnabled: (Boolean) -> Unit = {},
     onClearEvents: () -> Unit = {},
     onCopyPreview: () -> Unit = {},
+    onCopyOcrExport: () -> Unit = {},
 ) {
     Scaffold(containerColor = EvoTokens.Bg) { padding ->
         Column(
@@ -90,8 +91,11 @@ fun DiagnosticaScreen(
                         modifier = Modifier.padding(vertical = (AppDensity.INNER_GAP_DP / 2).dp))
                 }
                 Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
+                Text("Copia export OCR", style = MaterialTheme.typography.labelLarge.copy(fontSize = AppDensity.BACK_LABEL_SP.sp), color = EvoTokens.Primary,
+                    modifier = Modifier.clickable { onCopyOcrExport() })
+                Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
                 Text(
-                    "Righe lette dalla fotocamera nell'ultima foto della chat alimenti, con la classificazione assegnata dall'app. Servono a capire perché una foto viene letta o scartata. Solo su questo dispositivo, nessun invio.",
+                    "Righe lette dalla fotocamera nell'ultima foto della chat alimenti, con la classificazione assegnata dall'app. Servono a capire perché una foto viene letta o scartata. L'export è il record completo nel formato del banco prove. Solo su questo dispositivo, nessun invio.",
                     style = MaterialTheme.typography.bodySmall.copy(fontSize = AppDensity.SMALL_SP.sp), color = EvoTokens.SilverDim)
             }
             Column(

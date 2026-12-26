@@ -138,6 +138,8 @@ data class DiagnosticaUiState(
     val savedMessage: String? = null,
     /** Righe della sezione «Ultima foto alimenti (OCR)» (lotto 620). */
     val ocrLines: List<String> = emptyList(),
+    /** Testo di export del record OCR nel formato del banco prove (lotto 654). */
+    val ocrExportText: String = "",
 )
 
 fun buildDiagnosticaState(
@@ -163,6 +165,7 @@ fun buildDiagnosticaState(
         prefs = prefs,
         events = events,
         ocrLines = ocrDiagnosticLines(parseOcrDiagnostic(ocrRecord)),
+        ocrExportText = buildOcrExportText(parseOcrDiagnostic(ocrRecord)),
     )
 }
 
@@ -241,6 +244,25 @@ fun ocrDiagnosticLines(diag: OcrDiagnostic?): List<String> {
         }
     }
     return lines
+}
+
+/**
+ * Export testuale del record OCR (lotto 654, banco prove OCR Categoria A):
+ * ri-serializza il record parsato ESATTAMENTE nel formato scritto da
+ * `ocrDiagnosticText` (ChatLabelLogic) — intestazione «kind=… at=…
+ * blocks=n» e sezioni «--- block i ---» — cosi' il testo esportato si
+ * puo' salvare nel banco (`evo-ocr-bench/export-diagnostica/`) e
+ * ri-parsare senza perdite (roundtrip identico). Record assente =
+ * riga onesta «nessuna foto registrata», mai un record inventato.
+ * Come il resto della Diagnostica: solo locale, nessun invio.
+ */
+fun buildOcrExportText(diag: OcrDiagnostic?): String {
+    if (diag == null) return "Ultima foto alimenti: nessuna foto registrata su questo dispositivo"
+    val sb = StringBuilder()
+    sb.append("kind=").append(diag.kind).append(" at=").append(diag.atMillis)
+    sb.append(" blocks=").append(diag.blocks.size).append('\n')
+    diag.blocks.forEachIndexed { i, b -> sb.append("--- block ").append(i).append(" ---\n").append(b).append('\n') }
+    return sb.toString().trimEnd('\n')
 }
 
 // --- Persistenza locale preferenze (passo 61: schermata) ---

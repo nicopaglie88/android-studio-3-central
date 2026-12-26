@@ -82,4 +82,23 @@ class DiagnosticaViewModel(
                 "Il testo copiabile e' esattamente l'anteprima mostrata (${st.preview.size} righe)"
         )
     }
+
+    /**
+     * Export OCR per il banco prove (lotto 654): stessa onesta' di
+     * [copyPreview] — la copia negli appunti non e' collegata, non viene
+     * copiato nulla e l'esito lo dichiara; il testo di export e' quello
+     * in `ocrExportText` (formato del record, ri-parsabile senza perdite).
+     */
+    fun copyOcrExport() {
+        val st = _state.value ?: return
+        val diag = parseOcrDiagnostic(lastOcrRaw)
+        _state.value = st.copy(
+            savedMessage = if (diag == null) {
+                "Export OCR: nessuna foto registrata su questo dispositivo, nulla da esportare"
+            } else {
+                "Copia negli appunti non ancora collegata: nessun testo e' stato copiato. " +
+                    "L'export OCR pronto contiene la classificazione ${diag.kind} e ${diag.blocks.size} blocchi nel formato del banco prove"
+            }
+        )
+    }
 }

@@ -1390,7 +1390,8 @@ class MainActivity : ComponentActivity() {
                             onBack = { showDiagnostica = false; altroViewModel.load(); showAltro = true },
                             onSetCrashEnabled = { diagnosticaViewModel.setCrashEnabled(it) },
                             onClearEvents = { diagnosticaViewModel.clearEvents() },
-                            onCopyPreview = { diagnosticaViewModel.copyPreview() })
+                            onCopyPreview = { diagnosticaViewModel.copyPreview() },
+                            onCopyOcrExport = { diagnosticaViewModel.copyOcrExport() })
                     }
                 } else if (showRegistro) {
                     val registroState by registroViewModel.state.collectAsState()
