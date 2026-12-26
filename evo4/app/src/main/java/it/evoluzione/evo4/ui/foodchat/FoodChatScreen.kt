@@ -153,15 +153,20 @@ fun FoodChatCard(
             CHAT_SOURCES_PANEL_LINES.forEach { line ->
                 Text(line, style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
             }
+            // Lotto 651 (difetto da collaudo 902, screenshot Nicola
+            // 2026-12-26 16:23): l'esito tecnico della sincronizzazione
+            // storico («scaricati N in M pagine…») sta SOLO qui, dietro
+            // «Database e fonti ›» — in testa alla chat quotidiana era
+            // un muro tecnico. Il dato resta nello stato, nulla tolto.
+            state.historySyncText?.let {
+                Text(it, style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
+            }
         }
         // Lotto 612 (E4): il pasto fissato si vede in TESTA alla chat,
         // prima di scrivere o fotografare — mai richiesto di nuovo.
         if (fixedMealType != null) {
             Text("Pasto fissato: ${it.evoluzione.evo4.ui.diario.mealTypeLabel(fixedMealType)}",
                 style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
-        }
-        state.historySyncText?.let {
-            Text(it, style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
         }
         // Lotto 619 (E4-ter): le foto caricate sono DICHIARATE e
         // numerate in testa alla chat, richiamabili («della foto 1»).
