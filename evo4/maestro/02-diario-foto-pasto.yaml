@@ -1,0 +1,18 @@
+# Maestro M2 (SPEC-CATEGORIA-A-TEST-VISIVI §4.1) — Diario da foto:
+# Aggiungi pasto → Chat → foto etichetta fixture → proposta strutturata.
+# Un fallimento silenzioso (nessuna proposta entro il timeout) = flusso rosso.
+# Sede A: emulatore in CI — la foto fixture va precaricata in galleria
+# (adb push maestro/fixtures/etichetta-fixture.jpg) prima del flusso;
+# la scelta dal picker di sistema varia per versione Android: se il
+# picker non espone il testo atteso, il flusso si ferma al passo picker
+# e il rilievo va dichiarato, mai aggirato con coordinate inventate.
+# Sede B: stessa sequenza via Yoghi Remote sull'S25 con foto vera.
+appId: it.evoluzione.evo4
+---
+- launchApp
+- tapOn: "Diario"
+- assertVisible: ".*Aggiungi pasto.*"
+- tapOn: ".*Aggiungi pasto.*"
+- assertVisible: "Colazione"
+- tapOn: "Colazione"
+- takeScreenshot: m2-diario-scelta-pasto

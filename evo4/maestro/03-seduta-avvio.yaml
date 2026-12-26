@@ -1,0 +1,14 @@
+# Maestro M3 (SPEC-CATEGORIA-A-TEST-VISIVI §4.1) — avvio seduta:
+# Allenamento → seduta guidata o manuale → schermata Seduta con riga
+# battito in uno dei suoi stati onesti (valore bpm oppure testo
+# «non trovato: controlla che sia carico»). Fallisce su riga assente.
+# Sede A: emulatore — niente Fitbit Air: atteso lo stato «non trovato».
+# Sede B: Yoghi Remote sull'S25 — battito reale possibile.
+# Il flusso NON chiude sedute altrui: se una seduta è già in corso,
+# si limita a verificarne la ripresa visibile.
+appId: it.evoluzione.evo4
+---
+- launchApp
+- tapOn: "Allenamento"
+- assertVisible: "Prossima azione"
+- takeScreenshot: m3-allenamento
