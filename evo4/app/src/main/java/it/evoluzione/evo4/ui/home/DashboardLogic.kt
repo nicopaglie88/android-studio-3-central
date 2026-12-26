@@ -143,24 +143,39 @@ object DashboardLogic {
      * prova finale resta a vista sul S25 (voce NOV-876).
      * Budget 596 equivalente: ~721 dp; lotto 600: ~559 dp.
      */
+    /**
+     * Lotto 632 (direttiva di Nicola del 2026-12-26 15:19): la
+     * Dashboard deve stare in UN'UNICA SCHERMATA senza scorrere —
+     * «un unico piano, un unico sfondo; se serve, scritte un po'
+     * piu' piccole». Compattazione: titolo e valori statistiche a
+     * titleLarge, delta a headlineLarge, righe Sonno-Salute a
+     * bodyMedium, margini extra di schermata azzerati (le macro e
+     * le righe salute usano SOLO le costanti qui dichiarate, niente
+     * +4/+3 nascosti nella schermata). Bersaglio dichiarato: il
+     * budget facciata resta sotto ONE_SCREEN_TARGET_DP; lo
+     * scorrimento del lotto 630 resta SOLO come rete di sicurezza.
+     */
+    const val ONE_SCREEN_TARGET_DP: Int = 600
+
     fun facadeBudgetDp(): Int {
-        // Lotto 624 (disegno 22): Bilancio SENZA anello — etichetta
-        // 16 + riga delta 52 + sottoriga 18 + barra lineare (5+7) +
-        // etichette assunte/obiettivo 16 + griglia 3 celle 44 +
-        // divisore + 3 macro a riga piena (nome/valore 18 + barra
-        // 6 + margine MACRO_BAR_TOP_DP). Riga statistiche a TRE
-        // tessere (Peso con sparkline+chip, Passi, Distanza).
-        // Minuti e Sonno-Salute sono schede a TUTTA larghezza:
-        // Minuti = etichetta + 1 riga icone; Sonno-Salute =
-        // etichetta + 2 righe piene (HEALTH_ROW_TOP_DP).
-        val bilancio = BILANCIO_V_PADDING_DP * 2 + 16 + 44 + 16 +
+        // Lotto 624 (disegno 22) + compattazione 632: Bilancio
+        // SENZA anello — etichetta 16 + riga delta 40 + sottoriga
+        // 16 + barra lineare (5+7) + etichette assunte/obiettivo 16
+        // + griglia 3 celle 40 + divisore + 3 macro a riga piena
+        // (nome/valore 18 + barra 6 + margine MACRO_BAR_TOP_DP).
+        // Riga statistiche a TRE tessere (Peso con sparkline+chip,
+        // Passi, Distanza), valori a titleLarge (28). Minuti e
+        // Sonno-Salute a TUTTA larghezza: Minuti = etichetta + 1
+        // riga icone; Sonno-Salute = etichetta + 2 righe bodyMedium
+        // (18) col solo margine HEALTH_ROW_TOP_DP.
+        val bilancio = BILANCIO_V_PADDING_DP * 2 + 16 + 40 + 16 +
             (5 + VS_BAR_HEIGHT_DP) + 16 + 40 + 1 +
             3 * (MACRO_BAR_TOP_DP + 18 + 6)
-        val rowWeightSteps = TILE_PADDING_DP * 2 + 16 + 34 +
+        val rowWeightSteps = TILE_PADDING_DP * 2 + 16 + 28 +
             (4 + SPARK_HEIGHT_DP) + (5 + 22)
         val rowMinutesHealth = (TILE_PADDING_DP * 2 + 16 + 22) +
-            (TILE_PADDING_DP * 2 + 16 + 2 * (HEALTH_ROW_TOP_DP + 20))
-        return 34 + 44 + bilancio + rowWeightSteps + rowMinutesHealth +
+            (TILE_PADDING_DP * 2 + 16 + 2 * (HEALTH_ROW_TOP_DP + 18))
+        return 28 + 44 + bilancio + rowWeightSteps + rowMinutesHealth +
             SECTION_GAP_DP * 5 + PAGE_V_PADDING_DP * 2 + DASHBOARD_CLEARANCE_SPACER_DP
     }
 

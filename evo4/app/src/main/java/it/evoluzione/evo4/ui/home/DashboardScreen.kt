@@ -67,7 +67,7 @@ fun DashboardScreen(
             .padding(horizontal = HomeDensity.SCREEN_H_PADDING_DP.dp, vertical = DashboardLogic.PAGE_V_PADDING_DP.dp),
         verticalArrangement = Arrangement.spacedBy(DashboardLogic.SECTION_GAP_DP.dp),
     ) {
-        Text(DashboardLogic.LABEL, style = MaterialTheme.typography.headlineSmall,
+        Text(DashboardLogic.LABEL, style = MaterialTheme.typography.titleLarge,
             color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
         HomeRefreshBar(dash, refreshStatusText) { onRefresh() }
         // ---- BILANCIO senza anello (disegno 22) ----
@@ -84,7 +84,7 @@ fun DashboardScreen(
             if (DashboardLogic.balanceAvailable(sum)) {
                 Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(DashboardLogic.deltaText(sum?.deltaKcal),
-                        style = MaterialTheme.typography.displaySmall, color = Color.White, fontWeight = FontWeight.ExtraBold)
+                        style = MaterialTheme.typography.headlineLarge, color = Color.White, fontWeight = FontWeight.ExtraBold)
                     Text(DashboardLogic.deltaTag(sum?.deltaKcal),
                         style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Primary, fontWeight = FontWeight.Bold)
                 }
@@ -138,7 +138,7 @@ fun DashboardScreen(
                 Text("PESO", style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 1.3.sp),
                     color = EvoTokens.SilverDim, fontWeight = FontWeight.Bold)
                 Text(corpo?.big?.getOrNull(0)?.valueText ?: "N/D",
-                    style = MaterialTheme.typography.headlineSmall, color = Color.White, fontWeight = FontWeight.ExtraBold)
+                    style = MaterialTheme.typography.titleLarge, color = Color.White, fontWeight = FontWeight.ExtraBold)
                 val spark = sum?.weightSpark
                 if (spark != null && spark.available) {
                     SparkCanvas(spark)
@@ -176,7 +176,7 @@ fun DashboardScreen(
         ) {
             Text("MINUTI ATTIVI", style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 1.3.sp),
                 color = Color(0xFFE8B54D), fontWeight = FontWeight.Bold, maxLines = 1)
-            Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically,
+            Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(18.dp)) {
                 Icon(Icons.Filled.Favorite, contentDescription = "Cardio", tint = Color(0xFFE5484D), modifier = Modifier.size(22.dp))
                 Text("Cardio ${DashboardLogic.minutesText(sum?.cardioMin)}",
@@ -200,8 +200,8 @@ fun DashboardScreen(
             Text("SONNO · SALUTE", style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 1.3.sp),
                 color = Color(0xFFE8B54D), fontWeight = FontWeight.Bold, maxLines = 1)
             DashboardLogic.sleepHealthLines(sum).forEach { line ->
-                Text(line, style = MaterialTheme.typography.bodyLarge, color = EvoTokens.Silver,
-                    modifier = Modifier.padding(top = DashboardLogic.HEALTH_ROW_TOP_DP.dp + 3.dp), maxLines = 1,
+                Text(line, style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver,
+                    modifier = Modifier.padding(top = DashboardLogic.HEALTH_ROW_TOP_DP.dp), maxLines = 1,
                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             }
         }
@@ -230,7 +230,7 @@ private fun StatTile(label: String, value: String, route: String, onNavigate: (S
     ) {
         Text(label, style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 1.3.sp),
             color = EvoTokens.SilverDim, fontWeight = FontWeight.Bold)
-        Text(value, style = MaterialTheme.typography.headlineSmall, color = Color.White, fontWeight = FontWeight.ExtraBold, maxLines = 1,
+        Text(value, style = MaterialTheme.typography.titleLarge, color = Color.White, fontWeight = FontWeight.ExtraBold, maxLines = 1,
             overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
     }
 }
@@ -238,7 +238,7 @@ private fun StatTile(label: String, value: String, route: String, onNavigate: (S
 /** Macro a riga piena (disegno 22): nome e valore sulla stessa riga, barra sotto. */
 @Composable
 private fun MacroBar624(name: String, takenG: Double, goalG: Int, color: Color) {
-    Row(Modifier.fillMaxWidth().padding(top = DashboardLogic.MACRO_BAR_TOP_DP.dp + 4.dp),
+    Row(Modifier.fillMaxWidth().padding(top = DashboardLogic.MACRO_BAR_TOP_DP.dp),
         horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
         Text(name, style = MaterialTheme.typography.bodyMedium, color = Color(0xFFE6EDF5))
         Text(DashboardLogic.macroText(takenG, goalG), style = MaterialTheme.typography.bodyMedium,
