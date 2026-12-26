@@ -52,6 +52,16 @@ class AndroidBleHeartRateClient(private val context: Context) {
     private val _lastError = MutableStateFlow<String?>(null)
     val lastError: StateFlow<String?> = _lastError
 
+    /**
+     * Lotto 611: il GATT si e' connesso almeno una volta nella sequenza
+     * corrente. Distingue «mai connesso» (Air spento/scarico/lontano)
+     * da «connesso ma senza servizio HR» (condivisione spenta): senza
+     * questo segnale il testo di stato incolpava sempre la condivisione.
+     * Azzerato a ogni nuova sequenza e allo stop.
+     */
+    private val _everConnected = MutableStateFlow(false)
+    val everConnected: StateFlow<Boolean> = _everConnected
+
     var onSample: ((HeartRateSample) -> Unit)? = null
 
     private var gatt: BluetoothGatt? = null
@@ -112,6 +122,7 @@ class AndroidBleHeartRateClient(private val context: Context) {
         override fun onConnectionStateChange(g: BluetoothGatt, status: Int, newState: Int) {
             if (gatt !== g) return // guardia generazione: GATT non piu' corrente, callback ignorata
             if (newState == BluetoothProfile.STATE_CONNECTED) {
+                _everConnected.value = true
                 _phase.value = BleTransportLogic.onGattConnected()
                 g.discoverServices()
             } else if (newState == BluetoothProfile.STATE_DISCONNECTED) {
@@ -246,6 +257,7 @@ class AndroidBleHeartRateClient(private val context: Context) {
         val ad = adapter
         if (ad == null || !ad.isEnabled) { _phase.value = BlePhase.BLUETOOTH_OFF; return }
         notifiedThisSequence = false
+        _everConnected.value = false
         currentStep = BleConnectSequenceLogic.firstStep(savedAddress() != null)
         executeStep()
     }
@@ -340,6 +352,7 @@ class AndroidBleHeartRateClient(private val context: Context) {
     }
 
     fun stop() {
+        _everConnected.value = false
         _reconnect.value = BleReconnectLogic.onStopByUser(_reconnect.value)
         pendingRetry?.let { retryHandler.removeCallbacks(it) }; pendingRetry = null
         cancelStepTimeout(); currentStep = null

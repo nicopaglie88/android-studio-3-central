@@ -53,7 +53,7 @@ fun main() {
     // Testi di stato: primo prerequisito mancante, poi collegato/live/perso.
     check(BleHeartRateSession.statusText(false, false, false, false, stats, 5_000L).contains("Permesso Bluetooth")) { "testo permesso" }
     check(BleHeartRateSession.statusText(true, false, false, false, stats, 5_000L).contains("Bluetooth spento")) { "testo bt spento" }
-    check(BleHeartRateSession.statusText(true, true, false, false, stats, 5_000L).contains("Share heart rate")) { "testo condivisione" }
+    check(BleHeartRateSession.statusText(true, true, false, false, stats, 5_000L, everConnected = true).contains("Share heart rate")) { "testo condivisione" }
     check(BleHeartRateSession.statusText(true, true, true, false, stats, 5_000L).contains("non collegato")) { "testo non collegato" }
     check(BleHeartRateSession.statusText(true, true, true, true, BleHeartRateSession.emptyStats(), 5_000L).contains("nessun campione")) { "testo collegato senza campioni" }
     check(BleHeartRateSession.statusText(true, true, true, true, stats, 5_000L) == "Battito live: 90 bpm") { "testo live" }

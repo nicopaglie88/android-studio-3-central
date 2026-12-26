@@ -64,10 +64,26 @@ object BleHeartRateSession {
         return stats.accepted > 0 && nowMs - last in 0..STALE_AFTER_MS
     }
 
+    /** Testo quando la sequenza si e' chiusa senza MAI connettere (lotto 611). */
+    const val NOT_FOUND_TEXT: String =
+        "Fitbit Air non trovato: controlla che sia carico e vicino al telefono"
+
+    /** Testo quando il dispositivo si e' connesso ma il servizio HR non e' arrivato (lotto 611). */
+    const val SHARE_HR_TEXT: String =
+        "Condivisione battito non attiva: in Google Health attiva «Share heart rate» per il Fitbit Air"
+
     /**
      * Testo di stato onesto: il primo prerequisito mancante decide il
      * testo; con tutti i prerequisiti, distingue collegato-senza-
      * campioni, live e segnale perso (campioni vecchi).
+     *
+     * Lotto 611 (guasto campo 2026-12-26 mattina, Air scarico al 3% e
+     * disconnesso): «condivisione non attiva» si dichiara SOLO se il
+     * dispositivo si e' connesso almeno una volta in questa sequenza
+     * ([everConnected]) ma il servizio/notifiche HR non sono arrivati —
+     * prima il testo incolpava la condivisione anche a sequenza chiusa
+     * senza mai connettere, inducendo Nicola a cercare il guasto nel
+     * posto sbagliato. Mai connesso = «non trovato, controlla carica».
      */
     fun statusText(
         permissionGranted: Boolean,
@@ -76,11 +92,12 @@ object BleHeartRateSession {
         deviceConnected: Boolean,
         stats: BleHrStats,
         nowMs: Long,
+        everConnected: Boolean = false,
     ): String = when {
         !permissionGranted -> "Permesso Bluetooth non concesso: battito live non disponibile"
         !bluetoothOn -> "Bluetooth spento: battito live non disponibile"
-        !shareHeartRateEnabled ->
-            "Condivisione battito non attiva: in Google Health attiva «Share heart rate» per il Fitbit Air"
+        !shareHeartRateEnabled && everConnected -> SHARE_HR_TEXT
+        !shareHeartRateEnabled -> NOT_FOUND_TEXT
         !deviceConnected -> "Fitbit Air non collegato: battito live in attesa di connessione"
         stats.accepted == 0 -> "Collegato: nessun campione di battito ancora ricevuto"
         isLive(stats, nowMs) -> "Battito live: ${stats.lastBpm} bpm"

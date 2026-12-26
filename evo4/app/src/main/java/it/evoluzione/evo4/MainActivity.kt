@@ -1095,6 +1095,7 @@ class MainActivity : ComponentActivity() {
             val bleClient = remember { it.evoluzione.evo4.data.ble.AndroidBleHeartRateClient(this) }
             val blePhase by bleClient.phase.collectAsState()
             val bleStats by bleClient.stats.collectAsState()
+            val bleEverConnected by bleClient.everConnected.collectAsState()
             val blePermissionLauncher = rememberLauncherForActivityResult(
                 ActivityResultContracts.RequestMultiplePermissions()
             ) { bleClient.start() }
@@ -1987,7 +1988,8 @@ class MainActivity : ComponentActivity() {
                                         bleStats.accepted > 0,
                                     deviceConnected = it.evoluzione.evo4.data.ble.BleTransportLogic
                                         .isDeviceConnected(blePhase),
-                                    stats = bleStats, nowMs = System.currentTimeMillis())
+                                    stats = bleStats, nowMs = System.currentTimeMillis(),
+                                    everConnected = bleEverConnected)
                             })
                     }
                 } else if (showAllenamento) {
