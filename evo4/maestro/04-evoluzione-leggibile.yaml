@@ -1,0 +1,18 @@
+# Maestro M4 (SPEC-CATEGORIA-A-TEST-VISIVI §4.1) — Evoluzione leggibile:
+# davanti solo stato fonti, Aggiorna e permessi; il tecnico sta dietro
+# «Dettagli tecnici». Stringhe vietate in faccia (guasto n. 2):
+# nomi di sistemi morti e gergo interno — Supabase, payload, mapping.
+appId: it.evoluzione.evo4
+---
+- launchApp
+- tapOn: "Altro"
+- tapOn: "Evoluzione"
+- assertVisible: "Aggiorna"
+- assertNotVisible: ".*Supabase.*"
+- assertNotVisible: ".*payload.*"
+- scrollUntilVisible:
+    element:
+      text: "Dettagli tecnici ›"
+      direction: DOWN
+- assertVisible: "Dettagli tecnici ›"
+- takeScreenshot: m4-evoluzione-fondo
