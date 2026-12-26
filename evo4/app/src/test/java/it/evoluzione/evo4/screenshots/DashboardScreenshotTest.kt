@@ -2,11 +2,9 @@ package it.evoluzione.evo4.screenshots
 
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
-import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.unit.Density
 import androidx.compose.runtime.CompositionLocalProvider
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -51,16 +49,15 @@ class DashboardScreenshotTest {
 
     private fun assertSentinelReachable() {
         val state = ScreenshotFixtures.fullDayHomeState()
-        // (b)+(c) Sentinella finale raggiungibile e col testo completo.
+        // (b)+(c) Sentinella finale visibile SENZA scorrere e col
+        // testo completo. Lotto 647 (verifica remota 2026-12-26
+        // 16:18): la Dashboard deve stare su UN UNICO PIANO — il
+        // vecchio ripiego performScrollToNode nascondeva il guasto
+        // 902 (pagina che sfora di ~130-160 dp sul telefono vero
+        // pur con la suite verde). Niente ripiego: se la sentinella
+        // non e' gia' a video, la suite e' ROSSA.
         val sentinel = DashboardLogic.sleepHealthLines(state.dashboard?.summary).last()
-        val node = composeRule.onNodeWithText(sentinel)
-        node.assertExists()
-        try {
-            node.assertIsDisplayed()
-        } catch (e: AssertionError) {
-            composeRule.onRoot().performScrollToNode(hasText(sentinel))
-            node.assertIsDisplayed()
-        }
+        composeRule.onNodeWithText(sentinel).assertIsDisplayed()
     }
 
     @Test

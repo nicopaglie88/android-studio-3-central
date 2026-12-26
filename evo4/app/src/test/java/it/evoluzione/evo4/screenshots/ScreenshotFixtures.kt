@@ -50,8 +50,23 @@ object ScreenshotFixtures {
         val summary = DashboardSummary(
             intakeKcal = 1240.0,
             soFarKcal = 1524.0,
-            projectedKcal = 2199.0,
-            deltaKcal = -959.0,
+            // Forma REALE misurata sul telefono il 2026-12-26 16:18
+            // (verifica remota, build 902): Obiettivo automatico
+            // 2.203 kcal — coi valori veri le righe del Bilancio
+            // andavano a capo e la pagina sforava di ~130-160 dp.
+            projectedKcal = 2203.0,
+            deltaKcal = -963.0,
+            // Sparkline+chip Peso PRESENTI come sul telefono vero:
+            // senza, la tessera Peso della fixture era piu' bassa
+            // del reale e la suite diceva «entra» a torto.
+            weightSpark = it.evoluzione.evo4.ui.home.buildWeekSparkline(
+                java.time.LocalDate.parse(TODAY_ISO),
+                listOf(
+                    "2026-12-20" to 88.9, "2026-12-21" to 88.8, "2026-12-22" to 88.9,
+                    "2026-12-23" to 88.7, "2026-12-24" to 88.8, "2026-12-25" to 88.8,
+                    "2026-12-26" to 88.8,
+                ),
+            ),
             proteinG = 96.0, carbsG = 148.0, fatG = 41.0,
             proteinGoalG = 170, carbsGoalG = 325, fatGoalG = 80,
             cardioMin = 50.0, strengthMin = 75.0,
@@ -83,7 +98,7 @@ object ScreenshotFixtures {
         return HomeState(
             sync = SyncStripState(SyncKind.OK, "Fonti aggiornate"),
             hero = HeroState(HeroKind.TODAY_WORKOUT, "Allenamento di oggi", "Pesi · 07:00", "▶ Inizia", "Cambia programma"),
-            balance = BalanceState.Ready(-959.0, 1240.0, 2199.0, true, "Deficit", "Presunte 2.199 − assunte 1.240", 0.56f),
+            balance = BalanceState.Ready(-963.0, 1240.0, 2203.0, true, "Deficit", "Presunte 2.203 − assunte 1.240", 0.56f),
             steps = StepsState.Ready(6350.0, 3200.0, 3150.0, 210.0, 180.0, "Google Health", "13:47"),
             body = BodyState.Ready(88.8, "oggi", -0.4, false, "Sonno 9h01", "Bilancia Zepp"),
             diary = DiaryHomeState(3, "3 pasti registrati", "Restano 959 kcal", false),
