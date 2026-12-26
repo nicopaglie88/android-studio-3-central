@@ -38,6 +38,13 @@ data class EnergyBalance(
     val katchBmrKcal: Double? = null,
     /** Katch − Mifflin (kcal); null senza riscontro Katch. */
     val katchDeltaKcal: Double? = null,
+    /**
+     * Lotto 622 (residuo NOV-848, verifica remota 2026-12-26 13:47):
+     * true se le kcal attive NON sono un dato reale ma sono state
+     * RICAVATE dalle kcal totali del giorno (totali − BMR pro-rata).
+     * Il ripiego va dichiarato in vista, mai spacciato per attive reali.
+     */
+    val activeFromTotalFallback: Boolean = false,
 )
 
 /**
@@ -105,3 +112,51 @@ fun computeEnergyBalance(
 
 /** BMR arrotondato per la vista (kcal intere). */
 fun EnergyBalance.bmrRounded(): Long = bmrKcal.roundToLong()
+
+/**
+ * Lotto 622 — kcal attive RICAVATE dalle kcal totali cumulative del
+ * giorno: totali − quota BMR maturata da mezzanotte a ora. Null se le
+ * totali mancano/non sono valide o se sono sotto la quota BMR (dato in
+ * ritardo o incoerente: ripiego non dichiarato, mai attive negative).
+ * Contesto provato sul campo (2026-12-26): l'elaboratore server non ha
+ * un tipo «solo attive» e Health Connect sul telefono di Nicola espone
+ * le totali ma non le attive aggregate del giorno — senza ripiego il
+ * motore restava N/D pur con permesso concesso e totali presenti.
+ */
+fun derivedActiveKcalFromTotal(bmrKcal: Double, nowMinutesOfDay: Int, totalKcal: Double?): Double? {
+    if (!bmrKcal.isFinite() || bmrKcal <= 0) return null
+    if (totalKcal == null || !totalKcal.isFinite() || totalKcal < 0) return null
+    val minutes = nowMinutesOfDay.coerceIn(0, 1440)
+    val derived = totalKcal - bmrKcal * minutes / 1440.0
+    return derived.takeIf { it >= 0 }
+}
+
+/**
+ * Lotto 622 — bilancio con ripiego dichiarato: se le kcal attive reali
+ * ci sono, percorso primario invariato (flag false); se mancano ma le
+ * kcal totali del giorno ci sono, attive ricavate dalle totali e flag
+ * [EnergyBalance.activeFromTotalFallback] = true, cosi' la vista puo'
+ * dichiararlo. Con il ripiego: dispendio fino a ora = totali esatte;
+ * presunto fine giornata = BMR 24h + attive ricavate. Null se mancano
+ * entrambe o se il ripiego non e' coerente (vedi derivedActiveKcalFromTotal).
+ */
+fun computeEnergyBalanceWithTotalFallback(
+    weightKg: Double?,
+    heightCm: Int?,
+    birthYear: Int?,
+    sex: String?,
+    referenceIso: String,
+    nowMinutesOfDay: Int,
+    activeKcal: Double?,
+    totalKcal: Double?,
+    fatPercent: Double? = null,
+): EnergyBalance? {
+    computeEnergyBalance(weightKg, heightCm, birthYear, sex, referenceIso,
+        nowMinutesOfDay, activeKcal, fatPercent)?.let { return it }
+    if (activeKcal != null) return null // attive presenti ma bilancio null: profilo incompleto, niente ripiego
+    val bmr = mifflinStJeorBmr(weightKg, heightCm, ageYearsAt(birthYear, referenceIso), sex) ?: return null
+    val derived = derivedActiveKcalFromTotal(bmr, nowMinutesOfDay, totalKcal) ?: return null
+    val bal = computeEnergyBalance(weightKg, heightCm, birthYear, sex, referenceIso,
+        nowMinutesOfDay, derived, fatPercent) ?: return null
+    return bal.copy(activeFromTotalFallback = true)
+}
