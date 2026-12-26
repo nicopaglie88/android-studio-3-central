@@ -195,6 +195,37 @@ class FoodChatViewModel(
     }
 
     fun analyze(text: String, fixedMealType: String? = null) {
+        // Lotto 614 (E16, SPEC-06): «come ieri» — la copia del pasto di
+        // ieri vince su ogni altra analisi: pasto dal testo o fissato
+        // dalla Lista pasti; senza pasto, lo si chiede (mai indovinato);
+        // ieri vuoto = dichiarato dalla logica pura, mai inventato.
+        val comeIeri = detectComeIeri(text)
+        if (comeIeri.isRequest) {
+            val targetMeal = fixedMealType ?: comeIeri.mealType
+            if (targetMeal == null) {
+                mealType = null
+                mealMissing = true
+                lines = emptyList()
+                parseStatus = "«Come ieri» per quale pasto? Dimmelo nel messaggio (es. «pranzo come ieri») o sceglilo prima: non lo indovino"
+                _state.value = current(parseStatus)
+                return
+            }
+            pendingLabel = null
+            pendingPackagingName = null
+            viewModelScope.launch {
+                val yesterdayIso = LocalDate.now().minusDays(1).toString()
+                val result = buildComeIeriLines(repository.diary(yesterdayIso).meals, targetMeal)
+                mealType = targetMeal
+                mealMissing = false
+                lines = result.lines
+                parseStatus = result.statusText
+                webResults = emptyList()
+                webResultsIndex = -1
+                webStatus = null
+                _state.value = current(parseStatus)
+            }
+            return
+        }
         // Lotto 585: con una proposta da etichetta aperta, un messaggio
         // di quantita' («200 grammi di questo») o quantita'+nome si LEGA
         // alla proposta invece di passare dall'analisi generica.
