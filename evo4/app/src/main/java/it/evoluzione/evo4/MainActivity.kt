@@ -7,7 +7,6 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.health.connect.client.PermissionController
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
@@ -1251,7 +1250,8 @@ class MainActivity : ComponentActivity() {
                     else -> null
                 }
                 androidx.compose.foundation.layout.Box(
-                    Modifier.fillMaxSize().nestedScroll(barScrollConnection)) {
+                    Modifier.fillMaxSize()
+                        .androidx.compose.ui.input.nestedscroll.nestedScroll(barScrollConnection)) {
                 // Passo 474 + lotto 604: distanza inferiore del
                 // contenitore secondo visibilita' della barra a
                 // scomparsa (barContentClearanceDp): facciata unica
@@ -1937,6 +1937,7 @@ class MainActivity : ComponentActivity() {
                     }
                     val sedutaState by sedutaViewModel.state.collectAsState()
                     val sedutaNotFound by sedutaViewModel.notFound.collectAsState()
+                    val sedutaRestEndsAt by sedutaViewModel.restEndsAtMs.collectAsState()
                     val currentSeduta = sedutaState
                     if (currentSeduta == null && sedutaNotFound) {
                         // Lotto 597 (S3b): seduta inesistente dichiarata,
@@ -1964,6 +1965,11 @@ class MainActivity : ComponentActivity() {
                             onToggleSet = { exPos, setPos -> sedutaViewModel.toggle(exPos, setPos) },
                             onQuickWeight = { exPos, setPos, steps -> sedutaViewModel.quickWeight(exPos, setPos, steps) },
                             onSetWeight = { exPos, setPos, kg -> sedutaViewModel.setWeight(exPos, setPos, kg) },
+                            onQuickReps = { exPos, setPos, steps -> sedutaViewModel.quickReps(exPos, setPos, steps) },
+                            onSetReps = { exPos, setPos, reps -> sedutaViewModel.setReps(exPos, setPos, reps) },
+                            restEndsAtMs = sedutaRestEndsAt,
+                            onRestAdd30 = { sedutaViewModel.addRest30() },
+                            onRestSkip = { sedutaViewModel.skipRest() },
                             // Lotto 597 (S3a): navigazione e ricarica SOLO
                             // a cancellazione completata (onDone del VM).
                             onDeleteSession = { sedutaViewModel.deleteCurrent { showSeduta = false; allenamentoViewModel.load() } },

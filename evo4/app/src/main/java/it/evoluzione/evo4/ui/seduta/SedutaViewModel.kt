@@ -14,6 +14,10 @@ import java.time.Instant
  * ViewModel dettaglio seduta: apre una seduta esistente da Room (ripresa =
  * stesso UUID riportato ACTIVE, mai un duplicato), applica toggle/modifiche
  * serie persistendole subito in Room e chiude la seduta come COMPLETED.
+ * Lotto 608 (Seduta palestra, mockup 15): all'apertura precarica kg/reps
+ * delle serie vuote dall'ultima seduta (persistiti solo se cambiati),
+ * espone i target reps della scheda per la riga «Target», e gestisce il
+ * conto alla rovescia della pausa (scadenza in epoch ms; +30s e Salta).
  */
 class SedutaViewModel(private val repository: EvoRepository) : ViewModel() {
 
@@ -31,9 +35,21 @@ class SedutaViewModel(private val repository: EvoRepository) : ViewModel() {
     /** Seduta precedente completata (per i pesi a fianco, lotto 495). */
     private var previous: WorkoutSessionRecord? = null
 
+    /** Target reps per esercizio (dalla scheda della seduta), chiave = nome minuscolo. */
+    private var targetReps: Map<String, String?> = emptyMap()
+
+    /** Scadenza del conto alla rovescia pausa (epoch ms); null = pausa non attiva. */
+    private val _restEndsAtMs = MutableStateFlow<Long?>(null)
+    val restEndsAtMs: StateFlow<Long?> = _restEndsAtMs
+
+    private fun publish(session: WorkoutSessionRecord) {
+        _state.value = buildSeduta(session, previous, targetReps)
+    }
+
     fun open(sessionId: String) {
         _notFound.value = false
         _state.value = null
+        _restEndsAtMs.value = null
         viewModelScope.launch {
             val all = repository.allSessions()
             val session = all.firstOrNull { it.id == sessionId }
@@ -47,7 +63,17 @@ class SedutaViewModel(private val repository: EvoRepository) : ViewModel() {
                     .also { repository.saveSession(it) }
             } else session
             previous = previousSessionFor(resumed, all)
-            _state.value = buildSeduta(resumed, previous)
+            // Target reps dalla giornata di scheda della seduta.
+            targetReps = if (resumed.planId != null) {
+                val plan = repository.allPlans().firstOrNull { it.id == resumed.planId }
+                val day = plan?.days?.firstOrNull { it.position == resumed.planDayPosition }
+                day?.exercises?.associate { it.exerciseName.lowercase() to it.targetReps } ?: emptyMap()
+            } else emptyMap()
+            // Precarico kg/reps dall'ultima volta (mockup 15): persiste
+            // solo se il precarico cambia davvero qualcosa.
+            val prefilled = prefillFromPrevious(resumed, previous)
+            if (prefilled != resumed) repository.saveSession(prefilled)
+            publish(prefilled)
         }
     }
 
@@ -64,19 +90,53 @@ class SedutaViewModel(private val repository: EvoRepository) : ViewModel() {
         update(exercisePosition, setPosition, set.reps, newWeight)
     }
 
+    /** Stepper reps (lotto 608): +/- 1 rep sulla serie, kg invariati. */
+    fun quickReps(exercisePosition: Int, setPosition: Int, steps: Int) {
+        val current = _state.value?.session ?: return
+        val ex = current.exercises.firstOrNull { it.position == exercisePosition } ?: return
+        val set = ex.sets.firstOrNull { it.position == setPosition } ?: return
+        val newReps = quickAdjustReps(set.reps, steps) ?: return
+        update(exercisePosition, setPosition, newReps, set.weightKg)
+    }
+
     fun toggle(exercisePosition: Int, setPosition: Int) {
         val current = _state.value?.session ?: return
         viewModelScope.launch {
-            val updated = toggleSet(current, exercisePosition, setPosition)
-            if (updated != current) { repository.saveSession(updated); _state.value = buildSeduta(updated, previous) }
+            var updated = toggleSet(current, exercisePosition, setPosition)
+            if (updated != current) {
+                val toggled = updated.exercises.firstOrNull { it.position == exercisePosition }
+                    ?.sets?.firstOrNull { it.position == setPosition }
+                if (toggled?.completed == true) {
+                    // Serie completata: la successiva eredita kg/reps e
+                    // parte il conto alla rovescia della pausa.
+                    updated = fillNextFromCompleted(updated, exercisePosition, setPosition)
+                    val rest = updated.exercises.firstOrNull { it.position == exercisePosition }?.restSeconds
+                    _restEndsAtMs.value = rest?.let { System.currentTimeMillis() + it * 1000L }
+                } else {
+                    _restEndsAtMs.value = null
+                }
+                repository.saveSession(updated)
+                publish(updated)
+            }
         }
+    }
+
+    /** Pausa: aggiunge 30 secondi al conto alla rovescia attivo. */
+    fun addRest30() {
+        val ends = _restEndsAtMs.value ?: return
+        _restEndsAtMs.value = ends + GymSessionLogic.REST_ADD_SECONDS * 1000L
+    }
+
+    /** Pausa: salta il resto del conto alla rovescia. */
+    fun skipRest() {
+        _restEndsAtMs.value = null
     }
 
     fun update(exercisePosition: Int, setPosition: Int, reps: Int?, weightKg: Double?) {
         val current = _state.value?.session ?: return
         viewModelScope.launch {
             val updated = updateSet(current, exercisePosition, setPosition, reps, weightKg)
-            if (updated != current) { repository.saveSession(updated); _state.value = buildSeduta(updated, previous) }
+            if (updated != current) { repository.saveSession(updated); publish(updated) }
         }
     }
 
@@ -86,6 +146,14 @@ class SedutaViewModel(private val repository: EvoRepository) : ViewModel() {
         val ex = current.exercises.firstOrNull { it.position == exercisePosition } ?: return
         val set = ex.sets.firstOrNull { it.position == setPosition } ?: return
         update(exercisePosition, setPosition, set.reps, weightKg)
+    }
+
+    /** Reps DIRETTE numeriche su una serie (lotto 608): kg invariati. */
+    fun setReps(exercisePosition: Int, setPosition: Int, reps: Int) {
+        val current = _state.value?.session ?: return
+        val ex = current.exercises.firstOrNull { it.position == exercisePosition } ?: return
+        val set = ex.sets.firstOrNull { it.position == setPosition } ?: return
+        update(exercisePosition, setPosition, reps, set.weightKg)
     }
 
     /**
@@ -108,7 +176,7 @@ class SedutaViewModel(private val repository: EvoRepository) : ViewModel() {
         val current = _state.value?.session ?: return
         viewModelScope.launch {
             val updated = closeSession(current, Instant.now().toString())
-            if (updated != current) { repository.saveSession(updated); _state.value = buildSeduta(updated, previous) }
+            if (updated != current) { repository.saveSession(updated); publish(updated) }
         }
     }
 }

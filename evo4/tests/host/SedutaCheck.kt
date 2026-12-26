@@ -20,7 +20,7 @@ fun main() {
         "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee", plan, plan.days[0], "2026-12-19", "2026-12-19T10:00:00Z")
 
     var state = buildSeduta(s)
-    check(state.header == "Giorno A · 2026-12-19") { "header: ${state.header}" }
+    check(state.header == "Giorno A · 19 dicembre") { "header: ${state.header}" }
     check(state.progressText == "0/7 serie completate") { "progresso vuoto: ${state.progressText}" }
     check(state.volumeText == null && !state.canClose) { "vuota non chiudibile: canClose=${state.canClose}" }
     check(state.exercises.size == 2 && state.exercises[0].sets.size == 4) { "blocchi: ${state.exercises.size}" }

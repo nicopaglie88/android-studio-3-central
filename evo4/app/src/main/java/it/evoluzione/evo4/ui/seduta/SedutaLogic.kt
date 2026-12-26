@@ -20,6 +20,9 @@ data class SetRow(
     val label: String,
     val detailText: String,
     val completed: Boolean,
+    /** Valori correnti della serie per gli stepper compatti (lotto 608). */
+    val weightKg: Double? = null,
+    val reps: Int? = null,
 )
 
 data class ExerciseBlock(
@@ -31,6 +34,10 @@ data class ExerciseBlock(
     val sets: List<SetRow>,
     /** Pesi della sessione precedente a fianco (lotto 495): null = nessun precedente. */
     val previousText: String? = null,
+    /** Riga target del mockup 15 (lotto 608): «Target 3 × 8-12 · pausa 150s». */
+    val targetText: String? = null,
+    /** Riga «Ultima volta» del mockup 15 (lotto 608). */
+    val lastTimeText: String? = null,
 )
 
 /** Azione del pulsante principale a fondo seduta (lotto 597, S2). */
@@ -56,9 +63,153 @@ private fun setDetail(reps: Int?, weightKg: Double?): String {
     return "$r reps · $w"
 }
 
+/**
+ * Seduta palestra (lotto 608, disegno approvato da Nicola il 2026-12-26,
+ * mockup 15) — logica pura della nuova schermata:
+ * - data in italiano («25 dicembre»), mai il formato ISO nel titolo;
+ * - esercizio CORRENTE = primo con serie non completate;
+ * - G4: nome esercizio e contatore serie su righe SEPARATE (la
+ *   schermata li rende in verticale, mai accostati sulla stessa riga);
+ * - righe serie compatte con stepper kg (passo 2,5) e reps (passo 1)
+ *   e grande ✓; kg/reps precaricati dall'ultima volta o dalla serie
+ *   precedente appena completata;
+ * - pausa: al ✓ parte il conto alla rovescia della pausa
+ *   dell'esercizio, con +30s e Salta (stato nel ViewModel, testi qui).
+ */
+object GymSessionLogic {
+    /** Diametro del pulsante ✓ di conferma serie (mockup 15: ≥46dp). */
+    const val SET_OK_BUTTON_DP: Int = 46
+    /** Passo dello stepper reps. */
+    const val REPS_STEP: Int = 1
+    /** Secondi aggiunti dal «+30s» della pausa. */
+    const val REST_ADD_SECONDS: Int = 30
+    /** Margine sicuro a fondo pagina sopra la barra (G5). */
+    const val FOOTER_SAFE_PADDING_DP: Int = 120
+
+    private val MONTHS_IT = listOf(
+        "gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno",
+        "luglio", "agosto", "settembre", "ottobre", "novembre", "dicembre")
+
+    /** «2026-12-25» -> «25 dicembre»; formato non ISO = invariato. */
+    fun fmtDateIT(iso: String): String {
+        val parts = iso.take(10).split("-")
+        if (parts.size != 3) return iso
+        val month = parts[1].toIntOrNull() ?: return iso
+        val day = parts[2].toIntOrNull() ?: return iso
+        if (month !in 1..12 || day !in 1..31) return iso
+        return "$day ${MONTHS_IT[month - 1]}"
+    }
+
+    /** Posizione dell'esercizio corrente: primo con serie aperte, altrimenti l'ultimo. */
+    fun currentExercisePosition(session: WorkoutSessionRecord): Int? {
+        val sorted = session.exercises.sortedBy { it.position }
+        if (sorted.isEmpty()) return null
+        return (sorted.firstOrNull { ex -> ex.sets.any { !it.completed } } ?: sorted.last()).position
+    }
+
+    /** Riga target: «Target 3 × 8-12 · pausa 150s» (reps dalla scheda, se note). */
+    fun targetText(targetSets: Int, targetReps: String?, restSeconds: Int?): String {
+        val sb = StringBuilder("Target $targetSets × ${targetReps?.takeIf { it.isNotBlank() } ?: "—"}")
+        restSeconds?.let { sb.append(" · pausa ").append(it).append("s") }
+        return sb.toString()
+    }
+
+    /**
+     * Riga «Ultima volta» dall'ultima seduta completata con questo
+     * esercizio: prima serie completata con peso e reps reali.
+     * Nessun precedente = «prima volta in EVO» (mockup 15), mai valori
+     * inventati.
+     */
+    fun lastTimeText(exerciseName: String, previous: WorkoutSessionRecord?): String {
+        val ex = previous?.exercises?.firstOrNull {
+            it.exerciseName.lowercase() == exerciseName.lowercase()
+        }
+        val set = ex?.sets?.firstOrNull { it.completed && it.weightKg != null && it.reps != null }
+            ?: ex?.sets?.firstOrNull { it.weightKg != null && it.reps != null }
+        if (set == null) return "Ultima volta: — (prima volta in EVO)"
+        val w = fmtDecIT(set.weightKg!!, if (set.weightKg % 1.0 == 0.0) 0 else 1)
+        return "Ultima volta: $w kg × ${set.reps}"
+    }
+
+    /** Testo del conto alla rovescia pausa: «Pausa 2:30». */
+    fun restText(remainingSec: Long): String {
+        val t = remainingSec.coerceAtLeast(0)
+        return "Pausa ${t / 60}:${(t % 60).toString().padStart(2, '0')}"
+    }
+
+    /** Testo del tempo seduta trascorso: «12:40» (ore solo se servono: «1:12:40»). */
+    fun elapsedText(elapsedSec: Long): String {
+        val t = elapsedSec.coerceAtLeast(0)
+        return if (t >= 3600) "${t / 3600}:${((t % 3600) / 60).toString().padStart(2, '0')}:${(t % 60).toString().padStart(2, '0')}"
+        else "${t / 60}:${(t % 60).toString().padStart(2, '0')}"
+    }
+
+    /** Frazione di progresso per la barra: serie completate / totali (0 se vuota). */
+    fun progressFraction(session: WorkoutSessionRecord): Float =
+        if (session.totalSets == 0) 0f else session.completedSets.toFloat() / session.totalSets.toFloat()
+}
+
+/**
+ * Precarico kg/reps (mockup 15): le serie NON completate e senza valori
+ * ereditano, nell'ordine: (1) la stessa serie dell'ultima seduta con
+ * quell'esercizio; (2) la serie precedente dello stesso esercizio in
+ * questa seduta (valori gia' scritti o appena completati). Seduta
+ * chiusa o valori gia' presenti = invariati, mai sovrascritti.
+ */
+fun prefillFromPrevious(
+    session: WorkoutSessionRecord,
+    previous: WorkoutSessionRecord?,
+): WorkoutSessionRecord {
+    if (session.status == SessionStatus.COMPLETED) return session
+    val prevByName = previous?.exercises?.associateBy { it.exerciseName.lowercase() } ?: emptyMap()
+    return session.copy(exercises = session.exercises.map { ex ->
+        val prevEx = prevByName[ex.exerciseName.lowercase()]
+        var lastKg: Double? = null
+        var lastReps: Int? = null
+        ex.copy(sets = ex.sets.sortedBy { it.position }.map { s ->
+            val prevSet = prevEx?.sets?.firstOrNull { it.position == s.position }
+            val filled = if (!s.completed && (s.weightKg == null || s.reps == null)) {
+                s.copy(
+                    weightKg = s.weightKg ?: prevSet?.weightKg ?: lastKg,
+                    reps = s.reps ?: prevSet?.reps ?: lastReps,
+                )
+            } else s
+            if (filled.weightKg != null) lastKg = filled.weightKg
+            if (filled.reps != null) lastReps = filled.reps
+            filled
+        })
+    })
+}
+
+/**
+ * Al completamento di una serie, la successiva ancora vuota dello
+ * stesso esercizio eredita kg/reps da quella appena completata.
+ */
+fun fillNextFromCompleted(
+    session: WorkoutSessionRecord, exercisePosition: Int, setPosition: Int,
+): WorkoutSessionRecord {
+    if (session.status == SessionStatus.COMPLETED) return session
+    return session.copy(exercises = session.exercises.map { ex ->
+        if (ex.position != exercisePosition) ex else {
+            val done = ex.sets.firstOrNull { it.position == setPosition } ?: return@map ex
+            if (!done.completed) return@map ex
+            ex.copy(sets = ex.sets.map { s ->
+                if (s.position > setPosition && !s.completed && (s.weightKg == null || s.reps == null)) {
+                    s.copy(weightKg = s.weightKg ?: done.weightKg, reps = s.reps ?: done.reps)
+                } else s
+            })
+        }
+    })
+}
+
+/** Stepper reps (lotto 608): +/- passi da 1, mai sotto 0; null = resta null. */
+fun quickAdjustReps(currentReps: Int?, steps: Int): Int? =
+    currentReps?.let { (it + steps * GymSessionLogic.REPS_STEP).coerceAtLeast(0) }
+
 fun buildSeduta(
     session: WorkoutSessionRecord,
     previous: WorkoutSessionRecord? = null,
+    targetRepsByExercise: Map<String, String?> = emptyMap(),
 ): SedutaState {
     val title = session.planDayLabel ?: "Seduta libera"
     val blocks = session.exercises.sortedBy { it.position }.map { ex ->
@@ -72,8 +223,11 @@ fun buildSeduta(
                 "volume ${fmtDecIT(ex.volumeKg, if (ex.volumeKg % 1.0 == 0.0) 0 else 1)} kg" else null,
             sets = ex.sets.sortedBy { it.position }.map { s ->
                 SetRow(ex.position, s.position, "Serie ${s.position + 1}",
-                    setDetail(s.reps, s.weightKg), s.completed)
+                    setDetail(s.reps, s.weightKg), s.completed, s.weightKg, s.reps)
             },
+            targetText = GymSessionLogic.targetText(
+                ex.sets.size, targetRepsByExercise[ex.exerciseName.lowercase()], ex.restSeconds),
+            lastTimeText = GymSessionLogic.lastTimeText(ex.exerciseName, previous),
         )
     }
     val closed = session.status == SessionStatus.COMPLETED
@@ -88,7 +242,7 @@ fun buildSeduta(
     }
     return SedutaState(
         session = session,
-        header = "$title · ${session.sessionDate}",
+        header = "$title · ${GymSessionLogic.fmtDateIT(session.sessionDate)}",
         progressText = "${session.completedSets}/${session.totalSets} serie completate",
         volumeText = if (session.totalVolumeKg > 0.0)
             "volume ${fmtDecIT(session.totalVolumeKg, if (session.totalVolumeKg % 1.0 == 0.0) 0 else 1)} kg" else null,
