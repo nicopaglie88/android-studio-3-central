@@ -7,6 +7,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.health.connect.client.PermissionController
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
@@ -1250,8 +1251,7 @@ class MainActivity : ComponentActivity() {
                     else -> null
                 }
                 androidx.compose.foundation.layout.Box(
-                    Modifier.fillMaxSize()
-                        .androidx.compose.ui.input.nestedscroll.nestedScroll(barScrollConnection)) {
+                    Modifier.fillMaxSize().nestedScroll(barScrollConnection)) {
                 // Passo 474 + lotto 604: distanza inferiore del
                 // contenitore secondo visibilita' della barra a
                 // scomparsa (barContentClearanceDp): facciata unica

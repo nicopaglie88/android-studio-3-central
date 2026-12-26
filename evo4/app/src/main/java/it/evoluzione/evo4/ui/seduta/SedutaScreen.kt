@@ -19,6 +19,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import it.evoluzione.evo4.ui.home.fmtDecIT
 import it.evoluzione.evo4.ui.theme.AppDensity
 import it.evoluzione.evo4.ui.theme.EvoTokens
 
@@ -288,7 +289,7 @@ private fun SetRowCompact(
         Text("${row.setPosition + 1}", style = MaterialTheme.typography.bodyMedium.copy(fontSize = AppDensity.BODY_SP.sp),
             color = EvoTokens.SilverDim, fontWeight = FontWeight.Bold, modifier = Modifier.width(16.dp))
         Stepper(
-            valueText = row.weightKg?.let { "${it.evoluzione.evo4.ui.home.fmtDecIT(it, if (it % 1.0 == 0.0) 0 else 1)} kg" } ?: "— kg",
+            valueText = row.weightKg?.let { kg -> "${fmtDecIT(kg, if (kg % 1.0 == 0.0) 0 else 1)} kg" } ?: "— kg",
             enabled = enabled,
             onMinus = { onQuickWeight(-1) },
             onPlus = { onQuickWeight(+1) },
