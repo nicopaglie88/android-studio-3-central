@@ -57,13 +57,24 @@ fun SedutaScreen(
     restEndsAtMs: Long? = null,
     onRestAdd30: () -> Unit = {},
     onRestSkip: () -> Unit = {},
+    /**
+     * Solo per i test visivi (Categoria A, lotto 645): istante iniziale
+     * congelato dell'orologio di testata. Se valorizzato, il ticker da
+     * 1 s non parte e il tempo seduta resta quello della fixture —
+     * senza, l'oro Roborazzi della Seduta cambia a ogni run CI perche'
+     * mostra il tempo reale trascorso dall'inizio seduta. In
+     * produzione resta null: comportamento invariato.
+     */
+    initialNowMs: Long? = null,
 ) {
     // Orologio locale (1 s): tempo seduta e conto alla rovescia pausa.
-    var nowMs by remember { mutableStateOf(System.currentTimeMillis()) }
+    var nowMs by remember { mutableStateOf(initialNowMs ?: System.currentTimeMillis()) }
     androidx.compose.runtime.LaunchedEffect(state.session.id) {
-        while (true) {
-            nowMs = System.currentTimeMillis()
-            kotlinx.coroutines.delay(1000)
+        if (initialNowMs == null) {
+            while (true) {
+                nowMs = System.currentTimeMillis()
+                kotlinx.coroutines.delay(1000)
+            }
         }
     }
     val startedMs = remember(state.session.startedAt) {

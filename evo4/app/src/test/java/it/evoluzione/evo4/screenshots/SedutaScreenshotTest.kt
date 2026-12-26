@@ -37,12 +37,24 @@ class SedutaScreenshotTest {
     @get:Rule
     val composeRule = createComposeRule()
 
+    private companion object {
+        /** 2026-12-26T06:47:20Z: inizio fixture 06:00:00Z + 47:20. */
+        val FIXED_NOW_MS: Long = java.time.Instant.parse("2026-12-26T06:47:20Z").toEpochMilli()
+    }
+
     private fun render(fontScale: Float) {
         val state = ScreenshotFixtures.fullDaySedutaState()
         composeRule.setContent {
             CompositionLocalProvider(LocalDensity provides Density(3.0f, fontScale = fontScale)) {
                 EvoTheme {
-                    SedutaScreen(state = state, hrLiveText = ScreenshotFixtures.SEDUTA_HR_TEXT)
+                    SedutaScreen(
+                        state = state, hrLiveText = ScreenshotFixtures.SEDUTA_HR_TEXT,
+                        // Lotto 645: orologio congelato a inizio seduta
+                        // (06:00:00Z) + 47:20 -> testata «⏱ 47:20»
+                        // identica a ogni run; senza, l'oro cambiava
+                        // col tempo reale del runner CI (run 909).
+                        initialNowMs = FIXED_NOW_MS,
+                    )
                 }
             }
         }
