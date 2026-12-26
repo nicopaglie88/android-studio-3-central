@@ -171,6 +171,17 @@ object SessionServiceLogic {
     fun missingRestartDeclarations(manifestText: String): List<String> =
         restartManifestFragments().filter { it !in manifestText }
 
+    // Lotto 616 (fronte E5): WATCHDOG del monitoraggio. Se il flag
+    // persistito dice «attivo» ma l'ultima attivita' (ultimo tick o
+    // avvio) e' piu' vecchia della soglia, il controller e' piantato
+    // (processo vivo ma fermo: il caso «collegato ma FERMO» visto sul
+    // campo il 2026-12-24): il servizio lo ricrea da solo, senza
+    // chiedere a Nicola di toccare «Avvia monitoraggio».
+    const val WATCHDOG_STALE_AFTER_SEC: Long = 240L
+
+    fun shouldWatchdogRestart(wasRunningPersisted: Boolean, lastActivitySec: Long?, nowSec: Long): Boolean =
+        wasRunningPersisted && lastActivitySec != null && nowSec - lastActivitySec > WATCHDOG_STALE_AFTER_SEC
+
     fun notificationTitle(): String = "EVO 4.0 — monitoraggio sessioni"
 
     /** Testo notifica dallo stato vero: riusa lo statusText onesto del monitoraggio. */

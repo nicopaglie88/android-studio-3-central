@@ -111,6 +111,7 @@ class SessionMonitorService : Service() {
         controller = c
         c.start(nowSec)
         startBreathPoll(c)
+        startWatchdog()
     }
 
     /**
@@ -134,6 +135,7 @@ class SessionMonitorService : Service() {
     }
 
     private fun stopMonitoring() {
+        watchdogJob?.cancel(); watchdogJob = null
         breathJob?.cancel(); breathJob = null
         controller?.stop()
         controller = null
@@ -156,7 +158,35 @@ class SessionMonitorService : Service() {
         super.onTaskRemoved(rootIntent)
     }
 
+    // Lotto 616 (fronte E5): watchdog — ogni 60 s confronta l'ultimo
+    // tick persistito (o l'avvio) con l'orologio: se il monitoraggio
+    // risulta attivo ma fermo oltre soglia, ricrea il controller.
+    private var watchdogJob: Job? = null
+
+    private fun startWatchdog() {
+        watchdogJob?.cancel()
+        watchdogJob = breathScope.launch {
+            while (isActive) {
+                delay(60_000)
+                val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
+                val running = prefs.getBoolean(KEY_RUNNING, false)
+                val ticksRaw = prefs.getString(KEY_TICKS, null)
+                val lastTickSec = ticksRaw?.let {
+                    SessionMonitorLogic.parseTicks(it).first.lastOrNull()?.atSec
+                }
+                val lastActivitySec = lastTickSec ?: serviceState.startedAtSec
+                val nowSec = System.currentTimeMillis() / 1000
+                if (SessionServiceLogic.shouldWatchdogRestart(running, lastActivitySec, nowSec)) {
+                    controller?.stop()
+                    controller = null
+                    startMonitoring(nowSec)
+                }
+            }
+        }
+    }
+
     override fun onDestroy() {
+        watchdogJob?.cancel(); watchdogJob = null
         breathJob?.cancel(); breathJob = null
         controller?.stop()
         controller = null
