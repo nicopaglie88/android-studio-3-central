@@ -597,6 +597,30 @@ class MainActivity : ComponentActivity() {
                 }.getOrNull()
             }
         },
+        // Lotto 657 (LOTTO C): livello Gemini vision — chiave di
+        // Nicola dalle Impostazioni (prefs dedicate, mai nel repo),
+        // chiave SOLO in header x-goog-api-key, mai nell'URL.
+        geminiFetcher = it.evoluzione.evo4.ui.foodchat.GeminiVisionFetcher { apiKey, requestJson ->
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching {
+                    val conn = java.net.URL(
+                        it.evoluzione.evo4.ui.foodchat.geminiGenerateContentUrl()
+                    ).openConnection() as java.net.HttpURLConnection
+                    conn.requestMethod = "POST"
+                    conn.connectTimeout = 15_000
+                    conn.readTimeout = 30_000
+                    conn.doOutput = true
+                    conn.setRequestProperty("Content-Type", "application/json")
+                    conn.setRequestProperty("x-goog-api-key", apiKey)
+                    conn.outputStream.use { it.write(requestJson.toByteArray(Charsets.UTF_8)) }
+                    val stream = if (conn.responseCode in 200..299) conn.inputStream else conn.errorStream
+                    stream?.bufferedReader()?.use { it.readText() }
+                }.getOrNull()
+            }
+        },
+        geminiKeyProvider = {
+            getSharedPreferences("evo4_gemini", MODE_PRIVATE).getString("api_key", null)
+        },
         // Lotto 617 (E4-bis): canale Diagnostica dell'ultima foto
         // alimenti (righe OCR grezze + classificazione), stessa
         // prefs dei crash, leggibile da remoto.
@@ -1329,7 +1353,30 @@ class MainActivity : ComponentActivity() {
                         }
                     } else {
                         val groupsState by settingsGroupsViewModel.state.collectAsState()
+                        // Lotto 657: chiave Gemini di Nicola (prefs
+                        // dedicate sul telefono; qui solo presenza e
+                        // salvataggio/cancellazione, mai il valore in UI).
+                        var geminiKeyPresent by androidx.compose.runtime.remember {
+                            androidx.compose.runtime.mutableStateOf(
+                                it.evoluzione.evo4.ui.foodchat.normalizeGeminiKey(
+                                    getSharedPreferences("evo4_gemini", MODE_PRIVATE).getString("api_key", null)) != null)
+                        }
                         ImpostazioniScreen(currentImpostazioni,
+                            geminiKeyPresent = geminiKeyPresent,
+                            onSaveGeminiKey = { raw ->
+                                val key = it.evoluzione.evo4.ui.foodchat.normalizeGeminiKey(raw)
+                                if (key != null) {
+                                    getSharedPreferences("evo4_gemini", MODE_PRIVATE).edit()
+                                        .putString("api_key", key).apply()
+                                    geminiKeyPresent = true
+                                    true
+                                } else false
+                            },
+                            onClearGeminiKey = {
+                                getSharedPreferences("evo4_gemini", MODE_PRIVATE).edit()
+                                    .remove("api_key").apply()
+                                geminiKeyPresent = false
+                            },
                             onBack = { showImpostazioni = false; altroViewModel.load(); showAltro = true },
                             onSave = { s, w, kg -> impostazioniViewModel.save(s, w, kg) },
                             onSaveProfile = { h, y, s, w -> impostazioniViewModel.saveProfile(h, y, s, w) },
@@ -1913,6 +1960,8 @@ class MainActivity : ComponentActivity() {
                             onFoodChatAnalyzePhotoFixed = { b, fixed -> foodChatViewModel.analyzePhoto(b, fixed) },
                             onFoodChatAnalyzePhotoBarcode = { b, ean -> foodChatViewModel.analyzePhoto(b, null, ean) },
                             onFoodChatAnalyzePhotoBarcodeFixed = { b, fixed, ean -> foodChatViewModel.analyzePhoto(b, fixed, ean) },
+                            onFoodChatAnalyzePhotoFull = { b, ean, b64, mime -> foodChatViewModel.analyzePhoto(b, null, ean, b64, mime) },
+                            onFoodChatAnalyzePhotoFullFixed = { b, fixed, ean, b64, mime -> foodChatViewModel.analyzePhoto(b, fixed, ean, b64, mime) },
                             onFoodChatQuantity = { idx, q -> foodChatViewModel.setQuantity(idx, q) },
                             onFoodChatManual = { idx, k, pr, c, f -> foodChatViewModel.setManualValues(idx, k, pr, c, f) },
                             onFoodChatRemove = { foodChatViewModel.removeLine(it) },

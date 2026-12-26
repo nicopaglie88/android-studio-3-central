@@ -43,6 +43,9 @@ fun DiarioScreen(
     // Lotto 655: foto + EAN dalla scansione barcode dedicata.
     onFoodChatAnalyzePhotoBarcode: (List<String>, String?) -> Unit = { b, _ -> onFoodChatAnalyzePhoto(b) },
     onFoodChatAnalyzePhotoBarcodeFixed: (List<String>, String?, String?) -> Unit = { b, _, _ -> onFoodChatAnalyzePhoto(b) },
+    // Lotto 657: foto completa (blocchi, EAN, base64, mime) per il livello Gemini.
+    onFoodChatAnalyzePhotoFull: (List<String>, String?, String?, String?) -> Unit = { b, ean, _, _ -> onFoodChatAnalyzePhotoBarcode(b, ean) },
+    onFoodChatAnalyzePhotoFullFixed: (List<String>, String?, String?, String?, String?) -> Unit = { b, fixed, ean, _, _ -> onFoodChatAnalyzePhotoBarcodeFixed(b, fixed, ean) },
     onFoodChatQuantity: (Int, Double?) -> Unit = { _, _ -> },
     onFoodChatManual: (Int, Double?, Double?, Double?, Double?) -> Unit = { _, _, _, _, _ -> },
     onFoodChatRemove: (Int) -> Unit = {},
@@ -107,6 +110,7 @@ fun DiarioScreen(
                         onAnalyze = { t -> if (listMealCode != null) onFoodChatAnalyzeFixed(t, listMealCode) else onFoodChatAnalyze(t) },
                         onAnalyzePhoto = { b -> if (listMealCode != null) onFoodChatAnalyzePhotoFixed(b, listMealCode) else onFoodChatAnalyzePhoto(b) },
                         onAnalyzePhotoWithBarcode = { b, ean -> if (listMealCode != null) onFoodChatAnalyzePhotoBarcodeFixed(b, listMealCode, ean) else onFoodChatAnalyzePhotoBarcode(b, ean) },
+                        onAnalyzePhotoFull = { b, ean, b64, mime -> if (listMealCode != null) onFoodChatAnalyzePhotoFullFixed(b, listMealCode, ean, b64, mime) else onFoodChatAnalyzePhotoFull(b, ean, b64, mime) },
                         onSetQuantity = onFoodChatQuantity,
                         onSetManual = onFoodChatManual,
                         onRemoveLine = onFoodChatRemove,
@@ -158,6 +162,7 @@ fun DiarioScreen(
                             onAnalyze = { t -> onFoodChatAnalyzeFixed(t, listMealCode) },
                             onAnalyzePhoto = { b -> onFoodChatAnalyzePhotoFixed(b, listMealCode) },
                             onAnalyzePhotoWithBarcode = { b, ean -> onFoodChatAnalyzePhotoBarcodeFixed(b, listMealCode, ean) },
+                            onAnalyzePhotoFull = { b, ean, b64, mime -> onFoodChatAnalyzePhotoFullFixed(b, listMealCode, ean, b64, mime) },
                             onSetQuantity = onFoodChatQuantity,
                             onSetManual = onFoodChatManual,
                             onRemoveLine = onFoodChatRemove,

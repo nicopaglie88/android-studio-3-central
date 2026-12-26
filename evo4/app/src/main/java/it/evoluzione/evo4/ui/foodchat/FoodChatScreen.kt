@@ -65,6 +65,11 @@ fun FoodChatCard(
     // Lotto 655: foto + EAN dalla scansione barcode dedicata sulla
     // stessa immagine (rotta barcode prima dell'OCR nel ViewModel).
     onAnalyzePhotoWithBarcode: (List<String>, String?) -> Unit = { blocks, _ -> onAnalyzePhoto(blocks) },
+    // Lotto 657: foto completa per il secondo livello Gemini
+    // (blocchi, EAN, immagine base64, mime) — usata solo se la
+    // rotta barcode non risolve e Nicola ha salvato la sua chiave.
+    onAnalyzePhotoFull: (List<String>, String?, String?, String?) -> Unit =
+        { blocks, ean, _, _ -> onAnalyzePhotoWithBarcode(blocks, ean) },
     fixedMealType: String? = null,
 ) {
     var text by remember { mutableStateOf("") }
@@ -82,6 +87,16 @@ fun FoodChatCard(
     // modificabile prima di «Analizza»; se non disponibile, dichiarato.
     val context = LocalContext.current
     var pendingCameraUri by remember { mutableStateOf<Uri?>(null) }
+    // Lotto 657: bytes dell'immagine per l'eventuale livello
+    // Gemini (letti una volta sola, solo in memoria; oltre ~10 MB
+    // si rinuncia e resta l'OCR sul telefono, dichiarato dal
+    // percorso a valle che non riceve l'immagine).
+    fun readImageForGemini(uri: Uri): Pair<String?, String?> = try {
+        val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+        if (bytes == null || bytes.size > 10_000_000) null to null
+        else android.util.Base64.encodeToString(bytes, android.util.Base64.NO_WRAP) to
+            (context.contentResolver.getType(uri) ?: "image/jpeg")
+    } catch (e: Exception) { null to null }
     fun handleOcrImage(uri: Uri) {
         // Lotto 655 (esito Diagnostica 918): PRIMA la scansione
         // CODICE A BARRE dedicata sulla foto — se da' un EAN, la
@@ -99,7 +114,8 @@ fun FoodChatCard(
                     // (etichetta o analisi) arriva dallo stato.
                     inputStatus = ocrChatStatusText(blocks)
                     if (ocrBlocksToChatText(blocks).isNotBlank() || ean != null) {
-                        onAnalyzePhotoWithBarcode(blocks, ean)
+                        val (b64, mime) = readImageForGemini(uri)
+                        onAnalyzePhotoFull(blocks, ean, b64, mime)
                     }
                 } else if (ean != null) {
                     // OCR fallito ma codice letto: la rotta barcode

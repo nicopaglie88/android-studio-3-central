@@ -35,6 +35,13 @@ fun ImpostazioniScreen(
     onSave: (stepGoal: String, weeklyWorkouts: String, weightGoal: String) -> Unit = { _, _, _ -> },
     onSaveProfile: (heightCm: String, birthYear: String, sex: String, waistCm: String) -> Unit = { _, _, _, _ -> },
     onSaveMacroGoals: (protein: String, carbs: String, fat: String) -> Unit = { _, _, _ -> },
+    // Lotto 657 (LOTTO C): chiave Gemini personale di Nicola per la
+    // lettura foto della chat alimenti (secondo livello, dopo il
+    // codice a barre). Qui arrivano solo presenza e azioni: il
+    // valore salvato non viene mai mostrato in questa schermata.
+    geminiKeyPresent: Boolean = false,
+    onSaveGeminiKey: (String) -> Boolean = { false },
+    onClearGeminiKey: () -> Unit = {},
     groupsState: SettingsGroupsUiState? = null,
     onSetGroupsQuery: (String) -> Unit = {},
     onClearGroupsQuery: () -> Unit = {},
@@ -134,6 +141,47 @@ fun ImpostazioniScreen(
                     modifier = Modifier.clickable { onSaveMacroGoals(proteinGoal, carbsGoal, fatGoal) })
                 val msg = state.savedMessage
                 if (msg != null) {
+                    Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
+                    Text(msg, style = MaterialTheme.typography.bodySmall, color = EvoTokens.Gold)
+                }
+            }
+            // Lotto 657: scheda chiave Gemini — davanti perche' e'
+            // un'impostazione d'uso (la chat foto la usa da sola a
+            // ogni foto che il codice a barre non risolve).
+            Column(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.Surface).padding(AppDensity.CARD_PADDING_DP.dp),
+            ) {
+                var geminiKeyDraft by remember { mutableStateOf("") }
+                var geminiMsg by remember { mutableStateOf<String?>(null) }
+                Text("Gemini per le foto degli alimenti", style = MaterialTheme.typography.titleMedium,
+                    color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
+                Text(it.evoluzione.evo4.ui.foodchat.geminiKeyStatusText(geminiKeyPresent),
+                    style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver)
+                Text("Quando la salvi, le foto che il codice a barre non risolve vengono inviate a Google Gemini per leggere prodotto e valori per 100 g. La chiave resta solo su questo telefono.",
+                    style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
+                Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
+                OutlinedTextField(geminiKeyDraft, { geminiKeyDraft = it.trim() },
+                    label = { Text("Chiave Gemini (Google AI Studio, gratuita)") },
+                    singleLine = true, modifier = Modifier.fillMaxWidth())
+                Spacer(Modifier.height(AppDensity.CARD_SPACING_DP.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(AppDensity.SCREEN_V_PADDING_DP.dp)) {
+                    Text("Salva chiave", style = MaterialTheme.typography.labelLarge, color = EvoTokens.Primary,
+                        modifier = Modifier.clickable {
+                            geminiMsg = if (onSaveGeminiKey(geminiKeyDraft)) {
+                                geminiKeyDraft = ""
+                                "Chiave salvata su questo telefono."
+                            } else "Chiave non valida: controlla di averla copiata tutta, senza spazi."
+                        })
+                    if (geminiKeyPresent) {
+                        Text("Rimuovi chiave", style = MaterialTheme.typography.labelLarge, color = EvoTokens.SilverDim,
+                            modifier = Modifier.clickable {
+                                onClearGeminiKey()
+                                geminiMsg = "Chiave rimossa: la chat foto torna a codice a barre e lettura sul telefono."
+                            })
+                    }
+                }
+                geminiMsg?.let { msg ->
                     Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
                     Text(msg, style = MaterialTheme.typography.bodySmall, color = EvoTokens.Gold)
                 }

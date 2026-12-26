@@ -65,6 +65,10 @@ class FoodChatViewModel(
     private val webFetcher: OpenFoodFactsFetcher? = null,
     /** Lotto 655: fetcher OFF per CODICE a barre (API product); null = rotta barcode non collegata. */
     private val productFetcher: OpenFoodFactsProductFetcher? = null,
+    /** Lotto 657: fetcher Gemini vision (secondo livello foto); null = livello non collegato. */
+    private val geminiFetcher: GeminiVisionFetcher? = null,
+    /** Lotto 657: chiave Gemini di Nicola dalle Impostazioni; null/vuota = livello saltato in silenzio. */
+    private val geminiKeyProvider: () -> String? = { null },
     /** Lotto 617 (E4-bis): canale Diagnostica dell'ultima foto (righe OCR grezze + classificazione). */
     private val photoDiagnosticHook: ((String) -> Unit)? = null,
 ) : ViewModel() {
@@ -175,21 +179,22 @@ class FoodChatViewModel(
      * o fetcher non collegato -> percorso OCR attuale invariato
      * ([analyzePhotoOcr]).
      */
-    fun analyzePhoto(blocks: List<String>, fixedMealType: String? = null, barcodeEan: String? = null) {
+    fun analyzePhoto(blocks: List<String>, fixedMealType: String? = null, barcodeEan: String? = null,
+                     imageBase64: String? = null, imageMimeType: String? = null) {
         val ean = barcodeEan?.let { raw -> it.evoluzione.evo4.ui.barcode.parseBarcode(raw).gtin }
             ?: extractBarcodeFromBlocks(blocks)
         val fetcher = productFetcher
         if (ean == null || fetcher == null) {
-            analyzePhotoOcr(blocks, fixedMealType)
+            tryGeminiOrOcr(blocks, fixedMealType, imageBase64, imageMimeType)
             return
         }
         viewModelScope.launch {
             val json = try { fetcher.productJson(ean) } catch (e: Exception) { null }
             val result = parseOpenFoodFactsProduct(json, ean)
             if (result.status != BarcodeProductStatus.FOUND || result.proposal == null) {
-                // Prodotto assente/senza valori o rete muta: percorso
-                // OCR attuale, come se il barcode non ci fosse.
-                analyzePhotoOcr(blocks, fixedMealType)
+                // Prodotto assente/senza valori o rete muta: secondo
+                // livello Gemini (lotto 657), poi OCR attuale.
+                tryGeminiOrOcr(blocks, fixedMealType, imageBase64, imageMimeType)
                 return@launch
             }
             val proposal = result.proposal
@@ -197,6 +202,50 @@ class FoodChatViewModel(
                 // Diagnostica onesta: la classificazione registrata
                 // resta quella OCR reale dei blocchi; la proposta
                 // qui nasce dal codice a barre, dichiarato nello stato.
+                photoDiagnosticHook?.invoke(
+                    ocrDiagnosticText(blocks, classifyPhotoBlocks(blocks).kind, System.currentTimeMillis()))
+            } catch (_: Exception) { /* la diagnostica non deve mai rompere la chat */ }
+            val registered = registerChatPhoto(photos, PhotoPhotoKind.LABEL, proposal, null)
+            photos = registered.first
+            stickyUnreadable = false
+            pendingLabel = proposal
+            pendingPackagingName = null
+            if (fixedMealType != null) { mealType = fixedMealType; mealMissing = false }
+            lines = listOf(labelChatLine(proposal))
+            parseStatus = result.statusText
+            webResults = emptyList(); webResultsIndex = -1; webStatus = null
+            _state.value = current()
+        }
+    }
+
+    /**
+     * Lotto 657 (LOTTO C): SECONDO LIVELLO foto — se la rotta
+     * barcode non ha prodotto una proposta, e se Nicola ha salvato
+     * la sua chiave Gemini nelle Impostazioni e l'immagine e'
+     * disponibile, Gemini legge la foto (uscita strutturata per
+     * 100 g, proposta «letta da Gemini» come le altre fonti).
+     * Chiave assente, fetcher non collegato, immagine assente,
+     * rete muta, rifiuto o valori inutilizzabili: si scende
+     * all'OCR integrato SENZA blocchi (analyzePhotoOcr invariato).
+     */
+    private fun tryGeminiOrOcr(blocks: List<String>, fixedMealType: String?,
+                               imageBase64: String?, imageMimeType: String?) {
+        val fetcher = geminiFetcher
+        val key = normalizeGeminiKey(geminiKeyProvider())
+        val requestJson = buildGeminiRequestJson(imageBase64, imageMimeType)
+        if (fetcher == null || key == null || requestJson == null) {
+            analyzePhotoOcr(blocks, fixedMealType)
+            return
+        }
+        viewModelScope.launch {
+            val json = try { fetcher.generateJson(key, requestJson) } catch (e: Exception) { null }
+            val result = parseGeminiResponse(json)
+            if (result.status != GeminiVisionStatus.FOUND || result.proposal == null) {
+                analyzePhotoOcr(blocks, fixedMealType)
+                return@launch
+            }
+            val proposal = result.proposal
+            try {
                 photoDiagnosticHook?.invoke(
                     ocrDiagnosticText(blocks, classifyPhotoBlocks(blocks).kind, System.currentTimeMillis()))
             } catch (_: Exception) { /* la diagnostica non deve mai rompere la chat */ }
