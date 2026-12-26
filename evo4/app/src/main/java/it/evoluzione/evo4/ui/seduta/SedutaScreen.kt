@@ -105,30 +105,52 @@ fun SedutaScreen(
                     color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
             }
             // Riga viva: battito · tempo seduta · pausa (quando attiva).
+            // G8 (rilievo a vista 2026-12-26 13:09): con battito+tempo+pausa
+            // sulla stessa riga il «+30s» finiva schiacciato in una colonna
+            // strettissima (testo impilato un carattere per riga). Ora la
+            // pausa ha la sua riga dedicata sotto, con azioni a chip larghe
+            // e testi mai a capo.
             val restRemaining = restEndsAtMs?.let { ((it - nowMs) / 1000).coerceAtLeast(0) }
-            Row(
+            Column(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.HeroBg)
                     .padding(horizontal = AppDensity.CARD_PADDING_DP.dp, vertical = 10.dp),
-                horizontalArrangement = Arrangement.spacedBy(AppDensity.INNER_GAP_DP.dp),
-                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Text(hrLiveText ?: "♥ — bpm", style = MaterialTheme.typography.bodyMedium.copy(fontSize = AppDensity.BODY_SP.sp),
-                    color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
-                startedMs?.let {
-                    Text("⏱ ${GymSessionLogic.elapsedText((nowMs - it) / 1000)}",
-                        style = MaterialTheme.typography.bodyMedium.copy(fontSize = AppDensity.BODY_SP.sp), color = EvoTokens.SilverDim)
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(AppDensity.INNER_GAP_DP.dp),
+                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                ) {
+                    Text(hrLiveText ?: "♥ — bpm", style = MaterialTheme.typography.bodyMedium.copy(fontSize = AppDensity.BODY_SP.sp),
+                        color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
+                    startedMs?.let {
+                        Text("⏱ ${GymSessionLogic.elapsedText((nowMs - it) / 1000)}",
+                            style = MaterialTheme.typography.bodyMedium.copy(fontSize = AppDensity.BODY_SP.sp), color = EvoTokens.SilverDim)
+                    }
+                    Spacer(Modifier.weight(1f))
+                    if (restRemaining != null && restRemaining > 0) {
+                        Text(GymSessionLogic.restText(restRemaining),
+                            style = MaterialTheme.typography.bodyMedium.copy(fontSize = AppDensity.BODY_SP.sp),
+                            color = EvoTokens.Primary, fontWeight = FontWeight.Bold, softWrap = false)
+                    }
                 }
-                Spacer(Modifier.weight(1f))
                 if (restRemaining != null && restRemaining > 0) {
-                    Text(GymSessionLogic.restText(restRemaining),
-                        style = MaterialTheme.typography.bodyMedium.copy(fontSize = AppDensity.BODY_SP.sp),
-                        color = EvoTokens.Primary, fontWeight = FontWeight.Bold)
-                    Text("+30s", style = MaterialTheme.typography.bodyMedium.copy(fontSize = AppDensity.BODY_SP.sp),
-                        color = EvoTokens.Primary, fontWeight = FontWeight.Bold,
-                        modifier = Modifier.clickable { onRestAdd30() })
-                    Text("Salta", style = MaterialTheme.typography.bodyMedium.copy(fontSize = AppDensity.BODY_SP.sp),
-                        color = EvoTokens.Silver, fontWeight = FontWeight.Bold,
-                        modifier = Modifier.clickable { onRestSkip() })
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(AppDensity.INNER_GAP_DP.dp),
+                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                    ) {
+                        Text("+30s", style = MaterialTheme.typography.bodyMedium.copy(fontSize = AppDensity.BODY_SP.sp),
+                            color = EvoTokens.Primary, fontWeight = FontWeight.Bold, softWrap = false,
+                            modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(EvoTokens.SurfaceAlt)
+                                .clickable { onRestAdd30() }
+                                .padding(horizontal = 14.dp, vertical = 6.dp))
+                        Text("Salta", style = MaterialTheme.typography.bodyMedium.copy(fontSize = AppDensity.BODY_SP.sp),
+                            color = EvoTokens.Silver, fontWeight = FontWeight.Bold, softWrap = false,
+                            modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(EvoTokens.SurfaceAlt)
+                                .clickable { onRestSkip() }
+                                .padding(horizontal = 14.dp, vertical = 6.dp))
+                    }
                 }
             }
             // Esercizio CORRENTE in card evidenziata.
