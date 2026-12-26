@@ -176,7 +176,6 @@ class FoodChatViewModel(
         // dai messaggi successivi per numero o per riferimento.
         val registered = registerChatPhoto(photos, cls.kind, cls.label, cls.packagingName)
         photos = registered.first
-        val declaration = registered.second.declarationText()
         if (cls.kind != PhotoPhotoKind.LABEL_UNREADABLE) stickyUnreadable = false
         when (cls.kind) {
             PhotoPhotoKind.LABEL -> {
@@ -229,14 +228,11 @@ class FoodChatViewModel(
                 _state.value = current(parseStatus)
             }
         }
-        // La dichiarazione «Foto N caricata» resta in testa all'esito,
-        // qualunque ramo lo abbia prodotto (anche l'analisi testuale).
-        val currentStatus = parseStatus
-        if (currentStatus != null && !currentStatus.startsWith("Foto ")) {
-            parseStatus = declaration + "\n" + currentStatus
-        } else if (currentStatus == null) {
-            parseStatus = declaration
-        }
+        // Lotto 650: la dichiarazione «Foto N caricata» NON si
+        // antepone piu' allo stato: la schermata la rende gia' dagli
+        // oggetti foto dello stato (chatPhotos/photoDeclarations,
+        // lotti 619/633) — anteporla la stampava DUE volte (riga foto
+        // + testa dello stato). Lo stato resta l'esito del solo ramo.
         _state.value = current(parseStatus)
     }
 
@@ -305,8 +301,12 @@ class FoodChatViewModel(
                 }
                 if (refPhoto != null) {
                     if (fixedMealType != null) { mealType = fixedMealType; mealMissing = false }
-                    parseStatus = "Foto ${refPhoto.number} caricata ma senza una tabella letta: non posso legare la quantita' a quella foto. " +
-                        "Fotografa la tabella nutrizionale oppure scrivi nome e quantita' del cibo."
+                    // Lotto 650: rifiuto canonico UNICO (photoRefusalStatus):
+                    // per una foto senza tabella resta lo stesso testo di
+                    // stop gia' mostrato al caricamento, mai un secondo
+                    // messaggio di binding (duplicazione vista sul campo
+                    // 902, screenshot 16:23).
+                    parseStatus = photoRefusalStatus(refPhoto) ?: parseStatus
                     _state.value = current(parseStatus)
                     return
                 }

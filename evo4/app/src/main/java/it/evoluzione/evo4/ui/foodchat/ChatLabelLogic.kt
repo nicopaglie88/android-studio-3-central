@@ -314,6 +314,27 @@ const val PHOTO_NO_TABLE_STOP_TEXT: String =
         "NON viene trattato come un alimento. Fotografa la tabella nutrizionale, oppure scrivi i cibi nel testo."
 
 /**
+ * Lotto 650 (difetto da collaudo 902, screenshot Nicola 2026-12-26
+ * 16:23): il rifiuto per una foto SENZA tabella deve uscire UNA
+ * VOLTA SOLA. Dopo «Analizza» su un riferimento a quella foto
+ * («200g della foto») uscivano DUE testi di rifiuto: lo STOP della
+ * foto (631) + un secondo testo di binding scritto apposta nel
+ * ViewModel. Qui il rifiuto canonico per tipo di foto: il ramo di
+ * binding lo riusa IDENTICO, cosi' dopo Analizza resta a video lo
+ * stesso unico messaggio gia' mostrato al caricamento — nessun
+ * secondo rifiuto. Null = la foto ha una tabella (LABEL): il
+ * binding procede con la proposta.
+ */
+fun photoRefusalStatus(photo: ChatPhoto): String? = when (photo.kind) {
+    PhotoPhotoKind.LABEL -> null
+    PhotoPhotoKind.FREE_TEXT -> PHOTO_NO_TABLE_STOP_TEXT
+    PhotoPhotoKind.LABEL_UNREADABLE -> LABEL_UNREADABLE_TEXT
+    PhotoPhotoKind.PACKAGING ->
+        "Foto ${photo.number} caricata ma senza una tabella letta: non posso legare la quantita' a quella foto. " +
+            "Fotografa la tabella nutrizionale oppure scrivi nome e quantita' del cibo."
+}
+
+/**
  * Lotto 633 (direttiva di Nicola del 2026-12-26 15:19): la foto
  * caricata si deve poter ELIMINARE dalla chat. Rimozione per numero:
  * la foto sparisce dagli oggetti della sessione (non piu'
