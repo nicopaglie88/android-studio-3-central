@@ -27,6 +27,15 @@ package it.evoluzione.evo4.ui.impostazioni
  *   restano quelle esistenti (collegamento dichiarato a parte).
  */
 
+/**
+ * Lotto 627 (audit ottimizzazioni 2026-12-26 13:51): i gruppi
+ * «Impostazioni quotidiane» sono impalcatura da checklist, non
+ * impostazioni d'uso quotidiano: in Impostazioni vivono dietro questa
+ * unica intestazione di AREA TECNICA, chiusa di default; nulla e'
+ * eliminato e gli stati dichiarati restano salvati come prima.
+ */
+const val SETTINGS_GROUPS_TECH_LABEL = "Area tecnica — Impostazioni quotidiane"
+
 enum class SettingsEntryState(val label: String) {
     CONFIGURED("Impostata"),
     DEFAULT("Predefinita dichiarata"),

@@ -139,7 +139,26 @@ fun ImpostazioniScreen(
                 }
             }
             if (groupsState != null) {
-                SettingsGroupsSection(groupsState, onSetGroupsQuery, onClearGroupsQuery, onSetEntryState, onRemoveEntryState)
+                // Lotto 627: i gruppi checklist vivono in AREA TECNICA,
+                // chiusa di default — davanti restano solo Obiettivi e
+                // Profilo, le impostazioni d'uso quotidiano.
+                var techOpen by remember { mutableStateOf(false) }
+                Column(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.Surface)
+                        .clickable { techOpen = !techOpen }
+                        .padding(AppDensity.CARD_PADDING_DP.dp),
+                ) {
+                    Row {
+                        Text(SETTINGS_GROUPS_TECH_LABEL, style = MaterialTheme.typography.titleMedium,
+                            color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
+                        Spacer(Modifier.weight(1f))
+                        Text(if (techOpen) "Chiudi ›" else "Apri ›", style = MaterialTheme.typography.bodySmall,
+                            color = EvoTokens.Primary)
+                    }
+                }
+                if (techOpen) {
+                    SettingsGroupsSection(groupsState, onSetGroupsQuery, onClearGroupsQuery, onSetEntryState, onRemoveEntryState)
+                }
             }
         }
     }
