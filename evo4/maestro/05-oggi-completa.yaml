@@ -1,0 +1,14 @@
+# Maestro M5 (SPEC-CATEGORIA-A-TEST-VISIVI §4.1) — Oggi completa:
+# tutte le sezioni della Home raggiungibili e visibili in sequenza
+# scorrendo. Regressione per «oggi fermo a ieri» e sezioni sparite.
+# Sede A: emulatore in CI. Sede B: Yoghi Remote sull'S25 (dati veri).
+appId: it.evoluzione.evo4
+---
+- launchApp
+- assertVisible: "CORPO"
+- scrollUntilVisible:
+    element:
+      text: "ATTIVITÀ"
+      direction: DOWN
+- assertVisible: "ATTIVITÀ"
+- takeScreenshot: m5-oggi-completa

@@ -1,0 +1,17 @@
+# Maestro M1 (SPEC-CATEGORIA-A-TEST-VISIVI §4.1) — flusso-regressione
+# del guasto 897 sull'APK vera: la Dashboard deve scorrere fino in
+# fondo e l'ultima riga Sonno · Salute deve diventare visibile.
+# Sede A: emulatore in CI (job maestro-emulator, workflow_dispatch).
+# Sede B: stessa sequenza rieseguibile via Yoghi Remote sull'S25.
+appId: it.evoluzione.evo4
+---
+- launchApp
+- assertVisible: "CORPO"
+- tapOn: "Dashboard"
+- assertVisible: "Bilancio"
+- scrollUntilVisible:
+    element:
+      text: ".*SpO2.*"
+      direction: DOWN
+- assertVisible: ".*SpO2.*"
+- takeScreenshot: m1-dashboard-fondo
