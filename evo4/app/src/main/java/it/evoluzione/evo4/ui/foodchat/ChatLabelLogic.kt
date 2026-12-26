@@ -72,7 +72,7 @@ data class LabelPhotoProposal(
     }
 }
 
-enum class PhotoPhotoKind { LABEL, PACKAGING, FREE_TEXT }
+enum class PhotoPhotoKind { LABEL, PACKAGING, FREE_TEXT, LABEL_UNREADABLE }
 
 data class PhotoClassification(
     val kind: PhotoPhotoKind,
@@ -88,7 +88,27 @@ private val NUTRIENT_WORDS = listOf(
     "energia", "energy", "kcal", "proteine", "protein", "carboidrati", "carbohydrate",
     "grassi", "fat", "zuccheri", "sugars", "fibre", "fiber", "sale", "salt", "sodio",
     "sodium", "porzione", "valori nutrizionali", "nutrition",
+    // Lotto 612 (E4): tedesco — le etichette di Nicola sono spesso DE/IT.
+    "brennwert", "energie", "fett", "gesättigte", "kohlenhydrate", "zucker",
+    "eiweiß", "eiweiss", "salz", "ballaststoffe", "natrium", "nährwert",
 )
+
+/** Testo onesto quando una foto sembra una tabella ma non si legge (lotto 612). */
+const val LABEL_UNREADABLE_TEXT =
+    "Tabella nutrizionale non letta: riprova con una foto più dritta e vicina alla tabella. " +
+        "Non uso analisi generica su una tabella che non ho letto."
+
+/**
+ * Lotto 612: una foto «sembra una tabella» se contiene almeno 2 parole
+ * nutriente DISTINTE (IT/EN/DE) e almeno un numero. Serve a dichiarare
+ * il fallimento invece di cadere nell'analisi generica silenziosa.
+ */
+fun looksLikeLabelTable(lines: List<String>): Boolean {
+    val joined = lines.joinToString(" ").lowercase()
+    if (joined.none { it.isDigit() }) return false
+    val distinct = NUTRIENT_WORDS.filter { it != "nährwert" }.count { joined.contains(it) }
+    return distinct >= 2 || joined.contains("valori nutrizionali") || joined.contains("nährwert")
+}
 
 /** Nome prodotto da una foto confezione: prima riga con lettere che non sia una riga nutriente. */
 fun packagingNameFromLines(lines: List<String>): String? =
@@ -124,6 +144,12 @@ fun classifyPhotoBlocks(blocks: List<String>): PhotoClassification {
             null,
             ocrBlocksToChatText(blocks),
         )
+    }
+    // Lotto 612: tabella presente nelle parole ma NON letta dal parser
+    // (o letta troppo poco) -> fallimento onesto dichiarato, MAI
+    // analisi generica silenziosa sul testo della tabella.
+    if (looksLikeLabelTable(lines)) {
+        return PhotoClassification(PhotoPhotoKind.LABEL_UNREADABLE, null, null, ocrBlocksToChatText(blocks))
     }
     // Confezione: poche righe, nome breve, NESSUNA quantita' e nessun
     // pasto nel testo (altrimenti e' uno screen/testo libero e resta

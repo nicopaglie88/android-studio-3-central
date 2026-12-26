@@ -95,9 +95,13 @@ fun DiarioScreen(
                 Text("Opzione 1 · Chat", style = MaterialTheme.typography.titleSmall,
                     color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
                 foodChatState?.let { chat ->
+                    // Lotto 612 (E4): il pasto scelto nella Lista pasti
+                    // lega ANCHE questa chat (opzione 1), non solo la chat
+                    // dell'opzione 2: un pasto gia' scelto non si richiede
+                    // mai nel testo.
                     it.evoluzione.evo4.ui.foodchat.FoodChatCard(chat,
-                        onAnalyze = onFoodChatAnalyze,
-                        onAnalyzePhoto = onFoodChatAnalyzePhoto,
+                        onAnalyze = { t -> if (listMealCode != null) onFoodChatAnalyzeFixed(t, listMealCode) else onFoodChatAnalyze(t) },
+                        onAnalyzePhoto = { b -> if (listMealCode != null) onFoodChatAnalyzePhotoFixed(b, listMealCode) else onFoodChatAnalyzePhoto(b) },
                         onSetQuantity = onFoodChatQuantity,
                         onSetManual = onFoodChatManual,
                         onRemoveLine = onFoodChatRemove,
@@ -105,7 +109,8 @@ fun DiarioScreen(
                         onSearchWeb = onFoodChatSearchWeb,
                         onConfirmWeb = onFoodChatConfirmWeb,
                         onRejectWeb = onFoodChatRejectWeb,
-                        onSelectWebProposal = onFoodChatSelectWeb)
+                        onSelectWebProposal = onFoodChatSelectWeb,
+                        fixedMealType = listMealCode)
                 }
 
                 // OPZIONE 2 · LISTA PASTI

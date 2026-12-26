@@ -51,6 +51,12 @@ import it.evoluzione.evo4.ui.home.fmtIntIT
 
 const val DEFAULT_PROPOSAL_GRAMS: Double = 100.0
 
+/** Parole che non sono mai un alimento (lotto 612, E4). */
+val NON_FOOD_WORDS: Set<String> = setOf(
+    "foto", "etichetta", "questo", "questa", "quello", "quella",
+    "photo", "label", "immagine", "tabella",
+)
+
 private fun per100(value: Double?, quantity: Double): Double? =
     value?.let { it * 100.0 / quantity }
 
@@ -242,6 +248,10 @@ fun parseFoodChat(text: String, catalog: List<FoodItemRecord>): FoodChatParse {
         if (seg.isBlank()) continue
         val parts = parseSegment(seg)
         if (parts == null) { rejected++; continue }
+        // Lotto 612 (E4): «foto», «etichetta», «questo» e simili NON sono
+        // mai nomi di cibo (collaudo 2026-12-26: «colazione 200g foto»
+        // aveva proposto l'alimento «foto» dal database).
+        if (normalizeFoodText(parts.name) in NON_FOOD_WORDS) { rejected++; continue }
         val match = searchFoods(catalog, parts.name).results.firstOrNull()
         lines += FoodChatLine(
             requestedName = parts.name,
@@ -472,7 +482,11 @@ data class FoodChatMealParse(
  */
 fun parseFoodChatWithMeal(text: String, catalog: List<FoodItemRecord>, fixedMealType: String? = null): FoodChatMealParse {
     if (fixedMealType != null && MEAL_TYPES.any { it.first == fixedMealType }) {
-        val parse = parseFoodChat(text, catalog)
+        // Lotto 612 (E4): col pasto fissato, un'eventuale parola-pasto nel
+        // testo viene comunque tolta dall'analisi (non diventa un cibo e
+        // non «ri-chiede» il pasto): il pasto scelto vince sempre.
+        val cleaned = detectMealInText(text).cleanedText
+        val parse = parseFoodChat(cleaned, catalog)
         return FoodChatMealParse(parse, fixedMealType, false,
             parse.statusText + " · pasto: " + mealTypeLabel(fixedMealType))
     }

@@ -153,6 +153,12 @@ fun FoodChatCard(
                 Text(line, style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
             }
         }
+        // Lotto 612 (E4): il pasto fissato si vede in TESTA alla chat,
+        // prima di scrivere o fotografare — mai richiesto di nuovo.
+        if (fixedMealType != null) {
+            Text("Pasto fissato: ${it.evoluzione.evo4.ui.diario.mealTypeLabel(fixedMealType)}",
+                style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
+        }
         state.historySyncText?.let {
             Text(it, style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
         }

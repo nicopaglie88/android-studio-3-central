@@ -129,23 +129,71 @@ private val NUMBER_REGEX = Regex("""(\d+(?:[.,]\d+)?)""")
 private data class NutrientRule(val key: String, val keywords: List<String>)
 
 private val NUTRIENT_RULES = listOf(
-    NutrientRule("saturated", listOf("saturi", "saturated")),
-    NutrientRule("sugars", listOf("zuccheri", "sugars", "of which sugars")),
-    NutrientRule("kcal", listOf("energia", "energy", "kcal", "calorie")),
-    NutrientRule("protein", listOf("proteine", "protein", "proteins")),
-    NutrientRule("carbs", listOf("carboidrati", "carbohydrate", "carbohydrates")),
-    NutrientRule("fat", listOf("grassi", "fat", "total fat")),
-    NutrientRule("fiber", listOf("fibre", "fiber", "fibre alimentari")),
-    NutrientRule("sodium", listOf("sodio", "sodium")),
-    NutrientRule("salt", listOf("sale", "salt")),
+    NutrientRule("saturated", listOf("saturi", "saturated", "gesättigte fettsäuren", "gesättigte", "davon gesättigte")),
+    NutrientRule("sugars", listOf("zuccheri", "sugars", "of which sugars", "davon zucker", "zucker")),
+    NutrientRule("kcal", listOf("energia", "energy", "kcal", "calorie", "brennwert", "energie")),
+    NutrientRule("protein", listOf("proteine", "protein", "proteins", "eiweiß", "eiweiss")),
+    NutrientRule("carbs", listOf("carboidrati", "carbohydrate", "carbohydrates", "kohlenhydrate")),
+    NutrientRule("fat", listOf("grassi", "fat", "total fat", "fett")),
+    NutrientRule("fiber", listOf("fibre", "fiber", "fibre alimentari", "ballaststoffe")),
+    NutrientRule("sodium", listOf("sodio", "sodium", "natrium")),
+    NutrientRule("salt", listOf("sale", "salt", "salz")),
     NutrientRule("portion", listOf("porzione", "portion", "per porzione")),
-    NutrientRule("cholesterol", listOf("colesterolo", "cholesterol")),
-    NutrientRule("potassium", listOf("potassio", "potassium")),
-    NutrientRule("calcium", listOf("calcio", "calcium")),
-    NutrientRule("iron", listOf("ferro", "iron")),
+    NutrientRule("cholesterol", listOf("colesterolo", "cholesterol", "cholesterin")),
+    NutrientRule("potassium", listOf("potassio", "potassium", "kalium")),
+    NutrientRule("calcium", listOf("calcio", "calcium", "kalzium")),
+    NutrientRule("iron", listOf("ferro", "iron", "eisen")),
     NutrientRule("magnesium", listOf("magnesio", "magnesium")),
-    NutrientRule("zinc", listOf("zinco", "zinc")),
+    NutrientRule("zinc", listOf("zinco", "zinc", "zink")),
 )
+
+/**
+ * Lotto 612 (E4, collaudo reale 2026-12-26): PRE-RIPARAZIONE delle
+ * righe OCR frammentate. Su un vasetto curvo ML Kit spezza nome e
+ * valore su righe separate («Fett» / «0,4 g») e spezza l'energia
+ * («286 kJ /» / «68 kcal»): il parser storico, che esige nome+numero
+ * sulla stessa riga, salvava solo le kcal e la tabella cadeva.
+ * Riparazioni deterministiche, mai valori inventati:
+ * - una riga di SOLO valore (numero + unita', es. «0,4 g» o
+ *   «286 kJ / 68 kcal») si riattacca alla riga precedente se quella
+ *   e' una riga nutriente SENZA numero;
+ * - una riga che finisce con «/» si ricompone con la successiva;
+ * - una riga nutriente senza numero seguita da una riga che INIZIA
+ *   con un numero viene unita a quella (nome e valore separati ma
+ *   valore con altro testo, es. «Eiweiß» / «12,4 g pro 100 g»).
+ */
+fun repairLabelLines(lines: List<String>): List<String> {
+    fun isValueOnly(line: String): Boolean {
+        val rest = line.lowercase()
+            .replace(Regex("""\d+(?:[.,]\d+)?"""), " ")
+            .replace(Regex("""\b(kj|kcal|mg|g|kg|ml|%)\b"""), " ")
+            .replace(Regex("""[/·.,\s-]"""), "")
+        return rest.isEmpty() && line.any { it.isDigit() }
+    }
+    fun nutrientRuleOf(line: String) =
+        NUTRIENT_RULES.firstOrNull { r -> r.keywords.any { line.lowercase().contains(it) } }
+    fun hasNumber(line: String) = line.any { it.isDigit() }
+    val out = mutableListOf<String>()
+    for (raw in lines) {
+        val line = raw.trim()
+        if (line.isEmpty()) continue
+        val prev = out.lastOrNull()
+        when {
+            prev != null && prev.trimEnd().endsWith("/") -> {
+                out[out.lastIndex] = (prev.trimEnd().trimEnd('/') + " / " + line).replace(Regex("""\s+"""), " ").trim()
+            }
+            prev != null && isValueOnly(line) && nutrientRuleOf(prev) != null && !hasNumber(prev) -> {
+                out[out.lastIndex] = "$prev $line"
+            }
+            prev != null && nutrientRuleOf(prev) != null && !hasNumber(prev) &&
+                hasNumber(line) && line.first().isDigit() -> {
+                out[out.lastIndex] = "$prev $line"
+            }
+            else -> out += line
+        }
+    }
+    return out
+}
 
 /**
  * Interpreta le righe OCR di UNA etichetta in un candidato da
@@ -153,7 +201,8 @@ private val NUTRIENT_RULES = listOf(
  * intervallo = non riconosciuta, testo conservato; nessun nutriente
  * letto = nessun candidato, mai un alimento inventato.
  */
-fun parseLabelLines(lines: List<String>): LabelParseResult {
+fun parseLabelLines(inputLines: List<String>): LabelParseResult {
+    val lines = repairLabelLines(inputLines)
     val unrecognized = mutableListOf<String>()
     var name: String? = null
     val values = mutableMapOf<String, Double>()

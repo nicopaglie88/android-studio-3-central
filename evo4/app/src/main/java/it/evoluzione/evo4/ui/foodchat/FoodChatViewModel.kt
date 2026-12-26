@@ -176,6 +176,13 @@ class FoodChatViewModel(
                     _state.value = current(parseStatus)
                 }
             }
+            PhotoPhotoKind.LABEL_UNREADABLE -> {
+                // Lotto 612 (E4): tabella intuita ma non letta ->
+                // dichiarazione onesta, nessuna analisi generica.
+                if (fixedMealType != null) { mealType = fixedMealType; mealMissing = false }
+                parseStatus = LABEL_UNREADABLE_TEXT
+                _state.value = current(parseStatus)
+            }
             PhotoPhotoKind.FREE_TEXT -> {
                 if (cls.joinedText.isBlank()) {
                     parseStatus = "Nessun testo letto dalla foto: riprova con una foto piu' nitida o scrivi i cibi."
