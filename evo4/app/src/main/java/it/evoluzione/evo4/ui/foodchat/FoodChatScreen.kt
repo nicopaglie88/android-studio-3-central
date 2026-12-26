@@ -80,7 +80,14 @@ fun FoodChatCard(
     val context = LocalContext.current
     var pendingCameraUri by remember { mutableStateOf<Uri?>(null) }
     fun handleOcrImage(uri: Uri) {
-        MlKitOcrEngine.recognize(context, uri) { blocks, error ->
+        // Lotto 652 (dato Diagnostica 16:28): riconoscimento in due
+        // passaggi — intera a piena risoluzione, e se la tabella
+        // NON viene trovata riprova sui ritagli ingranditi
+        // (OcrTilePlan): sul vasetto Müller la tabella coi
+        // caratteri piccoli non arrivava mai al classificatore.
+        MlKitOcrEngine.recognizeWithZoomRetry(context, uri,
+            needsRetry = { blocks -> classifyPhotoBlocks(blocks).kind != PhotoPhotoKind.LABEL },
+        ) { blocks, error, meta ->
             if (blocks != null) {
                 // Lotto 585: mai testo OCR grezzo in chat e mai nel
                 // campo: la foto va ai blocchi, la proposta pulita
