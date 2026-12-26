@@ -21,6 +21,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import it.evoluzione.evo4.ui.theme.EvoTokens
 
 /**
@@ -66,7 +67,7 @@ fun DashboardScreen(
                 .padding(horizontal = 14.dp, vertical = DashboardLogic.BILANCIO_V_PADDING_DP.dp),
         ) {
             Text(DashboardLogic.BALANCE_LABEL,
-                style = MaterialTheme.typography.labelLarge.copy(letterSpacing = androidx.compose.ui.unit.sp(1.6f)),
+                style = MaterialTheme.typography.labelLarge.copy(letterSpacing = 1.6.sp),
                 color = Color(0xFFE8B54D), fontWeight = FontWeight.Bold)
             if (DashboardLogic.balanceAvailable(sum)) {
                 Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -122,7 +123,7 @@ fun DashboardScreen(
                     .border(1.dp, EvoTokens.Divider, RoundedCornerShape(DashboardLogic.TILE_RADIUS_DP.dp))
                     .clickable { onNavigate(DashboardLogic.tapRouteFor(DashboardLogic.Block.WEIGHT)) }.padding(DashboardLogic.TILE_PADDING_DP.dp),
             ) {
-                Text("PESO", style = MaterialTheme.typography.labelMedium.copy(letterSpacing = androidx.compose.ui.unit.sp(1.3f)),
+                Text("PESO", style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 1.3.sp),
                     color = EvoTokens.SilverDim, fontWeight = FontWeight.Bold)
                 Text(corpo?.big?.getOrNull(0)?.valueText ?: "N/D",
                     style = MaterialTheme.typography.headlineSmall, color = Color.White, fontWeight = FontWeight.ExtraBold)
@@ -161,7 +162,7 @@ fun DashboardScreen(
                 .clickable { onNavigate(DashboardLogic.tapRouteFor(DashboardLogic.Block.ACTIVE_MINUTES)) }
                 .padding(DashboardLogic.TILE_PADDING_DP.dp),
         ) {
-            Text("MINUTI ATTIVI", style = MaterialTheme.typography.labelMedium.copy(letterSpacing = androidx.compose.ui.unit.sp(1.3f)),
+            Text("MINUTI ATTIVI", style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 1.3.sp),
                 color = Color(0xFFE8B54D), fontWeight = FontWeight.Bold, maxLines = 1)
             Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(18.dp)) {
@@ -184,7 +185,7 @@ fun DashboardScreen(
                 .border(1.dp, EvoTokens.Divider, RoundedCornerShape(DashboardLogic.TILE_RADIUS_DP.dp))
                 .clickable { onNavigate(DashboardLogic.tapRouteFor(DashboardLogic.Block.HEALTH_SLEEP)) }.padding(DashboardLogic.TILE_PADDING_DP.dp),
         ) {
-            Text("SONNO · SALUTE", style = MaterialTheme.typography.labelMedium.copy(letterSpacing = androidx.compose.ui.unit.sp(1.3f)),
+            Text("SONNO · SALUTE", style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 1.3.sp),
                 color = Color(0xFFE8B54D), fontWeight = FontWeight.Bold, maxLines = 1)
             DashboardLogic.sleepHealthLines(sum).forEach { line ->
                 Text(line, style = MaterialTheme.typography.bodyLarge, color = EvoTokens.Silver,
@@ -211,7 +212,7 @@ private fun StatTile(label: String, value: String, route: String, onNavigate: (S
             .border(1.dp, EvoTokens.Divider, RoundedCornerShape(DashboardLogic.TILE_RADIUS_DP.dp))
             .clickable { onNavigate(route) }.padding(DashboardLogic.TILE_PADDING_DP.dp),
     ) {
-        Text(label, style = MaterialTheme.typography.labelMedium.copy(letterSpacing = androidx.compose.ui.unit.sp(1.3f)),
+        Text(label, style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 1.3.sp),
             color = EvoTokens.SilverDim, fontWeight = FontWeight.Bold)
         Text(value, style = MaterialTheme.typography.headlineSmall, color = Color.White, fontWeight = FontWeight.ExtraBold, maxLines = 1,
             overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
