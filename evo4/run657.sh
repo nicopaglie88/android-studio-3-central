@@ -10,3 +10,5 @@ L=~/tools/gradle-9.3.1/lib; KC=$L/annotations-24.0.1.jar:$L/kotlin-compiler-embe
 java -cp $KC org.jetbrains.kotlin.cli.jvm.K2JVMCompiler -cp $KC -d $OUT $SRCS $CHECKS 2>&1 | grep -v "^warning:" || true
 for M in GeminiVision657CheckKt BarcodePhoto655CheckKt RefusalDedupe656CheckKt OcrZoom652CheckKt PhotoDedupe650CheckKt PhotoStop631CheckKt PhotoRefs618CheckKt LabelReal612CheckKt; do java -cp $OUT:$KC $M; done
 echo ALL657DONE
+
+# Nota CI: run 921 fallita alla risoluzione plugin Compose sul runner (rete/cache), rerun con questo tocco sotto evo4/** per il filtro percorsi del workflow.
