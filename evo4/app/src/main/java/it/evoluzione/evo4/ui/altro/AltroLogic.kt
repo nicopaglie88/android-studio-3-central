@@ -15,7 +15,10 @@ package it.evoluzione.evo4.ui.altro
  * Passo 407 (pulizia da verifica remota, raggruppamento chiesto da
  * Nicola il 2026-12-23): in primo piano SOLO le voci d'uso vero —
  * Evoluzione, Storici, Impostazioni, Account — e TUTTE le altre sotto
- * UNA unica voce contenitore «Altre sezioni», nessuna voce eliminata.
+ * UNA unica voce contenitore, nessuna voce eliminata.
+ * Lotto 626 (audit ottimizzazioni 2026-12-26 13:51): il contenitore si
+ * chiama «Strumenti e diagnostica» — e' l'area tecnica dell'app, non
+ * un secondo menu quotidiano.
  * Descrizioni riscritte in linguaggio utente semplice e corto: i
  * contenuti tecnici di dettaglio restano nelle singole schermate e in
  * Diagnostica, non piu' nel catalogo.
@@ -33,8 +36,8 @@ data class AltroEntry(
 /** Voci in primo piano nel menu' Altro (uso vero, ordine di Nicola). */
 val ALTRO_PRIMARY_LABELS: List<String> = listOf("Evoluzione", "Storici", "Impostazioni", "Account")
 
-/** Etichetta dell'unica voce contenitore con tutte le altre sezioni. */
-const val ALTRO_GROUP_LABEL = "Altre sezioni"
+/** Etichetta dell'unica voce contenitore (area tecnica) con tutte le altre sezioni. */
+const val ALTRO_GROUP_LABEL = "Strumenti e diagnostica"
 
 val AltroCatalog: List<AltroEntry> = listOf(
     AltroEntry("Evoluzione", "Fonti collegate, sincronizzazione e dati", "evoluzione"),

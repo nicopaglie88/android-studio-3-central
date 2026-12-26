@@ -26,8 +26,8 @@ import it.evoluzione.evo4.ui.theme.EvoTokens
  * Sezione «Altro» (SPEC-HOME §2.8): menu delle sezioni secondarie.
  * Passo 407 (raggruppamento chiesto da Nicola): in primo piano solo
  * Evoluzione, Storici, Impostazioni, Account; tutte le altre voci sono
- * sotto l'unica voce contenitore «Altre sezioni», apribile al tocco —
- * nessuna voce eliminata. Solo rendering: voci e raggruppamento da
+ * sotto l'unica voce contenitore «Strumenti e diagnostica» (lotto 626,
+ * area tecnica), apribile al tocco — nessuna voce eliminata. Solo rendering: voci e raggruppamento da
  * AltroLogic (verificata su host).
  * Densita' (passo 198): spaziature e testi da AppDensity, stessa griglia
  * della Home (passo 194).
