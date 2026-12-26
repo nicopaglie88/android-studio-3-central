@@ -1,0 +1,29 @@
+name: zepp-ponte
+on:
+  schedule:
+    - cron: "5 6 * * *"
+  workflow_dispatch: {}
+jobs:
+  zepp:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: evo4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Materializza credenziali dai Secrets (mai in log)
+        env:
+          NEON_CONN: ${{ secrets.NEON_CONN }}
+          NEON_PROJECT_ID: ${{ secrets.NEON_PROJECT_ID }}
+          ZEPP_CREDENTIALS_JSON: ${{ secrets.ZEPP_CREDENTIALS_JSON }}
+        run: |
+          mkdir -p "$HOME/.config/muse-neon"
+          printf 'NEON_CONN=%s\nNEON_PROJECT_ID=%s\n' "$NEON_CONN" "$NEON_PROJECT_ID" > "$HOME/.config/muse-neon/credentials"
+          chmod 600 "$HOME/.config/muse-neon/credentials"
+          printf '%s' "$ZEPP_CREDENTIALS_JSON" > "${{ github.workspace }}/tools/credentials.json"
+          chmod 600 "${{ github.workspace }}/tools/credentials.json"
+      - name: Giro ponte Zepp
+        run: python3 tools/zepp-ponte/zepp_fetcher.py
