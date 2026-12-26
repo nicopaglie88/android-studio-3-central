@@ -36,6 +36,8 @@ data class FoodChatUiState(
     /** Pasto riconosciuto dal testo o fissato dalla Lista pasti (passo 484); null = da chiedere. */
     val mealType: String? = null,
     val mealMissing: Boolean = false,
+    /** Lotto 619 (E4-ter): dichiarazioni «Foto N caricata» delle foto della sessione, in ordine. */
+    val photoDeclarations: List<String> = emptyList(),
 )
 
 /**
@@ -88,6 +90,9 @@ class FoodChatViewModel(
     // a video restava solo l'analisi generica). Si azzera solo con
     // una nuova foto o con un salvataggio riuscito.
     private var stickyUnreadable: Boolean = false
+    // Lotto 619 (E4-ter): foto della sessione come oggetti numerati,
+    // dichiarati in chat e richiamabili («foto 1», «di questo»).
+    private var photos: List<ChatPhoto> = emptyList()
 
     private fun current(saved: String? = null): FoodChatUiState = FoodChatUiState(
         catalogSize = catalog.size,
@@ -102,6 +107,7 @@ class FoodChatViewModel(
         webStatus = webStatus,
         mealType = mealType,
         mealMissing = mealMissing,
+        photoDeclarations = photos.map { it.declarationText() },
     )
 
     private suspend fun rebuildCatalog() {
@@ -161,6 +167,12 @@ class FoodChatViewModel(
         try {
             photoDiagnosticHook?.invoke(ocrDiagnosticText(blocks, cls.kind, System.currentTimeMillis()))
         } catch (_: Exception) { /* la diagnostica non deve mai rompere la chat */ }
+        // Lotto 619 (E4-ter): la foto diventa un oggetto numerato e
+        // DICHIARATO in chat («Foto N caricata: …»), richiamabile
+        // dai messaggi successivi per numero o per riferimento.
+        val registered = registerChatPhoto(photos, cls.kind, cls.label, cls.packagingName)
+        photos = registered.first
+        val declaration = registered.second.declarationText()
         if (cls.kind != PhotoPhotoKind.LABEL_UNREADABLE) stickyUnreadable = false
         when (cls.kind) {
             PhotoPhotoKind.LABEL -> {
@@ -208,6 +220,15 @@ class FoodChatViewModel(
                 }
             }
         }
+        // La dichiarazione «Foto N caricata» resta in testa all'esito,
+        // qualunque ramo lo abbia prodotto (anche l'analisi testuale).
+        val currentStatus = parseStatus
+        if (currentStatus != null && !currentStatus.startsWith("Foto ")) {
+            parseStatus = declaration + "\n" + currentStatus
+        } else if (currentStatus == null) {
+            parseStatus = declaration
+        }
+        _state.value = current(parseStatus)
     }
 
     fun analyze(text: String, fixedMealType: String? = null) {
@@ -250,6 +271,43 @@ class FoodChatViewModel(
             parseStatus = LABEL_UNREADABLE_TEXT
             _state.value = current(parseStatus)
             return
+        }
+        // Lotto 619 (E4-ter): messaggio che richiama una FOTO della
+        // sessione («200g della foto 1», «200g di questo» senza una
+        // proposta aperta): si lega all'oggetto foto richiamato.
+        // Se quella foto NON ha una tabella letta, dichiarazione
+        // onesta e NESSUNA analisi generica del riferimento (terza
+        // prova reale 891: «di questo» era diventato un alimento).
+        if (pendingLabel == null) {
+            val refDetection = detectMealInText(text)
+            val refBinding = parseQuantityBinding(refDetection.cleanedText)
+            val refPhoto = referencedChatPhoto(photos, text)
+            if (refBinding != null && refBinding.name == null && refBinding.grams != null) {
+                if (refPhoto != null && refPhoto.label != null) {
+                    val proposal = refPhoto.label
+                    pendingLabel = proposal
+                    if (refDetection.mealType != null) { mealType = refDetection.mealType; mealMissing = false }
+                    if (fixedMealType != null) { mealType = fixedMealType; mealMissing = false }
+                    lines = listOf(bindLabelLine(labelChatLine(proposal), refBinding.grams, null))
+                    parseStatus = "Quantita' legata alla Foto ${refPhoto.number}: ${proposal.displayName} · " +
+                        "${fmtDecIT(refBinding.grams)} g — salva il pasto quando vuoi."
+                    _state.value = current(parseStatus)
+                    return
+                }
+                if (refPhoto != null) {
+                    if (fixedMealType != null) { mealType = fixedMealType; mealMissing = false }
+                    parseStatus = "Foto ${refPhoto.number} caricata ma senza una tabella letta: non posso legare la quantita' a quella foto. " +
+                        "Fotografa la tabella nutrizionale oppure scrivi nome e quantita' del cibo."
+                    _state.value = current(parseStatus)
+                    return
+                }
+                if (photos.isEmpty()) {
+                    parseStatus = "Hai scritto solo una quantita' con un riferimento («di questo») ma non c'e' nessuna foto caricata a cui legarla: " +
+                        "carica prima la foto dell'etichetta oppure scrivi il nome del cibo."
+                    _state.value = current(parseStatus)
+                    return
+                }
+            }
         }
         // Lotto 585: con una proposta da etichetta aperta, un messaggio
         // di quantita' («200 grammi di questo») o quantita'+nome si LEGA
@@ -408,6 +466,7 @@ class FoodChatViewModel(
             pendingLabel = null
             pendingPackagingName = null
             stickyUnreadable = false
+            photos = emptyList()
             _state.value = current(result.statusText)
             onMealSaved()
         }

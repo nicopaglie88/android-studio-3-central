@@ -162,6 +162,11 @@ fun FoodChatCard(
         state.historySyncText?.let {
             Text(it, style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
         }
+        // Lotto 619 (E4-ter): le foto caricate sono DICHIARATE e
+        // numerate in testa alla chat, richiamabili («della foto 1»).
+        state.photoDeclarations.forEach { declaration ->
+            Text(declaration, style = MaterialTheme.typography.bodySmall, color = EvoTokens.Silver)
+        }
         Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
         OutlinedTextField(text, { text = it },
             label = { Text("Cibi, es. postworkout 50g farina avena") },
