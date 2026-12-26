@@ -145,6 +145,24 @@ fun itemRowLeftText(item: FoodItemRecord): String {
     return if (qty.isNullOrEmpty()) item.foodName else "${item.foodName} · $qty"
 }
 
+// ---- Lotto 661 (correzioni di Nicola sulla 924, 2026-12-26 23:02):
+// scelta del pasto con ELENCO A SCOMPARSA nel pannello ----
+
+/**
+ * Opzioni dell'elenco a scomparsa del pannello: i sei pasti in ordine
+ * fisso. Il pannello si apre preimpostato sul pasto della riga toccata,
+ * ma il pasto si puo' cambiare DA LI' senza chiudere il pannello.
+ */
+fun panelMealOptions(): List<Pair<String, String>> = MEAL_TYPES
+
+/**
+ * Cambio pasto dall'elenco a scomparsa: un codice valido sostituisce
+ * il pasto del pannello (analisi e «Salva» vanno al nuovo pasto);
+ * un codice sconosciuto NON cambia nulla (mai un pasto inventato).
+ */
+fun panelMealSelection(current: String, chosen: String): String =
+    if (MEAL_TYPES.any { it.first == chosen }) chosen else current
+
 // ---- Lotto 658: MISURA tocchi prima/dopo (Diario Pratico, punto 5) ----
 
 /**
@@ -178,6 +196,23 @@ val DIARIO_TAP_FLOWS: List<TapFlow> = listOf(
         beforeSteps = listOf("＋ Aggiungi pasto", "digita «pranzo come ieri» nella Chat",
             "Analizza", "Salva pasto nel diario"),
         afterSteps = listOf("tocca la riga del pasto", "chip «Come ieri»", "Salva")),
+    // Lotto 662 (correzioni sulla 924, 23:02): fotocamera diretta e
+    // microfono RIPRISTINATI nel pannello (il 658 li aveva tolti dalla
+    // riga quotidiana, Nicola li rivuole). Il cambio pasto dall'elenco
+    // a scomparsa (661) NON aggiunge azioni ai flussi: il pasto resta
+    // preimpostato dalla riga e cambiarlo e' un'azione in piu' solo
+    // quando Nicola lo vuole — i flussi misurati sono quelli senza
+    // cambio, come prima.
+    TapFlow("fotocamera",
+        beforeSteps = listOf("＋ Aggiungi pasto", "icona fotocamera nella Chat (opzione 1)",
+            "scatta la foto (sistema)", "scegli il pasto (non era fissato)", "Salva pasto nel diario"),
+        afterSteps = listOf("tocca la riga del pasto", "icona fotocamera nel pannello",
+            "scatta la foto (sistema)", "Salva")),
+    TapFlow("voce",
+        beforeSteps = listOf("＋ Aggiungi pasto", "icona microfono nella Chat (opzione 1)",
+            "detta i cibi", "Analizza", "scegli il pasto (non era fissato)", "Salva pasto nel diario"),
+        afterSteps = listOf("tocca la riga del pasto", "icona microfono nel pannello",
+            "detta i cibi", "Analizza", "Salva")),
 )
 
 fun buildDiario(date: String, diary: DayDiary, requirementKcal: Double?): DiarioState {

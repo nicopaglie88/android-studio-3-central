@@ -27,9 +27,13 @@ import it.evoluzione.evo4.ui.theme.EvoTokens
  *   Manuale/Barcode/Chat. Resta UN solo pannello di inserimento.
  * - LE RIGHE PASTO SONO IL TASTO: tocco su uno dei sei pasti → il
  *   pannello si apre GIA' FISSATO su quel pasto (tocco di nuovo = chiude).
- * - Nel pannello: campo testo + icona foto + icona barcode sulla stessa
- *   riga (in FoodChatCard), chip «Come ieri» a 1 tocco quando ieri quel
- *   pasto esiste, proposta → UN tasto «Salva».
+ * - Nel pannello: campo testo + icone fotocamera/galleria/microfono/
+ *   barcode sulla stessa riga (in FoodChatCard), chip «Come ieri» a 1
+ *   tocco quando ieri quel pasto esiste, proposta → UN tasto «Salva».
+ * - Correzioni di Nicola sulla 924 (2026-12-26 23:02, lotti 661+662):
+ *   il pasto del pannello si cambia dall'ELENCO A SCOMPARSA nella card
+ *   (preimpostato sulla riga aperta, cambiabile da li'); fotocamera
+ *   diretta e microfono ripristinati sulla riga del campo.
  * - VISTA INSERITI COMPATTA: pasto vuoto = UNA riga; i totali stanno
  *   sulla riga del pasto; alimento = una riga con kcal a destra e
  *   NESSUN bottone — tocco sulla riga = correzione, con «Elimina voce»
@@ -132,6 +136,11 @@ fun DiarioScreen(
                         onSelectWebProposal = onFoodChatSelectWeb,
                         onRemovePhoto = onFoodChatRemovePhoto,
                         fixedMealType = panelMeal,
+                        // Lotto 661: cambio pasto dall'elenco a
+                        // scomparsa nel pannello — il pannello resta
+                        // aperto e si rifissa sul nuovo pasto (analisi
+                        // e «Salva» seguono panelMealCode).
+                        onFixedMealChange = { panelMealCode = it },
                         onBarcode = onOpenBarcode,
                         comeIeriAvailable = panelMeal in state.yesterdayMealTypes,
                         onComeIeri = { onFoodChatAnalyzeFixed("come ieri", panelMeal) })
