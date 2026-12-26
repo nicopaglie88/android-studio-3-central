@@ -501,6 +501,86 @@ fun parseFoodChatWithMeal(text: String, catalog: List<FoodItemRecord>, fixedMeal
     }
 }
 
+// ---- Lotto 613 (E16, SPEC-06): «come ieri» — copia del pasto di ieri ----
+
+data class ComeIeriDetection(
+    val isRequest: Boolean,
+    /** Pasto riconosciuto dal testo; null = da fissato o da chiedere. */
+    val mealType: String?,
+)
+
+/**
+ * Riconosce la richiesta «come ieri» nel testo della chat («colazione
+ * come ieri», «pranzo come ieri», anche solo «come ieri» col pasto
+ * fissato). La frase deve comparire come parole intere; il pasto si
+ * riconosce con le stesse parole chiave di [detectMealInText] sul testo
+ * senza la frase. Testo normale = isRequest false, mai intercettato.
+ */
+fun detectComeIeri(text: String): ComeIeriDetection {
+    val normalized = text.lowercase().replace('-', ' ').replace(Regex("""\s+"""), " ").trim()
+    val phrase = "come ieri"
+    val idx = normalized.indexOf(phrase)
+    if (idx < 0) return ComeIeriDetection(false, null)
+    val before = normalized.substring(0, idx)
+    val after = normalized.substring(idx + phrase.length)
+    val okBefore = before.isEmpty() || !before.last().isLetter()
+    val okAfter = after.isEmpty() || !after.first().isLetter()
+    if (!okBefore || !okAfter) return ComeIeriDetection(false, null)
+    val rest = (before + " " + after).trim()
+    val meal = if (rest.isEmpty()) null else detectMealInText(rest).mealType
+    return ComeIeriDetection(true, meal)
+}
+
+data class ComeIeriResult(
+    val lines: List<FoodChatLine>,
+    /** Voci di ieri non copiabili onestamente (senza quantita' in g/ml o senza kcal). */
+    val skippedItems: Int,
+    /** True se ieri esisteva almeno un pasto di quel tipo con voci. */
+    val yesterdayHadMeal: Boolean,
+    val statusText: String,
+)
+
+/**
+ * Costruisce la proposta «come ieri»: le voci ESATTE dello stesso pasto
+ * di ieri (stessi nomi, stesse quantita', stessi valori — la riga porta
+ * i valori per 100 g ridotti dalla voce vera, cosi' scalati sulla sua
+ * quantita' ridanno i valori di ieri al centesimo). Piu' record dello
+ * stesso tipo si fondono in ordine. Pasto di ieri assente o vuoto =
+ * dichiarato, mai inventato. Le righe sono proposte normali: Nicola le
+ * puo' modificare (quantita') o rimuovere prima di salvare.
+ */
+fun buildComeIeriLines(yesterdayMeals: List<FoodMealRecord>, mealType: String): ComeIeriResult {
+    val label = mealTypeLabel(mealType)
+    val meals = yesterdayMeals.filter { it.mealType == mealType }
+    val items = meals.flatMap { it.items }
+    if (items.isEmpty()) {
+        return ComeIeriResult(emptyList(), 0, false,
+            "Ieri a $label non hai registrato nulla: «come ieri» non ha niente da copiare, scrivi i cibi di oggi")
+    }
+    val lines = mutableListOf<FoodChatLine>()
+    var skipped = 0
+    for (item in items) {
+        val per = toPer100(item)
+        val qty = item.quantity
+        if (per == null || qty == null || qty <= 0.0) { skipped++; continue }
+        lines += FoodChatLine(
+            requestedName = item.foodName.trim(),
+            quantityG = qty,
+            quantityWasProposed = false,
+            matched = per,
+        )
+    }
+    if (lines.isEmpty()) {
+        return ComeIeriResult(emptyList(), skipped, true,
+            "Ieri a $label c'erano ${items.size} voci ma senza quantita' in grammi o senza kcal: non posso copiarle onestamente, scrivi i cibi di oggi")
+    }
+    val status = buildString {
+        append("Come ieri: $label di ieri copiata — ${lines.size} voci pronte da salvare · totale ${fmtIntIT(chatTotalKcal(lines))} kcal. Puoi cambiare quantita' o togliere voci prima di salvare")
+        if (skipped > 0) append(" · $skipped voci di ieri non copiate (senza quantita' in grammi o senza kcal)")
+    }
+    return ComeIeriResult(lines, skipped, true, status)
+}
+
 /** Testi del pannello «Database e fonti ›»: visibili SOLO al tap, mai in testa alla chat. */
 val CHAT_SOURCES_PANEL_LINES: List<String> = listOf(
     "Database privato: gli alimenti tuoi — storico dei pasti e quelli salvati da te.",
