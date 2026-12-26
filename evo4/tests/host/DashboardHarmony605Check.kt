@@ -27,16 +27,15 @@ fun main() {
     check(rows.none { it.first.contains("·") }) { "nessuna etichetta combinata tipo HRV · SpO2" }
     val nd = DashboardLogic.healthRows(null)
     check(nd.size == 4 && nd.all { it.second == "N/D" }) { "assenti = N/D onesti su 4 righe: $nd" }
-    // Schermata: altezze uguali (IntrinsicSize.Max + fillMaxHeight),
-    // righe a una sola riga con ellissi, niente riga combinata HRV · SpO2.
+    // Schermata: SUPERATA dal disegno 22 / lotto 624 (2026-12-26):
+    // le asserzioni di resa 605 (MinuteRow, healthRows in mezza
+    // tessera) sono sostituite da Dashboard624Check; qui restano
+    // solo le invarianti ancora vive (griglia statistiche con
+    // altezze uguali e costanti di layout).
     val screen = File("app/src/main/java/it/evoluzione/evo4/ui/home/DashboardScreen.kt").readText()
     check(screen.contains("IntrinsicSize.Max") && screen.contains("fillMaxHeight()")) { "altezze uguali in griglia" }
     check(screen.contains("GRID_GAP_DP") && screen.contains("TILE_RADIUS_DP")) { "gap/raggi dalle costanti" }
-    check(screen.contains("MinuteRow(\"Cardio\"") && screen.contains("MinuteRow(\"Pesi\"") && screen.contains("MinuteRow(\"Ore attive\"")) {
-        "tre righe minuti in schermata"
-    }
-    check(!screen.contains("HRV · SpO2")) { "riga combinata HRV · SpO2 rimossa" }
-    check(screen.contains("healthRows(sum)") && screen.contains("TextOverflow.Ellipsis")) { "righe salute dalla logica, ellissi attiva" }
+    check(screen.contains("sleepHealthLines(sum)") && screen.contains("TextOverflow.Ellipsis")) { "righe salute dalla logica 624, ellissi attiva" }
     // Checklist: 60 voci, le due nuove in coda e NON verificate.
     check(RemoteNoveltiesChecklist.size == 62) { "voci attese 60: ${RemoteNoveltiesChecklist.size}" }
     val ids = RemoteNoveltiesChecklist.map { it.itemId }

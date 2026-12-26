@@ -141,24 +141,78 @@ object DashboardLogic {
      * Budget 596 equivalente: ~721 dp; lotto 600: ~559 dp.
      */
     fun facadeBudgetDp(): Int {
-        val bilancio = BILANCIO_V_PADDING_DP * 2 + 76 + BILANCIO_SPACER_DP + 1 +
-            2 * (18 + VS_BAR_TOP_DP + VS_BAR_HEIGHT_DP) +
-            BILANCIO_SPACER_DP + 1 + BILANCIO_SPACER_DP + 16 +
-            3 * (MACRO_BAR_TOP_DP + 18)
+        // Lotto 624 (disegno 22): Bilancio SENZA anello — etichetta
+        // 16 + riga delta 52 + sottoriga 18 + barra lineare (5+7) +
+        // etichette assunte/obiettivo 16 + griglia 3 celle 44 +
+        // divisore + 3 macro a riga piena (nome/valore 18 + barra
+        // 6 + margine MACRO_BAR_TOP_DP). Riga statistiche a TRE
+        // tessere (Peso con sparkline+chip, Passi, Distanza).
+        // Minuti e Sonno-Salute sono schede a TUTTA larghezza:
+        // Minuti = etichetta + 1 riga icone; Sonno-Salute =
+        // etichetta + 2 righe piene (HEALTH_ROW_TOP_DP).
+        val bilancio = BILANCIO_V_PADDING_DP * 2 + 16 + 44 + 16 +
+            (5 + VS_BAR_HEIGHT_DP) + 16 + 40 + 1 +
+            3 * (MACRO_BAR_TOP_DP + 18 + 6)
         val rowWeightSteps = TILE_PADDING_DP * 2 + 16 + 34 +
             (4 + SPARK_HEIGHT_DP) + (5 + 22)
-        // Lotto 605: la riga Minuti/Sonno-Salute vale l'altezza
-        // della tessera piu' alta (Sonno-Salute: testata + 4 righe
-        // separate; Minuti: testata + 3 righe) — altezze UGUALI in
-        // schermata via IntrinsicSize.Max sulla riga di griglia.
-        val rowMinutesHealth = TILE_PADDING_DP * 2 + 16 +
-            4 * (HEALTH_ROW_TOP_DP + 18)
+        val rowMinutesHealth = (TILE_PADDING_DP * 2 + 16 + 22) +
+            (TILE_PADDING_DP * 2 + 16 + 2 * (HEALTH_ROW_TOP_DP + 20))
         return 34 + 44 + bilancio + rowWeightSteps + rowMinutesHealth +
             SECTION_GAP_DP * 5 + PAGE_V_PADDING_DP * 2 + DASHBOARD_CLEARANCE_SPACER_DP
     }
 
     /** Testo dentro l'anello (fix D3): una sola parola corta, mai sopra l'arco. */
     const val RING_CAPTION: String = "dispendio"
+
+    // ---- Dashboard RIPENSATA (lotto 624, disegno 22 approvato da
+    // Nicola 2026-12-26 13:44): NIENTE banner «Allenamento attivo»
+    // in Dashboard (resta in Home e in Allenamento), NIENTE anello
+    // Bilancio: delta come NUMERO grande + barra lineare. Senza
+    // motore il Bilancio e' UNA riga compatta di attesa, mai un
+    // N/D gigante come elemento principale; assunte e macro
+    // restano comunque visibili. ----
+
+    const val BALANCE_LABEL: String = "BILANCIO DI OGGI"
+
+    /** Bilancio calcolabile solo con motore completo (delta, finora e presunto presenti). */
+    fun balanceAvailable(sum: DashboardSummary?): Boolean =
+        sum != null && sum.deltaKcal != null && sum.soFarKcal != null && sum.projectedKcal != null
+
+    /**
+     * Riga compatta quando il motore non e' disponibile: dichiara
+     * l'attesa e dove si sblocca, senza inventare la causa precisa.
+     */
+    fun balancePendingText(sum: DashboardSummary?): String =
+        if (sum == null) "Bilancio in attesa: i dati di questo giorno non sono ancora disponibili"
+        else "Bilancio in attesa: dispendio non disponibile per questo giorno — se manca un permesso, concedilo col tasto unico in Evoluzione"
+
+    /** Frazione della barra lineare del Bilancio: assunte / obiettivo automatico (presunto). */
+    fun intakeFraction(sum: DashboardSummary?): Float =
+        vsFraction(sum?.intakeKcal, sum?.projectedKcal)
+
+    /**
+     * Due righe piene SONNO · SALUTE del disegno 22 (scheda a tutta
+     * larghezza, non piu' mezza tessera): riga 1 sonno+efficienza,
+     * riga 2 FC riposo/HRV/SpO2. Dato assente = «N/D» puntuale,
+     * mai valori di un altro giorno.
+     */
+    fun sleepHealthLines(sum: DashboardSummary?): List<String> {
+        val durata = sum?.sleepText?.substringBefore(" ·")
+        val line1 = buildString {
+            append("Sonno ")
+            append(durata ?: "N/D")
+            sum?.sleepEffPct?.let { append(" · efficienza ${it.toInt()}%") }
+        }
+        val line2 = buildString {
+            append("FC riposo ")
+            append(sum?.restingHrBpm?.let { fmtIntIT(it) } ?: "N/D")
+            append(" · HRV ")
+            append(sum?.hrvMs?.let { "${fmtIntIT(it)} ms" } ?: "N/D")
+            append(" · SpO2 ")
+            append(sum?.spo2Pct?.let { "${fmtIntIT(it)}%" } ?: "N/D")
+        }
+        return listOf(line1, line2)
+    }
 
     // ---- Dashboard ARMONIOSA (lotto 605, scelta A di Nicola
     // 2026-12-25 22:01, mockup «12-Dashboard-armoniosa-A»): griglia

@@ -18,7 +18,7 @@ fun main() {
     ck600(721 - budget >= 120, "risparmio >= 120 dp sul budget 596: ${721 - budget} dp")
     val screen = File("app/src/main/java/it/evoluzione/evo4/ui/home/DashboardScreen.kt").readText()
     ck600(!screen.contains("FLOATING_BAR_CONTENT_CLEARANCE_DP"), "spacer di clearance rimosso dalla schermata")
-    ck600(screen.contains("DashboardLogic.VS_BAR_TOP_DP.dp") && screen.contains("DashboardLogic.MACRO_BAR_TOP_DP.dp"), "barre interne dalle costanti di budget")
+    ck600(screen.contains("DashboardLogic.VS_BAR_HEIGHT_DP.dp") && screen.contains("DashboardLogic.MACRO_BAR_TOP_DP.dp"), "barre interne dalle costanti di budget")
     ck600(screen.contains("DashboardLogic.SPARK_HEIGHT_DP.dp") && screen.contains("DashboardLogic.HEALTH_ROW_TOP_DP.dp"), "sparkline e righe salute dalle costanti di budget")
     println("Dashboard600Check OK: budget facciata $budget dp (596: ~721 dp)")
 }
