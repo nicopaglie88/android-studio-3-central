@@ -51,7 +51,7 @@ val RemoteNoveltiesChecklist: List<RemoteNoveltyItem> = listOf(
         release = "EVO4-786",
         title = "Stato fetcher con ultima lettura grezzi in Evoluzione",
         whatToCheck = "Aprire Altro > Evoluzione e leggere lo stato Google Health",
-        expected = "Lo stato dichiara l'ultimo dato grezzi solo da un giro reale di questa sessione; senza giro dichiara che la freschezza non e' presunta, mai un istante inventato",
+        expected = "Lo stato dichiara l'ultimo aggiornamento dati solo da un giro reale di questa sessione; senza giro dichiara che l'ora dell'ultimo dato non e' nota, mai un istante inventato",
     ),
     RemoteNoveltyItem(
         itemId = "NOV-787-ANALISI",

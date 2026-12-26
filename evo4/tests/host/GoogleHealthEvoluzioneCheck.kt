@@ -26,7 +26,7 @@ fun main() {
             it.evoluzione.evo4.data.googlehealth.GoogleHealthMappingResult(emptyList(), emptyList()), emptyList(), null),
     )
     val noServerRow = noServer.rows.first { it.label == "Google Health lato server" }
-    check(!noServerRow.connected && noServerRow.statusText.contains("progetto Google Cloud")) { "riga fetcher mancante: $noServerRow" }
+    check(!noServerRow.connected && noServerRow.statusText.contains("non attivo")) { "riga fetcher mancante (lotto 629): $noServerRow" }
     check(noServer.connectedCount == 0) { "conteggio senza fetcher: ${noServer.connectedCount}" }
     check(noServer.ghSummary == noServerText) { "riepilogo non eseguito = motivo: ${noServer.ghSummary}" }
 

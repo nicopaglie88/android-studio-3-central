@@ -86,10 +86,18 @@ object GoogleHealthImport {
     fun status(serverConfigured: Boolean, oauthConsentGranted: Boolean): SourceStatus =
         SourceStatus(DataSource.GOOGLE_HEALTH, isConnected(serverConfigured, oauthConsentGranted))
 
-    /** Testo di stato: distingue fetcher non configurato / consenso mancante / collegata. */
+    /**
+     * Testo di stato: distingue fetcher non attivo / consenso mancante /
+     * collegata. Lotto 629 (audit ottimizzazioni 2026-12-26, voce 1 —
+     * residuo testi Fonti): il ramo «server non attivo» NON attribuisce
+     * piu' la causa a un «progetto Google Cloud da creare» o a un
+     * «intervento di Nicola»: quel progetto esiste dal 2026-12-22 e il
+     * testo vecchio, se mai fosse comparso, avrebbe dichiarato il falso.
+     * Lo stato dichiara solo l'effetto visibile: i dati non arrivano.
+     */
     fun statusText(serverConfigured: Boolean, oauthConsentGranted: Boolean): String = when {
         !serverConfigured ->
-            "Fetcher server Google Health non ancora configurato: serve il progetto Google Cloud (intervento di Nicola)"
+            "Fetcher server Google Health non attivo: i dati non arrivano dal server"
         !oauthConsentGranted ->
             "Consenso OAuth Google non ancora concesso: import non eseguito"
         else -> "Collegata"
@@ -115,9 +123,12 @@ object GoogleHealthImport {
         }
         val latest = latestFetchedAtIso?.trim()?.takeIf { it.isNotEmpty() }
         return if (latest == null) {
-            "Collegata — ultima lettura grezzi non ancora vista in questa sessione: freschezza non presunta"
+            // Lotto 629: niente formule interne («freschezza non
+            // presunta», «lettura grezzi») in una pagina utente: si
+            // dice la stessa cosa con parole semplici.
+            "Collegata — nessun aggiornamento dati ancora visto in questa sessione: l'ora dell'ultimo dato non è nota"
         } else {
-            "Collegata — ultimo dato grezzi: $latest"
+            "Collegata — ultimo aggiornamento dati: $latest"
         }
     }
 
@@ -144,16 +155,21 @@ object GoogleHealthImport {
             // arrivano dall'archivio grezzi letto in app, non si
             // spaccia un «Collegata» per un import avvenuto.
             if (isConnected(serverConfigured, oauthConsentGranted)) {
+                // Lotto 629: «archivio grezzi / lettura grezzi» e'
+                // gergo interno; in pagina utente: archivio sul server.
                 return "Fetcher server Google Health attivo: i dati arrivano in app " +
-                    "dall'archivio grezzi (lettura grezzi qui in Evoluzione); " +
+                    "dall'archivio sul server; " +
                     "da questa azione nessun import diretto"
             }
             return statusText(serverConfigured, oauthConsentGranted)
         }
+        // Lotto 629: note parziale/scartati in parole semplici (niente
+        // «payload», «mapping», «fuori range» in pagina utente); il
+        // significato resta identico: campi vuoti mai contati come zero.
         val partialNote = if (missingDataTypes.isEmpty()) ""
-            else " · parziale: ${missingDataTypes.size} tipi dato senza payload (campi assenti, mai zero)"
+            else " · parziale: ${missingDataTypes.size} tipi di dato non arrivati (restano vuoti, mai contati come zero)"
         val rejectedNote = if (mapping.rejected.isEmpty()) ""
-            else " · ${mapping.rejected.size} valori scartati fuori range (dichiarati nel mapping)"
+            else " · ${mapping.rejected.size} valori fuori intervallo scartati"
         return when {
             mapping.records.isEmpty() && mapping.rejected.isEmpty() && missingDataTypes.isEmpty() ->
                 "Google Health: nessun dato negli ultimi $IMPORT_DAYS giorni, nessun valore scritto"

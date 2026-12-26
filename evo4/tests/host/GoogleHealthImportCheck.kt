@@ -18,8 +18,8 @@ fun main() {
     check(!GoogleHealthImport.isConnected(serverConfigured = false, oauthConsentGranted = false)) { "senza nulla != collegata" }
 
     // Testi onesti distinti.
-    check(GoogleHealthImport.statusText(false, false).contains("non ancora configurato")) { "testo server" }
-    check(GoogleHealthImport.statusText(false, true).contains("non ancora configurato")) { "server prima del consenso" }
+    check(GoogleHealthImport.statusText(false, false).contains("non attivo")) { "testo server (lotto 629)" }
+    check(GoogleHealthImport.statusText(false, true).contains("non attivo")) { "server prima del consenso (lotto 629)" }
     check(GoogleHealthImport.statusText(true, false).contains("Consenso OAuth Google")) { "testo consenso" }
     check(GoogleHealthImport.statusText(true, true) == "Collegata") { "testo collegata" }
 
@@ -35,7 +35,7 @@ fun main() {
     val emptyMapping = GoogleHealthMappingResult(emptyList(), emptyList())
 
     // Non eseguito: applied null dichiara il prerequisito mancante, non conta valori.
-    check(GoogleHealthImport.summarize(false, false, oneRecord, emptyList(), null).contains("non ancora configurato")) { "riepilogo non eseguito server" }
+    check(GoogleHealthImport.summarize(false, false, oneRecord, emptyList(), null).contains("non attivo")) { "riepilogo non eseguito server (lotto 629)" }
     check(GoogleHealthImport.summarize(true, false, oneRecord, emptyList(), null).contains("non ancora concesso")) { "riepilogo non eseguito consenso" }
 
     // Vuoto onesto.
@@ -52,7 +52,7 @@ fun main() {
         listOf("sleep", "weight"),
         ApplyResult(1, 0, 0),
     )
-    check(partial.contains("1 valori nuovi") && partial.contains("parziale: 2 tipi dato senza payload") && partial.contains("1 valori scartati")) { "riepilogo parziale: $partial" }
+    check(partial.contains("1 valori nuovi") && partial.contains("parziale: 2 tipi di dato non arrivati") && partial.contains("1 valori fuori intervallo scartati")) { "riepilogo parziale: $partial" }
 
     println("GoogleHealthImportCheck OK: collegata solo con fetcher E consenso OAuth Google, testi onesti distinti, finestra sync 7 giorni, riepiloghi non eseguito/vuoto/replay/scritto/parziale/scartati dichiarati")
 }

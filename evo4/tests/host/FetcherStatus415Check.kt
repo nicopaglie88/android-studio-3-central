@@ -21,11 +21,11 @@ fun main() {
 
     // Import non eseguito ma prerequisiti presenti: dichiara la via grezzi, non un import.
     val notExecuted = GoogleHealthImport.summarize(true, true, GoogleHealthMappingResult(emptyList(), emptyList()), emptyList(), null)
-    check(notExecuted.contains("archivio grezzi") && notExecuted.contains("nessun import diretto")) { "riepilogo via grezzi: $notExecuted" }
+    check(notExecuted.contains("archivio sul server") && notExecuted.contains("nessun import diretto")) { "riepilogo via archivio server (lotto 629): $notExecuted" }
     check(!notExecuted.contains("intervento di Nicola")) { "riepilogo senza intervento stantio" }
 
     // Prerequisiti mancanti: testi onesti invariati (ipotesi pura, non lo stato reale).
-    check(GoogleHealthImport.summarize(false, false, GoogleHealthMappingResult(emptyList(), emptyList()), emptyList(), null).contains("non ancora configurato")) { "riepilogo server mancante" }
+    check(GoogleHealthImport.summarize(false, false, GoogleHealthMappingResult(emptyList(), emptyList()), emptyList(), null).contains("non attivo")) { "riepilogo server mancante (lotto 629)" }
     check(GoogleHealthImport.summarize(true, false, GoogleHealthMappingResult(emptyList(), emptyList()), emptyList(), null).contains("non ancora concesso")) { "riepilogo consenso mancante" }
 
     println("FetcherStatus415Check OK: costanti verificate 2026-12-22, fonte collegata senza «intervento di Nicola» stantio, import non eseguito dichiarato come via archivio grezzi, testi per prerequisiti mancanti invariati")
