@@ -176,7 +176,7 @@ class FoodChatViewModel(
      * ([analyzePhotoOcr]).
      */
     fun analyzePhoto(blocks: List<String>, fixedMealType: String? = null, barcodeEan: String? = null) {
-        val ean = barcodeEan?.let { it.evoluzione.evo4.ui.barcode.parseBarcode(it).gtin }
+        val ean = barcodeEan?.let { raw -> it.evoluzione.evo4.ui.barcode.parseBarcode(raw).gtin }
             ?: extractBarcodeFromBlocks(blocks)
         val fetcher = productFetcher
         if (ean == null || fetcher == null) {
