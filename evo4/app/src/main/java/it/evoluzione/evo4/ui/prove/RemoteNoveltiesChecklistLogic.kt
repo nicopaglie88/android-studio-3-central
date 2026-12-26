@@ -445,6 +445,20 @@ val RemoteNoveltiesChecklist: List<RemoteNoveltyItem> = listOf(
         whatToCheck = "Aprire la Dashboard e guardare la griglia 2x2 sotto il Bilancio (screenshot remoto)",
         expected = "Peso e Passi-Distanza hanno la STESSA altezza, e Minuti attivi e Sonno-Salute hanno la STESSA altezza (niente spazio morto sotto Minuti); Minuti attivi mostra TRE righe nominate (Cardio rosso, Pesi verde, Ore attive) con valore a destra; Sonno-Salute mostra QUATTRO righe separate (Sonno, FC riposo, HRV, SpO2), ognuna su una riga sola con valore a destra, mai a capo e mai sovrapposte (lotto 605)",
     ),
+    RemoteNoveltyItem(
+        itemId = "NOV-885-ALLENAMENTO-PALESTRA",
+        release = "EVO4-885+",
+        title = "Allenamento ridisegnato: quadrati in cima, proposta unica, monitoraggio compatto",
+        whatToCheck = "Aprire Allenamento (screenshot remoto): ordine della pagina, card proposta, lista altre giornate, riga monitoraggio, riga Gestione in fondo; in Schede guardare la riga esercizio e le azioni Elimina scheda",
+        expected = "In cima i TRE quadrati PESI/CARDIO/CAMMINATA interi (CAMMINATA non tocca il bordo); UNA sola card proposta con etichetta «Prossima giornata della scheda» (mai «Oggi» con un altro nome-giorno), AVVIA e Cambia giornata alla stessa altezza su una riga; sotto, le altre giornate in righe compatte avviabili; monitoraggio in una riga (LED + attivo/fermo + Avvia/Ferma), senza muro di testo tecnico; in fondo «Gestione: Schede e esercizi». In Schede: «rimuovi» intero su una riga e «Elimina scheda» presente UNA sola volta (lotti 607 e 609, correzioni G1/G2/G3/G6/G7)",
+    ),
+    RemoteNoveltyItem(
+        itemId = "NOV-886-SEDUTA-PALESTRA",
+        release = "EVO4-885+",
+        title = "Seduta palestra: esercizio corrente, serie compatte, pausa e ultima volta",
+        whatToCheck = "Aprire una seduta di scheda (screenshot remoto): testata, card dell'esercizio corrente, righe serie, completamento di una serie, lista A seguire e fondo pagina",
+        expected = "Testata con data in italiano, barra di progresso e «n/N serie», riga viva con battito, tempo seduta e — dopo un ✓ — conto alla rovescia della pausa con +30s e Salta; esercizio corrente in card evidenziata con nome e contatore su righe separate (mai «appoggio0/3»), riga Target e riga Ultima volta (o «prima volta in EVO»); serie su UNA riga con stepper kg (±2,5) e reps (±1), tocco sul valore per l'inserimento diretto e grande ✓ tondo; kg/reps precaricati dall'ultima volta o dalla serie precedente; esercizi successivi compatti in «A SEGUIRE» toccabili; Chiudi seduta e Annulla affiancati con spazio libero sotto, mai coperti dalla barra (lotto 608, correzioni G4/G5)",
+    ),
 )
 
 

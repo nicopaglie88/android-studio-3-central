@@ -1,7 +1,7 @@
 import it.evoluzione.evo4.ui.prove.*
 /** Lotto 512: checklist estesa alle novita' 825 (lotti 510/511, innesco storico CORPO) — 44 voci, nuove voci NON verificate. */
 fun main() {
-    check(RemoteNoveltiesChecklist.size == 60) { "voci attese 25: ${RemoteNoveltiesChecklist.size}" }
+    check(RemoteNoveltiesChecklist.size == 62) { "voci attese 25: ${RemoteNoveltiesChecklist.size}" }
     val ids = RemoteNoveltiesChecklist.map { it.itemId }
     check(ids.indexOf("NOV-825-AGGIORNA-STORICO") > ids.indexOf("NOV-CORPO-STORICO")) { "825 aggiorna dopo corpo storico" }
     check(ids.indexOf("NOV-825-HOME-AUTOSYNC") > ids.indexOf("NOV-825-AGGIORNA-STORICO")) { "autosync dopo aggiorna-storico" }
@@ -11,7 +11,7 @@ fun main() {
     check(RemoteNoveltiesChecklist.single { it.itemId == "NOV-825-HOME-AUTOSYNC" }.expected.contains("entro 7 giorni")) { "atteso autosync soglia 7 giorni" }
     val legacy = parseRemoteNoveltiesVerified("NOV-812-HC\nNOV-784-LED")
     val st = buildRemoteNoveltiesState(legacy)
-    check(st.verifiedCount == 2 && st.statusText.contains("784-878") && st.statusText.contains("2/60")) { "stato legacy onesto: ${st.statusText}" }
+    check(st.verifiedCount == 2 && st.statusText.contains("784-878") && st.statusText.contains("2/62")) { "stato legacy onesto: ${st.statusText}" }
     check(st.verifiedIds.none { it.startsWith("NOV-825") }) { "nuove voci 825 mai verificate per estensione" }
     println("RemoteNovelties512Check OK")
 }

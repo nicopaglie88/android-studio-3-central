@@ -38,13 +38,13 @@ fun main() {
     check(!screen.contains("HRV · SpO2")) { "riga combinata HRV · SpO2 rimossa" }
     check(screen.contains("healthRows(sum)") && screen.contains("TextOverflow.Ellipsis")) { "righe salute dalla logica, ellissi attiva" }
     // Checklist: 60 voci, le due nuove in coda e NON verificate.
-    check(RemoteNoveltiesChecklist.size == 60) { "voci attese 60: ${RemoteNoveltiesChecklist.size}" }
+    check(RemoteNoveltiesChecklist.size == 62) { "voci attese 60: ${RemoteNoveltiesChecklist.size}" }
     val ids = RemoteNoveltiesChecklist.map { it.itemId }
-    check(ids.takeLast(2) == listOf("NOV-883-BARRA-SCOMPARSA", "NOV-884-DASHBOARD-ARMONIOSA")) { "nuove voci in coda: ${ids.takeLast(2)}" }
+    check(ids.takeLast(4).take(2) == listOf("NOV-883-BARRA-SCOMPARSA", "NOV-884-DASHBOARD-ARMONIOSA")) { "voci 883/884 seguite dalle 885/886 del lotto 609: ${ids.takeLast(4)}" }
     val st = buildRemoteNoveltiesState(listOf("NOV-876-DASHBOARD-DINAMICA"))
-    check(st.verifiedCount == 1 && st.statusText.contains("1/60")) { "nuove voci mai verificate per estensione: ${st.statusText}" }
+    check(st.verifiedCount == 1 && st.statusText.contains("1/62")) { "nuove voci mai verificate per estensione: ${st.statusText}" }
     val allAssertions = EmulatorTestPlan.flatMap { it.assertions }
-    check(allAssertions.any { it.contains("60 voci") && it.contains("NOV-883-BARRA-SCOMPARSA") }) { "piano prove a 60 voci con NOV-883" }
+    check(allAssertions.any { it.contains("62 voci") && it.contains("NOV-883-BARRA-SCOMPARSA") }) { "piano prove a 60 voci con NOV-883" }
     check(allAssertions.any { it.contains("NOV-884-DASHBOARD-ARMONIOSA") }) { "piano prove cita NOV-884" }
     println("DashboardHarmony605Check OK")
 }

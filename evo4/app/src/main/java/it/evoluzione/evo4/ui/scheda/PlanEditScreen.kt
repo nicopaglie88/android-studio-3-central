@@ -142,18 +142,11 @@ fun PlanEditScreen(
                 Text("Nessuna scheda su questo telefono: creane una qui sopra.",
                     style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver)
             } else {
-                var confirmDelete by remember(selected.id) { mutableStateOf(false) }
-                if (!confirmDelete) {
-                    Text("Elimina scheda", style = MaterialTheme.typography.bodyMedium,
-                        color = EvoTokens.Primary, fontWeight = FontWeight.Bold,
-                        modifier = Modifier.clickable { confirmDelete = true })
-                } else {
-                    Text("Confermi eliminazione di «${selected.name}»? Tocca per eliminare, oppure seleziona un'altra scheda per annullare",
-                        style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver)
-                    Text("Elimina definitivamente", style = MaterialTheme.typography.bodyMedium,
-                        color = EvoTokens.Primary, fontWeight = FontWeight.Bold,
-                        modifier = Modifier.clickable { confirmDelete = false; onDeletePlan() })
-                }
+                // G2 (lotto 609): «Elimina scheda» esiste UNA sola volta,
+                // nella card della scheda in lista qui sopra (lotto 540,
+                // con conferma in due tocchi) — il duplicato sotto la
+                // lista e' rimosso; onDeletePlan resta cablato in
+                // MainActivity per compatibilita' ma non e' piu' reso.
                 if (!selected.isActive) {
                     Text("Rendi attiva «${selected.name}»", style = MaterialTheme.typography.bodyMedium,
                         color = EvoTokens.Primary, fontWeight = FontWeight.Bold,
@@ -183,12 +176,18 @@ fun PlanEditScreen(
                         Text(daySummary(day), style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
                         day.exercises.forEach { ex ->
                             Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(AppDensity.INNER_GAP_DP.dp)) {
                                 // Lotto 536: riga completa con PAUSA e peso
                                 // target (exerciseRowText, logica pura).
+                                // G1 (lotto 609): il testo esercizio ha il
+                                // peso 1f — «rimuovi» resta intero su una
+                                // riga, mai tagliato al bordo ne' a capo
+                                // lettera per lettera.
                                 Text(exerciseRowText(ex),
-                                    style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver)
+                                    style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver,
+                                    modifier = Modifier.weight(1f))
                                 Text("rimuovi", style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim,
+                                    maxLines = 1, softWrap = false,
                                     modifier = Modifier.clickable { onRemoveExercise(day.position, ex.position) })
                             }
                             // Lotto 536: storico per esercizio dalle
