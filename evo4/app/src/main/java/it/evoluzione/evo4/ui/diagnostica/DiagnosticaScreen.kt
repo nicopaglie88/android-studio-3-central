@@ -82,6 +82,21 @@ fun DiagnosticaScreen(
             Column(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.Surface).padding(AppDensity.CARD_PADDING_DP.dp),
             ) {
+                Text("Ultima foto alimenti (OCR)", style = MaterialTheme.typography.titleMedium.copy(fontSize = AppDensity.ENTRY_TITLE_SP.sp),
+                    color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
+                state.ocrLines.forEach { line ->
+                    Text(line, style = MaterialTheme.typography.bodyMedium.copy(fontSize = AppDensity.BODY_SP.sp), color = EvoTokens.Silver,
+                        modifier = Modifier.padding(vertical = (AppDensity.INNER_GAP_DP / 2).dp))
+                }
+                Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
+                Text(
+                    "Righe lette dalla fotocamera nell'ultima foto della chat alimenti, con la classificazione assegnata dall'app. Servono a capire perché una foto viene letta o scartata. Solo su questo dispositivo, nessun invio.",
+                    style = MaterialTheme.typography.bodySmall.copy(fontSize = AppDensity.SMALL_SP.sp), color = EvoTokens.SilverDim)
+            }
+            Column(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.Surface).padding(AppDensity.CARD_PADDING_DP.dp),
+            ) {
                 Text("Segnalazioni errori (opt-in)", style = MaterialTheme.typography.titleMedium.copy(fontSize = AppDensity.ENTRY_TITLE_SP.sp),
                     color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))

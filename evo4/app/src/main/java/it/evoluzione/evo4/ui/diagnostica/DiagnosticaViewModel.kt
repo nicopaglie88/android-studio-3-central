@@ -22,6 +22,13 @@ import kotlinx.coroutines.launch
 class DiagnosticaViewModel(
     private val store: DiagnosticaStore,
     private val factsProvider: suspend () -> DiagnosticFacts,
+    /**
+     * Lotto 620 (E4-ter): lettura del record OCR dell'ultima foto
+     * alimenti (prefs «evo4_diagnostica», chiave «last_ocr», scritto
+     * dal lotto 617). Default null = nessun canale collegato, la
+     * sezione dichiara «nessuna foto registrata».
+     */
+    private val ocrRecordProvider: () -> String? = { null },
 ) : ViewModel() {
 
     private val _state = MutableStateFlow<DiagnosticaUiState?>(null)
@@ -29,12 +36,14 @@ class DiagnosticaViewModel(
 
     private var facts: DiagnosticFacts? = null
     private var events: List<CrashEvent> = emptyList()
+    private var lastOcrRaw: String? = null
 
     fun load() {
         viewModelScope.launch {
             val f = factsProvider()
             facts = f
-            _state.value = buildDiagnosticaState(f, parseCrashPrefs(store.readRaw()), events)
+            lastOcrRaw = ocrRecordProvider()
+            _state.value = buildDiagnosticaState(f, parseCrashPrefs(store.readRaw()), events, lastOcrRaw)
         }
     }
 
@@ -49,14 +58,15 @@ class DiagnosticaViewModel(
         _state.value = saveCrashPrefs(
             store, CrashPrefs(enabled), currentFacts(), events,
             if (enabled) "Segnalazioni attivate su questo dispositivo: gli eventi restano locali, nessun invio automatico"
-            else "Segnalazioni disattivate: nessun evento viene registrato"
+            else "Segnalazioni disattivate: nessun evento viene registrato",
+            ocrRecord = lastOcrRaw,
         )
     }
 
     /** Svuota il registro eventi di sessione: solo locale, nessun invio. */
     fun clearEvents() {
         events = clearCrashEvents()
-        _state.value = buildDiagnosticaState(currentFacts(), currentPrefs(), events)
+        _state.value = buildDiagnosticaState(currentFacts(), currentPrefs(), events, lastOcrRaw)
             .copy(savedMessage = "Registro eventi svuotato su questo dispositivo: nessun invio e' avvenuto")
     }
 

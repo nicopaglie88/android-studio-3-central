@@ -136,9 +136,16 @@ data class DiagnosticaUiState(
     val prefs: CrashPrefs = CrashPrefs(),
     val events: List<CrashEvent> = emptyList(),
     val savedMessage: String? = null,
+    /** Righe della sezione «Ultima foto alimenti (OCR)» (lotto 620). */
+    val ocrLines: List<String> = emptyList(),
 )
 
-fun buildDiagnosticaState(facts: DiagnosticFacts, prefs: CrashPrefs, events: List<CrashEvent>): DiagnosticaUiState {
+fun buildDiagnosticaState(
+    facts: DiagnosticFacts,
+    prefs: CrashPrefs,
+    events: List<CrashEvent>,
+    ocrRecord: String? = null,
+): DiagnosticaUiState {
     val preview = previewLines(facts, prefs.enabled, events.size)
     val statusText = if (prefs.enabled) {
         "Segnalazioni errori attive: gli eventi restano su questo dispositivo, nessun invio automatico"
@@ -155,7 +162,85 @@ fun buildDiagnosticaState(facts: DiagnosticFacts, prefs: CrashPrefs, events: Lis
             "stati e conteggi. Non contiene valori di salute e non viene mai inviata da sola.",
         prefs = prefs,
         events = events,
+        ocrLines = ocrDiagnosticLines(parseOcrDiagnostic(ocrRecord)),
     )
+}
+
+// --- Ultima foto alimenti: lettura del record OCR (lotto 620, E4-ter) ---
+
+/**
+ * Record diagnostico dell'ultima foto alimenti, scritto dal lotto 617
+ * (chiave «last_ocr» nelle prefs «evo4_diagnostica») e MAI letto fino
+ * a questo lotto: il canale era cieco. Formato scritto da
+ * `ocrDiagnosticText` in ChatLabelLogic:
+ * prima riga «kind=<TIPO> at=<millis> blocks=<n>», poi per ogni blocco
+ * una riga «--- block i ---» seguita dal testo grezzo del blocco.
+ */
+data class OcrDiagnostic(
+    /** Classificazione assegnata alla foto (LABEL, PACKAGING, FREE_TEXT, LABEL_UNREADABLE). */
+    val kind: String,
+    val atMillis: Long,
+    /** Blocchi OCR grezzi, nell'ordine restituito da ML Kit. */
+    val blocks: List<String>,
+)
+
+/**
+ * Parse tollerante del record: assente, vuoto o intestazione illeggibile
+ * = null (la schermata dichiara «nessuna foto registrata», mai un
+ * record inventato). Blocchi dichiarati ma assenti = lista vuota,
+ * dichiarata tale dalle righe.
+ */
+fun parseOcrDiagnostic(raw: String?): OcrDiagnostic? {
+    if (raw.isNullOrBlank()) return null
+    val lines = raw.lines()
+    val head = Regex("""kind=([A-Z_]+)\s+at=(\d+)\s+blocks=(\d+)""").find(lines.firstOrNull()?.trim() ?: "")
+        ?: return null
+    val blocks = mutableListOf<String>()
+    var current: StringBuilder? = null
+    for (line in lines.drop(1)) {
+        if (Regex("""--- block \d+ ---""").matches(line.trim())) {
+            current?.let { blocks += it.toString().trimEnd('\n') }
+            current = StringBuilder()
+        } else {
+            current?.append(line)?.append('\n')
+        }
+    }
+    current?.let { blocks += it.toString().trimEnd('\n') }
+    return OcrDiagnostic(
+        kind = head.groupValues[1],
+        atMillis = head.groupValues[2].toLongOrNull() ?: 0L,
+        blocks = blocks,
+    )
+}
+
+/**
+ * Righe mostrate nella sezione OCR. Le righe dei blocchi sono mostrate
+ * VERBATIM, senza [redactSensitive]: qui i numeri SONO il dato
+ * diagnostico (valori dell'etichetta) e redigerli distruggerebbe il
+ * canale; il testo resta solo su questo dispositivo, in una sezione
+ * tecnica, e non viene mai inviato — come il resto della Diagnostica.
+ */
+fun ocrDiagnosticLines(diag: OcrDiagnostic?): List<String> {
+    if (diag == null) {
+        return listOf("Ultima foto alimenti: nessuna foto registrata su questo dispositivo")
+    }
+    val whenText = if (diag.atMillis > 0L) {
+        java.time.LocalDateTime.ofInstant(
+            java.time.Instant.ofEpochMilli(diag.atMillis),
+            java.time.ZoneId.systemDefault(),
+        ).format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm"))
+    } else "istante sconosciuto"
+    val lines = mutableListOf<String>()
+    lines += "Classificazione: ${diag.kind} · $whenText · ${diag.blocks.size} blocchi OCR"
+    if (diag.blocks.isEmpty()) {
+        lines += "Nessun blocco OCR registrato per questa foto"
+    } else {
+        diag.blocks.forEachIndexed { i, block ->
+            lines += "— Blocco ${i + 1} —"
+            if (block.isBlank()) lines += "(blocco vuoto)" else lines += block
+        }
+    }
+    return lines
 }
 
 // --- Persistenza locale preferenze (passo 61: schermata) ---
@@ -177,9 +262,10 @@ fun saveCrashPrefs(
     facts: DiagnosticFacts,
     events: List<CrashEvent>,
     message: String = "Preferenza segnalazioni salvata su questo dispositivo",
+    ocrRecord: String? = null,
 ): DiagnosticaUiState {
     store.writeRaw(serializeCrashPrefs(prefs))
-    return buildDiagnosticaState(facts, prefs, events).copy(savedMessage = message)
+    return buildDiagnosticaState(facts, prefs, events, ocrRecord).copy(savedMessage = message)
 }
 
 // --- Persistenza locale delle preferenze ---

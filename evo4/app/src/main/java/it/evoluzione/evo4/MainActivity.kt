@@ -712,6 +712,12 @@ class MainActivity : ComponentActivity() {
                     it.evoluzione.evo4.data.googlehealth.GoogleHealthRawCrashGuard.parseCrashRecord(
                         diagnosticaPrefs.getString("last_crash", null))),
             )
+        }, ocrRecordProvider = {
+            // Lotto 620 (E4-ter): lettura del record OCR scritto dal
+            // lotto 617 (stessa prefs, chiave «last_ocr»): la sezione
+            // Diagnostica ora MOSTRA righe grezze + classificazione,
+            // leggibili a vista e da remoto.
+            diagnosticaPrefs.getString("last_ocr", null)
         })
         val registroPrefs = getSharedPreferences("evo4_registro", MODE_PRIVATE)
         val registroViewModel = RegistroViewModel(object : RegistroStore {
