@@ -7,8 +7,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Image
-import androidx.compose.material.icons.filled.Mic
-import androidx.compose.material.icons.filled.PhotoCamera
+import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -18,19 +17,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.core.content.FileProvider
-import android.app.Activity
-import android.content.Intent
 import android.net.Uri
-import android.speech.RecognizerIntent
-import android.speech.SpeechRecognizer
 import it.evoluzione.evo4.data.ocr.MlKitOcrEngine
-import java.io.File
 import it.evoluzione.evo4.ui.diario.MEAL_TYPES
 import it.evoluzione.evo4.ui.home.fmtIntIT
 import it.evoluzione.evo4.ui.theme.AppDensity
@@ -71,6 +63,12 @@ fun FoodChatCard(
     onAnalyzePhotoFull: (List<String>, String?, String?, String?) -> Unit =
         { blocks, ean, _, _ -> onAnalyzePhotoWithBarcode(blocks, ean) },
     fixedMealType: String? = null,
+    // Lotto 658 (Diario Pratico 22:34): pannello UNICO — icona codice a
+    // barre sulla stessa riga del campo testo (apre lo scanner) e chip
+    // «Come ieri» a 1 tocco quando ieri quel pasto esiste.
+    onBarcode: () -> Unit = {},
+    comeIeriAvailable: Boolean = false,
+    onComeIeri: () -> Unit = {},
 ) {
     var text by remember { mutableStateOf("") }
     var mealType by remember { mutableStateOf("lunch") }
@@ -80,13 +78,10 @@ fun FoodChatCard(
 
     // Passo 485 — UN TAP = L'AZIONE PARTE (correzione collaudo 802):
     // i launcher stanno QUI nella card, nessun passaggio intermedio,
-    // nessuna navigazione a schermate generiche. Fotocamera = intent
-    // di cattura di sistema; Foto/screen = selettore immagini di
-    // sistema; il testo OCR entra da solo nell'analisi della chat.
-    // Microfono = dettatura di sistema in italiano, testo nel campo
-    // modificabile prima di «Analizza»; se non disponibile, dichiarato.
+    // nessuna navigazione a schermate generiche. Foto/screen =
+    // selettore immagini di sistema; il testo OCR entra da solo
+    // nell'analisi della chat. (Lotto 658: riga unica del pannello.)
     val context = LocalContext.current
-    var pendingCameraUri by remember { mutableStateOf<Uri?>(null) }
     // Lotto 657: bytes dell'immagine per l'eventuale livello
     // Gemini (letti una volta sola, solo in memoria; oltre ~10 MB
     // si rinuncia e resta l'OCR sul telefono, dichiarato dal
@@ -127,47 +122,13 @@ fun FoodChatCard(
             }
         }
     }
-    val cameraLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.TakePicture()) { ok ->
-        val uri = pendingCameraUri
-        if (ok && uri != null) handleOcrImage(uri)
-        else if (!ok) inputStatus = "Foto non scattata: nessun testo letto."
-    }
+    // Lotto 658 (Diario Pratico): nel pannello unico resta UN solo
+    // ingresso foto (il selettore di sistema, che copre foto e screen);
+    // fotocamera diretta e dettatura escono dalla riga di inserimento
+    // quotidiano — i tasti di troppo chiesti da Nicola il 22:34.
     val photoPicker = rememberLauncherForActivityResult(
         ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) handleOcrImage(uri)
-    }
-    val speechLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.StartActivityForResult()) { result ->
-        val spoken = if (result.resultCode == Activity.RESULT_OK) {
-            speechResultText(
-                result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS) ?: emptyList())
-        } else null
-        if (spoken != null) {
-            text = if (text.isBlank()) spoken else "$text $spoken"
-            inputStatus = null
-        } else if (result.resultCode == Activity.RESULT_OK) {
-            inputStatus = SPEECH_EMPTY_TEXT
-        }
-    }
-    fun launchCamera() {
-        val dir = File(context.cacheDir, "chat_foto").apply { mkdirs() }
-        val file = File(dir, "chat_${System.currentTimeMillis()}.jpg")
-        val uri = FileProvider.getUriForFile(context, context.packageName + ".fileprovider", file)
-        pendingCameraUri = uri
-        cameraLauncher.launch(uri)
-    }
-    fun launchSpeech() {
-        if (!SpeechRecognizer.isRecognitionAvailable(context)) {
-            inputStatus = SPEECH_UNAVAILABLE_TEXT
-            return
-        }
-        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE, "it-IT")
-            putExtra(RecognizerIntent.EXTRA_PROMPT, "Di' i cibi e le quantita'")
-        }
-        speechLauncher.launch(intent)
     }
 
     Column(
@@ -177,7 +138,8 @@ fun FoodChatCard(
         // Passo 484: NESSUN blocco informativo iniziale — le specifiche
         // dei database stanno solo nel pannello «Database e fonti ›».
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("Chat alimenti", style = MaterialTheme.typography.titleMedium,
+            Text(if (fixedMealType != null) "Inserisci in ${it.evoluzione.evo4.ui.diario.mealTypeLabel(fixedMealType)}" else "Chat alimenti",
+                style = MaterialTheme.typography.titleMedium,
                 color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
             Text("Database e fonti ›", style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Primary,
                 fontWeight = FontWeight.Bold, modifier = Modifier.clickable { showSources = !showSources })
@@ -221,29 +183,24 @@ fun FoodChatCard(
             }
         }
         Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
-        OutlinedTextField(text, { text = it },
-            label = { Text("Cibi, es. postworkout 50g farina avena") },
-            modifier = Modifier.fillMaxWidth())
-        Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
-        // Passo 485: ogni voce PARTE al primo tap — fotocamera,
-        // selettore immagini e dettatura si aprono subito, senza
-        // selezioni o conferme intermedie.
-        // Passo 487 (Nicola, collaudo 806): i tre ingressi sono ICONE
-        // SENZA SCRITTE (fotocamera, immagine, microfono — Material),
-        // area di tocco 48dp, nome solo in contentDescription.
-        Row(horizontalArrangement = Arrangement.spacedBy(AppDensity.CARD_SPACING_DP.dp)) {
-            IconButton(onClick = { launchCamera() }) {
-                Icon(Icons.Filled.PhotoCamera, contentDescription = "Fotocamera",
-                    tint = EvoTokens.Primary)
-            }
+        // Lotto 658 (Diario Pratico 22:34, punto 3): UNA riga sola —
+        // campo testo + icona foto + icona codice a barre. Scrivere il
+        // nome E' l'inserimento manuale (DB privato/OFF come oggi);
+        // «Analizza» resta l'unico invio del testo, sotto la riga con
+        // la chip «Come ieri» quando ieri quel pasto esiste.
+        Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(AppDensity.INNER_GAP_DP.dp)) {
+            OutlinedTextField(text, { text = it },
+                label = { Text("Cibi, es. 200g yogurt") },
+                singleLine = true, modifier = Modifier.weight(1f))
             IconButton(onClick = {
                 photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
             }) {
-                Icon(Icons.Filled.Image, contentDescription = "Foto / screen",
+                Icon(Icons.Filled.Image, contentDescription = "Foto",
                     tint = EvoTokens.Primary)
             }
-            IconButton(onClick = { launchSpeech() }) {
-                Icon(Icons.Filled.Mic, contentDescription = "Microfono",
+            IconButton(onClick = { onBarcode() }) {
+                Icon(Icons.Filled.QrCodeScanner, contentDescription = "Codice a barre",
                     tint = EvoTokens.Primary)
             }
         }
@@ -252,11 +209,22 @@ fun FoodChatCard(
             Text(it, style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
         }
         Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
-        // Passo 489 (Nicola, collaudo 807): «Analizza» CENTRATO nella
-        // card e in GRASSETTO (CHAT_ANALYZE_SPEC), comportamento invariato.
-        Text(CHAT_ANALYZE_SPEC.label, style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Primary,
-            fontWeight = FontWeight.Bold, textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth().clickable { onAnalyze(text) })
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            if (comeIeriAvailable) {
+                Text("Come ieri", style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Bg,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.clip(RoundedCornerShape(50))
+                        .background(EvoTokens.Primary)
+                        .clickable { onComeIeri() }
+                        .padding(horizontal = 14.dp, vertical = 6.dp))
+            } else {
+                Spacer(Modifier.width(1.dp))
+            }
+            Text(CHAT_ANALYZE_SPEC.label, style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Primary,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.clickable { onAnalyze(text) })
+        }
         // Lotto 656: i testi di stato del corpo analisi passano
         // dalla composizione chatRenderedStatusTexts — lo stesso
         // testo portato da piu' campi (parseStatus E savedMessage)
@@ -387,7 +355,8 @@ fun FoodChatCard(
                 }
             }
             Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
-            Text("Salva pasto nel diario", style = MaterialTheme.typography.bodyMedium,
+            // Lotto 658: UN solo tasto di salvataggio, «Salva».
+            Text("Salva", style = MaterialTheme.typography.titleMedium,
                 color = EvoTokens.Primary, fontWeight = FontWeight.Bold,
                 modifier = Modifier.clickable { onConfirm(effectiveMeal ?: mealType) })
         }

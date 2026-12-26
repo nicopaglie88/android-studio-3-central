@@ -120,6 +120,64 @@ data class DiarioState(
     /** Riepilogo pasti a 6 slot (passo 484): sempre presente, anche a giornata vuota. */
     val summary: List<MealSlotSummary> = emptyList(),
     val dayTotalText: String = "",
+    /** Lotto 658 (Diario Pratico 22:34): tipi pasto con almeno una voce
+     *  IERI — accendono la chip «Come ieri» nel pannello di quel pasto. */
+    val yesterdayMealTypes: Set<String> = emptySet(),
+)
+
+/** Tipi pasto di ieri con almeno una voce: la chip «Come ieri» esiste solo per questi. */
+fun yesterdayMealTypesWithItems(yesterdayMeals: List<FoodMealRecord>): Set<String> =
+    yesterdayMeals.filter { it.items.isNotEmpty() }.map { it.mealType }.toSet()
+
+// ---- Lotto 659 (Diario Pratico 22:34): vista inseriti compatta ----
+
+/** Testo a destra della riga pasto: totali del pasto, o «—» se vuoto (una riga sola). */
+fun mealSlotRightText(slot: MealSlotSummary): String =
+    if (slot.isEmpty) "—" else slot.totalsText
+
+/** kcal a destra della riga alimento (la riga mostra nome e dettaglio a sinistra). */
+fun itemRowKcalText(item: FoodItemRecord): String =
+    item.caloriesKcal?.let { "${fmtIntIT(it)} kcal" } ?: "kcal N/D"
+
+/** Testo a sinistra della riga alimento compatta: nome + quantita' (le kcal stanno a destra). */
+fun itemRowLeftText(item: FoodItemRecord): String {
+    val qty = item.quantity?.let { "${fmtDecIT(it)} ${item.quantityUnit ?: ""}".trim() }
+    return if (qty.isNullOrEmpty()) item.foodName else "${item.foodName} · $qty"
+}
+
+// ---- Lotto 658: MISURA tocchi prima/dopo (Diario Pratico, punto 5) ----
+
+/**
+ * Un flusso di inserimento come sequenza di AZIONI distinte di Nicola
+ * (un tap oppure una digitazione completa). Il conteggio e' la lunghezza
+ * della sequenza: i flussi nuovi devono essere piu' corti dei vecchi,
+ * non solo spostati. «Prima» = pannello 484 (Aggiungi pasto →
+ * biforcazione Chat/Lista → metodo); «dopo» = pannello unico 658
+ * (la riga pasto e' il tasto, pannello gia' fissato sul pasto).
+ */
+data class TapFlow(val name: String, val beforeSteps: List<String>, val afterSteps: List<String>) {
+    val beforeCount: Int get() = beforeSteps.size
+    val afterCount: Int get() = afterSteps.size
+}
+
+val DIARIO_TAP_FLOWS: List<TapFlow> = listOf(
+    TapFlow("testo",
+        beforeSteps = listOf("＋ Aggiungi pasto", "digita il testo nella Chat (opzione 1)",
+            "Analizza", "scegli il pasto (non era fissato)", "Salva pasto nel diario"),
+        afterSteps = listOf("tocca la riga del pasto", "digita il testo", "Analizza", "Salva")),
+    TapFlow("foto",
+        beforeSteps = listOf("＋ Aggiungi pasto", "icona foto nella Chat (opzione 1)",
+            "scatta/scegli la foto (sistema)", "scegli il pasto (non era fissato)", "Salva pasto nel diario"),
+        afterSteps = listOf("tocca la riga del pasto", "icona foto nel pannello",
+            "scatta/scegli la foto (sistema)", "Salva")),
+    TapFlow("barcode",
+        beforeSteps = listOf("＋ Aggiungi pasto", "riga del pasto nella Lista pasti",
+            "«Codice a barre» tra i tre metodi"),
+        afterSteps = listOf("tocca la riga del pasto", "icona codice a barre nel pannello")),
+    TapFlow("come ieri",
+        beforeSteps = listOf("＋ Aggiungi pasto", "digita «pranzo come ieri» nella Chat",
+            "Analizza", "Salva pasto nel diario"),
+        afterSteps = listOf("tocca la riga del pasto", "chip «Come ieri»", "Salva")),
 )
 
 fun buildDiario(date: String, diary: DayDiary, requirementKcal: Double?): DiarioState {
