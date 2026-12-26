@@ -44,10 +44,13 @@ fun main() {
     val screen = File("app/src/main/java/it/evoluzione/evo4/ui/foodchat/FoodChatScreen.kt").readText()
     ck650(screen.split("historySyncText").size - 1 == 1,
         "historySyncText ha UN solo rendering nella schermata chat")
-    val sourcesIdx = screen.indexOf("if (showSources)")
+    // Lotto 664 (correzioni sulla 926): il pannello fonti e' in FONDO
+    // alla card e le sue righe passano da sourcesPanelLines — la riga
+    // sync si rende SOLO li', dopo tutto il percorso di inserimento.
+    val sourcesIdx = screen.indexOf("sourcesPanelLines(showSources, state.historySyncText)")
     val syncIdx = screen.indexOf("state.historySyncText")
     val mealIdx = screen.indexOf("Pasto fissato")
-    ck650(sourcesIdx >= 0 && syncIdx > sourcesIdx && syncIdx < mealIdx,
-        "l'esito sync si rende DENTRO il pannello «Database e fonti», prima del blocco pasto fissato e fuori dalla testa")
+    ck650(sourcesIdx >= 0 && syncIdx == sourcesIdx + "sourcesPanelLines(showSources, ".length && syncIdx > mealIdx,
+        "l'esito sync si rende SOLO dentro il pannello «Database e fonti» in fondo alla card (lotto 664)")
     println("PhotoDedupe650Check OK")
 }

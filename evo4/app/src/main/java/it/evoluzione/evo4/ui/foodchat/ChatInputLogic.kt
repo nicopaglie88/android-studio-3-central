@@ -157,3 +157,45 @@ const val SPEECH_UNAVAILABLE_TEXT =
 /** Dichiarazione onesta quando la dettatura non ha riconosciuto parole. */
 const val SPEECH_EMPTY_TEXT =
     "Non ho riconosciuto parole dalla dettatura: riprova o scrivi i cibi nel campo."
+
+/**
+ * Lotto 664 (correzioni di Nicola sulla 926, 2026-12-26 23:23):
+ * il blocco «Database e fonti» sta CHIUSO di default e FUORI dal
+ * percorso di inserimento: nel pannello/chat non compaiono ne' il
+ * muro di spiegazioni ne' la riga tecnica di sincronizzazione.
+ * Le righe esistono SOLO se Nicola apre apposta la sua voce, e la
+ * voce sta in fondo alla card, dopo il percorso di inserimento.
+ */
+const val SOURCES_PANEL_DEFAULT_OPEN = false
+
+/** Righe del pannello fonti: vuote finche' la voce non e' aperta apposta. */
+fun sourcesPanelLines(expanded: Boolean, historySyncText: String?): List<String> =
+    if (!expanded) emptyList()
+    else CHAT_SOURCES_PANEL_LINES + listOfNotNull(historySyncText?.takeIf { it.isNotBlank() })
+
+/** Un messaggio della conversazione chat: di Nicola o dell'assistente. */
+data class ChatConversationMessage(val fromUser: Boolean, val text: String)
+
+/**
+ * Lotto 665 (correzioni di Nicola sulla 926, 2026-12-26 23:23):
+ * CHAT ALIMENTI RIPRISTINATA — la superficie di inserimento torna
+ * conversazionale com'era prima della 924: le foto caricate sono
+ * messaggi DI NICOLA, gli esiti dell'analisi sono messaggi
+ * dell'ASSISTENTE, nell'ordine della conversazione. Le proposte
+ * (righe alimento) e il salvataggio stanno in mezzo, resi dalla
+ * schermata come messaggi dell'assistente; il messaggio di
+ * salvataggio (secondo testo di stato distinto) chiude la
+ * conversazione. Il campo di scrittura sta IN FONDO, come in una
+ * chat: si scrive dopo aver letto la conversazione.
+ */
+fun chatConversationMessages(
+    photoDeclarations: List<String>,
+    statusTexts: List<String>,
+): List<ChatConversationMessage> =
+    photoDeclarations.map { ChatConversationMessage(fromUser = true, text = it) } +
+        listOfNotNull(statusTexts.firstOrNull()).map {
+            ChatConversationMessage(fromUser = false, text = it)
+        }
+
+/** Messaggio di salvataggio in coda alla conversazione, se distinto dall'esito analisi. */
+fun chatSavedMessage(statusTexts: List<String>): String? = statusTexts.getOrNull(1)

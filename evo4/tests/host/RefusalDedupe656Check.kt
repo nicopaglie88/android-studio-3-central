@@ -66,8 +66,13 @@ fun main() {
     val screen = File("app/src/main/java/it/evoluzione/evo4/ui/foodchat/FoodChatScreen.kt").readText()
     ck656(screen.contains("chatRenderedStatusTexts(state.parseStatus, state.savedMessage)"),
         "la schermata compone i testi di stato con chatRenderedStatusTexts")
-    ck656(screen.contains("renderedStatusTexts.firstOrNull()") &&
-        screen.contains("renderedStatusTexts.getOrNull(1)"),
-        "slot analisi = primo testo distinto, slot in coda = secondo (mai una ripetizione)")
+    // Lotto 665: la composizione in messaggi vive nella logica pura —
+    // primo testo = messaggio analisi, secondo = messaggio salvataggio.
+    val logic = File("app/src/main/java/it/evoluzione/evo4/ui/foodchat/ChatInputLogic.kt").readText()
+    ck656(logic.contains("statusTexts.firstOrNull()") && logic.contains("statusTexts.getOrNull(1)"),
+        "slot analisi = primo testo distinto, slot salvataggio = secondo (mai una ripetizione)")
+    ck656(screen.contains("chatConversationMessages(photoTexts, renderedStatusTexts)") &&
+        screen.contains("chatSavedMessage(renderedStatusTexts)"),
+        "la schermata rende i testi come messaggi di conversazione (lotto 665)")
     println("RefusalDedupe656Check OK")
 }

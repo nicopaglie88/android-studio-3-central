@@ -127,6 +127,13 @@ class DiarioScreenshotTest {
         composeRule.onNodeWithContentDescription("Microfono").assertExists()
         composeRule.onNodeWithContentDescription("Foto").assertExists()
         composeRule.onNodeWithContentDescription("Codice a barre").assertExists()
+        // Lotto 664 (correzioni sulla 926): la voce «Database e
+        // fonti ›» esiste in fondo alla card, ma il blocco e'
+        // CHIUSO: nessuna riga di spiegazione nel percorso.
+        composeRule.onNodeWithText("Database e fonti ›").assertExists()
+        composeRule.onAllNodesWithText(
+            "Database privato: gli alimenti tuoi — storico dei pasti e quelli salvati da te.")
+            .assertCountEquals(0)
         // Apertura elenco (tocco sul campo «Pasto fissato») e cambio
         // pasto a «Cena»: sia la voce di menu sia — se il tocco cade
         // sulla riga — il tasto-riga portano il pannello su Cena.

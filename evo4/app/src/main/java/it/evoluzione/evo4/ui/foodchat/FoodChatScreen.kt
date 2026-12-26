@@ -86,7 +86,10 @@ fun FoodChatCard(
 ) {
     var text by remember { mutableStateOf("") }
     var mealType by remember { mutableStateOf("lunch") }
-    var showSources by remember { mutableStateOf(false) }
+    // Lotto 664: fonti CHIUSE di default (SOURCES_PANEL_DEFAULT_OPEN)
+    // e ri-chiuse a ogni cambio pasto del pannello: si aprono solo
+    // con un tocco apposta sulla loro voce, in fondo alla card.
+    var showSources by remember(fixedMealType) { mutableStateOf(SOURCES_PANEL_DEFAULT_OPEN) }
     var inputStatus by remember { mutableStateOf<String?>(null) }
     fun num(s: String): Double? = s.replace(',', '.').toDoubleOrNull()
 
@@ -193,28 +196,16 @@ fun FoodChatCard(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp))
             .background(EvoTokens.Surface).padding(AppDensity.CARD_PADDING_DP.dp),
     ) {
-        // Passo 484: NESSUN blocco informativo iniziale — le specifiche
-        // dei database stanno solo nel pannello «Database e fonti ›».
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(if (fixedMealType != null) "Inserisci in ${it.evoluzione.evo4.ui.diario.mealTypeLabel(fixedMealType)}" else "Chat alimenti",
-                style = MaterialTheme.typography.titleMedium,
-                color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
-            Text("Database e fonti ›", style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Primary,
-                fontWeight = FontWeight.Bold, modifier = Modifier.clickable { showSources = !showSources })
-        }
-        if (showSources) {
-            CHAT_SOURCES_PANEL_LINES.forEach { line ->
-                Text(line, style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
-            }
-            // Lotto 651 (difetto da collaudo 902, screenshot Nicola
-            // 2026-12-26 16:23): l'esito tecnico della sincronizzazione
-            // storico («scaricati N in M pagine…») sta SOLO qui, dietro
-            // «Database e fonti ›» — in testa alla chat quotidiana era
-            // un muro tecnico. Il dato resta nello stato, nulla tolto.
-            state.historySyncText?.let {
-                Text(it, style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
-            }
-        }
+        // Passo 484 + lotto 664 (correzioni sulla 926, 23:23): in
+        // testa alla chat SOLO il titolo. Il blocco «Database e
+        // fonti» NON sta piu' qui: la sua voce e' in FONDO alla card,
+        // fuori dal percorso di inserimento, chiusa di default —
+        // ne' il muro di spiegazioni ne' la riga tecnica di
+        // sincronizzazione compaiono nel percorso (lotto 651 resta:
+        // la riga sync sta solo dentro quel pannello, se aperto).
+        Text(if (fixedMealType != null) "Inserisci in ${it.evoluzione.evo4.ui.diario.mealTypeLabel(fixedMealType)}" else "Chat alimenti",
+            style = MaterialTheme.typography.titleMedium,
+            color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
         // Lotto 612 (E4): il pasto fissato si vede in TESTA alla chat,
         // prima di scrivere o fotografare — mai richiesto di nuovo.
         // Lotto 661 (correzioni di Nicola sulla 924, 23:02): il pasto
@@ -254,90 +245,52 @@ fun FoodChatCard(
                 }
             }
         }
-        // Lotto 619 (E4-ter): le foto caricate sono DICHIARATE e
-        // numerate in testa alla chat, richiamabili («della foto 1»).
-        // Lotto 633: ogni foto ha «elimina» — la foto si toglie dalla
-        // chat (oggetto, dichiarazione e riferimenti) quando Nicola
-        // non la vuole piu'.
-        if (state.chatPhotos.isNotEmpty()) {
-            state.chatPhotos.forEach { photo ->
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text(photo.declarationText(), style = MaterialTheme.typography.bodySmall,
-                        color = EvoTokens.Silver, modifier = Modifier.weight(1f))
-                    Text("elimina", style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim,
-                        modifier = Modifier.clickable { onRemovePhoto(photo.number) })
+        // Lotto 665 (correzioni sulla 926, 23:23): CONVERSAZIONE.
+        // La chat torna conversazionale com'era prima della 924:
+        // messaggi di Nicola (foto caricate, bolle a destra) e
+        // messaggi dell'assistente (esiti analisi, bolle a sinistra),
+        // nell'ordine dato da chatConversationMessages. Le proposte
+        // (righe alimento, sotto) sono messaggi dell'assistente.
+        // Lotto 656: i testi di stato passano dalla composizione
+        // chatRenderedStatusTexts — lo stesso testo portato da piu'
+        // campi (parseStatus E savedMessage) si rende UNA volta sola.
+        val renderedStatusTexts = chatRenderedStatusTexts(state.parseStatus, state.savedMessage)
+        val photoTexts = if (state.chatPhotos.isNotEmpty()) {
+            state.chatPhotos.map { it.declarationText() }
+        } else state.photoDeclarations
+        chatConversationMessages(photoTexts, renderedStatusTexts).forEach { message ->
+            Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
+            Row(Modifier.fillMaxWidth(),
+                horizontalArrangement = if (message.fromUser) Arrangement.End else Arrangement.Start) {
+                Column(
+                    Modifier.clip(RoundedCornerShape(14.dp))
+                        .background(if (message.fromUser) EvoTokens.Primary else EvoTokens.SurfaceAlt)
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                ) {
+                    Text(message.text, style = MaterialTheme.typography.bodySmall,
+                        color = if (message.fromUser) EvoTokens.Bg else EvoTokens.Silver)
+                    // Lotto 619+633: la foto dichiarata resta
+                    // richiamabile ed eliminabile dalla sua bolla.
+                    if (message.fromUser) {
+                        state.chatPhotos.firstOrNull { it.declarationText() == message.text }?.let { photo ->
+                            Text("elimina", style = MaterialTheme.typography.bodySmall, color = EvoTokens.Bg,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.clickable { onRemovePhoto(photo.number) })
+                        }
+                    }
                 }
             }
-        } else {
-            state.photoDeclarations.forEach { declaration ->
-                Text(declaration, style = MaterialTheme.typography.bodySmall, color = EvoTokens.Silver)
-            }
         }
-        Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
-        // Lotto 658 (Diario Pratico 22:34, punto 3): UNA riga sola —
-        // campo testo + icone. Scrivere il nome E' l'inserimento
-        // manuale (DB privato/OFF come oggi); «Analizza» resta
-        // l'unico invio del testo, sotto la riga con la chip
-        // «Come ieri» quando ieri quel pasto esiste.
-        // Lotto 662 (correzioni sulla 924, 23:02): sulla riga tornano
-        // FOTOCAMERA diretta (scatta in app e analizza) e MICROFONO
-        // (dettatura nel campo), accanto a galleria e codice a barre.
-        Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(AppDensity.INNER_GAP_DP.dp)) {
-            OutlinedTextField(text, { text = it },
-                label = { Text("Cibi, es. 200g yogurt") },
-                singleLine = true, modifier = Modifier.weight(1f))
-            IconButton(onClick = { launchCamera() }) {
-                Icon(Icons.Filled.PhotoCamera, contentDescription = "Fotocamera",
-                    tint = EvoTokens.Primary)
-            }
-            IconButton(onClick = {
-                photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-            }) {
-                Icon(Icons.Filled.Image, contentDescription = "Foto",
-                    tint = EvoTokens.Primary)
-            }
-            IconButton(onClick = { launchSpeech() }) {
-                Icon(Icons.Filled.Mic, contentDescription = "Microfono",
-                    tint = EvoTokens.Primary)
-            }
-            IconButton(onClick = { onBarcode() }) {
-                Icon(Icons.Filled.QrCodeScanner, contentDescription = "Codice a barre",
-                    tint = EvoTokens.Primary)
-            }
-        }
-        inputStatus?.let {
-            Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
-            Text(it, style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
-        }
-        Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-            if (comeIeriAvailable) {
-                Text("Come ieri", style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Bg,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.clip(RoundedCornerShape(50))
-                        .background(EvoTokens.Primary)
-                        .clickable { onComeIeri() }
-                        .padding(horizontal = 14.dp, vertical = 6.dp))
-            } else {
-                Spacer(Modifier.width(1.dp))
-            }
-            Text(CHAT_ANALYZE_SPEC.label, style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Primary,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.clickable { onAnalyze(text) })
-        }
-        // Lotto 656: i testi di stato del corpo analisi passano
-        // dalla composizione chatRenderedStatusTexts — lo stesso
-        // testo portato da piu' campi (parseStatus E savedMessage)
-        // si rende UNA volta sola (duplicato di campo su 918).
-        val renderedStatusTexts = chatRenderedStatusTexts(state.parseStatus, state.savedMessage)
-        renderedStatusTexts.firstOrNull()?.let {
-            Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
-            Text(it, style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
-        }
+        // Lotto 665: ogni proposta e' un MESSAGGIO dell'assistente
+        // (bolla a sinistra): nome, valori, quantita' e conferme
+        // restano dentro la bolla, come prima della 924.
         state.lines.forEachIndexed { index, line ->
             Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
+            Column(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
+                    .background(EvoTokens.SurfaceAlt)
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+            ) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text(line.requestedName, style = MaterialTheme.typography.bodyMedium,
                     color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
@@ -431,6 +384,7 @@ fun FoodChatCard(
                         onSetManual(index, num(mKcal), num(mP), num(mC), num(mF))
                     })
             }
+            }
         }
         state.totalsText?.let {
             Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
@@ -462,12 +416,81 @@ fun FoodChatCard(
                 color = EvoTokens.Primary, fontWeight = FontWeight.Bold,
                 modifier = Modifier.clickable { onConfirm(effectiveMeal ?: mealType) })
         }
-        // Lotto 656: il messaggio salvato in coda si rende solo se
-        // NON e' gia' uscito come stato analisi (stessa composizione
-        // chatRenderedStatusTexts: secondo testo distinto, se c'e').
-        renderedStatusTexts.getOrNull(1)?.let {
-            Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
+        // Lotto 656+665: il salvataggio e' l'ultimo MESSAGGIO
+        // dell'assistente nella conversazione — si rende solo se
+        // NON e' gia' uscito come stato analisi (chatSavedMessage
+        // sulla stessa composizione chatRenderedStatusTexts).
+        chatSavedMessage(renderedStatusTexts)?.let {
+            Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Start) {
+                Text(it, style = MaterialTheme.typography.bodySmall, color = EvoTokens.Silver,
+                    modifier = Modifier.clip(RoundedCornerShape(14.dp))
+                        .background(EvoTokens.SurfaceAlt)
+                        .padding(horizontal = 12.dp, vertical = 8.dp))
+            }
+        }
+        // Lotto 665: CAMPO DI SCRITTURA IN FONDO, come in una chat —
+        // si legge la conversazione e poi si scrive. Riga unica
+        // (lotti 658+662 invariati): campo testo + FOTOCAMERA
+        // diretta, galleria, MICROFONO e codice a barre; «Come ieri»
+        // a 1 tocco sopra la riga quando ieri quel pasto esiste;
+        // «Analizza» e' l'unico invio del testo, sotto la riga.
+        Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
+        if (comeIeriAvailable) {
+            Row(Modifier.fillMaxWidth()) {
+                Text("Come ieri", style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Bg,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.clip(RoundedCornerShape(50))
+                        .background(EvoTokens.Primary)
+                        .clickable { onComeIeri() }
+                        .padding(horizontal = 14.dp, vertical = 6.dp))
+            }
+            Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
+        }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(AppDensity.INNER_GAP_DP.dp)) {
+            OutlinedTextField(text, { text = it },
+                label = { Text("Cibi, es. 200g yogurt") },
+                singleLine = true, modifier = Modifier.weight(1f))
+            IconButton(onClick = { launchCamera() }) {
+                Icon(Icons.Filled.PhotoCamera, contentDescription = "Fotocamera",
+                    tint = EvoTokens.Primary)
+            }
+            IconButton(onClick = {
+                photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+            }) {
+                Icon(Icons.Filled.Image, contentDescription = "Foto",
+                    tint = EvoTokens.Primary)
+            }
+            IconButton(onClick = { launchSpeech() }) {
+                Icon(Icons.Filled.Mic, contentDescription = "Microfono",
+                    tint = EvoTokens.Primary)
+            }
+            IconButton(onClick = { onBarcode() }) {
+                Icon(Icons.Filled.QrCodeScanner, contentDescription = "Codice a barre",
+                    tint = EvoTokens.Primary)
+            }
+        }
+        inputStatus?.let {
+            Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
             Text(it, style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
+        }
+        Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+            Text(CHAT_ANALYZE_SPEC.label, style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Primary,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.clickable { onAnalyze(text) })
+        }
+        // Lotto 664: la voce «Database e fonti ›» sta SOLO qui, in
+        // fondo alla card e fuori dal percorso di inserimento,
+        // CHIUSA di default: le sue righe (spiegazioni + riga
+        // tecnica di sincronizzazione, lotto 651) compaiono solo
+        // se Nicola la apre apposta, via sourcesPanelLines.
+        Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
+        Text("Database e fonti ›", style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Primary,
+            fontWeight = FontWeight.Bold, modifier = Modifier.clickable { showSources = !showSources })
+        sourcesPanelLines(showSources, state.historySyncText).forEach { line ->
+            Text(line, style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
         }
     }
 }
