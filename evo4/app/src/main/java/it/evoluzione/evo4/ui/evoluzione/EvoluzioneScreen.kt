@@ -11,6 +11,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -20,13 +24,20 @@ import it.evoluzione.evo4.ui.theme.AppDensity
 import it.evoluzione.evo4.ui.theme.EvoTokens
 
 /**
- * Sezione «Evoluzione»: laboratorio dati espandibile (fonti, stato sync).
- * Solo rendering: testi e stati onesti arrivano da EvoluzioneLogic
- * (verificata su host). Le tecnologie future si agganciano aggiungendo
- * una voce al catalogo, senza rifare la schermata.
+ * Sezione «Evoluzione» RIPROGETTATA (lotto 625, direttiva di Nicola
+ * 2026-12-26 13:44, metro del 2026-12-23: davanti solo l'immediato):
+ * - DAVANTI: stato delle fonti (collegata/non, ultima sync), tasto
+ *   «Aggiorna» e TASTO UNICO permessi (visibile solo quando manca
+ *   qualcosa, apre l'unico flusso di sistema con tutto il mancante);
+ * - DIETRO «Dettagli tecnici» (sezione espandibile, nulla eliminato):
+ *   sync manuale, import Health Connect, import Google Health,
+ *   import dai grezzi e storico grezzi, esiti e testi diagnostici,
+ *   analisi tecnica del mattino.
+ * Solo rendering: testi e stati onesti arrivano da EvoluzioneLogic.
  */
 @Composable
 fun EvoluzioneScreen(state: EvoluzioneUiState, onBack: () -> Unit = {}, onSyncNow: () -> Unit = {}, onImportHealthConnect: () -> Unit = {}, onRequestHealthConnectPermissions: () -> Unit = {}, onImportGoogleHealth: () -> Unit = {}, onImportGoogleHealthRaw: () -> Unit = {}, onImportGoogleHealthRawHistory: () -> Unit = {}, onManualRefresh: () -> Unit = {}) {
+    var showTechnical by remember { mutableStateOf(false) }
     Scaffold(containerColor = EvoTokens.Bg) { padding ->
         Column(
             Modifier.padding(padding).verticalScroll(rememberScrollState())
@@ -59,148 +70,164 @@ fun EvoluzioneScreen(state: EvoluzioneUiState, onBack: () -> Unit = {}, onSyncNo
                 Text(it, style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
             }
 
-            Column(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.SurfaceAlt)
-                    .padding(AppDensity.CARD_PADDING_DP.dp),
-            ) {
-                Text("SINCRONIZZAZIONE", style = MaterialTheme.typography.labelLarge,
-                    color = EvoTokens.SilverDim, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
-                Text(state.syncText, style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver)
-                Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
-                Text(state.periodicText, style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
-                Spacer(Modifier.height(AppDensity.CARD_PADDING_DP.dp))
-                Box(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp))
-                        .background(if (state.syncRunning) EvoTokens.Surface else EvoTokens.Primary)
-                        .clickable(enabled = !state.syncRunning) { onSyncNow() }
-                        .padding(vertical = AppDensity.CARD_PADDING_DP.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        if (state.syncRunning) MANUAL_SYNC_RUNNING_LABEL else MANUAL_SYNC_LABEL,
-                        style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold,
-                        color = if (state.syncRunning) EvoTokens.SilverDim else EvoTokens.Bg,
-                    )
-                }
-                state.lastSyncSummary?.let {
-                    Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
-                    Text(it, style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
-                }
-            }
-
-            Box(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp))
-                    .background(if (state.hcRunning) EvoTokens.Surface else EvoTokens.Primary)
-                    .clickable(enabled = !state.hcRunning) { onImportHealthConnect() }
-                    .padding(vertical = AppDensity.CARD_PADDING_DP.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    if (state.hcRunning) it.evoluzione.evo4.data.health.HealthConnectImport.IMPORT_RUNNING_LABEL
-                    else it.evoluzione.evo4.data.health.HealthConnectImport.IMPORT_LABEL,
-                    style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold,
-                    color = if (state.hcRunning) EvoTokens.SilverDim else EvoTokens.Bg,
-                )
-            }
-            state.hcSummary?.let {
-                Text(it, style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
-            }
-            // Pulsante richiesta permessi (passo 29): visibile solo se HC è
-            // disponibile e mancano permessi (hcRequestText null = nascosto);
-            // il tocco apre il launcher di sistema cablato in MainActivity.
+            // TASTO UNICO AUTORIZZAZIONI (lotto 625): visibile DAVANTI,
+            // subito sotto Aggiorna, solo se manca almeno un permesso
+            // (hcRequestText null = nascosto); un solo tocco apre
+            // l'unico flusso di sistema con TUTTO il mancante.
             state.hcRequestText?.let { requestText ->
-                Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
                 Box(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp))
-                        .background(EvoTokens.Surface)
+                        .background(if (state.hcCanRequestPermissions) EvoTokens.Gold else EvoTokens.Surface)
                         .clickable(enabled = state.hcCanRequestPermissions) { onRequestHealthConnectPermissions() }
                         .padding(vertical = AppDensity.CARD_PADDING_DP.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(requestText, style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.Bold, color = EvoTokens.Primary)
+                        fontWeight = FontWeight.Bold,
+                        color = if (state.hcCanRequestPermissions) EvoTokens.Bg else EvoTokens.SilverDim)
                 }
             }
 
-            // Import Google Health (passo 239): senza fetcher server o consenso
-            // OAuth il ViewModel dichiara il non-eseguito e non scrive nulla.
-            Box(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp))
-                    .background(if (state.ghRunning) EvoTokens.Surface else EvoTokens.Primary)
-                    .clickable(enabled = !state.ghRunning) { onImportGoogleHealth() }
-                    .padding(vertical = AppDensity.CARD_PADDING_DP.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    if (state.ghRunning) it.evoluzione.evo4.data.googlehealth.GoogleHealthImport.IMPORT_RUNNING_LABEL
-                    else it.evoluzione.evo4.data.googlehealth.GoogleHealthImport.IMPORT_LABEL,
-                    style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold,
-                    color = if (state.ghRunning) EvoTokens.SilverDim else EvoTokens.Bg,
-                )
-            }
-            state.ghSummary?.let {
-                Text(it, style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
-            }
-            // Import dai grezzi (passo 249): pulsante secondario; senza
-            // lettore collegato il ViewModel dichiara il non-eseguito.
-            Box(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp))
-                    .background(EvoTokens.Surface)
-                    .clickable(enabled = !state.ghRawRunning) { onImportGoogleHealthRaw() }
-                    .padding(vertical = AppDensity.CARD_PADDING_DP.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    if (state.ghRawRunning) it.evoluzione.evo4.data.googlehealth.GoogleHealthRawTransport.RAW_IMPORT_RUNNING_LABEL
-                    else state.ghRawImportLabel,
-                    style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold,
-                    color = if (state.ghRawRunning) EvoTokens.SilverDim else EvoTokens.Primary,
-                )
-            }
-            // Sincronizzazione storico dai grezzi (passo 353): stessa
-            // sessione di accesso, finestra completa da ottobre 2026;
-            // i valori persistiti alimentano la Home al ritorno.
-            Box(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp))
-                    .background(EvoTokens.Surface)
-                    .clickable(enabled = !state.ghRawRunning) { onImportGoogleHealthRawHistory() }
-                    .padding(vertical = AppDensity.CARD_PADDING_DP.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    if (state.ghRawRunning) it.evoluzione.evo4.data.googlehealth.GoogleHealthRawTransport.RAW_IMPORT_RUNNING_LABEL
-                    else it.evoluzione.evo4.data.googlehealth.GoogleHealthRawTransport.RAW_HISTORY_LABEL,
-                    style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold,
-                    color = if (state.ghRawRunning) EvoTokens.SilverDim else EvoTokens.Primary,
-                )
-            }
-            // Passi 248-249: stato onesto della lettura grezzi (mai «collegata» senza percorso dedicato).
-            state.ghRawText?.let {
-                Text(it, style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
-            }
-            // Passo 383: prontezza collaudo dispositivo dagli esiti
-            // reali di sessione; nessuna voce dichiarata superata.
-            state.checklistText?.let {
-                Text(it, style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
-            }
+            // DAVANTI: solo lo stato delle fonti.
+            state.rows.forEach { row -> SourceCard(row) }
 
-            // Passo 471: dettaglio analisi tecnica del mattino —
-            // e' qui (Evoluzione) che la specifica della Home
-            // dashboard la dichiara consultabile, non in Home.
-            state.morningText?.let { morning ->
+            // ---- SEZIONE TECNICA: tutto il resto, nulla eliminato ----
+            Box(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp))
+                    .background(EvoTokens.Surface)
+                    .clickable { showTechnical = !showTechnical }
+                    .padding(vertical = AppDensity.CARD_PADDING_DP.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    if (showTechnical) "Dettagli tecnici ▾" else "Dettagli tecnici ›",
+                    style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold,
+                    color = EvoTokens.Primary,
+                )
+            }
+            if (showTechnical) {
                 Column(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.Surface)
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.SurfaceAlt)
                         .padding(AppDensity.CARD_PADDING_DP.dp),
                 ) {
-                    Text("ANALISI TECNICA", style = MaterialTheme.typography.labelLarge,
+                    Text("SINCRONIZZAZIONE", style = MaterialTheme.typography.labelLarge,
                         color = EvoTokens.SilverDim, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
+                    Text(state.syncText, style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver)
                     Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
-                    Text(morning, style = MaterialTheme.typography.bodySmall, color = EvoTokens.Silver)
+                    Text(state.periodicText, style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
+                    Spacer(Modifier.height(AppDensity.CARD_PADDING_DP.dp))
+                    Box(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp))
+                            .background(if (state.syncRunning) EvoTokens.Surface else EvoTokens.Primary)
+                            .clickable(enabled = !state.syncRunning) { onSyncNow() }
+                            .padding(vertical = AppDensity.CARD_PADDING_DP.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            if (state.syncRunning) MANUAL_SYNC_RUNNING_LABEL else MANUAL_SYNC_LABEL,
+                            style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold,
+                            color = if (state.syncRunning) EvoTokens.SilverDim else EvoTokens.Bg,
+                        )
+                    }
+                    state.lastSyncSummary?.let {
+                        Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
+                        Text(it, style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
+                    }
+                }
+
+                Box(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp))
+                        .background(if (state.hcRunning) EvoTokens.Surface else EvoTokens.Primary)
+                        .clickable(enabled = !state.hcRunning) { onImportHealthConnect() }
+                        .padding(vertical = AppDensity.CARD_PADDING_DP.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        if (state.hcRunning) it.evoluzione.evo4.data.health.HealthConnectImport.IMPORT_RUNNING_LABEL
+                        else it.evoluzione.evo4.data.health.HealthConnectImport.IMPORT_LABEL,
+                        style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold,
+                        color = if (state.hcRunning) EvoTokens.SilverDim else EvoTokens.Bg,
+                    )
+                }
+                state.hcSummary?.let {
+                    Text(it, style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
+                }
+
+                // Import Google Health: senza fetcher server o consenso
+                // OAuth il ViewModel dichiara il non-eseguito e non scrive nulla.
+                Box(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp))
+                        .background(if (state.ghRunning) EvoTokens.Surface else EvoTokens.Primary)
+                        .clickable(enabled = !state.ghRunning) { onImportGoogleHealth() }
+                        .padding(vertical = AppDensity.CARD_PADDING_DP.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        if (state.ghRunning) it.evoluzione.evo4.data.googlehealth.GoogleHealthImport.IMPORT_RUNNING_LABEL
+                        else it.evoluzione.evo4.data.googlehealth.GoogleHealthImport.IMPORT_LABEL,
+                        style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold,
+                        color = if (state.ghRunning) EvoTokens.SilverDim else EvoTokens.Bg,
+                    )
+                }
+                state.ghSummary?.let {
+                    Text(it, style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
+                }
+                // Import dai grezzi: pulsante secondario; senza
+                // lettore collegato il ViewModel dichiara il non-eseguito.
+                Box(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp))
+                        .background(EvoTokens.Surface)
+                        .clickable(enabled = !state.ghRawRunning) { onImportGoogleHealthRaw() }
+                        .padding(vertical = AppDensity.CARD_PADDING_DP.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        if (state.ghRawRunning) it.evoluzione.evo4.data.googlehealth.GoogleHealthRawTransport.RAW_IMPORT_RUNNING_LABEL
+                        else state.ghRawImportLabel,
+                        style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold,
+                        color = if (state.ghRawRunning) EvoTokens.SilverDim else EvoTokens.Primary,
+                    )
+                }
+                // Sincronizzazione storico dai grezzi: stessa
+                // sessione di accesso, finestra completa da ottobre 2026.
+                Box(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp))
+                        .background(EvoTokens.Surface)
+                        .clickable(enabled = !state.ghRawRunning) { onImportGoogleHealthRawHistory() }
+                        .padding(vertical = AppDensity.CARD_PADDING_DP.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        if (state.ghRawRunning) it.evoluzione.evo4.data.googlehealth.GoogleHealthRawTransport.RAW_IMPORT_RUNNING_LABEL
+                        else it.evoluzione.evo4.data.googlehealth.GoogleHealthRawTransport.RAW_HISTORY_LABEL,
+                        style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold,
+                        color = if (state.ghRawRunning) EvoTokens.SilverDim else EvoTokens.Primary,
+                    )
+                }
+                // Stato onesto della lettura grezzi (mai «collegata» senza percorso dedicato).
+                state.ghRawText?.let {
+                    Text(it, style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
+                }
+                // Prontezza collaudo dispositivo dagli esiti
+                // reali di sessione; nessuna voce dichiarata superata.
+                state.checklistText?.let {
+                    Text(it, style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
+                }
+
+                // Dettaglio analisi tecnica del mattino.
+                state.morningText?.let { morning ->
+                    Column(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.Surface)
+                            .padding(AppDensity.CARD_PADDING_DP.dp),
+                    ) {
+                        Text("ANALISI TECNICA", style = MaterialTheme.typography.labelLarge,
+                            color = EvoTokens.SilverDim, fontWeight = FontWeight.Bold)
+                        Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
+                        Text(morning, style = MaterialTheme.typography.bodySmall, color = EvoTokens.Silver)
+                    }
                 }
             }
-
-            state.rows.forEach { row -> SourceCard(row) }
         }
     }
 }

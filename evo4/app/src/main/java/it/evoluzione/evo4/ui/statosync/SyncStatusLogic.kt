@@ -37,7 +37,7 @@ data class SyncSourceSpec(
 )
 
 val SyncSourcesSpec: List<SyncSourceSpec> = listOf(
-    SyncSourceSpec("supabase", "Supabase (backend Evoluzione)"),
+    SyncSourceSpec("supabase", "Neon (backend Evoluzione)"),
     SyncSourceSpec("health_connect", "Health Connect"),
     SyncSourceSpec("zepp_health_connect", "Zepp via Health Connect"),
     SyncSourceSpec("google_health", "Google Health lato server"),

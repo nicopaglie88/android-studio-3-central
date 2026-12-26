@@ -17,7 +17,13 @@ package it.evoluzione.evo4.data.health
  *   «permessi mancanti», import non eseguito (HealthConnectImport).
  */
 object HealthConnectPermissionRequest {
-    const val REQUEST_LABEL: String = "Concedi permessi Health Connect"
+    /**
+     * TASTO UNICO (Nicola, 2026-12-26 13:44): UN solo tasto per
+     * consentire TUTTE le autorizzazioni mancanti in un solo flusso
+     * di sistema — il launcher riceve l'intero insieme READ del
+     * piano (permissionsToRequest), mai richieste una alla volta.
+     */
+    const val REQUEST_LABEL: String = "Consenti tutte le autorizzazioni"
     const val REQUESTING_LABEL: String = "Richiesta permessi in corso…"
 
     /** Permessi da passare al contratto: esattamente i READ_* di sola lettura del piano. */
