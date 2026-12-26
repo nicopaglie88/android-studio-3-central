@@ -16,20 +16,29 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import it.evoluzione.evo4.ui.home.fmtIntIT
 import it.evoluzione.evo4.ui.theme.AppDensity
 import it.evoluzione.evo4.ui.theme.EvoTokens
 
 /**
- * Diario — NUOVO LAYOUT (passo 484, mockup approvato «04-Diario-EVO4.png»):
- * intestazione + totali giornata, UNA sola azione in alto («+ Aggiungi
- * pasto»), pagina centrale = RIEPILOGO PASTI a sei slot in ordine fisso
- * con somme per pasto e TOTALE GIORNATA. «Aggiungi pasto» apre due
- * opzioni: (1) CHAT (testo/fotocamera/foto-screen via OCR, pasto
- * riconosciuto dal testo); (2) LISTA PASTI -> per pasto: Manuale (modulo
- * con ricerca 477), Codice a barre (scanner esistente), Chat col pasto
- * fissato. La chat compare sempre (stato pubblicato dai dati locali,
- * correzione 483 invariata). Somme solo da voci reali salvate.
+ * Diario — PACCHETTO DIARIO PRATICO (lotti 658+659, richiesta di Nicola
+ * 2026-12-26 22:34, SPEC-06/E16 rafforzata):
+ * - VIA LE BIFORCAZIONI: spariscono «＋ Aggiungi pasto», la scelta
+ *   «Opzione 1 Chat / Opzione 2 Lista pasti» e la tripla
+ *   Manuale/Barcode/Chat. Resta UN solo pannello di inserimento.
+ * - LE RIGHE PASTO SONO IL TASTO: tocco su uno dei sei pasti → il
+ *   pannello si apre GIA' FISSATO su quel pasto (tocco di nuovo = chiude).
+ * - Nel pannello: campo testo + icona foto + icona barcode sulla stessa
+ *   riga (in FoodChatCard), chip «Come ieri» a 1 tocco quando ieri quel
+ *   pasto esiste, proposta → UN tasto «Salva».
+ * - VISTA INSERITI COMPATTA: pasto vuoto = UNA riga; i totali stanno
+ *   sulla riga del pasto; alimento = una riga con kcal a destra e
+ *   NESSUN bottone — tocco sulla riga = correzione, con «Elimina voce»
+ *   (e «Rimuovi pasto») DENTRO la correzione.
+ * - TOTALE GIORNATA sempre visibile: e' la barra inferiore della pagina.
+ * I parametri itemSearch/onAddItem/onAddMeal/onSelectMeal restano nella
+ * firma per il cablaggio esistente (MainActivity) ma il modulo manuale
+ * separato non e' piu' raggiunto dalla pagina: scrivere il nome nel
+ * pannello E' l'inserimento manuale (stessa ricerca DB privato/OFF).
  */
 @Composable
 fun DiarioScreen(
@@ -68,11 +77,28 @@ fun DiarioScreen(
     onRemoveMeal: (String) -> Unit = {},
     onOpenBarcode: () -> Unit = {},
 ) {
-    var showAddPanel by remember { mutableStateOf(false) }
-    var listMealCode by remember { mutableStateOf<String?>(null) }
-    var listMethod by remember { mutableStateOf<String?>(null) }
+    // Lotto 658: il pasto il cui pannello e' aperto (null = nessun pannello).
+    var panelMealCode by remember { mutableStateOf<String?>(null) }
+    // Lotto 659: la riga alimento aperta in correzione ("mealType:index").
+    var correctionKey by remember { mutableStateOf<String?>(null) }
 
-    Scaffold(containerColor = EvoTokens.Bg) { padding ->
+    Scaffold(
+        containerColor = EvoTokens.Bg,
+        // Lotto 659: TOTALE GIORNATA sempre visibile, barra inferiore.
+        bottomBar = {
+            Box(
+                Modifier.fillMaxWidth().background(EvoTokens.Surface)
+                    .padding(horizontal = AppDensity.SCREEN_H_PADDING_DP.dp, vertical = 12.dp),
+            ) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("TOTALE GIORNATA", style = MaterialTheme.typography.titleSmall,
+                        color = EvoTokens.Primary, fontWeight = FontWeight.Bold)
+                    Text(state.dayTotalText, style = MaterialTheme.typography.titleSmall,
+                        color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
+                }
+            }
+        },
+    ) { padding ->
         Column(
             Modifier.padding(padding).verticalScroll(rememberScrollState())
                 .padding(horizontal = AppDensity.SCREEN_H_PADDING_DP.dp, vertical = AppDensity.SCREEN_V_PADDING_DP.dp),
@@ -85,32 +111,17 @@ fun DiarioScreen(
             Text("Oggi ${state.dayTotalText}", style = MaterialTheme.typography.titleMedium, color = EvoTokens.Silver)
             state.residualText?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = EvoTokens.SilverDim) }
 
-            // UNA sola azione in alto: il tasto grande «+ Aggiungi pasto».
-            Box(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
-                    .background(EvoTokens.Primary)
-                    .clickable { showAddPanel = !showAddPanel }
-                    .padding(vertical = 15.dp),
-                contentAlignment = androidx.compose.ui.Alignment.Center,
-            ) {
-                Text("＋ Aggiungi pasto", style = MaterialTheme.typography.titleMedium,
-                    color = EvoTokens.Bg, fontWeight = FontWeight.Bold)
-            }
-
-            if (showAddPanel) {
-                // OPZIONE 1 · CHAT
-                Text("Opzione 1 · Chat", style = MaterialTheme.typography.titleSmall,
-                    color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
+            // PANNELLO UNICO DI INSERIMENTO (lotto 658): compare sotto
+            // l'intestazione quando un pasto e' aperto, gia' fissato
+            // su quel pasto; la riga del pasto resta il suo tasto.
+            val panelMeal = panelMealCode
+            if (panelMeal != null) {
                 foodChatState?.let { chat ->
-                    // Lotto 612 (E4): il pasto scelto nella Lista pasti
-                    // lega ANCHE questa chat (opzione 1), non solo la chat
-                    // dell'opzione 2: un pasto gia' scelto non si richiede
-                    // mai nel testo.
                     it.evoluzione.evo4.ui.foodchat.FoodChatCard(chat,
-                        onAnalyze = { t -> if (listMealCode != null) onFoodChatAnalyzeFixed(t, listMealCode) else onFoodChatAnalyze(t) },
-                        onAnalyzePhoto = { b -> if (listMealCode != null) onFoodChatAnalyzePhotoFixed(b, listMealCode) else onFoodChatAnalyzePhoto(b) },
-                        onAnalyzePhotoWithBarcode = { b, ean -> if (listMealCode != null) onFoodChatAnalyzePhotoBarcodeFixed(b, listMealCode, ean) else onFoodChatAnalyzePhotoBarcode(b, ean) },
-                        onAnalyzePhotoFull = { b, ean, b64, mime -> if (listMealCode != null) onFoodChatAnalyzePhotoFullFixed(b, listMealCode, ean, b64, mime) else onFoodChatAnalyzePhotoFull(b, ean, b64, mime) },
+                        onAnalyze = { t -> onFoodChatAnalyzeFixed(t, panelMeal) },
+                        onAnalyzePhoto = { b -> onFoodChatAnalyzePhotoFixed(b, panelMeal) },
+                        onAnalyzePhotoWithBarcode = { b, ean -> onFoodChatAnalyzePhotoBarcodeFixed(b, panelMeal, ean) },
+                        onAnalyzePhotoFull = { b, ean, b64, mime -> onFoodChatAnalyzePhotoFullFixed(b, panelMeal, ean, b64, mime) },
                         onSetQuantity = onFoodChatQuantity,
                         onSetManual = onFoodChatManual,
                         onRemoveLine = onFoodChatRemove,
@@ -120,205 +131,72 @@ fun DiarioScreen(
                         onRejectWeb = onFoodChatRejectWeb,
                         onSelectWebProposal = onFoodChatSelectWeb,
                         onRemovePhoto = onFoodChatRemovePhoto,
-                        fixedMealType = listMealCode)
-                }
-
-                // OPZIONE 2 · LISTA PASTI
-                Text("Opzione 2 · Lista pasti", style = MaterialTheme.typography.titleSmall,
-                    color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
-                Column(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp))
-                        .background(EvoTokens.Surface).padding(AppDensity.CARD_PADDING_DP.dp),
-                ) {
-                    MEAL_TYPES.forEach { (code, label) ->
-                        Row(Modifier.fillMaxWidth().clickable {
-                            listMealCode = code; listMethod = null
-                        }.padding(vertical = 8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text(label, style = MaterialTheme.typography.bodyLarge,
-                                color = if (listMealCode == code) EvoTokens.Primary else EvoTokens.Silver,
-                                fontWeight = FontWeight.Bold)
-                            Text("›", style = MaterialTheme.typography.bodyLarge, color = EvoTokens.Primary)
-                        }
-                    }
-                    val chosen = listMealCode
-                    if (chosen != null) {
-                        Text("Come inserisci in ${mealTypeLabel(chosen)}?",
-                            style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver)
-                        Row(horizontalArrangement = Arrangement.spacedBy(AppDensity.CARD_SPACING_DP.dp)) {
-                            listOf("manuale" to "Manuale", "barcode" to "Codice a barre", "chat" to "Chat").forEach { (m, l) ->
-                                Text(l, style = MaterialTheme.typography.bodyMedium,
-                                    color = if (listMethod == m) EvoTokens.Primary else EvoTokens.SilverDim,
-                                    fontWeight = if (listMethod == m) FontWeight.Bold else FontWeight.Normal,
-                                    modifier = Modifier.clickable {
-                                        if (m == "barcode") onOpenBarcode() else listMethod = m
-                                    })
-                            }
-                        }
-                    }
-                }
-                if (listMethod == "chat" && listMealCode != null) {
-                    foodChatState?.let { chat ->
-                        it.evoluzione.evo4.ui.foodchat.FoodChatCard(chat,
-                            onAnalyze = { t -> onFoodChatAnalyzeFixed(t, listMealCode) },
-                            onAnalyzePhoto = { b -> onFoodChatAnalyzePhotoFixed(b, listMealCode) },
-                            onAnalyzePhotoWithBarcode = { b, ean -> onFoodChatAnalyzePhotoBarcodeFixed(b, listMealCode, ean) },
-                            onAnalyzePhotoFull = { b, ean, b64, mime -> onFoodChatAnalyzePhotoFullFixed(b, listMealCode, ean, b64, mime) },
-                            onSetQuantity = onFoodChatQuantity,
-                            onSetManual = onFoodChatManual,
-                            onRemoveLine = onFoodChatRemove,
-                            onConfirm = onFoodChatConfirm,
-                            onSearchWeb = onFoodChatSearchWeb,
-                            onConfirmWeb = onFoodChatConfirmWeb,
-                            onRejectWeb = onFoodChatRejectWeb,
-                            onSelectWebProposal = onFoodChatSelectWeb,
-                            onRemovePhoto = onFoodChatRemovePhoto,
-                            fixedMealType = listMealCode)
-                    }
-                }
-                if (listMethod == "manuale" && listMealCode != null) {
-                    val targetCode = listMealCode!!
-                    // Il pasto bersaglio: esistente -> selezionato; assente -> creato una volta.
-                    androidx.compose.runtime.LaunchedEffect(targetCode, state.meals.size) {
-                        val existing = state.meals.firstOrNull { it.mealType == targetCode }
-                        if (existing != null) onSelectMeal(existing.backendId) else onAddMeal(targetCode)
-                    }
-                    ManualItemForm(itemSearchState, onItemSearch, onItemSelectResult, onAddItem)
+                        fixedMealType = panelMeal,
+                        onBarcode = onOpenBarcode,
+                        comeIeriAvailable = panelMeal in state.yesterdayMealTypes,
+                        onComeIeri = { onFoodChatAnalyzeFixed("come ieri", panelMeal) })
                 }
             }
 
-            // PAGINA CENTRALE = RIEPILOGO PASTI (sei slot, ordine fisso)
+            // RIEPILOGO PASTI COMPATTO (lotto 659): sei righe pasto in
+            // ordine fisso; la riga pasto porta i totali ed e' il tasto
+            // che apre il pannello; le voci sono righe compatte con
+            // kcal a destra, senza bottoni.
             Text("RIEPILOGO PASTI", style = MaterialTheme.typography.labelLarge,
                 color = EvoTokens.Primary, fontWeight = FontWeight.Bold)
             state.summary.forEach { slot ->
                 Column(Modifier.fillMaxWidth()) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Row(
+                        Modifier.fillMaxWidth().clickable {
+                            panelMealCode = if (panelMealCode == slot.mealType) null else slot.mealType
+                        }.padding(vertical = 6.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
                         Text(slot.label, style = MaterialTheme.typography.titleMedium,
-                            color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
-                        if (slot.canRemoveMeal) {
-                            Text("rimuovi pasto", style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim,
-                                modifier = Modifier.clickable { onRemoveMeal(slot.meal!!.backendId) })
-                        }
+                            color = if (panelMealCode == slot.mealType) EvoTokens.Primary else EvoTokens.Silver,
+                            fontWeight = FontWeight.Bold)
+                        Text(mealSlotRightText(slot), style = MaterialTheme.typography.bodyMedium,
+                            color = EvoTokens.Silver,
+                            fontWeight = if (slot.isEmpty) FontWeight.Normal else FontWeight.Bold)
                     }
-                    if (slot.isEmpty) {
-                        Text("Nessuna voce", style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
-                    } else {
-                        slot.items.forEachIndexed { index, item ->
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text("${item.foodName} · ${itemDetail(item)}",
-                                    style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver)
-                                Text("${fmtIntIT(item.caloriesKcal ?: 0.0)} kcal · P ${fmtIntIT(item.proteinG ?: 0.0)} · C ${fmtIntIT(item.carbohydrateG ?: 0.0)} · G ${fmtIntIT(item.fatG ?: 0.0)}",
-                                    style = MaterialTheme.typography.bodySmall, color = EvoTokens.Silver)
-                            }
-                            val mealId = slot.meal?.backendId
-                            if (mealId != null) {
-                                Text("rimuovi", style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim,
-                                    modifier = Modifier.clickable { onRemoveItem(mealId, index) })
+                    slot.items.forEachIndexed { index, item ->
+                        val key = "${slot.mealType}:$index"
+                        Row(
+                            Modifier.fillMaxWidth().clickable {
+                                correctionKey = if (correctionKey == key) null else key
+                            }.padding(vertical = 3.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Text(itemRowLeftText(item),
+                                style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver,
+                                modifier = Modifier.weight(1f))
+                            Text(itemRowKcalText(item),
+                                style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver)
+                        }
+                        if (correctionKey == key) {
+                            // Correzione DENTRO la riga toccata: elimina
+                            // voce (e rimozione pasto, se applicabile).
+                            Row(horizontalArrangement = Arrangement.spacedBy(AppDensity.CARD_SPACING_DP.dp)) {
+                                val mealId = slot.meal?.backendId
+                                if (mealId != null) {
+                                    Text("Elimina voce", style = MaterialTheme.typography.bodyMedium,
+                                        color = EvoTokens.Primary, fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.clickable {
+                                            correctionKey = null; onRemoveItem(mealId, index)
+                                        })
+                                }
+                                if (slot.canRemoveMeal && mealId != null) {
+                                    Text("Rimuovi pasto", style = MaterialTheme.typography.bodyMedium,
+                                        color = EvoTokens.SilverDim,
+                                        modifier = Modifier.clickable {
+                                            correctionKey = null; onRemoveMeal(mealId)
+                                        })
+                                }
                             }
                         }
-                    }
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("Totale ${slot.label.lowercase()}", style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
-                        Text(slot.totalsText, style = MaterialTheme.typography.bodySmall,
-                            color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
                     }
                 }
             }
-            Box(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
-                    .background(EvoTokens.Surface).padding(12.dp),
-            ) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("TOTALE GIORNATA", style = MaterialTheme.typography.titleSmall,
-                        color = EvoTokens.Primary, fontWeight = FontWeight.Bold)
-                    Text(state.dayTotalText, style = MaterialTheme.typography.titleSmall,
-                        color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
-                }
-            }
         }
-    }
-}
-
-/** Modulo manuale «Aggiungi voce al pasto» con la ricerca del passo 477 (riusata, non duplicata). */
-@Composable
-private fun ManualItemForm(
-    itemSearchState: DiarioItemSearchState?,
-    onItemSearch: (String) -> Unit,
-    onItemSelectResult: (Int, Boolean, Double?) -> Unit,
-    onAddItem: (foodName: String, quantity: Double?, unit: String?, kcal: Double?,
-                protein: Double?, carbs: Double?, fat: Double?) -> Unit,
-) {
-    var itemName by remember { mutableStateOf("") }
-    var itemQty by remember { mutableStateOf("") }
-    var itemKcal by remember { mutableStateOf("") }
-    var itemProtein by remember { mutableStateOf("") }
-    var itemCarbs by remember { mutableStateOf("") }
-    var itemFat by remember { mutableStateOf("") }
-
-    fun num(s: String): Double? = s.replace(',', '.').toDoubleOrNull()
-    fun fmt(v: Double?): String = when {
-        v == null -> ""
-        v == v.toLong().toDouble() -> v.toLong().toString()
-        else -> ((v * 10).toLong() / 10.0).toString()
-    }
-
-    androidx.compose.runtime.LaunchedEffect(itemSearchState?.fillId) {
-        val fill = itemSearchState?.fill ?: return@LaunchedEffect
-        if ((itemSearchState?.fillId ?: 0) == 0) return@LaunchedEffect
-        itemName = fill.foodName
-        itemKcal = fmt(fill.kcal)
-        itemProtein = fmt(fill.proteinG)
-        itemCarbs = fmt(fill.carbsG)
-        itemFat = fmt(fill.fatG)
-    }
-
-    Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.Surface).padding(AppDensity.CARD_PADDING_DP.dp),
-    ) {
-        Text("Aggiungi voce al pasto", style = MaterialTheme.typography.titleMedium, color = EvoTokens.Silver)
-        Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
-        OutlinedTextField(itemName, { itemName = it }, label = { Text("Alimento") },
-            singleLine = true, modifier = Modifier.fillMaxWidth())
-        Text("CERCA ALIMENTO", style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Primary,
-            fontWeight = FontWeight.Bold, modifier = Modifier.clickable {
-                if (itemName.isNotBlank()) onItemSearch(itemName)
-            })
-        itemSearchState?.statusText?.let {
-            Text(it, style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
-        }
-        itemSearchState?.localResults?.forEachIndexed { idx, r ->
-            Text("${r.foodName}${r.brand?.let { b -> " · $b" } ?: ""} — ${fmt(r.caloriesKcal)} kcal/100 g",
-                style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver,
-                modifier = Modifier.clickable { onItemSelectResult(idx, false, num(itemQty)) })
-        }
-        itemSearchState?.webResults?.forEachIndexed { idx, r ->
-            Text("${r.foodName}${r.brand?.let { b -> " · $b" } ?: ""} — ${fmt(r.caloriesKcal)} kcal/100 g (rete)",
-                style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver,
-                modifier = Modifier.clickable { onItemSelectResult(idx, true, num(itemQty)) })
-        }
-        Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(AppDensity.SCREEN_V_PADDING_DP.dp)) {
-            OutlinedTextField(itemQty, { itemQty = it.filter { c -> c.isDigit() || c == ',' || c == '.' } },
-                label = { Text("Quantita' g") }, singleLine = true, modifier = Modifier.weight(1f))
-            OutlinedTextField(itemKcal, { itemKcal = it.filter { c -> c.isDigit() || c == ',' || c == '.' } },
-                label = { Text("kcal") }, singleLine = true, modifier = Modifier.weight(1f))
-        }
-        Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(AppDensity.SCREEN_V_PADDING_DP.dp)) {
-            OutlinedTextField(itemProtein, { itemProtein = it.filter { c -> c.isDigit() || c == ',' || c == '.' } },
-                label = { Text("Proteine g") }, singleLine = true, modifier = Modifier.weight(1f))
-            OutlinedTextField(itemCarbs, { itemCarbs = it.filter { c -> c.isDigit() || c == ',' || c == '.' } },
-                label = { Text("Carb. g") }, singleLine = true, modifier = Modifier.weight(1f))
-            OutlinedTextField(itemFat, { itemFat = it.filter { c -> c.isDigit() || c == ',' || c == '.' } },
-                label = { Text("Grassi g") }, singleLine = true, modifier = Modifier.weight(1f))
-        }
-        Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
-        Text("Aggiungi voce", style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Primary,
-            fontWeight = FontWeight.Bold, modifier = Modifier.clickable {
-                if (itemName.isNotBlank()) {
-                    onAddItem(itemName, num(itemQty), if (itemQty.isBlank()) null else "g",
-                        num(itemKcal), num(itemProtein), num(itemCarbs), num(itemFat))
-                    itemName = ""; itemQty = ""; itemKcal = ""; itemProtein = ""; itemCarbs = ""; itemFat = ""
-                }
-            })
     }
 }

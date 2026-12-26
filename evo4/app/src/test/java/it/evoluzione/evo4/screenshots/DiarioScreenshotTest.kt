@@ -27,6 +27,10 @@ import org.robolectric.annotation.GraphicsMode
  * viewport S25 360x780 dp @ densita 3.0. Sentinella finale (§3.5b):
  * la riga TOTALE GIORNATA col suo valore completo calcolato dalla
  * logica vera (§3.5c: testo intero, niente troncamenti silenziosi).
+ * Aggiornato ai lotti 658+659 (Diario Pratico 2026-12-26 22:34):
+ * vista compatta — totali sulla riga pasto, kcal a destra delle voci,
+ * TOTALE GIORNATA nella barra inferiore sempre visibile; gli ori
+ * precedenti (layout 484) sono superati e vanno riapprovati a vista.
  * Esecuzione record/verify solo in CI (job screenshot-tests).
  */
 @RunWith(RobolectricTestRunner::class)
