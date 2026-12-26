@@ -38,20 +38,19 @@ class DashboardScreenshotTest {
     @get:Rule
     val composeRule = createComposeRule()
 
-    @Test
-    fun dashboard_fullDay_fontScale1() {
+    private fun render(fontScale: Float) {
         val state = ScreenshotFixtures.fullDayHomeState()
         composeRule.setContent {
-            CompositionLocalProvider(LocalDensity provides Density(3.0f, fontScale = 1.0f)) {
+            CompositionLocalProvider(LocalDensity provides Density(3.0f, fontScale = fontScale)) {
                 EvoTheme {
                     DashboardScreen(state = state)
                 }
             }
         }
-        // (a) Oro visivo.
-        composeRule.onRoot().captureRoboImage(
-            file = File("src/test/roborazzi/DashboardScreenshotTest_dashboard_fullDay_fontScale1.png"),
-        )
+    }
+
+    private fun assertSentinelReachable() {
+        val state = ScreenshotFixtures.fullDayHomeState()
         // (b)+(c) Sentinella finale raggiungibile e col testo completo.
         val sentinel = DashboardLogic.sleepHealthLines(state.dashboard?.summary).last()
         val node = composeRule.onNodeWithText(sentinel)
@@ -62,5 +61,24 @@ class DashboardScreenshotTest {
             composeRule.onRoot().performScrollToNode(hasText(sentinel))
             node.assertIsDisplayed()
         }
+    }
+
+    @Test
+    fun dashboard_fullDay_fontScale1() {
+        render(1.0f)
+        // (a) Oro visivo.
+        composeRule.onRoot().captureRoboImage(
+            file = File("src/test/roborazzi/DashboardScreenshotTest_dashboard_fullDay_fontScale1.png"),
+        )
+        assertSentinelReachable()
+    }
+
+    @Test
+    fun dashboard_fullDay_fontScale13() {
+        render(1.3f)
+        composeRule.onRoot().captureRoboImage(
+            file = File("src/test/roborazzi/DashboardScreenshotTest_dashboard_fullDay_fontScale13.png"),
+        )
+        assertSentinelReachable()
     }
 }
