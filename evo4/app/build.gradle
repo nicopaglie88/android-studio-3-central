@@ -2,6 +2,9 @@ plugins {
     id 'com.android.application' version '9.1.1'
     id 'org.jetbrains.kotlin.plugin.compose' version '2.2.21'
     id 'com.google.devtools.ksp' version '2.3.6'
+    // Categoria A (SPEC-CATEGORIA-A-TEST-VISIVI, sonda lotto 635): test
+    // visivi Roborazzi su Robolectric, solo test JVM (src/test).
+    id 'io.github.takahirom.roborazzi' version '1.84.0'
 }
 // Chiave per-progetto Supabase: SOLO da proprieta' Gradle o env, mai nel sorgente.
 // Senza valore resta "" e l'app parte non collegata (RemoteSourceFactory -> NotConnected).
@@ -41,6 +44,9 @@ android {
     }
     buildFeatures { compose true; buildConfig true }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+    // Robolectric (test visivi Categoria A): servono le risorse Android
+    // negli unit test JVM.
+    testOptions { unitTests { includeAndroidResources = true } }
 }
 dependencies {
     implementation 'androidx.core:core-ktx:1.16.0'
@@ -73,4 +79,15 @@ dependencies {
     androidTestImplementation 'androidx.test.ext:junit:1.2.1'
     androidTestImplementation 'androidx.test:runner:1.6.2'
     androidTestImplementation 'androidx.test:core-ktx:1.6.1'
+    // Test visivi JVM Categoria A (sonda lotto 635, SPEC-CATEGORIA-A):
+    // versioni fissate nella sonda — Roborazzi 1.84.0 (stabile
+    // 2026-12-25), Robolectric 4.18.1 (ultima stabile, verificata su
+    // Maven Central il 2026-12-26).
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.robolectric:robolectric:4.18.1'
+    testImplementation 'io.github.takahirom.roborazzi:roborazzi:1.84.0'
+    testImplementation 'io.github.takahirom.roborazzi:roborazzi-compose:1.84.0'
+    testImplementation platform('androidx.compose:compose-bom:2025.01.01')
+    testImplementation 'androidx.compose.ui:ui-test-junit4'
+    debugImplementation 'androidx.compose.ui:ui-test-manifest'
 }
