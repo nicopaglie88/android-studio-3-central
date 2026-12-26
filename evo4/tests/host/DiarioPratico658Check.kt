@@ -18,9 +18,11 @@ import java.io.File
 fun main() {
     fun check(cond: Boolean, msg: String) { if (!cond) throw AssertionError(msg) }
 
-    // (a) misura tocchi prima/dopo
-    check(DIARIO_TAP_FLOWS.size == 4, "i flussi misurati sono 4")
-    val expected = mapOf("testo" to (5 to 4), "foto" to (5 to 4), "barcode" to (3 to 2), "come ieri" to (4 to 3))
+    // (a) misura tocchi prima/dopo (aggiornata dai lotti 661+662:
+    // fotocamera e voce ripristinati e misurati — vedi DiarioPanel661Check)
+    check(DIARIO_TAP_FLOWS.size == 6, "i flussi misurati sono 6")
+    val expected = mapOf("testo" to (5 to 4), "foto" to (5 to 4), "barcode" to (3 to 2), "come ieri" to (4 to 3),
+        "fotocamera" to (5 to 4), "voce" to (6 to 5))
     for (f in DIARIO_TAP_FLOWS) {
         val (b, a) = expected.getValue(f.name)
         check(f.beforeCount == b, "flusso ${f.name}: prima atteso $b, trovato ${f.beforeCount}")
@@ -68,7 +70,11 @@ fun main() {
     check(card.contains("\"Come ieri\""), "card: chip «Come ieri» presente")
     check(card.contains("Text(\"Salva\""), "card: UN tasto «Salva»")
     check(!card.contains("Salva pasto nel diario"), "card: via la vecchia scritta di salvataggio")
-    check(!card.contains("PhotoCamera") && !card.contains("filled.Mic"), "card: via fotocamera/microfono dalla riga")
+    // Lotto 662 (correzioni sulla 924): fotocamera e microfono sono
+    // TORNATI sulla riga per volere di Nicola — l'asserzione 658 che
+    // li voleva assenti e' superata dalla sua correzione del 23:02.
+    check(card.contains("PhotoCamera") && card.contains("Icons.Filled.Mic"),
+        "card: fotocamera e microfono ripristinati sulla riga (correzione 23:02 sulla 924)")
 
     println("DIARIO PRATICO 658+659 OK — tocchi: " +
         DIARIO_TAP_FLOWS.joinToString("; ") { "${it.name} ${it.beforeCount}->${it.afterCount}" })
