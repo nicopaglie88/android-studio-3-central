@@ -5,7 +5,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DirectionsWalk
 import androidx.compose.material.icons.filled.Favorite
@@ -40,6 +42,15 @@ import it.evoluzione.evo4.ui.theme.EvoTokens
  *   MINUTI ATTIVI e SONNO · SALUTE a tutta larghezza con testi
  *   piu' grandi e leggibili (bodyMedium, non bodySmall).
  * Ogni scheda e' toccabile verso il dettaglio (rotte lotto 587).
+ *
+ * SCORRIMENTO (lotto 630, difetto confermato sul campo da Nicola
+ * il 2026-12-26 14:52 sulla 897): la colonna radice SCORRE
+ * (verticalScroll) — prima il contenuto oltre il bordo inferiore
+ * (blocco SONNO · SALUTE) era irraggiungibile. In coda allo
+ * scorrimento uno spazio pari alla clearance della barra
+ * fluttuante (DashboardLogic.SCROLL_END_SPACER_DP) porta l'ultima
+ * scheda tutta sopra barra e barra di sistema; in testa resta
+ * statusBarsPadding (insets di sistema rispettati).
  */
 @Composable
 fun DashboardScreen(
@@ -52,6 +63,7 @@ fun DashboardScreen(
     val sum = dash?.summary
     Column(
         Modifier.fillMaxSize().background(EvoTokens.Bg).statusBarsPadding()
+            .verticalScroll(rememberScrollState())
             .padding(horizontal = HomeDensity.SCREEN_H_PADDING_DP.dp, vertical = DashboardLogic.PAGE_V_PADDING_DP.dp),
         verticalArrangement = Arrangement.spacedBy(DashboardLogic.SECTION_GAP_DP.dp),
     ) {
@@ -193,6 +205,10 @@ fun DashboardScreen(
                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             }
         }
+        // Coda di scorrimento (lotto 630): a fine scroll il blocco
+        // SONNO · SALUTE si porta tutto sopra la barra fluttuante
+        // e la barra di navigazione di sistema.
+        Spacer(Modifier.height(DashboardLogic.SCROLL_END_SPACER_DP.dp))
     }
 }
 

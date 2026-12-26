@@ -10,7 +10,10 @@ import kotlin.math.roundToLong
  *   (il vecchio «+» centrale sparisce dalla barra);
  * - UNA sola facciata, nessuno scorrimento: Aggiorna, allenamento
  *   attivo, BILANCIO (delta atteso), macro a confronto, Peso/Passi/
- *   Distanza, minuti attivi a sole icone, Salute·Sonno compatto;
+ *   Distanza, minuti attivi a sole icone, Salute·Sonno compatto
+ *   [SUPERATO dal lotto 630: col disegno 22 la pagina non sta piu'
+ *   in una schermata e ora SCORRE per intero — difetto di campo
+ *   confermato da Nicola il 2026-12-26 14:52];
  * - l'inserimento manuale vive SOLO come ultima voce della barra
  *   scorrevole, «+ Inserisci» dopo «Altro» (scelta finale di Nicola
  *   15:33): nessun pulsante flottante, nessuna pressione lunga.
@@ -171,6 +174,21 @@ object DashboardLogic {
     // motore il Bilancio e' UNA riga compatta di attesa, mai un
     // N/D gigante come elemento principale; assunte e macro
     // restano comunque visibili. ----
+
+    // ---- Dashboard SCORREVOLE (lotto 630, DIFETTO CONFERMATO SUL
+    // CAMPO da Nicola il 2026-12-26 14:52 sulla build 897): la
+    // facciata unica del disegno 22 NON sta piu' in una schermata
+    // (Bilancio allargato + righe piene Minuti e Sonno-Salute) e la
+    // pagina NON scorreva: il blocco SONNO · SALUTE restava tagliato
+    // sul bordo inferiore, irraggiungibile anche col dito. La
+    // pagina ora SCORRE per intero: la regola «una sola facciata,
+    // nessuno scorrimento» del lotto 582 e' SUPERATA da questo
+    // difetto di campo. Lo spazio in coda allo scorrimento vale la
+    // clearance della barra fluttuante, cosi' l'ultima scheda
+    // (Sonno · Salute) si porta TUTTA sopra la barra e la barra di
+    // navigazione di sistema a fine scorrimento. ----
+    const val PAGE_SCROLLS: Boolean = true
+    const val SCROLL_END_SPACER_DP: Int = FLOATING_BAR_CONTENT_CLEARANCE_DP
 
     const val BALANCE_LABEL: String = "BILANCIO DI OGGI"
 
