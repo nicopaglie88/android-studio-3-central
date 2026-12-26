@@ -53,20 +53,60 @@ object RefreshWaitLogic {
     /** Soglia dichiarata per la richiesta automatica all'apertura: 2 ore. */
     const val OPEN_STALE_THRESHOLD_MS: Long = 2 * 3_600_000L
 
-    enum class WaitAction { KEEP_WAITING, RELOAD_IN_PLACE, STOP_FAILED, STOP_TIMEOUT }
+    enum class WaitAction { KEEP_WAITING, RELOAD_IN_PLACE, STOP_FAILED, STOP_TIMEOUT, STOP_UNKNOWN_CLOSED, STOP_UNREADABLE }
+
+    /**
+     * Lotto 628 (audit ottimizzazioni 2026-12-26, voce 4): letture di
+     * stato consecutive non riuscite (null = rete/RLS/sessione) oltre
+     * le quali l'attesa si CHIUDE con dichiarazione onesta invece di
+     * restare «in corso» fino al tetto: se il canale di lettura e'
+     * rotto, il server puo' aver gia' chiuso il giro e l'app non deve
+     * dichiarare un'attesa che non sta verificando. 6 letture a
+     * intervallo di polling (~25 s) = ~2,5 minuti di buio totale.
+     */
+    const val MAX_CONSECUTIVE_UNREADABLE_READS: Int = 6
 
     /**
      * Prossima azione dell'attesa: DONE = rileggi sul posto; FAILED =
      * fermati con dichiarazione; tetto raggiunto = fermati «in arrivo»;
-     * tutto il resto (PENDING, UNKNOWN, lettura non riuscita = null)
-     * continua ad aspettare entro il tetto — mai uno stato presunto.
+     * PENDING e UNKNOWN senza handled_at continuano entro il tetto;
+     * lettura non riuscita (null) continua solo fino a
+     * [MAX_CONSECUTIVE_UNREADABLE_READS] fallimenti consecutivi (lotto 628).
      */
-    fun nextAction(status: RefreshRequestStatus?, elapsedMs: Long): WaitAction = when {
+    fun nextAction(
+        status: RefreshRequestStatus?,
+        elapsedMs: Long,
+        consecutiveUnreadableReads: Int = 0,
+        handledAtIso: String? = null,
+    ): WaitAction = when {
         status == RefreshRequestStatus.DONE -> WaitAction.RELOAD_IN_PLACE
         status == RefreshRequestStatus.FAILED -> WaitAction.STOP_FAILED
+        // Lotto 628: handled_at valorizzato = il poller ha GIA'
+        // chiuso il giro lato server; uno stato non riconosciuto ma
+        // evaso non si attende fino al tetto, si dichiara chiuso.
+        status == RefreshRequestStatus.UNKNOWN && !handledAtIso.isNullOrBlank() ->
+            WaitAction.STOP_UNKNOWN_CLOSED
+        consecutiveUnreadableReads >= MAX_CONSECUTIVE_UNREADABLE_READS ->
+            WaitAction.STOP_UNREADABLE
         elapsedMs >= MAX_WAIT_MS -> WaitAction.STOP_TIMEOUT
         else -> WaitAction.KEEP_WAITING
     }
+
+    /** Lotto 628: azione dal record intero (stato + handled_at). */
+    fun nextActionForRecord(
+        record: it.evoluzione.evo4.data.remote.RefreshRequestRecord?,
+        elapsedMs: Long,
+        consecutiveUnreadableReads: Int = 0,
+    ): WaitAction =
+        if (record == null) nextAction(null, elapsedMs, consecutiveUnreadableReads, null)
+        else nextAction(record.status, elapsedMs, consecutiveUnreadableReads, record.handledAt)
+
+    /** Lotto 628: testo a lettura di stato persistentemente non riuscita. */
+    const val UNREADABLE_TEXT: String =
+        "Aggiornamento: stato del giro non verificabile sul server (lettura di stato non riuscita piu' volte). " +
+            "L'attesa si chiude qui, senza dichiarare «aggiornato»: i dati nuovi appariranno appena letti in app; " +
+            "resta la cadenza automatica."
+
 
     /** Testo a tetto scaduto: in arrivo, NON aggiornato. */
     const val TIMEOUT_TEXT: String =

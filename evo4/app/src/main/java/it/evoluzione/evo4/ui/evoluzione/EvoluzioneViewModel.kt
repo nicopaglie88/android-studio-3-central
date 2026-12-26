@@ -1129,6 +1129,7 @@ class EvoluzioneViewModel(
         refreshWaitRunning = true
         val startedAtMs = System.currentTimeMillis()
         var pollCount = 0
+        var consecutiveUnreadable = 0 // lotto 628: letture di stato fallite di fila
         try {
             while (true) {
                 kotlinx.coroutines.delay(RefreshWaitLogic.POLL_INTERVAL_MS)
@@ -1137,7 +1138,8 @@ class EvoluzioneViewModel(
                 val record = runCatching {
                     kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { reader(requestId) }
                 }.getOrNull()
-                when (RefreshWaitLogic.nextAction(record?.status, elapsed)) {
+                consecutiveUnreadable = if (record == null) consecutiveUnreadable + 1 else 0
+                when (RefreshWaitLogic.nextActionForRecord(record, elapsed, consecutiveUnreadable)) {
                     RefreshWaitLogic.WaitAction.RELOAD_IN_PLACE -> {
                         manualRefreshText = record?.let {
                             RefreshRequestLogic.statusText(it)
@@ -1155,8 +1157,34 @@ class EvoluzioneViewModel(
                         refresh(today)
                         return
                     }
+                    RefreshWaitLogic.WaitAction.STOP_UNKNOWN_CLOSED -> {
+                        // Lotto 628: giro chiuso lato server con stato
+                        // non riconosciuto ma handled_at presente: si
+                        // dichiara chiuso (testo UNKNOWN), mai attesa.
+                        manualRefreshText = record?.let {
+                            RefreshRequestLogic.statusText(it)
+                        } ?: manualRefreshText
+                        manualRefreshRequestId = null
+                        refresh(today)
+                        return
+                    }
+                    RefreshWaitLogic.WaitAction.STOP_UNREADABLE -> {
+                        // Lotto 628: canale di lettura rotto: attesa
+                        // chiusa onestamente; l'id RESTA, cosi' una
+                        // refresh() successiva che riesca a leggere lo
+                        // stato reale lo dichiara (e chiude l'id).
+                        manualRefreshText = RefreshWaitLogic.UNREADABLE_TEXT
+                        refresh(today)
+                        return
+                    }
                     RefreshWaitLogic.WaitAction.STOP_TIMEOUT -> {
                         manualRefreshText = RefreshWaitLogic.TIMEOUT_TEXT
+                        // Lotto 628: id azzerato come negli altri rami
+                        // terminali: prima restava valorizzato e una
+                        // refresh() successiva rileggeva la richiesta
+                        // PENDING e rimetteva la riga su «in corso»
+                        // dopo la dichiarazione di timeout.
+                        manualRefreshRequestId = null
                         refresh(today)
                         // Lotto 601: anche a tetto scaduto la Home si
                         // ricarica sul posto con gli ultimi dati letti.
