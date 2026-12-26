@@ -142,6 +142,20 @@ class SessionMonitorService : Service() {
         stopSelf()
     }
 
+    // Lotto 615 (fronte E5): se Nicola chiude l'app dai Recenti
+    // mentre il monitoraggio e' attivo per sua scelta, il servizio
+    // si riavvia da solo; se l'avvio viene rifiutato resta il
+    // segnale restart_pending (ritentativo alla prossima apertura).
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
+        val wasRunning = prefs.getBoolean(KEY_RUNNING, false)
+        if (SessionServiceLogic.shouldRestartAfterTaskRemoved(wasRunning)) {
+            val started = start(this)
+            prefs.edit().putBoolean(SessionServiceLogic.KEY_RESTART_PENDING, !started).apply()
+        }
+        super.onTaskRemoved(rootIntent)
+    }
+
     override fun onDestroy() {
         breathJob?.cancel(); breathJob = null
         controller?.stop()

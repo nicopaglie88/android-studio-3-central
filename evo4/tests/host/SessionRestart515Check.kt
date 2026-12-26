@@ -23,14 +23,14 @@ fun main() {
         "azione sconosciuta: non riparte" }
     check(!SessionServiceLogic.shouldRestartAfterSystemEvent(true, null)) {
         "azione nulla: non riparte" }
-    check(SessionServiceLogic.systemRestartActions().size == 2) { "azioni di ripartenza: attese 2" }
+    check(SessionServiceLogic.systemRestartActions().size == 3) { "azioni di ripartenza: attese 3 (lotto 615: +LOCKED_BOOT_COMPLETED)" }
 
     val manifest = File("app/src/main/AndroidManifest.xml").readText()
     val missing = SessionServiceLogic.missingRestartDeclarations(manifest)
     check(missing.isEmpty()) { "dichiarazioni ripartenza mancanti nel manifest reale: $missing" }
     val bare = "<manifest><application/></manifest>"
-    check(SessionServiceLogic.missingRestartDeclarations(bare).size == 4) {
-        "manifest vuoto: attese 4 dichiarazioni mancanti" }
+    check(SessionServiceLogic.missingRestartDeclarations(bare).size == 5) {
+        "manifest vuoto: attese 5 dichiarazioni mancanti (lotto 615)" }
 
     println("SessionRestart515Check OK")
 }

@@ -61,10 +61,23 @@ object SessionServiceLogic {
     // ma FERMO» finche' Nicola non ha toccato «Avvia monitoraggio».
     const val ACTION_PACKAGE_REPLACED: String = "android.intent.action.MY_PACKAGE_REPLACED"
     const val ACTION_BOOT_COMPLETED: String = "android.intent.action.BOOT_COMPLETED"
+    // Lotto 615 (fronte E5, requisito di Nicola del 2026-12-26 09:25:
+    // «appena attivo il monitoraggio deve rimanere acceso sempre»):
+    // LOCKED_BOOT_COMPLETED arriva PRIMA dello sblocco del telefono
+    // (archiviazione cifrata): su molti Samsung e' il primo segnale
+    // utile di riavvio, BOOT_COMPLETED puo' tardare fino allo sblocco.
+    const val ACTION_LOCKED_BOOT_COMPLETED: String = "android.intent.action.LOCKED_BOOT_COMPLETED"
     const val PERMISSION_RECEIVE_BOOT_COMPLETED: String = "android.permission.RECEIVE_BOOT_COMPLETED"
 
     /** Azioni di sistema che possono far ripartire il monitoraggio. */
-    fun systemRestartActions(): List<String> = listOf(ACTION_PACKAGE_REPLACED, ACTION_BOOT_COMPLETED)
+    fun systemRestartActions(): List<String> = listOf(ACTION_PACKAGE_REPLACED, ACTION_BOOT_COMPLETED, ACTION_LOCKED_BOOT_COMPLETED)
+
+    /**
+     * Lotto 615: rimozione dell'app dai Recenti / chiusura dal task
+     * manager (onTaskRemoved del servizio): il monitoraggio riparte
+     * SOLO se era attivo per scelta esplicita, mai per default.
+     */
+    fun shouldRestartAfterTaskRemoved(wasRunningPersisted: Boolean): Boolean = wasRunningPersisted
 
     /**
      * Ripartenza dopo update app / boot: SOLO per le azioni di
@@ -137,6 +150,7 @@ object SessionServiceLogic {
     fun restartEventLabel(action: String?): String = when (action) {
         ACTION_PACKAGE_REPLACED -> "aggiornamento dell'app"
         ACTION_BOOT_COMPLETED -> "riavvio del telefono"
+        ACTION_LOCKED_BOOT_COMPLETED -> "riavvio del telefono"
         else -> "evento di sistema"
     }
 
@@ -151,6 +165,7 @@ object SessionServiceLogic {
         "SessionMonitorRestartReceiver",
         ACTION_PACKAGE_REPLACED,
         ACTION_BOOT_COMPLETED,
+        ACTION_LOCKED_BOOT_COMPLETED,
     )
 
     fun missingRestartDeclarations(manifestText: String): List<String> =
