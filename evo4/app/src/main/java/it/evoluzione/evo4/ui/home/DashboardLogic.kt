@@ -83,7 +83,7 @@ object DashboardLogic {
         val sign = when { d > 0 -> "+"; d < 0 -> "−"; else -> "" }
         val absText = kotlin.math.abs(d).toString().replace('.', ',')
             .let { if (it.contains(',')) it.trimEnd('0').trimEnd(',') else it }
-        return "$arrow $sign$absText kg in 7 giorni"
+        return "$arrow $sign$absText kg · 7 gg"
     }
 
     /** Il calo di peso e' l'esito positivo della chip (verde); l'aumento no. */
@@ -127,7 +127,7 @@ object DashboardLogic {
     const val VS_BAR_HEIGHT_DP: Int = 6
     const val MACRO_BAR_TOP_DP: Int = 4
     const val BILANCIO_SPACER_DP: Int = 4
-    const val SPARK_HEIGHT_DP: Int = 16
+    const val SPARK_HEIGHT_DP: Int = 10
     const val HEALTH_ROW_TOP_DP: Int = 3
     const val DASHBOARD_CLEARANCE_SPACER_DP: Int = 0
 
@@ -168,11 +168,15 @@ object DashboardLogic {
         // Sonno-Salute a TUTTA larghezza: Minuti = etichetta + 1
         // riga icone; Sonno-Salute = etichetta + 2 righe bodyMedium
         // (18) col solo margine HEALTH_ROW_TOP_DP.
+        // Lotto 648: sottotitolo a UNA riga (16), riga Assunte/
+        // Obiettivo a UNA riga (16), celle con etichetta corta a
+        // UNA riga (valore 20 + etichetta 16 = 36), chip Peso a
+        // UNA riga (18) e sparkline bassa (SPARK_HEIGHT_DP).
         val bilancio = BILANCIO_V_PADDING_DP * 2 + 16 + 40 + 16 +
-            (5 + VS_BAR_HEIGHT_DP) + 16 + 40 + 1 +
+            (5 + VS_BAR_HEIGHT_DP) + 16 + 36 + 1 +
             3 * (MACRO_BAR_TOP_DP + 18 + 6)
         val rowWeightSteps = TILE_PADDING_DP * 2 + 16 + 28 +
-            (4 + SPARK_HEIGHT_DP) + (5 + 22)
+            (3 + SPARK_HEIGHT_DP) + (3 + 18)
         val rowMinutesHealth = (TILE_PADDING_DP * 2 + 16 + 22) +
             (TILE_PADDING_DP * 2 + 16 + 2 * (HEALTH_ROW_TOP_DP + 18))
         return 28 + 44 + bilancio + rowWeightSteps + rowMinutesHealth +
@@ -206,6 +210,22 @@ object DashboardLogic {
     const val SCROLL_END_SPACER_DP: Int = FLOATING_BAR_CONTENT_CLEARANCE_DP
 
     const val BALANCE_LABEL: String = "BILANCIO DI OGGI"
+
+    // ---- Bilancio COMPATTO a righe singole (lotto 648, correzione
+    // da verifica remota 2026-12-26 16:18 sulla 902): coi dati veri
+    // il sottotitolo andava su 2 righe, «Obiettivo automatico …»
+    // a capo accanto ad «Assunte …» e le 3 etichette statistiche
+    // su 2 righe ciascuna (~130-160 dp di sforamento). Ora: una
+    // riga sola per sottotitolo, una riga sola Assunte/Obiettivo,
+    // etichette corte a riga singola. ----
+    const val BALANCE_SUBTITLE: String = "Dispendio presunto − assunte"
+
+    /** Riga unica sotto la barra: «Assunte 0 · Obiettivo 2.203 kcal». */
+    fun intakeObjectiveText(intakeKcal: Double, projectedKcal: Double?): String =
+        "Assunte ${fmtIntIT(intakeKcal)} · Obiettivo ${projectedKcal?.let { fmtIntIT(it) } ?: "N/D"} kcal"
+
+    /** Etichette corte delle 3 celle statistiche del Bilancio, a riga singola. */
+    val BALANCE_CELL_LABELS: List<String> = listOf("Consumate", "Presunte", "Assunte")
 
     /** Bilancio calcolabile solo con motore completo (delta, finora e presunto presenti). */
     fun balanceAvailable(sum: DashboardSummary?): Boolean =

@@ -33,8 +33,9 @@ import it.evoluzione.evo4.ui.theme.EvoTokens
  *   seduta in corso resta in Home e nella pagina Allenamento);
  * - BILANCIO SENZA ANELLO: numero delta grande, una riga di
  *   spiegazione, UNA barra lineare assunte/obiettivo, griglia a
- *   3 celle (Consumate finora · Presunte fine giornata · Assunte
- *   finora) e macro a righe piene (nome+valore, barra sotto);
+ *   3 celle con etichette corte a riga singola (Consumate ·
+ *   Presunte · Assunte, lotto 648) e macro a righe piene
+ *   (nome+valore, barra sotto);
  * - motore non disponibile = UNA riga compatta di attesa
  *   (DashboardLogic.balancePendingText), mai un N/D gigante;
  *   assunte e macro restano visibili sotto;
@@ -88,25 +89,25 @@ fun DashboardScreen(
                     Text(DashboardLogic.deltaTag(sum?.deltaKcal),
                         style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Primary, fontWeight = FontWeight.Bold)
                 }
-                Text("A fine giornata: dispendio presunto − calorie assunte",
-                    style = MaterialTheme.typography.bodyMedium, color = Color(0xFFB9C6D4))
+                Text(DashboardLogic.BALANCE_SUBTITLE,
+                    style = MaterialTheme.typography.bodySmall, color = Color(0xFFB9C6D4), maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 Box(Modifier.fillMaxWidth().padding(top = 5.dp).height(DashboardLogic.VS_BAR_HEIGHT_DP.dp).clip(RoundedCornerShape(4.dp))
                     .background(Color.White.copy(alpha = 0.14f))) {
                     Box(Modifier.fillMaxWidth(DashboardLogic.intakeFraction(sum)).fillMaxHeight().clip(RoundedCornerShape(4.dp))
                         .background(Brush.horizontalGradient(listOf(EvoTokens.Primary, Color(0xFF57D9FF)))))
                 }
-                Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("Assunte ${fmtIntIT(sum?.intakeKcal ?: 0.0)} kcal",
-                        style = MaterialTheme.typography.bodyMedium, color = Color(0xFFB9C6D4))
-                    Text("Obiettivo automatico ${sum?.projectedKcal?.let { fmtIntIT(it) } ?: "N/D"} kcal",
-                        style = MaterialTheme.typography.bodyMedium, color = Color.White, fontWeight = FontWeight.SemiBold)
-                }
+                // Riga UNICA Assunte/Obiettivo (lotto 648): mai a capo.
+                Text(DashboardLogic.intakeObjectiveText(sum?.intakeKcal ?: 0.0, sum?.projectedKcal),
+                    style = MaterialTheme.typography.bodySmall, color = Color.White, fontWeight = FontWeight.SemiBold,
+                    maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = 4.dp))
                 Spacer(Modifier.height(DashboardLogic.BILANCIO_SPACER_DP.dp))
                 HorizontalDivider(color = Color.White.copy(alpha = 0.13f))
                 Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    BalanceCell("Consumate finora", sum?.soFarKcal, Modifier.weight(1f))
-                    BalanceCell("Presunte fine giornata", sum?.projectedKcal, Modifier.weight(1f))
-                    BalanceCell("Assunte finora", sum?.intakeKcal, Modifier.weight(1f))
+                    BalanceCell(DashboardLogic.BALANCE_CELL_LABELS[0], sum?.soFarKcal, Modifier.weight(1f))
+                    BalanceCell(DashboardLogic.BALANCE_CELL_LABELS[1], sum?.projectedKcal, Modifier.weight(1f))
+                    BalanceCell(DashboardLogic.BALANCE_CELL_LABELS[2], sum?.intakeKcal, Modifier.weight(1f))
                 }
             } else {
                 // Riga compatta di attesa: mai N/D gigante (disegno 22).
@@ -155,10 +156,10 @@ fun DashboardScreen(
                             DashboardLogic.WeightChipKind.RISE -> Color(0xFF3B2323)
                             DashboardLogic.WeightChipKind.FLAT -> Color(0xFF2A2F36)
                         }
-                        Text(chip, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold,
-                            color = chipColor,
-                            modifier = Modifier.padding(top = 5.dp).clip(RoundedCornerShape(8.dp))
-                                .background(chipBg).padding(horizontal = 8.dp, vertical = 3.dp))
+                        Text(chip, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold,
+                            color = chipColor, maxLines = 1, softWrap = false,
+                            modifier = Modifier.padding(top = 3.dp).clip(RoundedCornerShape(8.dp))
+                                .background(chipBg).padding(horizontal = 6.dp, vertical = 2.dp))
                     }
                 }
             }
@@ -217,7 +218,8 @@ private fun BalanceCell(label: String, valueKcal: Double?, modifier: Modifier = 
     Column(modifier) {
         Text(valueKcal?.let { "${fmtIntIT(it)} kcal" } ?: "N/D",
             style = MaterialTheme.typography.titleMedium, color = Color.White, fontWeight = FontWeight.Bold, maxLines = 1)
-        Text(label, style = MaterialTheme.typography.bodyMedium, color = Color(0xFFB9C6D4), maxLines = 2)
+        Text(label, style = MaterialTheme.typography.bodySmall, color = Color(0xFFB9C6D4), maxLines = 1,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
     }
 }
 

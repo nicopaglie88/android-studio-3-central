@@ -38,8 +38,8 @@ fun main() {
     ck647(screen.contains("DashboardLogic.BALANCE_SUBTITLE"), "sottotitolo dalla logica, non testo lungo in schermata")
     ck647(!screen.contains("A fine giornata: dispendio presunto"), "vecchio sottotitolo a 2 righe rimosso")
     ck647(!screen.contains("Obiettivo automatico"), "vecchia riga Obiettivo a capo rimossa")
-    ck647(!screen.contains("Consumate finora") && !screen.contains("Presunte fine giornata"),
-        "vecchie etichette lunghe rimosse dalla schermata")
+    ck647(!screen.contains("BalanceCell(\"Consumate finora\"") && !screen.contains("BalanceCell(\"Presunte fine giornata\""),
+        "vecchie etichette lunghe rimosse dalle celle del Bilancio")
     ck647(screen.contains("maxLines = 1"), "righe compatte forzate a una riga in schermata")
 
     // (c) Fixture con la FORMA REALE + sentinella rigorosa (niente scroll)

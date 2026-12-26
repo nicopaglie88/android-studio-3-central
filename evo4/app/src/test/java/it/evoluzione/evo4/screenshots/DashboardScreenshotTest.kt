@@ -52,7 +52,7 @@ class DashboardScreenshotTest {
         // (b)+(c) Sentinella finale visibile SENZA scorrere e col
         // testo completo. Lotto 647 (verifica remota 2026-12-26
         // 16:18): la Dashboard deve stare su UN UNICO PIANO — il
-        // vecchio ripiego performScrollToNode nascondeva il guasto
+        // vecchio ripiego «scorri fino alla sentinella» nascondeva il guasto
         // 902 (pagina che sfora di ~130-160 dp sul telefono vero
         // pur con la suite verde). Niente ripiego: se la sentinella
         // non e' gia' a video, la suite e' ROSSA.
