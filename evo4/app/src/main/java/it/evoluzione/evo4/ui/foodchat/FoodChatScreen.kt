@@ -62,6 +62,9 @@ fun FoodChatCard(
     onRejectWeb: (Int) -> Unit = {},
     onSelectWebProposal: (Int, Int) -> Unit = { _, _ -> },
     onRemovePhoto: (Int) -> Unit = {},
+    // Lotto 655: foto + EAN dalla scansione barcode dedicata sulla
+    // stessa immagine (rotta barcode prima dell'OCR nel ViewModel).
+    onAnalyzePhotoWithBarcode: (List<String>, String?) -> Unit = { blocks, _ -> onAnalyzePhoto(blocks) },
     fixedMealType: String? = null,
 ) {
     var text by remember { mutableStateOf("") }
@@ -80,24 +83,31 @@ fun FoodChatCard(
     val context = LocalContext.current
     var pendingCameraUri by remember { mutableStateOf<Uri?>(null) }
     fun handleOcrImage(uri: Uri) {
-        // Lotto 652 (dato Diagnostica 16:28): riconoscimento in due
-        // passaggi — intera a piena risoluzione, e se la tabella
-        // NON viene trovata riprova sui ritagli ingranditi
-        // (OcrTilePlan): sul vasetto Müller la tabella coi
-        // caratteri piccoli non arrivava mai al classificatore.
-        MlKitOcrEngine.recognizeWithZoomRetry(context, uri,
-            needsRetry = { blocks -> classifyPhotoBlocks(blocks).kind != PhotoPhotoKind.LABEL },
-        ) { blocks, error, meta ->
-            if (blocks != null) {
-                // Lotto 585: mai testo OCR grezzo in chat e mai nel
-                // campo: la foto va ai blocchi, la proposta pulita
-                // (etichetta o analisi) arriva dallo stato.
-                inputStatus = ocrChatStatusText(blocks)
-                if (ocrBlocksToChatText(blocks).isNotBlank()) {
-                    onAnalyzePhoto(blocks)
+        // Lotto 655 (esito Diagnostica 918): PRIMA la scansione
+        // CODICE A BARRE dedicata sulla foto — se da' un EAN, la
+        // proposta puo' nascere da Open Food Facts senza la tabella
+        // OCR. Poi l'OCR testo: i ritagli 2x (lotto 652) si fanno
+        // solo se non c'e' un EAN (con un codice valido la tabella
+        // non serve e il giro ritagli e' tempo perso).
+        it.evoluzione.evo4.data.ocr.MlKitBarcodeEngine.scan(context, uri) { ean ->
+            MlKitOcrEngine.recognizeWithZoomRetry(context, uri,
+                needsRetry = { blocks -> ean == null && classifyPhotoBlocks(blocks).kind != PhotoPhotoKind.LABEL },
+            ) { blocks, error, meta ->
+                if (blocks != null) {
+                    // Lotto 585: mai testo OCR grezzo in chat e mai nel
+                    // campo: la foto va ai blocchi, la proposta pulita
+                    // (etichetta o analisi) arriva dallo stato.
+                    inputStatus = ocrChatStatusText(blocks)
+                    if (ocrBlocksToChatText(blocks).isNotBlank() || ean != null) {
+                        onAnalyzePhotoWithBarcode(blocks, ean)
+                    }
+                } else if (ean != null) {
+                    // OCR fallito ma codice letto: la rotta barcode
+                    // prova comunque (blocchi vuoti dichiarati).
+                    onAnalyzePhotoWithBarcode(emptyList(), ean)
+                } else {
+                    inputStatus = "Lettura della foto non riuscita (${error ?: "errore OCR"}): scrivi i cibi nel campo."
                 }
-            } else {
-                inputStatus = "Lettura della foto non riuscita (${error ?: "errore OCR"}): scrivi i cibi nel campo."
             }
         }
     }
@@ -231,7 +241,12 @@ fun FoodChatCard(
         Text(CHAT_ANALYZE_SPEC.label, style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Primary,
             fontWeight = FontWeight.Bold, textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth().clickable { onAnalyze(text) })
-        state.parseStatus?.let {
+        // Lotto 656: i testi di stato del corpo analisi passano
+        // dalla composizione chatRenderedStatusTexts — lo stesso
+        // testo portato da piu' campi (parseStatus E savedMessage)
+        // si rende UNA volta sola (duplicato di campo su 918).
+        val renderedStatusTexts = chatRenderedStatusTexts(state.parseStatus, state.savedMessage)
+        renderedStatusTexts.firstOrNull()?.let {
             Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
             Text(it, style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
         }
@@ -360,7 +375,10 @@ fun FoodChatCard(
                 color = EvoTokens.Primary, fontWeight = FontWeight.Bold,
                 modifier = Modifier.clickable { onConfirm(effectiveMeal ?: mealType) })
         }
-        state.savedMessage?.let {
+        // Lotto 656: il messaggio salvato in coda si rende solo se
+        // NON e' gia' uscito come stato analisi (stessa composizione
+        // chatRenderedStatusTexts: secondo testo distinto, se c'e').
+        renderedStatusTexts.getOrNull(1)?.let {
             Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
             Text(it, style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
         }

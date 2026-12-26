@@ -67,6 +67,10 @@ dependencies {
     implementation 'androidx.health.connect:connect-client:1.1.0'
     // ML Kit Text Recognition 16.0.1 (modello latino integrato nell'APK, on-device): motore OCR (MlKitOcrEngine, passo 342).
     implementation 'com.google.mlkit:text-recognition:16.0.1'
+    // ML Kit Barcode Scanning 17.3.0 (verificato su Google Maven il
+    // 2026-12-26): scansione barcode sulla foto chat alimenti
+    // (MlKitBarcodeEngine, lotto 655 — rotta barcode prima dell'OCR).
+    implementation 'com.google.mlkit:barcode-scanning:17.3.0'
     // Google Code Scanner (passo 485): scanner barcode a tutto schermo
     // di sistema, nessun permesso fotocamera; il codice letto entra
     // nella ricerca locale esistente.

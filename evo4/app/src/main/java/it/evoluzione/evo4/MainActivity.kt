@@ -581,6 +581,22 @@ class MainActivity : ComponentActivity() {
             override fun writeRaw(raw: String) { foodChatPrefs.edit().putString("foods", raw).apply() }
         }, localCatalogProvider = sharedLocalCatalogProvider, onMealSaved = { diarioViewModel.load() },
         webFetcher = sharedOffFetcher,
+        // Lotto 655: fetcher OFF per CODICE a barre (API product per
+        // EAN, stessa onesta' di rete della ricerca: fallimento =
+        // null dichiarato, mai un «non trovato»).
+        productFetcher = it.evoluzione.evo4.ui.foodchat.OpenFoodFactsProductFetcher { gtin ->
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching {
+                    val conn = java.net.URL(
+                        it.evoluzione.evo4.ui.foodchat.openFoodFactsProductUrl(gtin)
+                    ).openConnection() as java.net.HttpURLConnection
+                    conn.connectTimeout = 10_000
+                    conn.readTimeout = 15_000
+                    conn.setRequestProperty("User-Agent", "EVO4/655 Android")
+                    conn.inputStream.bufferedReader().use { it.readText() }
+                }.getOrNull()
+            }
+        },
         // Lotto 617 (E4-bis): canale Diagnostica dell'ultima foto
         // alimenti (righe OCR grezze + classificazione), stessa
         // prefs dei crash, leggibile da remoto.
@@ -1895,6 +1911,8 @@ class MainActivity : ComponentActivity() {
                             onFoodChatAnalyzeFixed = { t, fixed -> foodChatViewModel.analyze(t, fixed) },
                             onFoodChatAnalyzePhoto = { foodChatViewModel.analyzePhoto(it) },
                             onFoodChatAnalyzePhotoFixed = { b, fixed -> foodChatViewModel.analyzePhoto(b, fixed) },
+                            onFoodChatAnalyzePhotoBarcode = { b, ean -> foodChatViewModel.analyzePhoto(b, null, ean) },
+                            onFoodChatAnalyzePhotoBarcodeFixed = { b, fixed, ean -> foodChatViewModel.analyzePhoto(b, fixed, ean) },
                             onFoodChatQuantity = { idx, q -> foodChatViewModel.setQuantity(idx, q) },
                             onFoodChatManual = { idx, k, pr, c, f -> foodChatViewModel.setManualValues(idx, k, pr, c, f) },
                             onFoodChatRemove = { foodChatViewModel.removeLine(it) },

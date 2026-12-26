@@ -126,6 +126,26 @@ val CHAT_ANALYZE_SPEC = ChatAnalyzeSpec(
     isTextAction = true,
 )
 
+/**
+ * Lotto 656 (difetto di campo su 918, screenshot 2026-12-26 18:52):
+ * il rifiuto foto compariva ANCORA due volte nel corpo analisi.
+ * Causa provata a livello di COMPOSIZIONE (il check 650 modellava
+ * il solo binding): il ViewModel pubblicava lo stato con
+ * current(parseStatus), che copia lo stesso testo ANCHE in
+ * savedMessage, e la schermata rende entrambi i campi -> il testo
+ * esce due volte. Qui la composizione che la schermata usa davvero:
+ * i testi di stato resi nel corpo sono DISTINTI e nell'ordine —
+ * un testo identico compare UNA volta sola, qualunque campo lo
+ * porti. Il check di campo (RefusalDedupe656Check) conta le
+ * occorrenze su QUESTA composizione col testo esatto dello
+ * screenshot, non su un modello del binding.
+ */
+fun chatRenderedStatusTexts(parseStatus: String?, savedMessage: String?): List<String> =
+    listOfNotNull(parseStatus, savedMessage)
+        .map { it.trim() }
+        .filter { it.isNotEmpty() }
+        .distinct()
+
 /** Primo risultato utile della dettatura vocale, o null se vuoto. */
 fun speechResultText(results: List<String>): String? =
     results.map { it.trim() }.firstOrNull { it.isNotEmpty() }

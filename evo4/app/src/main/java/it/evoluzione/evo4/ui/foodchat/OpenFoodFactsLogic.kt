@@ -102,23 +102,10 @@ fun parseOpenFoodFacts(json: String?, query: String): OffParseResult {
     var discarded = 0
     for (raw in products) {
         val product = raw as? Map<*, *> ?: run { discarded++; continue }
-        val name = (product.str("product_name_it") ?: product.str("product_name")
-            ?: product.str("generic_name"))?.trim().orEmpty()
-        val nutriments = product["nutriments"] as? Map<*, *> ?: emptyMap<Any, Any>()
-        val kcal = nutriments.num("energy-kcal_100g")
-            ?: nutriments.num("energy_100g")?.let { it / KJ_PER_KCAL }
-        if (name.isEmpty() || kcal == null || kcal < 0.0 || kcal.isNaN()) { discarded++; continue }
-        val key = normalizeFoodText(name)
+        val record = offProductRecord(product) ?: run { discarded++; continue }
+        val key = normalizeFoodText(record.foodName)
         if (key.isEmpty() || !seen.add(key)) continue
-        proposals += FoodItemRecord(
-            foodName = name, quantity = 100.0, quantityUnit = "g",
-            caloriesKcal = kcal,
-            proteinG = nutriments.num("proteins_100g"),
-            carbohydrateG = nutriments.num("carbohydrates_100g"),
-            fatG = nutriments.num("fat_100g"),
-            fiberG = nutriments.num("fiber_100g"),
-            brand = offBrand(product),
-        )
+        proposals += record
     }
     // Passo 473: ordinamento per completezza+pertinenza PRIMA del taglio.
     val sorted = sortOffProposals(proposals, query).take(OFF_MAX_RESULTS)
@@ -131,6 +118,30 @@ fun parseOpenFoodFacts(json: String?, query: String): OffParseResult {
         else -> "Open Food Facts: ${proposals.size} proposte per «${query.trim()}» — valori da confermare prima dell'uso"
     }
     return OffParseResult(proposals, discarded, status)
+}
+
+/**
+ * Lotto 655: UN prodotto OFF (mappa JSON) -> voce per-100g onesta,
+ * condivisa dalla ricerca testuale e dalla rotta codice a barre
+ * (API product per EAN). Nome vuoto, kcal assenti/negative/NaN =
+ * null (il chiamante conta lo scarto o dichiara NO_VALUES).
+ */
+internal fun offProductRecord(product: Map<*, *>): FoodItemRecord? {
+    val name = (product.str("product_name_it") ?: product.str("product_name")
+        ?: product.str("generic_name"))?.trim().orEmpty()
+    val nutriments = product["nutriments"] as? Map<*, *> ?: emptyMap<Any, Any>()
+    val kcal = nutriments.num("energy-kcal_100g")
+        ?: nutriments.num("energy_100g")?.let { it / KJ_PER_KCAL }
+    if (name.isEmpty() || kcal == null || kcal < 0.0 || kcal.isNaN()) return null
+    return FoodItemRecord(
+        foodName = name, quantity = 100.0, quantityUnit = "g",
+        caloriesKcal = kcal,
+        proteinG = nutriments.num("proteins_100g"),
+        carbohydrateG = nutriments.num("carbohydrates_100g"),
+        fatG = nutriments.num("fat_100g"),
+        fiberG = nutriments.num("fiber_100g"),
+        brand = offBrand(product),
+    )
 }
 
 /**
@@ -148,12 +159,12 @@ private fun offBrand(product: Map<*, *>): String? {
     return first.trim().replace(Regex("^[a-z]{2}:"), "").trim().ifEmpty { null }
 }
 
-private fun Map<*, *>.str(key: String): String? = (this[key] as? String)?.takeIf { it.isNotBlank() }
-private fun Map<*, *>.num(key: String): Double? = (this[key] as? Number)?.toDouble()
+internal fun Map<*, *>.str(key: String): String? = (this[key] as? String)?.takeIf { it.isNotBlank() }
+internal fun Map<*, *>.num(key: String): Double? = (this[key] as? Number)?.toDouble()
 
 // --- Mini parser JSON (stesso pattern di SupabaseRestTransport, nessuna dipendenza) ---
 
-private object OffJson {
+internal object OffJson {
     fun parse(text: String): Any? {
         val p = Parser(text)
         val v = p.parseValue()

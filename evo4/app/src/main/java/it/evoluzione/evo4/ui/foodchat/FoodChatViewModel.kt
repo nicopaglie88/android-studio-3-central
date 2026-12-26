@@ -63,6 +63,8 @@ class FoodChatViewModel(
     private val localCatalogProvider: () -> List<FoodItemRecord> = { emptyList() },
     private val onMealSaved: () -> Unit = {},
     private val webFetcher: OpenFoodFactsFetcher? = null,
+    /** Lotto 655: fetcher OFF per CODICE a barre (API product); null = rotta barcode non collegata. */
+    private val productFetcher: OpenFoodFactsProductFetcher? = null,
     /** Lotto 617 (E4-bis): canale Diagnostica dell'ultima foto (righe OCR grezze + classificazione). */
     private val photoDiagnosticHook: ((String) -> Unit)? = null,
 ) : ViewModel() {
@@ -164,7 +166,54 @@ class FoodChatViewModel(
      * tabella) -> STOP totale (lotto 631): il testo grezzo della
      * foto non viene mai analizzato come testo digitato.
      */
-    fun analyzePhoto(blocks: List<String>, fixedMealType: String? = null) {
+    /**
+     * Lotto 655: ingresso foto con ROTTA BARCODE PRIMA. Se la
+     * scansione dedicata (o, in ripiego, le cifre nei blocchi OCR)
+     * danno un EAN valido e Open Food Facts ha il prodotto coi
+     * valori, la proposta nasce dal CODICE — la tabella OCR non
+     * serve. Niente barcode valido, prodotto assente/senza valori
+     * o fetcher non collegato -> percorso OCR attuale invariato
+     * ([analyzePhotoOcr]).
+     */
+    fun analyzePhoto(blocks: List<String>, fixedMealType: String? = null, barcodeEan: String? = null) {
+        val ean = barcodeEan?.let { it.evoluzione.evo4.ui.barcode.parseBarcode(it).gtin }
+            ?: extractBarcodeFromBlocks(blocks)
+        val fetcher = productFetcher
+        if (ean == null || fetcher == null) {
+            analyzePhotoOcr(blocks, fixedMealType)
+            return
+        }
+        viewModelScope.launch {
+            val json = try { fetcher.productJson(ean) } catch (e: Exception) { null }
+            val result = parseOpenFoodFactsProduct(json, ean)
+            if (result.status != BarcodeProductStatus.FOUND || result.proposal == null) {
+                // Prodotto assente/senza valori o rete muta: percorso
+                // OCR attuale, come se il barcode non ci fosse.
+                analyzePhotoOcr(blocks, fixedMealType)
+                return@launch
+            }
+            val proposal = result.proposal
+            try {
+                // Diagnostica onesta: la classificazione registrata
+                // resta quella OCR reale dei blocchi; la proposta
+                // qui nasce dal codice a barre, dichiarato nello stato.
+                photoDiagnosticHook?.invoke(
+                    ocrDiagnosticText(blocks, classifyPhotoBlocks(blocks).kind, System.currentTimeMillis()))
+            } catch (_: Exception) { /* la diagnostica non deve mai rompere la chat */ }
+            val registered = registerChatPhoto(photos, PhotoPhotoKind.LABEL, proposal, null)
+            photos = registered.first
+            stickyUnreadable = false
+            pendingLabel = proposal
+            pendingPackagingName = null
+            if (fixedMealType != null) { mealType = fixedMealType; mealMissing = false }
+            lines = listOf(labelChatLine(proposal))
+            parseStatus = result.statusText
+            webResults = emptyList(); webResultsIndex = -1; webStatus = null
+            _state.value = current()
+        }
+    }
+
+    private fun analyzePhotoOcr(blocks: List<String>, fixedMealType: String? = null) {
         val cls = classifyPhotoBlocks(blocks)
         // Lotto 617 (E4-bis): canale dati Diagnostica — righe grezze
         // e classificazione di OGNI foto, prima di qualsiasi esito.
@@ -187,7 +236,7 @@ class FoodChatViewModel(
                 lines = listOf(labelChatLine(merged))
                 parseStatus = merged.proposalText()
                 webResults = emptyList(); webResultsIndex = -1; webStatus = null
-                _state.value = current(parseStatus)
+                _state.value = current()
             }
             PhotoPhotoKind.PACKAGING -> {
                 val name = cls.packagingName!!
@@ -198,11 +247,11 @@ class FoodChatViewModel(
                     pendingLabel = merged
                     lines = lines.map { if (it.labelPer100 != null) bindLabelLine(it, null, name) else it }
                     parseStatus = merged.proposalText()
-                    _state.value = current(parseStatus)
+                    _state.value = current()
                 } else {
                     pendingPackagingName = name
                     parseStatus = "Nome letto dalla confezione: «$name». Ora fotografa la tabella nutrizionale."
-                    _state.value = current(parseStatus)
+                    _state.value = current()
                 }
             }
             PhotoPhotoKind.LABEL_UNREADABLE -> {
@@ -212,7 +261,7 @@ class FoodChatViewModel(
                 stickyUnreadable = true
                 if (fixedMealType != null) { mealType = fixedMealType; mealMissing = false }
                 parseStatus = LABEL_UNREADABLE_TEXT
-                _state.value = current(parseStatus)
+                _state.value = current()
             }
             PhotoPhotoKind.FREE_TEXT -> {
                 // Lotto 631 (direttiva Nicola 2026-12-26 15:19):
@@ -225,7 +274,7 @@ class FoodChatViewModel(
                 } else {
                     parseStatus = PHOTO_NO_TABLE_STOP_TEXT
                 }
-                _state.value = current(parseStatus)
+                _state.value = current()
             }
         }
         // Lotto 650: la dichiarazione «Foto N caricata» NON si
@@ -233,7 +282,7 @@ class FoodChatViewModel(
         // oggetti foto dello stato (chatPhotos/photoDeclarations,
         // lotti 619/633) — anteporla la stampava DUE volte (riga foto
         // + testa dello stato). Lo stato resta l'esito del solo ramo.
-        _state.value = current(parseStatus)
+        _state.value = current()
     }
 
     fun analyze(text: String, fixedMealType: String? = null) {
@@ -249,7 +298,7 @@ class FoodChatViewModel(
                 mealMissing = true
                 lines = emptyList()
                 parseStatus = "«Come ieri» per quale pasto? Dimmelo nel messaggio (es. «pranzo come ieri») o sceglilo prima: non lo indovino"
-                _state.value = current(parseStatus)
+                _state.value = current()
                 return
             }
             pendingLabel = null
@@ -264,7 +313,7 @@ class FoodChatViewModel(
                 webResults = emptyList()
                 webResultsIndex = -1
                 webStatus = null
-                _state.value = current(parseStatus)
+                _state.value = current()
             }
             return
         }
@@ -274,7 +323,7 @@ class FoodChatViewModel(
         if (stickyUnreadable) {
             if (fixedMealType != null) { mealType = fixedMealType; mealMissing = false }
             parseStatus = LABEL_UNREADABLE_TEXT
-            _state.value = current(parseStatus)
+            _state.value = current()
             return
         }
         // Lotto 619 (E4-ter): messaggio che richiama una FOTO della
@@ -296,7 +345,7 @@ class FoodChatViewModel(
                     lines = listOf(bindLabelLine(labelChatLine(proposal), refBinding.grams, null))
                     parseStatus = "Quantita' legata alla Foto ${refPhoto.number}: ${proposal.displayName} · " +
                         "${fmtDecIT(refBinding.grams)} g — salva il pasto quando vuoi."
-                    _state.value = current(parseStatus)
+                    _state.value = current()
                     return
                 }
                 if (refPhoto != null) {
@@ -307,13 +356,13 @@ class FoodChatViewModel(
                     // messaggio di binding (duplicazione vista sul campo
                     // 902, screenshot 16:23).
                     parseStatus = photoRefusalStatus(refPhoto) ?: parseStatus
-                    _state.value = current(parseStatus)
+                    _state.value = current()
                     return
                 }
                 if (photos.isEmpty()) {
                     parseStatus = "Hai scritto solo una quantita' con un riferimento («di questo») ma non c'e' nessuna foto caricata a cui legarla: " +
                         "carica prima la foto dell'etichetta oppure scrivi il nome del cibo."
-                    _state.value = current(parseStatus)
+                    _state.value = current()
                     return
                 }
             }
@@ -334,7 +383,7 @@ class FoodChatViewModel(
                     if (line.labelHasRealName) line.requestedName else pending.name, pending.nutrients)
                 parseStatus = "Quantita' legata all'etichetta: ${line.requestedName} · " +
                     "${fmtDecIT(line.quantityG)} g — salva il pasto quando vuoi."
-                _state.value = current(parseStatus)
+                _state.value = current()
                 return
             }
             // Lotto 617 (E4-bis): proposta aperta ma messaggio non
@@ -342,7 +391,7 @@ class FoodChatViewModel(
             // generica; si dichiara cosa serve per legarla.
             parseStatus = "Proposta etichetta ancora aperta: dimmi la quantita' (es. «200 grammi di questo») " +
                 "o quantita' e nome del prodotto. La proposta resta qui, non la cancello."
-            _state.value = current(parseStatus)
+            _state.value = current()
             return
         }
         // Passo 484: il pasto si riconosce dal testo («postworkout 50g
@@ -397,7 +446,7 @@ class FoodChatViewModel(
             stickyUnreadable = false
         }
         parseStatus = "Foto ${removed.number} eliminata dalla chat."
-        _state.value = current(parseStatus)
+        _state.value = current()
     }
 
     fun setQuantity(index: Int, quantityG: Double?) {
