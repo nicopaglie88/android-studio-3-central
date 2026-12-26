@@ -38,6 +38,8 @@ data class FoodChatUiState(
     val mealMissing: Boolean = false,
     /** Lotto 619 (E4-ter): dichiarazioni «Foto N caricata» delle foto della sessione, in ordine. */
     val photoDeclarations: List<String> = emptyList(),
+    /** Lotto 633: foto della sessione come oggetti (numero+tipo), per la gestione in chat (elimina). */
+    val chatPhotos: List<ChatPhoto> = emptyList(),
 )
 
 /**
@@ -108,6 +110,7 @@ class FoodChatViewModel(
         mealType = mealType,
         mealMissing = mealMissing,
         photoDeclarations = photos.map { it.declarationText() },
+        chatPhotos = photos,
     )
 
     private suspend fun rebuildCatalog() {
@@ -157,8 +160,9 @@ class FoodChatViewModel(
      * Foto dalla chat (lotto 585): PRIMA tentativo etichetta via
      * OcrLabelLogic. Tabella -> SOLO proposta pulita coi valori per
      * 100 g (mai testo grezzo, mai analisi generica). Confezione ->
-     * nome conservato in attesa della tabella. Altro -> analisi
-     * testuale sul testo unito, senza stamparlo in chat.
+     * nome conservato in attesa della tabella. Altro (nessuna
+     * tabella) -> STOP totale (lotto 631): il testo grezzo della
+     * foto non viene mai analizzato come testo digitato.
      */
     fun analyzePhoto(blocks: List<String>, fixedMealType: String? = null) {
         val cls = classifyPhotoBlocks(blocks)
@@ -212,12 +216,17 @@ class FoodChatViewModel(
                 _state.value = current(parseStatus)
             }
             PhotoPhotoKind.FREE_TEXT -> {
+                // Lotto 631 (direttiva Nicola 2026-12-26 15:19):
+                // foto senza tabella = STOP TOTALE — il testo grezzo
+                // OCR non viene MAI analizzato come testo digitato
+                // (sul campo il codice a barre e' diventato un
+                // «alimento» con quantita' dai suoi numeri).
                 if (cls.joinedText.isBlank()) {
                     parseStatus = "Nessun testo letto dalla foto: riprova con una foto piu' nitida o scrivi i cibi."
-                    _state.value = current(parseStatus)
                 } else {
-                    analyze(cls.joinedText, fixedMealType)
+                    parseStatus = PHOTO_NO_TABLE_STOP_TEXT
                 }
+                _state.value = current(parseStatus)
             }
         }
         // La dichiarazione «Foto N caricata» resta in testa all'esito,
@@ -356,6 +365,39 @@ class FoodChatViewModel(
         // le altre col tocco evidente nella riga.
         val firstMissing = lines.indexOfFirst { !it.found && !it.ready }
         if (firstMissing >= 0) searchWeb(firstMissing)
+    }
+
+    /**
+     * Lotto 633 (direttiva di Nicola del 2026-12-26 15:19): elimina
+     * una foto dalla chat. Se era la foto della proposta etichetta
+     * aperta (e nessun'altra foto la sostiene), la proposta e le sue
+     * righe si chiudono; se era la confezione in attesa, il nome in
+     * attesa si azzera; se era l'ultima tabella non letta, l'esito
+     * appiccicato si libera. Le altre foto restano, numeri invariati.
+     */
+    fun removePhoto(number: Int) {
+        val (rest, removed) = removeChatPhoto(photos, number)
+        if (removed == null) return
+        photos = rest
+        if (removed.kind == PhotoPhotoKind.LABEL && pendingLabel != null &&
+            photos.none { it.label?.nutrients == removed.label?.nutrients }
+        ) {
+            pendingLabel = null
+            lines = lines.filter { it.labelPer100 == null }
+        }
+        if (removed.kind == PhotoPhotoKind.PACKAGING &&
+            pendingPackagingName == removed.packagingName &&
+            photos.none { it.packagingName == removed.packagingName }
+        ) {
+            pendingPackagingName = null
+        }
+        if (removed.kind == PhotoPhotoKind.LABEL_UNREADABLE &&
+            photos.none { it.kind == PhotoPhotoKind.LABEL_UNREADABLE }
+        ) {
+            stickyUnreadable = false
+        }
+        parseStatus = "Foto ${removed.number} eliminata dalla chat."
+        _state.value = current(parseStatus)
     }
 
     fun setQuantity(index: Int, quantityG: Double?) {

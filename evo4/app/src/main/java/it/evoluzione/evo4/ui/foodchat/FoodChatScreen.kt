@@ -61,6 +61,7 @@ fun FoodChatCard(
     onConfirmWeb: (Int) -> Unit = {},
     onRejectWeb: (Int) -> Unit = {},
     onSelectWebProposal: (Int, Int) -> Unit = { _, _ -> },
+    onRemovePhoto: (Int) -> Unit = {},
     fixedMealType: String? = null,
 ) {
     var text by remember { mutableStateOf("") }
@@ -164,8 +165,22 @@ fun FoodChatCard(
         }
         // Lotto 619 (E4-ter): le foto caricate sono DICHIARATE e
         // numerate in testa alla chat, richiamabili («della foto 1»).
-        state.photoDeclarations.forEach { declaration ->
-            Text(declaration, style = MaterialTheme.typography.bodySmall, color = EvoTokens.Silver)
+        // Lotto 633: ogni foto ha «elimina» — la foto si toglie dalla
+        // chat (oggetto, dichiarazione e riferimenti) quando Nicola
+        // non la vuole piu'.
+        if (state.chatPhotos.isNotEmpty()) {
+            state.chatPhotos.forEach { photo ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text(photo.declarationText(), style = MaterialTheme.typography.bodySmall,
+                        color = EvoTokens.Silver, modifier = Modifier.weight(1f))
+                    Text("elimina", style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim,
+                        modifier = Modifier.clickable { onRemovePhoto(photo.number) })
+                }
+            }
+        } else {
+            state.photoDeclarations.forEach { declaration ->
+                Text(declaration, style = MaterialTheme.typography.bodySmall, color = EvoTokens.Silver)
+            }
         }
         Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
         OutlinedTextField(text, { text = it },

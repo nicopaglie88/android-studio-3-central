@@ -291,6 +291,44 @@ data class ChatPhoto(
     }
 }
 
+/**
+ * Lotto 631 (direttiva di Nicola del 2026-12-26 15:19, sesta prova
+ * foto fallita): FOTO SENZA TABELLA = STOP TOTALE. Una foto che non
+ * e' un'etichetta leggibile NON cade mai nell'analisi del suo testo
+ * grezzo OCR come fosse testo digitato (sul campo: codice a barre e
+ * nome storpiato della confezione sono diventati un «alimento» con
+ * quantita' pescata dai numeri del codice). L'azione di flusso per
+ * tipo di foto e' dichiarata qui e provata su host.
+ */
+enum class PhotoFlowAction { PROPOSE_LABEL, NAME_ONLY, HONEST_UNREADABLE, STOP_NO_TABLE }
+
+fun photoFlowAction(kind: PhotoPhotoKind): PhotoFlowAction = when (kind) {
+    PhotoPhotoKind.LABEL -> PhotoFlowAction.PROPOSE_LABEL
+    PhotoPhotoKind.PACKAGING -> PhotoFlowAction.NAME_ONLY
+    PhotoPhotoKind.LABEL_UNREADABLE -> PhotoFlowAction.HONEST_UNREADABLE
+    PhotoPhotoKind.FREE_TEXT -> PhotoFlowAction.STOP_NO_TABLE
+}
+
+const val PHOTO_NO_TABLE_STOP_TEXT: String =
+    "Mi fermo qui: in questa foto non c'e' una tabella nutrizionale e il testo letto dalla foto " +
+        "NON viene trattato come un alimento. Fotografa la tabella nutrizionale, oppure scrivi i cibi nel testo."
+
+/**
+ * Lotto 633 (direttiva di Nicola del 2026-12-26 15:19): la foto
+ * caricata si deve poter ELIMINARE dalla chat. Rimozione per numero:
+ * la foto sparisce dagli oggetti della sessione (non piu'
+ * richiamabile, dichiarazione tolta); foto inesistente = nessun
+ * cambiamento, dichiarato dal null di ritorno. I numeri delle altre
+ * foto NON cambiano (i riferimenti gia' scritti restano validi).
+ */
+fun removeChatPhoto(
+    existing: List<ChatPhoto>,
+    number: Int,
+): Pair<List<ChatPhoto>, ChatPhoto?> {
+    val removed = existing.firstOrNull { it.number == number } ?: return existing to null
+    return existing.filter { it.number != number } to removed
+}
+
 /** Registra una foto nella sessione: numero progressivo (max esistente + 1), mai riusato. */
 fun registerChatPhoto(
     existing: List<ChatPhoto>,

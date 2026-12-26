@@ -48,6 +48,7 @@ fun DiarioScreen(
     onFoodChatConfirmWeb: (Int) -> Unit = {},
     onFoodChatRejectWeb: (Int) -> Unit = {},
     onFoodChatSelectWeb: (Int, Int) -> Unit = { _, _ -> },
+    onFoodChatRemovePhoto: (Int) -> Unit = {},
     itemSearchState: DiarioItemSearchState? = null,
     onItemSearch: (String) -> Unit = {},
     onItemSelectResult: (Int, Boolean, Double?) -> Unit = { _, _, _ -> },
@@ -110,6 +111,7 @@ fun DiarioScreen(
                         onConfirmWeb = onFoodChatConfirmWeb,
                         onRejectWeb = onFoodChatRejectWeb,
                         onSelectWebProposal = onFoodChatSelectWeb,
+                        onRemovePhoto = onFoodChatRemovePhoto,
                         fixedMealType = listMealCode)
                 }
 
@@ -159,6 +161,7 @@ fun DiarioScreen(
                             onConfirmWeb = onFoodChatConfirmWeb,
                             onRejectWeb = onFoodChatRejectWeb,
                             onSelectWebProposal = onFoodChatSelectWeb,
+                            onRemovePhoto = onFoodChatRemovePhoto,
                             fixedMealType = listMealCode)
                     }
                 }
