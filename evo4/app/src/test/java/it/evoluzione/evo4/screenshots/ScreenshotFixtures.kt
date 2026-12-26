@@ -22,6 +22,18 @@ import it.evoluzione.evo4.ui.diario.DiarioState
 import it.evoluzione.evo4.ui.diario.buildDiario
 import it.evoluzione.evo4.ui.evoluzione.EvoluzioneUiState
 import it.evoluzione.evo4.ui.evoluzione.SourceRow
+import it.evoluzione.evo4.data.model.ExerciseSetRecord
+import it.evoluzione.evo4.data.model.PlanDayRecord
+import it.evoluzione.evo4.data.model.PlanExerciseRecord
+import it.evoluzione.evo4.data.model.SessionExerciseRecord
+import it.evoluzione.evo4.data.model.SessionStatus
+import it.evoluzione.evo4.data.model.WorkoutPlanRecord
+import it.evoluzione.evo4.data.model.WorkoutSessionRecord
+import it.evoluzione.evo4.ui.allenamento.AllenamentoInput
+import it.evoluzione.evo4.ui.allenamento.AllenamentoState
+import it.evoluzione.evo4.ui.allenamento.buildAllenamento
+import it.evoluzione.evo4.ui.seduta.SedutaState
+import it.evoluzione.evo4.ui.seduta.buildSeduta
 
 /**
  * Fixture «giornata piena reale» per i test visivi Categoria A
@@ -140,4 +152,69 @@ object ScreenshotFixtures {
         ),
         connectedCount = 3,
     )
+
+    private fun planExercise(pos: Int, name: String, sets: Int, reps: String, rest: Int) =
+        PlanExerciseRecord(pos, name, sets, reps, null, rest, null)
+
+    private fun planDay(pos: Int, label: String, exercises: List<PlanExerciseRecord>) =
+        PlanDayRecord(pos, label, exercises)
+
+    /** Allenamento giornata piena: scheda NUOVA attiva, 4 giornate, proposta Gambe A (6 esercizi · 17 serie). */
+    fun fullDayAllenamentoState(): AllenamentoState {
+        val gambeA = planDay(0, "Gambe A", listOf(
+            planExercise(0, "Hack squat", 3, "8-12", 150),
+            planExercise(1, "Leg press", 3, "10-12", 120),
+            planExercise(2, "Leg extension", 3, "12-15", 90),
+            planExercise(3, "Leg curl sdraiato", 2, "12-15", 90),
+            planExercise(4, "Hip thrust", 3, "8-10", 120),
+            planExercise(5, "Polpacci in piedi", 3, "12-15", 60),
+        ))
+        val plan = WorkoutPlanRecord(
+            id = "fx-plan-nuova", name = "NUOVA", notes = null, isActive = true,
+            createdAt = "2026-12-20T07:00:00Z", updatedAt = "2026-12-25T07:00:00Z",
+            days = listOf(
+                gambeA,
+                planDay(1, "Upper A", listOf(planExercise(0, "Panca piana", 3, "6-8", 150), planExercise(1, "Rematore", 3, "8-10", 120))),
+                planDay(2, "Gambe B", listOf(planExercise(0, "Squat", 3, "6-8", 180), planExercise(1, "Stacco rumeno", 3, "8-10", 150))),
+                planDay(3, "Upper B", listOf(planExercise(0, "Military press", 3, "8-10", 120), planExercise(1, "Lat machine", 3, "10-12", 90))),
+            ),
+        )
+        return buildAllenamento(AllenamentoInput(listOf(plan), emptyList(), TODAY_ISO))
+    }
+
+    private fun sessionExercise(pos: Int, name: String, rest: Int, sets: List<ExerciseSetRecord>) =
+        SessionExerciseRecord(pos, name, rest, null, sets)
+
+    private fun sessionSet(pos: Int, reps: Int?, kg: Double?, done: Boolean) =
+        ExerciseSetRecord(pos, reps, kg, done, null)
+
+    /** Seduta giornata piena: Gambe A in corso, 1/17 serie completate, battito live valorizzato. */
+    fun fullDaySedutaState(): SedutaState {
+        val session = WorkoutSessionRecord(
+            id = "fx-session-gambe-a", planId = "fx-plan-nuova", planDayPosition = 0,
+            planDayLabel = "Gambe A", sessionDate = TODAY_ISO,
+            startedAt = "2026-12-26T06:00:00Z", endedAt = null,
+            status = SessionStatus.ACTIVE, notes = null,
+            exercises = listOf(
+                sessionExercise(0, "Hack squat", 150, listOf(
+                    sessionSet(0, 8, 100.0, true), sessionSet(1, 8, 100.0, false), sessionSet(2, 8, 100.0, false))),
+                sessionExercise(1, "Leg press", 120, listOf(
+                    sessionSet(0, 10, 180.0, false), sessionSet(1, 10, 180.0, false), sessionSet(2, 10, 180.0, false))),
+                sessionExercise(2, "Leg extension", 90, listOf(
+                    sessionSet(0, 12, 55.0, false), sessionSet(1, 12, 55.0, false), sessionSet(2, 12, 55.0, false))),
+                sessionExercise(3, "Leg curl sdraiato", 90, listOf(
+                    sessionSet(0, 12, 40.0, false), sessionSet(1, 12, 40.0, false))),
+                sessionExercise(4, "Hip thrust", 120, listOf(
+                    sessionSet(0, 8, 120.0, false), sessionSet(1, 8, 120.0, false), sessionSet(2, 8, 120.0, false))),
+                sessionExercise(5, "Polpacci in piedi", 60, listOf(
+                    sessionSet(0, 12, 60.0, false), sessionSet(1, 12, 60.0, false), sessionSet(2, 12, 60.0, false))),
+            ),
+        )
+        return buildSeduta(session, previous = null, targetRepsByExercise = mapOf(
+            "hack squat" to "8-12", "leg press" to "10-12", "leg extension" to "12-15",
+            "leg curl sdraiato" to "12-15", "hip thrust" to "8-10", "polpacci in piedi" to "12-15",
+        ))
+    }
+
+    const val SEDUTA_HR_TEXT: String = "♥ 78 bpm"
 }
