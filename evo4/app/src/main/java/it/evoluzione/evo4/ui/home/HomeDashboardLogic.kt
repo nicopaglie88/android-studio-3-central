@@ -330,13 +330,20 @@ fun buildDashboard(
         return null
     }
     val fatLatest = biaLatestOf("fat_percent")
+    // Lotto 623: kcal totali del giorno in vista, per il ripiego
+    // dichiarato del motore (lotto 622) quando le attive reali mancano.
+    val totalKcalLatest = dayOf("total_calories_kcal")
+    // Data del dato che alimenta davvero il motore: attive se reali,
+    // totali se il motore e' sul ripiego dichiarato.
+    val energyDate = activeKcalLatest?.date ?: totalKcalLatest?.date
     val energyBalance: EnergyBalance? = if (exactDate == null) {
-        computeEnergyBalance(
+        computeEnergyBalanceWithTotalFallback(
             weightKg = weight?.value,
             heightCm = heightCm, birthYear = birthYear, sex = sex,
             referenceIso = referenceIso,
             nowMinutesOfDay = nowMinutesOfDay ?: 0,
             activeKcal = activeKcalLatest?.value,
+            totalKcal = totalKcalLatest?.value,
             fatPercent = fatLatest?.value,
         )
     } else null
@@ -402,7 +409,7 @@ fun buildDashboard(
     // Evoluzione, dettatura Nicola 2026-12-25 09:08).
     if (energyBalance != null) {
         actRows += DashMetric("Kcal presunte fine giornata", fmtIntIT(energyBalance.projectedKcal),
-            freshnessForValue(true, activeKcalLatest?.date, referenceIso))
+            freshnessForValue(true, energyDate, referenceIso))
     }
     val attivita = DashSection(
         title = "ATTIVITÀ", sourceLabel = actSource,
@@ -415,7 +422,7 @@ fun buildDashboard(
             // server «Kcal totali» (lotto 516: LED dalla data del suo
             // record, mai da passi/distanza).
             if (energyBalance != null) DashMetric("Kcal consumate", fmtIntIT(energyBalance.soFarKcal),
-                freshnessForValue(true, activeKcalLatest?.date, referenceIso))
+                freshnessForValue(true, energyDate, referenceIso))
             else metric("Kcal totali", dayOf("total_calories_kcal"), intFmt()),
         ),
         rows = actRows,
@@ -488,10 +495,10 @@ fun buildDashboard(
     if (exactDate == null) {
         diarioRows += DashMetric("Dispendio fino a ora",
             energyBalance?.let { "${fmtIntIT(it.soFarKcal)} kcal" } ?: "N/D",
-            freshnessForValue(energyBalance != null, activeKcalLatest?.date, referenceIso))
+            freshnessForValue(energyBalance != null, energyDate, referenceIso))
         diarioRows += DashMetric("Dispendio presunto fine giornata",
             energyBalance?.let { "${fmtIntIT(it.projectedKcal)} kcal" } ?: "N/D",
-            freshnessForValue(energyBalance != null, activeKcalLatest?.date, referenceIso))
+            freshnessForValue(energyBalance != null, energyDate, referenceIso))
     }
     diarioRows += DashMetric("Proteine · Carbo · Grassi",
         "${fmtIntIT(diary.totalProteinG)} · ${fmtIntIT(diary.totalCarbohydrateG)} · ${fmtIntIT(diary.totalFatG)} g",
@@ -505,7 +512,9 @@ fun buildDashboard(
         // Delta (lotto 547): col motore = presunto − assunte; col solo
         // fabbisogno server resta l'etichetta storica «Residuo».
         note = effectiveGoalKcal?.let {
-            if (energyBalance != null) "Delta: ${fmtIntIT(it - intake)} kcal"
+            if (energyBalance != null && energyBalance.activeFromTotalFallback)
+                "Delta: ${fmtIntIT(it - intake)} kcal · attive stimate dalle kcal totali"
+            else if (energyBalance != null) "Delta: ${fmtIntIT(it - intake)} kcal"
             else "Residuo: ${fmtIntIT(it - intake)} kcal"
         },
     )
