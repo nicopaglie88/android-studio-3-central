@@ -59,6 +59,8 @@ class FoodChatViewModel(
     private val localCatalogProvider: () -> List<FoodItemRecord> = { emptyList() },
     private val onMealSaved: () -> Unit = {},
     private val webFetcher: OpenFoodFactsFetcher? = null,
+    /** Lotto 617 (E4-bis): canale Diagnostica dell'ultima foto (righe OCR grezze + classificazione). */
+    private val photoDiagnosticHook: ((String) -> Unit)? = null,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow<FoodChatUiState?>(null)
@@ -80,6 +82,12 @@ class FoodChatViewModel(
     // della tabella (due foto = un prodotto).
     private var pendingLabel: LabelPhotoProposal? = null
     private var pendingPackagingName: String? = null
+    // Lotto 617 (E4-bis): esito foto «tabella non letta» APPICCICATO:
+    // l'analisi del testo successivo NON lo cancella (guasto campo
+    // 09:36 sulla 888: «200g foto» sovrascriveva lines/parseStatus e
+    // a video restava solo l'analisi generica). Si azzera solo con
+    // una nuova foto o con un salvataggio riuscito.
+    private var stickyUnreadable: Boolean = false
 
     private fun current(saved: String? = null): FoodChatUiState = FoodChatUiState(
         catalogSize = catalog.size,
@@ -148,6 +156,12 @@ class FoodChatViewModel(
      */
     fun analyzePhoto(blocks: List<String>, fixedMealType: String? = null) {
         val cls = classifyPhotoBlocks(blocks)
+        // Lotto 617 (E4-bis): canale dati Diagnostica — righe grezze
+        // e classificazione di OGNI foto, prima di qualsiasi esito.
+        try {
+            photoDiagnosticHook?.invoke(ocrDiagnosticText(blocks, cls.kind, System.currentTimeMillis()))
+        } catch (_: Exception) { /* la diagnostica non deve mai rompere la chat */ }
+        if (cls.kind != PhotoPhotoKind.LABEL_UNREADABLE) stickyUnreadable = false
         when (cls.kind) {
             PhotoPhotoKind.LABEL -> {
                 val base = cls.label!!
@@ -179,6 +193,8 @@ class FoodChatViewModel(
             PhotoPhotoKind.LABEL_UNREADABLE -> {
                 // Lotto 612 (E4): tabella intuita ma non letta ->
                 // dichiarazione onesta, nessuna analisi generica.
+                // Lotto 617: esito appiccicato, non cancellabile dal testo.
+                stickyUnreadable = true
                 if (fixedMealType != null) { mealType = fixedMealType; mealMissing = false }
                 parseStatus = LABEL_UNREADABLE_TEXT
                 _state.value = current(parseStatus)
@@ -226,6 +242,15 @@ class FoodChatViewModel(
             }
             return
         }
+        // Lotto 617 (E4-bis): se l'ultima foto era una tabella NON
+        // letta, il testo successivo non cancella quell'esito: resta
+        // la dichiarazione onesta finche' non arriva una nuova foto.
+        if (stickyUnreadable) {
+            if (fixedMealType != null) { mealType = fixedMealType; mealMissing = false }
+            parseStatus = LABEL_UNREADABLE_TEXT
+            _state.value = current(parseStatus)
+            return
+        }
         // Lotto 585: con una proposta da etichetta aperta, un messaggio
         // di quantita' («200 grammi di questo») o quantita'+nome si LEGA
         // alla proposta invece di passare dall'analisi generica.
@@ -245,6 +270,13 @@ class FoodChatViewModel(
                 _state.value = current(parseStatus)
                 return
             }
+            // Lotto 617 (E4-bis): proposta aperta ma messaggio non
+            // legabile: la proposta NON viene cancellata dall'analisi
+            // generica; si dichiara cosa serve per legarla.
+            parseStatus = "Proposta etichetta ancora aperta: dimmi la quantita' (es. «200 grammi di questo») " +
+                "o quantita' e nome del prodotto. La proposta resta qui, non la cancello."
+            _state.value = current(parseStatus)
+            return
         }
         // Passo 484: il pasto si riconosce dal testo («postworkout 50g
         // farina avena») o e' fissato dalla Lista pasti; se manca, va
@@ -375,6 +407,7 @@ class FoodChatViewModel(
             parseStatus = null
             pendingLabel = null
             pendingPackagingName = null
+            stickyUnreadable = false
             _state.value = current(result.statusText)
             onMealSaved()
         }

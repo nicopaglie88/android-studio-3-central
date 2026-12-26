@@ -248,8 +248,31 @@ fun parseQuantityBinding(rawText: String): QuantityBinding? {
     val rest = text.removePrefix("di ").removePrefix("de ").trim()
         .trim(',', ';', ':').trim()
     val filler = setOf("questo", "questa", "quello", "quella", "di questo", "di questa", "")
-    val name = if (rest in filler) null else rest.takeIf { it.length in 2..60 && it.any { c -> c.isLetter() } }
+    // Lotto 617 (E4-bis): i mai-nomi (foto/etichetta/questo/tabella…)
+    // non diventano MAI un nome prodotto nemmeno nel binding: «200g
+    // foto» lega la SOLA quantita' alla proposta da etichetta.
+    val restTokens = rest.split(Regex("""\s+""")).filter { it.isNotEmpty() }
+    val onlyNonFood = restTokens.isNotEmpty() &&
+        restTokens.all { it in NON_FOOD_WORDS || it == "di" || it == "de" }
+    val name = if (rest in filler || onlyNonFood) null
+        else rest.takeIf { it.length in 2..60 && it.any { c -> c.isLetter() } }
     if (grams == null && name == null) return null
     if (grams == null && rest.split(" ").size > 4) return null
     return QuantityBinding(grams, name)
+}
+
+/**
+ * Lotto 617 (E4-bis, regola 8 «canale dati, non screenshot»): record
+ * diagnostico dell'ultima foto alimenti — classificazione assegnata
+ * e righe OCR GREZZE cosi' come ML Kit le ha restituite. Il
+ * ViewModel lo scrive nel canale Diagnostica (prefs
+ * «evo4_diagnostica», chiave «last_ocr»), leggibile da remoto:
+ * mai piu' diagnosi a indovinare su come la foto e' stata letta.
+ */
+fun ocrDiagnosticText(blocks: List<String>, kind: PhotoPhotoKind, atMillis: Long): String {
+    val sb = StringBuilder()
+    sb.append("kind=").append(kind.name).append(" at=").append(atMillis)
+    sb.append(" blocks=").append(blocks.size).append('\n')
+    blocks.forEachIndexed { i, b -> sb.append("--- block ").append(i).append(" ---\n").append(b).append('\n') }
+    return sb.toString()
 }

@@ -580,7 +580,14 @@ class MainActivity : ComponentActivity() {
             override fun readRaw(): String? = foodChatPrefs.getString("foods", null)
             override fun writeRaw(raw: String) { foodChatPrefs.edit().putString("foods", raw).apply() }
         }, localCatalogProvider = sharedLocalCatalogProvider, onMealSaved = { diarioViewModel.load() },
-        webFetcher = sharedOffFetcher)
+        webFetcher = sharedOffFetcher,
+        // Lotto 617 (E4-bis): canale Diagnostica dell'ultima foto
+        // alimenti (righe OCR grezze + classificazione), stessa
+        // prefs dei crash, leggibile da remoto.
+        photoDiagnosticHook = { record ->
+            getSharedPreferences("evo4_diagnostica", MODE_PRIVATE).edit()
+                .putString("last_ocr", record).apply()
+        })
         val misuraViewModel = MisuraViewModel(repository)
         val altroViewModel = AltroViewModel(repository)
         val storiciViewModel = StoriciViewModel(repository)

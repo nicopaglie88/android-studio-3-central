@@ -162,7 +162,58 @@ private val NUTRIENT_RULES = listOf(
  *   con un numero viene unita a quella (nome e valore separati ma
  *   valore con altro testo, es. «Eiweiß» / «12,4 g pro 100 g»).
  */
+/**
+ * Lotto 617 (E4-bis): riparazione del LAYOUT A COLONNE di ML Kit.
+ * Su un vasetto curvo l'OCR puo' restituire prima TUTTI i nomi dei
+ * nutrienti (un blocco senza numeri) e poi TUTTI i valori (un blocco
+ * di soli numeri+unita'): il parse per righe non accoppia nulla e la
+ * tabella cadeva in «non letta» pur essendo completa. Se un blocco
+ * di >=3 righe-nome nutriente e' seguito da un blocco di soli
+ * valori CON LO STESSO CONTEGGIO, le righe si riaccoppiano per
+ * posizione («Fett» + «0,4 g» -> «Fett 0,4 g»). Conteggio diverso o
+ * blocchi troppo corti: nessuna riparazione inventata, le righe
+ * restano com'erano e l'esito onesto resta LABEL_UNREADABLE.
+ */
+fun pairColumnBlocks(lines: List<String>): List<String> {
+    fun isNameOnly(line: String): Boolean =
+        !line.any { it.isDigit() } &&
+            NUTRIENT_RULES.any { r -> r.keywords.any { line.lowercase().contains(it) } }
+    fun isValueOnly(line: String): Boolean {
+        if (!line.any { it.isDigit() }) return false
+        // Una riga-valore INIZIA con un numero («286 kJ / 68 kcal»,
+        // «0,4 g»): la parola «kcal» qui e' un'unita', non un nome.
+        if (!line.first().isDigit()) return false
+        val rest = line.lowercase()
+            .replace(Regex("""\d+(?:[.,]\d+)?"""), " ")
+            .replace(Regex("""\b(kj|kcal|mg|g|kg|ml|%)\b"""), " ")
+            .replace(Regex("""[/·.,\s-]"""), "")
+        return rest.isEmpty()
+    }
+    val clean = lines.map { it.trim() }.filter { it.isNotEmpty() }
+    var i = 0
+    while (i < clean.size) {
+        if (!isNameOnly(clean[i])) { i++; continue }
+        var j = i
+        while (j < clean.size && isNameOnly(clean[j])) j++
+        val nameCount = j - i
+        var k = j
+        while (k < clean.size && isValueOnly(clean[k])) k++
+        val valueCount = k - j
+        if (nameCount >= 3 && valueCount == nameCount) {
+            val out = mutableListOf<String>()
+            out += clean.subList(0, i)
+            for (n in 0 until nameCount) out += "${clean[i + n]} ${clean[j + n]}"
+            out += clean.subList(k, clean.size)
+            return out
+        }
+        i = j
+    }
+    return clean
+}
+
 fun repairLabelLines(lines: List<String>): List<String> {
+    @Suppress("NAME_SHADOWING")
+    val lines = pairColumnBlocks(lines)
     fun isValueOnly(line: String): Boolean {
         val rest = line.lowercase()
             .replace(Regex("""\d+(?:[.,]\d+)?"""), " ")
