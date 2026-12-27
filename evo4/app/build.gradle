@@ -73,6 +73,26 @@ android {
     // Robolectric (test visivi Categoria A): servono le risorse Android
     // negli unit test JVM.
     testOptions { unitTests { includeAndroidResources = true } }
+    // Analisi statica (fronte E28, metodo J, SPEC-08, lotto 708): Android
+    // Lint configurato con report completi e abortOnError. In questo
+    // lotto lint NON e' agganciato a assembleDebug/verifyRoborazziDebug
+    // e NON referenzia una baseline: la baseline (lint-baseline.xml) non
+    // esiste ancora, non e' generabile sulla VM di sviluppo (il daemon
+    // Gradle non parte) e un primo run con baseline assente la crea
+    // FALLENDO per costruzione. Aggancio + baseline committata = lotto
+    // separato dichiarato in FRONTI E28, stessa disciplina degli ori.
+    // Configurazione detekt (solo regole a basso rumore) in
+    // config/detekt/detekt.yml; plugin detekt non ancora applicato per
+    // compatibilita' di versioni (vedi FRONTI E28).
+    lint {
+        abortOnError true
+        warningsAsErrors false
+        checkDependencies false
+        htmlReport true
+        xmlReport true
+        textReport true
+        textOutput 'stdout'
+    }
 }
 dependencies {
     implementation 'androidx.core:core-ktx:1.16.0'
