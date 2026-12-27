@@ -395,7 +395,9 @@ fun chatTotalsText(lines: List<FoodChatLine>): String {
     val notReady = lines.count { !it.ready }
     val base = "Totale proposta: ${fmtIntIT(chatTotalKcal(lines))} kcal · " +
         "P ${fmtIntIT(chatTotalProtein(lines))}g · C ${fmtIntIT(chatTotalCarbs(lines))}g · G ${fmtIntIT(chatTotalFat(lines))}g"
-    return if (notReady > 0) "$base · $notReady cibi senza valori (fuori dal totale)" else base
+    // Lotto 797 (E63): accordo singolare/plurale («1 cibo», non «1 cibi»).
+    return if (notReady == 1) "$base · 1 cibo senza valori (fuori dal totale)"
+        else if (notReady > 1) "$base · $notReady cibi senza valori (fuori dal totale)" else base
 }
 
 private fun validNonNegative(v: Double?): Boolean = v == null || (!v.isNaN() && v >= 0.0)
@@ -445,6 +447,21 @@ fun withQuantity(line: FoodChatLine, quantityG: Double?): FoodChatLine {
     if (quantityG == null || quantityG.isNaN() || quantityG <= 0.0) return line
     return line.copy(quantityG = quantityG, quantityWasProposed = false)
 }
+
+/**
+ * Lotto 797 (E63, fuga T6-11 registrata prima della correzione):
+ * true se la proposta ha righe ma NESSUNA ha valori utilizzabili
+ * (una proposta Gemini non confermata conta come senza valori:
+ * la spunta e' cio' che la rende utilizzabile).
+ */
+fun allLinesWithoutValues(lines: List<FoodChatLine>): Boolean =
+    lines.isNotEmpty() && lines.all { it.per100 == null }
+
+/** Testo del blocco anti-pasto-vuoto: esplicito, col rimedio. */
+fun emptyMealBlockText(lines: List<FoodChatLine>): String =
+    "Pasto NON salvato: nessun cibo della proposta ha valori utilizzabili — " +
+        "conferma la proposta Gemini con la spunta, conferma i valori da rete o inseriscili a mano. " +
+        "Nessun pasto vuoto da 0 kcal viene salvato."
 
 data class FoodChatMealResult(
     /** Pasto pronto da salvare nel diario; null se nessuna riga e' completa. */
@@ -524,8 +541,11 @@ fun buildChatMeal(id: String, mealDate: String, mealType: String, lines: List<Fo
         }
     }
     if (meal.items.isEmpty()) {
+        // Lotto 797 (E63, fuga T6-11): TUTTE le righe senza valori =
+        // blocco esplicito dedicato, mai un pasto vuoto da 0 kcal.
         return FoodChatMealResult(null, excluded, emptyList(),
-            "Nessun cibo con valori completi: pasto non salvato, nessun valore inventato")
+            if (allLinesWithoutValues(lines)) emptyMealBlockText(lines)
+            else "Nessun cibo con valori completi: pasto non salvato, nessun valore inventato")
     }
     val status = buildString {
         append("Pasto da chat: ${meal.items.size} cibi · ${fmtIntIT(meal.totalCaloriesKcal)} kcal")

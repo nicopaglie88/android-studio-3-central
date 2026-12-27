@@ -328,7 +328,7 @@ fun FoodChatCard(
                 // Passo 484: quantita' gia' scritta nel messaggio — NON si
                 // richiede una seconda volta; si cambia solo con «correggi».
                 Row(horizontalArrangement = Arrangement.spacedBy(AppDensity.CARD_SPACING_DP.dp)) {
-                    Text("Quantita' dal messaggio: ${fmtIntIT(line.quantityG)} g",
+                    Text("Quantità dal messaggio: ${fmtIntIT(line.quantityG)} g",
                         style = MaterialTheme.typography.bodySmall, color = EvoTokens.Silver)
                     Text("correggi", style = MaterialTheme.typography.bodySmall, color = EvoTokens.Primary,
                         modifier = Modifier.clickable { editingQty = true })
@@ -336,7 +336,7 @@ fun FoodChatCard(
             } else {
                 Row(horizontalArrangement = Arrangement.spacedBy(AppDensity.SCREEN_V_PADDING_DP.dp)) {
                     OutlinedTextField(qtyText, { qtyText = it.filter { c -> c.isDigit() || c == ',' || c == '.' } },
-                        label = { Text("Quantita' g") }, singleLine = true, modifier = Modifier.weight(1f))
+                        label = { Text("Quantità g") }, singleLine = true, modifier = Modifier.weight(1f))
                     Text("Applica", style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Primary,
                         modifier = Modifier.clickable { onSetQuantity(index, num(qtyText)); editingQty = false })
                 }
