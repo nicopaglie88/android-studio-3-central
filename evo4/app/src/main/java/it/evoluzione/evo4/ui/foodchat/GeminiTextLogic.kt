@@ -303,8 +303,15 @@ fun applyGeminiTextItems(items: List<GeminiTextItem>, catalog: List<FoodItemReco
     }
     val found = lines.count { it.found }
     val names = lines.joinToString(", ") { "${it.requestedName} ${fmtDecIT(it.quantityG)} g" }
+    // Lotto 802 (E67): «dal tuo database» solo se TUTTE le voci
+    // trovate sono database/locale; se una viene dallo storico
+    // pasti la provenienza si dichiara (possibile stima).
+    val allFromHistory = found > 0 && lines.filter { it.found }
+        .all { it.matched?.origin == CATALOG_ORIGIN_HISTORY }
     val status = when {
         lines.isEmpty() -> "Gemini non ha riconosciuto alimenti nel testo"
+        found == lines.size && allFromHistory ->
+            "Interpretato da Gemini: $names — valori dallo storico pasti (possibili stime)."
         found == lines.size ->
             "Interpretato da Gemini: $names — valori dal tuo database."
         found == 0 && lines.any { it.geminiPer100 != null } ->

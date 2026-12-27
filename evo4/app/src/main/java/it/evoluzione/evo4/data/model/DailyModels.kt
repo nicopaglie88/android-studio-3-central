@@ -42,6 +42,13 @@ data class FoodItemRecord(
     val fatG: Double?,
     val fiberG: Double?,
     val brand: String?,
+    /**
+     * Lotto 802 (E67): provenienza della voce quando entra nel
+     * catalogo proposte («database» verificato, «locale», «storico»);
+     * null fuori dal catalogo. Serve a dichiararla onestamente in
+     * scheda: una voce dallo storico NON e' «nel database».
+     */
+    val origin: String? = null,
 )
 
 data class FoodMealRecord(

@@ -103,26 +103,66 @@ fun toPer100(item: FoodItemRecord): FoodItemRecord? {
         fatG = per100(item.fatG, q),
         fiberG = per100(item.fiberG, q),
         brand = item.brand,
+        origin = item.origin,
     )
 }
 
+/** Origini del catalogo proposte (lotto 802, E67). */
+const val CATALOG_ORIGIN_DATABASE: String = "database"
+const val CATALOG_ORIGIN_LOCAL: String = "locale"
+const val CATALOG_ORIGIN_HISTORY: String = "storico"
+
+private fun originRank(origin: String?): Int = when (origin) {
+    CATALOG_ORIGIN_DATABASE -> 0
+    CATALOG_ORIGIN_LOCAL -> 1
+    CATALOG_ORIGIN_HISTORY -> 2
+    else -> 3
+}
+
+/** Riepilogo onesto delle provenienze presenti in un catalogo (E67). */
+fun catalogProvenanceSummary(catalog: List<FoodItemRecord>): String {
+    val parts = mutableListOf<String>()
+    if (catalog.any { it.origin == CATALOG_ORIGIN_DATABASE }) parts += "database verificato"
+    if (catalog.any { it.origin == CATALOG_ORIGIN_LOCAL }) parts += "catalogo locale"
+    if (catalog.any { it.origin == CATALOG_ORIGIN_HISTORY }) parts += "storico pasti (possibili stime)"
+    return if (parts.isEmpty()) "nessuna provenienza dichiarata" else parts.joinToString(" · ")
+}
+
 /**
- * Catalogo per-100g del database integrato: storici prima (sono i cibi veri
- * di Nicola), poi il catalogo locale; dedup per nome normalizzato, a parita'
- * di nome vince la voce con piu' macro note.
+ * Catalogo per-100g integrato (lotto 802, E67 — correzione della
+ * provenienza disonesta rilevata dalla chat 5, Q2): le voci dello
+ * STORICO pasti sono valori di pasti passati, spesso STIME (es.
+ * yogurt greco 59 kcal da stima ChatGPT 2026-12-05), e NON devono
+ * vincere sul database verificato ne' dichiararsi «database».
+ * Priorita' per nome normalizzato: database verificato
+ * ([verifiedDb]) > catalogo locale (barcode/salvati) > storico;
+ * la priorita' di provenienza batte la completezza dei macro;
+ * dentro la stessa provenienza vince la voce con piu' macro note.
+ * Ogni voce porta [FoodItemRecord.origin] dichiarata.
  */
-fun buildIntegratedCatalog(historyMeals: List<FoodMealRecord>, localCatalog: List<FoodItemRecord>): List<FoodItemRecord> {
+fun buildIntegratedCatalog(
+    historyMeals: List<FoodMealRecord>,
+    localCatalog: List<FoodItemRecord>,
+    verifiedDb: List<FoodItemRecord> = emptyList(),
+): List<FoodItemRecord> {
     val byKey = linkedMapOf<String, FoodItemRecord>()
-    fun offer(raw: FoodItemRecord) {
-        val per = toPer100(raw) ?: return
+    fun offer(raw: FoodItemRecord, origin: String) {
+        val per = toPer100(raw.copy(origin = origin)) ?: return
         if (per.foodName.isEmpty()) return
         val key = normalizeFoodText(per.foodName)
         if (key.isEmpty()) return
         val existing = byKey[key]
-        if (existing == null || macroScore(per) > macroScore(existing)) byKey[key] = per
+        val wins = when {
+            existing == null -> true
+            originRank(per.origin) != originRank(existing.origin) ->
+                originRank(per.origin) < originRank(existing.origin)
+            else -> macroScore(per) > macroScore(existing)
+        }
+        if (wins) byKey[key] = per
     }
-    for (meal in historyMeals) for (item in meal.items) offer(item)
-    for (item in localCatalog) offer(item)
+    for (meal in historyMeals) for (item in meal.items) offer(item, CATALOG_ORIGIN_HISTORY)
+    for (item in localCatalog) offer(item, CATALOG_ORIGIN_LOCAL)
+    for (item in verifiedDb) offer(item, CATALOG_ORIGIN_DATABASE)
     return byKey.values.toList()
 }
 
@@ -184,8 +224,14 @@ data class FoodChatLine(
         labelPer100 != null -> "da etichetta nutrizionale · ${fmtDecIT(quantityG)} g" +
             (if (quantityWasProposed) " (quantita' proposta: scrivi la quantita' per legarla)" else "") +
             (if (!labelHasRealName) " · nome non indicato: entra nel diario, non nel database" else "")
-        matched != null -> "trovato nel database · ${fmtDecIT(quantityG)} g" +
-            (if (quantityWasProposed) " (quantita' proposta)" else "")
+        matched != null -> when (matched.origin) {
+            CATALOG_ORIGIN_HISTORY -> "dallo storico pasti (valori di un pasto passato, possibile stima) · ${fmtDecIT(quantityG)} g" +
+                (if (quantityWasProposed) " (quantita' proposta)" else "")
+            CATALOG_ORIGIN_DATABASE -> "trovato nel database verificato · ${fmtDecIT(quantityG)} g" +
+                (if (quantityWasProposed) " (quantita' proposta)" else "")
+            else -> "trovato nel database · ${fmtDecIT(quantityG)} g" +
+                (if (quantityWasProposed) " (quantita' proposta)" else "")
+        }
         webPer100 != null -> "valori da Open Food Facts confermati da te · ${fmtDecIT(quantityG)} g"
         manualPer100 != null -> "inserito a mano · ${fmtDecIT(quantityG)} g"
         geminiPer100 != null && geminiConfirmed -> "valori stimati da Gemini e confermati da te (stima) · ${fmtDecIT(quantityG)} g"
