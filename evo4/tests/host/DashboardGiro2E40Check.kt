@@ -24,7 +24,10 @@ fun main() {
     ck742(budget <= DashboardLogic.ONE_SCREEN_TARGET_DP, "sotto il bersaglio piano unico")
     val screen = File("app/src/main/java/it/evoluzione/evo4/ui/home/DashboardScreen.kt").readText()
     ck742(screen.split("fontSize = 22.sp").size - 1 == 2, "valori Peso e tessere a 22sp")
-    ck742(screen.split("Modifier.size(20.dp)").size - 1 == 3, "icone Minuti a 20dp")
+    // Aggiornato lotto 790 (check obsoleto dichiarato): dal lotto 768
+    // le icone Minuti usano la costante MINUTES_ICON_DP (18), non piu'
+    // il letterale 20.dp — l'asserzione sul letterale era rossa a HEAD.
+    ck742(screen.split("DashboardLogic.MINUTES_ICON_DP").size - 1 == 3, "icone Minuti dalla costante MINUTES_ICON_DP")
     ck742(screen.contains("DashboardLogic.intakeObjectiveText"), "riga Assunte/Obiettivo conservata")
     ck742(screen.contains("DashboardLogic.sleepHealthLines"), "righe Sonno-Salute conservate")
     ck742(DashboardLogic.BALANCE_CELL_LABELS == listOf("Consumate", "Presunte"), "celle Bilancio invariate")

@@ -136,6 +136,14 @@ object DashboardLogic {
     const val MACRO_BAR_TOP_DP: Int = 4
     const val BILANCIO_SPACER_DP: Int = 2
     const val SPARK_HEIGHT_DP: Int = 8
+    // Lotto 790 (E62, quadro C.12): dinamica del Bilancio — il delta
+    // conta fino al valore vero e la barra cresce con un tween di
+    // questa durata; il vuoto sotto la facciata (budget ~425 dp su
+    // schermi alti) si distribuisce in VOID_SPACERS spacer a peso
+    // tra le sezioni invece del fondo nero unico, pagina sempre
+    // non scorrevole (PAGE_SCROLLS resta false, I-DAS-01).
+    const val BALANCE_ANIM_MS: Int = 650
+    const val VOID_SPACERS: Int = 2
     const val HEALTH_ROW_TOP_DP: Int = 2
     const val DASHBOARD_CLEARANCE_SPACER_DP: Int = 0
 

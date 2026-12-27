@@ -11,7 +11,11 @@ import androidx.compose.material.icons.filled.DirectionsWalk
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material3.*
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.animateIntAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -23,6 +27,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import it.evoluzione.evo4.ui.theme.EvoTokens
+import it.evoluzione.evo4.ui.pageEntryMotion
 
 /**
  * Pagina DASHBOARD RIPENSATA (lotto 624, disegno 22 approvato da
@@ -77,7 +82,9 @@ fun DashboardScreen(
     val dash = state.dashboard
     val sum = dash?.summary
     Column(
-        Modifier.fillMaxSize().background(EvoTokens.Bg).statusBarsPadding().navigationBarsPadding()
+        Modifier.fillMaxSize().background(EvoTokens.Bg)
+            .pageEntryMotion()
+            .statusBarsPadding().navigationBarsPadding()
             .padding(horizontal = HomeDensity.SCREEN_H_PADDING_DP.dp, vertical = DashboardLogic.PAGE_V_PADDING_DP.dp),
         verticalArrangement = Arrangement.spacedBy(DashboardLogic.SECTION_GAP_DP.dp),
     ) {
@@ -96,15 +103,25 @@ fun DashboardScreen(
                 style = MaterialTheme.typography.labelLarge.copy(letterSpacing = 1.6.sp),
                 color = Color(0xFFE8B54D), fontWeight = FontWeight.Bold)
             if (DashboardLogic.balanceAvailable(sum)) {
+                // Lotto 790 (E62, quadro C.12): Bilancio ANIMATO —
+                // il delta conta fino al valore vero e la barra
+                // cresce con lo stesso tween; a regime testo e tag
+                // sono quelli reali (deltaText/deltaTag invariati).
+                val animatedDelta by animateIntAsState(
+                    targetValue = sum?.deltaKcal?.let { kotlin.math.round(it).toInt() } ?: 0,
+                    animationSpec = tween(DashboardLogic.BALANCE_ANIM_MS), label = "bilancioDelta")
+                val animatedFraction by animateFloatAsState(
+                    targetValue = DashboardLogic.intakeFraction(sum),
+                    animationSpec = tween(DashboardLogic.BALANCE_ANIM_MS), label = "bilancioBarra")
                 Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(DashboardLogic.deltaText(sum?.deltaKcal),
+                    Text(DashboardLogic.deltaText(animatedDelta.toDouble()),
                         style = MaterialTheme.typography.headlineLarge, color = Color.White, fontWeight = FontWeight.ExtraBold)
                     Text(DashboardLogic.deltaTag(sum?.deltaKcal),
                         style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Primary, fontWeight = FontWeight.Bold)
                 }
                 Box(Modifier.fillMaxWidth().padding(top = 5.dp).height(DashboardLogic.VS_BAR_HEIGHT_DP.dp).clip(RoundedCornerShape(4.dp))
                     .background(Color.White.copy(alpha = 0.14f))) {
-                    Box(Modifier.fillMaxWidth(DashboardLogic.intakeFraction(sum)).fillMaxHeight().clip(RoundedCornerShape(4.dp))
+                    Box(Modifier.fillMaxWidth(animatedFraction).fillMaxHeight().clip(RoundedCornerShape(4.dp))
                         .background(Brush.horizontalGradient(listOf(EvoTokens.Primary, Color(0xFF57D9FF)))))
                 }
                 // Riga UNICA Assunte/Obiettivo (lotto 648): mai a capo.
@@ -128,6 +145,10 @@ fun DashboardScreen(
                 }
             }
         }
+        // Lotto 790 (E62, C.12): il vuoto sotto la facciata si
+        // distribuisce tra le sezioni (VOID_SPACERS spacer a peso),
+        // mai un fondo nero unico; la pagina resta non scorrevole.
+        Spacer(Modifier.weight(1f))
         // ---- Statistiche: PESO | PASSI | DISTANZA ----
         val corpo = dash?.sections?.firstOrNull { it.title == "CORPO" }
         val attivita = dash?.sections?.firstOrNull { it.title == "ATTIVITÀ" }
@@ -205,6 +226,7 @@ fun DashboardScreen(
                 }
             }
         }
+        Spacer(Modifier.weight(1f))
         // ---- SONNO · SALUTE a tutta larghezza: due righe piene ----
         Column(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(DashboardLogic.TILE_RADIUS_DP.dp)).background(EvoTokens.Surface)
