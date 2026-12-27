@@ -31,31 +31,20 @@ fun main() {
     chkR(buildRefreshTokenRequest("https://x.supabase.co", "KEY", "  ") == null, "refresh vuoto nessuna richiesta")
     chkR(buildRefreshTokenRequest("https://x.supabase.co", " ", "REF") == null, "senza chiave nessuna richiesta")
 
-    // Client: giro di rinnovo OK col poster falso, nuovo refresh token adottato.
-    var seenUrl: String? = null
-    val client = SupabaseAuthHttpClient("https://x.supabase.co", "KEY", SupabaseAuthPoster { r ->
-        seenUrl = r.url
-        200 to "{\"access_token\":\"NEW\",\"refresh_token\":\"REF2\",\"expires_in\":3600}"
-    })
-    val ok = client.refreshSession(expired, now)
+    // Interpretazione della risposta di rinnovo (logica pura condivisa,
+    // lotto 714: il trasporto SupabaseAuthHttpClient e' stato rimosso
+    // come via morta; il giro HTTP vivo e' NeonAuthHttpClient).
+    val ok = parsePasswordSignInResponse(
+        200, "{\"access_token\":\"NEW\",\"refresh_token\":\"REF2\",\"expires_in\":3600}", "a@b.co", now)
     chkR(ok is SupabaseSignInResult.Success, "rinnovo ok non successo: $ok")
     val renewed = (ok as SupabaseSignInResult.Success).session
     chkR(renewed.accessToken == "NEW" && renewed.refreshToken == "REF2", "token rinnovati: $renewed")
     chkR(renewed.email == "a@b.co" && renewed.expiresAtEpochMs == now + 3_600_000L, "email/scadenza rinnovo")
     chkR(renewed.isValidAt(now), "sessione rinnovata valida")
-    chkR(seenUrl!!.contains("grant_type=refresh_token"), "client rinnovo endpoint: $seenUrl")
-
-    // Risposta senza nuovo refresh token: quello salvato si conserva.
-    val keep = SupabaseAuthHttpClient("https://x.supabase.co", "KEY", SupabaseAuthPoster {
-        200 to "{\"access_token\":\"NEW2\",\"expires_in\":3600}"
-    }).refreshSession(expired, now)
-    chkR(keep is SupabaseSignInResult.Success && keep.session.refreshToken == "REF",
-        "refresh token salvato conservato: $keep")
 
     // Rifiuto del server (400): INVALID_CREDENTIALS e sessione da cancellare.
-    val refused = SupabaseAuthHttpClient("https://x.supabase.co", "KEY", SupabaseAuthPoster {
-        400 to "{\"error_description\":\"Invalid Refresh Token\"}"
-    }).refreshSession(expired, now)
+    val refused = parsePasswordSignInResponse(
+        400, "{\"error_description\":\"Invalid Refresh Token\"}", "a@b.co", now)
     chkR(refused is SupabaseSignInResult.Failure && refused.kind == SupabaseSignInFailure.INVALID_CREDENTIALS,
         "rifiuto non classificato: $refused")
     chkR(shouldClearSessionAfterRefreshFailure(SupabaseSignInFailure.INVALID_CREDENTIALS), "rifiuto: sessione da cancellare")
@@ -64,17 +53,9 @@ fun main() {
     chkR(!shouldClearSessionAfterRefreshFailure(SupabaseSignInFailure.NOT_ATTEMPTED), "non tentato: sessione conservata")
 
     // Errore di rete: HTTP_ERROR, sessione conservata (sopra).
-    val netFail = SupabaseAuthHttpClient("https://x.supabase.co", "KEY", SupabaseAuthPoster { null to null })
-        .refreshSession(expired, now)
+    val netFail = parsePasswordSignInResponse(null, null, "a@b.co", now)
     chkR(netFail is SupabaseSignInResult.Failure && netFail.kind == SupabaseSignInFailure.HTTP_ERROR,
         "rete non HTTP_ERROR: $netFail")
-
-    // Senza refresh token / senza chiave: NOT_ATTEMPTED e nessuna richiesta.
-    var calls = 0
-    val noTok = SupabaseAuthHttpClient("https://x.supabase.co", "KEY", SupabaseAuthPoster { calls++; 200 to "{}" })
-        .refreshSession(expiredNoRefresh, now)
-    chkR(noTok is SupabaseSignInResult.Failure && noTok.kind == SupabaseSignInFailure.NOT_ATTEMPTED && calls == 0,
-        "senza refresh token: NOT_ATTEMPTED senza richieste: $noTok")
 
     // Persistenza: la sessione rinnovata fa round-trip e torna valida.
     val round = deserializeAuthSession(serializeAuthSession(renewed))
