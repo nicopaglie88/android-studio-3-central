@@ -114,7 +114,9 @@ fun DiarioScreen(
                 color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
             // Lotto 671 (E21): riepilogo calorie consumate/obiettivo.
             Text("Oggi ${state.calorieGoalText}", style = MaterialTheme.typography.titleMedium, color = EvoTokens.Silver)
-            Text(state.dayTotalText, style = MaterialTheme.typography.bodyMedium, color = EvoTokens.SilverDim)
+            // Lotto 674 (fix CI 931): la riga coi totali completi NON
+            // si ripete qui — vive una volta sola nella barra TOTALE
+            // GIORNATA (la sentinella del test visivo la conta esatta).
             state.residualText?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = EvoTokens.SilverDim) }
 
             // Lotto 671 (E21, Nicola 2026-12-27 05:20): il RIEPILOGO
