@@ -1950,6 +1950,7 @@ class MainActivity : ComponentActivity() {
                             onFoodChatRemovePhoto = { foodChatViewModel.removePhoto(it) },
                             onFoodChatConfirm = { foodChatViewModel.confirm(it) },
                             onFoodChatSearchWeb = { foodChatViewModel.searchWeb(it) },
+                            onFoodChatToggleSaveToDb = { foodChatViewModel.toggleSaveToDb(it) },
                             onFoodChatConfirmWeb = { foodChatViewModel.confirmWeb(it) },
                             onFoodChatRejectWeb = { foodChatViewModel.rejectWeb(it) },
                             onFoodChatSelectWeb = { li, pi -> foodChatViewModel.selectWebProposal(li, pi) },

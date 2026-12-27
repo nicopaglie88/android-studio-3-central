@@ -52,7 +52,7 @@ fun main() {
     check(bind2 != null && bind2.grams == 200.0 && bind2.name == "farina avena") { "legame nome: $bind2" }
     val named = bindLabelLine(labelChatLine(prop), bind2.grams, bind2.name)
     check(named.labelHasRealName && named.requestedName == "farina avena") { "riga con nome: $named" }
-    val mealNamed = buildChatMeal("m2", "2026-12-25", "lunch", listOf(named))
+    val mealNamed = buildChatMeal("m2", "2026-12-25", "lunch", listOf(named.copy(saveToDb = true))) // lotto 748: creazione in DB solo con spunta
     check(mealNamed.newFoods.singleOrNull()?.foodName == "farina avena") {
         "con nome: salvato nel database: ${mealNamed.newFoods}" }
 

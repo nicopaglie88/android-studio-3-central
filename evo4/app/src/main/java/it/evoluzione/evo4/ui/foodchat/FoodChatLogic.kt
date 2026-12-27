@@ -152,6 +152,15 @@ data class FoodChatLine(
     val labelPer100: FoodItemRecord? = null,
     /** True se la riga da etichetta ha un nome reale (letto o scritto da Nicola). */
     val labelHasRealName: Boolean = false,
+    /**
+     * Lotto 748 (E48-b, direttiva di Nicola 2026-12-27 17:23):
+     * spunta «salva nel database» sulla scheda del prodotto
+     * riconosciuto e NON in catalogo. Default OFF: il salvataggio
+     * del pasto NON crea piu' la voce nel database locale; solo
+     * con la spunta attiva la voce entra nel catalogo al «Salva»
+     * (mai automatico, mai pannello valori in facciata).
+     */
+    val saveToDb: Boolean = false,
 ) {
     val found: Boolean get() = matched != null
     val per100: FoodItemRecord? get() = matched ?: labelPer100 ?: webPer100 ?: manualPer100
@@ -485,11 +494,15 @@ fun buildChatMeal(id: String, mealDate: String, mealType: String, lines: List<Fo
         if (per == null || line.caloriesKcal == null) { excluded += line; continue }
         meal = addItem(meal, line.requestedName.trim(), line.quantityG, "g",
             line.caloriesKcal, line.proteinG, line.carbohydrateG, line.fatG)
-        if (line.matched == null && line.manualPer100 != null) newFoods += line.manualPer100
-        if (line.matched == null && line.webPer100 != null) newFoods += line.webPer100
+        // Lotto 748 (E48-b): la creazione nel database e' SOLO su
+        // richiesta — spunta saveToDb attiva sulla riga. Senza spunta
+        // la voce entra nel pasto ma NON nel catalogo locale (prima
+        // la creazione era implicita a ogni salvataggio).
+        if (line.saveToDb && line.matched == null && line.manualPer100 != null) newFoods += line.manualPer100
+        if (line.saveToDb && line.matched == null && line.webPer100 != null) newFoods += line.webPer100
         // Lotto 585: da etichetta il prodotto entra nel database privato
         // SOLO con un nome reale; senza nome la voce resta nel pasto.
-        if (line.matched == null && line.labelPer100 != null && line.labelHasRealName) {
+        if (line.saveToDb && line.matched == null && line.labelPer100 != null && line.labelHasRealName) {
             newFoods += line.labelPer100
         }
     }

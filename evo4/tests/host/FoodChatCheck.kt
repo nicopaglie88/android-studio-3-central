@@ -44,7 +44,7 @@ fun main() {
     val manual = manualPer100Food("Quinoa andina", 368.0, 14.0, 64.0, 6.0)!!
     val lineManual = withManualValues(parse3.lines[0], manual)
     check(lineManual.ready && Math.abs(lineManual.caloriesKcal!! - 552.0) < 0.1) { "riga a mano scalata: $lineManual" }
-    val built = buildChatMeal("c2", "2026-12-23", "lunch", listOf(parse.lines[0], lineManual))
+    val built = buildChatMeal("c2", "2026-12-23", "lunch", listOf(parse.lines[0], lineManual.copy(saveToDb = true))) // lotto 748: creazione in DB solo con spunta
     check(built.meal != null && built.meal!!.source == "chat" && built.meal!!.items.size == 2) { "pasto chat: $built" }
     check(Math.abs(built.meal!!.totalCaloriesKcal - (265.6 + 552.0)) < 0.2) { "totale pasto: ${built.meal!!.totalCaloriesKcal}" }
     check(built.newFoods.size == 1 && built.newFoods[0].foodName == "Quinoa andina") { "nuovo alimento da salvare: ${built.newFoods}" }

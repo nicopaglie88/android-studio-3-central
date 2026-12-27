@@ -42,7 +42,7 @@ fun main() {
     // Conferma: pronta, entra nel pasto e tra i nuovi alimenti da salvare.
     val confirmed = confirmWebProposal(pending)
     check(confirmed.ready && Math.abs(confirmed.caloriesKcal!! - 552.0) < 0.1) { "confermata scalata 150 g: $confirmed" }
-    val mealOk = buildChatMeal("w2", "2026-12-23", "lunch", listOf(confirmed))
+    val mealOk = buildChatMeal("w2", "2026-12-23", "lunch", listOf(confirmed.copy(saveToDb = true))) // lotto 748: creazione in DB solo con spunta
     check(mealOk.meal != null && mealOk.newFoods.size == 1 && mealOk.newFoods[0].foodName == "Quinoa") { "pasto+nuovo alimento: $mealOk" }
     // E la volta dopo si trova nel catalogo locale senza rete.
     val saved = mergeChatFoods(emptyList(), mealOk.newFoods)
