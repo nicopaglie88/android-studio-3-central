@@ -61,7 +61,7 @@ fun AccountScreen(
                 Column(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.Surface).padding(AppDensity.CARD_PADDING_DP.dp),
                 ) {
-                    Text("Accesso Neon", style = MaterialTheme.typography.titleMedium.copy(fontSize = AppDensity.ENTRY_TITLE_SP.sp), color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
+                    Text("Accesso", style = MaterialTheme.typography.titleMedium.copy(fontSize = AppDensity.ENTRY_TITLE_SP.sp), color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
                     Text(authState.statusText, style = MaterialTheme.typography.bodySmall.copy(fontSize = AppDensity.SMALL_SP.sp), color = EvoTokens.SilverDim)
                     authState.message?.let { msg ->
@@ -91,14 +91,15 @@ fun AccountScreen(
                 Column(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.Surface).padding(AppDensity.CARD_PADDING_DP.dp),
                 ) {
-                    Row {
-                        Text(capability.label, style = MaterialTheme.typography.titleMedium.copy(fontSize = AppDensity.ENTRY_TITLE_SP.sp),
-                            color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
-                        Spacer(Modifier.weight(1f))
-                        Text(if (capability.available) "Apri ›" else "Non ancora disponibile",
-                            style = MaterialTheme.typography.bodySmall.copy(fontSize = AppDensity.SMALL_SP.sp),
-                            color = if (capability.available) EvoTokens.Primary else EvoTokens.SilverDim)
-                    }
+                    // Lotto 785 (E57, quadro C.8): stato su riga propria
+                    // sotto l'etichetta, mai compresso in coda alla stessa
+                    // riga (stesso difetto di C.2 in Evoluzione).
+                    Text(capability.label, style = MaterialTheme.typography.titleMedium.copy(fontSize = AppDensity.ENTRY_TITLE_SP.sp),
+                        color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
+                    Text(if (capability.available) "Apri ›" else "Non ancora disponibile",
+                        style = MaterialTheme.typography.bodySmall.copy(fontSize = AppDensity.SMALL_SP.sp),
+                        color = if (capability.available) EvoTokens.Primary else EvoTokens.SilverDim)
                     Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
                     Text(capability.statusText, style = MaterialTheme.typography.bodySmall.copy(fontSize = AppDensity.SMALL_SP.sp), color = EvoTokens.SilverDim)
                     // Passo 407: la voce contenitore elenca le opzioni raggruppate (nessuna persa).

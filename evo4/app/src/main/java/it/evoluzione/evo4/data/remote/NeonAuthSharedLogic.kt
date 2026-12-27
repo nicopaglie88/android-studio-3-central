@@ -307,9 +307,12 @@ fun authUserTokenPresent(session: NeonAuthSession?, nowEpochMs: Long): Boolean =
 
 /** Testo onesto sullo stato sessione: mai token, mai successi presunti. (Dal lotto 490 la sessione e' Neon Auth: etichetta Neon, correzione 491.) */
 fun authSessionStatusText(session: NeonAuthSession?, nowEpochMs: Long): String = when {
-    session == null -> "Accesso Neon: nessuna sessione in app; login non ancora eseguito"
-    session.isValidAt(nowEpochMs) -> "Accesso Neon: sessione attiva per ${session.email}"
+    // Lotto 785 (E57, quadro C.8): niente gergo «Neon» e niente email
+    // ripetuta — l'email sta una sola volta in testata (sessionText di
+    // AccountLogic); qui resta solo lo stato, distinto per ramo.
+    session == null -> "Accesso: nessuna sessione in app; login non ancora eseguito"
+    session.isValidAt(nowEpochMs) -> "Accesso: sessione attiva"
     !session.refreshToken.isNullOrBlank() ->
-        "Accesso Neon: sessione scaduta per ${session.email}; rinnovo automatico con il token salvato"
-    else -> "Accesso Neon: sessione scaduta per ${session.email}; serve un nuovo accesso"
+        "Accesso: sessione scaduta; rinnovo automatico con il token salvato"
+    else -> "Accesso: sessione scaduta; serve un nuovo accesso"
 }

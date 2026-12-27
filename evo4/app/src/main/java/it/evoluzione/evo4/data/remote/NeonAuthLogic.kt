@@ -324,9 +324,11 @@ fun parseNeonTokenResponse(
 
 /** Testo onesto sullo stato sessione Neon: mai token, mai successi presunti. */
 fun neonSessionStatusText(session: NeonAuthSession?, nowEpochMs: Long): String = when {
-    session == null -> "Accesso Neon: nessuna sessione in app; login non ancora eseguito"
-    session.isValidAt(nowEpochMs) -> "Accesso Neon: sessione attiva per ${session.email}"
+    // Lotto 785 (E57, quadro C.8): gemella di authSessionStatusText —
+    // stesso trattamento: niente gergo «Neon», niente email ripetuta.
+    session == null -> "Accesso: nessuna sessione in app; login non ancora eseguito"
+    session.isValidAt(nowEpochMs) -> "Accesso: sessione attiva"
     !session.refreshToken.isNullOrBlank() ->
-        "Accesso Neon: JWT scaduto per ${session.email}; rinnovo automatico con la sessione salvata"
-    else -> "Accesso Neon: sessione scaduta per ${session.email}; serve un nuovo accesso"
+        "Accesso: sessione scaduta; rinnovo automatico con la sessione salvata"
+    else -> "Accesso: sessione scaduta; serve un nuovo accesso"
 }
