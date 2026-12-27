@@ -10,15 +10,21 @@ fun ck600(cond: Boolean, msg: String) { if (!cond) throw AssertionError("Dashboa
  * niente spacer di clearance in coda alla pagina non scorrevole. */
 fun main() {
     ck600(DashboardLogic.RING_SIZE_DP == 68 && DashboardLogic.RING_SIZE_DP < 84, "anello ulteriormente ridotto")
-    ck600(DashboardLogic.BILANCIO_V_PADDING_DP == 7 && DashboardLogic.TILE_PADDING_DP == 8, "padding ulteriormente ridotti")
-    ck600(DashboardLogic.SECTION_GAP_DP == 5 && DashboardLogic.PAGE_V_PADDING_DP == 4, "spaziature ulteriormente ridotte")
+    // Lotto 742 (E40 giro 2, 2026-12-27): terza compressione —
+    // i valori esatti del lotto 600 (7/8/5/4) sono superati dai
+    // nuovi (5/6/4/3); qui si asserisce che non si torna indietro.
+    ck600(DashboardLogic.BILANCIO_V_PADDING_DP <= 7 && DashboardLogic.TILE_PADDING_DP <= 8, "padding ulteriormente ridotti")
+    ck600(DashboardLogic.SECTION_GAP_DP <= 5 && DashboardLogic.PAGE_V_PADDING_DP <= 4, "spaziature ulteriormente ridotte")
     ck600(DashboardLogic.DASHBOARD_CLEARANCE_SPACER_DP == 0, "nessuno spacer di clearance in Dashboard")
     val budget = DashboardLogic.facadeBudgetDp()
     ck600(budget <= 600, "budget facciata contenuto: $budget dp")
     ck600(721 - budget >= 120, "risparmio >= 120 dp sul budget 596: ${721 - budget} dp")
     val screen = File("app/src/main/java/it/evoluzione/evo4/ui/home/DashboardScreen.kt").readText()
     ck600(!screen.contains("FLOATING_BAR_CONTENT_CLEARANCE_DP"), "spacer di clearance rimosso dalla schermata")
-    ck600(screen.contains("DashboardLogic.VS_BAR_HEIGHT_DP.dp") && screen.contains("DashboardLogic.MACRO_BAR_TOP_DP.dp"), "barre interne dalle costanti di budget")
+    // Lotto 742: l'asserzione su MACRO_BAR_TOP_DP era stantia dal
+    // lotto 727 (macro fuori dalla facciata Dashboard, restano nel
+    // Diario) — resta la barra VS dalle costanti di budget.
+    ck600(screen.contains("DashboardLogic.VS_BAR_HEIGHT_DP.dp"), "barre interne dalle costanti di budget")
     ck600(screen.contains("DashboardLogic.SPARK_HEIGHT_DP.dp") && screen.contains("DashboardLogic.HEALTH_ROW_TOP_DP.dp"), "sparkline e righe salute dalle costanti di budget")
     println("Dashboard600Check OK: budget facciata $budget dp (596: ~721 dp)")
 }

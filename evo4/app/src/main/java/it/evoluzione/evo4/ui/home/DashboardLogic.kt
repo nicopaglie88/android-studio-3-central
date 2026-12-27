@@ -119,16 +119,23 @@ object DashboardLogic {
     // tessere sotto la barra; la distanza dal contenitore la da'
     // gia' il padding del contenitore in MainActivity).
     const val RING_SIZE_DP: Int = 68
-    const val BILANCIO_V_PADDING_DP: Int = 7
-    const val TILE_PADDING_DP: Int = 8
-    const val SECTION_GAP_DP: Int = 5
-    const val PAGE_V_PADDING_DP: Int = 4
+    // Lotto 742 (E40 giro 2, feedback campo di Nicola sulla 971,
+    // 2026-12-27 17:05: «Dashboard ancora troppo grande»): terza
+    // compressione, sole misure — padding Bilancio 7->5, padding
+    // tessere 8->6, gap sezioni 5->4, padding pagina 4->3,
+    // sparkline 10->8, margine righe salute 3->2, spacer Bilancio
+    // 4->2; valori statistica 28->22sp e icone Minuti 22->20dp
+    // nella schermata. Budget facciata 460->425 dp.
+    const val BILANCIO_V_PADDING_DP: Int = 5
+    const val TILE_PADDING_DP: Int = 6
+    const val SECTION_GAP_DP: Int = 4
+    const val PAGE_V_PADDING_DP: Int = 3
     const val VS_BAR_TOP_DP: Int = 3
     const val VS_BAR_HEIGHT_DP: Int = 6
     const val MACRO_BAR_TOP_DP: Int = 4
-    const val BILANCIO_SPACER_DP: Int = 4
-    const val SPARK_HEIGHT_DP: Int = 10
-    const val HEALTH_ROW_TOP_DP: Int = 3
+    const val BILANCIO_SPACER_DP: Int = 2
+    const val SPARK_HEIGHT_DP: Int = 8
+    const val HEALTH_ROW_TOP_DP: Int = 2
     const val DASHBOARD_CLEARANCE_SPACER_DP: Int = 0
 
     /**
@@ -177,11 +184,13 @@ object DashboardLogic {
         // macro in facciata (divisore 1 + 3 barre macro): restano
         // etichetta 16 + riga delta 40 + barra (5+altezza) + riga
         // Assunte/Obiettivo 16 + griglia 2 celle 36.
+        // Lotto 742: valori statistica a 22 (era 28) e riga
+        // Minuti con icone a 20 (era 22) nella formula.
         val bilancio = BILANCIO_V_PADDING_DP * 2 + 16 + 40 +
             (5 + VS_BAR_HEIGHT_DP) + 16 + 36
-        val rowWeightSteps = TILE_PADDING_DP * 2 + 16 + 28 +
+        val rowWeightSteps = TILE_PADDING_DP * 2 + 16 + 22 +
             (3 + SPARK_HEIGHT_DP) + (3 + 18)
-        val rowMinutesHealth = (TILE_PADDING_DP * 2 + 16 + 22) +
+        val rowMinutesHealth = (TILE_PADDING_DP * 2 + 16 + 20) +
             (TILE_PADDING_DP * 2 + 16 + 2 * (HEALTH_ROW_TOP_DP + 18))
         return 28 + 44 + bilancio + rowWeightSteps + rowMinutesHealth +
             SECTION_GAP_DP * 5 + PAGE_V_PADDING_DP * 2 + DASHBOARD_CLEARANCE_SPACER_DP

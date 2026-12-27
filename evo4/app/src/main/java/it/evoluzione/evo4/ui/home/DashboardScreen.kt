@@ -42,6 +42,12 @@ import it.evoluzione.evo4.ui.theme.EvoTokens
  *   piu' grandi e leggibili (bodyMedium, non bodySmall).
  * Ogni scheda e' toccabile verso il dettaglio (rotte lotto 587).
  *
+ * GIRO 2 (lotto 742, fronte E40, feedback campo di Nicola
+ * sulla 971 del 2026-12-27 17:05 «ancora troppo grande»):
+ * valori statistica a 22sp e icone Minuti a 20dp; le altre
+ * misure stanno nelle costanti di DashboardLogic (budget
+ * facciata 460->425 dp). Contenuti e rotte invariati.
+ *
  * ESSENZIALE (lotto 727, fronte E40-a, direttiva di Nicola
  * 2026-12-27 15:43 + piano RICERCA-E40): Bilancio senza
  * sottotitolo esplicativo, griglia a 2 celle (la terza cella
@@ -135,7 +141,7 @@ fun DashboardScreen(
                 Text("PESO", style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 1.3.sp),
                     color = EvoTokens.SilverDim, fontWeight = FontWeight.Bold)
                 Text(corpo?.big?.getOrNull(0)?.valueText ?: "N/D",
-                    style = MaterialTheme.typography.titleLarge, color = Color.White, fontWeight = FontWeight.ExtraBold)
+                    style = MaterialTheme.typography.titleLarge.copy(fontSize = 22.sp), color = Color.White, fontWeight = FontWeight.ExtraBold)
                 val spark = sum?.weightSpark
                 if (spark != null && spark.available) {
                     SparkCanvas(spark)
@@ -175,13 +181,13 @@ fun DashboardScreen(
                 color = Color(0xFFE8B54D), fontWeight = FontWeight.Bold, maxLines = 1)
             Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-                Icon(Icons.Filled.Favorite, contentDescription = "Cardio", tint = Color(0xFFE5484D), modifier = Modifier.size(22.dp))
+                Icon(Icons.Filled.Favorite, contentDescription = "Cardio", tint = Color(0xFFE5484D), modifier = Modifier.size(20.dp))
                 Text("Cardio ${DashboardLogic.minutesText(sum?.cardioMin)}",
                     style = MaterialTheme.typography.bodyLarge, color = Color.White, fontWeight = FontWeight.Bold, maxLines = 1)
-                Icon(Icons.Filled.FitnessCenter, contentDescription = "Pesi", tint = Color(0xFF2FCE7E), modifier = Modifier.size(22.dp))
+                Icon(Icons.Filled.FitnessCenter, contentDescription = "Pesi", tint = Color(0xFF2FCE7E), modifier = Modifier.size(20.dp))
                 Text("Pesi ${DashboardLogic.minutesText(sum?.strengthMin)}",
                     style = MaterialTheme.typography.bodyLarge, color = Color.White, fontWeight = FontWeight.Bold, maxLines = 1)
-                Icon(Icons.Filled.DirectionsWalk, contentDescription = "Ore attive", tint = EvoTokens.Silver, modifier = Modifier.size(22.dp))
+                Icon(Icons.Filled.DirectionsWalk, contentDescription = "Ore attive", tint = EvoTokens.Silver, modifier = Modifier.size(20.dp))
                 Text(DashboardLogic.activeHoursText(sum?.activeTotalMin),
                     style = MaterialTheme.typography.bodyLarge, color = Color.White, fontWeight = FontWeight.Bold, maxLines = 1)
                 Spacer(Modifier.weight(1f))
@@ -224,7 +230,7 @@ private fun StatTile(label: String, value: String, route: String, onNavigate: (S
     ) {
         Text(label, style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 1.3.sp),
             color = EvoTokens.SilverDim, fontWeight = FontWeight.Bold)
-        Text(value, style = MaterialTheme.typography.titleLarge, color = Color.White, fontWeight = FontWeight.ExtraBold, maxLines = 1,
+        Text(value, style = MaterialTheme.typography.titleLarge.copy(fontSize = 22.sp), color = Color.White, fontWeight = FontWeight.ExtraBold, maxLines = 1,
             overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
     }
 }
