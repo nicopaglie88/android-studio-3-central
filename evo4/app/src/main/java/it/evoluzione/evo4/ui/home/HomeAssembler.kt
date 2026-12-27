@@ -126,7 +126,8 @@ fun assembleHome(input: HomeWeekInput): HomeState {
             totalKcal = snap.value("total_calories_kcal"),
         )?.projectedKcal ?: return@mapNotNull null
         val dayDiary = input.weekDiaries[snap.recordDate] ?: return@mapNotNull null
-        if (dayDiary.meals.isEmpty()) null else dayDiary.totalCaloriesKcal - req
+        // Lotto 788 (E60): segno unico I-DAT-05 = presunto − assunte.
+        if (dayDiary.meals.isEmpty()) null else req - dayDiary.totalCaloriesKcal
     }
     val weekWorkouts = input.weekSnapshots.count { snap ->
         ((snap.cardioTrainingMin ?: 0.0) + (snap.strengthTrainingMin ?: 0.0)) > 0.0

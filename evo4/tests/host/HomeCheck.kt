@@ -17,7 +17,7 @@ fun main() {
         weightHistory = listOf("2026-12-11" to 83.0, "2026-12-18" to 82.4), weightDateLabel = "18 dic",
         weekDeltas = listOf(-400.0, -360.0), weekWorkouts = 4)
     val bal = st.balance as BalanceState.Ready
-    check(bal.deltaKcal == -420.0 && bal.isDeficit && bal.label == "deficit") { "delta segno unico: $bal" }
+    check(bal.deltaKcal == 420.0 && bal.isDeficit && bal.label == "deficit") { "delta segno unico: $bal" }
     check(fmtSignedKcal(-420.0) == "−420 kcal" && fmtIntIT(12480.0) == "12.480" && fmtDecIT(82.4) == "82,4") { "formattazione IT" }
     val steps = st.steps as StepsState.Ready
     check(steps.total == 24110.0 && steps.cardioSteps == null) { "split passi non inventato: $steps" }
@@ -40,5 +40,5 @@ fun main() {
     check(heroFrom(NextActionInput(inProgressWorkout = "Seduta X", todayWorkout = "Y")).kind == HeroKind.RESUME_WORKOUT)
     check(heroFrom(NextActionInput(missingMainMeal = "cena", daysSinceWeight = 9)).kind == HeroKind.MISSING_MEAL)
     check(heroFrom(NextActionInput(daysSinceWeight = 9)).kind == HeroKind.MISSING_WEIGHT)
-    println("HomeCheck OK: delta -420 deficit su dati reali 2026-12-18, passi 24110 senza split inventato, sonno 6h10, stati vuoti/N-D onesti, precedenza hero SPEC §2.2")
+    println("HomeCheck OK: delta +420 deficit (segno unico I-DAT-05, lotto 788) su dati reali 2026-12-18, passi 24110 senza split inventato, sonno 6h10, stati vuoti/N-D onesti, precedenza hero SPEC §2.2")
 }

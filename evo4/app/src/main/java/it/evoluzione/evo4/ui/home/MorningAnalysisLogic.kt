@@ -29,7 +29,7 @@ import kotlin.math.abs
  *   i giorni ASSENTI sono ignoti (mai zero), i giorni presenti senza
  *   minuti registrati valgono 0; bande: <0,8 basso, 0,8-1,3 equilibrato,
  *   1,3-1,5 in crescita, >1,5 alto;
- * - energia: delta medio (introite - presunto del motore, lotto 698
+ * - energia: delta medio (presunto del motore - introite, lotto 698; segno unico I-DAT-05 dal lotto 788
  *   E45: mai il totale Google come fabbisogno) degli ultimi 7 giorni
  *   completi, solo giorni con pasti registrati E presunto calcolabile
  *   (profilo passato dal chiamante; peso = ultima pesata <= data),
@@ -223,7 +223,8 @@ fun buildMorningAnalysis(
             totalKcal = snap.value("total_calories_kcal"),
         )?.projectedKcal ?: return@mapNotNull null
         val diary = diaries[snap.recordDate] ?: return@mapNotNull null
-        if (diary.meals.isEmpty()) null else diary.totalCaloriesKcal - req
+        // Lotto 788 (E60): segno unico I-DAT-05 = presunto − assunte.
+        if (diary.meals.isEmpty()) null else req - diary.totalCaloriesKcal
     }
     val energyAvg: Double?
     val energyText: String
@@ -232,7 +233,7 @@ fun buildMorningAnalysis(
         energyText = "Energia: delta medio NON calcolabile: solo ${energyDeltas.size} giorni con pasti e presunto del motore negli ultimi 7 (minimo $MIN_ENERGY_DAYS)"
     } else {
         energyAvg = energyDeltas.average()
-        val label = if (energyAvg < 0) "deficit" else if (energyAvg > 0) "surplus" else "in pari"
+        val label = if (energyAvg > 0) "deficit" else if (energyAvg < 0) "surplus" else "in pari"
         energyText = "Energia: delta medio ${fmtSignedKcal(energyAvg)} su ${energyDeltas.size} giorni ($label rispetto al presunto del motore)"
     }
 

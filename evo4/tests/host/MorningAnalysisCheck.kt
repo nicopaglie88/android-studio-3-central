@@ -27,14 +27,14 @@ fun main() {
 
     // 1) Giornata in linea con la baseline: PRONTO, carico equilibrato, energia -200.
     // Lotto 698 (E45): profilo esplicito; presunto da ripiego a giorno
-    // intero = totale 2500 (BMR 1691,25 <= totale) -> delta -200 invariato.
+    // intero = totale 2500 (BMR 1691,25 <= totale) -> delta +200 col segno unico (lotto 788).
     val (s1, d1) = history(60.0, 50.0, 420.0)
     val a1 = buildMorningAnalysis(s1, d1, todayIso,
         profileHeightCm = 169, profileBirthYear = 1988, profileSex = "M")
     check(a1.verdict == MorningVerdict.PRONTO) { "atteso PRONTO, ottenuto ${a1.verdict}: ${a1.statusText}" }
     check(a1.loadRatio != null && kotlin.math.abs(a1.loadRatio!! - 1.0) < 0.001) { "rapporto carico atteso 1.0: ${a1.loadText}" }
     check(a1.loadText.contains("equilibrato")) { a1.loadText }
-    check(a1.energyAvgDeltaKcal != null && kotlin.math.abs(a1.energyAvgDeltaKcal!! + 200.0) < 0.001) { "energia attesa -200: ${a1.energyText}" }
+    check(a1.energyAvgDeltaKcal != null && kotlin.math.abs(a1.energyAvgDeltaKcal!! - 200.0) < 0.001) { "energia attesa +200 (segno unico lotto 788): ${a1.energyText}" }
     // 1b) Senza profilo (lotto 698): energia NON calcolabile onesta,
     // il totale presente NON basta piu' come fabbisogno.
     val a1b = buildMorningAnalysis(s1, d1, todayIso)

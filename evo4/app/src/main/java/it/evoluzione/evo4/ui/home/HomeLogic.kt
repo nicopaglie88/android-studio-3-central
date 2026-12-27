@@ -9,7 +9,7 @@ import kotlin.math.roundToLong
 /**
  * Logica pura della Home (SPEC-HOME) — nessuna dipendenza Compose/Android,
  * verificabile su host. Regole trasversali §3: fonte+ora sempre visibili,
- * zero != N/D, nessun numero inventato, delta = introite - fabbisogno.
+ * zero != N/D, nessun numero inventato, delta = fabbisogno - introite (segno unico I-DAT-05, lotto 788).
  */
 
 // ---------- Formattazione IT (SPEC §1: migliaia ".", decimali ",") ----------
@@ -175,9 +175,11 @@ fun buildHome(
         requirementKcal == null -> BalanceState.ProfileIncomplete()
         intake <= 0.0 && today.steps == null -> BalanceState.NotCalculable("manca la lettura passi di oggi")
         else -> {
-            val delta = intake - requirementKcal
-            BalanceState.Ready(delta, intake, requirementKcal, delta < 0,
-                if (delta < 0) "deficit" else if (delta > 0) "surplus" else "in pari",
+            // Lotto 788 (E60): segno unico I-DAT-05 = presunto − assunte,
+            // positivo = deficit, come Oggi/Dashboard (lotto 786).
+            val delta = requirementKcal - intake
+            BalanceState.Ready(delta, intake, requirementKcal, delta > 0,
+                if (delta > 0) "deficit" else if (delta < 0) "surplus" else "in pari",
                 "Introite ${fmtIntIT(intake)} · Fabbisogno ${fmtIntIT(requirementKcal)} (BMR + base + cardio)",
                 if (requirementKcal > 0) (intake / requirementKcal).toFloat().coerceIn(0f, 1f) else 0f)
         }

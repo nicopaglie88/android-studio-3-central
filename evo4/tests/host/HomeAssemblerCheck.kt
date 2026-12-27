@@ -6,7 +6,7 @@ import it.evoluzione.evo4.ui.impostazioni.EvoSettings
  * Verifica host dell'assemblatore Home (aggancio Home <-> repository, passo 2026-12-19).
  * Fixture ancorata ai dati REALI 2026-12-18 già verificati nei run precedenti
  * (passi 24110, cardio 179, sonno 370, peso 82,4); il fabbisogno 2270 e il pasto
- * da 1850 kcal sono la stessa fixture di HomeCheck, per attesa delta -420.
+ * da 1850 kcal sono la stessa fixture di HomeCheck, per attesa delta +420 (segno unico lotto 788).
  */
 fun main() {
     fun snap(date: String, vararg v: Pair<String, Double>) = DaySnapshot.from(
@@ -35,7 +35,7 @@ fun main() {
         sync = SyncStripState(SyncKind.NOT_CONNECTED, "○ Sync non collegata · dati locali sul telefono")))
 
     val bal = st.balance as BalanceState.Ready
-    check(bal.deltaKcal == -420.0 && bal.label == "deficit") { "fabbisogno = presunto motore (riplego a giorno intero = totale 2270 in questa fixture): $bal" }
+    check(bal.deltaKcal == 420.0 && bal.label == "deficit") { "fabbisogno = presunto motore (riplego a giorno intero = totale 2270 in questa fixture): $bal" }
 
     // Lotto 699 (E45 residuo b): caso DISCRIMINANTE — attive reali
     // presenti: il fabbisogno e' BMR Mifflin + attive (1.695,25 + 300
@@ -48,7 +48,7 @@ fun main() {
         settings = EvoSettings(heightCm = 169, birthYear = 1988, sex = "M"),
         sync = SyncStripState(SyncKind.NOT_CONNECTED, "x")))
     val balAct = stAct.balance as BalanceState.Ready
-    check(balAct.requirementKcal == 1995.25 && balAct.deltaKcal == -145.25) {
+    check(balAct.requirementKcal == 1995.25 && balAct.deltaKcal == 145.25) {
         "fabbisogno motore con attive reali (1995,25, non il totale 2270): $balAct" }
     check(stAct.goalBar!!.kcal.target == 1995.25) { "barra obiettivo sul presunto motore: ${stAct.goalBar}" }
 
@@ -69,8 +69,8 @@ fun main() {
     val steps = st.steps as StepsState.Ready
     check(steps.total == 24110.0 && steps.sourceLabel == "Health Connect" && steps.sourceTime == null) { "fonte passi onesta: $steps" }
     val trend = st.trend as TrendState.Ready
-    check(trend.summary.contains("delta medio −360 kcal") && trend.summary.contains("2/7 allenamenti")) {
-        "trend: delta solo giorni con pasti+presunto motore (-300, -420), workout 2 giorni: ${trend.summary}" }
+    check(trend.summary.contains("delta medio +360 kcal") && trend.summary.contains("2/7 allenamenti")) {
+        "trend: delta solo giorni con pasti+presunto motore (+300, +420), workout 2 giorni: ${trend.summary}" }
     val body = st.body as BodyState.Ready
     check(body.weightKg == 82.4 && !body.stale && body.weightDateLabel == "2026-12-18") { "corpo oggi: $body" }
     check(st.hero.kind == HeroKind.REST) { "hero senza azioni dovute: ${st.hero}" }
@@ -115,5 +115,5 @@ fun main() {
     val gbEmpty = stEmpty.goalBar!!
     check(!gbEmpty.kcal.calculable && !gbEmpty.protein.calculable && gbEmpty.residualLine.contains("non calcolabile")) { "barra obiettivo vuota onesta, nessun default: $gbEmpty" }
 
-    println("HomeAssemblerCheck OK: fabbisogno di oggi = presunto motore (lotto 699, E45: ripiego = totale 2270, delta -420; con attive reali = 1.995,25, non il totale; giorno selezionato = 1.800,25, non 2100), fonte passi Health Connect senza ora inventata, trend delta medio -360 su soli giorni con pasti+presunto motore (lotto 697, E45), 2/7 allenamenti, pesata fuori settimana stale + hero pesata mancante, precedenza seduta in corso, vuoto onesto, barra obiettivo P1-17 in Home con kcal dal fabbisogno dichiarato e proteine non calcolabili senza fonte dichiarata")
+    println("HomeAssemblerCheck OK: fabbisogno di oggi = presunto motore (lotto 699, E45: ripiego = totale 2270, delta +420; con attive reali = 1.995,25, non il totale; giorno selezionato = 1.800,25, non 2100), fonte passi Health Connect senza ora inventata, trend delta medio +360 su soli giorni con pasti+presunto motore (lotto 697, E45), 2/7 allenamenti, pesata fuori settimana stale + hero pesata mancante, precedenza seduta in corso, vuoto onesto, barra obiettivo P1-17 in Home con kcal dal fabbisogno dichiarato e proteine non calcolabili senza fonte dichiarata")
 }
