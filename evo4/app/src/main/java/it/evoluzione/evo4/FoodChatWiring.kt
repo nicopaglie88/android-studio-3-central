@@ -36,27 +36,7 @@ fun createFoodChatViewModel(
     // EAN, stessa onesta' di rete della ricerca: fallimento =
     // null dichiarato, mai un «non trovato»).
     productFetcher = it.evoluzione.evo4.ui.foodchat.OpenFoodFactsProductFetcher { gtin ->
-        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            // Lotto 776 (riparazione CI 1008): conn dichiarata FUORI
-            // dal runCatching e disconnessa in finally — la forma del
-            // lotto 766 (.also { conn.disconnect() } dopo getOrNull)
-            // riferiva una val locale al blocco: errore di
-            // compilazione «Unresolved reference 'conn'».
-            var conn: java.net.HttpURLConnection? = null
-            try {
-                runCatching {
-                    conn = java.net.URL(
-                        it.evoluzione.evo4.ui.foodchat.openFoodFactsProductUrl(gtin)
-                    ).openConnection() as java.net.HttpURLConnection
-                    conn?.connectTimeout = 10_000
-                    conn?.readTimeout = 15_000
-                    conn?.setRequestProperty("User-Agent", "EVO4/655 Android")
-                    conn?.inputStream?.bufferedReader()?.use { it.readText() }
-                }.getOrNull()
-            } finally {
-                conn?.disconnect()
-            }
-        }
+        fetchOffProductText(gtin)
     },
     // Lotto 657 (LOTTO C): livello Gemini vision — chiave di
     // Nicola dalle Impostazioni (prefs dedicate, mai nel repo),
@@ -108,3 +88,33 @@ fun createFoodChatViewModel(
             .putString("last_gemini", record).apply()
     })
 }
+
+/**
+ * Lotto 778 (riparazione CI 1009): fetcher OFF per codice a barre
+ * estratto in funzione nominata — il corpo e' quello del lambda del
+ * lotto 655/766/776, invariato (stesso URL, timeout 10 s/15 s,
+ * User-Agent, esito testo o null onesto). L'estrazione riduce
+ * createFoodChatViewModel sotto la soglia detekt LongMethod (62/60
+ * in CI 1009 dopo la riscrittura inline del lotto 776).
+ * Lotto 776: conn dichiarata FUORI dal runCatching e disconnessa
+ * in finally — la forma del lotto 766 (.also { conn.disconnect() }
+ * dopo getOrNull) riferiva una val locale al blocco: errore di
+ * compilazione «Unresolved reference 'conn'» (CI 1008).
+ */
+suspend fun fetchOffProductText(gtin: String): String? =
+    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        var conn: java.net.HttpURLConnection? = null
+        try {
+            runCatching {
+                conn = java.net.URL(
+                    it.evoluzione.evo4.ui.foodchat.openFoodFactsProductUrl(gtin)
+                ).openConnection() as java.net.HttpURLConnection
+                conn?.connectTimeout = 10_000
+                conn?.readTimeout = 15_000
+                conn?.setRequestProperty("User-Agent", "EVO4/655 Android")
+                conn?.inputStream?.bufferedReader()?.use { it.readText() }
+            }.getOrNull()
+        } finally {
+            conn?.disconnect()
+        }
+    }
