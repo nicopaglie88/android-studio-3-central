@@ -514,60 +514,8 @@ class MainActivity : ComponentActivity() {
                 it.evoluzione.evo4.ui.impostazioni.parseSettings(
                     settingsPrefsEarly.getString("settings", null))
             })
-        val foodChatPrefs = getSharedPreferences("evo4_foodchat", MODE_PRIVATE)
         lateinit var foodChatViewModel: FoodChatViewModel
-        foodChatViewModel = FoodChatViewModel(repository, object : FoodChatStore {
-            override fun readRaw(): String? = foodChatPrefs.getString("foods", null)
-            override fun writeRaw(raw: String) { foodChatPrefs.edit().putString("foods", raw).apply() }
-        }, localCatalogProvider = sharedLocalCatalogProvider, onMealSaved = { diarioViewModel.load() },
-        webFetcher = sharedOffFetcher,
-        // Lotto 655: fetcher OFF per CODICE a barre (API product per
-        // EAN, stessa onesta' di rete della ricerca: fallimento =
-        // null dichiarato, mai un «non trovato»).
-        productFetcher = it.evoluzione.evo4.ui.foodchat.OpenFoodFactsProductFetcher { gtin ->
-            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                runCatching {
-                    val conn = java.net.URL(
-                        it.evoluzione.evo4.ui.foodchat.openFoodFactsProductUrl(gtin)
-                    ).openConnection() as java.net.HttpURLConnection
-                    conn.connectTimeout = 10_000
-                    conn.readTimeout = 15_000
-                    conn.setRequestProperty("User-Agent", "EVO4/655 Android")
-                    conn.inputStream.bufferedReader().use { it.readText() }
-                }.getOrNull()
-            }
-        },
-        // Lotto 657 (LOTTO C): livello Gemini vision — chiave di
-        // Nicola dalle Impostazioni (prefs dedicate, mai nel repo),
-        // chiave SOLO in header x-goog-api-key, mai nell'URL.
-        geminiFetcher = it.evoluzione.evo4.ui.foodchat.GeminiVisionFetcher { apiKey, requestJson ->
-            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                runCatching {
-                    val conn = java.net.URL(
-                        it.evoluzione.evo4.ui.foodchat.geminiGenerateContentUrl()
-                    ).openConnection() as java.net.HttpURLConnection
-                    conn.requestMethod = "POST"
-                    conn.connectTimeout = 15_000
-                    conn.readTimeout = 30_000
-                    conn.doOutput = true
-                    conn.setRequestProperty("Content-Type", "application/json")
-                    conn.setRequestProperty("x-goog-api-key", apiKey)
-                    conn.outputStream.use { it.write(requestJson.toByteArray(Charsets.UTF_8)) }
-                    val stream = if (conn.responseCode in 200..299) conn.inputStream else conn.errorStream
-                    stream?.bufferedReader()?.use { it.readText() }
-                }.getOrNull()
-            }
-        },
-        geminiKeyProvider = {
-            it.evoluzione.evo4.data.security.SecurePrefs.encrypted(this, "evo4_gemini").getString("api_key", null)
-        },
-        // Lotto 617 (E4-bis): canale Diagnostica dell'ultima foto
-        // alimenti (righe OCR grezze + classificazione), stessa
-        // prefs dei crash, leggibile da remoto.
-        photoDiagnosticHook = { record ->
-            getSharedPreferences("evo4_diagnostica", MODE_PRIVATE).edit()
-                .putString("last_ocr", record).apply()
-        })
+        foodChatViewModel = createFoodChatViewModel(this, repository, sharedLocalCatalogProvider, sharedOffFetcher) { diarioViewModel.load() }
         val misuraViewModel = MisuraViewModel(repository)
         val altroViewModel = AltroViewModel(repository)
         val storiciViewModel = StoriciViewModel(repository)

@@ -1,0 +1,81 @@
+package it.evoluzione.evo4
+
+import android.content.Context
+import it.evoluzione.evo4.data.model.FoodItemRecord
+import it.evoluzione.evo4.data.repository.EvoRepository
+import it.evoluzione.evo4.ui.foodchat.FoodChatStore
+import it.evoluzione.evo4.ui.foodchat.FoodChatViewModel
+import it.evoluzione.evo4.ui.foodchat.OpenFoodFactsFetcher
+
+/**
+ * Lotto 765 (E30-a): cablaggio della Chat alimenti, estratto da
+ * MainActivity a comportamento invariato: stesso store
+ * (prefs «evo4_foodchat»/«foods»), stesso fetcher OFF per codice
+ * a barre (lotto 655), stesso fetcher Gemini vision (lotto 657,
+ * chiave solo in header), stesso provider della chiave dalle
+ * Impostazioni e stesso canale Diagnostica foto (lotto 617).
+ * Catalogo locale, fetcher OFF di ricerca e callback di salvataggio
+ * restano costruiti in MainActivity (condivisi col Diario, passo
+ * 477) e arrivano come parametri.
+ */
+fun createFoodChatViewModel(
+    context: Context,
+    repository: EvoRepository,
+    localCatalogProvider: () -> List<FoodItemRecord>,
+    webFetcher: OpenFoodFactsFetcher,
+    onMealSaved: () -> Unit,
+): FoodChatViewModel {
+    val foodChatPrefs = context.getSharedPreferences("evo4_foodchat", Context.MODE_PRIVATE)
+    return FoodChatViewModel(repository, object : FoodChatStore {
+        override fun readRaw(): String? = foodChatPrefs.getString("foods", null)
+        override fun writeRaw(raw: String) { foodChatPrefs.edit().putString("foods", raw).apply() }
+    }, localCatalogProvider = localCatalogProvider, onMealSaved = onMealSaved,
+    webFetcher = webFetcher,
+    // Lotto 655: fetcher OFF per CODICE a barre (API product per
+    // EAN, stessa onesta' di rete della ricerca: fallimento =
+    // null dichiarato, mai un «non trovato»).
+    productFetcher = it.evoluzione.evo4.ui.foodchat.OpenFoodFactsProductFetcher { gtin ->
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching {
+                val conn = java.net.URL(
+                    it.evoluzione.evo4.ui.foodchat.openFoodFactsProductUrl(gtin)
+                ).openConnection() as java.net.HttpURLConnection
+                conn.connectTimeout = 10_000
+                conn.readTimeout = 15_000
+                conn.setRequestProperty("User-Agent", "EVO4/655 Android")
+                conn.inputStream.bufferedReader().use { it.readText() }
+            }.getOrNull()
+        }
+    },
+    // Lotto 657 (LOTTO C): livello Gemini vision — chiave di
+    // Nicola dalle Impostazioni (prefs dedicate, mai nel repo),
+    // chiave SOLO in header x-goog-api-key, mai nell'URL.
+    geminiFetcher = it.evoluzione.evo4.ui.foodchat.GeminiVisionFetcher { apiKey, requestJson ->
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching {
+                val conn = java.net.URL(
+                    it.evoluzione.evo4.ui.foodchat.geminiGenerateContentUrl()
+                ).openConnection() as java.net.HttpURLConnection
+                conn.requestMethod = "POST"
+                conn.connectTimeout = 15_000
+                conn.readTimeout = 30_000
+                conn.doOutput = true
+                conn.setRequestProperty("Content-Type", "application/json")
+                conn.setRequestProperty("x-goog-api-key", apiKey)
+                conn.outputStream.use { it.write(requestJson.toByteArray(Charsets.UTF_8)) }
+                val stream = if (conn.responseCode in 200..299) conn.inputStream else conn.errorStream
+                stream?.bufferedReader()?.use { it.readText() }
+            }.getOrNull()
+        }
+    },
+    geminiKeyProvider = {
+        it.evoluzione.evo4.data.security.SecurePrefs.encrypted(context, "evo4_gemini").getString("api_key", null)
+    },
+    // Lotto 617 (E4-bis): canale Diagnostica dell'ultima foto
+    // alimenti (righe OCR grezze + classificazione), stessa
+    // prefs dei crash, leggibile da remoto.
+    photoDiagnosticHook = { record ->
+        context.getSharedPreferences("evo4_diagnostica", Context.MODE_PRIVATE).edit()
+            .putString("last_ocr", record).apply()
+    })
+}
