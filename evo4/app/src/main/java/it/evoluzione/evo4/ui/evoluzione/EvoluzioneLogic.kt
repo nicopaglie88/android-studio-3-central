@@ -26,7 +26,7 @@ val EvoluzioneCatalog: List<SourceCatalogEntry> = listOf(
     SourceCatalogEntry(
         DataSource.ZEPP_BILANCIA,
         listOf("Peso", "Composizione corporea"),
-        "Bilancia Zepp via Health Connect, aggiornamento automatico",
+        "Bilancia Zepp via ponte cloud, aggiornamento automatico",
     ),
     SourceCatalogEntry(
         DataSource.GOOGLE_HEALTH,

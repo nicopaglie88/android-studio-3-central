@@ -244,10 +244,11 @@ private fun SourceCard(row: SourceRow) {
             Spacer(Modifier.width(AppDensity.CARD_SPACING_DP.dp))
             Text(row.label, style = MaterialTheme.typography.titleMedium,
                 color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.weight(1f))
-            Text(row.statusText, style = MaterialTheme.typography.bodySmall,
-                color = if (row.connected) EvoTokens.Primary else EvoTokens.SilverDim)
         }
+        // E53/C.2: lo stato sta su una riga propria a tutta larghezza, mai
+        // compresso accanto al titolo (terza fonte sovrapposta sulla 986).
+        Text(row.statusText, style = MaterialTheme.typography.bodySmall,
+            color = if (row.connected) EvoTokens.Primary else EvoTokens.SilverDim)
         Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
         Text(row.providesText, style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver)
         Text(row.howItConnects, style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)

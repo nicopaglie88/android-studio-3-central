@@ -65,7 +65,7 @@ val SettingsGroupsSpec: List<SettingsGroupSpec> = listOf(
     SettingsGroupSpec("fonti_autorizzazioni", "Fonti e autorizzazioni", "P1-37", listOf(
         SettingsEntrySpec("health_connect", "Health Connect e permessi per tipo"),
         SettingsEntrySpec("google_health", "Google Health lato server (API + fetcher)"),
-        SettingsEntrySpec("zepp", "Bilancia Zepp via Health Connect"),
+        SettingsEntrySpec("zepp", "Bilancia Zepp via ponte cloud"),
         SettingsEntrySpec("allegati_fonti", "Accesso a foto e allegati"),
     )),
     SettingsGroupSpec("dati_storici", "Dati e storici", "P1-38", listOf(
