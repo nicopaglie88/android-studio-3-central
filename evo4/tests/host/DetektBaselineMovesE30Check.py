@@ -136,6 +136,48 @@ for fname in extracted:
                 f"{fname}: catch con tipo pienamente qualificato '{m.group(1)}' — usare import + nome corto, altrimenti l'ID baseline detekt non corrisponde (lezione CI 1006/1007)",
             )
 
+# Lotto 799 (riparazione CI 1022/1023 su 796/797): il lotto 796 ha
+# aggiunto un parametro (spunta Gemini) alle firme di FoodChatCard e
+# DiarioScreen -> 4 ID baseline (LongMethod+LongParameterList di
+# entrambe) stantii, piu' una ComplexCondition NUOVA in buildChatMeal
+# corretta nel codice dal lotto 798 (val confirmedGemini), NON ancorata.
+# Regole: gli ID correnti con il parametro devono esserci; le forme
+# stantie (parametro adiacente assente) no; nessuna voce
+# ComplexCondition in baseline per la condizione Gemini; il sorgente
+# contiene l'estrazione e non la condizione a 4 clausole.
+check(
+    "onToggleGeminiConfirm: (Int) -&gt; Unit = {}" in baseline,
+    "baseline detekt: FoodChatCard non ancorata alla firma corrente (parametro onToggleGeminiConfirm del lotto 796 assente, lezione CI 1022/1023)",
+)
+check(
+    "onFoodChatToggleGeminiConfirm: (Int) -&gt; Unit = {}" in baseline,
+    "baseline detekt: DiarioScreen non ancorata alla firma corrente (parametro onFoodChatToggleGeminiConfirm del lotto 796 assente, lezione CI 1022/1023)",
+)
+check(
+    baseline.count("onToggleGeminiConfirm: (Int)") == 2
+    and baseline.count("onFoodChatToggleGeminiConfirm: (Int)") == 2,
+    "baseline detekt: attese esattamente 2 occorrenze per parametro spunta Gemini (LongMethod+LongParameterList per ciascuna schermata)",
+)
+check(
+    "ComplexCondition:FoodChatLogic.kt$line.saveToDb" not in baseline
+    or "line.labelHasRealName" in baseline.split("ComplexCondition:FoodChatLogic.kt$line.saveToDb")[1].split("<")[0],
+    "baseline detekt: ComplexCondition Gemini di buildChatMeal ancorata invece che corretta nel codice (lotto 798)",
+)
+check(
+    "line.geminiConfirmed && line.geminiPer100 != null" not in baseline,
+    "baseline detekt: voce ComplexCondition con la condizione Gemini a 4 clausole (va corretta nel codice, non ancorata)",
+)
+fcl_src = (main_dir / "ui/foodchat/FoodChatLogic.kt").read_text()
+check(
+    "val confirmedGemini = if (line.geminiConfirmed) line.geminiPer100 else null" in fcl_src
+    and "line.saveToDb && line.matched == null && confirmedGemini != null" in fcl_src,
+    "FoodChatLogic: estrazione confirmedGemini del lotto 798 assente in buildChatMeal",
+)
+check(
+    "line.geminiConfirmed && line.geminiPer100 != null" not in fcl_src,
+    "FoodChatLogic: condizione Gemini a 4 clausole tornata in buildChatMeal (ComplexCondition, lezione CI 1022/1023)",
+)
+
 if failures:
     for f in failures:
         print("FAIL:", f)
