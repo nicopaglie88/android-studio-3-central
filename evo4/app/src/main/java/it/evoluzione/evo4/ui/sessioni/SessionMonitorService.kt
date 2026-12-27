@@ -107,12 +107,22 @@ class SessionMonitorService : Service() {
                 val diag = getSharedPreferences("evo4_diagnostica", MODE_PRIVATE)
                 // Lotto 701 (E42): un rifiuto con prerequisito assente
                 // e' un rinvio, non un crash.
-                if (e is SecurityException && !SessionServiceLogic.canStartHealthFgs(
-                        SessionServiceLogic.healthFgsPrerequisitePermissions()
-                            .filter { androidx.core.content.ContextCompat.checkSelfPermission(this, it) == android.content.pm.PackageManager.PERMISSION_GRANTED }
-                            .toSet())) {
+                // Lotto 731 (E42): ANCHE il rifiuto di sistema con
+                // prerequisito localmente «concesso» e' un rinvio —
+                // il ricontrollo locale diverge dal controllo di
+                // sistema (ripresentato sulla 964); decide il
+                // messaggio del rifiuto, non il ricontrollo.
+                if (e is SecurityException && (
+                        SessionServiceLogic.isFgsSystemRejection(e.message) ||
+                        !SessionServiceLogic.canStartHealthFgs(
+                            SessionServiceLogic.healthFgsPrerequisitePermissions()
+                                .filter { androidx.core.content.ContextCompat.checkSelfPermission(this, it) == android.content.pm.PackageManager.PERMISSION_GRANTED }
+                                .toSet()))) {
                     diag.edit().putString(
-                        "last_deferral", SessionServiceLogic.fgsDeferralNote(System.currentTimeMillis())).commit()
+                        "last_deferral",
+                        if (SessionServiceLogic.isFgsSystemRejection(e.message))
+                            SessionServiceLogic.fgsSystemRejectionNote(System.currentTimeMillis(), e.message)
+                        else SessionServiceLogic.fgsDeferralNote(System.currentTimeMillis())).commit()
                 } else {
                     val record = it.evoluzione.evo4.data.googlehealth.GoogleHealthRawCrashGuard.crashRecord(
                         e, "service-startforeground", System.currentTimeMillis())

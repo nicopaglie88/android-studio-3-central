@@ -40,6 +40,13 @@ class SessionMonitorRestartReceiver : BroadcastReceiver() {
                     context.getSharedPreferences("evo4_diagnostica", Context.MODE_PRIVATE).edit()
                         .putString("last_deferral", SessionServiceLogic.fgsDeferralNote(System.currentTimeMillis()))
                         .commit()
+                } else if (e is SecurityException && SessionServiceLogic.isFgsSystemRejection(e.message)) {
+                    // Lotto 731 (E42): rifiuto di sistema dello
+                    // startForegroundService = rinvio gestito, mai
+                    // crash (stesso fratello del Service, metodo K).
+                    context.getSharedPreferences("evo4_diagnostica", Context.MODE_PRIVATE).edit()
+                        .putString("last_deferral", SessionServiceLogic.fgsSystemRejectionNote(System.currentTimeMillis(), e.message))
+                        .commit()
                 } else {
                     val record = it.evoluzione.evo4.data.googlehealth.GoogleHealthRawCrashGuard.crashRecord(
                         e, "restart-receiver", System.currentTimeMillis())

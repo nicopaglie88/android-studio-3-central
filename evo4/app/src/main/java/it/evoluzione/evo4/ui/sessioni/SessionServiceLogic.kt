@@ -158,6 +158,34 @@ object SessionServiceLogic {
     fun isFgsPrerequisiteDeferral(message: String?): Boolean =
         message == fgsPrerequisiteMissingNote()
 
+    /**
+     * Lotto 731 (E42, indurimento): rifiuto DI SISTEMA dello
+     * startForeground tipo health. Sulla 964 (verifica a vista
+     * 2026-12-27) il rifiuto si e' ripresentato ed e' finito in
+     * «last_crash» perche' la riclassificazione del lotto 701 si
+     * basava su un RICONTROLLO locale dei permessi
+     * (checkSelfPermission), che DIVERGE dal controllo che il
+     * sistema fa alla partenza del FGS (permessi Health Connect
+     * verificati dal sistema, non dall'app): controllo locale
+     * «concessi» + rifiuto di sistema = scritto come crash. La
+     * fonte affidabile e' il messaggio del rifiuto stesso: una
+     * SecurityException «Starting FGS with type …» e' per
+     * costruzione un avvio RINVIATO e gestito (restart_pending,
+     * ritentativo in foreground), mai un crash del processo.
+     */
+    fun isFgsSystemRejection(message: String?): Boolean =
+        message != null && message.contains("Starting FGS with type")
+
+    /** Nota di rinvio da rifiuto di sistema: data/ora + messaggio
+     *  di sistema conservato (troncato), cosi' la prossima diagnosi
+     *  parte dal dato del guasto vero e non da un testo generico. */
+    fun fgsSystemRejectionNote(atEpochMillis: Long, systemMessage: String?): String {
+        val whenText = java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm")
+            .format(java.time.Instant.ofEpochMilli(atEpochMillis).atZone(java.time.ZoneId.of("Europe/Rome")))
+        val detail = (systemMessage ?: "").take(240)
+        return "Avvio del monitoraggio rinviato il $whenText: il sistema ha rifiutato il servizio in primo piano «health» ($detail); verra' ritentato alla prossima apertura dell'app"
+    }
+
     /** Testo diagnostico del rinvio, CON data/ora (chiave «last_deferral»). */
     fun fgsDeferralNote(atEpochMillis: Long): String {
         val whenText = java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm")
