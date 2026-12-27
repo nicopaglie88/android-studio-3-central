@@ -28,11 +28,12 @@ object DashboardLogic {
     const val CARDIO_ICON_HEX: String = "#E5484D"
     const val STRENGTH_ICON_HEX: String = "#2FCE7E"
 
-    /** Etichetta del delta atteso: negativo = deficit, positivo = surplus, zero = in pari. */
+    /** Etichetta del delta atteso (lotto 786, E58: segno unico I-DAT-05,
+     *  delta = presunto − assunte): positivo = deficit, negativo = surplus. */
     fun deltaTag(deltaKcal: Double?): String = when {
         deltaKcal == null -> "N/D"
-        deltaKcal < 0 -> "DEFICIT ATTESO"
-        deltaKcal > 0 -> "SURPLUS ATTESO"
+        deltaKcal > 0 -> "DEFICIT ATTESO"
+        deltaKcal < 0 -> "SURPLUS ATTESO"
         else -> "IN PARI"
     }
 

@@ -80,6 +80,10 @@ data class HomeWeekInput(
 )
 
 fun sourceLabelFor(source: String): String = when (source) {
+    // Lotto 786 (E58, quadro C.5): mai il codice grezzo in facciata —
+    // «google_health» si leggeva tale e quale in Oggi (chat 4/chat 6).
+    "google_health" -> "Google Health"
+    "fitbit" -> "Fitbit Air"
     "health_connect" -> "Health Connect"
     "zepp" -> "Zepp"
     else -> source

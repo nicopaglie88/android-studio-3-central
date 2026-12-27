@@ -21,7 +21,10 @@ fun main() {
         sleepEffPct = 98.0, activeTotalMin = 92.0,
         restingHrBpm = 64.0, hrvMs = 76.0, spo2Pct = 97.0)
 
-    val full = sum(-1864.0, 1237.0, 3060.0)
+    // Lotto 786 (E58): fixture aggiornata alla convenzione segno unico
+    // (delta = presunto 3.060 − assunte 1.196 = +1.864 = deficit atteso);
+    // prima il summary si costruiva con la convenzione opposta.
+    val full = sum(1864.0, 1237.0, 3060.0)
     ck624(DashboardLogic.balanceAvailable(full), "motore completo = bilancio disponibile")
     ck624(DashboardLogic.deltaText(full.deltaKcal).contains("1.864"), "delta numero: ${DashboardLogic.deltaText(full.deltaKcal)}")
     ck624(DashboardLogic.deltaTag(full.deltaKcal) == "DEFICIT ATTESO", "tag deficit")

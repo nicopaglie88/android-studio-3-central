@@ -104,7 +104,9 @@ data class DashSection(
  * Riepilogo per la PAGINA DASHBOARD (lotto 582, mockup approvato
  * 07-Dashboard-EVO4): valori gia' calcolati dalla dashboard Home
  * (motore tempo reale lotto 493/547), mai ricalcolati altrove.
- * deltaKcal = assunte - dispendio presunto (negativo = deficit).
+ * deltaKcal = dispendio presunto - assunte (positivo = deficit;
+ * lotto 786/E58: segno unico con la nota Diario in Oggi, I-DAT-05 —
+ * prima era l'opposto e le due pagine mostravano segni contrari).
  */
 data class DashboardSummary(
     val intakeKcal: Double,
@@ -558,7 +560,7 @@ fun buildDashboard(
             intakeKcal = intake,
             soFarKcal = energyBalance?.soFarKcal,
             projectedKcal = energyBalance?.projectedKcal,
-            deltaKcal = energyBalance?.let { intake - it.projectedKcal },
+            deltaKcal = energyBalance?.let { it.projectedKcal - intake },
             proteinG = diary.totalProteinG, carbsG = diary.totalCarbohydrateG, fatG = diary.totalFatG,
             proteinGoalG = proteinGoalG, carbsGoalG = carbsGoalG, fatGoalG = fatGoalG,
             cardioMin = cardioMin582, strengthMin = strengthMin582,

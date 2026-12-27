@@ -20,11 +20,12 @@ fun main() {
     }
     check(labels == listOf("Oggi", "Allenamento", "Dashboard", "Diario", "Altro", "+ Inserisci")) { "ordine barra 582: $labels" }
     check(EvoBottomBar[2].let { it is BottomBarItem.Dest && it.destination == EvoDestination.DASHBOARD }) { "centro = Dashboard" }
-    // Delta: negativo = deficit atteso (convenzione mockup 07).
-    check(DashboardLogic.deltaTag(-1864.0) == "DEFICIT ATTESO") { "tag deficit" }
-    check(DashboardLogic.deltaTag(120.0) == "SURPLUS ATTESO") { "tag surplus" }
+    // Delta: positivo = deficit atteso (convenzione mockup 07 SUPERATA
+    // dal lotto 786/E58: segno unico I-DAT-05, presunto − assunte).
+    check(DashboardLogic.deltaTag(1864.0) == "DEFICIT ATTESO") { "tag deficit" }
+    check(DashboardLogic.deltaTag(-120.0) == "SURPLUS ATTESO") { "tag surplus" }
     check(DashboardLogic.deltaTag(null) == "N/D") { "tag N/D" }
-    check(DashboardLogic.deltaText(-1864.0) == "−1.864 kcal") { "delta con segno: ${DashboardLogic.deltaText(-1864.0)}" }
+    check(DashboardLogic.deltaText(1864.0) == "+1.864 kcal") { "delta con segno: ${DashboardLogic.deltaText(1864.0)}" }
     // Macro: frazione limitata, obiettivo zero = nessuna barra.
     check(DashboardLogic.macroFraction(85.0, 170) == 0.5f) { "macro 50%" }
     check(DashboardLogic.macroFraction(400.0, 170) == 1f) { "macro oltre 100% limitata" }
