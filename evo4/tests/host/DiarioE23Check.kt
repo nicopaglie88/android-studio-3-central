@@ -31,6 +31,12 @@ fun main() {
     // Il pasto gia' selezionato vince; codici sconosciuti mai inventati.
     check(initialPanelMeal("dinner", 7) == "dinner", "pasto selezionato vince sulla fascia")
     check(initialPanelMeal(null, 7) == "breakfast", "nessun selezionato = fascia oraria")
+    // Lotto 732: con null (il cablaggio reale dell'app) l'apertura
+    // e' la fascia oraria a OGNI ora — caso del campo: 15:50.
+    check((0..23).all { initialPanelMeal(null, it) == defaultPanelMealForHour(it) },
+        "apertura app = fascia oraria a ogni ora (null)")
+    check(initialPanelMeal(null, 15) == "lunch" && initialPanelMeal(null, 16) == "snack",
+        "caso 964: alle 15:50 Pranzo, alle 16 Spuntino — mai l'ultimo pasto usato")
     check(initialPanelMeal("brunch", 13) == "lunch", "codice sconosciuto = fascia oraria, mai inventato")
 
     // Il tocco cambia pasto e NON chiude mai il pannello.
@@ -60,8 +66,12 @@ fun main() {
         "il pannello non e' piu' condizionato a un pasto nullable")
 
     val main = File("app/src/main/java/it/evoluzione/evo4/MainActivity.kt").readText()
-    check(main.contains("initialPanelMealType = diarioViewModel.selectedMeal()?.mealType"),
-        "MainActivity passa il pasto selezionato come pasto iniziale del pannello")
+    // Lotto 732: l'app NON passa piu' l'ultimo pasto usato — decide
+    // la fascia oraria (deviazione provata a vista sulla 964).
+    check(main.contains("initialPanelMealType = null"),
+        "MainActivity NON passa un pasto iniziale: apertura sulla fascia oraria")
+    check(!main.contains("initialPanelMealType = diarioViewModel.selectedMeal()?.mealType"),
+        "l'ultimo pasto usato non decide piu' l'apertura del Diario")
 
     println("DIARIO E23 679+680 OK — pannello sempre aperto sotto il riepilogo, TOTALE sopra la pillola")
 }

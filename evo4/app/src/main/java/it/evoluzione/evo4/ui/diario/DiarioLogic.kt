@@ -184,9 +184,15 @@ fun defaultPanelMealForHour(hour: Int): String = when (hour) {
 }
 
 /**
- * Pasto con cui il pannello si presenta all'apertura del Diario: il
- * pasto gia' selezionato in app (se valido) vince; altrimenti la
- * fascia oraria. Mai null: il pannello esiste sempre.
+ * Pasto con cui il pannello si presenta all'apertura del Diario.
+ * REGOLA DI APERTURA (specifica E23; lotto 732, correzione della
+ * deviazione provata a vista sulla 964 — pannello su Postworkout
+ * alle 15:50): nell'APP decide la FASCIA ORARIA, perche' il
+ * chiamante reale (MainActivity) passa selectedMealType = null:
+ * prima passava l'ULTIMO pasto usato e la fascia non decideva
+ * mai dopo il primo uso. Un valore esplicito vince solo dove un
+ * chiamante lo dichiara apposta (fixture dei test screenshot).
+ * Mai null: il pannello esiste sempre.
  */
 fun initialPanelMeal(selectedMealType: String?, hour: Int): String =
     if (selectedMealType != null && MEAL_TYPES.any { it.first == selectedMealType }) selectedMealType

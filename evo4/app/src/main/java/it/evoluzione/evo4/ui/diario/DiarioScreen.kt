@@ -83,9 +83,10 @@ fun DiarioScreen(
     onRemoveItem: (mealId: String, itemIndex: Int) -> Unit = { _, _ -> },
     onRemoveMeal: (String) -> Unit = {},
     onOpenBarcode: () -> Unit = {},
-    // Lotto 679 (E23): pasto iniziale del pannello (dal pasto gia'
-    // selezionato in app, passato da MainActivity); null = fascia
-    // oraria. Il pannello parte SEMPRE aperto: vedi DiarioLogic.
+    // Lotto 679 (E23): il pannello parte SEMPRE aperto.
+    // Lotto 732: nell'app il pasto iniziale e' quello della fascia
+    // oraria (MainActivity passa null); un valore esplicito serve
+    // solo alle fixture dei test screenshot: vedi DiarioLogic.
     initialPanelMealType: String? = null,
 ) {
     // Lotto 679 (E23, «ed e' sparita la chat»): il pannello NON parte

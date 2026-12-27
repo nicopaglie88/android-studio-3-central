@@ -1984,8 +1984,10 @@ class MainActivity : ComponentActivity() {
                         DiarioScreen(currentDiario,
                             selectedMealId = diarioViewModel.selectedMeal()?.backendId,
                             // Lotto 679 (E23): il pannello chat parte
-                            // aperto sul pasto gia' selezionato in app.
-                            initialPanelMealType = diarioViewModel.selectedMeal()?.mealType,
+                            // aperto. Lotto 732: NON si passa piu'
+                            // l'ultimo pasto usato — all'apertura
+                            // decide la fascia oraria (DiarioLogic).
+                            initialPanelMealType = null,
                             foodChatState = foodChatState,
                             onFoodChatAnalyze = { foodChatViewModel.analyze(it) },
                             onFoodChatAnalyzeFixed = { t, fixed -> foodChatViewModel.analyze(t, fixed) },
