@@ -42,6 +42,14 @@ import it.evoluzione.evo4.ui.theme.EvoTokens
  *   piu' grandi e leggibili (bodyMedium, non bodySmall).
  * Ogni scheda e' toccabile verso il dettaglio (rotte lotto 587).
  *
+ * ESSENZIALE (lotto 727, fronte E40-a, direttiva di Nicola
+ * 2026-12-27 15:43 + piano RICERCA-E40): Bilancio senza
+ * sottotitolo esplicativo, griglia a 2 celle (la terza cella
+ * «Assunte» duplicava la riga Assunte/Obiettivo) e macro FUORI
+ * dalla facciata — restano nel Diario, stessa rotta del tap
+ * Bilancio; dato non perso, solo spostato (progressive
+ * disclosure). Rimozioni dichiarate nel manifesto 727.
+ *
  * PIANO UNICO (lotto 703, fronte E2, misura di campo sulla 938
  * del 2026-12-27): la colonna radice NON scorre. Lo scorrimento
  * del lotto 630 (rete di sicurezza contro il taglio del blocco
@@ -88,9 +96,6 @@ fun DashboardScreen(
                     Text(DashboardLogic.deltaTag(sum?.deltaKcal),
                         style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Primary, fontWeight = FontWeight.Bold)
                 }
-                Text(DashboardLogic.BALANCE_SUBTITLE,
-                    style = MaterialTheme.typography.bodySmall, color = Color(0xFFB9C6D4), maxLines = 1,
-                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 Box(Modifier.fillMaxWidth().padding(top = 5.dp).height(DashboardLogic.VS_BAR_HEIGHT_DP.dp).clip(RoundedCornerShape(4.dp))
                     .background(Color.White.copy(alpha = 0.14f))) {
                     Box(Modifier.fillMaxWidth(DashboardLogic.intakeFraction(sum)).fillMaxHeight().clip(RoundedCornerShape(4.dp))
@@ -106,7 +111,6 @@ fun DashboardScreen(
                 Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     BalanceCell(DashboardLogic.BALANCE_CELL_LABELS[0], sum?.soFarKcal, Modifier.weight(1f))
                     BalanceCell(DashboardLogic.BALANCE_CELL_LABELS[1], sum?.projectedKcal, Modifier.weight(1f))
-                    BalanceCell(DashboardLogic.BALANCE_CELL_LABELS[2], sum?.intakeKcal, Modifier.weight(1f))
                 }
             } else {
                 // Riga compatta di attesa: mai N/D gigante (disegno 22).
@@ -116,13 +120,6 @@ fun DashboardScreen(
                     Text("Assunte finora ${fmtIntIT(sum.intakeKcal)} kcal",
                         style = MaterialTheme.typography.bodyMedium, color = Color.White, fontWeight = FontWeight.SemiBold)
                 }
-            }
-            if (sum != null) {
-                Spacer(Modifier.height(DashboardLogic.BILANCIO_SPACER_DP.dp))
-                HorizontalDivider(color = Color.White.copy(alpha = 0.13f))
-                MacroBar624("Proteine", sum.proteinG, sum.proteinGoalG, Color(0xFF4DA3E8))
-                MacroBar624("Carboidrati", sum.carbsG, sum.carbsGoalG, Color(0xFFE8B54D))
-                MacroBar624("Grassi", sum.fatG, sum.fatGoalG, Color(0xFFB07FE8))
             }
         }
         // ---- Statistiche: PESO | PASSI | DISTANZA ----
@@ -229,21 +226,6 @@ private fun StatTile(label: String, value: String, route: String, onNavigate: (S
             color = EvoTokens.SilverDim, fontWeight = FontWeight.Bold)
         Text(value, style = MaterialTheme.typography.titleLarge, color = Color.White, fontWeight = FontWeight.ExtraBold, maxLines = 1,
             overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-    }
-}
-
-/** Macro a riga piena (disegno 22): nome e valore sulla stessa riga, barra sotto. */
-@Composable
-private fun MacroBar624(name: String, takenG: Double, goalG: Int, color: Color) {
-    Row(Modifier.fillMaxWidth().padding(top = DashboardLogic.MACRO_BAR_TOP_DP.dp),
-        horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-        Text(name, style = MaterialTheme.typography.bodyMedium, color = Color(0xFFE6EDF5))
-        Text(DashboardLogic.macroText(takenG, goalG), style = MaterialTheme.typography.bodyMedium,
-            color = Color.White, fontWeight = FontWeight.SemiBold)
-    }
-    Box(Modifier.fillMaxWidth().padding(top = 3.dp).height(6.dp).clip(RoundedCornerShape(3.dp)).background(Color.White.copy(alpha = 0.16f))) {
-        Box(Modifier.fillMaxWidth(DashboardLogic.macroFraction(takenG, goalG)).fillMaxHeight()
-            .clip(RoundedCornerShape(3.dp)).background(color))
     }
 }
 

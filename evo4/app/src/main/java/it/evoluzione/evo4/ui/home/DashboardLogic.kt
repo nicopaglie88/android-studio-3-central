@@ -172,9 +172,13 @@ object DashboardLogic {
         // Obiettivo a UNA riga (16), celle con etichetta corta a
         // UNA riga (valore 20 + etichetta 16 = 36), chip Peso a
         // UNA riga (18) e sparkline bassa (SPARK_HEIGHT_DP).
-        val bilancio = BILANCIO_V_PADDING_DP * 2 + 16 + 40 + 16 +
-            (5 + VS_BAR_HEIGHT_DP) + 16 + 36 + 1 +
-            3 * (MACRO_BAR_TOP_DP + 18 + 6)
+        // Lotto 727 (E40-a): Bilancio essenziale — niente
+        // sottotitolo (16), niente terza cella duplicata, niente
+        // macro in facciata (divisore 1 + 3 barre macro): restano
+        // etichetta 16 + riga delta 40 + barra (5+altezza) + riga
+        // Assunte/Obiettivo 16 + griglia 2 celle 36.
+        val bilancio = BILANCIO_V_PADDING_DP * 2 + 16 + 40 +
+            (5 + VS_BAR_HEIGHT_DP) + 16 + 36
         val rowWeightSteps = TILE_PADDING_DP * 2 + 16 + 28 +
             (3 + SPARK_HEIGHT_DP) + (3 + 18)
         val rowMinutesHealth = (TILE_PADDING_DP * 2 + 16 + 22) +
@@ -217,14 +221,19 @@ object DashboardLogic {
     // su 2 righe ciascuna (~130-160 dp di sforamento). Ora: una
     // riga sola per sottotitolo, una riga sola Assunte/Obiettivo,
     // etichette corte a riga singola. ----
-    const val BALANCE_SUBTITLE: String = "Dispendio presunto − assunte"
-
     /** Riga unica sotto la barra: «Assunte 0 · Obiettivo 2.203 kcal». */
     fun intakeObjectiveText(intakeKcal: Double, projectedKcal: Double?): String =
         "Assunte ${fmtIntIT(intakeKcal)} · Obiettivo ${projectedKcal?.let { fmtIntIT(it) } ?: "N/D"} kcal"
 
-    /** Etichette corte delle 3 celle statistiche del Bilancio, a riga singola. */
-    val BALANCE_CELL_LABELS: List<String> = listOf("Consumate", "Presunte", "Assunte")
+    /**
+     * Etichette corte delle celle statistiche del Bilancio, a riga
+     * singola. Lotto 727 (E40-a): celle da 3 a 2 — la cella
+     * «Assunte» duplicava la riga Assunte/Obiettivo qui sopra.
+     * Il vecchio sottotitolo esplicativo BALANCE_SUBTITLE e' stato
+     * rimosso con la facciata essenziale (numero+contesto, niente
+     * spiegazioni lunghe).
+     */
+    val BALANCE_CELL_LABELS: List<String> = listOf("Consumate", "Presunte")
 
     /** Bilancio calcolabile solo con motore completo (delta, finora e presunto presenti). */
     fun balanceAvailable(sum: DashboardSummary?): Boolean =

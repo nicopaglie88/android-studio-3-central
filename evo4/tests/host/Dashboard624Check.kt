@@ -49,7 +49,9 @@ fun main() {
     ck624(!screen.contains("Allenamento attivo ·") && !screen.contains("Block.ACTIVE_WORKOUT"), "banner allenamento attivo TOLTO dalla Dashboard")
     ck624(!screen.contains("RingBox") && !screen.contains("drawArc"), "anello Bilancio TOLTO")
     ck624(screen.contains("DashboardLogic.BALANCE_LABEL") && screen.contains("DashboardLogic.balancePendingText"), "bilancio 22 dalla logica")
-    ck624(screen.contains("DashboardLogic.sleepHealthLines") && screen.contains("MacroBar624"), "sonno-salute e macro 22 in schermata")
+    // Lotto 727 (E40-a): macro FUORI dalla facciata (restano nel
+    // Diario, rotta del tap Bilancio); resta il sonno-salute.
+    ck624(screen.contains("DashboardLogic.sleepHealthLines") && !screen.contains("MacroBar624"), "sonno-salute in schermata, macro spostate nel dettaglio (E40-a)")
     ck624(DashboardLogic.BALANCE_LABEL == "BILANCIO DI OGGI", "etichetta bilancio")
     println("Dashboard624Check OK")
 }

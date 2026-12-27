@@ -16,12 +16,13 @@ fun ck647(cond: Boolean, msg: String) { if (!cond) throw AssertionError("Dashboa
  * compatte a riga singola e la fixture/sentinella rigorose.
  */
 fun main() {
-    // (a) Bilancio compatto a righe singole
-    ck647(DashboardLogic.BALANCE_SUBTITLE.length <= 38,
-        "sottotitolo Bilancio corto a una riga: '${DashboardLogic.BALANCE_SUBTITLE}'")
+    // (a) Bilancio compatto a righe singole.
+    // Lotto 727 (E40-a): sottotitolo esplicativo RIMOSSO dalla
+    // facciata e celle da 3 a 2 (la terza duplicava la riga
+    // Assunte/Obiettivo) — asserzioni aggiornate al piano.
     val ao = DashboardLogic.intakeObjectiveText(0.0, 2203.0)
     ck647(ao == "Assunte 0 · Obiettivo 2.203 kcal", "riga unica Assunte/Obiettivo: '$ao'")
-    ck647(DashboardLogic.BALANCE_CELL_LABELS == listOf("Consumate", "Presunte", "Assunte"),
+    ck647(DashboardLogic.BALANCE_CELL_LABELS == listOf("Consumate", "Presunte"),
         "etichette statistiche corte a riga singola: ${DashboardLogic.BALANCE_CELL_LABELS}")
 
     // (b) Tessera Peso: sparkline piu' bassa, chip corta a riga singola
@@ -35,7 +36,7 @@ fun main() {
 
     // Schermata: nessuna riga del Bilancio/Peso puo' andare a capo
     val screen = File("app/src/main/java/it/evoluzione/evo4/ui/home/DashboardScreen.kt").readText()
-    ck647(screen.contains("DashboardLogic.BALANCE_SUBTITLE"), "sottotitolo dalla logica, non testo lungo in schermata")
+    ck647(!screen.contains("BALANCE_SUBTITLE"), "sottotitolo esplicativo fuori dalla facciata (E40-a)")
     ck647(!screen.contains("A fine giornata: dispendio presunto"), "vecchio sottotitolo a 2 righe rimosso")
     ck647(!screen.contains("Obiettivo automatico"), "vecchia riga Obiettivo a capo rimossa")
     ck647(!screen.contains("BalanceCell(\"Consumate finora\"") && !screen.contains("BalanceCell(\"Presunte fine giornata\""),
