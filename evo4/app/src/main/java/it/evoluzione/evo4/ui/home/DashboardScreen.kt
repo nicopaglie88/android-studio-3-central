@@ -179,19 +179,30 @@ fun DashboardScreen(
         ) {
             Text("MINUTI ATTIVI", style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 1.3.sp),
                 color = Color(0xFFE8B54D), fontWeight = FontWeight.Bold, maxLines = 1)
+            // Lotto 768 (E50, quadro C.1): tre gruppi a peso uguale,
+            // niente freccia in coda (rimozione dichiarata nel
+            // manifesto 768-769; la tessera resta toccabile) — il
+            // terzo valore «Ore attive» non viene piu' tagliato.
             Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-                Icon(Icons.Filled.Favorite, contentDescription = "Cardio", tint = Color(0xFFE5484D), modifier = Modifier.size(20.dp))
-                Text("Cardio ${DashboardLogic.minutesText(sum?.cardioMin)}",
-                    style = MaterialTheme.typography.bodyLarge, color = Color.White, fontWeight = FontWeight.Bold, maxLines = 1)
-                Icon(Icons.Filled.FitnessCenter, contentDescription = "Pesi", tint = Color(0xFF2FCE7E), modifier = Modifier.size(20.dp))
-                Text("Pesi ${DashboardLogic.minutesText(sum?.strengthMin)}",
-                    style = MaterialTheme.typography.bodyLarge, color = Color.White, fontWeight = FontWeight.Bold, maxLines = 1)
-                Icon(Icons.Filled.DirectionsWalk, contentDescription = "Ore attive", tint = EvoTokens.Silver, modifier = Modifier.size(20.dp))
-                Text(DashboardLogic.activeHoursText(sum?.activeTotalMin),
-                    style = MaterialTheme.typography.bodyLarge, color = Color.White, fontWeight = FontWeight.Bold, maxLines = 1)
-                Spacer(Modifier.weight(1f))
-                Text("›", color = EvoTokens.Primary, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge)
+                horizontalArrangement = Arrangement.spacedBy(DashboardLogic.MINUTES_ROW_GAP_DP.dp)) {
+                Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Icon(Icons.Filled.Favorite, contentDescription = "Cardio", tint = Color(0xFFE5484D), modifier = Modifier.size(DashboardLogic.MINUTES_ICON_DP.dp))
+                    Text("Cardio ${DashboardLogic.minutesText(sum?.cardioMin)}",
+                        style = MaterialTheme.typography.bodyMedium, color = Color.White, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                }
+                Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Icon(Icons.Filled.FitnessCenter, contentDescription = "Pesi", tint = Color(0xFF2FCE7E), modifier = Modifier.size(DashboardLogic.MINUTES_ICON_DP.dp))
+                    Text("Pesi ${DashboardLogic.minutesText(sum?.strengthMin)}",
+                        style = MaterialTheme.typography.bodyMedium, color = Color.White, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                }
+                Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Icon(Icons.Filled.DirectionsWalk, contentDescription = "Ore attive", tint = EvoTokens.Silver, modifier = Modifier.size(DashboardLogic.MINUTES_ICON_DP.dp))
+                    Text(DashboardLogic.activeHoursText(sum?.activeTotalMin),
+                        style = MaterialTheme.typography.bodyMedium, color = Color.White, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                }
             }
         }
         // ---- SONNO · SALUTE a tutta larghezza: due righe piene ----

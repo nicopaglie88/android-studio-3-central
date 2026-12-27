@@ -295,6 +295,12 @@ object DashboardLogic {
     /** Righe della tessera MINUTI ATTIVI: icona+nomi (mockup A, sostituisce «solo icone» per questa tessera). */
     val MINUTES_ROW_LABELS: List<String> = listOf("Cardio", "Pesi", "Ore attive")
 
+    /** Lotto 768 (E50, quadro C.1): gap e icona della riga minuti —
+     * con gap 18dp e freccia in coda il terzo valore («2h48») veniva
+     * tagliato a «2h» sulla 986; i tre gruppi stanno a peso uguale. */
+    const val MINUTES_ROW_GAP_DP: Int = 8
+    const val MINUTES_ICON_DP: Int = 18
+
     /** Ore attive dal totale minuti attivi del giorno: formato «0h56»; assente = «—». */
     fun activeHoursText(totalMin: Double?): String {
         if (totalMin == null) return "—"
