@@ -91,7 +91,6 @@ android {
         htmlReport true
         xmlReport true
         textReport true
-        textOutput 'stdout'
     }
 }
 dependencies {
