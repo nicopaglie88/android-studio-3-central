@@ -9,10 +9,10 @@ import it.evoluzione.evo4.ui.storici.*
  */
 fun main() {
     check(storiciCoverageText(emptyList()) == null) { "nessuna data: null" }
-    check(storiciCoverageText(listOf("2026-12-20")) == "del 2026-12-20") { "un giorno solo" }
+    check(storiciCoverageText(listOf("2026-12-20")) == "del dom 20 dic 2026") { "un giorno solo: ${storiciCoverageText(listOf("2026-12-20"))}" }
     check(storiciCoverageText(listOf("2026-12-20", "2026-11-05", "2026-12-01")) ==
-        "dal 2026-11-05 al 2026-12-20") { "intervallo ordinato" }
-    check(storiciCoverageText(listOf("non-una-data", "2026-12-20")) == "del 2026-12-20") {
+        "dal gio 5 nov 2026 al dom 20 dic 2026") { "intervallo ordinato: ${storiciCoverageText(listOf("2026-12-20", "2026-11-05", "2026-12-01"))}" }
+    check(storiciCoverageText(listOf("non-una-data", "2026-12-20")) == "del dom 20 dic 2026") {
         "date non ISO ignorate" }
 
     fun snap(date: String, vararg vals: Pair<String, Double>) = DaySnapshot.from(
@@ -20,12 +20,12 @@ fun main() {
     val state = buildStorici(
         listOf(snap("2026-11-05", "weight_kg" to 90.0), snap("2026-12-20", "weight_kg" to 88.0)),
         emptyMap(), emptyList())
-    check(state.headerText.contains("dal 2026-11-05 al 2026-12-20")) {
+    check(state.headerText.contains("dal gio 5 nov 2026 al dom 20 dic 2026")) {
         "testata con copertura: ${state.headerText}" }
 
     val empty = buildStorici(emptyList(), emptyMap(), emptyList())
     check(empty.headerText == "Nessuno storico ancora presente su questo dispositivo") {
         "vuoto invariato: ${empty.headerText}" }
 
-    println("StoriciCoverage572Check OK: copertura dal 2026-11-05 al 2026-12-20 in testata, giorno singolo e vuoto onesti")
+    println("StoriciCoverage572Check OK (aggiornato E52/780: date italiane): copertura in testata, giorno singolo e vuoto onesti")
 }

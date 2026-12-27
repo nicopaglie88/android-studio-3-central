@@ -4,8 +4,12 @@ import it.evoluzione.evo4.data.model.DayDiary
 import it.evoluzione.evo4.data.model.DaySnapshot
 import it.evoluzione.evo4.data.model.SessionStatus
 import it.evoluzione.evo4.data.model.WorkoutSessionRecord
+import it.evoluzione.evo4.ui.diario.mealTypeLabel
 import it.evoluzione.evo4.ui.home.fmtDecIT
 import it.evoluzione.evo4.ui.home.fmtIntIT
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 /**
  * Logica pura della sezione «Storici» (SPEC-HOME §2.8, voce di Altro):
@@ -32,11 +36,16 @@ data class StoriciUiState(
  * giorno = «del <data>»; nessuna data = null (nessuna copertura da
  * dichiarare). Date non ISO vengono ignorate, mai mostrate grezze.
  */
+/** Data ISO → formato italiano «dom 27 dic 2026» (stesso pattern di Home); non ISO = testo invariato, mai inventato (E52/C.7). */
+fun storiciDateIT(iso: String): String =
+    runCatching { LocalDate.parse(iso).format(DateTimeFormatter.ofPattern("EEE d MMM uuuu", Locale.ITALIAN)) }
+        .getOrDefault(iso)
+
 fun storiciCoverageText(dates: List<String>): String? {
     val valid = dates.filter { runCatching { java.time.LocalDate.parse(it) }.isSuccess }.sorted()
     if (valid.isEmpty()) return null
-    return if (valid.first() == valid.last()) "del ${valid.first()}"
-    else "dal ${valid.first()} al ${valid.last()}"
+    return if (valid.first() == valid.last()) "del ${storiciDateIT(valid.first())}"
+    else "dal ${storiciDateIT(valid.first())} al ${storiciDateIT(valid.last())}"
 }
 
 fun buildStorici(
@@ -51,16 +60,18 @@ fun buildStorici(
         .sortedByDescending { it.first }
     val misureRows = weights.mapIndexed { i, (date, kg) ->
         val prev = weights.getOrNull(i + 1)?.second
-        StoriciRow(date, "${fmtDecIT(kg)} kg",
+        StoriciRow(storiciDateIT(date), "${fmtDecIT(kg)} kg",
             prev?.let { "variazione ${fmtDecIT(kg - it)} kg sulla pesata precedente" })
     }
 
-    // Pasti: tutti i pasti registrati, data desc; a parita' di data, ordine del diario.
+    // Pasti: solo pasti con almeno una voce (T6-07/E52: un pasto vuoto non e'
+    // storico), data desc; a parita' di data, ordine del diario.
     val mealRows = diariesByDate.values
         .flatMap { it.meals }
+        .filter { it.items.isNotEmpty() }
         .sortedByDescending { it.mealDate }
         .map { meal ->
-            StoriciRow("${meal.mealDate} · ${meal.mealType}", "${fmtIntIT(meal.totalCaloriesKcal)} kcal",
+            StoriciRow("${storiciDateIT(meal.mealDate)} · ${mealTypeLabel(meal.mealType)}", "${fmtIntIT(meal.totalCaloriesKcal)} kcal",
                 "P ${fmtIntIT(meal.totalProteinG)}g · C ${fmtIntIT(meal.totalCarbohydrateG)}g · G ${fmtIntIT(meal.totalFatG)}g · ${meal.items.size} voci")
         }
 
@@ -69,7 +80,7 @@ fun buildStorici(
         .filter { it.status == SessionStatus.COMPLETED }
         .sortedByDescending { it.sessionDate }
         .map { s ->
-            StoriciRow("${s.sessionDate} · ${s.planDayLabel ?: "Seduta libera"}",
+            StoriciRow("${storiciDateIT(s.sessionDate)} · ${s.planDayLabel ?: "Seduta libera"}",
                 "volume ${fmtIntIT(s.totalVolumeKg)} kg",
                 "${s.completedSets}/${s.totalSets} serie completate")
         }

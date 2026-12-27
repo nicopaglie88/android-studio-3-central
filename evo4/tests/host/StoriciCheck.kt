@@ -14,7 +14,7 @@ fun main() {
         snap("2026-12-18", "weight_kg" to 82.4, "steps" to 24110.0),
         snap("2026-12-17", "steps" to 5000.0), // nessun peso: non deve comparire nelle misure
     )
-    val pranzo = FoodMealRecord("m1", "2026-12-14", "pranzo", "app", null, "m1",
+    val pranzo = FoodMealRecord("m1", "2026-12-14", "lunch", "app", null, "m1",
         listOf(FoodItemRecord("Pasta", 100.0, "g", 472.0, 35.9, 60.0, 10.0, null, null)))
     val diaries = mapOf("2026-12-14" to DayDiary("2026-12-14", listOf(pranzo)))
 
@@ -31,13 +31,13 @@ fun main() {
     val state = buildStorici(snapshots, diaries, sessions)
     check(state.sections.map { it.title } == listOf("Misure", "Pasti", "Allenamenti")) { "sezioni: ${state.sections}" }
     val misure = state.sections[0].rows
-    check(misure.size == 2 && misure[0].label == "2026-12-18" && misure[0].value == "82,4 kg") { "misure desc solo pesate: $misure" }
+    check(misure.size == 2 && misure[0].label == "ven 18 dic 2026" && misure[0].value == "82,4 kg") { "misure desc solo pesate: $misure" }
     check(misure[0].note!!.contains("-0,5") || misure[0].note!!.contains("0,5")) { "variazione: ${misure[0].note}" }
     check(misure[1].note == null) { "prima pesata senza variazione: ${misure[1]}" }
     val pasti = state.sections[1].rows
-    check(pasti.size == 1 && pasti[0].value == "472 kcal" && pasti[0].label.contains("pranzo")) { "pasti: $pasti" }
+    check(pasti.size == 1 && pasti[0].value == "472 kcal" && pasti[0].label.contains("Pranzo")) { "pasti: $pasti" }
     val all = state.sections[2].rows
-    check(all.size == 1 && all[0].label.contains("2026-12-15") && all[0].note == "1/2 serie completate") { "solo completate: $all" }
+    check(all.size == 1 && all[0].label.contains("15 dic 2026") && all[0].note == "1/2 serie completate") { "solo completate: $all" }
     check(state.headerText.contains("2 pesate") && state.headerText.contains("1 pasti") && state.headerText.contains("1 allenamenti")) {
         "header conteggi: ${state.headerText}"
     }
