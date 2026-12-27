@@ -536,8 +536,11 @@ fun buildChatMeal(id: String, mealDate: String, mealType: String, lines: List<Fo
         }
         // Lotto 796 (E64): voce Gemini CONFERMATA con spunta DB =
         // entra nel database personale marcata come stima confermata.
-        if (line.saveToDb && line.matched == null && line.geminiConfirmed && line.geminiPer100 != null) {
-            newFoods += line.geminiPer100.copy(brand = "stima Gemini confermata")
+        // Lotto 798: valore confermato estratto in una val nominata —
+        // la condizione resta a 3 clausole (detekt ComplexCondition).
+        val confirmedGemini = if (line.geminiConfirmed) line.geminiPer100 else null
+        if (line.saveToDb && line.matched == null && confirmedGemini != null) {
+            newFoods += confirmedGemini.copy(brand = "stima Gemini confermata")
         }
     }
     if (meal.items.isEmpty()) {
