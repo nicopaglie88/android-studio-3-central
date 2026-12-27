@@ -45,6 +45,13 @@ data class EnergyBalance(
      * Il ripiego va dichiarato in vista, mai spacciato per attive reali.
      */
     val activeFromTotalFallback: Boolean = false,
+    /**
+     * Lotto 692 (E43): kcal delle sessioni incluse nelle attive
+     * (metricsSummary Google via codice exercise_calories_kcal);
+     * 0 quando la fonte sessioni non c'e'. Dichiarate, mai nascoste
+     * dentro activeKcal senza traccia.
+     */
+    val exerciseKcal: Double = 0.0,
 )
 
 /**
@@ -112,6 +119,81 @@ fun computeEnergyBalance(
 
 /** BMR arrotondato per la vista (kcal intere). */
 fun EnergyBalance.bmrRounded(): Long = bmrKcal.roundToLong()
+
+/**
+ * Lotto 692 (E43, fuga classe dati del 2026-12-27): kcal attive
+ * EFFICACI = aggregato Health Connect + kcal delle sessioni. Le due
+ * fonti sono DISGIUNTE per costruzione, provato dall'audit numeri sui
+ * dati reali: l'aggregato HC ActiveCaloriesBurnedRecord NON contiene
+ * le kcal delle sessioni Fitbit (oggi ≈247 contro 1.226 di sessioni),
+ * e le sessioni portano le loro kcal in metricsSummary.caloriesKcal
+ * (codice server exercise_calories_kcal). Sommarle non e' un doppio
+ * conteggio; NON sommarle perdeva ~1.226 kcal al giorno.
+ * Null se entrambe le fonti mancano o un valore e' invalido:
+ * mai attive inventate.
+ */
+fun effectiveActiveKcal(activeKcal: Double?, exerciseKcal: Double?): Double? {
+    if (activeKcal != null && (!activeKcal.isFinite() || activeKcal < 0)) return null
+    if (exerciseKcal != null && (!exerciseKcal.isFinite() || exerciseKcal < 0)) return null
+    if (activeKcal == null && exerciseKcal == null) return null
+    return (activeKcal ?: 0.0) + (exerciseKcal ?: 0.0)
+}
+
+/**
+ * Lotto 692 (E43+E45) — motore completo con le kcal sessioni:
+ * - attive HC presenti: percorso primario sulle attive efficaci
+ *   (HC + sessioni), flag ripiego false;
+ * - HC assente, sessioni presenti e totale presente COERENTE
+ *   (totale >= BMR pro-rata + sessioni, guardia E45): ripiego
+ *   dichiarato dalle totali — le derivate contengono gia' le sessioni
+ *   implicitamente, che NON si risommano;
+ * - HC assente, sessioni presenti, totale assente o incoerente:
+ *   percorso primario sulle sole sessioni (fonte reale);
+ * - nessuna fonte: percorso storico 622 (riplego da totali coerenti
+ *   con la sola pro-rata) o null onesto.
+ */
+fun computeEnergyBalanceWithExercise(
+    weightKg: Double?,
+    heightCm: Int?,
+    birthYear: Int?,
+    sex: String?,
+    referenceIso: String,
+    nowMinutesOfDay: Int,
+    activeKcal: Double?,
+    exerciseKcal: Double?,
+    totalKcal: Double?,
+    fatPercent: Double? = null,
+): EnergyBalance? {
+    val ex = exerciseKcal?.takeIf { it.isFinite() && it >= 0 }
+    if (activeKcal != null) {
+        val eff = effectiveActiveKcal(activeKcal, ex) ?: return null
+        val bal = computeEnergyBalance(weightKg, heightCm, birthYear, sex, referenceIso,
+            nowMinutesOfDay, eff, fatPercent) ?: return null
+        return bal.copy(exerciseKcal = ex ?: 0.0)
+    }
+    if (ex != null && totalKcal != null) {
+        val bmr = mifflinStJeorBmr(weightKg, heightCm, ageYearsAt(birthYear, referenceIso), sex)
+        if (bmr != null) {
+            val minutes = nowMinutesOfDay.coerceIn(0, 1440)
+            val coherent = totalKcal.isFinite() && totalKcal >= bmr * minutes / 1440.0 + ex
+            if (coherent) {
+                val fb = computeEnergyBalanceWithTotalFallback(weightKg, heightCm, birthYear,
+                    sex, referenceIso, nowMinutesOfDay, null, totalKcal, fatPercent)
+                if (fb != null) return fb.copy(exerciseKcal = ex)
+            }
+        }
+        val bal = computeEnergyBalance(weightKg, heightCm, birthYear, sex, referenceIso,
+            nowMinutesOfDay, ex, fatPercent) ?: return null
+        return bal.copy(exerciseKcal = ex)
+    }
+    if (ex != null) {
+        val bal = computeEnergyBalance(weightKg, heightCm, birthYear, sex, referenceIso,
+            nowMinutesOfDay, ex, fatPercent) ?: return null
+        return bal.copy(exerciseKcal = ex)
+    }
+    return computeEnergyBalanceWithTotalFallback(weightKg, heightCm, birthYear, sex,
+        referenceIso, nowMinutesOfDay, null, totalKcal, fatPercent)
+}
 
 /**
  * Lotto 622 — kcal attive RICAVATE dalle kcal totali cumulative del

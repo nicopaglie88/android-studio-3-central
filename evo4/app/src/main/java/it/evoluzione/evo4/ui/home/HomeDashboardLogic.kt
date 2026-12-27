@@ -333,16 +333,22 @@ fun buildDashboard(
     // Lotto 623: kcal totali del giorno in vista, per il ripiego
     // dichiarato del motore (lotto 622) quando le attive reali mancano.
     val totalKcalLatest = dayOf("total_calories_kcal")
+    // Lotto 692 (E43): kcal delle sessioni del giorno in vista
+    // (exercise_calories_kcal, somma server dei metricsSummary Google):
+    // entrano nelle attive efficaci del motore, disgiunte dall'aggregato
+    // Health Connect — senza, le Presunte perdevano le sessioni intere.
+    val exerciseKcalLatest = dayOf("exercise_calories_kcal")
     // Data del dato che alimenta davvero il motore: attive se reali,
     // totali se il motore e' sul ripiego dichiarato.
-    val energyDate = activeKcalLatest?.date ?: totalKcalLatest?.date
+    val energyDate = activeKcalLatest?.date ?: exerciseKcalLatest?.date ?: totalKcalLatest?.date
     val energyBalance: EnergyBalance? = if (exactDate == null) {
-        computeEnergyBalanceWithTotalFallback(
+        computeEnergyBalanceWithExercise(
             weightKg = weight?.value,
             heightCm = heightCm, birthYear = birthYear, sex = sex,
             referenceIso = referenceIso,
             nowMinutesOfDay = nowMinutesOfDay ?: 0,
             activeKcal = activeKcalLatest?.value,
+            exerciseKcal = exerciseKcalLatest?.value,
             totalKcal = totalKcalLatest?.value,
             fatPercent = fatLatest?.value,
         )
