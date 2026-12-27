@@ -4,14 +4,14 @@
 # troppo lunghe, eccezioni generiche, codice morto evidente. Niente regole
 # di formattazione: nessuna formattazione automatica retroattiva di massa.
 #
-# STATO (2026-12-27): il plugin detekt NON e' ancora applicato in
-# app/build.gradle. Motivo provato e registrato in FRONTI E28: la tabella
-# di compatibilita' detekt (via Context7) da' detekt 1.23.8 provato con
-# Kotlin 2.0.21 / AGP 8.8.1 / Gradle 8.12.1, mentre il repo e' a
-# Kotlin 2.2.21 / AGP 9.1.1 / Gradle 9.3.1; detekt 2.0.0-alpha.3 combacia
-# con Gradle/AGP ma e' un'alpha provata con Kotlin 2.3.21. Il plugin si
-# introduce nel lotto che genera e committa la baseline
-# (detekt-baseline.xml), insieme all'aggancio ai task che la CI lancia.
+# STATO (2026-12-27, lotto 733): il plugin detekt 1.23.8 E' applicato in
+# app/build.gradle, con questa config e baseline dichiarata in
+# config/detekt/detekt-baseline.xml. La baseline non e' ancora nel repo:
+# la genera il job CI manuale static-analysis-baseline e si committa in
+# un lotto separato e dichiarato; finche' manca, l'aggancio di detekt a
+# assembleDebug/verifyRoborazziDebug resta inattivo (condizione in
+# build.gradle). Compatibilita' 1.23.8 con Kotlin 2.2.21 / AGP 9.1.1 /
+# Gradle 9.3.1: prova alla CI sul push del lotto 733 (vedi FRONTI E28).
 build:
   maxIssues: 0
 

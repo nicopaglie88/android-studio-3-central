@@ -5,6 +5,11 @@ plugins {
     // Categoria A (SPEC-CATEGORIA-A-TEST-VISIVI, sonda lotto 635): test
     // visivi Roborazzi su Robolectric, solo test JVM (src/test).
     id 'io.github.takahirom.roborazzi' version '1.84.0'
+    // Analisi statica (fronte E28, metodo J, SPEC-08, lotto 733):
+    // detekt 1.23.8 applicato come prescritto dall'assegnazione E28;
+    // compatibilita' con Kotlin 2.2.21/AGP 9.1.1/Gradle 9.3.1 provata
+    // dalla CI sul push (il plugin si applica in configurazione).
+    id 'io.gitlab.arturbosch.detekt' version '1.23.8'
 }
 // Chiave per-progetto Supabase: SOLO da proprieta' Gradle o env, mai nel sorgente.
 // Senza valore resta "" e l'app parte non collegata (RemoteSourceFactory -> NotConnected).
@@ -73,17 +78,15 @@ android {
     // Robolectric (test visivi Categoria A): servono le risorse Android
     // negli unit test JVM.
     testOptions { unitTests { includeAndroidResources = true } }
-    // Analisi statica (fronte E28, metodo J, SPEC-08, lotto 708): Android
-    // Lint configurato con report completi e abortOnError. In questo
-    // lotto lint NON e' agganciato a assembleDebug/verifyRoborazziDebug
-    // e NON referenzia una baseline: la baseline (lint-baseline.xml) non
-    // esiste ancora, non e' generabile sulla VM di sviluppo (il daemon
-    // Gradle non parte) e un primo run con baseline assente la crea
-    // FALLENDO per costruzione. Aggancio + baseline committata = lotto
-    // separato dichiarato in FRONTI E28, stessa disciplina degli ori.
-    // Configurazione detekt (solo regole a basso rumore) in
-    // config/detekt/detekt.yml; plugin detekt non ancora applicato per
-    // compatibilita' di versioni (vedi FRONTI E28).
+    // Analisi statica (fronte E28, metodo J, SPEC-08, lotti 708+733):
+    // Android Lint con report completi, abortOnError e baseline
+    // dichiarata (app/lint-baseline.xml, percorso atteso dal job CI
+    // manuale static-analysis-baseline). La baseline NON e' ancora nel
+    // repo: non e' generabile sulla VM di sviluppo (il daemon Gradle
+    // non parte, evidenza lotto 708) e un primo run con baseline
+    // assente la crea FALLENDO per costruzione; la genera il job CI
+    // dedicato e si committa in un lotto separato e dichiarato, stessa
+    // disciplina degli ori (metodo C).
     lint {
         abortOnError true
         warningsAsErrors false
@@ -91,6 +94,37 @@ android {
         htmlReport true
         xmlReport true
         textReport true
+        baseline file('lint-baseline.xml')
+    }
+}
+
+// detekt (fronte E28, lotto 733): config a basso rumore del lotto 708
+// (config/detekt/detekt.yml, percorso dalla radice del progetto) e
+// baseline dichiarata in config/detekt/detekt-baseline.xml — percorso
+// atteso dal job CI static-analysis-baseline, che la genera con
+// «detekt --create-baseline». Baseline non ancora nel repo (vedi sopra).
+detekt {
+    config.setFrom(files("$rootDir/config/detekt/detekt.yml"))
+    baseline = file("$rootDir/config/detekt/detekt-baseline.xml")
+}
+
+// Aggancio ai task che la CI lancia (SPEC-08, lotto 733): assembleDebug
+// e verifyRoborazziDebug dipendono da detekt/lintDebug SOLO quando la
+// rispettiva baseline e' presente nel repo. Senza baseline committata
+// l'aggancio renderebbe rossa la CI per costruzione (lint crea la
+// baseline e aborta; detekt con maxIssues 0 fallisce sui rilievi
+// esistenti): a baseline committate l'aggancio si attiva da solo e da
+// li' ogni problema NUOVO introdotto da un lotto fa fallire la build.
+afterEvaluate {
+    def detektBaselinePresente = file("$rootDir/config/detekt/detekt-baseline.xml").exists()
+    def lintBaselinePresente = file('lint-baseline.xml').exists()
+    tasks.matching { it.name == 'assembleDebug' || it.name == 'verifyRoborazziDebug' }.configureEach { taskAnalisi ->
+        if (detektBaselinePresente) {
+            taskAnalisi.dependsOn tasks.named('detekt')
+        }
+        if (lintBaselinePresente) {
+            taskAnalisi.dependsOn tasks.named('lintDebug')
+        }
     }
 }
 dependencies {

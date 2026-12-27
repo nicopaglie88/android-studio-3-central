@@ -1,16 +1,18 @@
 #!/usr/bin/env python3
-"""Lotto 708 (E28, metodo J): verifica host dei prerequisiti di analisi
-statica. Controlla che:
-- config/detekt/detekt.yml sia YAML valido, dichiari maxIssues 0 e attivi
-  SOLO ruleset a basso rumore (complexity, exceptions, style limitato a
-  codice morto, potential-bugs spento sulle regole non dichiarate);
-- app/build.gradle contenga il blocco lint con abortOnError e i report,
-  NON agganci lint a assembleDebug in questo lotto e NON referenzi una
-  baseline inesistente (stato onesto dichiarato in FRONTI E28);
-- il plugin detekt NON sia applicato (decisione di compatibilita'
-  registrata: 1.23.8 vs Kotlin 2.2.21/AGP 9.1.1; 2.0 alpha);
-- nessuna baseline finta esista nel repo (lint-baseline.xml /
-  detekt-baseline.xml assenti finche' non generati da un run reale).
+"""E28 (metodo J, SPEC-08): verifica host del cablaggio di analisi statica.
+
+Stato atteso dopo il lotto 733 (assegnazione E28 del 2026-12-27 16:08):
+- config/detekt/detekt.yml valido, maxIssues 0, solo ruleset a basso
+  rumore (come dal lotto 708);
+- app/build.gradle: plugin detekt 1.23.8 applicato; blocco detekt con
+  config dalla radice e baseline in config/detekt/detekt-baseline.xml
+  (percorso atteso dal job CI static-analysis-baseline); blocco lint
+  con abortOnError, report e baseline file('lint-baseline.xml');
+  aggancio di detekt/lintDebug a assembleDebug/verifyRoborazziDebug
+  presente e CONDIZIONATO all'esistenza delle baseline;
+- nessuna baseline finta nel repo: le baseline le genera il job CI
+  dedicato e si committano in un lotto separato e dichiarato;
+- regressione lotto 715: mai 'textOutput' nel blocco lint (AGP 9).
 """
 import pathlib
 import sys
@@ -41,17 +43,26 @@ check(style.get("UnusedPrivateMember", {}).get("active") is True, "detekt.yml: U
 check(style.get("UnusedImports", {}).get("active") is not True, "detekt.yml: UnusedImports deve restare spenta (rumore)")
 
 gradle = (ROOT / "app/build.gradle").read_text()
+plugins_block = gradle.split("plugins {")[1].split("}")[0]
+check("io.gitlab.arturbosch.detekt" in plugins_block, "build.gradle: plugin detekt assente dal blocco plugins")
+check("1.23.8" in plugins_block, "build.gradle: versione detekt 1.23.8 non dichiarata nel blocco plugins")
+check("detekt {" in gradle, "build.gradle: blocco detekt assente")
+check('config.setFrom(files("$rootDir/config/detekt/detekt.yml"))' in gradle, "build.gradle: detekt config non punta a config/detekt/detekt.yml dalla radice")
+check('baseline = file("$rootDir/config/detekt/detekt-baseline.xml")' in gradle, "build.gradle: baseline detekt non dichiarata in config/detekt/detekt-baseline.xml")
 check("lint {" in gradle, "build.gradle: blocco lint assente")
 check("abortOnError true" in gradle, "build.gradle: lint abortOnError assente")
 check("xmlReport true" in gradle, "build.gradle: lint xmlReport assente")
+check("baseline file('lint-baseline.xml')" in gradle, "build.gradle: baseline lint non dichiarata (app/lint-baseline.xml)")
 check("textOutput" not in gradle, "build.gradle: lint textOutput presente (regressione CI 954/955, lotto 715: AGP 9 non accetta la stringa stdout in valutazione)")
-check("baseline file(" not in gradle and "baseline =" not in gradle, "build.gradle: NON deve referenziare una baseline inesistente in questo lotto")
-check("detekt" not in gradle.split("plugins {")[1].split("}")[0], "build.gradle: plugin detekt non deve essere applicato in questo lotto")
-check(not (ROOT / "app/lint-baseline.xml").exists(), "lint-baseline.xml finta presente: le baseline si generano da un run reale")
-check(not (ROOT / "app/detekt-baseline.xml").exists(), "detekt-baseline.xml finta presente: le baseline si generano da un run reale")
+check("verifyRoborazziDebug" in gradle and "assembleDebug" in gradle, "build.gradle: aggancio ai task CI (assembleDebug/verifyRoborazziDebug) assente")
+check("detektBaselinePresente" in gradle and "lintBaselinePresente" in gradle, "build.gradle: aggancio non condizionato all'esistenza delle baseline")
+check("dependsOn tasks.named('detekt')" in gradle, "build.gradle: dipendenza dal task detekt assente")
+check("dependsOn tasks.named('lintDebug')" in gradle, "build.gradle: dipendenza dal task lintDebug assente")
+check(not (ROOT / "app/lint-baseline.xml").exists(), "lint-baseline.xml finta presente: le baseline si generano da un run CI reale")
+check(not (ROOT / "config/detekt/detekt-baseline.xml").exists(), "detekt-baseline.xml finta presente: le baseline si generano da un run CI reale")
 
 if failures:
     for f in failures:
         print("FAIL:", f)
     sys.exit(1)
-print("STATIC-ANALYSIS-E28-OK (config detekt a basso rumore + lint configurato; baseline e aggancio dichiarati in FRONTI E28)")
+print("STATIC-ANALYSIS-E28-OK (detekt 1.23.8 cablato + lint con baseline dichiarata; aggancio attivo a baseline committate; baseline da generare col job CI)")
