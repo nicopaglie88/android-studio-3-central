@@ -106,6 +106,32 @@ check(
     "baseline detekt: LongParameterList di SecondaryScreensSection non ancorata a SecondaryScreensSection.kt",
 )
 
+# Lotto 775 (riparazione CI 1006/1007 su HEAD e1c3743): detekt costruisce
+# l'ID baseline dal tipo-eccezione COME SCRITTO nel sorgente. Il catch
+# `catch (e: java.net.SocketTimeoutException)` di FoodChatWiring (forma
+# pienamente qualificata, unica in tutto il codice) non corrispondeva
+# all'ID corto ancorato dal lotto 772 -> voce SwallowedException «nuova»
+# a ogni CI (1 weighted issue). Regole:
+# (a) FoodChatWiring importa il tipo e usa la forma corta;
+# (b) in TUTTI i file estratti E30 nessun catch con tipo qualificato.
+import re as _re775
+
+fcw_src = (main_dir / "FoodChatWiring.kt").read_text()
+check(
+    "import java.net.SocketTimeoutException" in fcw_src
+    and "catch (e: SocketTimeoutException)" in fcw_src
+    and "catch (e: java.net.SocketTimeoutException)" not in fcw_src,
+    "FoodChatWiring: catch SocketTimeoutException non in forma corta con import (ID baseline non corrispondente, lezione CI 1006/1007)",
+)
+for fname in extracted:
+    src = main_dir / fname
+    if src.exists():
+        for m in _re775.finditer(r"catch \(e: ([\w.]+)\)", src.read_text()):
+            check(
+                "." not in m.group(1),
+                f"{fname}: catch con tipo pienamente qualificato '{m.group(1)}' — usare import + nome corto, altrimenti l'ID baseline detekt non corrisponde (lezione CI 1006/1007)",
+            )
+
 if failures:
     for f in failures:
         print("FAIL:", f)
