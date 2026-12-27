@@ -29,8 +29,10 @@ import kotlin.math.abs
  *   i giorni ASSENTI sono ignoti (mai zero), i giorni presenti senza
  *   minuti registrati valgono 0; bande: <0,8 basso, 0,8-1,3 equilibrato,
  *   1,3-1,5 in crescita, >1,5 alto;
- * - energia: delta medio (introite - fabbisogno) degli ultimi 7 giorni
- *   completi, solo giorni con pasti registrati E fabbisogno presente,
+ * - energia: delta medio (introite - presunto del motore, lotto 698
+ *   E45: mai il totale Google come fabbisogno) degli ultimi 7 giorni
+ *   completi, solo giorni con pasti registrati E presunto calcolabile
+ *   (profilo passato dal chiamante; peso = ultima pesata <= data),
  *   minimo [MIN_ENERGY_DAYS] giorni, altrimenti NON calcolabile.
  * Nessun totale commerciale: solo scostamenti dalla baseline personale.
  */
@@ -130,6 +132,14 @@ fun buildMorningAnalysis(
     snapshots: List<DaySnapshot>,
     diaries: Map<String, DayDiary>,
     todayIso: String,
+    /**
+     * Lotto 698 (E45): profilo per il presunto del motore energia
+     * (stessa fonte di Home/Diario). Null = energia NON calcolabile
+     * onesta: il totale Google NON torna fabbisogno.
+     */
+    profileHeightCm: Int? = null,
+    profileBirthYear: Int? = null,
+    profileSex: String? = null,
 ): MorningAnalysisState {
     val todayDate = LocalDate.parse(todayIso)
     val byDate = snapshots.associateBy { it.recordDate }
@@ -194,9 +204,24 @@ fun buildMorningAnalysis(
         }
     }
 
-    // Energia: delta medio ultimi 7 giorni completi con pasti + fabbisogno.
+    // Energia: delta medio ultimi 7 giorni completi con pasti +
+    // presunto del motore (lotto 698, E45: mai il totale Google come
+    // fabbisogno). Peso del giorno = ultima pesata (weight_kg negli
+    // snapshot) fino a quel giorno; giorno intero (1440 min); totale
+    // solo ripiego coerente interno al motore (guardia E45).
+    val weightByDate = snapshots.mapNotNull { s -> s.value("weight_kg")?.let { s.recordDate to it } }
+        .sortedBy { it.first }
     val energyDeltas = last7.mapNotNull { snap ->
-        val req = snap.value("total_calories_kcal") ?: return@mapNotNull null
+        val weight = weightByDate.lastOrNull { it.first <= snap.recordDate }?.second
+        val req = computeEnergyBalanceWithExercise(
+            weightKg = weight,
+            heightCm = profileHeightCm, birthYear = profileBirthYear,
+            sex = profileSex, referenceIso = snap.recordDate,
+            nowMinutesOfDay = 1440,
+            activeKcal = snap.value("active_calories_kcal"),
+            exerciseKcal = snap.value("exercise_calories_kcal"),
+            totalKcal = snap.value("total_calories_kcal"),
+        )?.projectedKcal ?: return@mapNotNull null
         val diary = diaries[snap.recordDate] ?: return@mapNotNull null
         if (diary.meals.isEmpty()) null else diary.totalCaloriesKcal - req
     }
@@ -204,11 +229,11 @@ fun buildMorningAnalysis(
     val energyText: String
     if (energyDeltas.size < MIN_ENERGY_DAYS) {
         energyAvg = null
-        energyText = "Energia: delta medio NON calcolabile: solo ${energyDeltas.size} giorni con pasti e fabbisogno negli ultimi 7 (minimo $MIN_ENERGY_DAYS)"
+        energyText = "Energia: delta medio NON calcolabile: solo ${energyDeltas.size} giorni con pasti e presunto del motore negli ultimi 7 (minimo $MIN_ENERGY_DAYS)"
     } else {
         energyAvg = energyDeltas.average()
         val label = if (energyAvg < 0) "deficit" else if (energyAvg > 0) "surplus" else "in pari"
-        energyText = "Energia: delta medio ${fmtSignedKcal(energyAvg)} su ${energyDeltas.size} giorni ($label rispetto al fabbisogno registrato)"
+        energyText = "Energia: delta medio ${fmtSignedKcal(energyAvg)} su ${energyDeltas.size} giorni ($label rispetto al presunto del motore)"
     }
 
     // Peso (passo 390): il giudizio sul peso si fa sulla MEDIA degli

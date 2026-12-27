@@ -17,7 +17,7 @@ fun main() {
         for (back in days - 1 downTo 1) {
             val d = todayDate.minusDays(back.toLong()).toString()
             snaps.add(snap(d, "resting_hr_bpm" to 60.0, "hrv_ms" to 50.0, "sleep_duration_min" to 420.0,
-                "cardio_training_min" to 60.0, "total_calories_kcal" to 2500.0))
+                "cardio_training_min" to 60.0, "total_calories_kcal" to 2500.0, "weight_kg" to 82.0))
             diaries[d] = DayDiary(d, listOf(meal("m$back", d, 2300.0)))
         }
         snaps.add(snap(todayIso, "resting_hr_bpm" to todayResting, "hrv_ms" to todayHrv, "sleep_duration_min" to todaySleep))
@@ -26,12 +26,19 @@ fun main() {
     }
 
     // 1) Giornata in linea con la baseline: PRONTO, carico equilibrato, energia -200.
+    // Lotto 698 (E45): profilo esplicito; presunto da ripiego a giorno
+    // intero = totale 2500 (BMR 1691,25 <= totale) -> delta -200 invariato.
     val (s1, d1) = history(60.0, 50.0, 420.0)
-    val a1 = buildMorningAnalysis(s1, d1, todayIso)
+    val a1 = buildMorningAnalysis(s1, d1, todayIso,
+        profileHeightCm = 169, profileBirthYear = 1988, profileSex = "M")
     check(a1.verdict == MorningVerdict.PRONTO) { "atteso PRONTO, ottenuto ${a1.verdict}: ${a1.statusText}" }
     check(a1.loadRatio != null && kotlin.math.abs(a1.loadRatio!! - 1.0) < 0.001) { "rapporto carico atteso 1.0: ${a1.loadText}" }
     check(a1.loadText.contains("equilibrato")) { a1.loadText }
     check(a1.energyAvgDeltaKcal != null && kotlin.math.abs(a1.energyAvgDeltaKcal!! + 200.0) < 0.001) { "energia attesa -200: ${a1.energyText}" }
+    // 1b) Senza profilo (lotto 698): energia NON calcolabile onesta,
+    // il totale presente NON basta piu' come fabbisogno.
+    val a1b = buildMorningAnalysis(s1, d1, todayIso)
+    check(a1b.energyAvgDeltaKcal == null && a1b.energyText.contains("NON calcolabile")) { "energia senza profilo: ${a1b.energyText}" }
     check(a1.metrics.all { it.signal != null }) { "metriche calcolabili attese: ${a1.metrics}" }
 
     // 2) Tre segnali negativi: RECUPERO.
