@@ -39,6 +39,10 @@ val ALTRO_PRIMARY_LABELS: List<String> = listOf("Evoluzione", "Storici", "Impost
 /** Etichetta dell'unica voce contenitore (area tecnica) con tutte le altre sezioni. */
 const val ALTRO_GROUP_LABEL = "Strumenti e diagnostica"
 
+/** Lotto 783 (E55, quadro C.6): padding verticale compatto delle righe-indice del menu Altro. */
+const val ALTRO_ENTRY_V_PADDING_DP: Int = 10
+const val ALTRO_GROUP_V_PADDING_DP: Int = 10
+
 val AltroCatalog: List<AltroEntry> = listOf(
     AltroEntry("Evoluzione", "Fonti collegate, sincronizzazione e dati", "evoluzione"),
     AltroEntry("Storici", "Misure, pasti e allenamenti passati", "storici"),

@@ -69,7 +69,7 @@ fun AltroGroupCard(groupedCount: Int, open: Boolean, onToggle: () -> Unit) {
     Column(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.Surface)
             .then(Modifier.clickable { onToggle() })
-            .padding(AppDensity.CARD_PADDING_DP.dp),
+            .padding(horizontal = AppDensity.CARD_PADDING_DP.dp, vertical = ALTRO_GROUP_V_PADDING_DP.dp),
     ) {
         Row {
             Text(ALTRO_GROUP_LABEL, style = MaterialTheme.typography.titleMedium.copy(fontSize = AppDensity.ENTRY_TITLE_SP.sp),
@@ -88,7 +88,7 @@ fun AltroEntryCard(entry: AltroEntry, onClick: () -> Unit) {
     Column(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.Surface)
             .then(if (entry.available) Modifier.clickable { onClick() } else Modifier)
-            .padding(AppDensity.CARD_PADDING_DP.dp),
+            .padding(horizontal = AppDensity.CARD_PADDING_DP.dp, vertical = ALTRO_ENTRY_V_PADDING_DP.dp),
     ) {
         Row {
             Text(entry.label, style = MaterialTheme.typography.titleMedium.copy(fontSize = AppDensity.ENTRY_TITLE_SP.sp),
