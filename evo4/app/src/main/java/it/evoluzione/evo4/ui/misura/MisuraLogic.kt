@@ -33,17 +33,36 @@ data class MisuraState(
     val dateIso: String,
     val weightKg: Double?,
     val waterLiters: Double?,
+    // Lotto 789 (E61, quadro C.11): ultima pesata PRIMA di oggi, se nota:
+    // e' il valore che la Dashboard mostra come ripiego — va DICHIARATO
+    // anche qui, altrimenti «nessuna pesata oggi» contraddice la Dashboard.
+    val lastWeightKg: Double? = null,
+    val lastWeightDateIso: String? = null,
 ) {
-    val weightLabel: String get() = weightKg?.let { "${fmtDecIT(it)} kg registrati oggi" }
-        ?: "Nessuna pesata registrata oggi"
+    val weightLabel: String get() = when {
+        weightKg != null -> "${fmtDecIT(weightKg)} kg registrati oggi"
+        lastWeightKg != null -> "Nessuna pesata oggi — ultima pesata " +
+            "${fmtDecIT(lastWeightKg)} kg del ${italianDateLabel(lastWeightDateIso)}"
+        else -> "Nessuna pesata registrata oggi"
+    }
     val waterLabel: String get() = waterLiters?.let { "${fmtDecIT(it, 2)} L registrati oggi" }
         ?: "Nessuna acqua registrata oggi"
 }
 
-fun buildMisuraState(snapshot: DaySnapshot): MisuraState = MisuraState(
+/** Data ISO -> «25 dic 2026»; input non valido = la stringa grezza (mai crash). */
+fun italianDateLabel(iso: String?): String = iso?.let {
+    runCatching {
+        java.time.LocalDate.parse(it).format(
+            java.time.format.DateTimeFormatter.ofPattern("d MMM uuuu", java.util.Locale.ITALIAN))
+    }.getOrNull() ?: it
+} ?: "—"
+
+fun buildMisuraState(snapshot: DaySnapshot, lastWeight: Pair<String, Double>? = null): MisuraState = MisuraState(
     dateIso = snapshot.recordDate,
     weightKg = snapshot.value(WEIGHT_CODE),
     waterLiters = snapshot.value(WATER_CODE),
+    lastWeightKg = lastWeight?.second,
+    lastWeightDateIso = lastWeight?.first,
 )
 
 /**

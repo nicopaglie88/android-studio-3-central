@@ -21,7 +21,13 @@ class MisuraViewModel(private val repository: EvoRepository) : ViewModel() {
 
     fun load(date: LocalDate = LocalDate.now()) {
         viewModelScope.launch {
-            _state.value = buildMisuraState(repository.snapshot(date.toString()))
+            // Lotto 789 (E61): ultima pesata nei 30 giorni precedenti, per
+            // dichiarare in Misura il ripiego che la Dashboard mostra.
+            val lastWeight = repository.snapshotsBetween(
+                date.minusDays(30).toString(), date.minusDays(1).toString())
+                .mapNotNull { s -> s.value(WEIGHT_CODE)?.let { s.recordDate to it } }
+                .maxByOrNull { it.first }
+            _state.value = buildMisuraState(repository.snapshot(date.toString()), lastWeight)
         }
     }
 
