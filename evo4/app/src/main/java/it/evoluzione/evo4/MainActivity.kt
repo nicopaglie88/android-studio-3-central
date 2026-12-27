@@ -1353,27 +1353,31 @@ class MainActivity : ComponentActivity() {
                         }
                     } else {
                         val groupsState by settingsGroupsViewModel.state.collectAsState()
+                        // Lotto 689: in questo ramo `this` e' il BoxScope del
+                        // contenitore, non un Context: il Context per le prefs
+                        // cifrate viene da LocalContext (fix compilazione CI 941).
+                        val geminiPrefsContext = androidx.compose.ui.platform.LocalContext.current
                         // Lotto 657: chiave Gemini di Nicola (prefs
                         // dedicate sul telefono; qui solo presenza e
                         // salvataggio/cancellazione, mai il valore in UI).
                         var geminiKeyPresent by androidx.compose.runtime.remember {
                             androidx.compose.runtime.mutableStateOf(
                                 it.evoluzione.evo4.ui.foodchat.normalizeGeminiKey(
-                                    it.evoluzione.evo4.data.security.SecurePrefs.encrypted(this, "evo4_gemini").getString("api_key", null)) != null)
+                                    it.evoluzione.evo4.data.security.SecurePrefs.encrypted(geminiPrefsContext, "evo4_gemini").getString("api_key", null)) != null)
                         }
                         ImpostazioniScreen(currentImpostazioni,
                             geminiKeyPresent = geminiKeyPresent,
                             onSaveGeminiKey = { raw ->
                                 val key = it.evoluzione.evo4.ui.foodchat.normalizeGeminiKey(raw)
                                 if (key != null) {
-                                    it.evoluzione.evo4.data.security.SecurePrefs.encrypted(this, "evo4_gemini").edit()
+                                    it.evoluzione.evo4.data.security.SecurePrefs.encrypted(geminiPrefsContext, "evo4_gemini").edit()
                                         .putString("api_key", key).apply()
                                     geminiKeyPresent = true
                                     true
                                 } else false
                             },
                             onClearGeminiKey = {
-                                it.evoluzione.evo4.data.security.SecurePrefs.encrypted(this, "evo4_gemini").edit()
+                                it.evoluzione.evo4.data.security.SecurePrefs.encrypted(geminiPrefsContext, "evo4_gemini").edit()
                                     .remove("api_key").apply()
                                 geminiKeyPresent = false
                             },
