@@ -135,7 +135,7 @@
     <ID>LongParameterList:ChartsScreen.kt$( state: ChartsUiState, onBack: () -&gt; Unit = {}, onAddPoint: (String, String) -&gt; Unit = { _, _ -&gt; }, onRemovePoint: (String) -&gt; Unit = {}, onSetPeriod: (Int) -&gt; Unit = {}, onSetEndDate: (String) -&gt; Unit = {}, )</ID>
     <ID>LongParameterList:ChatGuideScreen.kt$( state: ChatGuideUiState, onBack: () -&gt; Unit = {}, onSetProposal: (String?, String, String, String, String, String, String, String, Boolean) -&gt; Unit = { _, _, _, _, _, _, _, _, _ -&gt; }, onClearProposal: () -&gt; Unit = {}, onAddA11y: (String) -&gt; Unit = {}, onRemoveA11y: (String) -&gt; Unit = {}, )</ID>
     <ID>LongParameterList:ChatGuideViewModel.kt$ChatGuideViewModel$( mealType: String?, foodName: String, quantityText: String, quantityUnit: String, caloriesText: String, proteinText: String, carbohydrateText: String, fatText: String, reviewConfirmed: Boolean, )</ID>
-    <ID>LongParameterList:DiagnosticaLogic.kt$( store: DiagnosticaStore, prefs: CrashPrefs, facts: DiagnosticFacts, events: List&lt;CrashEvent&gt;, message: String = "Preferenza segnalazioni salvata su questo dispositivo", ocrRecord: String? = null, )</ID>
+    <ID>LongParameterList:DiagnosticaLogic.kt$( store: DiagnosticaStore, prefs: CrashPrefs, facts: DiagnosticFacts, events: List&lt;CrashEvent&gt;, message: String = "Preferenza segnalazioni salvata su questo dispositivo", records: DiagnosticRecords = DiagnosticRecords(), )</ID>
     <ID>LongParameterList:DiagnosticaLogic.kt$(events: List&lt;CrashEvent&gt;, prefs: CrashPrefs, id: String, atMs: Long, type: String, message: String)</ID>
     <ID>LongParameterList:DiagnosticaScreen.kt$( state: DiagnosticaUiState, onBack: () -&gt; Unit = {}, onSetCrashEnabled: (Boolean) -&gt; Unit = {}, onClearEvents: () -&gt; Unit = {}, onCopyPreview: () -&gt; Unit = {}, onCopyOcrExport: () -&gt; Unit = {}, )</ID>
     <ID>LongParameterList:DiarioLogic.kt$( meal: FoodMealRecord, foodName: String, quantity: Double?, quantityUnit: String?, caloriesKcal: Double?, proteinG: Double?, carbohydrateG: Double?, fatG: Double?, )</ID>
@@ -223,6 +223,8 @@
     <ID>SwallowedException:EvoluzioneScreenshotTest.kt$EvoluzioneScreenshotTest$e: AssertionError</ID>
     <ID>SwallowedException:FoodChatScreen.kt$e: Exception</ID>
     <ID>SwallowedException:FoodChatViewModel.kt$FoodChatViewModel$e: Exception</ID>
+    <ID>SwallowedException:FoodChatWiring.kt$e: Exception</ID>
+    <ID>SwallowedException:FoodChatWiring.kt$e: SocketTimeoutException</ID>
     <ID>SwallowedException:GeminiTextLogic.kt$e: Exception</ID>
     <ID>SwallowedException:GeminiVisionLogic.kt$e: Exception</ID>
     <ID>SwallowedException:GoogleHealthRawAuthRetry.kt$GoogleHealthRawAuthRetry$e: Exception</ID>
@@ -248,6 +250,7 @@
     <ID>TooGenericExceptionCaught:EvoluzioneViewModel.kt$EvoluzioneViewModel$e: Exception</ID>
     <ID>TooGenericExceptionCaught:FoodChatScreen.kt$e: Exception</ID>
     <ID>TooGenericExceptionCaught:FoodChatViewModel.kt$FoodChatViewModel$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:FoodChatWiring.kt$e: Exception</ID>
     <ID>TooGenericExceptionCaught:GeminiTextLogic.kt$e: Exception</ID>
     <ID>TooGenericExceptionCaught:GeminiVisionLogic.kt$e: Exception</ID>
     <ID>TooGenericExceptionCaught:GoogleHealthRawAuthRetry.kt$GoogleHealthRawAuthRetry$e: Exception</ID>
