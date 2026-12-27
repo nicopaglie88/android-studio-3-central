@@ -5,9 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DirectionsWalk
 import androidx.compose.material.icons.filled.Favorite
@@ -44,14 +42,16 @@ import it.evoluzione.evo4.ui.theme.EvoTokens
  *   piu' grandi e leggibili (bodyMedium, non bodySmall).
  * Ogni scheda e' toccabile verso il dettaglio (rotte lotto 587).
  *
- * SCORRIMENTO (lotto 630, difetto confermato sul campo da Nicola
- * il 2026-12-26 14:52 sulla 897): la colonna radice SCORRE
- * (verticalScroll) — prima il contenuto oltre il bordo inferiore
- * (blocco SONNO · SALUTE) era irraggiungibile. In coda allo
- * scorrimento uno spazio pari alla clearance della barra
- * fluttuante (DashboardLogic.SCROLL_END_SPACER_DP) porta l'ultima
- * scheda tutta sopra barra e barra di sistema; in testa resta
- * statusBarsPadding (insets di sistema rispettati).
+ * PIANO UNICO (lotto 703, fronte E2, misura di campo sulla 938
+ * del 2026-12-27): la colonna radice NON scorre. Lo scorrimento
+ * del lotto 630 (rete di sicurezza contro il taglio del blocco
+ * SONNO · SALUTE sulla 897) e' stato misurato sul campo: la sua
+ * escursione residua era ~20 dp, creata da sola dallo spacer di
+ * coda da 96 dp — senza spacer la facciata sta nel piano con
+ * ~76 dp di margine (budget in DashboardLogic). Rimossi scroll
+ * e spacer; inset di sistema su entrambi i lati (statusBars in
+ * testa, navigationBars in coda, I-APP-01) cosi' l'ultima
+ * scheda resta sopra la barra di navigazione di sistema.
  */
 @Composable
 fun DashboardScreen(
@@ -63,8 +63,7 @@ fun DashboardScreen(
     val dash = state.dashboard
     val sum = dash?.summary
     Column(
-        Modifier.fillMaxSize().background(EvoTokens.Bg).statusBarsPadding()
-            .verticalScroll(rememberScrollState())
+        Modifier.fillMaxSize().background(EvoTokens.Bg).statusBarsPadding().navigationBarsPadding()
             .padding(horizontal = HomeDensity.SCREEN_H_PADDING_DP.dp, vertical = DashboardLogic.PAGE_V_PADDING_DP.dp),
         verticalArrangement = Arrangement.spacedBy(DashboardLogic.SECTION_GAP_DP.dp),
     ) {
@@ -206,10 +205,6 @@ fun DashboardScreen(
                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             }
         }
-        // Coda di scorrimento (lotto 630): a fine scroll il blocco
-        // SONNO · SALUTE si porta tutto sopra la barra fluttuante
-        // e la barra di navigazione di sistema.
-        Spacer(Modifier.height(DashboardLogic.SCROLL_END_SPACER_DP.dp))
     }
 }
 

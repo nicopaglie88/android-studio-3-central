@@ -194,20 +194,19 @@ object DashboardLogic {
     // N/D gigante come elemento principale; assunte e macro
     // restano comunque visibili. ----
 
-    // ---- Dashboard SCORREVOLE (lotto 630, DIFETTO CONFERMATO SUL
-    // CAMPO da Nicola il 2026-12-26 14:52 sulla build 897): la
-    // facciata unica del disegno 22 NON sta piu' in una schermata
-    // (Bilancio allargato + righe piene Minuti e Sonno-Salute) e la
-    // pagina NON scorreva: il blocco SONNO · SALUTE restava tagliato
-    // sul bordo inferiore, irraggiungibile anche col dito. La
-    // pagina ora SCORRE per intero: la regola «una sola facciata,
-    // nessuno scorrimento» del lotto 582 e' SUPERATA da questo
-    // difetto di campo. Lo spazio in coda allo scorrimento vale la
-    // clearance della barra fluttuante, cosi' l'ultima scheda
-    // (Sonno · Salute) si porta TUTTA sopra la barra e la barra di
-    // navigazione di sistema a fine scorrimento. ----
-    const val PAGE_SCROLLS: Boolean = true
-    const val SCROLL_END_SPACER_DP: Int = FLOATING_BAR_CONTENT_CLEARANCE_DP
+    // ---- Dashboard SCORREVOLE (lotto 630, STORIA SUPERATA dal
+    // lotto 703): nel 2026-12-26 la pagina fu resa scorrevole per
+    // il taglio del blocco SONNO · SALUTE sulla 897, con spacer di
+    // coda pari alla clearance della barra fluttuante. ----
+    // Lotto 703 (E2, misura di campo sulla 938, 2026-12-27): la
+    // rete di sicurezza del 630 e' diventata il difetto — con lo
+    // spacer di coda da 96 dp l'escursione di scorrimento misurata
+    // era ~20 dp, cioe' la facciata senza spacer sta nel piano
+    // unico con ~76 dp di margine. La pagina NON scorre piu'
+    // (I-DAS-01); la costante dello spacer resta a 0 solo come
+    // riferimento storico, la schermata non la usa piu'.
+    const val PAGE_SCROLLS: Boolean = false
+    const val SCROLL_END_SPACER_DP: Int = 0
 
     const val BALANCE_LABEL: String = "BILANCIO DI OGGI"
 
