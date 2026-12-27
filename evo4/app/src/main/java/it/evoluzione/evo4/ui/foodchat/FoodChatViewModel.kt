@@ -420,7 +420,7 @@ class FoodChatViewModel(
                     if (refDetection.mealType != null) { mealType = refDetection.mealType; mealMissing = false }
                     if (fixedMealType != null) { mealType = fixedMealType; mealMissing = false }
                     lines = listOf(bindLabelLine(labelChatLine(proposal), refBinding.grams, null))
-                    parseStatus = "Quantita' legata alla Foto ${refPhoto.number}: ${proposal.displayName} · " +
+                    parseStatus = "Quantità legata alla Foto ${refPhoto.number}: ${proposal.displayName} · " +
                         "${fmtDecIT(refBinding.grams)} g — salva il pasto quando vuoi."
                     _state.value = current()
                     return
@@ -458,7 +458,7 @@ class FoodChatViewModel(
                 val line = lines.first { it.labelPer100 != null }
                 pendingLabel = LabelPhotoProposal(
                     if (line.labelHasRealName) line.requestedName else pending.name, pending.nutrients)
-                parseStatus = "Quantita' legata all'etichetta: ${line.requestedName} · " +
+                parseStatus = "Quantità legata all'etichetta: ${line.requestedName} · " +
                     "${fmtDecIT(line.quantityG)} g — salva il pasto quando vuoi."
                 _state.value = current()
                 return

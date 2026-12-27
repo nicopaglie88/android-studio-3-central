@@ -46,6 +46,41 @@ data class DiagnosticFacts(
     val lastErrorText: String? = null,
 )
 
+/**
+ * Lotto 801 (E66, T6-13): testo sync per l'anteprima dal WATERMARK reale
+ * applicato su questo dispositivo. Watermark a zero = nessuna sync mai
+ * applicata: null (la logica dichiara «mai eseguita», onesto). Con sync
+ * applicata dichiara solo la data del watermark: l'id change_log non e'
+ * un fatto per l'utente e non viene esposto.
+ */
+fun diagnosticSyncStatusText(watermarkLastId: Long, watermarkChangedAt: String?): String? {
+    if (watermarkLastId <= 0L) return null
+    val date = watermarkChangedAt?.trim()?.take(10)?.takeIf { it.matches(Regex("\\d{4}-\\d{2}-\\d{2}")) }
+    return if (date != null) "eseguita su questo dispositivo (ultimo aggiornamento $date)"
+    else "eseguita su questo dispositivo"
+}
+
+/**
+ * Lotto 801 (E66, T6-13): righe fonti per l'anteprima dalle fonti REALI
+ * presenti nei dati locali (distinte, ordinate per etichetta). Onesta':
+ * «dati presenti su questo dispositivo» — mai «collegata», che sarebbe
+ * un fatto sullo stato del canale, non sui dati. Fonte ignota: nome
+ * grezzo dichiarato, mai nascosta.
+ */
+fun diagnosticSourceStatusTexts(rawSources: List<String>): List<String> =
+    rawSources.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+        .map { raw ->
+            val label = when (raw) {
+                "google_health" -> "Google Health"
+                "health_connect" -> "Health Connect"
+                "zepp" -> "Bilancia Zepp"
+                "fitbit" -> "Fitbit"
+                else -> raw
+            }
+            "$label: dati presenti su questo dispositivo"
+        }
+        .sorted()
+
 private val EMAIL_REGEX = Regex("[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}")
 private val TOKEN_REGEX = Regex("[A-Za-z0-9_\\-]{24,}")
 private val LONG_NUMBER_REGEX = Regex("\\d{6,}")

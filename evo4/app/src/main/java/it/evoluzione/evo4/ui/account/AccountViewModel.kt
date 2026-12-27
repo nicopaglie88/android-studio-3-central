@@ -76,7 +76,9 @@ class AccountViewModel(
             when (result) {
                 is NeonSignInResult.Success -> {
                     authStore?.writeRaw(serializeAuthSession(result.session))
-                    authMessage = "Sessione rinnovata automaticamente per ${result.session.email}"
+                    // Lotto 801 (E66, T6-15): email una sola volta in
+                    // testata (C.8/E57) — il messaggio di esito non la ripete.
+                    authMessage = "Sessione rinnovata automaticamente"
                 }
                 is NeonSignInResult.Failure -> {
                     if (shouldClearSessionAfterRefreshFailure(result.kind)) {
@@ -124,7 +126,7 @@ class AccountViewModel(
             when (result) {
                 is NeonSignInResult.Success -> {
                     authStore?.writeRaw(serializeAuthSession(result.session))
-                    authMessage = "Accesso riuscito per ${result.session.email}: sessione salvata su questo dispositivo"
+                    authMessage = "Accesso riuscito: sessione salvata su questo dispositivo"
                 }
                 is NeonSignInResult.Failure -> {
                     authMessage = when (result.kind) {
