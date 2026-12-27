@@ -76,7 +76,7 @@ fun main() {
     check(card.contains("PhotoCamera") && card.contains("Icons.Filled.Image") &&
         card.contains("Icons.Filled.Mic") && card.contains("QrCodeScanner"),
         "ingressi fotocamera/galleria/microfono/barcode conservati (662 -> E21)")
-    check(card.contains("\"Come ieri\""), "chip «Come ieri» conservata nella chat")
+    check(!card.contains("\"Come ieri\""), "chip «Come ieri» assente (682/E26, richiesta di Nicola)")
     val diario = File("app/src/main/java/it/evoluzione/evo4/ui/diario/DiarioScreen.kt").readText()
     check(diario.contains("panelMealCode") && diario.contains("bottomBar"),
         "pannello unico e vista compatta del Diario invariati (658+659)")

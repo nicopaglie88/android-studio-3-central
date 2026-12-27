@@ -75,7 +75,7 @@ fun main() {
         "anteprime con etichetta e ✕ di rimozione")
     check(card.contains("photos.forEach { handleOcrImage(it) }"),
         "all'invio le foto entrano nel percorso di analisi (messaggi in chat)")
-    check(card.contains("\"Come ieri\""), "chip «Come ieri» conservata")
+    check(!card.contains("\"Come ieri\""), "chip «Come ieri» assente (682/E26, richiesta di Nicola)")
     check(card.contains("\"Database e fonti ›\""), "fonti chiuse in fondo conservate")
 
     println("DIARIO E21 671+672 OK — riepilogo-scelta sotto «Oggi» con consumate/obiettivo; " +

@@ -30,8 +30,9 @@ import it.evoluzione.evo4.ui.theme.EvoTokens
  *   SEMPRE aperto all'ingresso (prima partiva chiuso e la chat
  *   «spariva»); il tocco cambia pasto, non chiude mai.
  * - Nel pannello: campo testo + icone fotocamera/galleria/microfono/
- *   barcode sulla stessa riga (in FoodChatCard), chip «Come ieri» a 1
- *   tocco quando ieri quel pasto esiste, proposta → UN tasto «Salva».
+ *   barcode sulla stessa riga (in FoodChatCard), proposta → UN tasto
+ *   «Salva». (Lotto 682/E26: chip «Come ieri» rimossa su richiesta di
+ *   Nicola — resta la forma scritta «<pasto> come ieri» in chat.)
  * - Correzioni di Nicola sulla 924 (2026-12-26 23:02, lotti 661+662):
  *   il pasto del pannello si cambia dall'ELENCO A SCOMPARSA nella card
  *   (preimpostato sulla riga aperta, cambiabile da li'); fotocamera
@@ -272,9 +273,7 @@ fun DiarioScreen(
                         // aperto e si rifissa sul nuovo pasto (analisi
                         // e «Salva» seguono panelMealCode).
                         onFixedMealChange = { panelMealCode = it },
-                        onBarcode = onOpenBarcode,
-                        comeIeriAvailable = panelMeal in state.yesterdayMealTypes,
-                        onComeIeri = { onFoodChatAnalyzeFixed("come ieri", panelMeal) })
+                        onBarcode = onOpenBarcode)
                 }
             }
         }

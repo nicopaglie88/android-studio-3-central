@@ -76,11 +76,11 @@ fun FoodChatCard(
         { blocks, ean, _, _ -> onAnalyzePhotoWithBarcode(blocks, ean) },
     fixedMealType: String? = null,
     // Lotto 658 (Diario Pratico 22:34): pannello UNICO — icona codice a
-    // barre sulla stessa riga del campo testo (apre lo scanner) e chip
-    // «Come ieri» a 1 tocco quando ieri quel pasto esiste.
+    // barre sulla stessa riga del campo testo (apre lo scanner).
+    // Lotto 682 (E26, Nicola 2026-12-27): chip «Come ieri» RIMOSSA su
+    // sua richiesta — resta solo la forma scritta in chat
+    // («<pasto> come ieri», percorso testuale invariato nel ViewModel).
     onBarcode: () -> Unit = {},
-    comeIeriAvailable: Boolean = false,
-    onComeIeri: () -> Unit = {},
     // Lotto 661 (correzioni di Nicola sulla 924, 23:02): il pasto del
     // pannello si cambia dall'ELENCO A SCOMPARSA nella card stessa —
     // il chiamante aggiorna il pasto fissato, analisi e «Salva»
@@ -408,21 +408,10 @@ fun FoodChatCard(
         // Lotto 665: CAMPO DI SCRITTURA IN FONDO, come in una chat —
         // si legge la conversazione e poi si scrive. Riga unica
         // (lotti 658+662 invariati): campo testo + FOTOCAMERA
-        // diretta, galleria, MICROFONO e codice a barre; «Come ieri»
-        // a 1 tocco sopra la riga quando ieri quel pasto esiste;
+        // diretta, galleria, MICROFONO e codice a barre;
         // «Analizza» e' l'unico invio del testo, sotto la riga.
+        // Lotto 682: nessun chip sopra la riga (rimosso, vedi sopra).
         Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
-        if (comeIeriAvailable) {
-            Row(Modifier.fillMaxWidth()) {
-                Text("Come ieri", style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Bg,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.clip(RoundedCornerShape(50))
-                        .background(EvoTokens.Primary)
-                        .clickable { onComeIeri() }
-                        .padding(horizontal = 14.dp, vertical = 6.dp))
-            }
-            Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
-        }
         // Lotto 672 (E21): RIQUADRO DI SCRITTURA STILE Muse —
         // pillola arrotondata: «+» a sinistra (fotocamera/galleria/
         // barcode sotto il «+», ingressi conservati), campo testo che

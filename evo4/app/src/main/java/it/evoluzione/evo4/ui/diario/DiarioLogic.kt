@@ -120,9 +120,6 @@ data class DiarioState(
     /** Riepilogo pasti a 6 slot (passo 484): sempre presente, anche a giornata vuota. */
     val summary: List<MealSlotSummary> = emptyList(),
     val dayTotalText: String = "",
-    /** Lotto 658 (Diario Pratico 22:34): tipi pasto con almeno una voce
-     *  IERI — accendono la chip «Come ieri» nel pannello di quel pasto. */
-    val yesterdayMealTypes: Set<String> = emptySet(),
     /** Lotto 671 (E21, Nicola 2026-12-27 05:20): riepilogo calorie nel
      *  formato consumate/obiettivo — obiettivo = fabbisogno automatico
      *  del giorno gia' in app; senza fabbisogno, solo le consumate
@@ -217,7 +214,7 @@ fun panelMealAfterRowTap(current: String, tapped: String): String =
 const val DIARIO_NAV_INSET_DP = 24
 
 /** Spazio dichiarato per il pannello di inserimento aperto (stato
- *  iniziale: titolo, chip «Come ieri» se presente, riquadro, fonti). */
+ *  iniziale: titolo, riquadro, fonti). */
 const val DIARIO_PANEL_BUDGET_DP = 210
 
 /**
@@ -259,10 +256,6 @@ fun mealRowTap(detailZone: Boolean, slot: MealSlotSummary): MealRowTap =
  *  il pasto e' vuoto (nessun dettaglio, nessun indicatore). */
 fun mealSlotDetailText(slot: MealSlotSummary): String? =
     if (slot.isEmpty) null else "${slot.totalsText} ›"
-
-/** Tipi pasto di ieri con almeno una voce: la chip «Come ieri» esiste solo per questi. */
-fun yesterdayMealTypesWithItems(yesterdayMeals: List<FoodMealRecord>): Set<String> =
-    yesterdayMeals.filter { it.items.isNotEmpty() }.map { it.mealType }.toSet()
 
 // ---- Lotto 659 (Diario Pratico 22:34): vista inseriti compatta ----
 
@@ -336,7 +329,10 @@ val DIARIO_TAP_FLOWS: List<TapFlow> = listOf(
             "Codice a barre")),
     TapFlow("come ieri",
         beforeSteps = listOf("tocca la riga del pasto", "chip «Come ieri»", "Salva"),
-        afterSteps = listOf("tocca la riga del pasto nel riepilogo (scelta)", "chip «Come ieri»", "Salva")),
+        // Lotto 682 (E26, Nicola 2026-12-27): chip rimossa su sua
+        // richiesta — il «come ieri» si scrive in chat, come usa lui.
+        afterSteps = listOf("tocca la riga del pasto nel riepilogo (scelta)",
+            "digita «<pasto> come ieri» nel riquadro", "freccia di invio", "Salva")),
     TapFlow("fotocamera",
         beforeSteps = listOf("tocca la riga del pasto", "icona fotocamera nel pannello",
             "scatta la foto (sistema)", "Salva"),

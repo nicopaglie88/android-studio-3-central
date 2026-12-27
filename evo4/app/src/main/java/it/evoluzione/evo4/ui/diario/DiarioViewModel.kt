@@ -115,12 +115,11 @@ class DiarioViewModel(
         viewModelScope.launch {
             val iso = date.toString()
             val requirement = repository.snapshot(iso).value("total_calories_kcal")
-            // Lotto 658: i pasti di IERI con voci accendono la chip
-            // «Come ieri» nel pannello (Diario Pratico, punto 3).
-            val yesterdayIso = date.minusDays(1).toString()
-            val yesterdayTypes = yesterdayMealTypesWithItems(repository.diary(yesterdayIso).meals)
+            // Lotto 682 (E26): niente piu' caricamento dei pasti di ieri
+            // per la chip «Come ieri» (rimossa su richiesta di Nicola);
+            // il percorso scritto «come ieri» legge ieri da se' nel
+            // FoodChatViewModel, invariato.
             _state.value = buildDiario(iso, repository.diary(iso), requirement)
-                .copy(yesterdayMealTypes = yesterdayTypes)
         }
     }
 
