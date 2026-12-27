@@ -45,5 +45,25 @@ fun main() {
     check(cur.morningText == text) { "currentEvoluzioneState porta morningText" }
     check(buildEvoluzioneState(emptyList(), null, 0).morningText == null) { "default null = card nascosta" }
 
+    // 4) Lotto 700 (E45 residuo c): profilo cablato -> energia del
+    // dettaglio sul presunto motore; senza profilo resta NON
+    // calcolabile onesta (mai il totale come fabbisogno).
+    val snapsW = ArrayList<DaySnapshot>()
+    for (back in 34 downTo 1) {
+        val d = todayDate.minusDays(back.toLong()).toString()
+        snapsW.add(snap(d, "resting_hr_bpm" to 60.0, "hrv_ms" to 50.0, "sleep_duration_min" to 420.0,
+            "cardio_training_min" to 60.0, "total_calories_kcal" to 2500.0, "weight_kg" to 82.0))
+    }
+    snapsW.add(snap(todayIso, "resting_hr_bpm" to 60.0, "hrv_ms" to 50.0, "sleep_duration_min" to 420.0,
+        "weight_kg" to 82.0))
+    val detailNoProfile = buildMorningDetail(snapsW, diaries, todayIso)
+    check(detailNoProfile.lines.any { it.startsWith("Energia:") && it.contains("NON calcolabile") }) {
+        "senza profilo energia NON calcolabile: ${detailNoProfile.lines}" }
+    val detailProfile = buildMorningDetail(snapsW, diaries, todayIso,
+        profileHeightCm = 169, profileBirthYear = 1988, profileSex = "M")
+    val energyLine = detailProfile.lines.first { it.startsWith("Energia:") }
+    check(energyLine.contains("delta medio") && energyLine.contains("200") && !energyLine.contains("NON calcolabile")) {
+        "con profilo energia sul presunto motore (delta -200: pasti 2300, presunto da ripiego = totale 2500 a giorno intero): $energyLine" }
+
     println("MorningDetail471Check OK")
 }

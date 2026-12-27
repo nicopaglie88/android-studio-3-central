@@ -34,6 +34,15 @@ fun buildMorningDetail(
     snapshots: List<DaySnapshot>,
     diaries: Map<String, DayDiary>,
     todayIso: String,
+    /**
+     * Lotto 700 (E45 residuo c): profilo per il presunto del motore
+     * energia nell'analisi del mattino (stessa fonte di Home/Diario).
+     * Null = energia NON calcolabile onesta: il totale Google NON
+     * torna fabbisogno da questa porta.
+     */
+    profileHeightCm: Int? = null,
+    profileBirthYear: Int? = null,
+    profileSex: String? = null,
 ): MorningDetailState {
     val hasData = snapshots.any { it.values.isNotEmpty() }
     if (!hasData) {
@@ -45,7 +54,10 @@ fun buildMorningDetail(
             statusText = line,
         )
     }
-    val analysis = buildMorningAnalysis(snapshots, diaries, todayIso)
+    val analysis = buildMorningAnalysis(snapshots, diaries, todayIso,
+        profileHeightCm = profileHeightCm,
+        profileBirthYear = profileBirthYear,
+        profileSex = profileSex)
     return MorningDetailState(
         hasLocalData = true,
         verdictLine = analysis.statusText,

@@ -183,6 +183,13 @@ class EvoluzioneViewModel(
     private val backupChecklistProvider: (() -> ChecklistDerivation?)? = null,
     private val storiciChecklistProvider: (() -> ChecklistDerivation?)? = null,
     /**
+     * Lotto 700 (E45 residuo c): profilo per il presunto del motore
+     * energia nel dettaglio analisi del mattino (passo 471), stessa
+     * fonte di Home/Diario/Andamento (prefs impostazioni in
+     * MainActivity). Null = energia NON calcolabile onesta.
+     */
+    private val morningProfileProvider: (() -> it.evoluzione.evo4.ui.impostazioni.EvoSettings?)? = null,
+    /**
      * Persistenza storico fallimenti grezzi (passo 399): loader/saver
      * opzionali sul testo serializzato (in app: SharedPreferences da
      * MainActivity). Null = solo memoria di sessione, comportamento
@@ -1566,8 +1573,15 @@ class EvoluzioneViewModel(
         val morningDiaries = morningHistory.associate { snap ->
             snap.recordDate to repository.diary(snap.recordDate)
         }
+        // Lotto 700 (E45 residuo c): profilo cablato come nelle
+        // altre viste (lotti 693/696/698): senza profilo l'energia
+        // del dettaglio resta NON calcolabile dichiarata.
+        val morningProfile700 = morningProfileProvider?.invoke()
         val morningText471 = morningDetailText(
-            buildMorningDetail(morningHistory, morningDiaries, today.toString())
+            buildMorningDetail(morningHistory, morningDiaries, today.toString(),
+                profileHeightCm = morningProfile700?.heightCm,
+                profileBirthYear = morningProfile700?.birthYear,
+                profileSex = morningProfile700?.sex)
         )
         // Passo 479: «aggiornato» solo con prova — un giro grezzi reale
         // posteriore alla richiesta del tasto «Aggiorna» letto in app.

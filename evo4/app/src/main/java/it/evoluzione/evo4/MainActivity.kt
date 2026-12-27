@@ -349,6 +349,13 @@ class MainActivity : ComponentActivity() {
                 )
             },
             googleHealthRawConfigProvider = ghRawSessionConfig,
+            // Lotto 700 (E45 residuo c): profilo per il presunto del
+            // motore nel dettaglio analisi del mattino in Evoluzione,
+            // stessa fonte di Home/Diario/Andamento (lotti 693/696).
+            morningProfileProvider = {
+                it.evoluzione.evo4.ui.impostazioni.parseSettings(
+                    settingsPrefsEarly.getString("settings", null))
+            },
             // Lotto 497: segnalino «Aggiorna» on-demand su Neon
             // (refresh_requests): config letta a ogni chiamata dalla
             // sessione salvata in Account (JWT corrente o NO_SESSION).
