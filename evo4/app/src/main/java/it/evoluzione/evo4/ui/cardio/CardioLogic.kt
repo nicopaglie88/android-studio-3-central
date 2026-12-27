@@ -12,7 +12,7 @@ import kotlin.math.roundToInt
  *   massima di riferimento: senza FCmax dichiarata, o senza FC media
  *   della seduta, la zona e' null con motivo dichiarato — mai una
  *   zona inventata;
- * - la FCmax puo' essere misurata o STIMATA dall'eta' (220 - eta'):
+ * - la FCmax puo' essere misurata o STIMATA dall'eta' con la formula di Tanaka (208 - 0,7 x eta'; lotto 695, E46: evidenza migliore del 220 - eta', errore noto +-10-12 bpm):
  *   la stima e' sempre dichiarata come tale nel risultato, mai
  *   spacciata per misura;
  * - zone per percentuale della FCmax dichiarata: Z1 <60%, Z2 60-70%,
@@ -58,7 +58,7 @@ fun hrZoneForPercent(percentOfMax: Double): HrZone? {
 
 /**
  * FCmax di riferimento dichiarata dal chiamante: misurata
- * ([estimatedFromAge] false) o stimata con 220 - eta' (true, sempre
+ * ([estimatedFromAge] false) o stimata con Tanaka 208 - 0,7 x eta' (true, sempre
  * dichiarata come stima). Valida solo 120..230 bpm ed eta' 10..100.
  */
 data class MaxHrReference(val bpm: Int, val estimatedFromAge: Boolean)
@@ -67,7 +67,7 @@ fun measuredMaxHr(bpm: Int): MaxHrReference? =
     if (bpm in 120..230) MaxHrReference(bpm, estimatedFromAge = false) else null
 
 fun estimatedMaxHrFromAge(ageYears: Int): MaxHrReference? =
-    if (ageYears in 10..100) MaxHrReference(220 - ageYears, estimatedFromAge = true) else null
+    if (ageYears in 10..100) MaxHrReference((208.0 - 0.7 * ageYears).roundToInt(), estimatedFromAge = true) else null
 
 /** Una seduta cardio dichiarata dal chiamante (da fonti gia' lette). */
 data class CardioSession(
@@ -122,7 +122,7 @@ fun cardioZone(session: CardioSession, maxHr: MaxHrReference?): CardioZoneResult
     val percent = avg * 100.0 / maxHr.bpm
     val zone = hrZoneForPercent(percent)
         ?: return CardioZoneResult(null, null, "FC media fuori scala rispetto alla FCmax dichiarata: nessuna zona calcolata")
-    val basis = if (maxHr.estimatedFromAge) "FCmax stimata dall'eta' (220 - eta'), non misurata" else "FCmax misurata dichiarata"
+    val basis = if (maxHr.estimatedFromAge) "FCmax stimata dall'eta' (Tanaka 208 - 0,7 x eta'), non misurata" else "FCmax misurata dichiarata"
     return CardioZoneResult(
         zone = zone,
         percentOfMax = percent,
@@ -245,7 +245,7 @@ data class CardioUiState(
     /** Testo onesto del riferimento FCmax: misurata, stimata dichiarata, o assente. */
     val maxHrText: String get() = when {
         maxHr == null -> "FCmax di riferimento non dichiarata: nessuna zona calcolata, nessuna inventata"
-        maxHr.estimatedFromAge -> "FCmax stimata dall'eta' (220 - eta'): ${maxHr.bpm} bpm — stima dichiarata, non misura"
+        maxHr.estimatedFromAge -> "FCmax stimata dall'eta' (Tanaka 208 - 0,7 x eta'): ${maxHr.bpm} bpm — stima dichiarata, non misura"
         else -> "FCmax misurata dichiarata: ${maxHr.bpm} bpm"
     }
 }
@@ -301,7 +301,7 @@ fun serializeMaxHrReference(ref: MaxHrReference?): String = when {
 
 /**
  * Parse tollerante del riferimento: formato ignoto, bpm non numerico o
- * fuori dai range dichiarati (misurata 120-230; stimata = 220-eta' con
+ * fuori dai range dichiarati (misurata 120-230; stimata = Tanaka 208-0,7xeta' con
  * eta' 10-100, quindi 120-210) = nessun riferimento, mai uno inventato.
  */
 fun parseMaxHrReference(raw: String?): MaxHrReference? {

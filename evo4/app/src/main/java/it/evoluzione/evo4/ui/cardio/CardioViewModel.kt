@@ -74,7 +74,7 @@ class CardioViewModel(
         _state.value = current("FCmax misurata ${ref.bpm} bpm salvata su questo dispositivo")
     }
 
-    /** Imposta la FCmax stimata da 220 - eta': la stima e' dichiarata come tale, mai spacciata per misura. */
+    /** Imposta la FCmax stimata da Tanaka (208 - 0,7 x eta'): la stima e' dichiarata come tale, mai spacciata per misura. */
     fun setEstimatedMaxHr(ageYears: Int) {
         val ref = estimatedMaxHrFromAge(ageYears)
         if (ref == null) {
@@ -83,7 +83,7 @@ class CardioViewModel(
         }
         maxHr = ref
         refStore.writeRefRaw(serializeMaxHrReference(ref))
-        _state.value = current("FCmax stimata dall'eta' (220 - $ageYears): ${ref.bpm} bpm, salvata come stima dichiarata")
+        _state.value = current("FCmax stimata dall'eta' (Tanaka, $ageYears anni): ${ref.bpm} bpm, salvata come stima dichiarata")
     }
 
     /** Rimuove il riferimento FCmax: da qui nessuna zona viene calcolata. */

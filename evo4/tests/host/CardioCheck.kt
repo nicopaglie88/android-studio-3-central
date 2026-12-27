@@ -11,7 +11,11 @@ fun main() {
     check(measured != null && !measured.estimatedFromAge) { "FCmax misurata: $measured" }
     check(measuredMaxHr(100) == null && measuredMaxHr(250) == null) { "FCmax misurata fuori range rifiutata" }
     val estimated = estimatedMaxHrFromAge(40)
-    check(estimated != null && estimated.bpm == 180 && estimated.estimatedFromAge) { "FCmax stimata 220-eta': $estimated" }
+    check(estimated != null && estimated.bpm == 180 && estimated.estimatedFromAge) { "FCmax stimata Tanaka a 40 anni: $estimated" }
+    // Lotto 695 (E46): Tanaka 208-0,7xeta' — eta' discriminanti vs 220-eta'
+    check(estimatedMaxHrFromAge(30)?.bpm == 187) { "Tanaka 30 anni = 187 (220-eta' darebbe 190): ${estimatedMaxHrFromAge(30)}" }
+    check(estimatedMaxHrFromAge(50)?.bpm == 173) { "Tanaka 50 anni = 173 (220-eta' darebbe 170): ${estimatedMaxHrFromAge(50)}" }
+    check(estimatedMaxHrFromAge(38)?.bpm == 181) { "Tanaka 38 anni (Nicola) = 181: ${estimatedMaxHrFromAge(38)}" }
     check(estimatedMaxHrFromAge(5) == null) { "eta' fuori range rifiutata" }
 
     // Confini zone deterministici

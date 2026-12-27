@@ -91,7 +91,7 @@ fun CardioScreen(
                     }
                     Box(Modifier.weight(1f)) {
                         OutlinedTextField(value = ageText, onValueChange = { ageText = it },
-                            label = { Text("Eta' per stima 220-eta' (10-100)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                            label = { Text("Eta' per stima Tanaka (10-100)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     }
                 }
                 Spacer(Modifier.height(AppDensity.CARD_PADDING_DP.dp))
