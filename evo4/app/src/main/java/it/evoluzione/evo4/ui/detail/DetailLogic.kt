@@ -13,7 +13,7 @@ import java.time.LocalDate
  * Logica pura delle schermate di dettaglio (tocco sulle card Home) — nessuna
  * dipendenza Compose/Android, verificabile su host. Stesse regole oneste
  * della Home (SPEC-HOME §3): un giorno senza dato è "N/D", mai uno zero
- * inventato; il delta giornaliero esiste solo con pasti E fabbisogno;
+ * inventato; il delta giornaliero esiste solo con pasti E presunto del motore (lotto 696, E45: mai col totale Google come fabbisogno);
  * la fonte dei passi è quella del record, senza ora inventata.
  */
 enum class DetailKind(val route: String, val title: String) {
@@ -47,6 +47,14 @@ data class DetailInput(
     val weekDiaries: Map<String, DayDiary>,
     /** Tutte le pesate locali (date, kg), crescenti per data. */
     val weightHistory: List<Pair<String, Double>>,
+    /**
+     * Lotto 696 (E45): profilo per il presunto del motore energia
+     * (stessa fonte della Home/Diario). Null = presunto non calcolabile
+     * e delta N/D onesto: il totale Google NON torna fabbisogno.
+     */
+    val profileHeightCm: Int? = null,
+    val profileBirthYear: Int? = null,
+    val profileSex: String? = null,
 )
 
 fun buildDetail(kind: DetailKind, input: DetailInput): DetailState = when (kind) {
@@ -118,7 +126,7 @@ private fun diarioDetail(input: DetailInput): DetailState {
         if (rows.isEmpty()) "Nessun pasto registrato oggi" else null)
 }
 
-/** 7 giorni: delta solo dove calcolabile (pasti + fabbisogno), minuti di allenamento. */
+/** 7 giorni: delta solo dove calcolabile (pasti + presunto motore), minuti di allenamento. */
 private fun andamentoDetail(input: DetailInput): DetailState {
     val todayDate = LocalDate.parse(input.today.recordDate)
     val byDate = input.weekSnapshots.associateBy { it.recordDate }
@@ -126,7 +134,23 @@ private fun andamentoDetail(input: DetailInput): DetailState {
     val rows = (0..6).map { back ->
         val date = todayDate.minusDays(back.toLong())
         val snap = byDate[date.toString()]
-        val req = snap?.value("total_calories_kcal")
+        // Lotto 696 (E45): il confronto e' col PRESUNTO del motore
+        // (I-DAT-05, stesso motore di Dashboard e Diario), mai col
+        // totale Google: peso = ultima pesata fino a quel giorno,
+        // attive HC + sessioni, totale solo ripiego coerente interno
+        // al motore. Profilo o fonti assenti = delta non calcolabile.
+        val req = if (snap != null) {
+            val weight = input.weightHistory.lastOrNull { it.first <= date.toString() }?.second
+            it.evoluzione.evo4.ui.home.computeEnergyBalanceWithExercise(
+                weightKg = weight,
+                heightCm = input.profileHeightCm, birthYear = input.profileBirthYear,
+                sex = input.profileSex, referenceIso = date.toString(),
+                nowMinutesOfDay = 1440,
+                activeKcal = snap.value("active_calories_kcal"),
+                exerciseKcal = snap.value("exercise_calories_kcal"),
+                totalKcal = snap.value("total_calories_kcal"),
+            )?.projectedKcal
+        } else null
         val dayDiary = input.weekDiaries[date.toString()]
         val delta = if (snap != null && req != null && dayDiary != null && dayDiary.meals.isNotEmpty()) {
             (dayDiary.totalCaloriesKcal - req).also { deltas += it }
@@ -134,7 +158,7 @@ private fun andamentoDetail(input: DetailInput): DetailState {
         val trainingMin = ((snap?.cardioTrainingMin ?: 0.0) + (snap?.strengthTrainingMin ?: 0.0))
         val note = when {
             snap == null -> "nessun dato"
-            delta == null -> "delta non calcolabile (pasti o fabbisogno mancanti)"
+            delta == null -> "delta non calcolabile (pasti o presunto motore mancanti)"
             else -> null
         }
         DetailRow(date.toString(),

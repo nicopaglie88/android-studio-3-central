@@ -32,7 +32,9 @@ fun main() {
             FoodItemRecord("Olio di oliva", 10.0, "g", 90.0, 0.0, 0.0, 10.0, null, null)))
     val diaryToday = DayDiary("2026-12-18", listOf(lunch))
     val weights = listOf("2026-12-11" to 83.0, "2026-12-14" to 82.9, "2026-12-18" to 82.4)
-    val input = DetailInput(today, diaryToday, week, diaries, weights)
+    // Lotto 696 (E45): profilo reale di Nicola per il presunto motore
+    val input = DetailInput(today, diaryToday, week, diaries, weights,
+        profileHeightCm = 169, profileBirthYear = 1988, profileSex = "M")
 
     // PASSI: 7 righe, oggi reale con fonte, giorni senza snapshot = N/D (mai 0)
     val passi = buildDetail(DetailKind.PASSI, input)
@@ -58,11 +60,15 @@ fun main() {
     check(diario.rows[0].note!!.contains("P 36g")) { "diario macro: ${diario.rows[0]}" }
     check(diario.rows[1].label.contains("Riso precotto")) { "diario voce: ${diario.rows[1]}" }
 
-    // ANDAMENTO: delta solo giorni con pasti+fabbisogno (-300, -420 -> media -360), 17/12 N/D
+    // ANDAMENTO: delta solo giorni con pasti+presunto motore (-300, -420 -> media -360), 17/12 N/D
+    // (coi totali delle fixture il motore in ripiego coerente riproduce gli stessi presunti)
     val and = buildDetail(DetailKind.ANDAMENTO, input)
     check(and.header.contains("Delta medio −360 kcal") && and.header.contains("2/7 allenamenti")) { "andamento header: ${and.header}" }
     check(and.rows[0].value == "−420 kcal") { "andamento oggi: ${and.rows[0]}" }
     check(and.rows[1].value == "N/D" && and.rows[1].note!!.contains("non calcolabile")) { "andamento 17/12: ${and.rows[1]}" }
+    // Lotto 696 (E45): SENZA profilo il totale Google NON basta piu' come fabbisogno
+    val noProfile = buildDetail(DetailKind.ANDAMENTO, DetailInput(today, diaryToday, week, diaries, weights))
+    check(noProfile.rows[0].value == "N/D" && noProfile.rows[2].value == "N/D") { "andamento senza profilo = N/D nonostante i totali: ${noProfile.rows}" }
 
     // Vuoto totale: stati onesti
     val emptySnap = DaySnapshot("2026-12-19", emptyMap())

@@ -13,7 +13,11 @@ import java.time.LocalDate
  * sola lettura locale) assemblata con [buildDetail]. Nessuna sync remota
  * da qui: il trasporto client non è ancora collegato.
  */
-class DetailViewModel(private val repository: EvoRepository) : ViewModel() {
+class DetailViewModel(
+    private val repository: EvoRepository,
+    /** Lotto 696 (E45): profilo per il presunto motore in Andamento, stessa fonte della Home/Diario. */
+    private val settingsProvider: () -> it.evoluzione.evo4.ui.impostazioni.EvoSettings? = { null },
+) : ViewModel() {
 
     private val _states = MutableStateFlow<Map<DetailKind, DetailState>>(emptyMap())
     val states: StateFlow<Map<DetailKind, DetailState>> = _states
@@ -29,6 +33,9 @@ class DetailViewModel(private val repository: EvoRepository) : ViewModel() {
                 weekSnapshots = weekSnapshots,
                 weekDiaries = weekSnapshots.associate { it.recordDate to repository.diary(it.recordDate) },
                 weightHistory = repository.weightHistory(),
+                profileHeightCm = settingsProvider()?.heightCm,
+                profileBirthYear = settingsProvider()?.birthYear,
+                profileSex = settingsProvider()?.sex,
             )
             _states.value = DetailKind.entries.associateWith { buildDetail(it, input) }
         }

@@ -479,7 +479,13 @@ class MainActivity : ComponentActivity() {
         // sul posto e, solo se l'ultimo dato server e' fermo oltre la
         // soglia dichiarata in RefreshWaitLogic, richiesta on-demand.
         evoluzioneViewModel.refreshOnOpen()
-        val detailViewModel = DetailViewModel(repository)
+        val detailViewModel = DetailViewModel(repository,
+            // Lotto 696 (E45): profilo per il presunto motore in
+            // Andamento, stessa fonte di Home e Diario (lotto 693).
+            settingsProvider = {
+                it.evoluzione.evo4.ui.impostazioni.parseSettings(
+                    settingsPrefsEarly.getString("settings", null))
+            })
         val allenamentoViewModel = AllenamentoViewModel(repository)
         val manualSessionPrefs = getSharedPreferences("evo4_sessioni", MODE_PRIVATE)
         val manualSessionViewModel = it.evoluzione.evo4.ui.sessioni.ManualSessionViewModel(
