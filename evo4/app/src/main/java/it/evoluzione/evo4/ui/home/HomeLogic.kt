@@ -138,8 +138,9 @@ fun heroFrom(input: NextActionInput): HeroState = when {
 
 /**
  * Costruisce lo stato Home da dati reali locali.
- * requirementKcal: fabbisogno del giorno (da total_calories_kcal se presente);
- * se assente e profilo incompleto -> ProfileIncomplete, mai un delta inventato.
+ * requirementKcal: fabbisogno del giorno (dal lotto 699 = presunto
+ * del motore energia calcolato da assembleHome, mai il totale);
+ * se null (motore non calcolabile) -> ProfileIncomplete, mai un delta inventato.
  * stepsSplit: (cardio, quotidiani) solo se una fonte lo fornisce davvero.
  */
 fun buildHome(

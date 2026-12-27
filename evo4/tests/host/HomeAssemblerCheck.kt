@@ -35,7 +35,37 @@ fun main() {
         sync = SyncStripState(SyncKind.NOT_CONNECTED, "○ Sync non collegata · dati locali sul telefono")))
 
     val bal = st.balance as BalanceState.Ready
-    check(bal.deltaKcal == -420.0 && bal.label == "deficit") { "fabbisogno da total_calories_kcal: $bal" }
+    check(bal.deltaKcal == -420.0 && bal.label == "deficit") { "fabbisogno = presunto motore (riplego a giorno intero = totale 2270 in questa fixture): $bal" }
+
+    // Lotto 699 (E45 residuo b): caso DISCRIMINANTE — attive reali
+    // presenti: il fabbisogno e' BMR Mifflin + attive (1.695,25 + 300
+    // = 1.995,25 per 82,4 kg/169 cm/38 anni), NON il totale 2270.
+    val todayAct = snap("2026-12-18",
+        "steps" to 24110.0, "weight_kg" to 82.4, "total_calories_kcal" to 2270.0,
+        "active_calories_kcal" to 300.0)
+    val stAct = assembleHome(HomeWeekInput(todayAct, diaries.getValue("2026-12-18"), week, diaries, weights,
+        hasAnyPlan = true, inProgressWorkout = null,
+        settings = EvoSettings(heightCm = 169, birthYear = 1988, sex = "M"),
+        sync = SyncStripState(SyncKind.NOT_CONNECTED, "x")))
+    val balAct = stAct.balance as BalanceState.Ready
+    check(balAct.requirementKcal == 1995.25 && balAct.deltaKcal == -145.25) {
+        "fabbisogno motore con attive reali (1995,25, non il totale 2270): $balAct" }
+    check(stAct.goalBar!!.kcal.target == 1995.25) { "barra obiettivo sul presunto motore: ${stAct.goalBar}" }
+
+    // Lotto 699: giorno SELEZIONATO — obiettivo Dashboard = presunto
+    // motore a giorno intero sullo snapshot del giorno (BMR su 82,9 kg
+    // = 1.700,25 + attive 100 = 1.800,25), NON il suo totale 2100.
+    val selAct = snap("2026-12-16", "cardio_training_min" to 60.0, "total_calories_kcal" to 2100.0,
+        "active_calories_kcal" to 100.0)
+    val stSel = assembleHome(HomeWeekInput(today, diaries.getValue("2026-12-18"), week, diaries, weights,
+        hasAnyPlan = true, inProgressWorkout = null,
+        settings = EvoSettings(heightCm = 169, birthYear = 1988, sex = "M"),
+        sync = SyncStripState(SyncKind.NOT_CONNECTED, "x"),
+        selectedIso = "2026-12-16", selectedSnapshot = selAct,
+        selectedDiary = diaries.getValue("2026-12-16")))
+    val selGoalRow = stSel.dashboard!!.sections.first { it.title.startsWith("DIARIO") }
+        .rows.first { it.label == "Assunte / Obiettivo" }
+    check(selGoalRow.valueText.contains("1.800")) { "obiettivo giorno selezionato = presunto motore 1.800, non totale 2100: ${selGoalRow.valueText}" }
     val steps = st.steps as StepsState.Ready
     check(steps.total == 24110.0 && steps.sourceLabel == "Health Connect" && steps.sourceTime == null) { "fonte passi onesta: $steps" }
     val trend = st.trend as TrendState.Ready
@@ -85,5 +115,5 @@ fun main() {
     val gbEmpty = stEmpty.goalBar!!
     check(!gbEmpty.kcal.calculable && !gbEmpty.protein.calculable && gbEmpty.residualLine.contains("non calcolabile")) { "barra obiettivo vuota onesta, nessun default: $gbEmpty" }
 
-    println("HomeAssemblerCheck OK: fabbisogno di oggi da total_calories_kcal (delta -420 deficit), fonte passi Health Connect senza ora inventata, trend delta medio -360 su soli giorni con pasti+presunto motore (lotto 697, E45), 2/7 allenamenti, pesata fuori settimana stale + hero pesata mancante, precedenza seduta in corso, vuoto onesto, barra obiettivo P1-17 in Home con kcal dal fabbisogno dichiarato e proteine non calcolabili senza fonte dichiarata")
+    println("HomeAssemblerCheck OK: fabbisogno di oggi = presunto motore (lotto 699, E45: ripiego = totale 2270, delta -420; con attive reali = 1.995,25, non il totale; giorno selezionato = 1.800,25, non 2100), fonte passi Health Connect senza ora inventata, trend delta medio -360 su soli giorni con pasti+presunto motore (lotto 697, E45), 2/7 allenamenti, pesata fuori settimana stale + hero pesata mancante, precedenza seduta in corso, vuoto onesto, barra obiettivo P1-17 in Home con kcal dal fabbisogno dichiarato e proteine non calcolabili senza fonte dichiarata")
 }

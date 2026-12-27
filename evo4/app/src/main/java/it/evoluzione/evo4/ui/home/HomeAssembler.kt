@@ -11,7 +11,10 @@ import java.time.temporal.ChronoUnit
  * Assemblatore puro della Home: dai dati locali REALI (Room, via EvoRepository)
  * agli input di [buildHome]. Nessuna dipendenza Android/Compose: verificabile
  * su host. Regole oneste (SPEC-HOME §3):
- * - fabbisogno del giorno = total_calories_kcal di oggi, se presente; mai stimato;
+ * - fabbisogno del giorno = presunto del motore energia (lotto 699,
+ *   E45: BMR Mifflin + attive efficaci HC+sessioni, totale solo
+ *   ripiego coerente interno al motore); motore non calcolabile =
+ *   fabbisogno null, mai il totale Google travestito da fabbisogno;
  * - delta settimanale solo per i giorni con SIA pasti registrati SIA
  *   presunto del motore (lotto 697, E45: mai il totale Google come
  *   fabbisogno storico; peso = ultima pesata <= data, profilo da
@@ -87,7 +90,20 @@ fun assembleHome(input: HomeWeekInput): HomeState {
     val todayDate = LocalDate.parse(todayIso)
     val weekStart = todayDate.minusDays(6)
 
-    val requirement = input.today.value("total_calories_kcal")
+    // Lotto 699 (E45 residuo b): fabbisogno di oggi = presunto del
+    // motore (I-DAT-05, stesso motore di Dashboard/Diario/Andamento),
+    // mai il totale Google. Peso = ultima pesata <= oggi; minuti =
+    // quelli passati dal ViewModel (rilevazione in corso) o giorno
+    // intero se assenti; totale solo ripiego coerente interno.
+    val requirement = computeEnergyBalanceWithExercise(
+        weightKg = input.weightHistory.lastOrNull { it.first <= todayIso }?.second,
+        heightCm = input.settings.heightCm, birthYear = input.settings.birthYear,
+        sex = input.settings.sex, referenceIso = todayIso,
+        nowMinutesOfDay = input.nowMinutesOfDay ?: 1440,
+        activeKcal = input.today.value("active_calories_kcal"),
+        exerciseKcal = input.today.value("exercise_calories_kcal"),
+        totalKcal = input.today.value("total_calories_kcal"),
+    )?.projectedKcal
 
     val weekDeltas = input.weekSnapshots.mapNotNull { snap ->
         // Lotto 697 (E45): fabbisogno storico = presunto del motore
@@ -171,7 +187,8 @@ fun assembleHome(input: HomeWeekInput): HomeState {
             latestWeightKg = latestWeight?.second,
         ).lines,
         // P1-17 (passo 112): obiettivo kcal = fabbisogno dichiarato
-        // (requirement, da total_calories_kcal). Obiettivo proteine:
+        // (requirement, dal lotto 699 = presunto del motore, E45).
+        // Obiettivo proteine:
         // EvoSettings non lo prevede e nessun'altra fonte dichiarata
         // esiste -> null esplicito, barra proteine dichiarata non
         // calcolabile in Home, mai un default inventato.
@@ -240,7 +257,21 @@ fun assembleHome(input: HomeWeekInput): HomeState {
             todayIso = todayIso,
             diary = input.selectedDiary ?: input.historyDiaries[selectedIso]
                 ?: DayDiary(selectedIso, emptyList()),
-            requirementKcal = selSnap?.value("total_calories_kcal"),
+            // Lotto 699 (E45 residuo b): anche per il giorno
+            // selezionato il ripiego obiettivo e' il presunto del
+            // motore a giorno intero sullo snapshot di quel giorno
+            // (peso = ultima pesata <= data), mai il suo totale.
+            requirementKcal = selSnap?.let { sel ->
+                computeEnergyBalanceWithExercise(
+                    weightKg = input.weightHistory.lastOrNull { it.first <= selectedIso }?.second,
+                    heightCm = input.settings.heightCm, birthYear = input.settings.birthYear,
+                    sex = input.settings.sex, referenceIso = selectedIso,
+                    nowMinutesOfDay = 1440,
+                    activeKcal = sel.value("active_calories_kcal"),
+                    exerciseKcal = sel.value("exercise_calories_kcal"),
+                    totalKcal = sel.value("total_calories_kcal"),
+                )?.projectedKcal
+            },
             selectedIso = selectedIso,
         )
     }
