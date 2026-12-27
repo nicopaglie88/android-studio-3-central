@@ -115,7 +115,7 @@ jobs:
         # (come per lint) ma produce comunque il file da caricare come artifact.
         continue-on-error: true
         working-directory: evo4
-        run: ./gradlew detekt --create-baseline --console=plain
+        run: ./gradlew :app:detektBaseline --console=plain
       - name: Generate lint baseline
         # Crea/aggiorna app/lint-baseline.xml; la prima esecuzione con
         # baseline assente fallisce per costruzione ma produce il file.
