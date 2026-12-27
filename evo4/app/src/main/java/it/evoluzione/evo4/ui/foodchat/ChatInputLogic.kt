@@ -208,6 +208,11 @@ fun chatSavedMessage(statusTexts: List<String>): String? = statusTexts.getOrNull
  *  testo scorre DENTRO il riquadro (mai crescita infinita). */
 const val CHAT_INPUT_MAX_LINES = 5
 
+/** Segnaposto del campo (lotto 787, E59/quadro C.10): CORTO, su una riga
+ *  sola — quello lungo («Cibi, es. 200g yogurt») andava a capo e gonfiava
+ *  la pillola vuota (~194 px a vista, chat 4). */
+const val CHAT_INPUT_PLACEHOLDER = "Scrivi i cibi…"
+
 /** La freccia di invio si attiva (e si colora) SOLO con contenuto:
  *  testo non vuoto oppure almeno una foto in anteprima. */
 fun chatSendEnabled(text: String, pendingPhotoCount: Int): Boolean =

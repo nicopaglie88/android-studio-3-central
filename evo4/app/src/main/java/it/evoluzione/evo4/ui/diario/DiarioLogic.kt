@@ -357,13 +357,17 @@ fun buildDiario(date: String, diary: DayDiary, requirementKcal: Double?): Diario
     }
     if (meals.isEmpty()) {
         return DiarioState(date, emptyList(), "Nessun pasto oggi", null, null,
-            "Nessun pasto registrato oggi: aggiungi il primo pasto qui sotto",
+            "Nessun pasto registrato oggi: aggiungi il primo pasto qui sotto — " +
+                "puoi anche scrivere «<pasto> come ieri» nel riquadro",
             buildMealSlots(diary), dayTotalsText(diary),
             calorieGoalText = calorieGoalText(diary.totalCaloriesKcal, requirementKcal))
     }
     val totals = "${meals.size} pasti · ${fmtIntIT(diary.totalCaloriesKcal)} kcal · " +
         "P ${fmtIntIT(diary.totalProteinG)}g · C ${fmtIntIT(diary.totalCarbohydrateG)}g · G ${fmtIntIT(diary.totalFatG)}g"
-    val residual = requirementKcal?.let {
+    // Lotto 787 (E59, quadro C.10): ad assunte 0 il Residuo ridice
+    // l'intero obiettivo gia' in testata (consumate/obiettivo) — doppione
+    // muto; compare solo col primo pasto registrato.
+    val residual = requirementKcal?.takeIf { diary.totalCaloriesKcal > 0.0 }?.let {
         "Residuo sul fabbisogno: ~${fmtIntIT(diary.residualKcal(it))} kcal"
     }
     return DiarioState(date, meals, "Oggi ${fmtIntIT(diary.totalCaloriesKcal)} kcal", totals, residual, null,

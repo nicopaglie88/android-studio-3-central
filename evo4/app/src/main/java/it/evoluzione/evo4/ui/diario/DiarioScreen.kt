@@ -152,6 +152,10 @@ fun DiarioScreen(
             // si ripete qui — vive una volta sola nella barra TOTALE
             // GIORNATA (la sentinella del test visivo la conta esatta).
             state.residualText?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = EvoTokens.SilverDim) }
+            // Lotto 787 (E59, quadro C.10): lo stato vuoto era costruito
+            // in DiarioLogic e mai reso — a Diario vuoto non si vedeva
+            // ne' l'invito ne' la forma scritta «come ieri» (I-DIA-02).
+            state.emptyText?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = EvoTokens.SilverDim) }
 
             // Lotto 671 (E21) + 676/677 (E22, Nicola 2026-12-27 05:56):
             // il RIEPILOGO PASTI sta SUBITO SOTTO «Oggi» e il riepilogo

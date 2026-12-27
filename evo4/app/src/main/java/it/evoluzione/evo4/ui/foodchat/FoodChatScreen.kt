@@ -531,7 +531,7 @@ fun FoodChatCard(
                         tint = EvoTokens.Primary)
                 }
                 TextField(text, { text = it },
-                    placeholder = { Text("Cibi, es. 200g yogurt") },
+                    placeholder = { Text(CHAT_INPUT_PLACEHOLDER) },
                     singleLine = false, minLines = 1, maxLines = CHAT_INPUT_MAX_LINES,
                     colors = TextFieldDefaults.colors(
                         focusedContainerColor = EvoTokens.SurfaceAlt,
