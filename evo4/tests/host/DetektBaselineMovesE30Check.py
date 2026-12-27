@@ -40,6 +40,8 @@ extracted = {
     "GhRawSessionWiring.kt": ["GhRawSessionHolder", "ghRawSessionConfigProvider"],
     "GhRawPersistenceWiring.kt": ["GhRawPersistence"],
     "SecondaryScreensSection.kt": ["SecondaryScreensSection"],
+    "BackupExportWiring.kt": ["createExcelExportViewModel", "createJsonSchemaViewModel", "createImportPreflightViewModel"],
+    "SystemToolsWiring.kt": ["createAggiornamentiViewModel", "createNotificheViewModel", "createSicurezzaViewModel", "createCancellazioneViewModel"],
 }
 for fname, symbols in extracted.items():
     check((main_dir / fname).exists(), f"E30: file estratto {fname} assente")

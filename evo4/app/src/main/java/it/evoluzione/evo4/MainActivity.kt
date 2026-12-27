@@ -588,68 +588,13 @@ class MainActivity : ComponentActivity() {
         val excelExportViewModel = createExcelExportViewModel(this)
         val jsonSchemaViewModel = createJsonSchemaViewModel(this)
         val importPreflightViewModel = createImportPreflightViewModel(this, repository)
-        val aggiornamentiPrefs = getSharedPreferences("evo4_aggiornamenti", MODE_PRIVATE)
-        val aggiornamentiViewModel = AggiornamentiViewModel(object : it.evoluzione.evo4.ui.aggiornamenti.OtaStore {
-            override fun readDeclaredRaw(): String? = aggiornamentiPrefs.getString("declared", null)
-            override fun writeDeclaredRaw(raw: String) {
-                aggiornamentiPrefs.edit().putString("declared", raw).apply()
-            }
-            override fun readDeferralRaw(): String? = aggiornamentiPrefs.getString("deferral", null)
-            override fun writeDeferralRaw(raw: String) {
-                aggiornamentiPrefs.edit().putString("deferral", raw).apply()
-            }
-            override fun readReferenceRaw(): String? = aggiornamentiPrefs.getString("reference", null)
-            override fun writeReferenceRaw(raw: String) {
-                aggiornamentiPrefs.edit().putString("reference", raw).apply()
-            }
-        })
+        val aggiornamentiViewModel = createAggiornamentiViewModel(this)
         aggiornamentiVmRef = aggiornamentiViewModel
         val allegatiViewModel = AllegatiViewModel()
         allegatiVmRef = allegatiViewModel
-        val notifichePrefs = getSharedPreferences("evo4_notifiche", MODE_PRIVATE)
-        val notificheViewModel = NotificheViewModel(object : NotificheStore {
-            override fun readRaw(): String? = notifichePrefs.getString("prefs", null)
-            override fun writeRaw(raw: String) {
-                notifichePrefs.edit().putString("prefs", raw).apply()
-            }
-        }, permissionProvider = {
-            android.os.Build.VERSION.SDK_INT < 33 ||
-                androidx.core.content.ContextCompat.checkSelfPermission(
-                    this, android.Manifest.permission.POST_NOTIFICATIONS
-                ) == android.content.pm.PackageManager.PERMISSION_GRANTED
-        })
-        val sicurezzaPrefs = getSharedPreferences("evo4_sicurezza", MODE_PRIVATE)
-        val sicurezzaViewModel = SicurezzaViewModel(object : SicurezzaStore {
-            override fun readRaw(): String? = sicurezzaPrefs.getString("prefs", null)
-            override fun writeRaw(raw: String) {
-                sicurezzaPrefs.edit().putString("prefs", raw).apply()
-            }
-        }, biometricProvider = { false }, saltProvider = {
-            // Salt casuale reale per l'hash del PIN: mai generato dalla logica pura.
-            val bytes = ByteArray(16)
-            java.security.SecureRandom().nextBytes(bytes)
-            bytes.joinToString("") { "%02x".format(it) }
-        })
-        val cancellazionePrefs = getSharedPreferences("evo4_cancellazione", MODE_PRIVATE)
-        val cancellazioneViewModel = CancellazioneViewModel(object : CancellazioneStore {
-            override fun readRaw(): String? = cancellazionePrefs.getString("record", null)
-            override fun writeRaw(raw: String) {
-                cancellazionePrefs.edit().putString("record", raw).apply()
-            }
-        }, inventoryProvider = {
-            // Inventario da soli conteggi reali locali (Room): giorni con
-            // dati, pasti, sedute, pesate (misure), schede. Allegati: nessun
-            // conteggio locale reale disponibile (storico vuoto, passo 44).
-            val today = java.time.LocalDate.now()
-            DataInventory(
-                days = repository.snapshotsBetween("2000-01-01", today.toString()).size,
-                meals = repository.mealCount(),
-                workouts = repository.allSessions().size,
-                measures = repository.weightHistory().size,
-                attachments = 0,
-                plans = repository.allPlans().size,
-            )
-        })
+        val notificheViewModel = createNotificheViewModel(this)
+        val sicurezzaViewModel = createSicurezzaViewModel(this)
+        val cancellazioneViewModel = createCancellazioneViewModel(this, repository)
         val diagnosticaPrefs = getSharedPreferences("evo4_diagnostica", MODE_PRIVATE)
         val diagnosticaViewModel = DiagnosticaViewModel(object : DiagnosticaStore {
             override fun readRaw(): String? = diagnosticaPrefs.getString("prefs", null)
