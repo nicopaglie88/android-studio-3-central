@@ -60,6 +60,12 @@ check("dependsOn tasks.named('detekt')" in gradle, "build.gradle: dipendenza dal
 check("dependsOn tasks.named('lintDebug')" in gradle, "build.gradle: dipendenza dal task lintDebug assente")
 check((ROOT / "app/lint-baseline.xml").exists(), "lint-baseline.xml assente: e' stata committata col lotto 745 dall'artifact CI 976 e deve restare")
 check((ROOT / "config/detekt/detekt-baseline.xml").exists(), "detekt-baseline.xml assente: e' stata committata col lotto 751 dall'artifact CI 987 e deve restare")
+baseline_detekt = (ROOT / "config/detekt/detekt-baseline.xml").read_text()
+check("LongMethod:SecondaryScreensSection.kt$@Composable fun SecondaryScreensSection(" in baseline_detekt, "detekt-baseline: voce LongMethod di SecondaryScreensSection non ri-ancorata al file estratto (lotto 758: la CI 993/994 falliva perche' la voce era ancora sotto MainActivity.kt)")
+check("LongParameterList:SecondaryScreensSection.kt$(id: String, hcGranularityViewModel" in baseline_detekt, "detekt-baseline: voce LongParameterList di SecondaryScreensSection non ri-ancorata al file estratto (lotto 758)")
+check("MainActivity.kt$MainActivity$@Composable private fun SecondaryScreensSection" not in baseline_detekt, "detekt-baseline: voce stantia LongMethod SecondaryScreensSection sotto MainActivity (lotto 758)")
+check("LongParameterList:MainActivity.kt$MainActivity$(id: String, hcGranularityViewModel" not in baseline_detekt, "detekt-baseline: voce stantia LongParameterList SecondaryScreensSection sotto MainActivity (lotto 758)")
+
 lpl = complexity.get("LongParameterList", {})
 check("ignoreDefaultParameters" in lpl, "detekt.yml: LongParameterList deve usare ignoreDefaultParameters (nome valido detekt 1.23.8)")
 check("ignoreDefault" not in lpl, "detekt.yml: LongParameterList.ignoreDefault non esiste in detekt 1.23.8 (CI 983: detektBaseline FAILED per config invalida, nessuna baseline prodotta)")
