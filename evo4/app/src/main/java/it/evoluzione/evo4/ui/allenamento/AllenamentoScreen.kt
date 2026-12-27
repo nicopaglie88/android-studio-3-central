@@ -30,10 +30,13 @@ import it.evoluzione.evo4.ui.theme.EvoTokens
  * Pagina Allenamento «Palestra» (lotto 607, disegno approvato da Nicola
  * il 2026-12-26, mockup 14): intestazione minima (+ striscia seduta in
  * corso se attiva), TRE QUADRATI grandi subito in cima, card PROPOSTA
- * unica a rotazione (G7: mai «Oggi» con un altro nome-giorno), lista
- * compatta «Le altre giornate», riga monitoraggio compatta (LED + una
- * parola), in fondo «Gestione: Schede e esercizi». La gestione schede
- * e i rilevamenti tecnici stanno fuori dal percorso palestra.
+ * unica a rotazione (G7: mai «Oggi» con un altro nome-giorno), riga
+ * monitoraggio compatta (LED + una parola). Lotto 729 (E40-b,
+ * direttiva essenzialità di Nicola 2026-12-27): «Le altre giornate»,
+ * «Ultime sedute» e «Gestione: Schede e esercizi» stanno dietro la
+ * voce «Altro ›» in fondo (spostati, non rimossi) e il dialogo di
+ * conferma giornata è unico e condiviso. La gestione schede e i
+ * rilevamenti tecnici stanno fuori dal percorso palestra.
  * G3: AVVIA e «Cambia giornata» alla pari, stessa altezza dichiarata
  * in GymHomeLogic. G6: etichette dei quadrati con margine interno.
  */
@@ -68,6 +71,10 @@ fun AllenamentoScreen(
                 fontWeight = FontWeight.Bold, modifier = Modifier.clickable { onBack() })
             Text("Allenamento", style = MaterialTheme.typography.headlineSmall.copy(fontSize = AppDensity.SCREEN_TITLE_SP.sp),
                 color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
+            // Lotto 729 (E40-b): le sezioni secondarie (altre giornate,
+            // ultime sedute, gestione) stanno dietro «Altro ›» in fondo:
+            // in facciata restano solo ripresa, quadrati e proposta.
+            var showMore by remember { mutableStateOf(false) }
             // Striscia «allenamento attivo»: solo con una seduta in
             // corso, toccabile per riprenderla (lotto 597 S1).
             val resumeId = resumeTargetId(state)
@@ -203,7 +210,10 @@ fun AllenamentoScreen(
                 // alla pari (G3: stessa altezza, testo su una riga).
                 var chosenPosition by remember(theo.planId, theo.proposed.position) { mutableStateOf<Int?>(null) }
                 var showDayPicker by remember(theo.planId) { mutableStateOf(startWithDayPicker) }
-                var confirmStart by remember(theo.planId) { mutableStateOf(false) }
+                // Lotto 729 (E40-b): UN solo stato di conferma giornata,
+                // condiviso da proposta e altre giornate (prima erano
+                // due dialoghi identici: confirmStart + confirmOther).
+                var confirmDay by remember(theo.planId) { mutableStateOf<it.evoluzione.evo4.data.model.PlanDayRecord?>(null) }
                 val effectiveDay = theo.dayChoices.firstOrNull { it.position == chosenPosition } ?: theo.proposed
                 Column(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp))
@@ -226,7 +236,7 @@ fun AllenamentoScreen(
                     }
                     Spacer(Modifier.height(AppDensity.CARD_SPACING_DP.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(AppDensity.INNER_GAP_DP.dp)) {
-                        Button(onClick = { confirmStart = true },
+                        Button(onClick = { confirmDay = effectiveDay },
                             modifier = Modifier.weight(1f).height(GymHomeLogic.PROPOSAL_BUTTON_HEIGHT_DP.dp)) {
                             Text("▶ AVVIA", fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
                         }
@@ -251,25 +261,11 @@ fun AllenamentoScreen(
                         }
                     }
                 }
-                if (confirmStart) {
-                    AlertDialog(
-                        onDismissRequest = { confirmStart = false },
-                        title = { Text("Iniziare la giornata?") },
-                        text = { Text("${effectiveDay.label} — ${theo.planName}. La seduta viene registrata su questa giornata.") },
-                        confirmButton = {
-                            TextButton(onClick = {
-                                confirmStart = false
-                                onStartDay(theo.planId, effectiveDay.position)
-                            }) { Text("Conferma") }
-                        },
-                        dismissButton = { TextButton(onClick = { confirmStart = false }) { Text("Annulla") } },
-                    )
-                }
-                // LE ALTRE GIORNATE: righe compatte, tocco = scelta +
-                // conferma di avvio di quella giornata.
+                // Lotto 729 (E40-b): LE ALTRE GIORNATE dietro «Altro ›»
+                // (showMore, in fondo alla pagina): righe compatte,
+                // tocco = conferma di avvio di quella giornata.
                 val others = GymHomeLogic.otherDays(state)
-                if (others.isNotEmpty()) {
-                    var confirmOther by remember(theo.planId) { mutableStateOf<it.evoluzione.evo4.data.model.PlanDayRecord?>(null) }
+                if (showMore && others.isNotEmpty()) {
                     Text("LE ALTRE GIORNATE", style = MaterialTheme.typography.labelMedium, color = EvoTokens.SilverDim, fontWeight = FontWeight.Bold)
                     Column(
                         Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.Surface),
@@ -277,7 +273,7 @@ fun AllenamentoScreen(
                         others.forEachIndexed { idx, day ->
                             if (idx > 0) Divider(color = EvoTokens.Divider)
                             Row(
-                                Modifier.fillMaxWidth().clickable { confirmOther = day }
+                                Modifier.fillMaxWidth().clickable { confirmDay = day }
                                     .padding(horizontal = AppDensity.CARD_PADDING_DP.dp, vertical = 12.dp),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                             ) {
@@ -291,20 +287,22 @@ fun AllenamentoScreen(
                             }
                         }
                     }
-                    confirmOther?.let { day ->
-                        AlertDialog(
-                            onDismissRequest = { confirmOther = null },
-                            title = { Text("Iniziare la giornata?") },
-                            text = { Text("${day.label} — ${theo.planName}. La seduta viene registrata su questa giornata.") },
-                            confirmButton = {
-                                TextButton(onClick = {
-                                    confirmOther = null
-                                    onStartDay(theo.planId, day.position)
-                                }) { Text("Conferma") }
-                            },
-                            dismissButton = { TextButton(onClick = { confirmOther = null }) { Text("Annulla") } },
-                        )
-                    }
+                }
+                // Lotto 729 (E40-b): UNICO dialogo di conferma giornata,
+                // per la proposta (AVVIA) e per le altre giornate.
+                confirmDay?.let { day ->
+                    AlertDialog(
+                        onDismissRequest = { confirmDay = null },
+                        title = { Text("Iniziare la giornata?") },
+                        text = { Text("${day.label} — ${theo.planName}. La seduta viene registrata su questa giornata.") },
+                        confirmButton = {
+                            TextButton(onClick = {
+                                confirmDay = null
+                                onStartDay(theo.planId, day.position)
+                            }) { Text("Conferma") }
+                        },
+                        dismissButton = { TextButton(onClick = { confirmDay = null }) { Text("Annulla") } },
+                    )
                 }
             }
             // Riga monitoraggio COMPATTA (mockup 14): LED + stato in una
@@ -357,17 +355,29 @@ fun AllenamentoScreen(
                     }
                 }
             }
-            if (state.recentCompleted.isNotEmpty()) {
+            // Lotto 729 (E40-b): «Ultime sedute» dietro «Altro ›».
+            if (showMore && state.recentCompleted.isNotEmpty()) {
                 Text("Ultime sedute", style = MaterialTheme.typography.titleMedium.copy(fontSize = AppDensity.ENTRY_TITLE_SP.sp),
                     color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
                 state.recentCompleted.forEach { row -> SessionCard(row, row.session.sessionDate, EvoTokens.Silver) {} }
             }
-            // In fondo, piccola: la gestione esce dal percorso palestra.
-            Text("Gestione: Schede e esercizi ›",
-                style = MaterialTheme.typography.bodyMedium.copy(fontSize = AppDensity.BODY_SP.sp), color = EvoTokens.SilverDim,
+            // Lotto 729 (E40-b): UNA voce «Altro ›» in fondo apre le
+            // sezioni secondarie (altre giornate, ultime sedute,
+            // gestione); «Nascondi ‹» le richiude. Nulla è rimosso:
+            // la gestione resta a un tocco in più dal fondo pagina.
+            Text(if (showMore) "Nascondi ‹" else "Altro ›",
+                style = MaterialTheme.typography.bodyMedium.copy(fontSize = AppDensity.BODY_SP.sp), color = EvoTokens.Primary,
                 fontWeight = FontWeight.Bold,
-                modifier = Modifier.fillMaxWidth().clickable { onEditPlans() }.padding(vertical = 10.dp),
+                modifier = Modifier.fillMaxWidth().clickable { showMore = !showMore }.padding(vertical = 10.dp),
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            if (showMore) {
+                // In fondo, piccola: la gestione esce dal percorso palestra.
+                Text("Gestione: Schede e esercizi ›",
+                    style = MaterialTheme.typography.bodyMedium.copy(fontSize = AppDensity.BODY_SP.sp), color = EvoTokens.SilverDim,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.fillMaxWidth().clickable { onEditPlans() }.padding(vertical = 10.dp),
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            }
         }
     }
 }
