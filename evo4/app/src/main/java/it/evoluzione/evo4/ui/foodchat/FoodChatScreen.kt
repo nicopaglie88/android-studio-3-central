@@ -341,24 +341,41 @@ fun FoodChatCard(
                 }
             }
             if (!line.ready) {
-                var mKcal by remember(index) { mutableStateOf("") }
-                var mP by remember(index) { mutableStateOf("") }
-                var mC by remember(index) { mutableStateOf("") }
-                var mF by remember(index) { mutableStateOf("") }
-                Row(horizontalArrangement = Arrangement.spacedBy(AppDensity.SCREEN_V_PADDING_DP.dp)) {
-                    OutlinedTextField(mKcal, { mKcal = it.filter { c -> c.isDigit() || c == ',' || c == '.' } },
-                        label = { Text("kcal/100g") }, singleLine = true, modifier = Modifier.weight(1f))
-                    OutlinedTextField(mP, { mP = it.filter { c -> c.isDigit() || c == ',' || c == '.' } },
-                        label = { Text("P/100g") }, singleLine = true, modifier = Modifier.weight(1f))
-                    OutlinedTextField(mC, { mC = it.filter { c -> c.isDigit() || c == ',' || c == '.' } },
-                        label = { Text("C/100g") }, singleLine = true, modifier = Modifier.weight(1f))
-                    OutlinedTextField(mF, { mF = it.filter { c -> c.isDigit() || c == ',' || c == '.' } },
-                        label = { Text("G/100g") }, singleLine = true, modifier = Modifier.weight(1f))
+                // Lotto 741 (E40 giro 2, feedback campo di Nicola sulla
+                // 971, 2026-12-27 17:05): i campi manuali NON stanno
+                // piu' sempre aperti — nello stato senza valori la
+                // scheda proposta occupava quasi tutto lo schermo e le
+                // etichette «kcal/100g» si spezzavano su tre righe.
+                // Ora: una voce «Inserisci i valori a mano ›»; aperti,
+                // intestazione unica «Valori per 100 g» e 4 campi con
+                // etichette corte (kcal · P · C · G). Funzione
+                // conservata, spostata dietro un tocco (dichiarato).
+                var manualOpen by remember(index) { mutableStateOf(false) }
+                Text(if (manualOpen) "Inserisci i valori a mano ‹" else "Inserisci i valori a mano ›",
+                    style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Primary,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.clickable { manualOpen = !manualOpen })
+                if (manualOpen) {
+                    var mKcal by remember(index) { mutableStateOf("") }
+                    var mP by remember(index) { mutableStateOf("") }
+                    var mC by remember(index) { mutableStateOf("") }
+                    var mF by remember(index) { mutableStateOf("") }
+                    Text("Valori per 100 g", style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
+                    Row(horizontalArrangement = Arrangement.spacedBy(AppDensity.SCREEN_V_PADDING_DP.dp)) {
+                        OutlinedTextField(mKcal, { mKcal = it.filter { c -> c.isDigit() || c == ',' || c == '.' } },
+                            label = { Text("kcal") }, singleLine = true, modifier = Modifier.weight(1f))
+                        OutlinedTextField(mP, { mP = it.filter { c -> c.isDigit() || c == ',' || c == '.' } },
+                            label = { Text("P") }, singleLine = true, modifier = Modifier.weight(1f))
+                        OutlinedTextField(mC, { mC = it.filter { c -> c.isDigit() || c == ',' || c == '.' } },
+                            label = { Text("C") }, singleLine = true, modifier = Modifier.weight(1f))
+                        OutlinedTextField(mF, { mF = it.filter { c -> c.isDigit() || c == ',' || c == '.' } },
+                            label = { Text("G") }, singleLine = true, modifier = Modifier.weight(1f))
+                    }
+                    Text("Salva valori", style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Primary,
+                        fontWeight = FontWeight.Bold, modifier = Modifier.clickable {
+                            onSetManual(index, num(mKcal), num(mP), num(mC), num(mF))
+                        })
                 }
-                Text("Salva valori", style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Primary,
-                    fontWeight = FontWeight.Bold, modifier = Modifier.clickable {
-                        onSetManual(index, num(mKcal), num(mP), num(mC), num(mF))
-                    })
             }
             }
         }

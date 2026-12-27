@@ -170,7 +170,7 @@ data class FoodChatLine(
         webPer100 != null -> "valori da Open Food Facts confermati da te · ${fmtDecIT(quantityG)} g"
         manualPer100 != null -> "inserito a mano · ${fmtDecIT(quantityG)} g"
         webProposal != null -> "trovato in rete (Open Food Facts): valori PROPOSTI, confermali o rifiutali — senza conferma non entrano nel pasto"
-        else -> "NON trovato nel database: cercalo in rete (Open Food Facts), inserisci i valori per 100 g o rimuovilo"
+        else -> "NON trovato nel database: cerca in rete (Open Food Facts) o inserisci i valori a mano"
     }
 }
 
@@ -358,7 +358,7 @@ fun parseFoodChat(text: String, catalog: List<FoodItemRecord>): FoodChatParse {
     val status = when {
         lines.isEmpty() -> "Nessun cibo riconosciuto nel testo: $rejected segmenti senza nome"
         found == lines.size -> "${lines.size} cibi, tutti trovati nel database integrato · totale ${fmtIntIT(chatTotalKcal(lines))} kcal"
-        found == 0 -> "${lines.size} cibi, nessuno nel database integrato: per ciascuno puoi cercare in rete (Open Food Facts, con conferma) o inserire i valori a mano"
+        found == 0 -> "${lines.size} cibi, nessuno nel database integrato: cerca su Open Food Facts o inserisci i valori a mano"
         else -> "${lines.size} cibi: $found trovati nel database, ${lines.size - found} da cercare in rete (con conferma) o inserire a mano"
     }
     return FoodChatParse(lines, rejected, status)
