@@ -1,0 +1,297 @@
+name: Compilazione privata Android DEV
+on:
+  push:
+    branches: [dot/android-dev-build-20261204]
+    paths: ['evoluzione-dev/**','road-pilot-dev/**','.github/workflows/android-dev-compile.yml','.github/workflows/android-dev-smoke.yml','ci/**']
+permissions:
+  contents: read
+  actions: read
+  pull-requests: write
+concurrency:
+  group: android-dev-dec04
+  cancel-in-progress: false
+jobs:
+  compile:
+    permissions:
+      contents: read
+      actions: read
+    if: github.repository == 'nicopaglie88/android-studio-3-central' && github.event.repository.private
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - id: evoluzione-dev
+            version: '8.11.1'
+            checksum: 'f397b287023acdba1e9f6fc5ea72d22dd63669d59ed4a289a29b1a76eee151c6'
+            platform: '36'
+            app_id: it.evoluzione.app.zeppcheck
+          - id: road-pilot-dev
+            version: '9.3.1'
+            checksum: 'b266d5ff6b90eada6dc3b20cb090e3731302e553a27c5d3e4df1f0d76beaff06'
+            platform: '37.0'
+            app_id: it.roadpilot.cloudroutingdev
+    name: Debug / ${{ matrix.id }}
+    env:
+      PROJECT: ${{ matrix.id }}
+      GRADLE_VERSION: ${{ matrix.version }}
+      GRADLE_SHA256: ${{ matrix.checksum }}
+      PLATFORM: ${{ matrix.platform }}
+      EXPECTED_ID: ${{ matrix.app_id }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Verifica toolchain e dipendenze pubbliche
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          grep -Fq "applicationId = \"$EXPECTED_ID\"" "$PROJECT/app/build.gradle.kts"
+          sdk="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+          if [[ ! -s "$sdk/platforms/android-$PLATFORM/android.jar" ]]; then
+            sdkmanager_bin="$(command -v sdkmanager || true)"
+            if [[ -z "$sdkmanager_bin" ]]; then
+              sdkmanager_bin="$(find "$sdk/cmdline-tools" -type f -path '*/bin/sdkmanager' -print | sort -V | tail -n 1)"
+            fi
+            test -x "$sdkmanager_bin" || { echo "::error::Android SDK manager absent"; exit 1; }
+            # Reuse the runner's installed terms. No accepting additional terms.
+            "$sdkmanager_bin" --sdk_root="$sdk" --install "platforms;android-$PLATFORM" < /dev/null
+            test -s "$sdk/platforms/android-$PLATFORM/android.jar"
+          fi
+          curl --fail --location --retry 2 --retry-all-errors --retry-max-time 75 --connect-timeout 12 --max-time 55 \
+            "https://services.gradle.org/distributions/gradle-$GRADLE_VERSION-bin.zip" \
+            -o "$RUNNER_TEMP/gradle.zip"
+          printf '%s  %s\n' "$GRADLE_SHA256" "$RUNNER_TEMP/gradle.zip" | sha256sum --check
+          unzip -q "$RUNNER_TEMP/gradle.zip" -d "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/gradle-$GRADLE_VERSION/bin" >> "$GITHUB_PATH"
+          if [[ "$PROJECT" = "road-pilot-dev" ]]; then
+            curl --fail --location --retry 1 --max-time 90 \
+              'https://github.com/abrensch/brouter/releases/download/v1.7.10/brouter-1.7.10.zip' \
+              -o "$RUNNER_TEMP/brouter.zip"
+            printf '%s  %s\n' '023fec3ba997758e8cd7ab9e1bae52e962af3f00b57683e3de86b84ffad01532' "$RUNNER_TEMP/brouter.zip" | sha256sum --check
+            mkdir -p "$PROJECT/app/libs"
+            unzip -p "$RUNNER_TEMP/brouter.zip" '*/brouter-1.7.10-ro.jar' > "$PROJECT/app/libs/brouter-1.7.10-ro.jar"
+            test -s "$PROJECT/app/libs/brouter-1.7.10-ro.jar"
+            # Pin the known-good ODbL fixture, not a mutable or intermittent live download.
+            assets="$PROJECT/app/src/androidTest/assets/routing_fixture"
+            mkdir -p "$assets/profiles" "$assets/segments"
+            bash ci/restore-road-qa-fixture.sh "$RUNNER_TEMP/road-preview-public-ci.zip"
+            unzip -p "$RUNNER_TEMP/road-preview-public-ci.zip" verified-road-preview/profiles/car-fast.brf > "$assets/profiles/car-fast.brf"
+            unzip -p "$RUNNER_TEMP/road-preview-public-ci.zip" verified-road-preview/profiles/lookups.dat > "$assets/profiles/lookups.dat"
+            unzip -p "$RUNNER_TEMP/road-preview-public-ci.zip" verified-road-preview/segments/W25_N60.rd5 > "$assets/segments/W25_N60.rd5"
+            unzip -p "$RUNNER_TEMP/road-preview-public-ci.zip" verified-road-preview/preview.mbtiles > "$assets/reykjavik.mbtiles"
+          fi
+      - name: Conserva il pacchetto mappa di prova separatamente
+        if: matrix.id == 'road-pilot-dev'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: road-preview-public-ci
+          path: ${{ runner.temp }}/road-preview-public-ci.zip
+          if-no-files-found: error
+          retention-days: 2
+      - name: Compila solo la variante debug
+        shell: bash
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="${JAVA_HOME_21_X64:?}"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          gradle --no-daemon --console=plain -p "$PROJECT" :app:assembleDebug
+          apk="$PROJECT/app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$apk"
+          sha256sum "$apk"
+          gradle --no-daemon --console=plain -p "$PROJECT" :app:assembleDebugAndroidTest
+          test -s "$PROJECT/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk"
+      - name: Conserva APK di sviluppo nel repository privato
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: ${{ matrix.id }}-debug
+          path: ${{ matrix.id }}/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 2
+      - name: Conserva il pacchetto di test, separato dall’app
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: ${{ matrix.id }}-instrumentation
+          path: ${{ matrix.id }}/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+          if-no-files-found: error
+          retention-days: 2
+      - name: Compila copia privata con mappa Reykjavík per l’host di prova
+        if: matrix.id == 'road-pilot-dev'
+        shell: bash
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="${JAVA_HOME_21_X64:?}"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          mapdir="$RUNNER_TEMP/road-fixture-assets"
+          mkdir -p "$mapdir/road-preview-data/profiles" "$mapdir/road-preview-data/segments"
+          bundle="$RUNNER_TEMP/road-preview-public-ci.zip"
+          unzip -p "$bundle" road-preview-manifest.json > "$mapdir/road-preview-manifest.json"
+          for entry in preview.mbtiles profiles/car-fast.brf profiles/lookups.dat segments/W25_N60.rd5; do
+            unzip -p "$bundle" "verified-road-preview/$entry" > "$mapdir/road-preview-data/$entry"
+            test -s "$mapdir/road-preview-data/$entry"
+          done
+          gradle --no-daemon --console=plain -p "$PROJECT" :app:assembleDebug "-ProadPreviewAssetsDir=$mapdir"
+          apk="$PROJECT/app/build/outputs/apk/debug/app-debug.apk"
+          unzip -l "$apk" assets/road-preview-manifest.json assets/road-preview-data/preview.mbtiles
+          cp "$apk" "$RUNNER_TEMP/RoadPilot-DEV-host-reykjavik.apk"
+          sha256sum "$RUNNER_TEMP/RoadPilot-DEV-host-reykjavik.apk"
+      - name: Conserva APK dell’host di prova separato
+        if: matrix.id == 'road-pilot-dev'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: road-host-ci-only
+          path: ${{ runner.temp }}/RoadPilot-DEV-host-reykjavik.apk
+          if-no-files-found: error
+          retention-days: 2
+      - name: Compila il collaudo importazione senza incorporare la mappa
+        if: matrix.id == 'road-pilot-dev'
+        shell: bash
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="${JAVA_HOME_21_X64:?}"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          trust="$RUNNER_TEMP/road-fixture-manifest-only"
+          mkdir -p "$trust"
+          unzip -p "$RUNNER_TEMP/road-preview-public-ci.zip" road-preview-manifest.json > "$trust/road-preview-manifest.json"
+          gradle --no-daemon --console=plain -p "$PROJECT" :app:assembleDebug "-ProadPreviewManifestDir=$trust"
+          apk="$PROJECT/app/build/outputs/apk/debug/app-debug.apk"
+          unzip -Z1 "$apk" > "$RUNNER_TEMP/road-manifest-only-entries"
+          grep -Fxq 'assets/road-preview-manifest.json' "$RUNNER_TEMP/road-manifest-only-entries"
+          if grep -q '^assets/road-preview-data/' "$RUNNER_TEMP/road-manifest-only-entries"; then exit 1; fi
+          cp "$apk" "$RUNNER_TEMP/RoadPilot-DEV-importer.apk"
+      - name: Conserva la copia privata di collaudo importazione
+        if: matrix.id == 'road-pilot-dev'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: road-import-ci-only
+          path: ${{ runner.temp }}/RoadPilot-DEV-importer.apk
+          if-no-files-found: error
+          retention-days: 2
+      - name: Compila il candidato Verona solo su richiesta di collaudo
+        if: matrix.id == 'road-pilot-dev' && contains(github.event.head_commit.message, '[road-verona-qa]')
+        shell: bash
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="${JAVA_HOME_21_X64:?}"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          trust="$RUNNER_TEMP/road-verona-manifest-only"
+          mkdir -p "$trust"
+          cp ci/verona-qa/road-preview-manifest.json "$trust/road-preview-manifest.json"
+          gradle --no-daemon --console=plain -p "$PROJECT" :app:assembleDebug "-ProadPreviewManifestDir=$trust"
+          apk="$PROJECT/app/build/outputs/apk/debug/app-debug.apk"
+          unzip -Z1 "$apk" > "$RUNNER_TEMP/road-verona-entries"
+          grep -Fxq 'assets/road-preview-manifest.json' "$RUNNER_TEMP/road-verona-entries"
+          if grep -q '^assets/road-preview-data/' "$RUNNER_TEMP/road-verona-entries"; then exit 1; fi
+          cp "$apk" "$RUNNER_TEMP/RoadPilot-DEV-Verona-Qa.apk"
+      - name: Conserva APK Verona di collaudo, non destinato alla guida
+        if: matrix.id == 'road-pilot-dev' && contains(github.event.head_commit.message, '[road-verona-qa]')
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: road-verona-ci-only
+          path: ${{ runner.temp }}/RoadPilot-DEV-Verona-Qa.apk
+          if-no-files-found: error
+          retention-days: 1
+      - name: Compila variante meteo separata su richiesta
+        if: matrix.id == 'road-pilot-dev' && contains(github.event.head_commit.message, '[road-weather-qa]')
+        shell: bash
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="${JAVA_HOME_21_X64:?}"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          sdk="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+          aapt="$(find "$sdk/build-tools" -type f -name aapt | sort -V | tail -n 1)"
+          test -x "$aapt"
+          gradle --no-daemon --console=plain -p "$PROJECT" :app:assembleDebug -ProadLiveWeatherDev=true
+          apk="$PROJECT/app/build/outputs/apk/debug/app-debug.apk"
+          "$aapt" dump badging "$apk" > "$RUNNER_TEMP/road-weather-badging.txt"
+          grep -F "package: name='it.roadpilot.cloudroutingdev.weathertest'" "$RUNNER_TEMP/road-weather-badging.txt"
+          "$aapt" dump permissions "$apk" > "$RUNNER_TEMP/road-weather-permissions.txt"
+          grep -F "uses-permission: name='android.permission.INTERNET'" "$RUNNER_TEMP/road-weather-permissions.txt"
+          "$aapt" dump xmltree "$apk" AndroidManifest.xml > "$RUNNER_TEMP/road-weather-manifest.txt"
+          if grep -Fq "it.roadpilot.car.RoadPilotCarAppService" "$RUNNER_TEMP/road-weather-manifest.txt"; then exit 1; fi
+          cp "$apk" "$RUNNER_TEMP/RoadPilot-Meteo-DEV.apk"
+      - name: Conserva APK meteo privato separato
+        if: matrix.id == 'road-pilot-dev' && contains(github.event.head_commit.message, '[road-weather-qa]')
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: road-weather-ci-only
+          path: ${{ runner.temp }}/RoadPilot-Meteo-DEV.apk
+          if-no-files-found: error
+          retention-days: 1
+      - name: Compila variante meteo auto privata su richiesta
+        if: matrix.id == 'road-pilot-dev' && contains(github.event.head_commit.message, '[road-weather-car-qa]')
+        shell: bash
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="${JAVA_HOME_21_X64:?}"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          sdk="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+          aapt="$(find "$sdk/build-tools" -type f -name aapt | sort -V | tail -n 1)"
+          test -x "$aapt"
+          gradle --no-daemon --console=plain -p "$PROJECT" :app:assembleDebug -ProadWeatherCarDev=true
+          apk="$PROJECT/app/build/outputs/apk/debug/app-debug.apk"
+          "$aapt" dump badging "$apk" > "$RUNNER_TEMP/road-weather-car-badging.txt"
+          grep -F "package: name='it.roadpilot.cloudroutingdev.weathercarqa'" "$RUNNER_TEMP/road-weather-car-badging.txt"
+          "$aapt" dump xmltree "$apk" AndroidManifest.xml > "$RUNNER_TEMP/road-weather-car-manifest.txt"
+          grep -F 'androidx.car.app.category.WEATHER' "$RUNNER_TEMP/road-weather-car-manifest.txt"
+          grep -F 'it.roadpilot.car.RoadWeatherCarAppService' "$RUNNER_TEMP/road-weather-car-manifest.txt"
+          if grep -Eq 'androidx.car.app.category.NAVIGATION|ACCESS_(COARSE|FINE)_LOCATION|permission.CAR_(FUEL|SPEED|MILEAGE)' "$RUNNER_TEMP/road-weather-car-manifest.txt"; then exit 1; fi
+          cp "$apk" "$RUNNER_TEMP/RoadPilot-Meteo-Auto-QA.apk"
+      - name: Conserva APK meteo auto privato separato
+        if: matrix.id == 'road-pilot-dev' && contains(github.event.head_commit.message, '[road-weather-car-qa]')
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: road-weather-car-ci-only
+          path: ${{ runner.temp }}/RoadPilot-Meteo-Auto-QA.apk
+          if-no-files-found: error
+          retention-days: 1
+      - name: Compila il collaudo DPC con lo stesso pacchetto della QA meteo
+        if: matrix.id == 'road-pilot-dev' && contains(github.event.head_commit.message, '[road-weather-car-qa]') && contains(github.event.head_commit.message, '[road-dpc-live-qa]')
+        run: |
+          set -euo pipefail
+          gradle --no-daemon --console=plain -p "$PROJECT" :app:assembleDebugAndroidTest -ProadWeatherCarDev=true
+          apk="$PROJECT/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk"
+          test -s "$apk"
+          cp "$apk" "$RUNNER_TEMP/RoadPilot-Meteo-Auto-QA-Test.apk"
+      - name: Conserva il collaudo DPC privato
+        if: matrix.id == 'road-pilot-dev' && contains(github.event.head_commit.message, '[road-weather-car-qa]') && contains(github.event.head_commit.message, '[road-dpc-live-qa]')
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: road-weather-car-dpc-test-ci-only
+          path: ${{ runner.temp }}/RoadPilot-Meteo-Auto-QA-Test.apk
+          if-no-files-found: error
+          retention-days: 1
+  android-smoke:
+    needs: compile
+    if: github.repository == 'nicopaglie88/android-studio-3-central' && github.event.repository.private
+    permissions:
+      contents: read
+      actions: read
+    uses: ./.github/workflows/android-dev-smoke.yml
+    with:
+      build_run_id: ${{ fromJSON(github.run_id) }}
+      road_host_fixture: true
+      road_weather_car_fixture: ${{ contains(github.event.head_commit.message, '[road-weather-car-qa]') }}
+      road_dpc_live_fixture: ${{ contains(github.event.head_commit.message, '[road-weather-car-qa]') && contains(github.event.head_commit.message, '[road-dpc-live-qa]') }}
+      road_weather_fixture: ${{ contains(github.event.head_commit.message, '[road-weather-qa]') }}
+      verona_fixture: ${{ contains(github.event.head_commit.message, '[road-verona-qa]') }}
+  report-to-dev-draft:
+    if: always() && !cancelled() && github.repository == 'nicopaglie88/android-studio-3-central' && github.event.repository.private
+    needs: [compile, android-smoke]
+    permissions:
+      pull-requests: write
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Record this completed test sequence on private draft 6
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_RUN_ID" =~ ^[0-9]+$ && "$GITHUB_SHA" =~ ^[a-f0-9]{40}$ ]]
+          gh api --method POST "repos/$GITHUB_REPOSITORY/issues/6/comments" \
+            -f body="DOT_ANDROID_CI_COMPLETE run=$GITHUB_RUN_ID sha=$GITHUB_SHA" \
+            --jq '{id,created_at}'

@@ -1,0 +1,123 @@
+name: Collaudo Linux Android virtuale
+on:
+  workflow_call:
+    inputs:
+      build_run_id:
+        required: true
+        type: number
+      road_host_fixture:
+        type: boolean
+        default: false
+      verona_fixture:
+        type: boolean
+        default: false
+      road_weather_fixture:
+        type: boolean
+        default: false
+      road_weather_car_fixture:
+        type: boolean
+        default: false
+      road_dpc_live_fixture:
+        type: boolean
+        default: false
+      baseline:
+        required: false
+        type: boolean
+        default: false
+permissions:
+  contents: read
+  actions: read
+jobs:
+  emulator:
+    if: github.repository == 'nicopaglie88/android-studio-3-central' && github.event.repository.private
+    runs-on: ubuntu-24.04
+    timeout-minutes: 16
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: evoluzione-dev-debug
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.build_run_id }}
+          path: ./private-qa/evoluzione
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: road-pilot-dev-debug
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.build_run_id }}
+          path: ./private-qa/road
+      - name: Verifica le impronte del primo collaudo
+        if: inputs.baseline
+        run: |
+          echo 'fb7d2d5999ffe10f38a348124e644e77a231241c3684699a9d1e6fdb7c0b237e  private-qa/evoluzione/app-debug.apk' | sha256sum --check
+          echo '0f5915265b7f20e88f9f98eb4e2d78ae1309a9b2d66302388f88d1059cd4ecc8  private-qa/road/app-debug.apk' | sha256sum --check
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: evoluzione-dev-instrumentation
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.build_run_id }}
+          path: ./private-qa/evoluzione-tests
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: road-pilot-dev-instrumentation
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.build_run_id }}
+          path: ./private-qa/road-tests
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        if: inputs.road_host_fixture
+        with:
+          name: road-host-ci-only
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.build_run_id }}
+          path: ./private-qa/road-host-fixture
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        if: inputs.road_host_fixture
+        with:
+          name: road-import-ci-only
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.build_run_id }}
+          path: ./private-qa/road-import-fixture
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        if: inputs.verona_fixture
+        with:
+          name: road-verona-ci-only
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.build_run_id }}
+          path: ./private-qa/road-verona
+      - name: Prepara la mappa separata di Verona per questo solo emulatore
+        if: inputs.verona_fixture
+        run: bash ci/verona-qa/make-pack.sh private-qa/road-tests/app-debug-androidTest.apk private-qa/road-verona/map.zip
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        if: inputs.road_weather_fixture
+        with:
+          name: road-weather-ci-only
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.build_run_id }}
+          path: ./private-qa/road-weather
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        if: inputs.road_weather_car_fixture
+        with:
+          name: road-weather-car-ci-only
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.build_run_id }}
+          path: ./private-qa/road-weather-car
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        if: inputs.road_weather_car_fixture && inputs.road_dpc_live_fixture
+        with:
+          name: road-weather-car-dpc-test-ci-only
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.build_run_id }}
+          path: ./private-qa/road-weather-car-tests
+      - name: Collauda le copie senza account o dati personali
+        run: |
+          bash ci/android-smoke.sh private-qa/evoluzione/app-debug.apk private-qa/road/app-debug.apk \
+            private-qa/evoluzione-tests/app-debug-androidTest.apk private-qa/road-tests/app-debug-androidTest.apk \
+            "${{ inputs.road_host_fixture && 'private-qa/road-host-fixture/RoadPilot-DEV-host-reykjavik.apk' || '' }}" \
+            "${{ inputs.road_host_fixture && 'private-qa/road-import-fixture/RoadPilot-DEV-importer.apk' || '' }}" \
+            "${{ inputs.verona_fixture && 'private-qa/road-verona/RoadPilot-DEV-Verona-Qa.apk' || '' }}" \
+            "${{ inputs.verona_fixture && 'private-qa/road-verona/map.zip' || '' }}" \
+            "${{ inputs.road_weather_fixture && 'private-qa/road-weather/RoadPilot-Meteo-DEV.apk' || '' }}" \
+            "${{ inputs.road_weather_car_fixture && 'private-qa/road-weather-car/RoadPilot-Meteo-Auto-QA.apk' || '' }}" \
+            "${{ inputs.road_weather_car_fixture && inputs.road_dpc_live_fixture && 'private-qa/road-weather-car-tests/RoadPilot-Meteo-Auto-QA-Test.apk' || '' }}"
