@@ -341,7 +341,7 @@ object GoogleHealthPayloadParsing {
     }
 }
 
-// --- Mini parser JSON (stesso pattern di FitbitPayloadParsing/SupabaseRestTransport, nessuna dipendenza) ---
+// --- Mini parser JSON (stesso pattern di FitbitPayloadParsing/NeonRestTransport, nessuna dipendenza) ---
 
 private object GoogleHealthMiniJson {
     fun parse(text: String): Any? {

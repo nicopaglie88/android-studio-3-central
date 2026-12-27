@@ -1,10 +1,10 @@
 import it.evoluzione.evo4.data.googlehealth.*
-import it.evoluzione.evo4.data.remote.SupabaseAuthSession
+import it.evoluzione.evo4.data.remote.NeonAuthSession
 
 /** Passo 414 (A): rinnovo su 401 dentro il giro grezzi — un solo rinnovo, una sola riprova, mai presunzioni. */
 fun main() {
     val config = GoogleHealthRawReadConfig(apiKey = "KEY", accessToken = "OLD")
-    val session = SupabaseAuthSession("OLD", "REF", "n@example.it", Long.MAX_VALUE)
+    val session = NeonAuthSession("OLD", "REF", "n@example.it", Long.MAX_VALUE)
     fun failure(status: Int?) = GoogleHealthRawReadResult(
         state = if (status == null) GoogleHealthRawReadState.NETWORK_ERROR else GoogleHealthRawReadState.ACCESS_DENIED_RLS,
         failure = GoogleHealthRawReadFailure(
@@ -50,7 +50,7 @@ fun main() {
     refreshCalls = 0
     GoogleHealthRawAuthRetry.readWithSingleAuthRefresh(
         read = { failure(401) }, config = config,
-        session = SupabaseAuthSession("OLD", null, "n@example.it", Long.MAX_VALUE),
+        session = NeonAuthSession("OLD", null, "n@example.it", Long.MAX_VALUE),
         refresh = { refreshCalls++; "NEW" })
     GoogleHealthRawAuthRetry.readWithSingleAuthRefresh(
         read = { failure(401) }, config = config, session = null,

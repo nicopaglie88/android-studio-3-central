@@ -2,9 +2,9 @@ package it.evoluzione.evo4.ui.account
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import it.evoluzione.evo4.data.remote.SupabaseAuthSession
-import it.evoluzione.evo4.data.remote.SupabaseSignInFailure
-import it.evoluzione.evo4.data.remote.SupabaseSignInResult
+import it.evoluzione.evo4.data.remote.NeonAuthSession
+import it.evoluzione.evo4.data.remote.NeonSignInFailure
+import it.evoluzione.evo4.data.remote.NeonSignInResult
 import it.evoluzione.evo4.data.remote.deserializeAuthSession
 import it.evoluzione.evo4.data.remote.serializeAuthSession
 import it.evoluzione.evo4.data.remote.sessionNeedsRefresh
@@ -37,8 +37,8 @@ class AccountViewModel(
     private val store: SessionStore,
     private val authStore: AuthSessionStore? = null,
     private val apiKeyPresent: Boolean = false,
-    private val signInFn: ((String, String, Long) -> SupabaseSignInResult)? = null,
-    private val refreshFn: ((SupabaseAuthSession, Long) -> SupabaseSignInResult)? = null,
+    private val signInFn: ((String, String, Long) -> NeonSignInResult)? = null,
+    private val refreshFn: ((NeonAuthSession, Long) -> NeonSignInResult)? = null,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow<AccountUiState?>(null)
@@ -74,11 +74,11 @@ class AccountViewModel(
             val result = withContext(Dispatchers.IO) { fn(session, System.currentTimeMillis()) }
             refreshing = false
             when (result) {
-                is SupabaseSignInResult.Success -> {
+                is NeonSignInResult.Success -> {
                     authStore?.writeRaw(serializeAuthSession(result.session))
                     authMessage = "Sessione rinnovata automaticamente per ${result.session.email}"
                 }
-                is SupabaseSignInResult.Failure -> {
+                is NeonSignInResult.Failure -> {
                     if (shouldClearSessionAfterRefreshFailure(result.kind)) {
                         authStore?.writeRaw(serializeAuthSession(null))
                         authMessage = "Sessione scaduta e rinnovo rifiutato dal server (${result.detail}): serve un nuovo accesso"
@@ -122,14 +122,14 @@ class AccountViewModel(
             val result = withContext(Dispatchers.IO) { fn(email.trim(), password, System.currentTimeMillis()) }
             signingIn = false
             when (result) {
-                is SupabaseSignInResult.Success -> {
+                is NeonSignInResult.Success -> {
                     authStore?.writeRaw(serializeAuthSession(result.session))
                     authMessage = "Accesso riuscito per ${result.session.email}: sessione salvata su questo dispositivo"
                 }
-                is SupabaseSignInResult.Failure -> {
+                is NeonSignInResult.Failure -> {
                     authMessage = when (result.kind) {
-                        SupabaseSignInFailure.INVALID_CREDENTIALS -> "Accesso rifiutato: ${result.detail}"
-                        SupabaseSignInFailure.NOT_ATTEMPTED -> "Accesso non tentato: ${result.detail}"
+                        NeonSignInFailure.INVALID_CREDENTIALS -> "Accesso rifiutato: ${result.detail}"
+                        NeonSignInFailure.NOT_ATTEMPTED -> "Accesso non tentato: ${result.detail}"
                         else -> "Accesso non riuscito: ${result.detail}"
                     }
                 }

@@ -11,7 +11,7 @@ package it.evoluzione.evo4.data.remote
  * nessuna richiesta parte.
  */
 class RefreshRequestHttpClient(
-    private val configProvider: () -> SupabaseRestConfig,
+    private val configProvider: () -> NeonRestConfig,
     private val poster: NeonHttpPoster = HttpUrlConnectionNeonPoster,
 ) {
     /** Registra la richiesta per la famiglia data (il tasto usa BOTH). */

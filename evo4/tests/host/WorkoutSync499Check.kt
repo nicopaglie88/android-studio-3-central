@@ -1,7 +1,7 @@
 import it.evoluzione.evo4.data.model.*
 import it.evoluzione.evo4.data.remote.NeonHttpPoster
 import it.evoluzione.evo4.data.remote.NeonHttpRequest
-import it.evoluzione.evo4.data.remote.SupabaseRestConfig
+import it.evoluzione.evo4.data.remote.NeonRestConfig
 import it.evoluzione.evo4.data.sync.WorkoutSyncHttpClient
 import it.evoluzione.evo4.data.sync.WorkoutSyncLogic
 import it.evoluzione.evo4.data.sync.WorkoutSyncOutcome
@@ -25,7 +25,7 @@ fun main() {
             ExerciseSetRecord(0, 8, 60.0, true, null),
         ))),
     )
-    val cfg = SupabaseRestConfig(bearerToken = "JWT-TEST")
+    val cfg = NeonRestConfig(bearerToken = "JWT-TEST")
 
     // allRows: ordine FK stretto per tabella (plans, days, exercises, sessions, session_exercises, sets).
     val all = WorkoutSyncLogic.allRows(listOf(plan), listOf(session))
@@ -76,7 +76,7 @@ fun main() {
     // Senza sessione: nessuna richiesta parte.
     var noSessionCalls = 0
     val countingPoster = NeonHttpPoster { _: NeonHttpRequest -> noSessionCalls++; Triple(201, "", emptyMap()) }
-    val noSession = WorkoutSyncHttpClient({ SupabaseRestConfig() }, countingPoster).send(listOf(plan), listOf(session))
+    val noSession = WorkoutSyncHttpClient({ NeonRestConfig() }, countingPoster).send(listOf(plan), listOf(session))
     check(noSession.outcome == WorkoutSyncOutcome.NO_SESSION && noSessionCalls == 0) { "NO_SESSION senza richieste" }
 
     // Vuoto: EMPTY, nessuna richiesta.
@@ -93,7 +93,7 @@ fun main() {
     check(!WorkoutSyncLogic.countsMatch(expected, expected.mapValues { null })) { "countsMatch illeggibili = false" }
     val countReq = WorkoutSyncLogic.buildCountRequest(cfg, "workout_sets")!!
     check(countReq.method == "GET" && countReq.headers["Prefer"] == "count=exact") { "richiesta conteggio: $countReq" }
-    check(WorkoutSyncLogic.buildCountRequest(SupabaseRestConfig(), "workout_sets") == null) { "conteggio senza JWT = null" }
+    check(WorkoutSyncLogic.buildCountRequest(NeonRestConfig(), "workout_sets") == null) { "conteggio senza JWT = null" }
 
     println("WorkoutSync499Check OK: invio FK con arresto al primo rifiuto, esiti NO_SESSION/EMPTY/SENT/PARTIAL onesti, verifica conteggi Content-Range (lotti 499/500)")
 }

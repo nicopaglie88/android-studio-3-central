@@ -37,8 +37,8 @@ import kotlinx.coroutines.withContext
  * mai dati inventati.
  */
 class SessionRemoteDataSource(
-    private val configProvider: () -> SupabaseRestConfig,
-    private val peekProvider: () -> SupabaseRestConfig,
+    private val configProvider: () -> NeonRestConfig,
+    private val peekProvider: () -> NeonRestConfig,
     private val httpFactory: () -> HttpGet,
 ) : RemoteDataSource {
 

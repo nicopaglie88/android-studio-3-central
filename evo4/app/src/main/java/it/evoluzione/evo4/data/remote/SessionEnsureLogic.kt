@@ -38,7 +38,7 @@ enum class SessionEnsureOutcome {
 data class SessionEnsureResult(
     val outcome: SessionEnsureOutcome,
     /** Sessione da usare per il giro (VALID/RENEWED); null altrimenti. */
-    val session: SupabaseAuthSession?,
+    val session: NeonAuthSession?,
     /** True solo per REFRESH_REJECTED: lo store va svuotato. */
     val clearStored: Boolean,
 )
@@ -46,9 +46,9 @@ data class SessionEnsureResult(
 object SessionEnsureLogic {
 
     fun ensure(
-        saved: SupabaseAuthSession?,
+        saved: NeonAuthSession?,
         nowEpochMs: Long,
-        refreshFn: (SupabaseAuthSession) -> SupabaseSignInResult,
+        refreshFn: (NeonAuthSession) -> NeonSignInResult,
     ): SessionEnsureResult {
         if (saved == null) {
             return SessionEnsureResult(SessionEnsureOutcome.NO_SESSION, null, clearStored = false)
@@ -60,9 +60,9 @@ object SessionEnsureLogic {
             return SessionEnsureResult(SessionEnsureOutcome.NO_SESSION, null, clearStored = false)
         }
         return when (val refreshed = refreshFn(saved)) {
-            is SupabaseSignInResult.Success -> SessionEnsureResult(
+            is NeonSignInResult.Success -> SessionEnsureResult(
                 SessionEnsureOutcome.RENEWED, refreshed.session, clearStored = false)
-            is SupabaseSignInResult.Failure ->
+            is NeonSignInResult.Failure ->
                 if (shouldClearSessionAfterRefreshFailure(refreshed.kind)) {
                     SessionEnsureResult(SessionEnsureOutcome.REFRESH_REJECTED, null, clearStored = true)
                 } else {

@@ -5,7 +5,7 @@ package it.evoluzione.evo4.data.googlehealth
  * (passo 247, logica pura: costruzione richieste, paginazione,
  * fusione pagine, classificazione esiti — nessuna rete, nessun
  * segreto in codice; l'HTTP vero resta iniettato dai livelli sopra,
- * come per SupabaseRestTransport).
+ * come per NeonRestTransport).
  *
  * Stato onesto del canale (verificato ai passi 241-242 applicando la
  * migrazione via Management API): la tabella public.google_health_raw
@@ -21,9 +21,9 @@ package it.evoluzione.evo4.data.googlehealth
  *
  * Regole:
  * - senza chiave per-progetto la richiesta NON viene costruita
- *   (eccezione dichiarata, stesso principio di SupabaseRestRequests);
+ *   (eccezione dichiarata, stesso principio di NeonRestRequests);
  * - schema PUBLIC: nessun header Accept-Profile (quello
- *   «evoluzione» di SupabaseRestConfig non si applica a questa
+ *   «evoluzione» di NeonRestConfig non si applica a questa
  *   tabella, che sta in public per la migrazione del passo 242);
  * - tipi richiesti solo tra quelli noti (piano app + total-calories
  *   solo-archivio): un tipo sconosciuto e' un errore di

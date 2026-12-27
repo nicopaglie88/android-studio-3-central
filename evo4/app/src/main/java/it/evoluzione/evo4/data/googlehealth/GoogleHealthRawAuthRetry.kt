@@ -1,6 +1,6 @@
 package it.evoluzione.evo4.data.googlehealth
 
-import it.evoluzione.evo4.data.remote.SupabaseAuthSession
+import it.evoluzione.evo4.data.remote.NeonAuthSession
 import it.evoluzione.evo4.data.remote.shouldRefreshAfterHttpFailure
 
 /**
@@ -39,8 +39,8 @@ object GoogleHealthRawAuthRetry {
     fun readWithSingleAuthRefresh(
         read: (GoogleHealthRawReadConfig) -> GoogleHealthRawReadResult,
         config: GoogleHealthRawReadConfig,
-        session: SupabaseAuthSession?,
-        refresh: (SupabaseAuthSession) -> String?,
+        session: NeonAuthSession?,
+        refresh: (NeonAuthSession) -> String?,
     ): GoogleHealthRawReadResult {
         val first = read(config)
         val status = first.failure?.httpStatus

@@ -1,6 +1,6 @@
 package it.evoluzione.evo4.data.googlehealth
 
-import it.evoluzione.evo4.data.remote.SupabaseAuthSession
+import it.evoluzione.evo4.data.remote.NeonAuthSession
 import it.evoluzione.evo4.data.remote.authUserTokenPresent
 import java.time.LocalDate
 
@@ -45,7 +45,7 @@ object GoogleHealthRawAuthBridge {
     /** Config di lettura per la sessione data: token solo se la sessione e' valida a [nowEpochMs]. */
     fun configForSession(
         rawKey: String?,
-        session: SupabaseAuthSession?,
+        session: NeonAuthSession?,
         nowEpochMs: Long,
     ): GoogleHealthRawReadConfig {
         val token = if (authUserTokenPresent(session, nowEpochMs)) session?.accessToken else null
@@ -55,7 +55,7 @@ object GoogleHealthRawAuthBridge {
     /** Cancello del giro reale alimentato dagli stessi fatti della config. */
     fun gateForSession(
         rawKey: String?,
-        session: SupabaseAuthSession?,
+        session: NeonAuthSession?,
         nowEpochMs: Long,
         roundTrip: RawReadRoundTrip = RawReadRoundTrip.NONE,
         roundTripRows: Int? = null,

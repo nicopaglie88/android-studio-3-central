@@ -5,7 +5,7 @@ import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawReadState
 import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawWiring
 import it.evoluzione.evo4.data.googlehealth.RawReadGatePhase
 import it.evoluzione.evo4.data.googlehealth.RawReadRoundTrip
-import it.evoluzione.evo4.data.remote.SupabaseAuthSession
+import it.evoluzione.evo4.data.remote.NeonAuthSession
 
 /**
  * Verifica host ponte sessione Auth -> grezzi (passo 353):
@@ -17,8 +17,8 @@ import it.evoluzione.evo4.data.remote.SupabaseAuthSession
  */
 fun main() = kotlinx.coroutines.runBlocking {
     val now = 1_800_000_000_000L
-    val valid = SupabaseAuthSession("TOKEN-UTENTE-353", "REFRESH", "nicola@example.it", now + 3_600_000L)
-    val expired = SupabaseAuthSession("TOKEN-SCADUTO", "REFRESH", "nicola@example.it", now + 10_000L)
+    val valid = NeonAuthSession("TOKEN-UTENTE-353", "REFRESH", "nicola@example.it", now + 3_600_000L)
+    val expired = NeonAuthSession("TOKEN-SCADUTO", "REFRESH", "nicola@example.it", now + 10_000L)
 
     val anon = GoogleHealthRawAuthBridge.configForSession("  CHIAVE  ", null, now)
     check(anon.isConfigured && !anon.isAuthenticated) { "senza sessione: sola chiave" }
@@ -39,11 +39,12 @@ fun main() = kotlinx.coroutines.runBlocking {
     check(!gateOk.statusText.contains("TOKEN-UTENTE-353")) { "token mai nei testi del cancello" }
 
     // Giro reale (falso) col lettore costruito dalla config del ponte:
-    // la richiesta porta Bearer = token utente e apikey = chiave.
+    // la richiesta porta Bearer = token utente; su Neon (lotto 490)
+    // nessun header apikey: la Data API usa solo il JWT.
     val row = """{"data_type":"steps","point_key":"id:s1","payload":{"steps":{"interval":{"startTime":"2026-12-18T07:00:00Z","startUtcOffset":"3600s","civilStartTime":{"date":{"year":2026,"month":12,"day":18},"time":{"hours":8}}},"count":"24110"}},"fetched_at":"2026-12-18T22:00:00Z"}"""
     val fake = GoogleHealthRawPageFetcher { request ->
         check(request.headers["Authorization"] == "Bearer TOKEN-UTENTE-353") { "Bearer token utente: ${request.headers}" }
-        check(request.headers["apikey"] == "CHIAVE") { "apikey chiave" }
+        check(request.headers["apikey"] == null) { "apikey assente su Neon: ${request.headers}" }
         check(!request.url.contains("TOKEN")) { "token mai in URL" }
         GoogleHealthRawPageOutcome(200, "[$row]")
     }

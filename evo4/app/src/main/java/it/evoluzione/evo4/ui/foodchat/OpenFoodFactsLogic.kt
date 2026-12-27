@@ -162,7 +162,7 @@ private fun offBrand(product: Map<*, *>): String? {
 internal fun Map<*, *>.str(key: String): String? = (this[key] as? String)?.takeIf { it.isNotBlank() }
 internal fun Map<*, *>.num(key: String): Double? = (this[key] as? Number)?.toDouble()
 
-// --- Mini parser JSON (stesso pattern di SupabaseRestTransport, nessuna dipendenza) ---
+// --- Mini parser JSON (stesso pattern di NeonRestTransport, nessuna dipendenza) ---
 
 internal object OffJson {
     fun parse(text: String): Any? {

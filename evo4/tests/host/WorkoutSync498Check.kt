@@ -1,5 +1,5 @@
 import it.evoluzione.evo4.data.model.*
-import it.evoluzione.evo4.data.remote.SupabaseRestConfig
+import it.evoluzione.evo4.data.remote.NeonRestConfig
 import it.evoluzione.evo4.data.sync.WorkoutSyncLogic
 
 /** Lotto 498: payload di sync schede/sedute verso le tabelle Neon workout_* — righe specchio 1:1, ordine FK, upsert idempotente. */
@@ -58,8 +58,8 @@ fun main() {
     check(counts.keys.toList() == WorkoutSyncLogic.TABLES_IN_ORDER) { "conteggi su tutte le tabelle in ordine" }
 
     // Upsert: senza JWT null; con JWT POST merge-duplicates sulla tabella giusta; tabella fuori insieme rifiutata.
-    val cfg = SupabaseRestConfig(bearerToken = "JWT-TEST")
-    check(WorkoutSyncLogic.buildUpsertRequest(SupabaseRestConfig(), "workout_plans", planJson) == null) { "senza JWT nessuna richiesta" }
+    val cfg = NeonRestConfig(bearerToken = "JWT-TEST")
+    check(WorkoutSyncLogic.buildUpsertRequest(NeonRestConfig(), "workout_plans", planJson) == null) { "senza JWT nessuna richiesta" }
     val req = WorkoutSyncLogic.buildUpsertRequest(cfg, "workout_plans", planJson)!!
     check(req.method == "POST" && req.url.endsWith("/workout_plans")) { "URL upsert: ${req.url}" }
     check(req.headers["Prefer"]!!.contains("resolution=merge-duplicates")) { "upsert idempotente" }

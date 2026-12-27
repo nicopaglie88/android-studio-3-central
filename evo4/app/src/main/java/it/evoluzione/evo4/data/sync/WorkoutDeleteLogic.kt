@@ -3,7 +3,7 @@ package it.evoluzione.evo4.data.sync
 import it.evoluzione.evo4.data.model.WorkoutPlanRecord
 import it.evoluzione.evo4.data.model.WorkoutSessionRecord
 import it.evoluzione.evo4.data.remote.NeonHttpRequest
-import it.evoluzione.evo4.data.remote.SupabaseRestConfig
+import it.evoluzione.evo4.data.remote.NeonRestConfig
 
 /**
  * Propagazione delle cancellazioni locali schede/sedute verso Neon — lotto 504.
@@ -138,7 +138,7 @@ object WorkoutDeleteLogic {
         WorkoutPullLogic.pullAllowed(pushOutcome)
 
     /** Richiesta DELETE PostgREST per UNA chiave (filtri eq su ogni colonna PK). Null senza JWT. */
-    fun buildDeleteRequest(config: SupabaseRestConfig, op: WorkoutDeleteOp): NeonHttpRequest? {
+    fun buildDeleteRequest(config: NeonRestConfig, op: WorkoutDeleteOp): NeonHttpRequest? {
         require(op.table in KEY_COLUMNS) { "Tabella workout non ammessa: ${op.table}" }
         val columns = KEY_COLUMNS.getValue(op.table)
         require(op.keyValues.size == columns.size) { "Chiave incompleta per ${op.table}" }

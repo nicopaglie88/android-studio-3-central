@@ -286,7 +286,7 @@ class MainActivity : ComponentActivity() {
         // Passo 414: rinnovo per il lettore grezzi assegnato piu'
         // sotto, quando il client Auth esiste (il provider del
         // lettore lo legge a ogni giro, mai alla costruzione).
-        var ghRawSessionRefresherRef: ((it.evoluzione.evo4.data.remote.SupabaseAuthSession) -> String?)? = null
+        var ghRawSessionRefresherRef: ((it.evoluzione.evo4.data.remote.NeonAuthSession) -> String?)? = null
         // Lotto 514 (rilievo A verifica remota 826): ensurer unico
         // «sessione valida o rinnovata» per i percorsi autenticati
         // Neon (segnalino, workout, stato): assegnato piu' sotto
@@ -294,8 +294,8 @@ class MainActivity : ComponentActivity() {
         // ogni giro, mai alla costruzione. Senza ensurer (giro
         // partito prima dell'assegnazione) vale la config dalla
         // sessione salvata, come prima del lotto.
-        var neonSessionEnsurerRef: (() -> it.evoluzione.evo4.data.remote.SupabaseRestConfig)? = null
-        fun neonConfigEnsured(): it.evoluzione.evo4.data.remote.SupabaseRestConfig =
+        var neonSessionEnsurerRef: (() -> it.evoluzione.evo4.data.remote.NeonRestConfig)? = null
+        fun neonConfigEnsured(): it.evoluzione.evo4.data.remote.NeonRestConfig =
             neonSessionEnsurerRef?.invoke()
                 ?: it.evoluzione.evo4.data.remote.AppRemoteConfig.neonConfig(
                     BuildConfig.SUPABASE_API_KEY,
@@ -1091,12 +1091,12 @@ class MainActivity : ComponentActivity() {
         // token torna al lettore, che ripete il giro una sola volta.
         ghRawSessionRefresherRef = { session ->
             when (val refreshed = supabaseAuthClient.refreshSession(session, System.currentTimeMillis())) {
-                is it.evoluzione.evo4.data.remote.SupabaseSignInResult.Success -> {
+                is it.evoluzione.evo4.data.remote.NeonSignInResult.Success -> {
                     authPrefs.edit().putString("session",
                         it.evoluzione.evo4.data.remote.serializeAuthSession(refreshed.session)).apply()
                     refreshed.session.accessToken
                 }
-                is it.evoluzione.evo4.data.remote.SupabaseSignInResult.Failure -> null
+                is it.evoluzione.evo4.data.remote.NeonSignInResult.Failure -> null
             }
         }
         // Lotto 514: ensurer dei percorsi autenticati — legge la

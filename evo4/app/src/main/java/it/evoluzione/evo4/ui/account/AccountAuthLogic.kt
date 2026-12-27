@@ -1,6 +1,6 @@
 package it.evoluzione.evo4.ui.account
 
-import it.evoluzione.evo4.data.remote.SupabaseAuthSession
+import it.evoluzione.evo4.data.remote.NeonAuthSession
 import it.evoluzione.evo4.data.remote.authSessionStatusText
 
 /**
@@ -34,7 +34,7 @@ fun validateSignInForm(email: String, password: String): String? = when {
 
 fun buildAccountAuthUiState(
     apiKeyPresent: Boolean,
-    session: SupabaseAuthSession?,
+    session: NeonAuthSession?,
     nowEpochMs: Long,
     signingIn: Boolean = false,
     message: String? = null,

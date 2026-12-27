@@ -20,11 +20,11 @@ class SessionEnsurer(
     private val readRaw: () -> String?,
     private val writeRaw: (String) -> Unit,
     private val clearRaw: () -> Unit,
-    private val refreshFn: (SupabaseAuthSession, Long) -> SupabaseSignInResult,
+    private val refreshFn: (NeonAuthSession, Long) -> NeonSignInResult,
     private val apiKey: String?,
 ) {
     /** Config con sessione valida o rinnovata (rinnovo tentato se scaduta). */
-    fun ensuredConfig(nowEpochMs: Long): SupabaseRestConfig {
+    fun ensuredConfig(nowEpochMs: Long): NeonRestConfig {
         val saved = deserializeAuthSession(readRaw())
         val result = SessionEnsureLogic.ensure(saved, nowEpochMs) { session ->
             refreshFn(session, nowEpochMs)
@@ -43,6 +43,6 @@ class SessionEnsurer(
      * utilizzabile o rinnovabile. Mai usarla per costruire trasporti
      * di lettura veri: quelli passano da [ensuredConfig].
      */
-    fun peekConfig(nowEpochMs: Long): SupabaseRestConfig =
+    fun peekConfig(nowEpochMs: Long): NeonRestConfig =
         AppRemoteConfig.neonPeekConfig(apiKey, deserializeAuthSession(readRaw()), nowEpochMs)
 }

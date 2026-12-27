@@ -143,7 +143,7 @@ data class FitbitDaySummaryFields(
     val hrvDailyRmssdMs: Double? = null,
 )
 
-// --- Mini parser JSON (stesso pattern di SupabaseRestTransport, nessuna dipendenza) ---
+// --- Mini parser JSON (stesso pattern di NeonRestTransport, nessuna dipendenza) ---
 
 private object FitbitMiniJson {
     fun parse(text: String): Any? {

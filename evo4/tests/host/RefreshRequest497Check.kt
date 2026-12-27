@@ -4,8 +4,8 @@ import it.evoluzione.evo4.data.remote.*
 fun main() {
     fun check(cond: Boolean, msg: () -> String) { if (!cond) throw AssertionError(msg()) }
 
-    val cfg = SupabaseRestConfig(bearerToken = "JWT-TEST")
-    val noSession = SupabaseRestConfig()
+    val cfg = NeonRestConfig(bearerToken = "JWT-TEST")
+    val noSession = NeonRestConfig()
 
     // Famiglie ammesse dal CHECK lato server.
     check(RefreshRequestLogic.isFamilyAllowed("google")) { "google ammessa" }

@@ -250,22 +250,22 @@ fun parseNeonSignInResponse(
     httpStatus: Int?,
     body: String?,
     headers: Map<String, String>,
-): Pair<String?, SupabaseSignInResult.Failure?> {
+): Pair<String?, NeonSignInResult.Failure?> {
     if (httpStatus == null) {
-        return null to SupabaseSignInResult.Failure(
-            SupabaseSignInFailure.HTTP_ERROR, "nessuna risposta dal server di accesso Neon")
+        return null to NeonSignInResult.Failure(
+            NeonSignInFailure.HTTP_ERROR, "nessuna risposta dal server di accesso Neon")
     }
     if (httpStatus != 200) {
         val serverDetail = body?.let {
             neonJsonStringField(it, "message") ?: neonJsonStringField(it, "error")
         }
-        val kind = if (httpStatus in 400..403) SupabaseSignInFailure.INVALID_CREDENTIALS
-            else SupabaseSignInFailure.HTTP_ERROR
-        return null to SupabaseSignInResult.Failure(kind, "HTTP $httpStatus" + (serverDetail?.let { ": $it" } ?: ""))
+        val kind = if (httpStatus in 400..403) NeonSignInFailure.INVALID_CREDENTIALS
+            else NeonSignInFailure.HTTP_ERROR
+        return null to NeonSignInResult.Failure(kind, "HTTP $httpStatus" + (serverDetail?.let { ": $it" } ?: ""))
     }
     val token = neonSessionTokenFromResponse(body, headers)
-        ?: return null to SupabaseSignInResult.Failure(
-            SupabaseSignInFailure.MALFORMED, "risposta 200 senza token di sessione Neon: sessione non presunta")
+        ?: return null to NeonSignInResult.Failure(
+            NeonSignInFailure.MALFORMED, "risposta 200 senza token di sessione Neon: sessione non presunta")
     return token to null
 }
 
@@ -282,38 +282,38 @@ fun parseNeonTokenResponse(
     sessionToken: String,
     email: String,
     nowEpochMs: Long,
-): SupabaseSignInResult {
+): NeonSignInResult {
     if (httpStatus == null) {
-        return SupabaseSignInResult.Failure(
-            SupabaseSignInFailure.HTTP_ERROR, "nessuna risposta dal server di accesso Neon (scambio token)")
+        return NeonSignInResult.Failure(
+            NeonSignInFailure.HTTP_ERROR, "nessuna risposta dal server di accesso Neon (scambio token)")
     }
     if (httpStatus != 200) {
         val serverDetail = body?.let { neonJsonStringField(it, "message") ?: neonJsonStringField(it, "error") }
-        val kind = if (httpStatus == 401 || httpStatus == 403) SupabaseSignInFailure.INVALID_CREDENTIALS
-            else SupabaseSignInFailure.HTTP_ERROR
-        return SupabaseSignInResult.Failure(
+        val kind = if (httpStatus == 401 || httpStatus == 403) NeonSignInFailure.INVALID_CREDENTIALS
+            else NeonSignInFailure.HTTP_ERROR
+        return NeonSignInResult.Failure(
             kind, "HTTP $httpStatus allo scambio token" + (serverDetail?.let { ": $it" } ?: ""))
     }
     if (body.isNullOrBlank()) {
-        return SupabaseSignInResult.Failure(SupabaseSignInFailure.MALFORMED, "risposta 200 senza corpo allo scambio token")
+        return NeonSignInResult.Failure(NeonSignInFailure.MALFORMED, "risposta 200 senza corpo allo scambio token")
     }
     val jwt = neonJsonStringField(body, "token")
     if (jwt.isNullOrBlank()) {
-        return SupabaseSignInResult.Failure(
-            SupabaseSignInFailure.MALFORMED, "risposta 200 senza JWT allo scambio token: sessione non presunta")
+        return NeonSignInResult.Failure(
+            NeonSignInFailure.MALFORMED, "risposta 200 senza JWT allo scambio token: sessione non presunta")
     }
     val expiresAt = neonJwtExpiryEpochMs(jwt)
-        ?: return SupabaseSignInResult.Failure(
-            SupabaseSignInFailure.MALFORMED, "JWT Neon senza scadenza leggibile: sessione non presunta")
+        ?: return NeonSignInResult.Failure(
+            NeonSignInFailure.MALFORMED, "JWT Neon senza scadenza leggibile: sessione non presunta")
     val validEmail = neonEmailValid(email)
-        ?: return SupabaseSignInResult.Failure(SupabaseSignInFailure.MALFORMED, "email di sessione non valida")
+        ?: return NeonSignInResult.Failure(NeonSignInFailure.MALFORMED, "email di sessione non valida")
     // nowEpochMs non allunga mai la scadenza: vale solo il claim exp del JWT.
     if (expiresAt <= nowEpochMs) {
-        return SupabaseSignInResult.Failure(
-            SupabaseSignInFailure.MALFORMED, "JWT Neon gia' scaduto alla ricezione: sessione non presunta")
+        return NeonSignInResult.Failure(
+            NeonSignInFailure.MALFORMED, "JWT Neon gia' scaduto alla ricezione: sessione non presunta")
     }
-    return SupabaseSignInResult.Success(
-        SupabaseAuthSession(
+    return NeonSignInResult.Success(
+        NeonAuthSession(
             accessToken = jwt,
             refreshToken = sessionToken,
             email = validEmail,
@@ -323,7 +323,7 @@ fun parseNeonTokenResponse(
 }
 
 /** Testo onesto sullo stato sessione Neon: mai token, mai successi presunti. */
-fun neonSessionStatusText(session: SupabaseAuthSession?, nowEpochMs: Long): String = when {
+fun neonSessionStatusText(session: NeonAuthSession?, nowEpochMs: Long): String = when {
     session == null -> "Accesso Neon: nessuna sessione in app; login non ancora eseguito"
     session.isValidAt(nowEpochMs) -> "Accesso Neon: sessione attiva per ${session.email}"
     !session.refreshToken.isNullOrBlank() ->

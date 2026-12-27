@@ -25,7 +25,7 @@ package it.evoluzione.evo4.data.remote
  *   un fallimento dichiarato col suo tipo, mai «sessione vuota».
  */
 
-data class SupabaseAuthSession(
+data class NeonAuthSession(
     val accessToken: String,
     val refreshToken: String?,
     val email: String,
@@ -35,7 +35,7 @@ data class SupabaseAuthSession(
     fun isValidAt(nowEpochMs: Long): Boolean = accessToken.isNotBlank() && expiresAtEpochMs - nowEpochMs > 30_000L
 }
 
-data class SupabaseSignInRequest(
+data class NeonSignInRequest(
     val method: String,
     val url: String,
     val headers: Map<String, String>,
@@ -77,13 +77,13 @@ fun buildPasswordSignInRequest(
     apiKey: String,
     email: String,
     password: String,
-): SupabaseSignInRequest? {
+): NeonSignInRequest? {
     val base = baseUrl.trim().trimEnd('/')
     val key = apiKey.trim()
     val validEmail = authEmailValid(email) ?: return null
     if (base.isEmpty() || key.isEmpty() || password.isEmpty()) return null
     val body = "{\"email\":\"" + jsonEscape(validEmail) + "\",\"password\":\"" + jsonEscape(password) + "\"}"
-    return SupabaseSignInRequest(
+    return NeonSignInRequest(
         method = "POST",
         url = "$base/auth/v1/token?grant_type=password",
         headers = mapOf(
@@ -107,12 +107,12 @@ fun buildRefreshTokenRequest(
     baseUrl: String,
     apiKey: String,
     refreshToken: String?,
-): SupabaseSignInRequest? {
+): NeonSignInRequest? {
     val base = baseUrl.trim().trimEnd('/')
     val key = apiKey.trim()
     val refresh = refreshToken?.trim().orEmpty()
     if (base.isEmpty() || key.isEmpty() || refresh.isEmpty()) return null
-    return SupabaseSignInRequest(
+    return NeonSignInRequest(
         method = "POST",
         url = "$base/auth/v1/token?grant_type=refresh_token",
         headers = mapOf(
@@ -129,7 +129,7 @@ fun buildRefreshTokenRequest(
  * senza refresh token = nessun rinnovo (nel secondo caso serve un
  * nuovo accesso, dichiarato dagli stati).
  */
-fun sessionNeedsRefresh(session: SupabaseAuthSession?, nowEpochMs: Long): Boolean =
+fun sessionNeedsRefresh(session: NeonAuthSession?, nowEpochMs: Long): Boolean =
     session != null && !session.isValidAt(nowEpochMs) && !session.refreshToken.isNullOrBlank()
 
 /**
@@ -138,8 +138,8 @@ fun sessionNeedsRefresh(session: SupabaseAuthSession?, nowEpochMs: Long): Boolea
  * tenerla replicherebbe il rifiuto a ogni avvio). Errori di rete o di
  * server conservano la sessione: il rinnovo si ritenta al giro dopo.
  */
-fun shouldClearSessionAfterRefreshFailure(kind: SupabaseSignInFailure): Boolean =
-    kind == SupabaseSignInFailure.INVALID_CREDENTIALS
+fun shouldClearSessionAfterRefreshFailure(kind: NeonSignInFailure): Boolean =
+    kind == NeonSignInFailure.INVALID_CREDENTIALS
 
 /**
  * Passo 413 — rinnovo in risposta a un 401 (requisito gestione login
@@ -156,16 +156,16 @@ fun shouldClearSessionAfterRefreshFailure(kind: SupabaseSignInFailure): Boolean 
  */
 fun shouldRefreshAfterHttpFailure(
     httpStatus: Int?,
-    session: SupabaseAuthSession?,
+    session: NeonAuthSession?,
     alreadyAttempted: Boolean,
 ): Boolean =
     httpStatus == 401 && !alreadyAttempted && !session?.refreshToken.isNullOrBlank()
 
-enum class SupabaseSignInFailure { INVALID_CREDENTIALS, HTTP_ERROR, MALFORMED, NOT_ATTEMPTED }
+enum class NeonSignInFailure { INVALID_CREDENTIALS, HTTP_ERROR, MALFORMED, NOT_ATTEMPTED }
 
-sealed class SupabaseSignInResult {
-    data class Success(val session: SupabaseAuthSession) : SupabaseSignInResult()
-    data class Failure(val kind: SupabaseSignInFailure, val detail: String) : SupabaseSignInResult()
+sealed class NeonSignInResult {
+    data class Success(val session: NeonAuthSession) : NeonSignInResult()
+    data class Failure(val kind: NeonSignInFailure, val detail: String) : NeonSignInResult()
 }
 
 private fun jsonStringField(body: String, field: String): String? {
@@ -227,39 +227,39 @@ fun parsePasswordSignInResponse(
     body: String?,
     email: String,
     nowEpochMs: Long,
-): SupabaseSignInResult {
+): NeonSignInResult {
     if (httpStatus == null) {
-        return SupabaseSignInResult.Failure(SupabaseSignInFailure.HTTP_ERROR, "nessuna risposta dal server di accesso")
+        return NeonSignInResult.Failure(NeonSignInFailure.HTTP_ERROR, "nessuna risposta dal server di accesso")
     }
     if (httpStatus != 200) {
         val serverDetail = body?.let {
             jsonStringField(it, "error_description") ?: jsonStringField(it, "msg") ?: jsonStringField(it, "error")
         }
         val kind = if (httpStatus == 400 || httpStatus == 401) {
-            SupabaseSignInFailure.INVALID_CREDENTIALS
+            NeonSignInFailure.INVALID_CREDENTIALS
         } else {
-            SupabaseSignInFailure.HTTP_ERROR
+            NeonSignInFailure.HTTP_ERROR
         }
-        return SupabaseSignInResult.Failure(
+        return NeonSignInResult.Failure(
             kind,
             "HTTP $httpStatus" + (serverDetail?.let { ": $it" } ?: ""),
         )
     }
     if (body.isNullOrBlank()) {
-        return SupabaseSignInResult.Failure(SupabaseSignInFailure.MALFORMED, "risposta 200 senza corpo")
+        return NeonSignInResult.Failure(NeonSignInFailure.MALFORMED, "risposta 200 senza corpo")
     }
     val accessToken = jsonStringField(body, "access_token")
     val expiresInSec = jsonLongField(body, "expires_in")
     if (accessToken.isNullOrBlank() || expiresInSec == null || expiresInSec <= 0L) {
-        return SupabaseSignInResult.Failure(
-            SupabaseSignInFailure.MALFORMED,
+        return NeonSignInResult.Failure(
+            NeonSignInFailure.MALFORMED,
             "risposta 200 senza access_token o scadenza valida: sessione non presunta",
         )
     }
     val validEmail = authEmailValid(email)
-        ?: return SupabaseSignInResult.Failure(SupabaseSignInFailure.MALFORMED, "email di sessione non valida")
-    return SupabaseSignInResult.Success(
-        SupabaseAuthSession(
+        ?: return NeonSignInResult.Failure(NeonSignInFailure.MALFORMED, "email di sessione non valida")
+    return NeonSignInResult.Success(
+        NeonAuthSession(
             accessToken = accessToken,
             refreshToken = jsonStringField(body, "refresh_token"),
             email = validEmail,
@@ -273,7 +273,7 @@ fun parsePasswordSignInResponse(
  * ordine fisso. Contiene i token: va salvata solo nello storage
  * privato dell'app, mai in log/stato/messaggi.
  */
-fun serializeAuthSession(session: SupabaseAuthSession?): String {
+fun serializeAuthSession(session: NeonAuthSession?): String {
     if (session == null || session.accessToken.isBlank()) return ""
     return buildString {
         append("v1\n")
@@ -284,7 +284,7 @@ fun serializeAuthSession(session: SupabaseAuthSession?): String {
     }
 }
 
-fun deserializeAuthSession(raw: String?): SupabaseAuthSession? {
+fun deserializeAuthSession(raw: String?): NeonAuthSession? {
     if (raw.isNullOrBlank()) return null
     val lines = raw.split("\n")
     if (lines.size != 5 || lines[0] != "v1") return null
@@ -294,7 +294,7 @@ fun deserializeAuthSession(raw: String?): SupabaseAuthSession? {
     val refresh = field(2, "refresh=") ?: return null
     val email = field(3, "email=")?.let { authEmailValid(it) } ?: return null
     val expires = field(4, "expires=")?.toLongOrNull() ?: return null
-    return SupabaseAuthSession(access, refresh.ifBlank { null }, email, expires)
+    return NeonAuthSession(access, refresh.ifBlank { null }, email, expires)
 }
 
 /**
@@ -302,11 +302,11 @@ fun deserializeAuthSession(raw: String?): SupabaseAuthSession? {
  * presente SOLO con una sessione valida a [nowEpochMs] (scaduta o
  * assente = utente assente, dichiarato).
  */
-fun authUserTokenPresent(session: SupabaseAuthSession?, nowEpochMs: Long): Boolean =
+fun authUserTokenPresent(session: NeonAuthSession?, nowEpochMs: Long): Boolean =
     session?.isValidAt(nowEpochMs) == true
 
 /** Testo onesto sullo stato sessione: mai token, mai successi presunti. (Dal lotto 490 la sessione e' Neon Auth: etichetta Neon, correzione 491.) */
-fun authSessionStatusText(session: SupabaseAuthSession?, nowEpochMs: Long): String = when {
+fun authSessionStatusText(session: NeonAuthSession?, nowEpochMs: Long): String = when {
     session == null -> "Accesso Neon: nessuna sessione in app; login non ancora eseguito"
     session.isValidAt(nowEpochMs) -> "Accesso Neon: sessione attiva per ${session.email}"
     !session.refreshToken.isNullOrBlank() ->

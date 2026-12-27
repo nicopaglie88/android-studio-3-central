@@ -61,7 +61,7 @@ object RefreshRequestLogic {
      * Richiesta di scrittura PostgREST sulla Data API Neon, o null
      * senza JWT (nessuna richiesta parte senza sessione: NO_SESSION).
      */
-    fun buildCreateRequest(config: SupabaseRestConfig, family: RefreshRequestFamily): NeonHttpRequest? {
+    fun buildCreateRequest(config: NeonRestConfig, family: RefreshRequestFamily): NeonHttpRequest? {
         if (config.bearerToken.isBlank()) return null
         val base = config.baseUrl.trimEnd('/')
         if (base.isEmpty()) return null
@@ -80,7 +80,7 @@ object RefreshRequestLogic {
     }
 
     /** Richiesta di rilettura della propria richiesta per id, o null senza JWT/id valido. */
-    fun buildStatusRequest(config: SupabaseRestConfig, requestId: Long): NeonHttpRequest? {
+    fun buildStatusRequest(config: NeonRestConfig, requestId: Long): NeonHttpRequest? {
         if (config.bearerToken.isBlank() || requestId <= 0) return null
         val base = config.baseUrl.trimEnd('/')
         if (base.isEmpty()) return null

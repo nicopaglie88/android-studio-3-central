@@ -11,9 +11,9 @@ import it.evoluzione.evo4.data.sync.Watermark
  * (ref vpbifqqenekvhgbdeaow, schema `evoluzione`): logica PURA di costruzione
  * richieste e parsing risposte, nessuna dipendenza Android/rete.
  *
- * La chiave per-progetto NON e' nel codice: arriva in [SupabaseRestConfig]
+ * La chiave per-progetto NON e' nel codice: arriva in [NeonRestConfig]
  * a runtime (setup `custom.supabase-evo`, ancora in sospeso). Senza chiave
- * [SupabaseRestRequests.build] rifiuta la richiesta e il trasporto non
+ * [NeonRestRequests.build] rifiuta la richiesta e il trasporto non
  * viene usato: MainActivity resta su NotConnectedRemoteDataSource finche'
  * Nicola non completa il setup. Mai chiavi inventate o nel sorgente.
  *
@@ -23,7 +23,7 @@ import it.evoluzione.evo4.data.sync.Watermark
  * daily del giorno con codice parametro, pasti del giorno con voci,
  * change_log oltre il watermark in ordine di id.
  */
-data class SupabaseRestConfig(
+data class NeonRestConfig(
     // Lotto 490 (migrazione Neon): la Data API Neon e' l'endpoint
     // PostgREST di default; costruzione URL e parsing invariati.
     val baseUrl: String = NEON_DATA_API_URL,
@@ -52,8 +52,8 @@ fun interface HttpGet {
     suspend fun get(url: String, headers: Map<String, String>): String
 }
 
-object SupabaseRestRequests {
-    private fun headers(config: SupabaseRestConfig): Map<String, String> {
+object NeonRestRequests {
+    private fun headers(config: NeonRestConfig): Map<String, String> {
         require(config.isConfigured) { "Credenziale assente: trasporto non collegato" }
         val bearer = config.bearerToken.ifBlank { config.apiKey }
         val headers = linkedMapOf<String, String>()
@@ -67,14 +67,14 @@ object SupabaseRestRequests {
         return headers
     }
 
-    private fun base(config: SupabaseRestConfig): String = config.baseUrl.trimEnd('/')
+    private fun base(config: NeonRestConfig): String = config.baseUrl.trimEnd('/')
 
     /** Data ISO semplice: nessun encoding necessario per yyyy-MM-dd e interi. */
     private fun requireIsoDate(date: String) {
         require(date.matches(Regex("\\d{4}-\\d{2}-\\d{2}"))) { "Data non ISO: $date" }
     }
 
-    fun dailyByDate(config: SupabaseRestConfig, recordDate: String): RestRequest {
+    fun dailyByDate(config: NeonRestConfig, recordDate: String): RestRequest {
         requireIsoDate(recordDate)
         val select = "record_date,value_numeric,unit,source,parameters!inner(code)"
         val url = "${base(config)}/daily_values?select=$select" +
@@ -82,7 +82,7 @@ object SupabaseRestRequests {
         return RestRequest(url, headers(config))
     }
 
-    fun mealsByDate(config: SupabaseRestConfig, mealDate: String): RestRequest {
+    fun mealsByDate(config: NeonRestConfig, mealDate: String): RestRequest {
         requireIsoDate(mealDate)
         val select = "id,meal_date,meal_type,source,notes,external_request_id," +
             "food_items(food_name,quantity,quantity_unit,calories_kcal,protein_g," +
@@ -96,7 +96,7 @@ object SupabaseRestRequests {
      * Storico pasti completo per il catalogo alimenti (passo 361): nessuna
      * data, ordine per data/tipo, tetto [limit] pasti dichiarato.
      */
-    fun mealsHistory(config: SupabaseRestConfig, limit: Int = 500): RestRequest {
+    fun mealsHistory(config: NeonRestConfig, limit: Int = 500): RestRequest {
         require(limit in 1..2000) { "Limite storico pasti fuori range: $limit" }
         val select = "id,meal_date,meal_type,source,notes,external_request_id," +
             "food_items(food_name,quantity,quantity_unit,calories_kcal,protein_g," +
@@ -110,7 +110,7 @@ object SupabaseRestRequests {
      * Una pagina dello storico pasti (passo 365): stessa selezione e stesso
      * ordine di [mealsHistory], con limit/offset PostgREST espliciti.
      */
-    fun mealsHistoryPage(config: SupabaseRestConfig, limit: Int, offset: Int): RestRequest {
+    fun mealsHistoryPage(config: NeonRestConfig, limit: Int, offset: Int): RestRequest {
         require(limit in 1..100) { "Limite pagina storico fuori range: $limit" }
         require(offset >= 0) { "Offset pagina storico negativo: $offset" }
         val select = "id,meal_date,meal_type,source,notes,external_request_id," +
@@ -121,7 +121,7 @@ object SupabaseRestRequests {
         return RestRequest(url, headers(config))
     }
 
-    fun changeLogAfter(config: SupabaseRestConfig, watermark: Watermark, limit: Int = 500): RestRequest {
+    fun changeLogAfter(config: NeonRestConfig, watermark: Watermark, limit: Int = 500): RestRequest {
         require(limit in 1..5000) { "Limite change_log fuori range: $limit" }
         val select = "id,changed_at,table_name,operation,row_id"
         val url = "${base(config)}/change_log?select=$select" +
@@ -131,7 +131,7 @@ object SupabaseRestRequests {
 }
 
 /** Parsing delle risposte PostgREST nei modelli locali. Campi assenti/null restano null: mai valori inventati. */
-object SupabaseRestParsing {
+object NeonRestParsing {
 
     fun dailyValues(json: String): List<DailyValueRecord> {
         val rows = MiniJson.parse(json) as? List<*> ?: throw IllegalArgumentException("Risposta daily non e' un array")
@@ -199,33 +199,33 @@ object SupabaseRestParsing {
 }
 
 /** Trasporto completo: costruisce la richiesta, la esegue via [http], parsa la risposta. */
-class SupabaseRestTransport(
-    private val config: SupabaseRestConfig,
+class NeonRestTransport(
+    private val config: NeonRestConfig,
     private val http: HttpGet,
 ) : RemoteDataSource {
     override suspend fun fetchDailyValues(recordDate: String): List<DailyValueRecord> {
-        val req = SupabaseRestRequests.dailyByDate(config, recordDate)
-        return SupabaseRestParsing.dailyValues(http.get(req.url, req.headers))
+        val req = NeonRestRequests.dailyByDate(config, recordDate)
+        return NeonRestParsing.dailyValues(http.get(req.url, req.headers))
     }
 
     override suspend fun fetchFoodMeals(mealDate: String): List<FoodMealRecord> {
-        val req = SupabaseRestRequests.mealsByDate(config, mealDate)
-        return SupabaseRestParsing.foodMeals(http.get(req.url, req.headers))
+        val req = NeonRestRequests.mealsByDate(config, mealDate)
+        return NeonRestParsing.foodMeals(http.get(req.url, req.headers))
     }
 
     override suspend fun fetchAllFoodMeals(limit: Int): List<FoodMealRecord> {
-        val req = SupabaseRestRequests.mealsHistory(config, limit)
-        return SupabaseRestParsing.foodMeals(http.get(req.url, req.headers))
+        val req = NeonRestRequests.mealsHistory(config, limit)
+        return NeonRestParsing.foodMeals(http.get(req.url, req.headers))
     }
 
     override suspend fun fetchFoodMealsPage(limit: Int, offset: Int): List<FoodMealRecord> {
-        val req = SupabaseRestRequests.mealsHistoryPage(config, limit, offset)
-        return SupabaseRestParsing.foodMeals(http.get(req.url, req.headers))
+        val req = NeonRestRequests.mealsHistoryPage(config, limit, offset)
+        return NeonRestParsing.foodMeals(http.get(req.url, req.headers))
     }
 
     override suspend fun fetchChangeLogAfter(watermark: Watermark, limit: Int): List<ChangeLogEntry> {
-        val req = SupabaseRestRequests.changeLogAfter(config, watermark, limit)
-        return SupabaseRestParsing.changeLog(http.get(req.url, req.headers))
+        val req = NeonRestRequests.changeLogAfter(config, watermark, limit)
+        return NeonRestParsing.changeLog(http.get(req.url, req.headers))
     }
 }
 

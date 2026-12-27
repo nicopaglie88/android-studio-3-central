@@ -2,8 +2,8 @@ import it.evoluzione.evo4.data.remote.NEON_AUTH_BASE_URL
 import it.evoluzione.evo4.data.remote.NeonAuthHttpClient
 import it.evoluzione.evo4.data.remote.NeonHttpPoster
 import it.evoluzione.evo4.data.remote.NeonHttpRequest
-import it.evoluzione.evo4.data.remote.SupabaseAuthSession
-import it.evoluzione.evo4.data.remote.SupabaseSignInResult
+import it.evoluzione.evo4.data.remote.NeonAuthSession
+import it.evoluzione.evo4.data.remote.NeonSignInResult
 import it.evoluzione.evo4.data.remote.buildNeonSignUpRequest
 import it.evoluzione.evo4.data.remote.buildNeonTokenRequest
 import it.evoluzione.evo4.data.remote.neonOriginOf
@@ -57,8 +57,8 @@ fun main() {
         }
     }
     val failRes = NeonAuthHttpClient(NEON_AUTH_BASE_URL, failingPoster).signIn("nicopaglie@gmail.com", "segreta", now)
-    check491(failRes is SupabaseSignInResult.Failure, "catena fallita dichiarata")
-    val failDetail = (failRes as SupabaseSignInResult.Failure).detail
+    check491(failRes is NeonSignInResult.Failure, "catena fallita dichiarata")
+    val failDetail = (failRes as NeonSignInResult.Failure).detail
     check491(failDetail.contains("Origin header is required"), "errore della registrazione visibile: $failDetail")
     check491(!failDetail.contains("Invalid email or password"), "errore del sign-in non maschera la registrazione")
 
@@ -75,8 +75,8 @@ fun main() {
         }
     }
     val okRes = NeonAuthHttpClient(NEON_AUTH_BASE_URL, chainPoster).signIn("nicopaglie@gmail.com", "segreta", now)
-    check491(okRes is SupabaseSignInResult.Success, "catena completa riuscita")
-    val sess = (okRes as SupabaseSignInResult.Success).session
+    check491(okRes is NeonSignInResult.Success, "catena completa riuscita")
+    val sess = (okRes as NeonSignInResult.Success).session
     check491(sess.accessToken == jwt, "jwt in sessione")
     check491(sess.refreshToken == signed, "sessione salva il cookie completo, non il token grezzo")
     check491(tokenRequestSeen?.headers?.get("Cookie") == "__Secure-neon-auth.session_token=$signed", "/token chiamato col cookie completo")
@@ -88,9 +88,9 @@ fun main() {
         refreshRequestSeen = req
         Triple(200, "{\"token\":\"$jwt\"}", emptyMap())
     }
-    val saved = SupabaseAuthSession(jwt, signed, "nicopaglie@gmail.com", now - 1000)
+    val saved = NeonAuthSession(jwt, signed, "nicopaglie@gmail.com", now - 1000)
     val refRes = NeonAuthHttpClient(NEON_AUTH_BASE_URL, refreshPoster).refreshSession(saved, now)
-    check491(refRes is SupabaseSignInResult.Success, "rinnovo riuscito col cookie salvato")
+    check491(refRes is NeonSignInResult.Success, "rinnovo riuscito col cookie salvato")
     check491(refreshRequestSeen?.headers?.get("Cookie") == "__Secure-neon-auth.session_token=$signed", "rinnovo col cookie completo")
 
     println("NeonAuth491Check OK")

@@ -9,7 +9,7 @@ import java.net.URL
  * [GoogleHealthRawTransport] e restituisce status + corpo SENZA
  * sollevare per gli errori HTTP (il corpo errore viaggia nell'esito,
  * la classificazione resta alla sessione). Iniettato come [HttpGet]
- * di SupabaseRestTransport: su Android l'implementazione e'
+ * di NeonRestTransport: su Android l'implementazione e'
  * [HttpUrlConnectionRawPageFetcher], nei test host un falso con
  * risposte reali.
  */

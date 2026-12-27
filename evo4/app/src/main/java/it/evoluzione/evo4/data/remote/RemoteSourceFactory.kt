@@ -5,19 +5,19 @@ package it.evoluzione.evo4.data.remote
  *
  * Senza chiave per-progetto la sorgente e' [NotConnectedRemoteDataSource]:
  * nessuna richiesta parte, nessuna sync finta, nessun dato inventato.
- * Con chiave la sorgente e' [SupabaseRestTransport] sull'[HttpGet] fornito
+ * Con chiave la sorgente e' [NeonRestTransport] sull'[HttpGet] fornito
  * (su Android [UrlConnectionHttpGet]; la factory dell'HTTP viene invocata
  * SOLO nel ramo configurato, cosi' senza chiave non si costruisce nemmeno
  * il client di rete).
  */
 object RemoteSourceFactory {
 
-    fun create(config: SupabaseRestConfig, httpFactory: () -> HttpGet): RemoteDataSource =
-        if (config.isConfigured) SupabaseRestTransport(config, httpFactory())
+    fun create(config: NeonRestConfig, httpFactory: () -> HttpGet): RemoteDataSource =
+        if (config.isConfigured) NeonRestTransport(config, httpFactory())
         else NotConnectedRemoteDataSource
 
     /** Etichetta onesta dello stato di collegamento, da mostrare in UI/Evoluzione. */
-    fun connectionLabel(config: SupabaseRestConfig): String =
+    fun connectionLabel(config: NeonRestConfig): String =
         if (config.isConfigured) "Collegata via Data API Neon (schema evoluzione)"
         else "Non collegata: chiave per-progetto non ancora configurata"
 }

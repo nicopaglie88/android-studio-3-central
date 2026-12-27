@@ -4,7 +4,7 @@ import it.evoluzione.evo4.data.model.WorkoutPlanRecord
 import it.evoluzione.evo4.data.model.WorkoutSessionRecord
 import it.evoluzione.evo4.data.remote.HttpUrlConnectionNeonPoster
 import it.evoluzione.evo4.data.remote.NeonHttpPoster
-import it.evoluzione.evo4.data.remote.SupabaseRestConfig
+import it.evoluzione.evo4.data.remote.NeonRestConfig
 
 /**
  * Propagazione reale delle cancellazioni schede/sedute verso Neon — lotto 505.
@@ -29,7 +29,7 @@ import it.evoluzione.evo4.data.remote.SupabaseRestConfig
  * cancellazione non partirebbe mai.
  */
 class WorkoutDeleteHttpClient(
-    private val configProvider: () -> SupabaseRestConfig,
+    private val configProvider: () -> NeonRestConfig,
     private val poster: NeonHttpPoster = HttpUrlConnectionNeonPoster,
 ) {
     fun delete(

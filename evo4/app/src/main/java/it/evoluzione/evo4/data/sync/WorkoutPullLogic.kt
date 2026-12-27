@@ -8,7 +8,7 @@ import it.evoluzione.evo4.data.model.SessionStatus
 import it.evoluzione.evo4.data.model.WorkoutPlanRecord
 import it.evoluzione.evo4.data.model.WorkoutSessionRecord
 import it.evoluzione.evo4.data.remote.NeonHttpRequest
-import it.evoluzione.evo4.data.remote.SupabaseRestConfig
+import it.evoluzione.evo4.data.remote.NeonRestConfig
 
 /**
  * Ripristino (pull) schede/sedute da Neon — lotto 502.
@@ -34,7 +34,7 @@ import it.evoluzione.evo4.data.remote.SupabaseRestConfig
 object WorkoutPullLogic {
 
     /** Richiesta GET di una tabella workout completa. Null senza JWT (nessuna richiesta parte). */
-    fun buildFetchRequest(config: SupabaseRestConfig, table: String): NeonHttpRequest? {
+    fun buildFetchRequest(config: NeonRestConfig, table: String): NeonHttpRequest? {
         require(table in WorkoutSyncLogic.TABLES_IN_ORDER) { "Tabella workout non ammessa: $table" }
         if (config.bearerToken.isBlank()) return null
         val base = config.baseUrl.trimEnd('/')
@@ -221,7 +221,7 @@ data class WorkoutPullResult(
     val sessionsFetched: Int get() = sessions.size
 }
 
-// --- Mini parser JSON (stesso pattern di SupabaseRestTransport, nessuna dipendenza) ---
+// --- Mini parser JSON (stesso pattern di NeonRestTransport, nessuna dipendenza) ---
 
 private object WorkoutJson {
     fun parse(text: String): Any? {

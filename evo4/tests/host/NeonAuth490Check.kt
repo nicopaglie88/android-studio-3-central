@@ -3,10 +3,10 @@ import it.evoluzione.evo4.data.googlehealth.GoogleHealthRawTransport
 import it.evoluzione.evo4.data.remote.AppRemoteConfig
 import it.evoluzione.evo4.data.remote.NEON_AUTH_BASE_URL
 import it.evoluzione.evo4.data.remote.NEON_DATA_API_URL
-import it.evoluzione.evo4.data.remote.SupabaseAuthSession
-import it.evoluzione.evo4.data.remote.SupabaseRestRequests
-import it.evoluzione.evo4.data.remote.SupabaseSignInFailure
-import it.evoluzione.evo4.data.remote.SupabaseSignInResult
+import it.evoluzione.evo4.data.remote.NeonAuthSession
+import it.evoluzione.evo4.data.remote.NeonRestRequests
+import it.evoluzione.evo4.data.remote.NeonSignInFailure
+import it.evoluzione.evo4.data.remote.NeonSignInResult
 import it.evoluzione.evo4.data.remote.buildNeonSignInRequest
 import it.evoluzione.evo4.data.remote.buildNeonSignUpRequest
 import it.evoluzione.evo4.data.remote.buildNeonTokenRequest
@@ -55,11 +55,11 @@ fun main() {
     val (tokOk, failOk) = parseNeonSignInResponse(200, "{\"token\":\"sess1\"}", emptyMap())
     check490(tokOk == "sess1" && failOk == null, "parse sign-in ok")
     val (_, fail401) = parseNeonSignInResponse(401, "{\"message\":\"Invalid email or password\"}", emptyMap())
-    check490(fail401?.kind == SupabaseSignInFailure.INVALID_CREDENTIALS, "parse sign-in 401")
+    check490(fail401?.kind == NeonSignInFailure.INVALID_CREDENTIALS, "parse sign-in 401")
     val (_, failNet) = parseNeonSignInResponse(null, null, emptyMap())
-    check490(failNet?.kind == SupabaseSignInFailure.HTTP_ERROR, "parse sign-in rete")
+    check490(failNet?.kind == NeonSignInFailure.HTTP_ERROR, "parse sign-in rete")
     val (_, failMalf) = parseNeonSignInResponse(200, "{}", emptyMap())
-    check490(failMalf?.kind == SupabaseSignInFailure.MALFORMED, "parse sign-in malformata")
+    check490(failMalf?.kind == NeonSignInFailure.MALFORMED, "parse sign-in malformata")
 
     // B5. Scambio JWT: richiesta e parsing con scadenza dal claim exp.
     val tokenReq = buildNeonTokenRequest(NEON_AUTH_BASE_URL, "sess1")!!
@@ -72,25 +72,25 @@ fun main() {
     check490(neonJwtExpiryEpochMs(jwt) == (nowSec + 3600) * 1000, "exp dal jwt")
     check490(neonJwtExpiryEpochMs("non.un.jwt") == null, "exp jwt illeggibile")
     val okRes = parseNeonTokenResponse(200, "{\"token\":\"$jwt\"}", "sess1", "nicopaglie@gmail.com", now)
-    check490(okRes is SupabaseSignInResult.Success, "parse token ok")
-    val sess = (okRes as SupabaseSignInResult.Success).session
+    check490(okRes is NeonSignInResult.Success, "parse token ok")
+    val sess = (okRes as NeonSignInResult.Success).session
     check490(sess.accessToken == jwt && sess.refreshToken == "sess1" && sess.expiresAtEpochMs == (nowSec + 3600) * 1000, "sessione neon")
     check490(sess.isValidAt(now), "sessione valida")
     // Rinnovo (logica 412 invariata): JWT scaduto + token di sessione presente = serve rinnovo.
-    val expired = SupabaseAuthSession(jwt, "sess1", "nicopaglie@gmail.com", now - 1000)
+    val expired = NeonAuthSession(jwt, "sess1", "nicopaglie@gmail.com", now - 1000)
     check490(sessionNeedsRefresh(expired, now), "rinnovo necessario")
     check490(!sessionNeedsRefresh(sess, now), "rinnovo non necessario se valida")
     val expiredRes = parseNeonTokenResponse(200, "{\"token\":\"${fakeJwt(nowSec - 10)}\"}", "sess1", "nicopaglie@gmail.com", now)
-    check490(expiredRes is SupabaseSignInResult.Failure && expiredRes.kind == SupabaseSignInFailure.MALFORMED, "jwt gia scaduto")
+    check490(expiredRes is NeonSignInResult.Failure && expiredRes.kind == NeonSignInFailure.MALFORMED, "jwt gia scaduto")
     val revoked = parseNeonTokenResponse(401, "{\"message\":\"Unauthorized\"}", "sess1", "nicopaglie@gmail.com", now)
-    check490(revoked is SupabaseSignInResult.Failure && revoked.kind == SupabaseSignInFailure.INVALID_CREDENTIALS, "sessione revocata")
+    check490(revoked is NeonSignInResult.Failure && revoked.kind == NeonSignInFailure.INVALID_CREDENTIALS, "sessione revocata")
     val netRes = parseNeonTokenResponse(null, null, "sess1", "nicopaglie@gmail.com", now)
-    check490(netRes is SupabaseSignInResult.Failure && netRes.kind == SupabaseSignInFailure.HTTP_ERROR, "scambio rete")
+    check490(netRes is NeonSignInResult.Failure && netRes.kind == NeonSignInFailure.HTTP_ERROR, "scambio rete")
 
     // A2. Data API: config Neon col JWT -> header Bearer, niente apikey, URL invariati.
     val cfg = AppRemoteConfig.neonConfig("vecchiachiave", sess, now)
     check490(cfg.isConfigured && cfg.isNeon && cfg.baseUrl == NEON_DATA_API_URL, "config neon")
-    val daily = SupabaseRestRequests.dailyByDate(cfg, "2026-12-24")
+    val daily = NeonRestRequests.dailyByDate(cfg, "2026-12-24")
     check490(daily.url.startsWith("$NEON_DATA_API_URL/daily_values?"), "url daily neon")
     check490(daily.headers["Authorization"] == "Bearer $jwt", "bearer jwt")
     check490(!daily.headers.containsKey("apikey"), "niente apikey su neon")

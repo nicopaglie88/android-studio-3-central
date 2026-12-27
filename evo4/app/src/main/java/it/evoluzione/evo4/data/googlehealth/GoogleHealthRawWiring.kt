@@ -48,8 +48,8 @@ object GoogleHealthRawWiring {
     fun createReader(
         config: GoogleHealthRawReadConfig,
         pageFetcher: GoogleHealthRawPageFetcher = HttpUrlConnectionRawPageFetcher,
-        sessionProvider: (() -> it.evoluzione.evo4.data.remote.SupabaseAuthSession?)? = null,
-        sessionRefresher: ((it.evoluzione.evo4.data.remote.SupabaseAuthSession) -> String?)? = null,
+        sessionProvider: (() -> it.evoluzione.evo4.data.remote.NeonAuthSession?)? = null,
+        sessionRefresher: ((it.evoluzione.evo4.data.remote.NeonAuthSession) -> String?)? = null,
     ): (suspend (List<String>) -> GoogleHealthRawReadResult)? {
         if (!config.isConfigured) return null
         // Passo 406 (crash provato sul campo 2026-12-23): client.read
@@ -90,8 +90,8 @@ object GoogleHealthRawWiring {
     fun createResumeReader(
         config: GoogleHealthRawReadConfig,
         pageFetcher: GoogleHealthRawPageFetcher = HttpUrlConnectionRawPageFetcher,
-        sessionProvider: (() -> it.evoluzione.evo4.data.remote.SupabaseAuthSession?)? = null,
-        sessionRefresher: ((it.evoluzione.evo4.data.remote.SupabaseAuthSession) -> String?)? = null,
+        sessionProvider: (() -> it.evoluzione.evo4.data.remote.NeonAuthSession?)? = null,
+        sessionRefresher: ((it.evoluzione.evo4.data.remote.NeonAuthSession) -> String?)? = null,
     ): (suspend (List<String>, GoogleHealthRawReadResult?) -> GoogleHealthRawReadResult)? {
         if (!config.isConfigured) return null
         return { dates, resumeFrom ->

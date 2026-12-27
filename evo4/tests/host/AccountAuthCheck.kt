@@ -1,4 +1,4 @@
-import it.evoluzione.evo4.data.remote.SupabaseAuthSession
+import it.evoluzione.evo4.data.remote.NeonAuthSession
 import it.evoluzione.evo4.ui.account.buildAccountAuthUiState
 import it.evoluzione.evo4.ui.account.validateSignInForm
 
@@ -12,13 +12,13 @@ fun main() {
 
     val noKey = buildAccountAuthUiState(false, null, now)
     chkA(!noKey.configured && !noKey.canSignIn && !noKey.hasValidSession, "senza chiave stato errato: $noKey")
-    chkA(noKey.statusText.contains("non cablata"), "senza chiave non dichiarato: ${noKey.statusText}")
+    chkA(noKey.statusText.contains("non cablato"), "senza chiave non dichiarato: ${noKey.statusText}")
 
     val noSession = buildAccountAuthUiState(true, null, now)
     chkA(noSession.configured && noSession.canSignIn && !noSession.hasValidSession, "con chiave senza sessione: $noSession")
     chkA(noSession.statusText.contains("nessuna sessione"), "assenza non dichiarata: ${noSession.statusText}")
 
-    val session = SupabaseAuthSession("TOK", "REF", "a@b.co", now + 3_600_000L)
+    val session = NeonAuthSession("TOK", "REF", "a@b.co", now + 3_600_000L)
     val active = buildAccountAuthUiState(true, session, now)
     chkA(active.hasValidSession && !active.canSignIn, "sessione valida: $active")
     chkA(active.statusText.contains("sessione attiva"), "attiva non dichiarata: ${active.statusText}")

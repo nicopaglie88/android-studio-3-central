@@ -3,7 +3,7 @@ package it.evoluzione.evo4.data.sync
 import it.evoluzione.evo4.data.model.WorkoutPlanRecord
 import it.evoluzione.evo4.data.model.WorkoutSessionRecord
 import it.evoluzione.evo4.data.remote.NeonHttpRequest
-import it.evoluzione.evo4.data.remote.SupabaseRestConfig
+import it.evoluzione.evo4.data.remote.NeonRestConfig
 
 /**
  * Payload di sync schede/sedute verso Neon — lotto 498.
@@ -90,7 +90,7 @@ object WorkoutSyncLogic {
      * sulla PK della tabella (idempotenza: reinvio = aggiornamento,
      * mai duplicato). Null senza JWT (nessuna richiesta parte).
      */
-    fun buildUpsertRequest(config: SupabaseRestConfig, table: String, rowJson: String): NeonHttpRequest? {
+    fun buildUpsertRequest(config: NeonRestConfig, table: String, rowJson: String): NeonHttpRequest? {
         require(table in TABLES_IN_ORDER) { "Tabella workout non ammessa: $table" }
         if (config.bearerToken.isBlank()) return null
         val base = config.baseUrl.trimEnd('/')
@@ -181,7 +181,7 @@ object WorkoutSyncLogic {
     }
 
     /** Richiesta GET conteggio esatto PostgREST per la verifica post-invio (lotto 500). */
-    fun buildCountRequest(config: SupabaseRestConfig, table: String): NeonHttpRequest? {
+    fun buildCountRequest(config: NeonRestConfig, table: String): NeonHttpRequest? {
         require(table in TABLES_IN_ORDER) { "Tabella workout non ammessa: $table" }
         if (config.bearerToken.isBlank()) return null
         val base = config.baseUrl.trimEnd('/')

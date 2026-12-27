@@ -7,7 +7,7 @@ import java.net.URL
 /**
  * Trasporto HTTP reale dell'accesso NEON AUTH (Better Auth) — lotto
  * 490. Stessa forma del client Supabase storico (esiti
- * [SupabaseSignInResult], sessione [SupabaseAuthSession]) cosi' la
+ * [NeonSignInResult], sessione [NeonAuthSession]) cosi' la
  * logica di rinnovo automatico del passo 412 (AccountViewModel,
  * refresher dei giri grezzi in MainActivity) resta invariata:
  * cambia solo COME si ottiene e si rinnova il token.
@@ -75,14 +75,14 @@ class NeonAuthHttpClient(
     val isConfigured: Boolean get() = authBaseUrl.isNotBlank()
 
     /** Accesso completo: sign-in (o registrazione al primo accesso) + scambio JWT. */
-    fun signIn(email: String, password: String, nowEpochMs: Long): SupabaseSignInResult {
+    fun signIn(email: String, password: String, nowEpochMs: Long): NeonSignInResult {
         if (!isConfigured) {
-            return SupabaseSignInResult.Failure(
-                SupabaseSignInFailure.NOT_ATTEMPTED, "endpoint Neon Auth assente: accesso non tentato")
+            return NeonSignInResult.Failure(
+                NeonSignInFailure.NOT_ATTEMPTED, "endpoint Neon Auth assente: accesso non tentato")
         }
         val request = buildNeonSignInRequest(authBaseUrl, email, password)
-            ?: return SupabaseSignInResult.Failure(
-                SupabaseSignInFailure.NOT_ATTEMPTED,
+            ?: return NeonSignInResult.Failure(
+                NeonSignInFailure.NOT_ATTEMPTED,
                 "email o password rifiutate dal pre-controllo locale: accesso non tentato")
         val (status, body, headers) = poster.execute(request)
         val (sessionToken, failure) = parseNeonSignInResponse(status, body, headers)
@@ -102,29 +102,29 @@ class NeonAuthHttpClient(
                 if (upFailure != null) return upFailure
             }
         }
-        return failure ?: SupabaseSignInResult.Failure(
-            SupabaseSignInFailure.HTTP_ERROR, "accesso Neon non riuscito senza dettaglio")
+        return failure ?: NeonSignInResult.Failure(
+            NeonSignInFailure.HTTP_ERROR, "accesso Neon non riuscito senza dettaglio")
     }
 
     /** Rinnovo: nuovo JWT dallo scambio col token di sessione salvato. */
-    fun refreshSession(session: SupabaseAuthSession, nowEpochMs: Long): SupabaseSignInResult {
+    fun refreshSession(session: NeonAuthSession, nowEpochMs: Long): NeonSignInResult {
         if (!isConfigured) {
-            return SupabaseSignInResult.Failure(
-                SupabaseSignInFailure.NOT_ATTEMPTED, "endpoint Neon Auth assente: rinnovo non tentato")
+            return NeonSignInResult.Failure(
+                NeonSignInFailure.NOT_ATTEMPTED, "endpoint Neon Auth assente: rinnovo non tentato")
         }
         val sessionToken = session.refreshToken?.trim().orEmpty()
         if (sessionToken.isEmpty()) {
-            return SupabaseSignInResult.Failure(
-                SupabaseSignInFailure.NOT_ATTEMPTED,
+            return NeonSignInResult.Failure(
+                NeonSignInFailure.NOT_ATTEMPTED,
                 "token di sessione assente nella sessione salvata: rinnovo non tentato, serve un nuovo accesso")
         }
         return exchangeJwt(sessionToken, session.email, nowEpochMs)
     }
 
-    private fun exchangeJwt(sessionToken: String, email: String, nowEpochMs: Long): SupabaseSignInResult {
+    private fun exchangeJwt(sessionToken: String, email: String, nowEpochMs: Long): NeonSignInResult {
         val request = buildNeonTokenRequest(authBaseUrl, sessionToken)
-            ?: return SupabaseSignInResult.Failure(
-                SupabaseSignInFailure.NOT_ATTEMPTED, "token di sessione assente: scambio JWT non tentato")
+            ?: return NeonSignInResult.Failure(
+                NeonSignInFailure.NOT_ATTEMPTED, "token di sessione assente: scambio JWT non tentato")
         val (status, body, _) = poster.execute(request)
         return parseNeonTokenResponse(status, body, sessionToken, email, nowEpochMs)
     }

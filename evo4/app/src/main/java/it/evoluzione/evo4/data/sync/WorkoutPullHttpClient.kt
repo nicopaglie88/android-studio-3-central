@@ -2,7 +2,7 @@ package it.evoluzione.evo4.data.sync
 
 import it.evoluzione.evo4.data.remote.HttpUrlConnectionNeonPoster
 import it.evoluzione.evo4.data.remote.NeonHttpPoster
-import it.evoluzione.evo4.data.remote.SupabaseRestConfig
+import it.evoluzione.evo4.data.remote.NeonRestConfig
 
 /**
  * Lettura reale schede/sedute da Neon — lotto 503.
@@ -17,7 +17,7 @@ import it.evoluzione.evo4.data.remote.SupabaseRestConfig
  * sessionsToApply) la fa il chiamante coi record restituiti.
  */
 class WorkoutPullHttpClient(
-    private val configProvider: () -> SupabaseRestConfig,
+    private val configProvider: () -> NeonRestConfig,
     private val poster: NeonHttpPoster = HttpUrlConnectionNeonPoster,
 ) {
     fun fetch(): WorkoutPullResult {

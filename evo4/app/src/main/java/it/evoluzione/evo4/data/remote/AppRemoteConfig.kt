@@ -5,7 +5,7 @@ package it.evoluzione.evo4.data.remote
  * arriva a BUILD time in BuildConfig.SUPABASE_API_KEY (proprieta' Gradle
  * `evo4SupabaseApiKey` o variabile d'ambiente EVO4_SUPABASE_API_KEY,
  * in CI dal secret GitHub EVO4_SUPABASE_API_KEY). MAI nel sorgente,
- * MAI in URL, MAI in log/errori (la usa solo [SupabaseRestRequests]
+ * MAI in URL, MAI in log/errori (la usa solo [NeonRestRequests]
  * negli header).
  *
  * Senza chiave (default) la config NON e' configurata e
@@ -17,17 +17,17 @@ package it.evoluzione.evo4.data.remote
 object AppRemoteConfig {
 
     /** Normalizza la chiave grezza da build: spazi/null -> assente. */
-    fun fromBuildKey(rawKey: String?): SupabaseRestConfig =
-        SupabaseRestConfig(apiKey = rawKey?.trim().orEmpty())
+    fun fromBuildKey(rawKey: String?): NeonRestConfig =
+        NeonRestConfig(apiKey = rawKey?.trim().orEmpty())
 
     /**
      * Config Neon (lotto 490): Data API Neon + JWT della sessione
      * salvata, se valida. Senza sessione valida resta la sola chiave
      * storica e le letture dichiarano l'esito reale del server.
      */
-    fun neonConfig(rawKey: String?, session: SupabaseAuthSession?, nowEpochMs: Long): SupabaseRestConfig {
+    fun neonConfig(rawKey: String?, session: NeonAuthSession?, nowEpochMs: Long): NeonRestConfig {
         val token = if (session?.isValidAt(nowEpochMs) == true) session.accessToken else ""
-        return SupabaseRestConfig(apiKey = rawKey?.trim().orEmpty(), bearerToken = token)
+        return NeonRestConfig(apiKey = rawKey?.trim().orEmpty(), bearerToken = token)
     }
 
     /**
@@ -39,13 +39,13 @@ object AppRemoteConfig {
      * scaduto verrebbe rifiutato dal server; le letture passano da
      * SessionEnsurer.ensuredConfig.
      */
-    fun neonPeekConfig(rawKey: String?, session: SupabaseAuthSession?, nowEpochMs: Long): SupabaseRestConfig {
+    fun neonPeekConfig(rawKey: String?, session: NeonAuthSession?, nowEpochMs: Long): NeonRestConfig {
         val token = when {
             session == null -> ""
             session.isValidAt(nowEpochMs) -> session.accessToken
             !session.refreshToken.isNullOrBlank() -> session.accessToken
             else -> ""
         }
-        return SupabaseRestConfig(apiKey = rawKey?.trim().orEmpty(), bearerToken = token)
+        return NeonRestConfig(apiKey = rawKey?.trim().orEmpty(), bearerToken = token)
     }
 }
