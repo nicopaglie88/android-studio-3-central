@@ -43,6 +43,7 @@ extracted = {
     "BackupExportWiring.kt": ["createExcelExportViewModel", "createJsonSchemaViewModel", "createImportPreflightViewModel"],
     "SystemToolsWiring.kt": ["createAggiornamentiViewModel", "createNotificheViewModel", "createSicurezzaViewModel", "createCancellazioneViewModel"],
     "PersonalRecordsWiring.kt": ["createRegistroViewModel", "createMisurePersViewModel", "createPianificazioneViewModel", "createSostituzioniViewModel"],
+    "AnalysisHealthWiring.kt": ["createWeightLossViewModel", "createChartsViewModel", "createHcGranularityViewModel", "createHcHistorySyncViewModel", "createFreshnessViewModel"],
 }
 for fname, symbols in extracted.items():
     check((main_dir / fname).exists(), f"E30: file estratto {fname} assente")

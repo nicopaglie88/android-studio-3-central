@@ -715,78 +715,11 @@ class MainActivity : ComponentActivity() {
                     brand = null)
             }
         })
-        val weightLossPrefs = getSharedPreferences("evo4_dimagrimento", MODE_PRIVATE)
-        val weightLossViewModel = WeightLossViewModel(object : WeightLossStore {
-            override fun readPointsRaw(): String? = weightLossPrefs.getString("points", null)
-            override fun writePointsRaw(raw: String) {
-                weightLossPrefs.edit().putString("points", raw).apply()
-            }
-        }, object : WeightLossExtrasStore {
-            override fun readTargetRaw(): String? = weightLossPrefs.getString("target", null)
-            override fun writeTargetRaw(raw: String) {
-                weightLossPrefs.edit().putString("target", raw).apply()
-            }
-            override fun readPhotosRaw(): String? = weightLossPrefs.getString("photos", null)
-            override fun writePhotosRaw(raw: String) {
-                weightLossPrefs.edit().putString("photos", raw).apply()
-            }
-        })
-        val chartsPrefs = getSharedPreferences("evo4_grafici", MODE_PRIVATE)
-        val chartsViewModel = ChartsViewModel(object : ChartsStore {
-            override fun readPointsRaw(): String? = chartsPrefs.getString("points", null)
-            override fun writePointsRaw(raw: String) {
-                chartsPrefs.edit().putString("points", raw).apply()
-            }
-            override fun readSettingsRaw(): String? = chartsPrefs.getString("settings", null)
-            override fun writeSettingsRaw(raw: String) {
-                chartsPrefs.edit().putString("settings", raw).apply()
-            }
-        })
-        val hcGranularityPrefs = getSharedPreferences("evo4_hcgranularita", MODE_PRIVATE)
-        val hcGranularityViewModel = HcGranularityViewModel(object : HcGranularityStore {
-            override fun readSamplesRaw(): String? = hcGranularityPrefs.getString("samples", null)
-            override fun writeSamplesRaw(raw: String) {
-                hcGranularityPrefs.edit().putString("samples", raw).apply()
-            }
-            override fun readPermissionsRaw(): String? = hcGranularityPrefs.getString("permissions", null)
-            override fun writePermissionsRaw(raw: String) {
-                hcGranularityPrefs.edit().putString("permissions", raw).apply()
-            }
-        })
-        val hcSyncPrefs = getSharedPreferences("evo4_hcsync", MODE_PRIVATE)
-        val hcHistorySyncViewModel = HcHistorySyncViewModel(object : HcHistorySyncStore {
-            override fun readPermissionsRaw(): String? = hcSyncPrefs.getString("permissions", null)
-            override fun writePermissionsRaw(raw: String) {
-                hcSyncPrefs.edit().putString("permissions", raw).apply()
-            }
-            override fun readPendingRaw(): String? = hcSyncPrefs.getString("pending", null)
-            override fun writePendingRaw(raw: String) {
-                hcSyncPrefs.edit().putString("pending", raw).apply()
-            }
-            override fun readHistoryRaw(): String? = hcSyncPrefs.getString("history", null)
-            override fun writeHistoryRaw(raw: String) {
-                hcSyncPrefs.edit().putString("history", raw).apply()
-            }
-            override fun readLastSyncRaw(): String? = hcSyncPrefs.getString("lastsync", null)
-            override fun writeLastSyncRaw(raw: String) {
-                hcSyncPrefs.edit().putString("lastsync", raw).apply()
-            }
-            override fun readEndDateRaw(): String? = hcSyncPrefs.getString("enddate", null)
-            override fun writeEndDateRaw(raw: String) {
-                hcSyncPrefs.edit().putString("enddate", raw).apply()
-            }
-        })
-        val freshnessPrefs = getSharedPreferences("evo4_freschezza", MODE_PRIVATE)
-        val freshnessViewModel = FreshnessViewModel(object : FreshnessStore {
-            override fun readRecordsRaw(): String? = freshnessPrefs.getString("records", null)
-            override fun writeRecordsRaw(raw: String) {
-                freshnessPrefs.edit().putString("records", raw).apply()
-            }
-            override fun readReferenceRaw(): String? = freshnessPrefs.getString("reference", null)
-            override fun writeReferenceRaw(raw: String) {
-                freshnessPrefs.edit().putString("reference", raw).apply()
-            }
-        })
+        val weightLossViewModel = createWeightLossViewModel(this)
+        val chartsViewModel = createChartsViewModel(this)
+        val hcGranularityViewModel = createHcGranularityViewModel(this)
+        val hcHistorySyncViewModel = createHcHistorySyncViewModel(this)
+        val freshnessViewModel = createFreshnessViewModel(this)
         val a11yPrefs = getSharedPreferences("evo4_accessibilita", MODE_PRIVATE)
         val accessibilityViewModel = AccessibilityViewModel(object : AccessibilityStore {
             override fun readThemeRaw(): String? = a11yPrefs.getString("theme", null)
