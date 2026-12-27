@@ -572,6 +572,9 @@ class MainActivity : ComponentActivity() {
             // Diagnostica ora MOSTRA righe grezze + classificazione,
             // leggibili a vista e da remoto.
             diagnosticaPrefs.getString("last_ocr", null)
+        }, geminiRecordProvider = {
+            // Lotto 767 (E49-b): ultimo esito Gemini (solo metadati).
+            diagnosticaPrefs.getString("last_gemini", null)
         })
         val registroViewModel = createRegistroViewModel(this)
         val misurePersViewModel = createMisurePersViewModel(this)
@@ -1643,6 +1646,7 @@ class MainActivity : ComponentActivity() {
                             onFoodChatConfirm = { foodChatViewModel.confirm(it) },
                             onFoodChatSearchWeb = { foodChatViewModel.searchWeb(it) },
                             onFoodChatToggleSaveToDb = { foodChatViewModel.toggleSaveToDb(it) },
+                            onFoodChatRetryGemini = { foodChatViewModel.retryLastGeminiText() },
                             onFoodChatConfirmWeb = { foodChatViewModel.confirmWeb(it) },
                             onFoodChatRejectWeb = { foodChatViewModel.rejectWeb(it) },
                             onFoodChatSelectWeb = { li, pi -> foodChatViewModel.selectWebProposal(li, pi) },

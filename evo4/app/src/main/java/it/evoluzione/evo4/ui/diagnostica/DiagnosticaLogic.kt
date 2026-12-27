@@ -140,6 +140,8 @@ data class DiagnosticaUiState(
     val ocrLines: List<String> = emptyList(),
     /** Testo di export del record OCR nel formato del banco prove (lotto 654). */
     val ocrExportText: String = "",
+    /** Righe della sezione «Ultima chiamata Gemini» (lotto 767, E49-b). */
+    val geminiLines: List<String> = emptyList(),
 )
 
 fun buildDiagnosticaState(
@@ -147,6 +149,7 @@ fun buildDiagnosticaState(
     prefs: CrashPrefs,
     events: List<CrashEvent>,
     ocrRecord: String? = null,
+    geminiRecord: String? = null,
 ): DiagnosticaUiState {
     val preview = previewLines(facts, prefs.enabled, events.size)
     val statusText = if (prefs.enabled) {
@@ -166,6 +169,8 @@ fun buildDiagnosticaState(
         events = events,
         ocrLines = ocrDiagnosticLines(parseOcrDiagnostic(ocrRecord)),
         ocrExportText = buildOcrExportText(parseOcrDiagnostic(ocrRecord)),
+        geminiLines = it.evoluzione.evo4.ui.foodchat.geminiDiagnosticLines(
+            it.evoluzione.evo4.ui.foodchat.parseGeminiDiagnostic(geminiRecord)),
     )
 }
 
@@ -285,6 +290,7 @@ fun saveCrashPrefs(
     events: List<CrashEvent>,
     message: String = "Preferenza segnalazioni salvata su questo dispositivo",
     ocrRecord: String? = null,
+    geminiRecord: String? = null,
 ): DiagnosticaUiState {
     store.writeRaw(serializeCrashPrefs(prefs))
     return buildDiagnosticaState(facts, prefs, events, ocrRecord).copy(savedMessage = message)

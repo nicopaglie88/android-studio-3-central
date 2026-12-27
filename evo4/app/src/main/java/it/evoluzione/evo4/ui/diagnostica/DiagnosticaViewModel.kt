@@ -29,6 +29,8 @@ class DiagnosticaViewModel(
      * sezione dichiara «nessuna foto registrata».
      */
     private val ocrRecordProvider: () -> String? = { null },
+    /** Lotto 767 (E49-b): record dell'ultimo esito Gemini (chiave «last_gemini», solo metadati). */
+    private val geminiRecordProvider: () -> String? = { null },
 ) : ViewModel() {
 
     private val _state = MutableStateFlow<DiagnosticaUiState?>(null)
@@ -43,7 +45,7 @@ class DiagnosticaViewModel(
             val f = factsProvider()
             facts = f
             lastOcrRaw = ocrRecordProvider()
-            _state.value = buildDiagnosticaState(f, parseCrashPrefs(store.readRaw()), events, lastOcrRaw)
+            _state.value = buildDiagnosticaState(f, parseCrashPrefs(store.readRaw()), events, lastOcrRaw, geminiRecordProvider())
         }
     }
 

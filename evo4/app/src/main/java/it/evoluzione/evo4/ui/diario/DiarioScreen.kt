@@ -69,6 +69,7 @@ fun DiarioScreen(
     onFoodChatSearchWeb: (Int) -> Unit = {},
     // Lotto 748 (E48-b): spunta «salva nel database».
     onFoodChatToggleSaveToDb: (Int) -> Unit = {},
+    onFoodChatRetryGemini: () -> Unit = {},
     onFoodChatConfirmWeb: (Int) -> Unit = {},
     onFoodChatRejectWeb: (Int) -> Unit = {},
     onFoodChatSelectWeb: (Int, Int) -> Unit = { _, _ -> },
@@ -270,6 +271,7 @@ fun DiarioScreen(
                         onConfirm = onFoodChatConfirm,
                         onSearchWeb = onFoodChatSearchWeb,
                         onToggleSaveToDb = onFoodChatToggleSaveToDb,
+                        onRetryGemini = onFoodChatRetryGemini,
                         onConfirmWeb = onFoodChatConfirmWeb,
                         onRejectWeb = onFoodChatRejectWeb,
                         onSelectWebProposal = onFoodChatSelectWeb,

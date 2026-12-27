@@ -96,8 +96,14 @@ fun main() {
     check666(vm.contains("tryGeminiText(text, fixedMealType)"), "analyze() tenta Gemini sul testo")
     check666(vm.indexOf("if (tryGeminiText(text, fixedMealType)) return") <
         vm.indexOf("private fun analyzeLocal"), "Gemini PRIMA, locale come ripiego dichiarato")
-    check666(vm.contains("analyzeLocal(text, fixedMealType)") && vm.contains("parseFoodChatWithMeal(text, catalog, fixedMealType)"),
-        "il ripiego e' l'analisi locale di sempre, invariata")
+    // Lotto 767 (E49): asserzione aggiornata (classe test obsoleto,
+    // stantia dal 747/E48 «solo Gemini»): l'analisi locale resta nel
+    // codice per gli altri percorsi ma il testo NON vi ripiega piu'
+    // come analisi visibile; tryGeminiText dichiara l'esito distinto.
+    check666(vm.contains("private fun analyzeLocal") && vm.contains("parseFoodChatWithMeal(text, catalog, fixedMealType)"),
+        "analisi locale presente nel codice, invariata")
+    check666(!vm.substringAfter("private fun tryGeminiText").substringBefore("private fun analyzeLocal").contains("analyzeLocal("),
+        "dal 747 il testo non ripiega in locale come analisi visibile")
     check666(vm.contains("GeminiTextStatus.FOUND") && vm.contains("applyGeminiTextItems(result.items, catalog)"),
         "esito FOUND ancorato al catalogo nel ViewModel")
     val geminiBranch = vm.substringAfter("private fun tryGeminiText").substringBefore("private fun analyzeLocal")

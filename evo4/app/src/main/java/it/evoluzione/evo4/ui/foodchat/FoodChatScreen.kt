@@ -64,6 +64,8 @@ fun FoodChatCard(
     onSearchWeb: (Int) -> Unit = {},
     // Lotto 748 (E48-b): spunta «salva nel database» sulla riga.
     onToggleSaveToDb: (Int) -> Unit = {},
+    // Lotto 767 (E49-b): «Riprova» dell'ultimo invio Gemini fallito.
+    onRetryGemini: () -> Unit = {},
     onConfirmWeb: (Int) -> Unit = {},
     onRejectWeb: (Int) -> Unit = {},
     onSelectWebProposal: (Int, Int) -> Unit = { _, _ -> },
@@ -258,6 +260,14 @@ fun FoodChatCard(
                     }
                 }
             }
+        }
+        // Lotto 767 (E49-b): pulsante «Riprova» visibile solo quando
+        // l'ultimo invio testo e' fallito con esito Gemini distinto.
+        if (state.geminiRetryAvailable) {
+            Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
+            Text("Riprova", style = MaterialTheme.typography.bodyMedium,
+                color = EvoTokens.Primary, fontWeight = FontWeight.Bold,
+                modifier = Modifier.clickable { onRetryGemini() })
         }
         // Lotto 665: ogni proposta e' un MESSAGGIO dell'assistente
         // (bolla a sinistra): nome, valori, quantita' e conferme

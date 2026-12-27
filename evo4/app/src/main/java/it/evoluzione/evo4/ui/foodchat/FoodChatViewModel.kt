@@ -40,6 +40,8 @@ data class FoodChatUiState(
     val photoDeclarations: List<String> = emptyList(),
     /** Lotto 633: foto della sessione come oggetti (numero+tipo), per la gestione in chat (elimina). */
     val chatPhotos: List<ChatPhoto> = emptyList(),
+    /** Lotto 767 (E49-b): true quando l'ultimo invio testo e' fallito in un esito Gemini dichiarato: la schermata mostra «Riprova». */
+    val geminiRetryAvailable: Boolean = false,
 )
 
 /**
@@ -71,7 +73,29 @@ class FoodChatViewModel(
     private val geminiKeyProvider: () -> String? = { null },
     /** Lotto 617 (E4-bis): canale Diagnostica dell'ultima foto (righe OCR grezze + classificazione). */
     private val photoDiagnosticHook: ((String) -> Unit)? = null,
+    /** Lotto 767 (E49-b): canale Diagnostica dell'ultimo esito Gemini (solo metadati, mai chiave/contenuto). */
+    private val geminiDiagnosticHook: ((String) -> Unit)? = null,
 ) : ViewModel() {
+
+    /** Lotto 767: ultimo invio testo fallito, per il pulsante «Riprova». */
+    private var lastGeminiText: String? = null
+    private var lastGeminiMeal: String? = null
+    private var geminiRetryAvailable: Boolean = false
+
+    private fun recordGemini(kind: String, status: Enum<*>, httpCode: Int?, startedMs: Long, model: String, attempts: Int) {
+        try {
+            geminiDiagnosticHook?.invoke(
+                geminiDiagnosticRecord(kind, status, httpCode, System.currentTimeMillis() - startedMs, model, attempts))
+        } catch (_: Exception) { /* la diagnostica non deve mai rompere la chat */ }
+    }
+
+    /** Lotto 767 (E49-b): ripete l'ultimo invio testo fallito, stessa rotta Gemini. */
+    fun retryLastGeminiText() {
+        val text = lastGeminiText ?: return
+        if (!geminiRetryAvailable) return
+        geminiRetryAvailable = false
+        analyze(text, lastGeminiMeal)
+    }
 
     private val _state = MutableStateFlow<FoodChatUiState?>(null)
     val state: StateFlow<FoodChatUiState?> = _state
@@ -117,6 +141,7 @@ class FoodChatViewModel(
         mealMissing = mealMissing,
         photoDeclarations = photos.map { it.declarationText() },
         chatPhotos = photos,
+        geminiRetryAvailable = geminiRetryAvailable,
     )
 
     private suspend fun rebuildCatalog() {
@@ -238,8 +263,11 @@ class FoodChatViewModel(
             return
         }
         viewModelScope.launch {
-            val json = try { fetcher.generateJson(key, requestJson) } catch (e: Exception) { null }
-            val result = parseGeminiResponse(json)
+            val startedMs = System.currentTimeMillis()
+            val outcome = try { fetcher.generateJson(key, requestJson, GEMINI_VISION_MODEL) }
+                catch (e: Exception) { GeminiHttpOutcome(null, null, false) }
+            val result = parseGeminiResponse(outcome.body)
+            recordGemini("vision", result.status, outcome.httpCode, startedMs, GEMINI_VISION_MODEL, 1)
             if (result.status != GeminiVisionStatus.FOUND || result.proposal == null) {
                 analyzePhotoOcr(blocks, fixedMealType)
                 return@launch
@@ -475,30 +503,40 @@ class FoodChatViewModel(
         val requestJson = buildGeminiTextRequestJson(text)
         if (fetcher == null || key == null || requestJson == null) return false
         // Lotto 685 (E27, «Inserito e non preso» sulla 938): lo
-        // stato di ATTESA si pubblica SUBITO, prima della rete —
-        // prima la coroutine non pubblicava nulla fino alla
-        // risposta (fetcher 15 s connessione + 30 s lettura) e il
-        // pannello restava vuoto come se l'invio fosse perso.
+        // stato di ATTESA si pubblica SUBITO, prima della rete.
         parseStatus = geminiAnalyzingText()
         _state.value = current()
         viewModelScope.launch {
-            // Lotto 685: l'INTERO corpo e' protetto — prima un
-            // eccezione fuori dai try/catch puntuali (apply,
-            // detectMeal, searchWeb) uccideva la coroutine in
-            // silenzio: nessun ripiego, nessun messaggio, invio
-            // perso. Ora qualsiasi fallimento scende nell'analisi
-            // locale, che pubblica sempre un esito.
             try {
-                val json = try { fetcher.generateJson(key, requestJson) } catch (e: Exception) { null }
-                val result = parseGeminiTextResponse(json)
+                // Lotto 766+767 (E49): modello lite fissato; UN retry
+                // automatico solo su esiti ritentabili (timeout/rete/
+                // 5xx, mai 4xx — policy geminiRetryable); ogni esito
+                // viene registrato in Diagnostica (solo metadati).
+                val startedMs = System.currentTimeMillis()
+                var attempts = 0
+                var outcome: GeminiHttpOutcome
+                while (true) {
+                    attempts++
+                    outcome = try { fetcher.generateJson(key, requestJson, GEMINI_TEXT_MODEL) }
+                        catch (e: Exception) { GeminiHttpOutcome(null, null, false) }
+                    if (attempts >= GEMINI_MAX_ATTEMPTS ||
+                        !geminiRetryable(outcome.httpCode, outcome.timedOut, outcome.body == null)) break
+                }
+                val result = parseGeminiTextResponse(outcome.body, outcome.httpCode, outcome.timedOut)
+                recordGemini("text", result.status, outcome.httpCode, startedMs, GEMINI_TEXT_MODEL, attempts)
                 if (result.status != GeminiTextStatus.FOUND) {
-                    // Lotto 747 (E48): nessun ripiego locale visibile;
-                    // stato onesto, messaggio mai perso in silenzio.
+                    // Lotto 747 (E48) + 767 (E49-b): nessun ripiego
+                    // locale visibile; stato DISTINTO per causa,
+                    // NO_ITEMS col suo testo, «Riprova» disponibile.
                     if (fixedMealType != null) { mealType = fixedMealType; mealMissing = false }
-                    parseStatus = geminiFailedText()
+                    lastGeminiText = text; lastGeminiMeal = fixedMealType
+                    geminiRetryAvailable = result.status != GeminiTextStatus.NO_ITEMS
+                    parseStatus = if (result.status == GeminiTextStatus.NO_ITEMS) geminiNoItemsText()
+                        else geminiFailureText(result.status)
                     _state.value = current()
                     return@launch
                 }
+                geminiRetryAvailable = false
                 val applied = applyGeminiTextItems(result.items, catalog)
                 val detected = fixedMealType ?: detectMealInText(text).mealType
                 mealType = detected
@@ -513,13 +551,12 @@ class FoodChatViewModel(
                 webResultsIndex = -1
                 webStatus = null
                 _state.value = current()
-                // Lotto 747 (E48): la ricerca in rete NON parte piu'
-                // da sola dal percorso testo (facciata pulita): una
-                // riga non trovata resta dichiarata «non trovato».
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
                 // Lotto 747 (E48): stato onesto, mai invio perso.
+                lastGeminiText = text; lastGeminiMeal = fixedMealType
+                geminiRetryAvailable = true
                 parseStatus = geminiFailedText()
                 _state.value = current()
             }

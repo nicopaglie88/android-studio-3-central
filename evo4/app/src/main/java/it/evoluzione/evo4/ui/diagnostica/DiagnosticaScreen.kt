@@ -83,6 +83,22 @@ fun DiagnosticaScreen(
             Column(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.Surface).padding(AppDensity.CARD_PADDING_DP.dp),
             ) {
+                Text("Ultima chiamata Gemini", style = MaterialTheme.typography.titleMedium.copy(fontSize = AppDensity.ENTRY_TITLE_SP.sp),
+                    color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
+                state.geminiLines.forEach { line ->
+                    Text(line, style = MaterialTheme.typography.bodyMedium.copy(fontSize = AppDensity.BODY_SP.sp), color = EvoTokens.Silver,
+                        modifier = Modifier.padding(vertical = (AppDensity.INNER_GAP_DP / 2).dp))
+                }
+                Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
+                Text(
+                    "Esito tecnico dell'ultima analisi Gemini del Diario: stato, codice di rete, durata e modello. Mai la chiave e mai il contenuto dei messaggi. Solo su questo dispositivo, nessun invio.",
+                    style = MaterialTheme.typography.bodySmall.copy(fontSize = AppDensity.SMALL_SP.sp), color = EvoTokens.SilverDim)
+            }
+            Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
+            Column(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.Surface).padding(AppDensity.CARD_PADDING_DP.dp),
+            ) {
                 Text("Ultima foto alimenti (OCR)", style = MaterialTheme.typography.titleMedium.copy(fontSize = AppDensity.ENTRY_TITLE_SP.sp),
                     color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
