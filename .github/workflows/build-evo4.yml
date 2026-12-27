@@ -26,14 +26,25 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '9.3.1'
+      - name: Decode signing keystore v2 (secret)
+        working-directory: ${{ github.workspace }}
+        env:
+          EVO4_KEYSTORE_B64: ${{ secrets.EVO4_KEYSTORE_B64 }}
+        run: |
+          echo "$EVO4_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/evo4-keystore-v2.keystore"
+          echo "EVO4_KEYSTORE_FILE=$RUNNER_TEMP/evo4-keystore-v2.keystore" >> "$GITHUB_ENV"
       - name: Build debug APK
+        env:
+          EVO4_KEYSTORE_PASSWORD: ${{ secrets.EVO4_KEYSTORE_PASSWORD }}
+          EVO4_KEY_PASSWORD: ${{ secrets.EVO4_KEY_PASSWORD }}
         run: gradle :app:assembleDebug --console=plain
       - name: Publish APK as release asset
         working-directory: ${{ github.workspace }}
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create evo4-${{ github.run_number }} evo4/app/build/outputs/apk/debug/app-debug.apk --title EVO4-${{ github.run_number }} --notes Build-automatica-EVO-4.0-APK-debug
+        run: gh release create evo4-${{ github.run_number }} evo4/app/build/outputs/apk/debug/app-debug.apk --title EVO4-${{ github.run_number }} --notes Build-automatica-EVO4-4.0-APK-debug
   screenshot-tests:
+    needs: build
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -48,30 +59,20 @@ jobs:
         working-directory: ${{ github.workspace }}
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0"
-      - uses: gradle/actions/setup-gradle@v4
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" "system-images;android-36;google_apis;x86_64"
+      - name: Set up Android emulator
+        uses: reactivecircus/android-emulator-runner@v2
         with:
-          gradle-version: '9.3.1'
-      - name: Cache Robolectric android-all
-        uses: actions/cache@v4
-        with:
-          path: |
-            ~/.m2/repository/org/robolectric
-            ~/.cache/robolectric
-          key: robolectric-${{ runner.os }}-${{ hashFiles('evo4/app/build.gradle') }}
-          restore-keys: |
-            robolectric-${{ runner.os }}-
-      - name: Verify screenshot Roborazzi
-        run: gradle :app:verifyRoborazziDebug --console=plain
-      - name: Upload screenshot reports
+          api-level: 36
+          target: google_apis
+          arch: x86_64
+          profile: pixel_9
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: gradle :app:connectedDebugAndroidTest --console=plain
+      - uses: actions/upload-artifact@v4
         if: always()
-        uses: actions/upload-artifact@v4
         with:
-          name: screenshot-tests-${{ github.run_number }}
-          path: |
-            evo4/app/build/outputs/roborazzi/**
-            evo4/app/build/reports/tests/testDebugUnitTest/**
-            evo4/app/build/test-results/testDebugUnitTest/**
-            evo4/app/src/test/roborazzi/**
+          name: screenshots
+          path: evo4/app/build/outputs/connected_android_test_additional_output/debug/connected
           if-no-files-found: warn
           retention-days: 14
