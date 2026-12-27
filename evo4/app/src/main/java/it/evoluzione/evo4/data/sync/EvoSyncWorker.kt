@@ -38,7 +38,7 @@ class EvoSyncWorker(context: Context, params: WorkerParameters) : CoroutineWorke
         // (ensurer condiviso sullo store «evo4_auth»): prima la
         // config era dalla sola chiave build-time, senza sessione —
         // su Neon nessuna lettura riusciva mai in background.
-        val authPrefs = applicationContext.getSharedPreferences("evo4_auth", Context.MODE_PRIVATE)
+        val authPrefs = it.evoluzione.evo4.data.security.SecurePrefs.encrypted(applicationContext, "evo4_auth")
         val authClient = it.evoluzione.evo4.data.remote.NeonAuthHttpClient()
         val sessionEnsurer = it.evoluzione.evo4.data.remote.SessionEnsurer(
             readRaw = { authPrefs.getString("session", null) },

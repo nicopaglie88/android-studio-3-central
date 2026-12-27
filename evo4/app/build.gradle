@@ -30,17 +30,43 @@ android {
         // Test strumentati emulatore CI (passo 349, fronte 6): girano solo a workflow attivato.
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
     }
+    // Firma v2 (rotazione A1a, lotto 687, verifica totale E37): chiave e
+    // password SOLO da variabili d'ambiente (in CI dai secret del repo:
+    // EVO4_KEYSTORE_B64 decodificato in EVO4_KEYSTORE_FILE, password dai
+    // secret EVO4_KEYSTORE_PASSWORD / EVO4_KEY_PASSWORD). Mai valori nel
+    // sorgente, mai keystore nel repo (.gitignore). Senza env complete la
+    // build NON e' firmata evo4 e NON e' consegnabile (dichiarato).
     signingConfigs {
         evo4 {
-            storeFile file('evo4-keystore.keystore')
-            storePassword '62bee3d6b8498b6761cd87a9'
-            keyAlias 'evo4'
-            keyPassword '62bee3d6b8498b6761cd87a9'
+            def ksFile = System.getenv('EVO4_KEYSTORE_FILE') ?: ''
+            def ksPass = System.getenv('EVO4_KEYSTORE_PASSWORD') ?: ''
+            def kAlias = System.getenv('EVO4_KEY_ALIAS') ?: 'evo4'
+            def kPass = System.getenv('EVO4_KEY_PASSWORD') ?: ''
+            if (!ksFile.isEmpty() && !ksPass.isEmpty() && !kPass.isEmpty()) {
+                storeFile file(ksFile)
+                storePassword ksPass
+                keyAlias kAlias
+                keyPassword kPass
+            }
         }
     }
     buildTypes {
-        debug { signingConfig signingConfigs.evo4 }
-        release { signingConfig signingConfigs.evo4 }
+        debug {
+            def ksFileD = System.getenv('EVO4_KEYSTORE_FILE') ?: ''
+            def ksPassD = System.getenv('EVO4_KEYSTORE_PASSWORD') ?: ''
+            def kPassD = System.getenv('EVO4_KEY_PASSWORD') ?: ''
+            if (!ksFileD.isEmpty() && !ksPassD.isEmpty() && !kPassD.isEmpty()) {
+                signingConfig signingConfigs.evo4
+            }
+        }
+        release {
+            def ksFileR = System.getenv('EVO4_KEYSTORE_FILE') ?: ''
+            def ksPassR = System.getenv('EVO4_KEYSTORE_PASSWORD') ?: ''
+            def kPassR = System.getenv('EVO4_KEY_PASSWORD') ?: ''
+            if (!ksFileR.isEmpty() && !ksPassR.isEmpty() && !kPassR.isEmpty()) {
+                signingConfig signingConfigs.evo4
+            }
+        }
     }
     buildFeatures { compose true; buildConfig true }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
@@ -50,6 +76,9 @@ android {
 }
 dependencies {
     implementation 'androidx.core:core-ktx:1.16.0'
+    // Archiviazione cifrata (A2, lotto 688, verifica totale E37):
+    // EncryptedSharedPreferences per sessione e chiave Gemini.
+    implementation 'androidx.security:security-crypto:1.1.0-alpha06'
     implementation 'androidx.activity:activity-compose:1.10.1'
     implementation platform('androidx.compose:compose-bom:2025.01.01')
     implementation 'androidx.compose.ui:ui'

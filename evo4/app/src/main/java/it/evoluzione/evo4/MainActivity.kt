@@ -244,7 +244,7 @@ class MainActivity : ComponentActivity() {
                         ?: AppRemoteConfig.neonConfig(
                             BuildConfig.SUPABASE_API_KEY,
                             it.evoluzione.evo4.data.remote.deserializeAuthSession(
-                                getSharedPreferences("evo4_auth", MODE_PRIVATE).getString("session", null)),
+                                it.evoluzione.evo4.data.security.SecurePrefs.encrypted(this, "evo4_auth").getString("session", null)),
                             System.currentTimeMillis(),
                         )
                 },
@@ -253,7 +253,7 @@ class MainActivity : ComponentActivity() {
                         ?: AppRemoteConfig.neonPeekConfig(
                             BuildConfig.SUPABASE_API_KEY,
                             it.evoluzione.evo4.data.remote.deserializeAuthSession(
-                                getSharedPreferences("evo4_auth", MODE_PRIVATE).getString("session", null)),
+                                it.evoluzione.evo4.data.security.SecurePrefs.encrypted(this, "evo4_auth").getString("session", null)),
                             System.currentTimeMillis(),
                         )
                 },
@@ -282,7 +282,7 @@ class MainActivity : ComponentActivity() {
         // URL) e la policy RLS applicata il 2026-12-23 puo' concedere
         // la lettura; senza sessione valida resta la sola chiave e
         // l'esito reale dichiarato.
-        val authPrefsEarly = getSharedPreferences("evo4_auth", MODE_PRIVATE)
+        val authPrefsEarly = it.evoluzione.evo4.data.security.SecurePrefs.encrypted(this, "evo4_auth")
         // Passo 414: rinnovo per il lettore grezzi assegnato piu'
         // sotto, quando il client Auth esiste (il provider del
         // lettore lo legge a ogni giro, mai alla costruzione).
@@ -619,7 +619,7 @@ class MainActivity : ComponentActivity() {
             }
         },
         geminiKeyProvider = {
-            getSharedPreferences("evo4_gemini", MODE_PRIVATE).getString("api_key", null)
+            it.evoluzione.evo4.data.security.SecurePrefs.encrypted(this, "evo4_gemini").getString("api_key", null)
         },
         // Lotto 617 (E4-bis): canale Diagnostica dell'ultima foto
         // alimenti (righe OCR grezze + classificazione), stessa
@@ -1051,7 +1051,7 @@ class MainActivity : ComponentActivity() {
             }
         })
         val accountPrefs = getSharedPreferences("evo4_account", MODE_PRIVATE)
-        val authPrefs = getSharedPreferences("evo4_auth", MODE_PRIVATE)
+        val authPrefs = it.evoluzione.evo4.data.security.SecurePrefs.encrypted(this, "evo4_auth")
         // Lotto 490 (Neon): client Neon Auth (Better Auth) — sign-in
         // email, scambio JWT per la Data API, rinnovo dallo scambio
         // col token di sessione salvato. Sostituisce il client GoTrue
@@ -1359,21 +1359,21 @@ class MainActivity : ComponentActivity() {
                         var geminiKeyPresent by androidx.compose.runtime.remember {
                             androidx.compose.runtime.mutableStateOf(
                                 it.evoluzione.evo4.ui.foodchat.normalizeGeminiKey(
-                                    getSharedPreferences("evo4_gemini", MODE_PRIVATE).getString("api_key", null)) != null)
+                                    it.evoluzione.evo4.data.security.SecurePrefs.encrypted(this, "evo4_gemini").getString("api_key", null)) != null)
                         }
                         ImpostazioniScreen(currentImpostazioni,
                             geminiKeyPresent = geminiKeyPresent,
                             onSaveGeminiKey = { raw ->
                                 val key = it.evoluzione.evo4.ui.foodchat.normalizeGeminiKey(raw)
                                 if (key != null) {
-                                    getSharedPreferences("evo4_gemini", MODE_PRIVATE).edit()
+                                    it.evoluzione.evo4.data.security.SecurePrefs.encrypted(this, "evo4_gemini").edit()
                                         .putString("api_key", key).apply()
                                     geminiKeyPresent = true
                                     true
                                 } else false
                             },
                             onClearGeminiKey = {
-                                getSharedPreferences("evo4_gemini", MODE_PRIVATE).edit()
+                                it.evoluzione.evo4.data.security.SecurePrefs.encrypted(this, "evo4_gemini").edit()
                                     .remove("api_key").apply()
                                 geminiKeyPresent = false
                             },
