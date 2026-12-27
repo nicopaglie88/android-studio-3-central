@@ -37,15 +37,25 @@ fun createFoodChatViewModel(
     // null dichiarato, mai un «non trovato»).
     productFetcher = it.evoluzione.evo4.ui.foodchat.OpenFoodFactsProductFetcher { gtin ->
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            runCatching {
-                val conn = java.net.URL(
-                    it.evoluzione.evo4.ui.foodchat.openFoodFactsProductUrl(gtin)
-                ).openConnection() as java.net.HttpURLConnection
-                conn.connectTimeout = 10_000
-                conn.readTimeout = 15_000
-                conn.setRequestProperty("User-Agent", "EVO4/655 Android")
-                conn.inputStream.bufferedReader().use { it.readText() }
-            }.getOrNull().also { conn.disconnect() }
+            // Lotto 776 (riparazione CI 1008): conn dichiarata FUORI
+            // dal runCatching e disconnessa in finally — la forma del
+            // lotto 766 (.also { conn.disconnect() } dopo getOrNull)
+            // riferiva una val locale al blocco: errore di
+            // compilazione «Unresolved reference 'conn'».
+            var conn: java.net.HttpURLConnection? = null
+            try {
+                runCatching {
+                    conn = java.net.URL(
+                        it.evoluzione.evo4.ui.foodchat.openFoodFactsProductUrl(gtin)
+                    ).openConnection() as java.net.HttpURLConnection
+                    conn?.connectTimeout = 10_000
+                    conn?.readTimeout = 15_000
+                    conn?.setRequestProperty("User-Agent", "EVO4/655 Android")
+                    conn?.inputStream?.bufferedReader()?.use { it.readText() }
+                }.getOrNull()
+            } finally {
+                conn?.disconnect()
+            }
         }
     },
     // Lotto 657 (LOTTO C): livello Gemini vision — chiave di

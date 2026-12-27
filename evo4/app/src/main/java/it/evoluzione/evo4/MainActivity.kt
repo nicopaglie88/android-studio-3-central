@@ -494,15 +494,24 @@ class MainActivity : ComponentActivity() {
         }
         val sharedOffFetcher = it.evoluzione.evo4.ui.foodchat.OpenFoodFactsFetcher { query ->
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                runCatching {
-                    val conn = java.net.URL(
-                        it.evoluzione.evo4.ui.foodchat.openFoodFactsSearchUrl(query)
-                    ).openConnection() as java.net.HttpURLConnection
-                    conn.connectTimeout = 10_000
-                    conn.readTimeout = 15_000
-                    conn.setRequestProperty("User-Agent", "EVO4/361 Android")
-                    conn.inputStream.bufferedReader().use { it.readText() }
-                }.getOrNull()
+                // Lotto 776 (fratello E49, stessa classe del guasto
+                // CI 1008 in FoodChatWiring): conn dichiarata fuori
+                // dal blocco e disconnect in finally — prima non veniva mai
+                // disconnessa. Stessi URL/timeout/esito.
+                var conn: java.net.HttpURLConnection? = null
+                try {
+                    runCatching {
+                        conn = java.net.URL(
+                            it.evoluzione.evo4.ui.foodchat.openFoodFactsSearchUrl(query)
+                        ).openConnection() as java.net.HttpURLConnection
+                        conn?.connectTimeout = 10_000
+                        conn?.readTimeout = 15_000
+                        conn?.setRequestProperty("User-Agent", "EVO4/361 Android")
+                        conn?.inputStream?.bufferedReader()?.use { it.readText() }
+                    }.getOrNull()
+                } finally {
+                    conn?.disconnect()
+                }
             }
         }
         val diarioViewModel = DiarioViewModel(repository,
