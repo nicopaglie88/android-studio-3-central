@@ -42,7 +42,20 @@ const val GEMINI_TEXT_PROMPT: String =
     "\"grammi\" (quantita' in grammi come numero, o null se il messaggio non la dice). " +
     "Applica le correzioni presenti nel messaggio (es. «no, erano 150» vince sul primo numero). " +
     "Non aggiungere alimenti non nominati e non mettere MAI valori nutrizionali: servono solo nomi e quantita'. " +
+    "Una quantita' riferita a un nutriente (es. «25g proteine» in «skyr 200g 25g proteine») NON e' un alimento a se': " +
+    "l'alimento e' il prodotto nominato, con la sua quantita' propria. " +
     "Se il messaggio non contiene alimenti, rispondi con \"voci\" lista vuota."
+
+/**
+ * Lotto 685 (E27, rilievo di Nicola sulla 938 «Inserito e non
+ * preso»): testo di stato pubblicato SUBITO all'invio, prima che
+ * la chiamata Gemini parta. Prima il percorso testo con chiave
+ * non pubblicava nulla fino alla risposta (timeout fetcher
+ * 15+30 s): per tutta la finestra il pannello restava vuoto e
+ * l'invio sembrava perso. Ora l'attesa e' visibile in chat.
+ */
+fun geminiAnalyzingText(): String =
+    "Analisi in corso: interpreto il messaggio (Gemini)…"
 
 /** Escape JSON minimo (stesso criterio del 657, file separato per non toccare il vision). */
 private fun jsonEscapeText(s: String): String = buildString {

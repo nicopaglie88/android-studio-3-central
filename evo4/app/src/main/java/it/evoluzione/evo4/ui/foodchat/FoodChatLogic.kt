@@ -256,13 +256,61 @@ fun splitQuantityBlocks(segment: String): List<String> {
     return blocks.map { it.joinToString(" ") }
 }
 
+private val NUTRIENT_WORDS =
+    "proteine|proteina|carboidrati|carboidrato|grassi|grasso|zuccheri|zucchero|fibre|fibra"
+
+/**
+ * Lotto 686 (E27, rilievo di Nicola sulla 938): i DESCRITTORI
+ * NUTRIZIONALI non sono alimenti. Nella frase vera «Skyr lidl
+ * 25g proteine 200g post workout» la segmentazione a blocchi
+ * produceva due righe sbagliate («skyr lidl» 25 g e «proteine»
+ * 200 g): la quantita' del descrittore chiudeva il blocco del
+ * prodotto e i 200 g veri finivano sulla riga «proteine».
+ * Qui le coppie quantita'+nutriente («25g proteine», «25 g di
+ * proteine») e nutriente+quantita' («proteine 25g») si tolgono
+ * PRIMA della segmentazione: resta il prodotto con la sua
+ * quantita' propria. Solo i nutrienti elencati, mai nomi di
+ * alimenti; «proteine in polvere 25g» (prodotto vero) non viene
+ * toccato perche' dopo il nutriente non c'e' subito un numero.
+ */
+fun stripNutrientDescriptors(text: String): String {
+    // Nutriente TRA due quantita' («skyr 25g proteine 200g» e
+    // «skyr 200g proteine 25g»): le due forme sono speculari e
+    // localmente ambigue — decide la semantica: il contenuto di
+    // un nutriente non supera il peso del prodotto, quindi la
+    // quantita' MINORE e' il descrittore e la MAGGIORE resta la
+    // quantita' del prodotto.
+    val bothSides = Regex(
+        """(\d+(?:[.,]\d+)?)\s*(kg|grammi|gr|g|mg)?\s+(?:$NUTRIENT_WORDS)\s+(\d+(?:[.,]\d+)?)\s*(kg|grammi|gr|g|mg)?\b""",
+        RegexOption.IGNORE_CASE)
+    val step1 = text.replace(bothSides) { m ->
+        val v1 = m.groupValues[1].replace(',', '.').toDoubleOrNull() ?: 0.0
+        val v2 = m.groupValues[3].replace(',', '.').toDoubleOrNull() ?: 0.0
+        val g1 = if (m.groupValues[2].equals("kg", true)) v1 * 1000.0 else v1
+        val g2 = if (m.groupValues[4].equals("kg", true)) v2 * 1000.0 else v2
+        if (g1 >= g2) m.groupValues[1] + (m.groupValues[2].takeIf { it.isNotEmpty() }?.let { " $it" } ?: "")
+        else m.groupValues[3] + (m.groupValues[4].takeIf { it.isNotEmpty() }?.let { " $it" } ?: "")
+    }
+    val qtyFirst = Regex(
+        """\d+(?:[.,]\d+)?\s*(?:kg|grammi|gr|g|mg)?\s+(?:di\s+)?(?:$NUTRIENT_WORDS)\b""",
+        RegexOption.IGNORE_CASE)
+    val nutrientFirst = Regex(
+        """\b(?:$NUTRIENT_WORDS)\s+(?:di\s+)?\d+(?:[.,]\d+)?\s*(?:kg|grammi|gr|g|mg)?\b""",
+        RegexOption.IGNORE_CASE)
+    return step1.replace(qtyFirst, " ").replace(nutrientFirst, " ")
+        .replace(Regex("""\s+"""), " ").trim()
+}
+
 /** Analizza il testo libero della chat contro il catalogo integrato. */
 fun parseFoodChat(text: String, catalog: List<FoodItemRecord>): FoodChatParse {
     if (text.isBlank()) {
         return FoodChatParse(emptyList(), 0, "Testo vuoto: scrivi i cibi, es. «200g pollo 100g riso» (anche senza virgola)")
     }
     // virgole decimali italiane («0,1 kg») protette prima di spezzare sui separatori
-    val protectedText = text.replace(Regex("""(\d),(\d)"""), "$1.$2")
+    // Lotto 686 (E27): via i descrittori nutrizionali («25g proteine»)
+    // prima di ogni segmentazione — non sono alimenti.
+    val protectedText = stripNutrientDescriptors(
+        text.replace(Regex("""(\d),(\d)"""), "$1.$2"))
     // Lotto 618 (E4-ter): l'INTERO messaggio e' solo quantita' +
     // riferimento («200 grammi della foto 1»): va intercettato PRIMA
     // della segmentazione, che altrimenti spezza il numero foto in

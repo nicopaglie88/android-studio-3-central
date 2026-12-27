@@ -465,31 +465,50 @@ class FoodChatViewModel(
         val key = normalizeGeminiKey(geminiKeyProvider())
         val requestJson = buildGeminiTextRequestJson(text)
         if (fetcher == null || key == null || requestJson == null) return false
+        // Lotto 685 (E27, «Inserito e non preso» sulla 938): lo
+        // stato di ATTESA si pubblica SUBITO, prima della rete —
+        // prima la coroutine non pubblicava nulla fino alla
+        // risposta (fetcher 15 s connessione + 30 s lettura) e il
+        // pannello restava vuoto come se l'invio fosse perso.
+        parseStatus = geminiAnalyzingText()
+        _state.value = current()
         viewModelScope.launch {
-            val json = try { fetcher.generateJson(key, requestJson) } catch (e: Exception) { null }
-            val result = parseGeminiTextResponse(json)
-            if (result.status != GeminiTextStatus.FOUND) {
+            // Lotto 685: l'INTERO corpo e' protetto — prima un
+            // eccezione fuori dai try/catch puntuali (apply,
+            // detectMeal, searchWeb) uccideva la coroutine in
+            // silenzio: nessun ripiego, nessun messaggio, invio
+            // perso. Ora qualsiasi fallimento scende nell'analisi
+            // locale, che pubblica sempre un esito.
+            try {
+                val json = try { fetcher.generateJson(key, requestJson) } catch (e: Exception) { null }
+                val result = parseGeminiTextResponse(json)
+                if (result.status != GeminiTextStatus.FOUND) {
+                    analyzeLocal(text, fixedMealType)
+                    return@launch
+                }
+                val applied = applyGeminiTextItems(result.items, catalog)
+                val detected = fixedMealType ?: detectMealInText(text).mealType
+                mealType = detected
+                mealMissing = detected == null
+                lines = applied.lines
+                parseStatus = applied.statusText + when {
+                    fixedMealType != null -> " · pasto: " + mealTypeLabel(fixedMealType)
+                    detected != null -> " · pasto riconosciuto: " + mealTypeLabel(detected)
+                    else -> " · per quale pasto e'? Dimmelo nel messaggio (es. «pranzo …») o sceglilo prima di salvare: non lo indovino"
+                }
+                webResults = emptyList()
+                webResultsIndex = -1
+                webStatus = null
+                _state.value = current()
+                // Come nell'analisi locale: la prima riga non trovata
+                // fa partire subito la ricerca Open Food Facts.
+                val firstMissing = lines.indexOfFirst { !it.found && !it.ready }
+                if (firstMissing >= 0) searchWeb(firstMissing)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
                 analyzeLocal(text, fixedMealType)
-                return@launch
             }
-            val applied = applyGeminiTextItems(result.items, catalog)
-            val detected = fixedMealType ?: detectMealInText(text).mealType
-            mealType = detected
-            mealMissing = detected == null
-            lines = applied.lines
-            parseStatus = applied.statusText + when {
-                fixedMealType != null -> " · pasto: " + mealTypeLabel(fixedMealType)
-                detected != null -> " · pasto riconosciuto: " + mealTypeLabel(detected)
-                else -> " · per quale pasto e'? Dimmelo nel messaggio (es. «pranzo …») o sceglilo prima di salvare: non lo indovino"
-            }
-            webResults = emptyList()
-            webResultsIndex = -1
-            webStatus = null
-            _state.value = current()
-            // Come nell'analisi locale: la prima riga non trovata
-            // fa partire subito la ricerca Open Food Facts.
-            val firstMissing = lines.indexOfFirst { !it.found && !it.ready }
-            if (firstMissing >= 0) searchWeb(firstMissing)
         }
         return true
     }
