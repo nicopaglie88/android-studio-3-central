@@ -260,6 +260,11 @@ private fun StatTile(label: String, value: String, route: String, onNavigate: (S
         modifier.fillMaxHeight().clip(RoundedCornerShape(DashboardLogic.TILE_RADIUS_DP.dp)).background(EvoTokens.Surface)
             .border(1.dp, EvoTokens.Divider, RoundedCornerShape(DashboardLogic.TILE_RADIUS_DP.dp))
             .clickable { onNavigate(route) }.padding(DashboardLogic.TILE_PADDING_DP.dp),
+        // Lotto 807 (E68, V4-07): la riga statistiche e' ad altezza
+        // forzata (tessera Peso con sparkline+chip); il contenuto
+        // corto di Passi/Distanza si CENTRA in verticale invece di
+        // lasciare ~40% di vuoto tutto sotto il valore.
+        verticalArrangement = Arrangement.Center,
     ) {
         Text(label, style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 1.3.sp),
             color = EvoTokens.SilverDim, fontWeight = FontWeight.Bold)
