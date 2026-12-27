@@ -22,7 +22,9 @@ fun main() {
     check(calorieGoalText(136.0, 2203.0) == "136 / 2.203 kcal", "consumate/obiettivo")
     check(calorieGoalText(136.0, null) == "136 kcal", "senza fabbisogno: solo consumate, mai inventato")
     check(calorieGoalText(136.0, 0.0) == "136 kcal", "obiettivo zero = assente onesto")
-    check(MEAL_ROW_MIN_TOUCH_DP >= 48, "altezza di tocco sicura >= 48 dp: $MEAL_ROW_MIN_TOUCH_DP")
+    // E22 (Nicola 2026-12-27 05:56) ha SUPERATO il minimo 48 dp di E21:
+    // l'altezza riga vigente e' MEAL_ROW_HEIGHT_DP (36, vedi DiarioE22Check).
+    check(MEAL_ROW_HEIGHT_DP == 36, "altezza riga vigente E22 = 36 dp: $MEAL_ROW_HEIGHT_DP")
     check(MEAL_ROW_VERTICAL_PADDING_DP <= 4, "righe strette: padding verticale $MEAL_ROW_VERTICAL_PADDING_DP")
 
     val item = FoodItemRecord("Yogurt", 200.0, "g", 136.0, 24.8, 7.0, 0.8, null, null)
@@ -39,7 +41,7 @@ fun main() {
     check(idxGoal in 0 until idxSummary, "riepilogo calorie sopra il riepilogo pasti")
     check(idxSummary in 0 until idxPanel, "riepilogo-scelta SUBITO sotto «Oggi», pannello sotto il riepilogo")
     check(diario.split("\"RIEPILOGO PASTI\"").size - 1 == 1, "un solo riepilogo pasti (il vecchio sotto il pannello e' via)")
-    check(diario.contains("MEAL_ROW_MIN_TOUCH_DP.dp"), "righe pasto con altezza minima di tocco dichiarata")
+    check(diario.contains("MEAL_ROW_HEIGHT_DP.dp"), "righe pasto con altezza dichiarata (E22)")
     check(diario.contains("if (panelMealCode == slot.mealType) EvoTokens.SurfaceAlt"),
         "la riga del pasto scelto e' evidenziata")
 

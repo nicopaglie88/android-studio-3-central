@@ -119,6 +119,21 @@ class DiarioScreenshotTest {
                 }
             }
         }
+        // E22 (lotto 677): le voci NON sono elencate nella vista
+        // principale; il dettaglio si apre SOLO dal tap dedicato sulla
+        // zona destra della riga (valori + «›»).
+        composeRule.onAllNodesWithText("Pasta", substring = true).assertCountEquals(0)
+        val lunchSlot = it.evoluzione.evo4.ui.diario.buildMealSlots(
+            ScreenshotFixtures.fullDayDiary()).first { it.mealType == "lunch" }
+        val detailText = it.evoluzione.evo4.ui.diario.mealSlotDetailText(lunchSlot)!!
+        composeRule.onNodeWithText(detailText).performTouchInput { click(center) }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Pasta", substring = true).assertExists()
+        composeRule.onNodeWithText("Petto di pollo", substring = true).assertExists()
+        // Dentro il dettaglio: tocco sulla voce = correzione con elimina.
+        composeRule.onNodeWithText("Pasta", substring = true).performTouchInput { click(center) }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Elimina voce").assertExists()
         // La riga pasto del riepilogo e' la scelta: tocco reale.
         composeRule.onNodeWithText("Pranzo").performTouchInput { click(center) }
         composeRule.waitForIdle()

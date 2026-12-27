@@ -140,6 +140,64 @@ fun calorieGoalText(consumedKcal: Double, goalKcal: Double?): String =
 const val MEAL_ROW_MIN_TOUCH_DP = 48
 const val MEAL_ROW_VERTICAL_PADDING_DP = 2
 
+// ---- Lotto 676 (E22, correzione da collaudo di Nicola sulla 933,
+// 2026-12-27 05:56): DIARIO ANCORA PIU' COMPATTO ----
+
+/**
+ * Altezza riga pasto E22: 36 dp (E21 dichiarava un minimo di tocco di
+ * 48 dp — SUPERATO dalla richiesta esplicita di Nicola «ancora troppo
+ * larghi»: la compattezza vince sul minimo tattile generico). Le due
+ * zone di tocco della riga (etichetta = selezione, zona destra =
+ * dettaglio) restano distinte e separate, una riga non tocca l'altra
+ * (interlinea [MEAL_ROW_GAP_DP]).
+ */
+const val MEAL_ROW_HEIGHT_DP = 36
+const val MEAL_ROW_GAP_DP = 6
+
+/** Barra TOTALE GIORNATA (barra inferiore della pagina Diario). */
+const val DIARIO_TOTALE_BAR_DP = 48
+
+/** Spazio dichiarato per il pannello di inserimento aperto (stato
+ *  iniziale: titolo, chip «Come ieri» se presente, riquadro, fonti). */
+const val DIARIO_PANEL_BUDGET_DP = 210
+
+/**
+ * Budget verticale della schermata Diario a 1080x2340 (360x780 dp,
+ * scala caratteri 1.0): intestazione (Indietro + titolo + «Oggi» +
+ * residuo + etichetta riepilogo, con le interlinee) + 6 righe pasto +
+ * pannello + barra TOTALE devono stare in UNA schermata senza
+ * coperture. Componenti dichiarate, verificate dal test host E22.
+ */
+fun diarioOneScreenBudgetDp(panelOpen: Boolean): Int {
+    val header = 20 + 32 + 24 + 20 + 18 + 5 * 6 // voci + interlinee colonna
+    val rows = 6 * MEAL_ROW_HEIGHT_DP + 5 * MEAL_ROW_GAP_DP
+    val panel = if (panelOpen) DIARIO_PANEL_BUDGET_DP + 6 else 0
+    return header + rows + panel + DIARIO_TOTALE_BAR_DP + 2 * 4 // padding verticale pagina
+}
+
+/** Altezza viewport di riferimento del collaudo (1080x2340 @3.0). */
+const val DIARIO_VIEWPORT_DP = 780
+
+// ---- Lotto 677 (E22 punto 2): apertura pasti registrati con tap
+// dedicato, distinto dal tap di selezione ----
+
+/** Le due azioni della riga pasto, mai ambigue. */
+enum class MealRowTap { SELECT, DETAIL }
+
+/**
+ * Tap sulla ZONA DESTRA (valori + «›») di un pasto CON voci = apre il
+ * dettaglio (voci con correzione/eliminazione). Tap sull'etichetta =
+ * seleziona il pasto di inserimento. Zona destra di un pasto vuoto =
+ * selezione (non c'e' nessun dettaglio da aprire).
+ */
+fun mealRowTap(detailZone: Boolean, slot: MealSlotSummary): MealRowTap =
+    if (detailZone && !slot.isEmpty) MealRowTap.DETAIL else MealRowTap.SELECT
+
+/** Testo della zona destra-dettaglio: totali + indicatore «›»; null se
+ *  il pasto e' vuoto (nessun dettaglio, nessun indicatore). */
+fun mealSlotDetailText(slot: MealSlotSummary): String? =
+    if (slot.isEmpty) null else "${slot.totalsText} ›"
+
 /** Tipi pasto di ieri con almeno una voce: la chip «Come ieri» esiste solo per questi. */
 fun yesterdayMealTypesWithItems(yesterdayMeals: List<FoodMealRecord>): Set<String> =
     yesterdayMeals.filter { it.items.isNotEmpty() }.map { it.mealType }.toSet()

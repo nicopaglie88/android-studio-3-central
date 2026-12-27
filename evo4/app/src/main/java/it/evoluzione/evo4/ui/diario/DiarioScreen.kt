@@ -83,6 +83,10 @@ fun DiarioScreen(
 ) {
     // Lotto 658: il pasto il cui pannello e' aperto (null = nessun pannello).
     var panelMealCode by remember { mutableStateOf<String?>(null) }
+    // Lotto 677 (E22): il pasto il cui DETTAGLIO voci e' aperto (null =
+    // nessun dettaglio) — si apre SOLO dal tap dedicato sulla zona
+    // destra della riga, mai dal tap di selezione.
+    var detailMealCode by remember { mutableStateOf<String?>(null) }
     // Lotto 659: la riga alimento aperta in correzione ("mealType:index").
     var correctionKey by remember { mutableStateOf<String?>(null) }
 
@@ -105,8 +109,11 @@ fun DiarioScreen(
     ) { padding ->
         Column(
             Modifier.padding(padding).verticalScroll(rememberScrollState())
-                .padding(horizontal = AppDensity.SCREEN_H_PADDING_DP.dp, vertical = AppDensity.SCREEN_V_PADDING_DP.dp),
-            verticalArrangement = Arrangement.spacedBy(AppDensity.CARD_SPACING_DP.dp),
+                .padding(horizontal = AppDensity.SCREEN_H_PADDING_DP.dp, vertical = 4.dp),
+            // Lotto 676 (E22): interlinee della pagina ridotte (10 -> 6)
+            // per il budget a schermata unica; lo scorrimento resta
+            // solo rete di sicurezza per dettaglio/conversazioni lunghe.
+            verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             Text("‹ Indietro", style = MaterialTheme.typography.labelLarge, color = EvoTokens.Primary,
                 fontWeight = FontWeight.Bold, modifier = Modifier.clickable { onBack() })
@@ -119,13 +126,19 @@ fun DiarioScreen(
             // GIORNATA (la sentinella del test visivo la conta esatta).
             state.residualText?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = EvoTokens.SilverDim) }
 
-            // Lotto 671 (E21, Nicola 2026-12-27 05:20): il RIEPILOGO
-            // PASTI sta SUBITO SOTTO «Oggi» e il riepilogo calorie, ed
-            // E' la SCELTA del pasto: tocco su una riga = quel pasto
-            // diventa il pasto di inserimento (riga evidenziata); il
-            // pannello chat sta SOTTO il riepilogo. Righe strette
-            // (padding verticale minimo) ma altezza di tocco sicura
-            // >= MEAL_ROW_MIN_TOUCH_DP (48 dp).
+            // Lotto 671 (E21) + 676/677 (E22, Nicola 2026-12-27 05:56):
+            // il RIEPILOGO PASTI sta SUBITO SOTTO «Oggi» e il riepilogo
+            // calorie, ed E' la SCELTA del pasto. Riga COMPATTA da
+            // MEAL_ROW_HEIGHT_DP (36 dp, E22 — il minimo 48 dp di E21
+            // e' superato dalla richiesta esplicita di compattezza) con
+            // DUE zone di tocco distinte: ETICHETTA (sinistra) = tap di
+            // selezione per l'inserimento; ZONA DESTRA (valori + «›»,
+            // solo con voci) = tap DEDICATO che apre il DETTAGLIO del
+            // pasto (voci con correzione/eliminazione). Le voci NON
+            // sono piu' elencate sotto ogni riga: stanno solo nel
+            // dettaglio aperto apposta (prima erano sempre visibili e
+            // gonfiavano la pagina: e' la causa principale delle righe
+            // «troppo larghe» e del riquadro coperto dalla barra).
             Text("RIEPILOGO PASTI", style = MaterialTheme.typography.labelLarge,
                 color = EvoTokens.Primary, fontWeight = FontWeight.Bold)
             state.summary.forEach { slot ->
@@ -134,21 +147,45 @@ fun DiarioScreen(
                         Modifier.fillMaxWidth()
                             .clip(RoundedCornerShape(10.dp))
                             .background(if (panelMealCode == slot.mealType) EvoTokens.SurfaceAlt else EvoTokens.Bg)
-                            .clickable {
-                                panelMealCode = if (panelMealCode == slot.mealType) null else slot.mealType
-                            }.heightIn(min = MEAL_ROW_MIN_TOUCH_DP.dp)
-                            .padding(horizontal = 8.dp, vertical = MEAL_ROW_VERTICAL_PADDING_DP.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
+                            .height(MEAL_ROW_HEIGHT_DP.dp),
                         verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
                     ) {
-                        Text(slot.label, style = MaterialTheme.typography.titleMedium,
-                            color = if (panelMealCode == slot.mealType) EvoTokens.Primary else EvoTokens.Silver,
-                            fontWeight = FontWeight.Bold)
-                        Text(mealSlotRightText(slot), style = MaterialTheme.typography.bodyMedium,
-                            color = EvoTokens.Silver,
-                            fontWeight = if (slot.isEmpty) FontWeight.Normal else FontWeight.Bold)
+                        // Zona SINISTRA: selezione del pasto.
+                        Box(
+                            Modifier.weight(1f).fillMaxHeight()
+                                .clickable {
+                                    if (mealRowTap(false, slot) == MealRowTap.SELECT) {
+                                        panelMealCode = if (panelMealCode == slot.mealType) null else slot.mealType
+                                    }
+                                }.padding(horizontal = 8.dp),
+                            contentAlignment = androidx.compose.ui.Alignment.CenterStart,
+                        ) {
+                            Text(slot.label, style = MaterialTheme.typography.bodyLarge,
+                                color = if (panelMealCode == slot.mealType) EvoTokens.Primary else EvoTokens.Silver,
+                                fontWeight = FontWeight.Bold)
+                        }
+                        // Zona DESTRA dedicata: dettaglio (solo con voci).
+                        val detailText = mealSlotDetailText(slot)
+                        Box(
+                            Modifier.fillMaxHeight()
+                                .clickable {
+                                    if (mealRowTap(true, slot) == MealRowTap.DETAIL) {
+                                        detailMealCode = if (detailMealCode == slot.mealType) null else slot.mealType
+                                        correctionKey = null
+                                    } else {
+                                        panelMealCode = if (panelMealCode == slot.mealType) null else slot.mealType
+                                    }
+                                }.padding(horizontal = 8.dp),
+                            contentAlignment = androidx.compose.ui.Alignment.CenterEnd,
+                        ) {
+                            Text(detailText ?: "—", style = MaterialTheme.typography.bodyMedium,
+                                color = EvoTokens.Silver,
+                                fontWeight = if (slot.isEmpty) FontWeight.Normal else FontWeight.Bold)
+                        }
                     }
-                    slot.items.forEachIndexed { index, item ->
+                    // DETTAGLIO del pasto (lotto 677): reso SOLO se
+                    // aperto dal tap dedicato sulla zona destra.
+                    if (detailMealCode == slot.mealType) slot.items.forEachIndexed { index, item ->
                         val key = "${slot.mealType}:$index"
                         Row(
                             Modifier.fillMaxWidth().clickable {
