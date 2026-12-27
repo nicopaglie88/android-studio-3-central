@@ -7,6 +7,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.unit.Density
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -27,8 +28,10 @@ import org.robolectric.annotation.GraphicsMode
  * quadrati manuali presenti), scale 1.0 e 1.3, viewport S25
  * 360x780 dp @ densita 3.0. Sentinella finale (§3.5b): l'ultimo
  * elemento della pagina, «Gestione: Schede e esercizi ›», cercato
- * col testo completo (§3.5c). Esecuzione record/verify solo in CI
- * (job screenshot-tests).
+ * col testo completo (§3.5c). Lotto 730 (E40-b): dal lotto 729 la
+ * Gestione sta dietro la voce «Altro ›» in fondo — la sentinella
+ * prima apre «Altro ›», poi la cerca. Esecuzione record/verify
+ * solo in CI (job screenshot-tests).
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -50,6 +53,11 @@ class AllenamentoScreenshotTest {
     }
 
     private fun assertSentinelReachable() {
+        // Lotto 730 (E40-b): la Gestione è dietro «Altro ›» (lotto 729):
+        // si scorre alla voce, la si apre, poi si cerca la sentinella.
+        val more = "Altro ›"
+        composeRule.onRoot().performScrollToNode(hasText(more))
+        composeRule.onNodeWithText(more).performClick()
         val sentinel = "Gestione: Schede e esercizi ›"
         val node = composeRule.onNodeWithText(sentinel)
         node.assertExists()
