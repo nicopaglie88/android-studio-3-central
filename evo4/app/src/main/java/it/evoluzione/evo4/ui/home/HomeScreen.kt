@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.sp
 import it.evoluzione.evo4.navigation.EvoBottomBar
 import it.evoluzione.evo4.navigation.BottomBarItem
 import it.evoluzione.evo4.ui.theme.EvoTokens
+import it.evoluzione.evo4.ui.pageEntryMotion
 
 /**
  * Home EVO 4.0 — implementazione fedele a SPEC-HOME (disegno approvato da
@@ -44,7 +45,7 @@ fun HomeScreen(state: HomeState, onCardClick: (String) -> Unit = {}, onDateChang
     ) { padding ->
       Box(Modifier.padding(padding).fillMaxSize()) {
         Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+            Modifier.fillMaxSize().pageEntryMotion().verticalScroll(rememberScrollState())
                 .padding(horizontal = HomeDensity.SCREEN_H_PADDING_DP.dp, vertical = HomeDensity.SCREEN_V_PADDING_DP.dp),
             verticalArrangement = Arrangement.spacedBy(HomeDensity.CARD_SPACING_DP.dp),
         ) {

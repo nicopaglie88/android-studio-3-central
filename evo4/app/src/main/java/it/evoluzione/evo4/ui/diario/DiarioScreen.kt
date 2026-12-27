@@ -18,6 +18,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import it.evoluzione.evo4.ui.theme.AppDensity
 import it.evoluzione.evo4.ui.theme.EvoTokens
+import it.evoluzione.evo4.ui.pageEntryMotion
 
 /**
  * Diario — PACCHETTO DIARIO PRATICO (lotti 658+659, richiesta di Nicola
@@ -133,7 +134,7 @@ fun DiarioScreen(
         },
     ) { padding ->
         Column(
-            Modifier.padding(padding).verticalScroll(rememberScrollState())
+            Modifier.padding(padding).pageEntryMotion().verticalScroll(rememberScrollState())
                 .padding(horizontal = AppDensity.SCREEN_H_PADDING_DP.dp, vertical = 4.dp),
             // Lotto 676 (E22): interlinee della pagina ridotte (10 -> 6)
             // per il budget a schermata unica; lo scorrimento resta

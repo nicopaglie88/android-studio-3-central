@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import it.evoluzione.evo4.ui.theme.AppDensity
 import it.evoluzione.evo4.ui.theme.EvoTokens
+import it.evoluzione.evo4.ui.pageEntryMotion
 
 /**
  * Sezione «Altro» (SPEC-HOME §2.8): menu delle sezioni secondarie.
@@ -36,7 +37,7 @@ import it.evoluzione.evo4.ui.theme.EvoTokens
 fun AltroScreen(state: AltroUiState, onBack: () -> Unit = {}, onOpen: (String) -> Unit = {}) {
     Scaffold(containerColor = EvoTokens.Bg) { padding ->
         Column(
-            Modifier.padding(padding).verticalScroll(rememberScrollState())
+            Modifier.padding(padding).pageEntryMotion().verticalScroll(rememberScrollState())
                 .padding(horizontal = AppDensity.SCREEN_H_PADDING_DP.dp, vertical = AppDensity.SCREEN_V_PADDING_DP.dp),
             verticalArrangement = Arrangement.spacedBy(AppDensity.CARD_SPACING_DP.dp),
         ) {
