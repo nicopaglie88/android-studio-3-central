@@ -6,6 +6,7 @@ import it.evoluzione.evo4.data.repository.EvoRepository
 import it.evoluzione.evo4.ui.foodchat.FoodChatStore
 import it.evoluzione.evo4.ui.foodchat.FoodChatViewModel
 import it.evoluzione.evo4.ui.foodchat.OpenFoodFactsFetcher
+import java.net.SocketTimeoutException
 
 /**
  * Lotto 765 (E30-a): cablaggio della Chat alimenti, estratto da
@@ -71,7 +72,7 @@ fun createFoodChatViewModel(
                 val stream = if (code in 200..299) conn.inputStream else conn.errorStream
                 it.evoluzione.evo4.ui.foodchat.GeminiHttpOutcome(
                     stream?.bufferedReader()?.use { it.readText() }, code, false)
-            } catch (e: java.net.SocketTimeoutException) {
+            } catch (e: SocketTimeoutException) {
                 it.evoluzione.evo4.ui.foodchat.GeminiHttpOutcome(null, null, true)
             } catch (e: Exception) {
                 it.evoluzione.evo4.ui.foodchat.GeminiHttpOutcome(null, null, false)
