@@ -44,28 +44,40 @@ fun createFoodChatViewModel(
                 conn.readTimeout = 15_000
                 conn.setRequestProperty("User-Agent", "EVO4/655 Android")
                 conn.inputStream.bufferedReader().use { it.readText() }
-            }.getOrNull()
+            }.getOrNull().also { conn.disconnect() }
         }
     },
     // Lotto 657 (LOTTO C): livello Gemini vision — chiave di
     // Nicola dalle Impostazioni (prefs dedicate, mai nel repo),
     // chiave SOLO in header x-goog-api-key, mai nell'URL.
-    geminiFetcher = it.evoluzione.evo4.ui.foodchat.GeminiVisionFetcher { apiKey, requestJson ->
+    geminiFetcher = it.evoluzione.evo4.ui.foodchat.GeminiVisionFetcher { apiKey, requestJson, model ->
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            runCatching {
-                val conn = java.net.URL(
-                    it.evoluzione.evo4.ui.foodchat.geminiGenerateContentUrl()
+            // Lotto 766 (E49): esito strutturato (corpo/codice/timeout)
+            // invece del solo String? — timeout e 4xx/5xx vanno
+            // distinti a monte; lettura 20 s; disconnect sempre.
+            var conn: java.net.HttpURLConnection? = null
+            try {
+                conn = java.net.URL(
+                    it.evoluzione.evo4.ui.foodchat.geminiGenerateContentUrl(model)
                 ).openConnection() as java.net.HttpURLConnection
                 conn.requestMethod = "POST"
-                conn.connectTimeout = 15_000
-                conn.readTimeout = 30_000
+                conn.connectTimeout = it.evoluzione.evo4.ui.foodchat.GEMINI_CONNECT_TIMEOUT_MS
+                conn.readTimeout = it.evoluzione.evo4.ui.foodchat.GEMINI_READ_TIMEOUT_MS
                 conn.doOutput = true
                 conn.setRequestProperty("Content-Type", "application/json")
                 conn.setRequestProperty("x-goog-api-key", apiKey)
                 conn.outputStream.use { it.write(requestJson.toByteArray(Charsets.UTF_8)) }
-                val stream = if (conn.responseCode in 200..299) conn.inputStream else conn.errorStream
-                stream?.bufferedReader()?.use { it.readText() }
-            }.getOrNull()
+                val code = conn.responseCode
+                val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+                it.evoluzione.evo4.ui.foodchat.GeminiHttpOutcome(
+                    stream?.bufferedReader()?.use { it.readText() }, code, false)
+            } catch (e: java.net.SocketTimeoutException) {
+                it.evoluzione.evo4.ui.foodchat.GeminiHttpOutcome(null, null, true)
+            } catch (e: Exception) {
+                it.evoluzione.evo4.ui.foodchat.GeminiHttpOutcome(null, null, false)
+            } finally {
+                conn?.disconnect()
+            }
         }
     },
     geminiKeyProvider = {
@@ -77,5 +89,11 @@ fun createFoodChatViewModel(
     photoDiagnosticHook = { record ->
         context.getSharedPreferences("evo4_diagnostica", Context.MODE_PRIVATE).edit()
             .putString("last_ocr", record).apply()
+    },
+    // Lotto 767 (E49-b): ultimo esito Gemini (solo metadati) nella
+    // stessa prefs Diagnostica, chiave «last_gemini».
+    geminiDiagnosticHook = { record ->
+        context.getSharedPreferences("evo4_diagnostica", Context.MODE_PRIVATE).edit()
+            .putString("last_gemini", record).apply()
     })
 }

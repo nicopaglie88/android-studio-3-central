@@ -21,8 +21,11 @@ fun main() {
     check(!req.contains("key="), "mai chiave nell'URL/body costruito")
     check(buildGeminiRequestJson(null, "image/jpeg") == null, "senza immagine nessuna richiesta")
     check(buildGeminiRequestJson("  ", "image/jpeg") == null, "immagine vuota = nessuna richiesta")
-    check(geminiGenerateContentUrl().contains(GEMINI_MODEL), "endpoint col modello")
-    check(!geminiGenerateContentUrl().contains("key"), "endpoint senza chiave")
+    // Lotto 766 (E49): check aggiornato (classe test obsoleto) — il
+    // modello unico GEMINI_MODEL non esiste piu': endpoint col
+    // modello vision fissato, passato come argomento.
+    check(geminiGenerateContentUrl(GEMINI_VISION_MODEL).contains(GEMINI_VISION_MODEL), "endpoint col modello")
+    check(!geminiGenerateContentUrl(GEMINI_VISION_MODEL).contains("key"), "endpoint senza chiave")
 
     // --- Chiave: validazione senza mai esporla ---
     check(normalizeGeminiKey("  AIzaSyEsempioChiaveLunga123456  ") == "AIzaSyEsempioChiaveLunga123456", "chiave ripulita")

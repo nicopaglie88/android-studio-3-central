@@ -16,9 +16,10 @@ import it.evoluzione.evo4.ui.ocrlabel.LabelNutrients
  * - Gemini via API AI Studio col piano GRATUITO e con la CHIAVE
  *   DI NICOLA: la chiave sta solo sul telefono (Impostazioni,
  *   SharedPreferences dedicate), mai nel repo, mai nei log.
- *   Modello: alias «gemini-flash-latest» (il Flash corrente del
- *   piano gratuito, durevole per costruzione: segue il modello
- *   gratuito corrente senza ricablare l'app).
+ *   Modello: fino alla 1001 l'alias «gemini-flash-latest»; dal
+ *   lotto 766 (E49) modelli FISSATI separati testo/foto
+ *   (GEMINI_TEXT_MODEL / GEMINI_VISION_MODEL): l'alias si e'
+ *   rivelato lento e instabile (diagnosi chat 1, 2026-12-27).
  * - La foto viene inviata ai server Google: dichiarato in
  *   Impostazioni accanto al campo chiave.
  * - Senza chiave, senza rete, chiave rifiutata o risposta senza
@@ -32,16 +33,59 @@ import it.evoluzione.evo4.ui.ocrlabel.LabelNutrients
  * della richiesta (x-goog-api-key), mai nell'URL e mai nel body.
  */
 
-/** Invia la richiesta generateContent; null = rete non raggiungibile. */
+/**
+ * Esito grezzo di UNA chiamata generateContent (lotto 766, E49):
+ * corpo (null = nessun corpo letto), codice HTTP (null = la
+ * risposta non e' mai arrivata) e flag timeout. Prima il fetcher
+ * tornava solo String? e ogni fallimento collassava in null:
+ * timeout, 429 e chiave rifiutata erano indistinguibili.
+ */
+data class GeminiHttpOutcome(
+    val body: String?,
+    val httpCode: Int?,
+    val timedOut: Boolean,
+)
+
+/** Invia la richiesta generateContent per [model]; l'esito e' un [GeminiHttpOutcome]. */
 fun interface GeminiVisionFetcher {
-    suspend fun generateJson(apiKey: String, requestJson: String): String?
+    suspend fun generateJson(apiKey: String, requestJson: String, model: String): GeminiHttpOutcome
 }
 
-const val GEMINI_MODEL: String = "gemini-flash-latest"
+/**
+ * Lotto 766 (E49, diagnosi chat 1 dimostrata): modelli FISSATI,
+ * mai alias mobili. L'alias «gemini-flash-latest» usato fino alla
+ * 1001 punta a un modello preview con pensiero attivo ed e'
+ * lentissimo/instabile (2 timeout su 2 a >60 s misurati); il lite
+ * fissato risponde in ~1,4 s con zero thoughts. Testo e foto hanno
+ * costanti separate: il testo vuole il lite, la lettura foto il
+ * modello vision diretto.
+ */
+const val GEMINI_TEXT_MODEL: String = "gemini-3.1-flash-lite"
+const val GEMINI_VISION_MODEL: String = "gemini-3-flash-preview"
 
-/** Endpoint REST Gemini (v1beta): la chiave NON va qui, va in header. */
-fun geminiGenerateContentUrl(): String =
-    "https://generativelanguage.googleapis.com/v1beta/models/$GEMINI_MODEL:generateContent"
+/** Timeout del fetcher Gemini (lotto 766): connessione 15 s, lettura 20 s. */
+const val GEMINI_CONNECT_TIMEOUT_MS: Int = 15_000
+const val GEMINI_READ_TIMEOUT_MS: Int = 20_000
+
+/** Tentativi totali per il testo: 1 chiamata + 1 retry (solo esiti ritentabili). */
+const val GEMINI_MAX_ATTEMPTS: Int = 2
+
+/**
+ * Policy di retry (lotto 766, quadro A.2): si ritenta SOLO su
+ * timeout, rete assente (nessun codice, nessun corpo) o 5xx.
+ * MAI su 4xx (429 limite piano, 401/403 chiave: ritentare non
+ * cambia l'esito e brucia quota).
+ */
+fun geminiRetryable(httpCode: Int?, timedOut: Boolean, noBody: Boolean): Boolean = when {
+    timedOut -> true
+    httpCode == null -> noBody
+    httpCode >= 500 -> true
+    else -> false
+}
+
+/** Endpoint REST Gemini (v1beta) per [model]: la chiave NON va qui, va in header. */
+fun geminiGenerateContentUrl(model: String): String =
+    "https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent"
 
 const val GEMINI_PROMPT: String =
     "Leggi questa foto di un prodotto alimentare o della sua etichetta nutrizionale. " +

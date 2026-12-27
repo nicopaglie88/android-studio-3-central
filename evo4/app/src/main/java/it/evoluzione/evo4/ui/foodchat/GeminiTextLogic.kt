@@ -77,6 +77,85 @@ fun geminiUnavailableText(): String =
 fun geminiFailedText(): String =
     "Gemini non ha risposto: il messaggio non e' stato analizzato. Riprova tra poco."
 
+/**
+ * Lotto 767 (E49-b, quadro A.3): testi di fallimento DISTINTI per
+ * esito — prima (lotto 747) ogni fallimento mostrava lo stesso
+ * «non ha risposto» e la causa era indistinguibile anche in
+ * Diagnostica. Il ripiego locale visibile NON torna (direttiva
+ * «solo Gemini» di Nicola); sullo stato di fallimento la schermata
+ * mostra il pulsante «Riprova».
+ */
+fun geminiFailureText(status: GeminiTextStatus): String = when (status) {
+    GeminiTextStatus.TIMEOUT ->
+        "Gemini e' troppo lento o la rete non risponde: il messaggio non e' stato analizzato. Premi «Riprova»."
+    GeminiTextStatus.RATE_LIMITED ->
+        "Limite del piano Gemini raggiunto: il messaggio non e' stato analizzato. Riprova piu' tardi."
+    GeminiTextStatus.KEY_REJECTED ->
+        "La chiave Gemini non e' stata accettata: controllala in Impostazioni. Il messaggio non e' stato analizzato."
+    GeminiTextStatus.NO_ITEMS -> geminiNoItemsText()
+    GeminiTextStatus.UNREADABLE ->
+        "Gemini ha risposto in un formato non leggibile: il messaggio non e' stato analizzato. Premi «Riprova»."
+    else ->
+        "Gemini non ha risposto: il messaggio non e' stato analizzato. Premi «Riprova»."
+}
+
+/**
+ * Lotto 767 (E49-b, quadro A.3): NO_ITEMS e' un'interpretazione
+ * RIUSCITA ma vuota — testo proprio, mai «non ha risposto».
+ */
+fun geminiNoItemsText(): String =
+    "Gemini ha letto il messaggio ma non ho trovato alimenti: prova a nominare il cibo (es. «200 g di yogurt»)."
+
+/**
+ * Lotto 767 (E49-b, quadro A.4): record Diagnostica dell'ultimo
+ * esito Gemini — stato, codice HTTP, durata, modello, tentativi.
+ * MAI chiave e MAI contenuto del messaggio: solo metadati tecnici,
+ * leggibili da remoto nelle prefs «evo4_diagnostica»/«last_gemini».
+ */
+fun geminiDiagnosticRecord(
+    kind: String,
+    status: Enum<*>,
+    httpCode: Int?,
+    elapsedMs: Long,
+    model: String,
+    attempts: Int,
+): String =
+    "kind=$kind status=${status.name} http=${httpCode ?: 0} ms=$elapsedMs model=$model attempts=$attempts"
+
+data class GeminiDiagnostic(
+    val kind: String,
+    val status: String,
+    val httpCode: Int?,
+    val elapsedMs: Long,
+    val model: String,
+    val attempts: Int,
+)
+
+/** Parse tollerante del record: assente/illeggibile = null (mai un record inventato). */
+fun parseGeminiDiagnostic(raw: String?): GeminiDiagnostic? {
+    if (raw.isNullOrBlank()) return null
+    val m = Regex("""kind=(\S+) status=(\S+) http=(\d+) ms=(\d+) model=(\S+) attempts=(\d+)""")
+        .find(raw.trim()) ?: return null
+    val http = m.groupValues[3].toInt()
+    return GeminiDiagnostic(
+        kind = m.groupValues[1],
+        status = m.groupValues[2],
+        httpCode = if (http == 0) null else http,
+        elapsedMs = m.groupValues[4].toLong(),
+        model = m.groupValues[5],
+        attempts = m.groupValues[6].toInt(),
+    )
+}
+
+/** Righe leggibili per la schermata Diagnostica. */
+fun geminiDiagnosticLines(diag: GeminiDiagnostic?): List<String> =
+    if (diag == null) listOf("Nessuna chiamata Gemini registrata.")
+    else listOf(
+        "Ultima chiamata Gemini (${diag.kind}): esito ${diag.status}" +
+            (diag.httpCode?.let { ", HTTP $it" } ?: ", nessun codice HTTP") +
+            ", ${diag.elapsedMs} ms, modello ${diag.model}, tentativi ${diag.attempts}.",
+    )
+
 /** Escape JSON minimo (stesso criterio del 657, file separato per non toccare il vision). */
 private fun jsonEscapeText(s: String): String = buildString {
     for (c in s) when (c) {
@@ -102,11 +181,12 @@ fun buildGeminiTextRequestJson(userText: String?): String? {
         "{\"text\":\"${jsonEscapeText(GEMINI_TEXT_PROMPT)}\"}," +
         "{\"text\":\"${jsonEscapeText(text)}\"}" +
         "]}]," +
-        "\"generationConfig\":{\"temperature\":0,\"responseMimeType\":\"application/json\"}" +
+        "\"generationConfig\":{\"temperature\":0,\"responseMimeType\":\"application/json\"," +
+        "\"maxOutputTokens\":512,\"thinkingConfig\":{\"thinkingBudget\":0}}" +
         "}"
 }
 
-enum class GeminiTextStatus { FOUND, NETWORK_ERROR, API_ERROR, UNREADABLE, NO_ITEMS }
+enum class GeminiTextStatus { FOUND, NETWORK_ERROR, API_ERROR, UNREADABLE, NO_ITEMS, TIMEOUT, RATE_LIMITED, KEY_REJECTED }
 
 /** Una voce interpretata da Gemini: SOLO nome e quantita' (mai valori). */
 data class GeminiTextItem(val name: String, val grams: Double?)
@@ -128,11 +208,28 @@ data class GeminiTextResult(
  * Qualunque campo valori presente nella risposta viene IGNORATO:
  * i valori li danno solo database privato e Open Food Facts.
  */
-fun parseGeminiTextResponse(json: String?): GeminiTextResult {
+fun parseGeminiTextResponse(json: String?, httpCode: Int? = null, timedOut: Boolean = false): GeminiTextResult {
+    // Lotto 767 (E49-b): la causa si distingue PRIMA del corpo —
+    // timeout, 429 (limite piano) e 401/403 (chiave) hanno stati
+    // propri; gli altri codici non-2xx restano API_ERROR.
+    if (timedOut) return GeminiTextResult(GeminiTextStatus.TIMEOUT, emptyList())
+    when (httpCode) {
+        429 -> return GeminiTextResult(GeminiTextStatus.RATE_LIMITED, emptyList())
+        401, 403 -> return GeminiTextResult(GeminiTextStatus.KEY_REJECTED, emptyList())
+    }
+    if (httpCode != null && httpCode !in 200..299) return GeminiTextResult(GeminiTextStatus.API_ERROR, emptyList())
     if (json == null) return GeminiTextResult(GeminiTextStatus.NETWORK_ERROR, emptyList())
     val root = try { OffJson.parse(json) as? Map<*, *> } catch (e: Exception) { null }
         ?: return GeminiTextResult(GeminiTextStatus.UNREADABLE, emptyList())
-    if (root["error"] is Map<*, *>) return GeminiTextResult(GeminiTextStatus.API_ERROR, emptyList())
+    if (root["error"] is Map<*, *>) {
+        // Corpo errore senza codice HTTP passato: si distingue dal campo error.code.
+        val code = ((root["error"] as Map<*, *>)["code"] as? Number)?.toInt()
+        return when (code) {
+            429 -> GeminiTextResult(GeminiTextStatus.RATE_LIMITED, emptyList())
+            401, 403 -> GeminiTextResult(GeminiTextStatus.KEY_REJECTED, emptyList())
+            else -> GeminiTextResult(GeminiTextStatus.API_ERROR, emptyList())
+        }
+    }
     val candidates = root["candidates"] as? List<*> ?: emptyList<Any?>()
     val content = (candidates.firstOrNull() as? Map<*, *>)?.get("content") as? Map<*, *>
     val parts = content?.get("parts") as? List<*> ?: emptyList<Any?>()
