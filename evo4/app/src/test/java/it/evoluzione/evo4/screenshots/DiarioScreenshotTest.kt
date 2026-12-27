@@ -59,7 +59,12 @@ class DiarioScreenshotTest {
         composeRule.setContent {
             CompositionLocalProvider(LocalDensity provides Density(3.0f, fontScale = fontScale)) {
                 EvoTheme {
-                    DiarioScreen(state = state, selectedMealId = null)
+                    // E23 (lotto 681): pasto iniziale FISSATO nel test
+                    // («breakfast») — senza, la riga evidenziata
+                    // dipenderebbe dall'ora in cui gira la CI e gli
+                    // ori sarebbero instabili.
+                    DiarioScreen(state = state, selectedMealId = null,
+                        initialPanelMealType = "breakfast")
                 }
             }
         }
