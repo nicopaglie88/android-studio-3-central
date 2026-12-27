@@ -1,0 +1,89 @@
+# Revisore lento EVO — pezzo 3 del supervisore esterno (fronte M8).
+# Legge lo stato pubblico della sentinella Cloudflare 2 volte al giorno
+# e apre/aggiorna una issue in caso di anomalia (GitHub manda l'email
+# a Nicola). Copre anche il caso «muore healthchecks».
+# Orari UTC scelti a minuti non pieni (la documentazione GitHub indica
+# l'inizio ora come picco di carico degli schedule): 06:17 e 18:47 UTC
+# = 07:17 e 19:47 ora di Roma in inverno (08:17/20:47 in estate).
+# File da inserire in .github/workflows/revisore-lento.yml del repo
+# nicopaglie88/android-studio-3-central (via browser, chat principale:
+# i file .github/workflows non sono scrivibili da Muse via git).
+
+name: Revisore lento sentinella EVO
+
+on:
+  schedule:
+    - cron: "17 6 * * *"
+    - cron: "47 18 * * *"
+  workflow_dispatch:
+
+permissions:
+  issues: write
+  contents: read
+
+jobs:
+  revisore:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Leggi stato sentinella e giudica
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          STATO_URL: https://evo-sentinella.nicopaglie.workers.dev/stato
+        run: |
+          set -u
+          TITOLO="Sentinella EVO: anomalia rilevata"
+          body_file=$(mktemp)
+
+          stato=$(curl -sS --max-time 60 "$STATO_URL" || echo "")
+          anomalia=""
+          if [ -z "$stato" ]; then
+            anomalia="La sentinella non risponde (endpoint di stato irraggiungibile)."
+          elif ! echo "$stato" | jq -e . >/dev/null 2>&1; then
+            anomalia="La sentinella risponde con contenuto non valido."
+          else
+            ok=$(echo "$stato" | jq -r '.ok // false')
+            at=$(echo "$stato" | jq -r '.at // ""')
+            eta_min=$(python3 -c "
+          import datetime,sys
+          at='$at'.replace('Z','+00:00')
+          try:
+              t=datetime.datetime.fromisoformat(at)
+              print(int((datetime.datetime.now(datetime.timezone.utc)-t).total_seconds()//60))
+          except Exception:
+              print(99999)
+          ")
+            if [ "$ok" != "true" ]; then
+              anomalia="La sentinella segnala anomalie: $(echo "$stato" | jq -r '(.anomalie // []) | join(\"; \")')"
+            elif [ "$eta_min" -gt 30 ]; then
+              anomalia="Lo stato della sentinella e' vecchio di ${eta_min} minuti (ultimo giro: $at): la sentinella potrebbe essere ferma."
+            fi
+          fi
+
+          esistente=$(gh issue list --state open --search "in:title \"Sentinella EVO\"" --json number,title --jq '.[] | select(.title=="'"$TITOLO"'") | .number' | head -1)
+
+          if [ -n "$anomalia" ]; then
+            {
+              echo "Il revisore lento (GitHub Actions) ha rilevato un problema nel supervisore esterno EVO:"
+              echo
+              echo "**$anomalia**"
+              echo
+              echo "Stato grezzo della sentinella:"
+              echo '```json'
+              echo "${stato:-<nessuna risposta>}" | head -c 4000
+              echo '```'
+            } > "$body_file"
+            if [ -n "$esistente" ]; then
+              gh issue comment "$esistente" --body-file "$body_file"
+              echo "Issue #$esistente aggiornata con un commento."
+            else
+              gh issue create --title "$TITOLO" --body-file "$body_file"
+              echo "Issue creata."
+            fi
+          else
+            echo "Sentinella regolare (ok, stato fresco). Nessuna issue."
+            if [ -n "$esistente" ]; then
+              gh issue comment "$esistente" --body "Il revisore lento conferma: la sentinella e' tornata regolare (stato ok e fresco). Chiudo."
+              gh issue close "$esistente"
+              echo "Issue #$esistente chiusa per rientro."
+            fi
+          fi
