@@ -35,7 +35,48 @@ data class BackupUiState(
     val counts: BackupCounts,
     /** Documento JSON completo, vuoto solo se non c'e' nulla da esportare. */
     val exportJson: String,
+    /** Lotto 690 (gate E37): quanti pasti esistono SOLO in locale (mai saliti sul server). */
+    val localOnlyMeals: Int = 0,
+    /** Export dedicato dei soli pasti solo-locali (stesso formato+checksum), vuoto se nessuno. */
+    val localOnlyExportJson: String = "",
 )
+
+/**
+ * Lotto 690 (gate E37, anticipo B3/E38) — un pasto e' SOLO-LOCALE quando non
+ * e' mai salito sul server: i pasti creati in app nascono con backendId =
+ * UUID client ed externalRequestId = stesso UUID (DiarioLogic); quando la
+ * sync remota li fonde, la bozza viene sostituita dall'UUID server e
+ * l'externalRequestId resta diverso dal backendId. I pasti letti dal server
+ * hanno externalRequestId nullo o diverso dal backendId.
+ */
+fun isLocalOnlyMeal(meal: it.evoluzione.evo4.data.model.FoodMealRecord): Boolean =
+    meal.externalRequestId != null && meal.externalRequestId == meal.backendId
+
+/** I soli pasti solo-locali di una lista, ordine invariato. */
+fun localOnlyMeals(meals: List<it.evoluzione.evo4.data.model.FoodMealRecord>):
+    List<it.evoluzione.evo4.data.model.FoodMealRecord> = meals.filter(::isLocalOnlyMeal)
+
+/** Raggruppa pasti in diari per data (date crescenti, pasti nell'ordine dato). */
+fun diariesFromMeals(meals: List<it.evoluzione.evo4.data.model.FoodMealRecord>): List<DayDiary> =
+    meals.groupBy { it.mealDate }.toSortedMap().map { (date, dayMeals) -> DayDiary(date, dayMeals) }
+
+/**
+ * Diari COMPLETI per l'export: quelli ricavati dagli snapshot piu' ogni pasto
+ * presente in Room ma assente da quei diari (per backendId). Prima del lotto
+ * 690 l'export prendeva i diari solo dalle date con snapshot daily: un pasto
+ * in un giorno senza valori giornalieri restava fuori in silenzio.
+ */
+fun completeDiaries(
+    snapshotDiaries: List<DayDiary>,
+    allMeals: List<it.evoluzione.evo4.data.model.FoodMealRecord>,
+): List<DayDiary> {
+    val present = snapshotDiaries.flatMap { it.meals }.map { it.backendId }.toSet()
+    val missing = allMeals.filter { it.backendId !in present }
+    if (missing.isEmpty()) return snapshotDiaries
+    val byDate = (snapshotDiaries.associate { it.mealDate to it.meals.toMutableList() }).toMutableMap()
+    for (meal in missing) byDate.getOrPut(meal.mealDate) { mutableListOf() }.add(meal)
+    return byDate.toSortedMap().map { (date, meals) -> DayDiary(date, meals) }
+}
 
 data class BackupVerifyResult(
     val ok: Boolean,
@@ -75,6 +116,15 @@ fun buildExport(
     plans: List<WorkoutPlanRecord>,
     sessions: List<WorkoutSessionRecord>,
     exportedAt: String,
+): BackupUiState = buildExportInternal(snapshots, diaries, plans, sessions, exportedAt, true)
+
+private fun buildExportInternal(
+    snapshots: List<DaySnapshot>,
+    diaries: List<DayDiary>,
+    plans: List<WorkoutPlanRecord>,
+    sessions: List<WorkoutSessionRecord>,
+    exportedAt: String,
+    withLocalOnlyDoc: Boolean,
 ): BackupUiState {
     val daily = snapshots.flatMap { it.values.values }
         .sortedWith(compareBy({ it.recordDate }, { it.parameterCode }))
@@ -87,6 +137,7 @@ fun buildExport(
         plans = plans.size,
         sessions = sessions.size,
     )
+    val localOnly = localOnlyMeals(meals)
     if (counts.isEmpty) {
         return BackupUiState(
             "Nessun dato locale da esportare: il backup si popola con la prima sync o il primo inserimento",
@@ -138,7 +189,16 @@ fun buildExport(
     sb.append("]")
     val payload = sb.toString()
     val json = "$payload,\"checksum\":\"${sha256Hex(payload)}\"}"
-    return BackupUiState("Backup locale pronto: ${counts.summaryText}", counts, json)
+    val header = buildString {
+        append("Backup locale pronto: ${counts.summaryText}")
+        if (localOnly.isNotEmpty()) {
+            append(" · di cui ${localOnly.size} pasti solo su questo telefono (non sul server): sono inclusi in questo export")
+        }
+    }
+    val localOnlyJson = if (!withLocalOnlyDoc || localOnly.isEmpty()) "" else buildExportInternal(
+        emptyList(), diariesFromMeals(localOnly), emptyList(), emptyList(), exportedAt, false,
+    ).exportJson
+    return BackupUiState(header, counts, json, localOnly.size, localOnlyJson)
 }
 
 private fun extractInt(text: String, key: String): Int? =
