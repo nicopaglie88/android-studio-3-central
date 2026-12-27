@@ -59,7 +59,12 @@ fun FloatingBottomBar(
                         val selected = item.destination.route == selectedRoute
                         val spec = navLabelSpec(item.destination.label)
                         Column(
-                            Modifier.weight(1f).clickable { if (!selected) onNavigate(item.destination.route) }
+                            // Lotto 769 (E51, T6-05): il tap naviga SEMPRE —
+                            // dalle pagine figlie la voce selezionata e' quella
+                            // del genitore (es. «altro» su Storici/Evoluzione)
+                            // ma la schermata non e' la destinazione: sopprimere
+                            // il tap la rendeva inerte.
+                            Modifier.weight(1f).clickable { onNavigate(item.destination.route) }
                                 .padding(vertical = 2.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {

@@ -951,6 +951,20 @@ class MainActivity : ComponentActivity() {
                         else -> viewModel.load()
                     }
                 }
+                // Lotto 769 (E51, T6-04): Indietro di sistema sulle
+                // superfici figlie di Altro con rilievo (Evoluzione
+                // provata, Storici figlia, Impostazioni da riverificare
+                // sulla 971) = stesso esito dell'Indietro in-app (hub
+                // Altro), mai uscita dall'app.
+                androidx.activity.compose.BackHandler(enabled = showEvoluzione) {
+                    showEvoluzione = false; altroViewModel.load(); showAltro = true
+                }
+                androidx.activity.compose.BackHandler(enabled = showStorici) {
+                    showStorici = false; altroViewModel.load(); showAltro = true
+                }
+                androidx.activity.compose.BackHandler(enabled = showImpostazioni) {
+                    showImpostazioni = false; altroViewModel.load(); showAltro = true
+                }
                 // Lotti 522-525: la catena delle schermate secondarie vive
                 // nella funzione membro SecondaryScreensSection (Evo4Root
                 // aveva superato il limite JVM di 64 KB per metodo, CI 830);
@@ -1807,7 +1821,7 @@ class MainActivity : ComponentActivity() {
                         }
                     } else {
                         EvoluzioneScreen(currentEvo,
-                            onBack = { showEvoluzione = false; viewModel.load() },
+                            onBack = { showEvoluzione = false; altroViewModel.load(); showAltro = true },
                             onSyncNow = { evoluzioneViewModel.syncNow() },
                             onManualRefresh = { evoluzioneViewModel.manualRefresh() },
                             onImportHealthConnect = { evoluzioneViewModel.importHealthConnect() },
