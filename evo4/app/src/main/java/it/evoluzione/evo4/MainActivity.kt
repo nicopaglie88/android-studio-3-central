@@ -242,14 +242,10 @@ class MainActivity : ComponentActivity() {
         // ogni giro, mai alla costruzione. Senza ensurer (giro
         // partito prima dell'assegnazione) vale la config dalla
         // sessione salvata, come prima del lotto.
-        var neonSessionEnsurerRef: (() -> it.evoluzione.evo4.data.remote.NeonRestConfig)? = null
-        fun neonConfigEnsured(): it.evoluzione.evo4.data.remote.NeonRestConfig =
-            neonSessionEnsurerRef?.invoke()
-                ?: it.evoluzione.evo4.data.remote.AppRemoteConfig.neonConfig(
-                    BuildConfig.SUPABASE_API_KEY,
-                    it.evoluzione.evo4.data.remote.deserializeAuthSession(authPrefsEarly.getString("session", null)),
-                    System.currentTimeMillis(),
-                )
+        // Lotto 754 (E30-a): holder + config assicurata estratti in
+        // NeonSessionWiring (NeonSessionHolder), semantica dei
+        // lotti 514/558 invariata.
+        val neonHolder = NeonSessionHolder { authPrefsEarly.getString("session", null) }
         val ghRawSessionConfig: () -> it.evoluzione.evo4.data.googlehealth.GoogleHealthRawReadConfig = {
             it.evoluzione.evo4.data.googlehealth.GoogleHealthRawAuthBridge.configForSession(
                 BuildConfig.SUPABASE_API_KEY,
@@ -309,14 +305,14 @@ class MainActivity : ComponentActivity() {
             // sessione salvata in Account (JWT corrente o NO_SESSION).
             refreshSignalSender = {
                 it.evoluzione.evo4.data.remote.RefreshRequestHttpClient({
-                    neonConfigEnsured()
+                    neonHolder.configEnsured()
                 }).send(it.evoluzione.evo4.data.remote.RefreshRequestFamily.BOTH)
             },
             // Lotti 499/500: invio schede/sedute locali verso Neon a
             // ogni «Aggiorna» manuale, con la sessione corrente.
             workoutSyncPusher = {
                 val client = it.evoluzione.evo4.data.sync.WorkoutSyncHttpClient({
-                    neonConfigEnsured()
+                    neonHolder.configEnsured()
                 })
                 client.send(repository.allPlans(), repository.allSessions())
             },
@@ -326,7 +322,7 @@ class MainActivity : ComponentActivity() {
             // un telefono nuovo ritrova lo storico dopo l'accesso.
             workoutPuller = {
                 val client = it.evoluzione.evo4.data.sync.WorkoutPullHttpClient({
-                    neonConfigEnsured()
+                    neonHolder.configEnsured()
                 })
                 val fetched = client.fetch()
                 if (fetched.outcome != it.evoluzione.evo4.data.sync.WorkoutPullOutcome.FETCHED) {
@@ -351,13 +347,13 @@ class MainActivity : ComponentActivity() {
             // in locale; locale vuoto = blocco protezione storico.
             workoutDeleter = {
                 val client = it.evoluzione.evo4.data.sync.WorkoutDeleteHttpClient({
-                    neonConfigEnsured()
+                    neonHolder.configEnsured()
                 })
                 client.delete(repository.allPlans(), repository.allSessions())
             },
             refreshSignalStatusReader = { requestId ->
                 it.evoluzione.evo4.data.remote.RefreshRequestHttpClient({
-                    neonConfigEnsured()
+                    neonHolder.configEnsured()
                 }).status(requestId)
             },
             // Lotto 510: a giro «Aggiorna» finito (storico daily
@@ -1063,7 +1059,7 @@ class MainActivity : ComponentActivity() {
             apiKey = BuildConfig.SUPABASE_API_KEY,
         )
         repoHolder.ensurer = sessionEnsurer
-        neonSessionEnsurerRef = {
+        neonHolder.ensurer = {
             sessionEnsurer.ensuredConfig(System.currentTimeMillis())
         }
         val accountViewModel = AccountViewModel(object : SessionStore {
