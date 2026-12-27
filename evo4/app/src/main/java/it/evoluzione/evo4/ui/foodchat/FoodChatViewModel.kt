@@ -445,20 +445,29 @@ class FoodChatViewModel(
         }
         // Lotto 667 (richiesta di Nicola 2026-12-27: Gemini anche
         // sulla chat TESTO): con chiave presente il testo libero va
-        // PRIMA a Gemini per l'interpretazione (lotto 666); senza
-        // chiave/rete o con risposta non valida si scende
-        // all'analisi locale attuale, invariata (analyzeLocal).
+        // a Gemini per l'interpretazione (lotto 666).
+        // Lotto 747 (E48, direttiva di Nicola 2026-12-27 17:23
+        // «solo Gemini»): senza Gemini NON si scende piu'
+        // all'analisi locale come analisi visibile: stato onesto
+        // pubblicato sempre (mai invio muto, lezione E27).
         if (tryGeminiText(text, fixedMealType)) return
-        analyzeLocal(text, fixedMealType)
+        if (fixedMealType != null) { mealType = fixedMealType; mealMissing = false }
+        lines = emptyList()
+        webResults = emptyList()
+        webResultsIndex = -1
+        webStatus = null
+        parseStatus = geminiUnavailableText()
+        _state.value = current()
     }
 
     /**
      * Lotto 667: tentativo Gemini sul testo. Ritorna true se la
      * chiamata e' partita (l'esito arriva in coroutine: voci
      * trovate -> proposta ancorata al catalogo; qualsiasi altro
-     * esito -> analyzeLocal, senza blocchi ne' messaggi tecnici).
+     * esito -> stato onesto geminiFailedText, lotto 747/E48).
      * Chiave assente/non valida, fetcher non collegato o testo
-     * vuoto: false subito, analisi locale diretta.
+     * vuoto: false subito, e analyze() pubblica lo stato onesto
+     * «Gemini non disponibile» (nessuna analisi locale visibile).
      */
     private fun tryGeminiText(text: String, fixedMealType: String?): Boolean {
         val fetcher = geminiFetcher
@@ -483,7 +492,11 @@ class FoodChatViewModel(
                 val json = try { fetcher.generateJson(key, requestJson) } catch (e: Exception) { null }
                 val result = parseGeminiTextResponse(json)
                 if (result.status != GeminiTextStatus.FOUND) {
-                    analyzeLocal(text, fixedMealType)
+                    // Lotto 747 (E48): nessun ripiego locale visibile;
+                    // stato onesto, messaggio mai perso in silenzio.
+                    if (fixedMealType != null) { mealType = fixedMealType; mealMissing = false }
+                    parseStatus = geminiFailedText()
+                    _state.value = current()
                     return@launch
                 }
                 val applied = applyGeminiTextItems(result.items, catalog)
@@ -500,14 +513,15 @@ class FoodChatViewModel(
                 webResultsIndex = -1
                 webStatus = null
                 _state.value = current()
-                // Come nell'analisi locale: la prima riga non trovata
-                // fa partire subito la ricerca Open Food Facts.
-                val firstMissing = lines.indexOfFirst { !it.found && !it.ready }
-                if (firstMissing >= 0) searchWeb(firstMissing)
+                // Lotto 747 (E48): la ricerca in rete NON parte piu'
+                // da sola dal percorso testo (facciata pulita): una
+                // riga non trovata resta dichiarata «non trovato».
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
-                analyzeLocal(text, fixedMealType)
+                // Lotto 747 (E48): stato onesto, mai invio perso.
+                parseStatus = geminiFailedText()
+                _state.value = current()
             }
         }
         return true
@@ -590,6 +604,13 @@ class FoodChatViewModel(
     fun removeLine(index: Int) {
         if (index !in lines.indices) return
         lines = lines.filterIndexed { i, _ -> i != index }
+        _state.value = current()
+    }
+
+    /** Lotto 748 (E48-b): spunta «salva nel database» sulla riga. */
+    fun toggleSaveToDb(index: Int) {
+        if (index !in lines.indices) return
+        lines = lines.mapIndexed { i, l -> if (i == index) l.copy(saveToDb = !l.saveToDb) else l }
         _state.value = current()
     }
 

@@ -62,6 +62,8 @@ fun FoodChatCard(
     onRemoveLine: (Int) -> Unit = {},
     onConfirm: (String) -> Unit = {},
     onSearchWeb: (Int) -> Unit = {},
+    // Lotto 748 (E48-b): spunta «salva nel database» sulla riga.
+    onToggleSaveToDb: (Int) -> Unit = {},
     onConfirmWeb: (Int) -> Unit = {},
     onRejectWeb: (Int) -> Unit = {},
     onSelectWebProposal: (Int, Int) -> Unit = { _, _ -> },
@@ -279,6 +281,18 @@ fun FoodChatCard(
                     "C ${fmtIntIT(line.carbohydrateG ?: 0.0)}g · G ${fmtIntIT(line.fatG ?: 0.0)}g",
                     style = MaterialTheme.typography.bodySmall, color = EvoTokens.Silver)
             }
+            if (line.ready && line.matched == null) {
+                // Lotto 748 (E48-b, direttiva di Nicola 17:23): la
+                // creazione nel database e' SOLO su richiesta, con
+                // questa spunta sulla scheda del prodotto riconosciuto
+                // e non in database. Default non attiva.
+                Text(
+                    if (line.saveToDb) "☑ Salva nel database" else "☐ Salva nel database",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = if (line.saveToDb) EvoTokens.Primary else EvoTokens.SilverDim,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.clickable { onToggleSaveToDb(index) })
+            }
             var qtyText by remember(line.quantityG, index) { mutableStateOf(line.quantityG.toString().replace('.', ',')) }
             var editingQty by remember(index) { mutableStateOf(false) }
             if (!line.quantityWasProposed && !editingQty) {
@@ -298,14 +312,11 @@ fun FoodChatCard(
                         modifier = Modifier.clickable { onSetQuantity(index, num(qtyText)); editingQty = false })
                 }
             }
-            if (!line.ready && line.webProposal == null) {
-                Text(
-                    if (state.webSearchingIndex == index) "Ricerca su Open Food Facts in corso…"
-                    else "CERCA SU OPEN FOOD FACTS",
-                    style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Primary,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.clickable { if (state.webSearchingIndex < 0) onSearchWeb(index) })
-            }
+            // Lotto 747 (E48, direttiva di Nicola 2026-12-27 17:23):
+            // il pulsante «CERCA SU OPEN FOOD FACTS» e' RIMOSSO dalla
+            // facciata del Diario (dichiarato R19): la riga non trovata
+            // resta dichiarata tale; Open Food Facts resta dietro la
+            // rotta codice a barre (I-DAT-06), non come ricerca a mano.
             if (state.webResultsIndex == index && state.webResults.isNotEmpty()) {
                 // Lista risultati reali selezionabili (passo 473):
                 // nome ed eventuale marca, kcal e macro per 100 g.

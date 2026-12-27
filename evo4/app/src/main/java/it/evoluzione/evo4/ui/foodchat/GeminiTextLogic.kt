@@ -57,6 +57,26 @@ const val GEMINI_TEXT_PROMPT: String =
 fun geminiAnalyzingText(): String =
     "Analisi in corso: interpreto il messaggio (Gemini)…"
 
+/**
+ * Lotto 747 (E48, direttiva di Nicola 2026-12-27 17:23 «solo
+ * Gemini»): senza chiave o fetcher Gemini il testo NON viene
+ * analizzato da nessun altro motore in facciata: stato onesto,
+ * nessuna proposta presentata come analisi.
+ */
+fun geminiUnavailableText(): String =
+    "Gemini non disponibile: senza la chiave Gemini (Impostazioni) non analizzo il testo. " +
+        "«Come ieri» e le foto restano disponibili."
+
+/**
+ * Lotto 747 (E48): la chiamata Gemini e' partita ma non ha dato
+ * un esito valido (rete, risposta vuota/non valida, eccezione):
+ * stato onesto e messaggio NON perso — Nicola lo vede e puo'
+ * riprovare; nessun ripiego locale visibile (direttiva 17:23,
+ * supersede il ripiego visibile del lotto 685).
+ */
+fun geminiFailedText(): String =
+    "Gemini non ha risposto: il messaggio non e' stato analizzato. Riprova tra poco."
+
 /** Escape JSON minimo (stesso criterio del 657, file separato per non toccare il vision). */
 private fun jsonEscapeText(s: String): String = buildString {
     for (c in s) when (c) {
