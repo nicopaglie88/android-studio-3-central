@@ -50,7 +50,16 @@ Mapping dal summary di weightRecords (formato documentato dai client pubblici):
                          prima arrivava da Health Connect, fermo al 15/12)
   bmr_kcal            <- summary.metabolism        (kcal; dal 2026-12-25,
                          prima da Health Connect, fermo al 18/12)
+  skeletal_muscle_kg  <- summary.skeletalMuscle    (kg; dal 2026-12-27, quadro B)
   muscle_mass_calc_kg <- peso x muscleRate / 100   (calcolato, come in EVO 2.0)
+
+Filtro pesate senza BIA (2026-12-27, quadro B.2): le percentuali
+fat/muscle/water hanno min 1 (non piu' 0 inclusivo): una pesata
+con BIA fallita riporta tutti i campi a 0,0 e lo 0% non e' un
+valore fisiologico reale; il 24/12 (e il 10/12) erano entrati
+in daily_values fat/muscle/water = 0. Gli altri codici
+escludevano gia' lo 0 coi loro minimi (osso 0,3, viscerale 1,
+bmr 500, muscolo calcolato 5).
   measured_at         <- generatedTime (unix, UTC)
   record_date         <- data di generatedTime in Europe/Rome (verificato
                          sulle 18 pesate storiche dal dry-run)
@@ -94,9 +103,9 @@ FETCHER_REF = "zepp-fetcher v1 · neon"
 
 # --- Semantica zepp-bia-ingest, pari pari -----------------------------------
 ALLOWED = {
-    "muscle_percent":      {"unit": "%",      "min": 0,   "max": 100},
+    "muscle_percent":      {"unit": "%",      "min": 1,   "max": 100},
     "muscle_mass_calc_kg": {"unit": "kg",     "min": 5,   "max": 120},
-    "water_percent":       {"unit": "%",      "min": 0,   "max": 100},
+    "water_percent":       {"unit": "%",      "min": 1,   "max": 100},
     "visceral_fat":        {"unit": "indice", "min": 1,   "max": 60},
     "bone_mass_kg":        {"unit": "kg",     "min": 0.3, "max": 12},
     # Aggiunti 2026-12-25: in EVO 2.0 arrivavano da Health Connect, ma la
@@ -104,8 +113,14 @@ ALLOWED = {
     # bmr_kcal al 18/12) mentre il grezzo Zepp li porta completi: il ponte
     # li scrive lui, con la stessa protezione per fonte (le righe HC
     # esistenti per un giorno non vengono toccate).
-    "fat_percent":         {"unit": "%",      "min": 0,   "max": 100},
+    "fat_percent":         {"unit": "%",      "min": 1,   "max": 100},
     "bmr_kcal":            {"unit": "kcal",   "min": 500, "max": 5000},
+    # skeletal_muscle_kg (2026-12-27, quadro B): il grezzo Huami lo
+    # porta (summary.skeletalMuscle, kg) ma il ponte non lo
+    # scriveva; il parametro esiste in evoluzione.parameters e
+    # l'app lo attende come ripiego. Intervallo come il muscolo
+    # calcolato: esclude anche lo 0 delle pesate senza BIA.
+    "skeletal_muscle_kg":  {"unit": "kg",     "min": 5,   "max": 120},
 }
 CONFIDENCE = {"muscle_mass_calc_kg": 0.85}
 CONFIDENCE_DEFAULT = 0.90
@@ -386,6 +401,7 @@ def transform_records(records, member="-1"):
             ("bone_mass_kg", summary.get("boneMass"), "kg"),
             ("fat_percent", summary.get("fatRate"), "%"),
             ("bmr_kcal", summary.get("metabolism"), "kcal"),
+            ("skeletal_muscle_kg", summary.get("skeletalMuscle"), "kg"),
         ]
         if isinstance(weight, (int, float)) and isinstance(muscle_pct, (int, float)):
             candidates.append(("muscle_mass_calc_kg", weight * muscle_pct / 100.0, "kg"))
