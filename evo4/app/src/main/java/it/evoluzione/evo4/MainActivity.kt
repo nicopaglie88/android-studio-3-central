@@ -234,7 +234,10 @@ class MainActivity : ComponentActivity() {
         // Passo 414: rinnovo per il lettore grezzi assegnato piu'
         // sotto, quando il client Auth esiste (il provider del
         // lettore lo legge a ogni giro, mai alla costruzione).
-        var ghRawSessionRefresherRef: ((it.evoluzione.evo4.data.remote.NeonAuthSession) -> String?)? = null
+        // Lotto 755 (E30-a): holder del rinnovo grezzi estratto in
+        // GhRawSessionWiring (GhRawSessionHolder), semantica del
+        // passo 414 invariata.
+        val ghRawHolder = GhRawSessionHolder()
         // Lotto 514 (rilievo A verifica remota 826): ensurer unico
         // «sessione valida o rinnovata» per i percorsi autenticati
         // Neon (segnalino, workout, stato): assegnato piu' sotto
@@ -246,13 +249,10 @@ class MainActivity : ComponentActivity() {
         // NeonSessionWiring (NeonSessionHolder), semantica dei
         // lotti 514/558 invariata.
         val neonHolder = NeonSessionHolder { authPrefsEarly.getString("session", null) }
-        val ghRawSessionConfig: () -> it.evoluzione.evo4.data.googlehealth.GoogleHealthRawReadConfig = {
-            it.evoluzione.evo4.data.googlehealth.GoogleHealthRawAuthBridge.configForSession(
-                BuildConfig.SUPABASE_API_KEY,
-                it.evoluzione.evo4.data.remote.deserializeAuthSession(authPrefsEarly.getString("session", null)),
-                System.currentTimeMillis(),
-            )
-        }
+        // Lotto 755 (E30-a): corpo della config di sessione grezzi
+        // estratto in GhRawSessionWiring (ghRawSessionConfigProvider),
+        // comportamento invariato; il nome locale resta per i provider.
+        val ghRawSessionConfig = ghRawSessionConfigProvider { authPrefsEarly.getString("session", null) }
         // Passo 384: riferimenti ai ViewModel Aggiornamenti/Allegati
         // (costruiti piu' sotto) per le derivazioni checklist INC-01/
         // INC-10 in Evoluzione: i provider li leggono a ogni refresh,
@@ -275,7 +275,7 @@ class MainActivity : ComponentActivity() {
                         it.evoluzione.evo4.data.remote.deserializeAuthSession(
                             authPrefsEarly.getString("session", null))
                     },
-                    sessionRefresher = { session -> ghRawSessionRefresherRef?.invoke(session) },
+                    sessionRefresher = { session -> ghRawHolder.refresher?.invoke(session) },
                 )
             },
             googleHealthRawResumeReaderProvider = {
@@ -289,7 +289,7 @@ class MainActivity : ComponentActivity() {
                         it.evoluzione.evo4.data.remote.deserializeAuthSession(
                             authPrefsEarly.getString("session", null))
                     },
-                    sessionRefresher = { session -> ghRawSessionRefresherRef?.invoke(session) },
+                    sessionRefresher = { session -> ghRawHolder.refresher?.invoke(session) },
                 )
             },
             googleHealthRawConfigProvider = ghRawSessionConfig,
@@ -1033,7 +1033,7 @@ class MainActivity : ComponentActivity() {
         // dell'Account; a rinnovo riuscito la sessione aggiornata
         // viene PERSISTITA nello store condiviso e il nuovo access
         // token torna al lettore, che ripete il giro una sola volta.
-        ghRawSessionRefresherRef = { session ->
+        ghRawHolder.refresher = { session ->
             when (val refreshed = supabaseAuthClient.refreshSession(session, System.currentTimeMillis())) {
                 is it.evoluzione.evo4.data.remote.NeonSignInResult.Success -> {
                     authPrefs.edit().putString("session",
