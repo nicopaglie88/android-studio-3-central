@@ -1,0 +1,26 @@
+# Dependabot (fronte E33, metodo P SPEC-08, lotto 706) — aggiornamenti
+# delle dipendenze Gradle dell'app EVO 4.0, raggruppati in un'unica PR
+# settimanale per non frammentare la CI. Gli alert di sicurezza sono
+# gia' attivi nelle impostazioni del repo (fronte E34, 2026-12-27).
+version: 2
+updates:
+  - package-ecosystem: "gradle"
+    directory: "/evo4"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "06:00"
+      timezone: "Europe/Rome"
+    groups:
+      gradle-dependencies:
+        patterns:
+          - "*"
+    open-pull-requests-limit: 3
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "06:00"
+      timezone: "Europe/Rome"
+    open-pull-requests-limit: 2
