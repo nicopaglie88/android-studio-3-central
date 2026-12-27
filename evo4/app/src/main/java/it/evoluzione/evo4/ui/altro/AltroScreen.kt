@@ -47,21 +47,7 @@ fun AltroScreen(state: AltroUiState, onBack: () -> Unit = {}, onOpen: (String) -
             Text(state.headerText, style = MaterialTheme.typography.bodyMedium.copy(fontSize = AppDensity.BODY_SP.sp), color = EvoTokens.SilverDim)
             state.primaryEntries.forEach { entry -> AltroEntryCard(entry) { routeFor(entry)?.let(onOpen) } }
             var groupOpen by remember { mutableStateOf(false) }
-            Column(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.Surface)
-                    .clickable { groupOpen = !groupOpen }
-                    .padding(AppDensity.CARD_PADDING_DP.dp),
-            ) {
-                Row {
-                    Text(ALTRO_GROUP_LABEL, style = MaterialTheme.typography.titleMedium.copy(fontSize = AppDensity.ENTRY_TITLE_SP.sp),
-                        color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
-                    Spacer(Modifier.weight(1f))
-                    Text(if (groupOpen) "Chiudi ›" else "Apri ›", style = MaterialTheme.typography.bodySmall.copy(fontSize = AppDensity.SMALL_SP.sp),
-                        color = EvoTokens.Primary)
-                }
-                Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
-                Text("${state.groupedEntries.size} sezioni", style = MaterialTheme.typography.bodySmall.copy(fontSize = AppDensity.SMALL_SP.sp), color = EvoTokens.SilverDim)
-            }
+            AltroGroupCard(groupedCount = state.groupedEntries.size, open = groupOpen) { groupOpen = !groupOpen }
             if (groupOpen) {
                 state.groupedEntries.forEach { entry -> AltroEntryCard(entry) { routeFor(entry)?.let(onOpen) } }
             }
@@ -69,8 +55,36 @@ fun AltroScreen(state: AltroUiState, onBack: () -> Unit = {}, onOpen: (String) -
     }
 }
 
+/**
+ * Lotto 670 (RILIEVO SESSIONE 2, 2026-12-27, build 927: il contenitore
+ * «Strumenti e diagnostica» non reagiva ai tocchi mentre le card voce
+ * si'): il contenitore e' ora un composable CONTROLLATO con la STESSA
+ * struttura delle card voce che funzionano (clickable applicato con
+ * .then sulla colonna clippata, non in coda alla catena
+ * clip→background) ed e' provabile da test visivo negli stati chiuso e
+ * aperto (AltroScreenshotTest) e da flusso Maestro 06.
+ */
 @Composable
-private fun AltroEntryCard(entry: AltroEntry, onClick: () -> Unit) {
+fun AltroGroupCard(groupedCount: Int, open: Boolean, onToggle: () -> Unit) {
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.Surface)
+            .then(Modifier.clickable { onToggle() })
+            .padding(AppDensity.CARD_PADDING_DP.dp),
+    ) {
+        Row {
+            Text(ALTRO_GROUP_LABEL, style = MaterialTheme.typography.titleMedium.copy(fontSize = AppDensity.ENTRY_TITLE_SP.sp),
+                color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.weight(1f))
+            Text(if (open) "Chiudi ›" else "Apri ›", style = MaterialTheme.typography.bodySmall.copy(fontSize = AppDensity.SMALL_SP.sp),
+                color = EvoTokens.Primary)
+        }
+        Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
+        Text("$groupedCount sezioni", style = MaterialTheme.typography.bodySmall.copy(fontSize = AppDensity.SMALL_SP.sp), color = EvoTokens.SilverDim)
+    }
+}
+
+@Composable
+fun AltroEntryCard(entry: AltroEntry, onClick: () -> Unit) {
     Column(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.Surface)
             .then(if (entry.available) Modifier.clickable { onClick() } else Modifier)

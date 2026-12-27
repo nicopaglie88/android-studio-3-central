@@ -1,0 +1,20 @@
+# Maestro M6 (lotto 670, RILIEVO SESSIONE 2 del 2026-12-27) — il
+# contenitore «Strumenti e diagnostica» in Altro deve APRIRSI al
+# tocco e mostrare le voci tecniche (Diagnostica in testa al gruppo
+# tecnico, da cui parte l'export per la chiusura Categoria A).
+# Sulla 927 tre tocchi verificati da remoto non lo aprivano.
+# Sede A: emulatore in CI (job maestro-emulator, workflow_dispatch).
+# Sede B: stessa sequenza rieseguibile via Yoghi Remote sull'S25.
+appId: it.evoluzione.evo4
+---
+- launchApp
+- tapOn: "Altro"
+- assertVisible: "Strumenti e diagnostica"
+- tapOn: "Strumenti e diagnostica"
+- assertVisible: "Chiudi ›"
+- scrollUntilVisible:
+    element:
+      text: "Diagnostica"
+      direction: DOWN
+- assertVisible: "Diagnostica"
+- takeScreenshot: m6-altro-strumenti-aperto

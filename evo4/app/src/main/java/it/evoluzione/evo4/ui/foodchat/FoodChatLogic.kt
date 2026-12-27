@@ -388,6 +388,37 @@ data class FoodChatMealResult(
 )
 
 /**
+ * Lotto 669 (RILIEVO SESSIONE 1, 2026-12-27): id del pasto di commit
+ * DETERMINISTICO dal contenuto (data + pasto + righe pronte con nome,
+ * quantita' e valori). La persistenza del diario e' un upsert per id:
+ * un nuovo tocco su «Salva» dopo un fallimento a meta' strada
+ * RISCRIVE lo stesso pasto invece di duplicarlo.
+ */
+fun chatMealCommitId(mealDate: String, mealType: String, lines: List<FoodChatLine>): String {
+    val seed = buildString {
+        append(mealDate).append('|').append(mealType)
+        for (line in lines) {
+            if (!line.ready) continue
+            append('|').append(line.requestedName.trim()).append(':').append(line.quantityG)
+                .append(':').append(line.caloriesKcal).append(':').append(line.proteinG)
+                .append(':').append(line.carbohydrateG).append(':').append(line.fatG)
+        }
+    }
+    return java.util.UUID.nameUUIDFromBytes(seed.toByteArray(Charsets.UTF_8)).toString()
+}
+
+/**
+ * Lotto 669: testo di fallimento del SALVATAGGIO sempre visibile in
+ * chat (mai un esito silenzioso): la proposta resta aperta e Nicola
+ * puo' riprovare; il dettaglio tecnico resta minimo e onesto.
+ */
+fun commitSaveFailureText(detail: String?): String {
+    val clean = detail?.trim()?.takeIf { it.isNotEmpty() && it.length <= 80 }
+    return "Salvataggio non riuscito" + (clean?.let { " ($it)" } ?: "") +
+        ": il pasto NON e' stato salvato. La proposta e' ancora qui: tocca di nuovo «Salva» per riprovare."
+}
+
+/**
  * Costruisce il pasto da salvare: solo righe pronte (trovate o con valori a
  * mano); source «chat». I nuovi alimenti a mano tornano in [newFoods] per il
  * salvataggio nel database alimenti locale.

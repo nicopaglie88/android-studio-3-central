@@ -10,7 +10,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import java.time.LocalDate
-import java.util.UUID
 
 /** Archivio grezzo del database alimenti locale della chat (in app: SharedPreferences). */
 interface FoodChatStore {
@@ -642,17 +641,41 @@ class FoodChatViewModel(
 
     /** Conferma: salva il pasto nel diario di oggi e i nuovi alimenti nel database locale. */
     fun confirm(mealType: String) {
-        val result = buildChatMeal(UUID.randomUUID().toString(), LocalDate.now().toString(), mealType, lines)
+        // Lotto 669 (RILIEVO SESSIONE 1, 2026-12-27, build 927: «Salva»
+        // senza effetto e senza messaggi): OGNI esito del commit e'
+        // visibile in chat. (a) id DETERMINISTICO dal contenuto
+        // (chatMealCommitId): la persistenza e' un upsert, un nuovo
+        // «Salva» dopo un fallimento a meta' strada riscrive lo stesso
+        // pasto invece di duplicarlo. (b) il fallimento del commit va
+        // in parseStatus — PRIMO messaggio della conversazione — non
+        // piu' solo nella coda savedMessage (composizione 656).
+        // (c) la persistenza sta dentro try/catch: prima un'eccezione
+        // di saveMeal/writeRaw/onMealSaved uccideva la coroutine
+        // PRIMA dell'aggiornamento di stato — nessun salvataggio,
+        // nessun messaggio, proposta invariata: la firma del rilievo.
+        val today = LocalDate.now().toString()
+        val result = buildChatMeal(chatMealCommitId(today, mealType, lines), today, mealType, lines)
         if (result.meal == null) {
-            _state.value = current(result.statusText)
+            parseStatus = result.statusText
+            _state.value = current()
             return
         }
         viewModelScope.launch {
-            repository.saveMeal(result.meal)
-            if (result.newFoods.isNotEmpty()) {
-                chatFoods = mergeChatFoods(chatFoods, result.newFoods)
-                store.writeRaw(serializeChatFoods(chatFoods))
-                rebuildCatalog()
+            try {
+                repository.saveMeal(result.meal)
+                if (result.newFoods.isNotEmpty()) {
+                    chatFoods = mergeChatFoods(chatFoods, result.newFoods)
+                    store.writeRaw(serializeChatFoods(chatFoods))
+                    rebuildCatalog()
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // Proposta e righe restano intatte: Nicola vede il
+                // fallimento e puo' riprovare dallo stesso stato.
+                parseStatus = commitSaveFailureText(e.message ?: e.javaClass.simpleName)
+                _state.value = current()
+                return@launch
             }
             lines = emptyList()
             parseStatus = null
