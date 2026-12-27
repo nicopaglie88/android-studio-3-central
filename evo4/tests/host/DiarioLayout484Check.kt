@@ -48,6 +48,6 @@ fun main() {
     // (c) nessun blocco informativo iniziale; fonti solo nel pannello
     check(CHAT_INITIAL_TEXTS.none { it.contains("Database integrato") || it.contains("milioni") }) { "testi iniziali senza muro informativo: $CHAT_INITIAL_TEXTS" }
     check(CHAT_INITIAL_TEXTS.contains("Database e fonti ›")) { "link alle fonti presente in testata" }
-    check(CHAT_SOURCES_PANEL_LINES.size == 3 && CHAT_SOURCES_PANEL_LINES[0].contains("privato") && CHAT_SOURCES_PANEL_LINES[1].contains("Open Food Facts")) { "pannello fonti completo: $CHAT_SOURCES_PANEL_LINES" }
+    check(CHAT_SOURCES_PANEL_LINES.size == 5 && CHAT_SOURCES_PANEL_LINES[0].contains("privato") && CHAT_SOURCES_PANEL_LINES[1].contains("Open Food Facts") && CHAT_SOURCES_PANEL_LINES[4].contains("Gemini") && CHAT_SOURCES_PANEL_LINES[4].contains("Testo")) { "pannello fonti completo (anche Gemini testo, lotto 666): $CHAT_SOURCES_PANEL_LINES" }
     println("DiarioLayout484Check OK")
 }

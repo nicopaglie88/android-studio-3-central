@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import it.evoluzione.evo4.data.model.FoodItemRecord
 import it.evoluzione.evo4.data.repository.EvoRepository
+import it.evoluzione.evo4.ui.diario.mealTypeLabel
 import it.evoluzione.evo4.ui.home.fmtDecIT
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -443,6 +444,58 @@ class FoodChatViewModel(
             _state.value = current()
             return
         }
+        // Lotto 667 (richiesta di Nicola 2026-12-27: Gemini anche
+        // sulla chat TESTO): con chiave presente il testo libero va
+        // PRIMA a Gemini per l'interpretazione (lotto 666); senza
+        // chiave/rete o con risposta non valida si scende
+        // all'analisi locale attuale, invariata (analyzeLocal).
+        if (tryGeminiText(text, fixedMealType)) return
+        analyzeLocal(text, fixedMealType)
+    }
+
+    /**
+     * Lotto 667: tentativo Gemini sul testo. Ritorna true se la
+     * chiamata e' partita (l'esito arriva in coroutine: voci
+     * trovate -> proposta ancorata al catalogo; qualsiasi altro
+     * esito -> analyzeLocal, senza blocchi ne' messaggi tecnici).
+     * Chiave assente/non valida, fetcher non collegato o testo
+     * vuoto: false subito, analisi locale diretta.
+     */
+    private fun tryGeminiText(text: String, fixedMealType: String?): Boolean {
+        val fetcher = geminiFetcher
+        val key = normalizeGeminiKey(geminiKeyProvider())
+        val requestJson = buildGeminiTextRequestJson(text)
+        if (fetcher == null || key == null || requestJson == null) return false
+        viewModelScope.launch {
+            val json = try { fetcher.generateJson(key, requestJson) } catch (e: Exception) { null }
+            val result = parseGeminiTextResponse(json)
+            if (result.status != GeminiTextStatus.FOUND) {
+                analyzeLocal(text, fixedMealType)
+                return@launch
+            }
+            val applied = applyGeminiTextItems(result.items, catalog)
+            val detected = fixedMealType ?: detectMealInText(text).mealType
+            mealType = detected
+            mealMissing = detected == null
+            lines = applied.lines
+            parseStatus = applied.statusText + when {
+                fixedMealType != null -> " · pasto: " + mealTypeLabel(fixedMealType)
+                detected != null -> " · pasto riconosciuto: " + mealTypeLabel(detected)
+                else -> " · per quale pasto e'? Dimmelo nel messaggio (es. «pranzo …») o sceglilo prima di salvare: non lo indovino"
+            }
+            webResults = emptyList()
+            webResultsIndex = -1
+            webStatus = null
+            _state.value = current()
+            // Come nell'analisi locale: la prima riga non trovata
+            // fa partire subito la ricerca Open Food Facts.
+            val firstMissing = lines.indexOfFirst { !it.found && !it.ready }
+            if (firstMissing >= 0) searchWeb(firstMissing)
+        }
+        return true
+    }
+
+    private fun analyzeLocal(text: String, fixedMealType: String?) {
         // Passo 484: il pasto si riconosce dal testo («postworkout 50g
         // farina avena») o e' fissato dalla Lista pasti; se manca, va
         // chiesto esplicitamente, mai indovinato.

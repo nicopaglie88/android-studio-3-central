@@ -633,6 +633,7 @@ val CHAT_SOURCES_PANEL_LINES: List<String> = listOf(
     "Database pubblico: Open Food Facts — oltre 4 milioni di prodotti reali.",
     "Fonti dei valori: prima cerca nel tuo database; se manca, in Open Food Facts. I valori dalla rete entrano solo dopo la tua conferma.",
     "Foto: prima il codice a barre (Open Food Facts); se non basta, Gemini legge la foto — solo con la tua chiave salvata in Impostazioni; altrimenti la tabella viene letta sul telefono.",
+    "Testo: con la tua chiave salvata, Gemini interpreta i messaggi in linguaggio libero (alimenti e quantita'); i valori restano sempre quelli del tuo database o di Open Food Facts. Senza chiave, l'analisi del testo resta sul telefono.",
 )
 
 /**
