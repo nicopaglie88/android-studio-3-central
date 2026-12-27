@@ -112,15 +112,8 @@ fun geminiNoItemsText(): String =
  * MAI chiave e MAI contenuto del messaggio: solo metadati tecnici,
  * leggibili da remoto nelle prefs «evo4_diagnostica»/«last_gemini».
  */
-fun geminiDiagnosticRecord(
-    kind: String,
-    status: Enum<*>,
-    httpCode: Int?,
-    elapsedMs: Long,
-    model: String,
-    attempts: Int,
-): String =
-    "kind=$kind status=${status.name} http=${httpCode ?: 0} ms=$elapsedMs model=$model attempts=$attempts"
+fun geminiDiagnosticRecord(d: GeminiDiagnostic): String =
+    "kind=${d.kind} status=${d.status} http=${d.httpCode ?: 0} ms=${d.elapsedMs} model=${d.model} attempts=${d.attempts}"
 
 data class GeminiDiagnostic(
     val kind: String,

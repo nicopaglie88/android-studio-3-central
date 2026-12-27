@@ -82,10 +82,9 @@ class FoodChatViewModel(
     private var lastGeminiMeal: String? = null
     private var geminiRetryAvailable: Boolean = false
 
-    private fun recordGemini(kind: String, status: Enum<*>, httpCode: Int?, startedMs: Long, model: String, attempts: Int) {
+    private fun recordGemini(d: GeminiDiagnostic) {
         try {
-            geminiDiagnosticHook?.invoke(
-                geminiDiagnosticRecord(kind, status, httpCode, System.currentTimeMillis() - startedMs, model, attempts))
+            geminiDiagnosticHook?.invoke(geminiDiagnosticRecord(d))
         } catch (_: Exception) { /* la diagnostica non deve mai rompere la chat */ }
     }
 
@@ -267,7 +266,8 @@ class FoodChatViewModel(
             val outcome = try { fetcher.generateJson(key, requestJson, GEMINI_VISION_MODEL) }
                 catch (e: Exception) { GeminiHttpOutcome(null, null, false) }
             val result = parseGeminiResponse(outcome.body)
-            recordGemini("vision", result.status, outcome.httpCode, startedMs, GEMINI_VISION_MODEL, 1)
+            recordGemini(GeminiDiagnostic("vision", result.status.name, outcome.httpCode,
+                System.currentTimeMillis() - startedMs, GEMINI_VISION_MODEL, 1))
             if (result.status != GeminiVisionStatus.FOUND || result.proposal == null) {
                 analyzePhotoOcr(blocks, fixedMealType)
                 return@launch
@@ -523,7 +523,8 @@ class FoodChatViewModel(
                         !geminiRetryable(outcome.httpCode, outcome.timedOut, outcome.body == null)) break
                 }
                 val result = parseGeminiTextResponse(outcome.body, outcome.httpCode, outcome.timedOut)
-                recordGemini("text", result.status, outcome.httpCode, startedMs, GEMINI_TEXT_MODEL, attempts)
+                recordGemini(GeminiDiagnostic("text", result.status.name, outcome.httpCode,
+                    System.currentTimeMillis() - startedMs, GEMINI_TEXT_MODEL, attempts))
                 if (result.status != GeminiTextStatus.FOUND) {
                     // Lotto 747 (E48) + 767 (E49-b): nessun ripiego
                     // locale visibile; stato DISTINTO per causa,

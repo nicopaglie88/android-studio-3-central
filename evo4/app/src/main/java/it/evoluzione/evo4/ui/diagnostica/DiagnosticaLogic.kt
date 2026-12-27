@@ -283,17 +283,25 @@ interface DiagnosticaStore {
  * eventi restano in memoria di sessione, mai scritti) e ritorna lo
  * stato da mostrare col messaggio dichiarato.
  */
+/** Lotto 770: record tecnici da conservare nello stato dopo un salvataggio (OCR + Gemini). */
+data class DiagnosticRecords(
+    val ocrRecord: String? = null,
+    val geminiRecord: String? = null,
+)
+
 fun saveCrashPrefs(
     store: DiagnosticaStore,
     prefs: CrashPrefs,
     facts: DiagnosticFacts,
     events: List<CrashEvent>,
     message: String = "Preferenza segnalazioni salvata su questo dispositivo",
-    ocrRecord: String? = null,
-    geminiRecord: String? = null,
+    records: DiagnosticRecords = DiagnosticRecords(),
 ): DiagnosticaUiState {
     store.writeRaw(serializeCrashPrefs(prefs))
-    return buildDiagnosticaState(facts, prefs, events, ocrRecord).copy(savedMessage = message)
+    // Lotto 770: anche il record Gemini passa allo stato (prima veniva
+    // ricevuto e perso: la sezione spariva dopo un salvataggio).
+    return buildDiagnosticaState(facts, prefs, events, records.ocrRecord, records.geminiRecord)
+        .copy(savedMessage = message)
 }
 
 // --- Persistenza locale delle preferenze ---

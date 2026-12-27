@@ -5,6 +5,7 @@
 import it.evoluzione.evo4.ui.foodchat.GEMINI_READ_TIMEOUT_MS
 import it.evoluzione.evo4.ui.foodchat.GEMINI_TEXT_MODEL
 import it.evoluzione.evo4.ui.foodchat.GEMINI_VISION_MODEL
+import it.evoluzione.evo4.ui.foodchat.GeminiDiagnostic
 import it.evoluzione.evo4.ui.foodchat.GeminiTextStatus
 import it.evoluzione.evo4.ui.foodchat.buildGeminiTextRequestJson
 import it.evoluzione.evo4.ui.foodchat.geminiDiagnosticRecord
@@ -57,7 +58,7 @@ fun main() {
     check(tKey.contains("chiave")) { "testo chiave: $tKey" }
     check(setOf(tTimeout, tRate, tKey).size == 3) { "tre testi distinti" }
     // Record Diagnostica: stato/HTTP/ms/modello/tentativi, mai chiave ne' contenuto.
-    val rec = geminiDiagnosticRecord(kind = "text", status = GeminiTextStatus.TIMEOUT, httpCode = null, elapsedMs = 20123, model = GEMINI_TEXT_MODEL, attempts = 2)
+    val rec = geminiDiagnosticRecord(GeminiDiagnostic(kind = "text", status = GeminiTextStatus.TIMEOUT.name, httpCode = null, elapsedMs = 20123, model = GEMINI_TEXT_MODEL, attempts = 2))
     check(rec.contains("status=TIMEOUT") && rec.contains("ms=20123") && rec.contains("model=gemini-3.1-flash-lite") && rec.contains("attempts=2")) { "record completo: $rec" }
     check(!rec.contains("yogurt")) { "record senza contenuto del messaggio" }
     val parsed = parseGeminiDiagnostic(rec)

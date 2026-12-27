@@ -59,7 +59,7 @@ fun main() {
         override fun readRaw(): String? = raw
         override fun writeRaw(raw: String) { this.raw = raw }
     }
-    val saved = saveCrashPrefs(MemStore(), CrashPrefs(true), facts, emptyList(), "ok", ocrRecord = raw)
+    val saved = saveCrashPrefs(MemStore(), CrashPrefs(true), facts, emptyList(), "ok", records = DiagnosticRecords(ocrRecord = raw))
     check(saved.ocrLines == state.ocrLines) { "sezione OCR conservata dopo salvataggio prefs" }
     val stateNoOcr = buildDiagnosticaState(facts, CrashPrefs(), emptyList())
     check(stateNoOcr.ocrLines.single().contains("nessuna foto registrata")) { "default senza canale = dichiarato" }

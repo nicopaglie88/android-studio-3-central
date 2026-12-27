@@ -61,7 +61,7 @@ class DiagnosticaViewModel(
             store, CrashPrefs(enabled), currentFacts(), events,
             if (enabled) "Segnalazioni attivate su questo dispositivo: gli eventi restano locali, nessun invio automatico"
             else "Segnalazioni disattivate: nessun evento viene registrato",
-            ocrRecord = lastOcrRaw,
+            records = DiagnosticRecords(ocrRecord = lastOcrRaw, geminiRecord = geminiRecordProvider()),
         )
     }
 
