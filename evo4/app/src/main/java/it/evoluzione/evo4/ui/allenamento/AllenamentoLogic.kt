@@ -99,6 +99,21 @@ object GymHomeLogic {
     const val SQUARE_LABEL_H_PADDING_DP: Int = 6
     /** Diametro del LED della riga monitoraggio compatta. */
     const val MONITOR_LED_DP: Int = 9
+    /** Lotto 782 (E54, quadro C.3): quadrati sessione compatti (erano ~290 px). */
+    const val SQUARE_ICON_DP: Int = 28
+    const val SQUARE_V_PADDING_DP: Int = 10
+
+    /**
+     * Lotto 782 (E54, quadro C.3): con una seduta in corso la primaria è
+     * UNA sola — «Riprendi» (striscia in testa). La card proposta non
+     * compete: AVVIA resta visibile ma disabilitato finché la seduta
+     * non viene ripresa o chiusa.
+     */
+    fun proposalBlockedByActive(state: AllenamentoState): Boolean = state.active != null
+
+    /** Nota mostrata nella card proposta quando l'avvio è bloccato dalla seduta in corso. */
+    fun proposalBlockedText(state: AllenamentoState): String =
+        "Seduta in corso: riprendila o chiudila prima di avviarne un'altra"
 
     /** Etichetta della card proposta: mai «Oggi», sempre la rotazione. */
     fun proposalLabel(planName: String): String =

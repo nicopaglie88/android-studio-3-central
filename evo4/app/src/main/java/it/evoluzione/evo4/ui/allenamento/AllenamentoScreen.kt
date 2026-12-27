@@ -102,7 +102,7 @@ fun AllenamentoScreen(
                                 .then(if (square.type == it.evoluzione.evo4.ui.sessioni.ManualSessionType.PESI && !isActiveSquare)
                                     Modifier.border(1.dp, EvoTokens.Primary, RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)) else Modifier)
                                 .clickable { pendingSquare = square.type }
-                                .padding(vertical = 16.dp),
+                                .padding(vertical = GymHomeLogic.SQUARE_V_PADDING_DP.dp),
                             horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
                         ) {
                             val icon = when (square.iconKey) {
@@ -112,7 +112,7 @@ fun AllenamentoScreen(
                             }
                             Icon(icon, contentDescription = square.label,
                                 tint = if (isActiveSquare) EvoTokens.OnPrimary else EvoTokens.Silver,
-                                modifier = Modifier.size(36.dp))
+                                modifier = Modifier.size(GymHomeLogic.SQUARE_ICON_DP.dp))
                             Spacer(Modifier.height(6.dp))
                             // G6: margine interno dichiarato — l'etichetta
                             // (CAMMINATA) non tocca mai i bordi del quadrato.
@@ -234,9 +234,18 @@ fun AllenamentoScreen(
                         Text("Giornata scelta da te (proposta: ${theo.proposed.label})",
                             style = MaterialTheme.typography.bodySmall.copy(fontSize = AppDensity.SMALL_SP.sp), color = EvoTokens.Primary)
                     }
+                    // Lotto 782 (E54, C.3): con seduta in corso la
+                    // primaria e' «Riprendi» — AVVIA resta visibile ma
+                    // disabilitato, con la nota di blocco.
+                    val proposalBlocked = GymHomeLogic.proposalBlockedByActive(state)
+                    if (proposalBlocked) {
+                        Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
+                        Text(GymHomeLogic.proposalBlockedText(state),
+                            style = MaterialTheme.typography.bodySmall.copy(fontSize = AppDensity.SMALL_SP.sp), color = EvoTokens.Primary)
+                    }
                     Spacer(Modifier.height(AppDensity.CARD_SPACING_DP.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(AppDensity.INNER_GAP_DP.dp)) {
-                        Button(onClick = { confirmDay = effectiveDay },
+                        Button(onClick = { confirmDay = effectiveDay }, enabled = !proposalBlocked,
                             modifier = Modifier.weight(1f).height(GymHomeLogic.PROPOSAL_BUTTON_HEIGHT_DP.dp)) {
                             Text("▶ AVVIA", fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
                         }
@@ -273,7 +282,8 @@ fun AllenamentoScreen(
                         others.forEachIndexed { idx, day ->
                             if (idx > 0) Divider(color = EvoTokens.Divider)
                             Row(
-                                Modifier.fillMaxWidth().clickable { confirmDay = day }
+                                Modifier.fillMaxWidth().then(
+                                    if (GymHomeLogic.proposalBlockedByActive(state)) Modifier else Modifier.clickable { confirmDay = day })
                                     .padding(horizontal = AppDensity.CARD_PADDING_DP.dp, vertical = 12.dp),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                             ) {
