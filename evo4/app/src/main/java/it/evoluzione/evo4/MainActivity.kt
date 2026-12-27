@@ -585,35 +585,9 @@ class MainActivity : ComponentActivity() {
         storiciVmRef = storiciViewModel
         val backupViewModel = BackupViewModel(repository)
         backupVmRef = backupViewModel
-        val excelExportPrefs = getSharedPreferences("evo4_excel", MODE_PRIVATE)
-        val excelExportViewModel = it.evoluzione.evo4.ui.backup.ExcelExportViewModel(object : it.evoluzione.evo4.ui.backup.ExcelExportStore {
-            override fun readRaw(): String? = excelExportPrefs.getString("sheets", null)
-            override fun writeRaw(raw: String) {
-                excelExportPrefs.edit().putString("sheets", raw).apply()
-            }
-        })
-        val jsonSchemaPrefs = getSharedPreferences("evo4_jsonschema", MODE_PRIVATE)
-        val jsonSchemaViewModel = it.evoluzione.evo4.ui.backup.JsonSchemaViewModel(object : it.evoluzione.evo4.ui.backup.JsonSchemaStore {
-            override fun readRaw(): String? = jsonSchemaPrefs.getString("document", null)
-            override fun writeRaw(raw: String) {
-                jsonSchemaPrefs.edit().putString("document", raw).apply()
-            }
-        })
-        val importPreflightPrefs = getSharedPreferences("evo4_importpreflight", MODE_PRIVATE)
-        val importPreflightViewModel = it.evoluzione.evo4.ui.backup.ImportPreflightViewModel(object : it.evoluzione.evo4.ui.backup.ImportPreflightStore {
-            override fun readDocumentRaw(): String? = importPreflightPrefs.getString("document", null)
-            override fun writeDocumentRaw(raw: String) {
-                importPreflightPrefs.edit().putString("document", raw).apply()
-            }
-            override fun readResolutionsRaw(): String? = importPreflightPrefs.getString("resolutions", null)
-            override fun writeResolutionsRaw(raw: String) {
-                importPreflightPrefs.edit().putString("resolutions", raw).apply()
-            }
-            override fun readConfirmationRaw(): String? = importPreflightPrefs.getString("confirmation", null)
-            override fun writeConfirmationRaw(raw: String) {
-                importPreflightPrefs.edit().putString("confirmation", raw).apply()
-            }
-        }, repository)
+        val excelExportViewModel = createExcelExportViewModel(this)
+        val jsonSchemaViewModel = createJsonSchemaViewModel(this)
+        val importPreflightViewModel = createImportPreflightViewModel(this, repository)
         val aggiornamentiPrefs = getSharedPreferences("evo4_aggiornamenti", MODE_PRIVATE)
         val aggiornamentiViewModel = AggiornamentiViewModel(object : it.evoluzione.evo4.ui.aggiornamenti.OtaStore {
             override fun readDeclaredRaw(): String? = aggiornamentiPrefs.getString("declared", null)
