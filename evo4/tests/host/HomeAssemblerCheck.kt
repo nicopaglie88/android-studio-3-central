@@ -1,5 +1,6 @@
 import it.evoluzione.evo4.data.model.*
 import it.evoluzione.evo4.ui.home.*
+import it.evoluzione.evo4.ui.impostazioni.EvoSettings
 
 /**
  * Verifica host dell'assemblatore Home (aggancio Home <-> repository, passo 2026-12-19).
@@ -25,8 +26,12 @@ fun main() {
         "2026-12-18" to DayDiary("2026-12-18", listOf(meal("b", "2026-12-18", 1850.0))),
     )
     val weights = listOf("2026-12-11" to 83.0, "2026-12-14" to 82.9, "2026-12-18" to 82.4)
+    // Lotto 697 (E45): profilo esplicito per il presunto del motore nei
+    // delta settimanali; con sole totali presenti il presunto da ripiego
+    // a giorno intero coincide col totale -> delta attesi invariati.
     val st = assembleHome(HomeWeekInput(today, diaries.getValue("2026-12-18"), week, diaries, weights,
         hasAnyPlan = true, inProgressWorkout = null,
+        settings = EvoSettings(heightCm = 169, birthYear = 1988, sex = "M"),
         sync = SyncStripState(SyncKind.NOT_CONNECTED, "○ Sync non collegata · dati locali sul telefono")))
 
     val bal = st.balance as BalanceState.Ready
@@ -35,7 +40,7 @@ fun main() {
     check(steps.total == 24110.0 && steps.sourceLabel == "Health Connect" && steps.sourceTime == null) { "fonte passi onesta: $steps" }
     val trend = st.trend as TrendState.Ready
     check(trend.summary.contains("delta medio −360 kcal") && trend.summary.contains("2/7 allenamenti")) {
-        "trend: delta solo giorni con pasti+fabbisogno (-300, -420), workout 2 giorni: ${trend.summary}" }
+        "trend: delta solo giorni con pasti+presunto motore (-300, -420), workout 2 giorni: ${trend.summary}" }
     val body = st.body as BodyState.Ready
     check(body.weightKg == 82.4 && !body.stale && body.weightDateLabel == "2026-12-18") { "corpo oggi: $body" }
     check(st.hero.kind == HeroKind.REST) { "hero senza azioni dovute: ${st.hero}" }
@@ -54,6 +59,7 @@ fun main() {
         diaries.getValue("2026-12-18"), week, diaries,
         listOf("2026-12-11" to 83.0, "2026-12-13" to 82.9),
         hasAnyPlan = true, inProgressWorkout = null,
+        settings = EvoSettings(heightCm = 169, birthYear = 1988, sex = "M"),
         sync = SyncStripState(SyncKind.NOT_CONNECTED, "x")))
     val bodyOld = stOld.body as BodyState.Ready
     check(bodyOld.weightKg == 82.9 && bodyOld.stale) { "pesata fuori settimana stale: $bodyOld" }
@@ -79,5 +85,5 @@ fun main() {
     val gbEmpty = stEmpty.goalBar!!
     check(!gbEmpty.kcal.calculable && !gbEmpty.protein.calculable && gbEmpty.residualLine.contains("non calcolabile")) { "barra obiettivo vuota onesta, nessun default: $gbEmpty" }
 
-    println("HomeAssemblerCheck OK: fabbisogno da total_calories_kcal (delta -420 deficit), fonte passi Health Connect senza ora inventata, trend delta medio -360 su soli giorni con pasti+fabbisogno, 2/7 allenamenti, pesata fuori settimana stale + hero pesata mancante, precedenza seduta in corso, vuoto onesto, barra obiettivo P1-17 in Home con kcal dal fabbisogno dichiarato e proteine non calcolabili senza fonte dichiarata")
+    println("HomeAssemblerCheck OK: fabbisogno di oggi da total_calories_kcal (delta -420 deficit), fonte passi Health Connect senza ora inventata, trend delta medio -360 su soli giorni con pasti+presunto motore (lotto 697, E45), 2/7 allenamenti, pesata fuori settimana stale + hero pesata mancante, precedenza seduta in corso, vuoto onesto, barra obiettivo P1-17 in Home con kcal dal fabbisogno dichiarato e proteine non calcolabili senza fonte dichiarata")
 }

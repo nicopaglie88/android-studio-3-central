@@ -12,7 +12,10 @@ import java.time.temporal.ChronoUnit
  * agli input di [buildHome]. Nessuna dipendenza Android/Compose: verificabile
  * su host. Regole oneste (SPEC-HOME §3):
  * - fabbisogno del giorno = total_calories_kcal di oggi, se presente; mai stimato;
- * - delta settimanale solo per i giorni con SIA pasti registrati SIA fabbisogno:
+ * - delta settimanale solo per i giorni con SIA pasti registrati SIA
+ *   presunto del motore (lotto 697, E45: mai il totale Google come
+ *   fabbisogno storico; peso = ultima pesata <= data, profilo da
+ *   settings, totale solo ripiego coerente interno al motore):
  *   un giorno senza pasti non è un delta di −fabbisogno, è un dato mancante;
  * - allenamenti settimana = giorni con minuti cardio o strength > 0;
  * - fonte passi = source del record steps di oggi, tradotta per l'utente;
@@ -87,7 +90,21 @@ fun assembleHome(input: HomeWeekInput): HomeState {
     val requirement = input.today.value("total_calories_kcal")
 
     val weekDeltas = input.weekSnapshots.mapNotNull { snap ->
-        val req = snap.value("total_calories_kcal") ?: return@mapNotNull null
+        // Lotto 697 (E45): fabbisogno storico = presunto del motore
+        // (I-DAT-05, stesso motore di Dashboard/Diario/Andamento),
+        // mai il totale Google: giorno intero (1440 min), peso =
+        // ultima pesata fino a quel giorno, profilo dalle settings.
+        // Motore non calcolabile = giorno fuori dai delta (onesto).
+        val weight = input.weightHistory.lastOrNull { it.first <= snap.recordDate }?.second
+        val req = computeEnergyBalanceWithExercise(
+            weightKg = weight,
+            heightCm = input.settings.heightCm, birthYear = input.settings.birthYear,
+            sex = input.settings.sex, referenceIso = snap.recordDate,
+            nowMinutesOfDay = 1440,
+            activeKcal = snap.value("active_calories_kcal"),
+            exerciseKcal = snap.value("exercise_calories_kcal"),
+            totalKcal = snap.value("total_calories_kcal"),
+        )?.projectedKcal ?: return@mapNotNull null
         val dayDiary = input.weekDiaries[snap.recordDate] ?: return@mapNotNull null
         if (dayDiary.meals.isEmpty()) null else dayDiary.totalCaloriesKcal - req
     }
@@ -183,7 +200,10 @@ fun assembleHome(input: HomeWeekInput): HomeState {
     // dichiara l'insufficienza, nessun verdetto inventato).
     val morningSnapshots = if (input.historySnapshots.isNotEmpty()) input.historySnapshots else input.weekSnapshots
     val morningDiaries = if (input.historyDiaries.isNotEmpty()) input.historyDiaries else input.weekDiaries
-    val morning = buildMorningAnalysis(morningSnapshots, morningDiaries, todayIso)
+    val morning = buildMorningAnalysis(morningSnapshots, morningDiaries, todayIso,
+        profileHeightCm = input.settings.heightCm,
+        profileBirthYear = input.settings.birthYear,
+        profileSex = input.settings.sex)
     // Dashboard stile EVO 2.0 (passi 467-468): vista di oggi = ultimo
     // dato reale disponibile nello storico passato (35 giorni dal
     // ViewModel); vista di un altro giorno (navigazione per data) =
