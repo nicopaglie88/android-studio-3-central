@@ -59,7 +59,7 @@ check("detektBaselinePresente" in gradle and "lintBaselinePresente" in gradle, "
 check("dependsOn tasks.named('detekt')" in gradle, "build.gradle: dipendenza dal task detekt assente")
 check("dependsOn tasks.named('lintDebug')" in gradle, "build.gradle: dipendenza dal task lintDebug assente")
 check((ROOT / "app/lint-baseline.xml").exists(), "lint-baseline.xml assente: e' stata committata col lotto 745 dall'artifact CI 976 e deve restare")
-check(not (ROOT / "config/detekt/detekt-baseline.xml").exists(), "detekt-baseline.xml finta presente: le baseline si generano da un run CI reale")
+check((ROOT / "config/detekt/detekt-baseline.xml").exists(), "detekt-baseline.xml assente: e' stata committata col lotto 751 dall'artifact CI 987 e deve restare")
 lpl = complexity.get("LongParameterList", {})
 check("ignoreDefaultParameters" in lpl, "detekt.yml: LongParameterList deve usare ignoreDefaultParameters (nome valido detekt 1.23.8)")
 check("ignoreDefault" not in lpl, "detekt.yml: LongParameterList.ignoreDefault non esiste in detekt 1.23.8 (CI 983: detektBaseline FAILED per config invalida, nessuna baseline prodotta)")
@@ -68,4 +68,4 @@ if failures:
     for f in failures:
         print("FAIL:", f)
     sys.exit(1)
-print("STATIC-ANALYSIS-E28-OK (detekt 1.23.8 cablato + lint con baseline dichiarata; aggancio attivo a baseline committate; baseline da generare col job CI)")
+print("STATIC-ANALYSIS-E28-OK (detekt 1.23.8 cablato + lint con baseline dichiarata; aggancio attivo a baseline committate; baseline detekt+lint committate dai run CI 976/987)")

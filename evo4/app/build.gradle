@@ -102,7 +102,8 @@ android {
 // (config/detekt/detekt.yml, percorso dalla radice del progetto) e
 // baseline dichiarata in config/detekt/detekt-baseline.xml — percorso
 // atteso dal job CI static-analysis-baseline, che la genera con
-// «detekt --create-baseline». Baseline non ancora nel repo (vedi sopra).
+// «detekt --create-baseline». Baseline committate: lint col lotto 745
+// (artifact CI 976), detekt col lotto 751 (artifact CI 987).
 detekt {
     config.setFrom(files("$rootDir/config/detekt/detekt.yml"))
     baseline = file("$rootDir/config/detekt/detekt-baseline.xml")
