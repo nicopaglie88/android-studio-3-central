@@ -5,6 +5,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.Density
@@ -54,7 +55,13 @@ class AltroScreenshotTest {
         composeRule.onNodeWithText("Diagnostica").assertExists()
         // Secondo tocco: si richiude.
         composeRule.onNodeWithText(ALTRO_GROUP_LABEL).performTouchInput { click(center) }
-        composeRule.onNodeWithText("Apri ›").assertExists()
+        // Lotto 673 (fix test dal report CI 930): «Apri ›» compare su
+        // PIU' gruppi della pagina (5 nodi) — assertExists ne chiede
+        // esattamente 1 e fallisce sul conteggio, non sul toggle: si
+        // asserisce la presenza (>= 1), il toggle e' provato dalla
+        // scomparsa di «Diagnostica» qui sotto.
+        val apriNodes = composeRule.onAllNodesWithText("Apri ›").fetchSemanticsNodes().size
+        check(apriNodes >= 1) { "dopo la richiusura atteso >= 1 nodo «Apri ›», trovati $apriNodes" }
         composeRule.onNodeWithText("Diagnostica").assertDoesNotExist()
     }
 }
