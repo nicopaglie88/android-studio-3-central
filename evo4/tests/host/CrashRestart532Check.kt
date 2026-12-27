@@ -42,9 +42,9 @@ fun main() {
     // Nessuna causa: catena vuota, testo senza «cause:».
     val solo = GoogleHealthRawCrashGuard.crashRecord(IllegalArgumentException("da solo"), "main", 1_766_000_000_000L)
     check(
-        "senza cause: testo invariato",
+        "senza cause: testo con data/ora del record (lotto 701, E42)",
         GoogleHealthRawCrashGuard.crashRecordText(solo) ==
-            "Crash registrato: IllegalArgumentException su thread «main»: da solo",
+            "Crash registrato il 17/12/2025 20:33: IllegalArgumentException su thread «main»: da solo",
     )
     // Ciclo di cause: il cammino si ferma, mai un loop infinito.
     val a = RuntimeException("a")

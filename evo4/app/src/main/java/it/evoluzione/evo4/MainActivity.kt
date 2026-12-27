@@ -767,9 +767,16 @@ class MainActivity : ComponentActivity() {
                 // onCreate (prefs Diagnostica, chiave «last_crash»):
                 // entra in anteprima come «Ultimo errore» (redatto da
                 // Diagnostica); nessun crash registrato = null.
-                lastErrorText = it.evoluzione.evo4.data.googlehealth.GoogleHealthRawCrashGuard.crashRecordText(
-                    it.evoluzione.evo4.data.googlehealth.GoogleHealthRawCrashGuard.parseCrashRecord(
-                        diagnosticaPrefs.getString("last_crash", null))),
+                // Lotto 701 (E42): accanto al crash (con data/ora) la
+                // Diagnostica dichiara anche l'ultimo RINVIO di avvio
+                // del monitoraggio («last_deferral»), che non e' un
+                // crash e non va confuso con esso.
+                lastErrorText = listOfNotNull(
+                    it.evoluzione.evo4.data.googlehealth.GoogleHealthRawCrashGuard.crashRecordText(
+                        it.evoluzione.evo4.data.googlehealth.GoogleHealthRawCrashGuard.parseCrashRecord(
+                            diagnosticaPrefs.getString("last_crash", null))),
+                    diagnosticaPrefs.getString("last_deferral", null),
+                ).joinToString(" · ").ifEmpty { null },
             )
         }, ocrRecordProvider = {
             // Lotto 620 (E4-ter): lettura del record OCR scritto dal

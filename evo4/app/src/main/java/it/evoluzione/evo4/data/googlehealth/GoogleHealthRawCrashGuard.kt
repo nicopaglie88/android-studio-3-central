@@ -166,7 +166,13 @@ object GoogleHealthRawCrashGuard {
     /** Testo per la Diagnostica («Ultimo errore»): record assente = null, mai un errore inventato. */
     fun crashRecordText(record: LastCrashRecord?): String? {
         if (record == null) return null
-        val base = "Crash registrato: ${record.type} su thread «${record.threadName}»: ${record.message}"
+        // Lotto 701 (E42): la data/ora del record va NEL testo — un
+        // record vecchio persiste tra gli aggiornamenti e senza
+        // l'istante sembra un crash corrente (rilievo Diagnostica
+        // 2026-12-27: record FGS senza eta' visibile).
+        val whenText = java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm")
+            .format(java.time.Instant.ofEpochMilli(record.atEpochMillis).atZone(java.time.ZoneId.of("Europe/Rome")))
+        val base = "Crash registrato il $whenText: ${record.type} su thread «${record.threadName}»: ${record.message}"
         return if (record.causes.isEmpty()) base
         else base + " · cause: " + record.causes.joinToString(" <- ")
     }

@@ -33,13 +33,22 @@ class SessionMonitorRestartReceiver : BroadcastReceiver() {
         // l'avvio alla prossima apertura, in contesto foreground.
         val started = SessionMonitorService.start(context) { e ->
             try {
-                val record = it.evoluzione.evo4.data.googlehealth.GoogleHealthRawCrashGuard.crashRecord(
-                    e, "restart-receiver", System.currentTimeMillis())
-                context.getSharedPreferences("evo4_diagnostica", Context.MODE_PRIVATE).edit()
-                    .putString(
-                        "last_crash",
-                        it.evoluzione.evo4.data.googlehealth.GoogleHealthRawCrashGuard.serializeCrashRecord(record),
-                    ).commit()
+                // Lotto 701 (E42): il rinvio per prerequisito mancante
+                // NON e' un crash — va nella chiave «last_deferral»,
+                // non in «last_crash» (Diagnostica fuorviante).
+                if (SessionServiceLogic.isFgsPrerequisiteDeferral(e.message)) {
+                    context.getSharedPreferences("evo4_diagnostica", Context.MODE_PRIVATE).edit()
+                        .putString("last_deferral", SessionServiceLogic.fgsDeferralNote(System.currentTimeMillis()))
+                        .commit()
+                } else {
+                    val record = it.evoluzione.evo4.data.googlehealth.GoogleHealthRawCrashGuard.crashRecord(
+                        e, "restart-receiver", System.currentTimeMillis())
+                    context.getSharedPreferences("evo4_diagnostica", Context.MODE_PRIVATE).edit()
+                        .putString(
+                            "last_crash",
+                            it.evoluzione.evo4.data.googlehealth.GoogleHealthRawCrashGuard.serializeCrashRecord(record),
+                        ).commit()
+                }
             } catch (_: Exception) { /* la registrazione non deve mai chiudere il ricevitore */ }
         }
         prefs.edit().putBoolean(SessionServiceLogic.KEY_RESTART_PENDING, !started).apply()

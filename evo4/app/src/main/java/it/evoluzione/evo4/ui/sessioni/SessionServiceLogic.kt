@@ -146,6 +146,25 @@ object SessionServiceLogic {
     fun fgsPrerequisiteMissingNote(): String =
         "Avvio del monitoraggio rinviato: manca il permesso per il servizio in primo piano (sensori/Health Connect); verra' ritentato alla prossima apertura dell'app"
 
+    /**
+     * Lotto 701 (E42): il fallimento da prerequisito mancante e' un
+     * RINVIO atteso e gestito, NON un crash — si riconosce dal
+     * messaggio sintetico costruito da [fgsPrerequisiteMissingNote].
+     * Chi registra gli esiti (Receiver, Service) lo scrive nella
+     * chiave diagnostica «last_deferral», mai in «last_crash»: in
+     * Diagnostica un rinvio non deve presentarsi come «Crash
+     * registrato» (rilievo 2026-12-27 sulla 938).
+     */
+    fun isFgsPrerequisiteDeferral(message: String?): Boolean =
+        message == fgsPrerequisiteMissingNote()
+
+    /** Testo diagnostico del rinvio, CON data/ora (chiave «last_deferral»). */
+    fun fgsDeferralNote(atEpochMillis: Long): String {
+        val whenText = java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm")
+            .format(java.time.Instant.ofEpochMilli(atEpochMillis).atZone(java.time.ZoneId.of("Europe/Rome")))
+        return "Avvio del monitoraggio rinviato il $whenText: manca il permesso per il servizio in primo piano (sensori/Health Connect); verra' ritentato alla prossima apertura dell'app"
+    }
+
     /** Evento di sistema in parole semplici per la nota di ripartenza fallita. */
     fun restartEventLabel(action: String?): String = when (action) {
         ACTION_PACKAGE_REPLACED -> "aggiornamento dell'app"

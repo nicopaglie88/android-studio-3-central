@@ -76,6 +76,26 @@ class SessionMonitorService : Service() {
     private fun startMonitoring(nowSec: Long) {
         if (controller != null) return
         ensureChannel()
+        // Lotto 701 (E42): GUARDIA PREREQUISITO anche nel percorso
+        // interno (riavvio di sistema / START_STICKY) — prima si
+        // tentava startForeground alla cieca e il rifiuto atteso
+        // finiva registrato come «crash» in Diagnostica. Senza un
+        // permesso prerequisito concesso: rinvio dichiarato
+        // («last_deferral»), restart_pending e stop pulito.
+        val grantedNow = SessionServiceLogic.healthFgsPrerequisitePermissions()
+            .filter { androidx.core.content.ContextCompat.checkSelfPermission(this, it) == android.content.pm.PackageManager.PERMISSION_GRANTED }
+            .toSet()
+        if (!SessionServiceLogic.canStartHealthFgs(grantedNow)) {
+            try {
+                getSharedPreferences("evo4_diagnostica", MODE_PRIVATE).edit()
+                    .putString("last_deferral", SessionServiceLogic.fgsDeferralNote(System.currentTimeMillis()))
+                    .commit()
+                getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                    .putBoolean(SessionServiceLogic.KEY_RESTART_PENDING, true).apply()
+            } catch (_: Exception) { /* la diagnostica non deve mai far fallire il servizio */ }
+            stopSelf()
+            return
+        }
         // Lotto 544: startForeground PROTETTO dentro il servizio —
         // se il sistema rifiuta il FGS tipo health (SecurityException
         // provata sul campo sulla 841), il processo NON deve morire:
@@ -84,13 +104,23 @@ class SessionMonitorService : Service() {
             startForegroundWith(buildNotification("Monitoraggio attivo: in attesa dei primi campioni"))
         } catch (e: Exception) {
             try {
-                val record = it.evoluzione.evo4.data.googlehealth.GoogleHealthRawCrashGuard.crashRecord(
-                    e, "service-startforeground", System.currentTimeMillis())
                 val diag = getSharedPreferences("evo4_diagnostica", MODE_PRIVATE)
-                diag.edit().putString(
-                    "last_crash",
-                    it.evoluzione.evo4.data.googlehealth.GoogleHealthRawCrashGuard.serializeCrashRecord(record),
-                ).commit()
+                // Lotto 701 (E42): un rifiuto con prerequisito assente
+                // e' un rinvio, non un crash.
+                if (e is SecurityException && !SessionServiceLogic.canStartHealthFgs(
+                        SessionServiceLogic.healthFgsPrerequisitePermissions()
+                            .filter { androidx.core.content.ContextCompat.checkSelfPermission(this, it) == android.content.pm.PackageManager.PERMISSION_GRANTED }
+                            .toSet())) {
+                    diag.edit().putString(
+                        "last_deferral", SessionServiceLogic.fgsDeferralNote(System.currentTimeMillis())).commit()
+                } else {
+                    val record = it.evoluzione.evo4.data.googlehealth.GoogleHealthRawCrashGuard.crashRecord(
+                        e, "service-startforeground", System.currentTimeMillis())
+                    diag.edit().putString(
+                        "last_crash",
+                        it.evoluzione.evo4.data.googlehealth.GoogleHealthRawCrashGuard.serializeCrashRecord(record),
+                    ).commit()
+                }
                 getSharedPreferences(PREFS, MODE_PRIVATE).edit()
                     .putBoolean(SessionServiceLogic.KEY_RESTART_PENDING, true).apply()
             } catch (_: Exception) { /* la diagnostica non deve mai far fallire il servizio */ }
