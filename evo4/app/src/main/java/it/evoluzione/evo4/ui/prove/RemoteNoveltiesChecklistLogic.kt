@@ -1,10 +1,10 @@
 package it.evoluzione.evo4.ui.prove
 
 /**
- * CHECKLIST DI VERIFICA REMOTA DELLE NOVITA' 784-876 (passo 475,
- * estesa ai passi 478, 480, 481, 482, 483, 484, 485 e 492, al lotto 509 con le novita' 816-822 e misure corpo, al lotto 512 con le novita' 825 (innesco storico CORPO dai lotti 510/511), al lotto 529 con le novita' 826 (rinnovo sessione su Aggiorna, ripartenza monitoraggio, LED coerenti col valore, lotti 514-517), 835 (Home torna a oggi, import PDF veri, lotti 518-521) e scelta giorno (scheda teorica e cambio giornata, lotti 527/528) e al lotto 537 con le novita' 838 (nome scheda dal file PDF, lotto 531; ripartenza monitoraggio senza crash e registro con catena cause, lotto 532), 839 (elimina scheda con conteggi per scheda, lotto 533; reset data Diario alla ripresa, lotto 534) e 840 (avvio PESI con scelta unica manuale/giornata, lotto 535; apertura scheda con pausa, pesi e storico per esercizio, lotto 536) e al lotto 541 con le novita' 841 (eliminazione seduta con propagazione, lotto 539; eliminazione giornata esplicita ed elimina scheda anche dalla lista, lotti 539/540; peso diretto numerico in seduta, lotto 540) e al lotto 548 con le novita' 846 (guardia prerequisito permesso prima dell'avvio del monitoraggio, rinvio con restart_pending e startForeground protetto, lotto 544) e 848 (fix raddoppio import PDF sul file vero nuova.pdf, lotto 545; motore dispendio completato con riscontro Katch-McArdle e vita opzionale nel profilo, lotto 546; Home dal motore in tempo reale con obiettivo Diario automatico, lotto 547 — voci 848 preparate per la build che le contiene) e al lotto 552 con la novita' 850 (profilo con altezza 169 cm precompilata e confermata da Nicola, lotto 550; check motore/dashboard allineati ai valori reali, lotto 551 — voce 850 preparata per la build che la contiene) e al lotto 559 con la novita' 856 (CORPO che si aggiorna da Neon: sorgente remota del repository e del worker con sessione risolta e rinnovata a ogni lettura, lotto 558 — voce 856 preparata per la build che la contiene) e al lotto 561 con la novita' 857 (Home: solo CORPO usa l'ultimo valore, le altre sezioni mostrano solo il giorno in vista, lotto 560 — voce 857 preparata per la build che la contiene) e al lotto 588 con le novita' 872 (pacchetto Dashboard: pagina dal tasto centrale, Prossima azione in Allenamento, obiettivi macro modificabili, lotti 582-584) e 873 (foto etichetta nutrizionale in chat, lotti 585/586; celle Peso/Passi/Distanza della Dashboard toccabili verso il dettaglio, lotto 587 — voci 873 preparate per la build che le contiene); preparazione alla
+ * CHECKLIST DI VERIFICA REMOTA DELLE NOVITA' 784-964 (passo 475,
+ * estesa ai passi 478, 480, 481, 482, 483, 484, 485 e 492, al lotto 509 con le novita' 816-822 e misure corpo, al lotto 512 con le novita' 825 (innesco storico CORPO dai lotti 510/511), al lotto 529 con le novita' 826 (rinnovo sessione su Aggiorna, ripartenza monitoraggio, LED coerenti col valore, lotti 514-517), 835 (Home torna a oggi, import PDF veri, lotti 518-521) e scelta giorno (scheda teorica e cambio giornata, lotti 527/528) e al lotto 537 con le novita' 838 (nome scheda dal file PDF, lotto 531; ripartenza monitoraggio senza crash e registro con catena cause, lotto 532), 839 (elimina scheda con conteggi per scheda, lotto 533; reset data Diario alla ripresa, lotto 534) e 840 (avvio PESI con scelta unica manuale/giornata, lotto 535; apertura scheda con pausa, pesi e storico per esercizio, lotto 536) e al lotto 541 con le novita' 841 (eliminazione seduta con propagazione, lotto 539; eliminazione giornata esplicita ed elimina scheda anche dalla lista, lotti 539/540; peso diretto numerico in seduta, lotto 540) e al lotto 548 con le novita' 846 (guardia prerequisito permesso prima dell'avvio del monitoraggio, rinvio con restart_pending e startForeground protetto, lotto 544) e 848 (fix raddoppio import PDF sul file vero nuova.pdf, lotto 545; motore dispendio completato con riscontro Katch-McArdle e vita opzionale nel profilo, lotto 546; Home dal motore in tempo reale con obiettivo Diario automatico, lotto 547 — voci 848 preparate per la build che le contiene) e al lotto 552 con la novita' 850 (profilo con altezza 169 cm precompilata e confermata da Nicola, lotto 550; check motore/dashboard allineati ai valori reali, lotto 551 — voce 850 preparata per la build che la contiene) e al lotto 559 con la novita' 856 (CORPO che si aggiorna da Neon: sorgente remota del repository e del worker con sessione risolta e rinnovata a ogni lettura, lotto 558 — voce 856 preparata per la build che la contiene) e al lotto 561 con la novita' 857 (Home: solo CORPO usa l'ultimo valore, le altre sezioni mostrano solo il giorno in vista, lotto 560 — voce 857 preparata per la build che la contiene) e al lotto 588 con le novita' 872 (pacchetto Dashboard: pagina dal tasto centrale, Prossima azione in Allenamento, obiettivi macro modificabili, lotti 582-584) e 873 (foto etichetta nutrizionale in chat, lotti 585/586; celle Peso/Passi/Distanza della Dashboard toccabili verso il dettaglio, lotto 587 — voci 873 preparate per la build che le contiene) e al lotto 734 con il riallineamento alla build 964 (voci NOV-964 per Diario forma corrente E21/E23, Gemini sul testo E20/E27, superfici essenziali E40, rinvio FGS E42, motore energia E43/E44/E45, FCmax Tanaka E46; attesi NOV-802 e NOV-885 corretti sulle forme correnti); preparazione alla
  * prossima sessione remota concordata sul S25).
- * - elenca SOLO le novita' chiuse su host nelle release 784-876 che
+ * - elenca SOLO le novita' chiuse su host nelle release 784-964 che
  *   restano dichiarate «non provate» nel cancello di release: cosa
  *   guardare a vista sul dispositivo e cosa deve risultare;
  * - una voce risulta verificata SOLO se il suo id viene dichiarato
@@ -140,9 +140,9 @@ val RemoteNoveltiesChecklist: List<RemoteNoveltyItem> = listOf(
     RemoteNoveltyItem(
         itemId = "NOV-802-DIARIO6",
         release = "EVO4-802",
-        title = "Nuovo layout Diario: riepilogo a 6 pasti e Aggiungi pasto a due opzioni",
-        whatToCheck = "Aprire il Diario: guardare il riepilogo pasti e toccare «+ Aggiungi pasto», poi provare la chat con «postworkout 50g farina avena» e la Lista pasti",
-        expected = "La pagina mostra in alto solo il tasto grande «+ Aggiungi pasto» e il RIEPILOGO PASTI con i sei pasti in ordine (Colazione, Postworkout, Pranzo, Spuntino, Cena, Prenanna), somme per pasto e TOTALE GIORNATA; la chat riconosce il pasto Postworkout e usa i 50 g scritti senza richiederli; la Lista pasti offre per ogni pasto Manuale, Codice a barre e Chat; nessun blocco informativo in testa alla chat (le fonti stanno sotto «Database e fonti ›»)",
+        title = "Diario: riepilogo a 6 pasti che sceglie il pasto (forma corrente E21/E23, riallineata al lotto 734)",
+        whatToCheck = "Aprire il Diario: guardare il riepilogo pasti, toccare una riga pasto, poi provare la chat con «postworkout 50g farina avena»",
+        expected = "Sotto «Oggi» e la riga calorie consumate/obiettivo stanno le sei righe pasto in ordine (Colazione, Postworkout, Pranzo, Spuntino, Cena, Prenanna) con somme per pasto e TOTALE GIORNATA intera sopra le barre di sistema; il pannello chat e' aperto subito sotto il riepilogo (forma corrente E21/E23: niente tasto «+ Aggiungi pasto» ne' modulo separato, superati); il tocco su una riga sceglie quel pasto per l'inserimento; la chat riconosce il pasto Postworkout e usa i 50 g scritti senza richiederli; nessun blocco informativo in testa alla chat (le fonti stanno sotto «Database e fonti ›» chiuso in fondo)",
     ),
     RemoteNoveltyItem(
         itemId = "NOV-804-DIARIO-INPUT",
@@ -449,8 +449,8 @@ val RemoteNoveltiesChecklist: List<RemoteNoveltyItem> = listOf(
         itemId = "NOV-885-ALLENAMENTO-PALESTRA",
         release = "EVO4-885+",
         title = "Allenamento ridisegnato: quadrati in cima, proposta unica, monitoraggio compatto",
-        whatToCheck = "Aprire Allenamento (screenshot remoto): ordine della pagina, card proposta, lista altre giornate, riga monitoraggio, riga Gestione in fondo; in Schede guardare la riga esercizio e le azioni Elimina scheda",
-        expected = "In cima i TRE quadrati PESI/CARDIO/CAMMINATA interi (CAMMINATA non tocca il bordo); UNA sola card proposta con etichetta «Prossima giornata della scheda» (mai «Oggi» con un altro nome-giorno), AVVIA e Cambia giornata alla stessa altezza su una riga; sotto, le altre giornate in righe compatte avviabili; monitoraggio in una riga (LED + attivo/fermo + Avvia/Ferma), senza muro di testo tecnico; in fondo «Gestione: Schede e esercizi». In Schede: «rimuovi» intero su una riga e «Elimina scheda» presente UNA sola volta (lotti 607 e 609, correzioni G1/G2/G3/G6/G7)",
+        whatToCheck = "Aprire Allenamento (screenshot remoto): ordine della pagina, card proposta, riga monitoraggio, voce «Altro ›» in fondo (altre giornate, ultime sedute e Gestione stanno dietro di lei dal lotto 729/E40-b); in Schede guardare la riga esercizio e le azioni Elimina scheda",
+        expected = "In cima i TRE quadrati PESI/CARDIO/CAMMINATA interi (CAMMINATA non tocca il bordo); UNA sola card proposta con etichetta «Prossima giornata della scheda» (mai «Oggi» con un altro nome-giorno), AVVIA e Cambia giornata alla stessa altezza su una riga; monitoraggio in una riga (LED + attivo/fermo + Avvia/Ferma), senza muro di testo tecnico; in fondo la sola voce «Altro ›», che apre altre giornate in righe compatte avviabili, ultime sedute e «Gestione: Schede e esercizi» (spostamento E40-b, lotto 729: nulla rimosso). In Schede: «rimuovi» intero su una riga e «Elimina scheda» presente UNA sola volta (lotti 607 e 609, correzioni G1/G2/G3/G6/G7)",
     ),
     RemoteNoveltyItem(
         itemId = "NOV-886-SEDUTA-PALESTRA",
@@ -458,6 +458,62 @@ val RemoteNoveltiesChecklist: List<RemoteNoveltyItem> = listOf(
         title = "Seduta palestra: esercizio corrente, serie compatte, pausa e ultima volta",
         whatToCheck = "Aprire una seduta di scheda (screenshot remoto): testata, card dell'esercizio corrente, righe serie, completamento di una serie, lista A seguire e fondo pagina",
         expected = "Testata con data in italiano, barra di progresso e «n/N serie», riga viva con battito, tempo seduta e — dopo un ✓ — conto alla rovescia della pausa con +30s e Salta; esercizio corrente in card evidenziata con nome e contatore su righe separate (mai «appoggio0/3»), riga Target e riga Ultima volta (o «prima volta in EVO»); serie su UNA riga con stepper kg (±2,5) e reps (±1), tocco sul valore per l'inserimento diretto e grande ✓ tondo; kg/reps precaricati dall'ultima volta o dalla serie precedente; esercizi successivi compatti in «A SEGUIRE» toccabili; Chiudi seduta e Annulla affiancati con spazio libero sotto, mai coperti dalla barra (lotto 608, correzioni G4/G5)",
+    ),
+    RemoteNoveltyItem(
+        itemId = "NOV-964-DIARIO-FASCIA",
+        release = "EVO4-964",
+        title = "Diario: pannello aperto subito sul pasto della fascia oraria (E21/E23, lotti 679 e 732)",
+        whatToCheck = "Aprire il Diario a un'ora nota (es. pomeriggio) senza toccare nulla e guardare quale pasto e' selezionato nel pannello chat",
+        expected = "Il pannello chat e' visibile subito sotto il riepilogo, aperto sul pasto della fascia oraria corrente (pomeriggio = Spuntino), mai sull'ultimo pasto usato in una sessione precedente; la barra TOTALE GIORNATA si legge per intero sopra la barra di sistema anche a barra a scomparsa nascosta",
+    ),
+    RemoteNoveltyItem(
+        itemId = "NOV-964-GEMINI-TESTO",
+        release = "EVO4-964",
+        title = "Chat alimenti: Gemini analizza anche il testo, con attesa visibile (E20/E27, lotti 666 e 685/686)",
+        whatToCheck = "Nella chat del Diario scrivere «Skyr lidl 25g proteine 200g post workout» e inviare, guardando lo stato durante l'attesa",
+        expected = "Compare subito lo stato «Analisi in corso» (mai invio muto); la proposta e' UNA riga «skyr lidl» 200 g nel pasto Postworkout (il descrittore «25g proteine» non diventa un alimento e le quantita' non si scambiano); con chiave Gemini la proposta arriva da Gemini, senza chiave/rete resta il ripiego locale dichiarato",
+    ),
+    RemoteNoveltyItem(
+        itemId = "NOV-964-DASHBOARD-ESSENZIALE",
+        release = "EVO4-964",
+        title = "Dashboard essenziale: Bilancio a 2 celle, macro nel dettaglio (E40-a, lotto 727)",
+        whatToCheck = "Aprire la Dashboard: guardare il riquadro Bilancio e provare a scorrere la pagina; toccare il Bilancio per il dettaglio",
+        expected = "La Dashboard sta in un unico piano SENZA scorrimento; il Bilancio mostra delta numerico e barra lineare con due sole celle (la cella duplicata «Assunte» e il sottotitolo esplicativo non ci sono piu'); i macro non sono in facciata ma restano nel Diario e nel dettaglio a tocco sul Bilancio (spostamento dichiarato, nulla perso)",
+    ),
+    RemoteNoveltyItem(
+        itemId = "NOV-964-DIARIO-ESSENZIALE",
+        release = "EVO4-964",
+        title = "Diario essenziale: testa in una riga (E40-c, lotto 728)",
+        whatToCheck = "Aprire il Diario e guardare la testa della pagina sopra le righe pasto",
+        expected = "La testa e' UNA riga sola «Oggi · consumate/obiettivo»; l'etichetta «RIEPILOGO PASTI» non c'e' piu' (le righe pasto si spiegano da sole); righe pasto, pannello chat e TOTALE sono invariati e raggiungibili come prima",
+    ),
+    RemoteNoveltyItem(
+        itemId = "NOV-964-ALLENAMENTO-ALTRO",
+        release = "EVO4-964",
+        title = "Allenamento essenziale: secondarie dietro «Altro ›» (E40-b, lotto 729)",
+        whatToCheck = "Aprire Allenamento, scorrere in fondo e toccare «Altro ›»; avviare una giornata da li' e guardare il dialogo di conferma",
+        expected = "In facciata restano quadrati, proposta e monitoraggio; «Altre giornate», «Ultime sedute» e «Gestione: Schede e esercizi» si aprono da «Altro ›» (un tocco in piu', dichiarato) e «Nascondi ‹» le richiude; il dialogo «Iniziare la giornata?» e' uno solo per ogni avvio, mai duplicato",
+    ),
+    RemoteNoveltyItem(
+        itemId = "NOV-964-FGS-RINVIO",
+        release = "EVO4-964",
+        title = "Monitoraggio: un rifiuto di sistema del FGS e' un rinvio, mai un crash (E42, lotti 701 e 731)",
+        whatToCheck = "In Diagnostica leggere le voci di monitoraggio dopo una ripartenza con prerequisito mancante o un rifiuto di sistema «Starting FGS with type health»",
+        expected = "Il rifiuto compare come RINVIO GESTITO con data/ora e il messaggio di sistema conservato (chiave last_deferral), mai come «Crash registrato»; il monitoraggio ritenta in foreground alla prossima apertura dell'app; i crash veri restano registrati come crash con data/ora",
+    ),
+    RemoteNoveltyItem(
+        itemId = "NOV-964-MOTORE-OBIETTIVO",
+        release = "EVO4-964",
+        title = "Motore energia unico: obiettivo Diario = Dashboard, kcal sessioni contate (E43/E44/E45, lotti 692-700)",
+        whatToCheck = "Confrontare l'obiettivo kcal del Diario con quello della Dashboard per oggi, e il delta Bilancio dopo una seduta con kcal registrate",
+        expected = "Diario e Dashboard mostrano lo STESSO obiettivo: il presunto del motore (BMR dal Profilo + attive efficaci, comprese le kcal delle sessioni); il totale Google non e' mai usato come obiettivo/fabbisogno in nessuna superficie; senza Profilo l'energia si dichiara NON calcolabile invece di inventare un numero",
+    ),
+    RemoteNoveltyItem(
+        itemId = "NOV-964-FCMAX-TANAKA",
+        release = "EVO4-964",
+        title = "Zone cardio con FCmax di Tanaka 208-0,7xeta' (E46, lotto 695)",
+        whatToCheck = "Aprire il dettaglio cardio/zone e confrontare la FCmax stimata con l'eta' del Profilo (38 anni -> 181)",
+        expected = "La FCmax stimata segue Tanaka (208-0,7xeta': 38 anni = 181 bpm) e le zone sono calcolate su quella; nessun testo in app cita piu' la formula 220-eta'",
     ),
 )
 
@@ -495,11 +551,11 @@ fun buildRemoteNoveltiesState(declaredVerifiedIds: List<String>): RemoteNoveltie
         allVerified = all,
         statusText = when {
             verified.isEmpty() ->
-                "Verifica remota novita' 784-878: ${RemoteNoveltiesChecklist.size} voci preparate, 0 verificate a vista — tutte NON provate sul dispositivo, mai presunte"
+                "Verifica remota novita' 784-964: ${RemoteNoveltiesChecklist.size} voci preparate, 0 verificate a vista — tutte NON provate sul dispositivo, mai presunte"
             all ->
-                "Verifica remota novita' 784-878: tutte le ${verified.size} voci dichiarate verificate a vista sul dispositivo"
+                "Verifica remota novita' 784-964: tutte le ${verified.size} voci dichiarate verificate a vista sul dispositivo"
             else ->
-                "Verifica remota novita' 784-878: ${verified.size}/${RemoteNoveltiesChecklist.size} voci dichiarate verificate a vista; le altre restano NON provate, mai presunte"
+                "Verifica remota novita' 784-964: ${verified.size}/${RemoteNoveltiesChecklist.size} voci dichiarate verificate a vista; le altre restano NON provate, mai presunte"
         },
     )
 }
