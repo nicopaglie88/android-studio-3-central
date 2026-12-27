@@ -30,7 +30,7 @@ complexity:
     active: true
     functionThreshold: 6
     constructorThreshold: 7
-    ignoreDefault: false
+    ignoreDefaultParameters: false
   TooManyFunctions:
     active: true
     thresholdInFiles: 30

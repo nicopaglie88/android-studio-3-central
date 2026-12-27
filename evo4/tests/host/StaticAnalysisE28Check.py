@@ -58,8 +58,11 @@ check("verifyRoborazziDebug" in gradle and "assembleDebug" in gradle, "build.gra
 check("detektBaselinePresente" in gradle and "lintBaselinePresente" in gradle, "build.gradle: aggancio non condizionato all'esistenza delle baseline")
 check("dependsOn tasks.named('detekt')" in gradle, "build.gradle: dipendenza dal task detekt assente")
 check("dependsOn tasks.named('lintDebug')" in gradle, "build.gradle: dipendenza dal task lintDebug assente")
-check(not (ROOT / "app/lint-baseline.xml").exists(), "lint-baseline.xml finta presente: le baseline si generano da un run CI reale")
+check((ROOT / "app/lint-baseline.xml").exists(), "lint-baseline.xml assente: e' stata committata col lotto 745 dall'artifact CI 976 e deve restare")
 check(not (ROOT / "config/detekt/detekt-baseline.xml").exists(), "detekt-baseline.xml finta presente: le baseline si generano da un run CI reale")
+lpl = complexity.get("LongParameterList", {})
+check("ignoreDefaultParameters" in lpl, "detekt.yml: LongParameterList deve usare ignoreDefaultParameters (nome valido detekt 1.23.8)")
+check("ignoreDefault" not in lpl, "detekt.yml: LongParameterList.ignoreDefault non esiste in detekt 1.23.8 (CI 983: detektBaseline FAILED per config invalida, nessuna baseline prodotta)")
 
 if failures:
     for f in failures:
