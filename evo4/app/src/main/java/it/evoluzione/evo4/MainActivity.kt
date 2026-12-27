@@ -589,81 +589,11 @@ class MainActivity : ComponentActivity() {
         val misurePersViewModel = createMisurePersViewModel(this)
         val pianificazioneViewModel = createPianificazioneViewModel(this, repository)
         val sostituzioniViewModel = createSostituzioniViewModel(this)
-        val cardioPrefs = getSharedPreferences("evo4_cardio", MODE_PRIVATE)
-        val cardioViewModel = CardioViewModel(object : CardioStore {
-            override fun readRaw(): String? = cardioPrefs.getString("sessions", null)
-            override fun writeRaw(raw: String) {
-                cardioPrefs.edit().putString("sessions", raw).apply()
-            }
-        }, object : CardioRefStore {
-            override fun readRefRaw(): String? = cardioPrefs.getString("maxhr", null)
-            override fun writeRefRaw(raw: String) {
-                cardioPrefs.edit().putString("maxhr", raw).apply()
-            }
-        })
-        val ocrPrefs = getSharedPreferences("evo4_ocr", MODE_PRIVATE)
-        val ocrViewModel = OcrViewModel(object : OcrStore {
-            override fun readRaw(): String? = ocrPrefs.getString("candidates", null)
-            override fun writeRaw(raw: String) {
-                ocrPrefs.edit().putString("candidates", raw).apply()
-            }
-        }, object : OcrLinesStore {
-            override fun readLinesRaw(): String? = ocrPrefs.getString("unrecognized", null)
-            override fun writeLinesRaw(raw: String) {
-                ocrPrefs.edit().putString("unrecognized", raw).apply()
-            }
-        })
-        val ocrLabelPrefs = getSharedPreferences("evo4_ocrlabel", MODE_PRIVATE)
-        val ocrLabelViewModel = OcrLabelViewModel(object : OcrLabelStore {
-            override fun readRaw(): String? = ocrLabelPrefs.getString("candidate", null)
-            override fun writeRaw(raw: String) {
-                ocrLabelPrefs.edit().putString("candidate", raw).apply()
-            }
-        }, object : OcrLabelLinesStore {
-            override fun readLinesRaw(): String? = ocrLabelPrefs.getString("unrecognized", null)
-            override fun writeLinesRaw(raw: String) {
-                ocrLabelPrefs.edit().putString("unrecognized", raw).apply()
-            }
-        })
-        val barcodePrefs = getSharedPreferences("evo4_barcode", MODE_PRIVATE)
-        val barcodeViewModel = BarcodeViewModel(object : BarcodeStore {
-            override fun readCatalogRaw(): String? = barcodePrefs.getString("catalog", null)
-            override fun writeCatalogRaw(raw: String) {
-                barcodePrefs.edit().putString("catalog", raw).apply()
-            }
-        }, object : BarcodeScansStore {
-            override fun readScansRaw(): String? = barcodePrefs.getString("scans", null)
-            override fun writeScansRaw(raw: String) {
-                barcodePrefs.edit().putString("scans", raw).apply()
-            }
-        })
-        val foodSearchPrefs = getSharedPreferences("evo4_foodsearch", MODE_PRIVATE)
-        val foodSearchViewModel = FoodSearchViewModel(object : FoodSearchStore {
-            override fun readRaw(): String? = foodSearchPrefs.getString("favorites", null)
-            override fun writeRaw(raw: String) {
-                foodSearchPrefs.edit().putString("favorites", raw).apply()
-            }
-        }, object : FoodSearchRecentsStore {
-            override fun readRecentsRaw(): String? = foodSearchPrefs.getString("recents", null)
-            override fun writeRecentsRaw(raw: String) {
-                foodSearchPrefs.edit().putString("recents", raw).apply()
-            }
-        }, catalogProvider = {
-            // Catalogo locale dichiarato: alimenti associati ai codici barcode
-            // su questo dispositivo, valori per 100 g come dichiarati in etichetta.
-            parseBarcodeCatalog(barcodePrefs.getString("catalog", null)).map { f ->
-                it.evoluzione.evo4.data.model.FoodItemRecord(
-                    foodName = f.name,
-                    quantity = 100.0,
-                    quantityUnit = "g",
-                    caloriesKcal = f.nutrients.kcalPer100,
-                    proteinG = f.nutrients.proteinG,
-                    carbohydrateG = f.nutrients.carbsG,
-                    fatG = f.nutrients.fatG,
-                    fiberG = f.nutrients.fiberG,
-                    brand = null)
-            }
-        })
+        val cardioViewModel = createCardioViewModel(this)
+        val ocrViewModel = createOcrViewModel(this)
+        val ocrLabelViewModel = createOcrLabelViewModel(this)
+        val barcodeViewModel = createBarcodeViewModel(this)
+        val foodSearchViewModel = createFoodSearchViewModel(this)
         val weightLossViewModel = createWeightLossViewModel(this)
         val chartsViewModel = createChartsViewModel(this)
         val hcGranularityViewModel = createHcGranularityViewModel(this)
