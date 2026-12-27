@@ -48,6 +48,7 @@ extracted = {
     "FoodChatWiring.kt": ["createFoodChatViewModel"],
     "FoodToolsWiring.kt": ["createCardioViewModel", "createOcrViewModel", "createOcrLabelViewModel", "createBarcodeViewModel", "createFoodSearchViewModel"],
     "AccountAuthWiring.kt": ["createAccountViewModel"],
+    "SettingsWiring.kt": ["createImpostazioniViewModel", "createSettingsGroupsViewModel"],
     "TechnicalToolsWiring.kt": ["createAccessibilityViewModel", "createPersonalizationViewModel", "createPerceivedLoadViewModel", "createFormulasViewModel", "createSyncStatusViewModel", "createChatGuideViewModel", "createScreenshotQaViewModel", "createMasterFlowsViewModel", "createAcceptanceGatesViewModel", "createWidgetShortcutsViewModel", "createChecklistEvidenceViewModel", "createDeviceTestReadinessViewModel", "createRemoteNoveltiesViewModel", "createMealCopyViewModel"],
 }
 for fname, symbols in extracted.items():

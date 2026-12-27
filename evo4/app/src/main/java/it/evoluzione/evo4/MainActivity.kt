@@ -160,8 +160,6 @@ import it.evoluzione.evo4.ui.sostituzioni.SostituzioniStore
 import it.evoluzione.evo4.ui.sostituzioni.SostituzioniViewModel
 import it.evoluzione.evo4.ui.impostazioni.ImpostazioniScreen
 import it.evoluzione.evo4.ui.impostazioni.ImpostazioniViewModel
-import it.evoluzione.evo4.ui.impostazioni.SettingsStore
-import it.evoluzione.evo4.ui.impostazioni.SettingsGroupsStore
 import it.evoluzione.evo4.ui.impostazioni.SettingsGroupsViewModel
 import it.evoluzione.evo4.ui.backup.BackupScreen
 import it.evoluzione.evo4.ui.backup.BackupViewModel
@@ -611,24 +609,8 @@ class MainActivity : ComponentActivity() {
         val remoteNoveltiesViewModel = createRemoteNoveltiesViewModel(this)
         val mealCopyViewModel = createMealCopyViewModel(this)
         val accountViewModel = createAccountViewModel(this, ghRawHolder, repoHolder, neonHolder)
-        val settingsPrefs = getSharedPreferences("evo4_settings", MODE_PRIVATE)
-        val impostazioniViewModel = ImpostazioniViewModel(object : SettingsStore {
-            override fun readRaw(): String? = settingsPrefs.getString("settings", null)
-            override fun writeRaw(raw: String) {
-                settingsPrefs.edit().putString("settings", raw).apply()
-            }
-        })
-        val settingsGroupsPrefs = getSharedPreferences("evo4_gruppi_impostazioni", MODE_PRIVATE)
-        val settingsGroupsViewModel = SettingsGroupsViewModel(object : SettingsGroupsStore {
-            override fun readStatesRaw(): String? = settingsGroupsPrefs.getString("states", null)
-            override fun writeStatesRaw(raw: String) {
-                settingsGroupsPrefs.edit().putString("states", raw).apply()
-            }
-            override fun readQueryRaw(): String? = settingsGroupsPrefs.getString("query", null)
-            override fun writeQueryRaw(raw: String) {
-                settingsGroupsPrefs.edit().putString("query", raw).apply()
-            }
-        })
+        val impostazioniViewModel = createImpostazioniViewModel(this)
+        val settingsGroupsViewModel = createSettingsGroupsViewModel(this)
         val pkgInfo = try {
             packageManager.getPackageInfo(packageName, 0)
         } catch (e: Exception) {
