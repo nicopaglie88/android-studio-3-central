@@ -195,32 +195,9 @@ class MainActivity : ComponentActivity() {
     @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // Passo 406: registro dell'ultimo crash — un gestore di
-        // default che CONSERVA (commit sincrono) tipo/messaggio/
-        // thread/istante dell'eccezione non catturata nelle prefs
-        // Diagnostica e poi delega al gestore precedente: un nuovo
-        // crash lascia il dato del guasto leggibile in Diagnostica
-        // al riavvio, invece di sparire senza traccia (guasto provato
-        // sul campo il 2026-12-23: chiusura istantanea senza errori).
-        val crashPrefs = getSharedPreferences("evo4_diagnostica", MODE_PRIVATE)
-        val previousCrashHandler = Thread.getDefaultUncaughtExceptionHandler()
-        Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
-            try {
-                val record = it.evoluzione.evo4.data.googlehealth.GoogleHealthRawCrashGuard.crashRecord(
-                    throwable, thread.name, System.currentTimeMillis())
-                crashPrefs.edit().putString(
-                    "last_crash",
-                    it.evoluzione.evo4.data.googlehealth.GoogleHealthRawCrashGuard.serializeCrashRecord(record),
-                ).commit()
-            } catch (_: Exception) {
-                // Il registro non deve mai impedire la chiusura gestita.
-            }
-            if (previousCrashHandler != null) {
-                previousCrashHandler.uncaughtException(thread, throwable)
-            } else {
-                throw throwable
-            }
-        }
+        // Passo 406 (lotto 752, E30-a: estratto in CrashHandlerWiring,
+        // comportamento invariato): registro dell'ultimo crash.
+        CrashHandlerWiring.install(this)
         // Lotto 558: ensurer di sessione del repository, assegnato
         // piu' sotto quando il client Auth esiste; i provider della
         // sorgente remota lo leggono A OGNI LETTURA (mai alla
