@@ -599,117 +599,20 @@ class MainActivity : ComponentActivity() {
         val hcGranularityViewModel = createHcGranularityViewModel(this)
         val hcHistorySyncViewModel = createHcHistorySyncViewModel(this)
         val freshnessViewModel = createFreshnessViewModel(this)
-        val a11yPrefs = getSharedPreferences("evo4_accessibilita", MODE_PRIVATE)
-        val accessibilityViewModel = AccessibilityViewModel(object : AccessibilityStore {
-            override fun readThemeRaw(): String? = a11yPrefs.getString("theme", null)
-            override fun writeThemeRaw(raw: String) { a11yPrefs.edit().putString("theme", raw).apply() }
-            override fun readIconRaw(): String? = a11yPrefs.getString("icon", null)
-            override fun writeIconRaw(raw: String) { a11yPrefs.edit().putString("icon", raw).apply() }
-            override fun readPairsRaw(): String? = a11yPrefs.getString("pairs", null)
-            override fun writePairsRaw(raw: String) { a11yPrefs.edit().putString("pairs", raw).apply() }
-            override fun readTargetsRaw(): String? = a11yPrefs.getString("targets", null)
-            override fun writeTargetsRaw(raw: String) { a11yPrefs.edit().putString("targets", raw).apply() }
-            override fun readSamplesRaw(): String? = a11yPrefs.getString("samples", null)
-            override fun writeSamplesRaw(raw: String) { a11yPrefs.edit().putString("samples", raw).apply() }
-            override fun readScaleRaw(): String? = a11yPrefs.getString("scale", null)
-            override fun writeScaleRaw(raw: String) { a11yPrefs.edit().putString("scale", raw).apply() }
-        })
-        val persPrefs = getSharedPreferences("evo4_personalizzazione", MODE_PRIVATE)
-        val personalizationViewModel = PersonalizationViewModel(object : PersonalizationStore {
-            override fun readThemeRaw(): String? = persPrefs.getString("theme", null)
-            override fun writeThemeRaw(raw: String) { persPrefs.edit().putString("theme", raw).apply() }
-            override fun readDensityRaw(): String? = persPrefs.getString("density", null)
-            override fun writeDensityRaw(raw: String) { persPrefs.edit().putString("density", raw).apply() }
-            override fun readHapticsRaw(): String? = persPrefs.getString("haptics", null)
-            override fun writeHapticsRaw(raw: String) { persPrefs.edit().putString("haptics", raw).apply() }
-            override fun readSamplesRaw(): String? = persPrefs.getString("samples", null)
-            override fun writeSamplesRaw(raw: String) { persPrefs.edit().putString("samples", raw).apply() }
-            override fun readOrderRaw(): String? = persPrefs.getString("order", null)
-            override fun writeOrderRaw(raw: String) { persPrefs.edit().putString("order", raw).apply() }
-        })
-        val caricoPrefs = getSharedPreferences("evo4_carico", MODE_PRIVATE)
-        val perceivedLoadViewModel = PerceivedLoadViewModel(object : PerceivedLoadStore {
-            override fun readScreenRaw(): String? = caricoPrefs.getString("screen", null)
-            override fun writeScreenRaw(raw: String) { caricoPrefs.edit().putString("screen", raw).apply() }
-            override fun readLoadingRaw(): String? = caricoPrefs.getString("loading", null)
-            override fun writeLoadingRaw(raw: String) { caricoPrefs.edit().putString("loading", raw).apply() }
-            override fun readPlaceholdersRaw(): String? = caricoPrefs.getString("placeholders", null)
-            override fun writePlaceholdersRaw(raw: String) { caricoPrefs.edit().putString("placeholders", raw).apply() }
-            override fun readAnimationsRaw(): String? = caricoPrefs.getString("animations", null)
-            override fun writeAnimationsRaw(raw: String) { caricoPrefs.edit().putString("animations", raw).apply() }
-        })
-        val formulePrefs = getSharedPreferences("evo4_formule", MODE_PRIVATE)
-        val formulasViewModel = FormulasViewModel(object : FormulasStore {
-            override fun readBaselineRaw(): String? = formulePrefs.getString("baseline", null)
-            override fun writeBaselineRaw(raw: String) { formulePrefs.edit().putString("baseline", raw).apply() }
-            override fun readModifiedRaw(): String? = formulePrefs.getString("modified", null)
-            override fun writeModifiedRaw(raw: String) { formulePrefs.edit().putString("modified", raw).apply() }
-            override fun readInputsRaw(): String? = formulePrefs.getString("inputs", null)
-            override fun writeInputsRaw(raw: String) { formulePrefs.edit().putString("inputs", raw).apply() }
-        })
-        val statoSyncPrefs = getSharedPreferences("evo4_statosync", MODE_PRIVATE)
-        val syncStatusViewModel = SyncStatusViewModel(object : SyncStatusStore {
-            override fun readEventsRaw(): String? = statoSyncPrefs.getString("events", null)
-            override fun writeEventsRaw(raw: String) { statoSyncPrefs.edit().putString("events", raw).apply() }
-            override fun readReferenceRaw(): String? = statoSyncPrefs.getString("reference", null)
-            override fun writeReferenceRaw(raw: String) { statoSyncPrefs.edit().putString("reference", raw).apply() }
-        })
-        val guidaChatPrefs = getSharedPreferences("evo4_guidachat", MODE_PRIVATE)
-        val chatGuideViewModel = ChatGuideViewModel(object : ChatGuideStore {
-            override fun readProposalRaw(): String? = guidaChatPrefs.getString("proposal", null)
-            override fun writeProposalRaw(raw: String) { guidaChatPrefs.edit().putString("proposal", raw).apply() }
-            override fun readA11yRaw(): String? = guidaChatPrefs.getString("a11y", null)
-            override fun writeA11yRaw(raw: String) { guidaChatPrefs.edit().putString("a11y", raw).apply() }
-        })
-        val screenshotQaPrefs = getSharedPreferences("evo4_screenshotqa", MODE_PRIVATE)
-        val screenshotQaViewModel = ScreenshotQaViewModel(object : ScreenshotQaStore {
-            override fun readToolRaw(): String? = screenshotQaPrefs.getString("tool", null)
-            override fun writeToolRaw(raw: String) { screenshotQaPrefs.edit().putString("tool", raw).apply() }
-            override fun readResultsRaw(): String? = screenshotQaPrefs.getString("results", null)
-            override fun writeResultsRaw(raw: String) { screenshotQaPrefs.edit().putString("results", raw).apply() }
-        })
-        val masterFlowsPrefs = getSharedPreferences("evo4_flussimaestro", MODE_PRIVATE)
-        val masterFlowsViewModel = MasterFlowsViewModel(object : MasterFlowsStore {
-            override fun readResultsRaw(): String? = masterFlowsPrefs.getString("results", null)
-            override fun writeResultsRaw(raw: String) { masterFlowsPrefs.edit().putString("results", raw).apply() }
-        })
-        val acceptanceGatesPrefs = getSharedPreferences("evo4_accettazione", MODE_PRIVATE)
-        val acceptanceGatesViewModel = AcceptanceGatesViewModel(object : AcceptanceGatesStore {
-            override fun readResultsRaw(): String? = acceptanceGatesPrefs.getString("results", null)
-            override fun writeResultsRaw(raw: String) { acceptanceGatesPrefs.edit().putString("results", raw).apply() }
-        })
-        val widgetPrefs = getSharedPreferences("evo4_widget", MODE_PRIVATE)
-        val widgetShortcutsViewModel = WidgetShortcutsViewModel(object : WidgetShortcutsStore {
-            override fun readDataRaw(): String? = widgetPrefs.getString("data", null)
-            override fun writeDataRaw(raw: String) { widgetPrefs.edit().putString("data", raw).apply() }
-            override fun readRoutesRaw(): String? = widgetPrefs.getString("routes", null)
-            override fun writeRoutesRaw(raw: String) { widgetPrefs.edit().putString("routes", raw).apply() }
-        }, object : it.evoluzione.evo4.ui.widget.WidgetFeedStore {
-            override fun writeFedAtRaw(raw: String) { widgetPrefs.edit().putString("fed_at", raw).apply() }
-        })
-        val provePrefs = getSharedPreferences("evo4_prove", MODE_PRIVATE)
-        val checklistEvidenceViewModel = ChecklistEvidenceViewModel(object : ChecklistEvidenceStore {
-            override fun readEvidenceRaw(): String? = provePrefs.getString("evidence", null)
-            override fun writeEvidenceRaw(raw: String) { provePrefs.edit().putString("evidence", raw).apply() }
-        })
-        val deviceTestReadinessViewModel = DeviceTestReadinessViewModel(object : DeviceTestReadinessStore {
-            override fun readDeclaredRaw(): String? = provePrefs.getString("readiness", null)
-            override fun writeDeclaredRaw(raw: String) { provePrefs.edit().putString("readiness", raw).apply() }
-        }, object : ChecklistEvidenceStore {
-            override fun readEvidenceRaw(): String? = provePrefs.getString("evidence", null)
-            override fun writeEvidenceRaw(raw: String) { provePrefs.edit().putString("evidence", raw).apply() }
-        })
-        val remoteNoveltiesViewModel = RemoteNoveltiesViewModel(object : RemoteNoveltiesStore {
-            override fun readVerifiedRaw(): String? = provePrefs.getString("remote_novelties", null)
-            override fun writeVerifiedRaw(raw: String) { provePrefs.edit().putString("remote_novelties", raw).apply() }
-        })
-        val mealCopyPrefs = getSharedPreferences("evo4_copiapasti", MODE_PRIVATE)
-        val mealCopyViewModel = MealCopyViewModel(object : MealTemplateStore {
-            override fun readRaw(): String? = mealCopyPrefs.getString("templates", null)
-            override fun writeRaw(raw: String) {
-                mealCopyPrefs.edit().putString("templates", raw).apply()
-            }
-        })
+        val accessibilityViewModel = createAccessibilityViewModel(this)
+        val personalizationViewModel = createPersonalizationViewModel(this)
+        val perceivedLoadViewModel = createPerceivedLoadViewModel(this)
+        val formulasViewModel = createFormulasViewModel(this)
+        val syncStatusViewModel = createSyncStatusViewModel(this)
+        val chatGuideViewModel = createChatGuideViewModel(this)
+        val screenshotQaViewModel = createScreenshotQaViewModel(this)
+        val masterFlowsViewModel = createMasterFlowsViewModel(this)
+        val acceptanceGatesViewModel = createAcceptanceGatesViewModel(this)
+        val widgetShortcutsViewModel = createWidgetShortcutsViewModel(this)
+        val checklistEvidenceViewModel = createChecklistEvidenceViewModel(this)
+        val deviceTestReadinessViewModel = createDeviceTestReadinessViewModel(this)
+        val remoteNoveltiesViewModel = createRemoteNoveltiesViewModel(this)
+        val mealCopyViewModel = createMealCopyViewModel(this)
         val accountPrefs = getSharedPreferences("evo4_account", MODE_PRIVATE)
         val authPrefs = it.evoluzione.evo4.data.security.SecurePrefs.encrypted(this, "evo4_auth")
         // Lotto 490 (Neon): client Neon Auth (Better Auth) — sign-in

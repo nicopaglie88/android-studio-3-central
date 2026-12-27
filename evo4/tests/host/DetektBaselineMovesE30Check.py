@@ -47,6 +47,7 @@ extracted = {
     "SessionWiring.kt": ["createManualSessionViewModel", "createSessionMonitorViewModel"],
     "FoodChatWiring.kt": ["createFoodChatViewModel"],
     "FoodToolsWiring.kt": ["createCardioViewModel", "createOcrViewModel", "createOcrLabelViewModel", "createBarcodeViewModel", "createFoodSearchViewModel"],
+    "TechnicalToolsWiring.kt": ["createAccessibilityViewModel", "createPersonalizationViewModel", "createPerceivedLoadViewModel", "createFormulasViewModel", "createSyncStatusViewModel", "createChatGuideViewModel", "createScreenshotQaViewModel", "createMasterFlowsViewModel", "createAcceptanceGatesViewModel", "createWidgetShortcutsViewModel", "createChecklistEvidenceViewModel", "createDeviceTestReadinessViewModel", "createRemoteNoveltiesViewModel", "createMealCopyViewModel"],
 }
 for fname, symbols in extracted.items():
     check((main_dir / fname).exists(), f"E30: file estratto {fname} assente")
