@@ -73,19 +73,12 @@ fun ImpostazioniScreen(
                 modifier = Modifier.clickable { onBack() })
             Text("Impostazioni", style = MaterialTheme.typography.headlineSmall,
                 color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
-            Column(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.Surface).padding(AppDensity.CARD_PADDING_DP.dp),
-            ) {
-                Text(state.summaryText, style = MaterialTheme.typography.titleMedium,
-                    color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
-                Text(state.stepGoalText, style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver)
-                Text(state.weeklyWorkoutsText, style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver)
-                Text(state.weightGoalText, style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver)
-                Text(state.macroGoalsText, style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver)
-                Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
-                Text(state.noteText, style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
-            }
+            // Lotto 784 (E56, quadro C.4): la scheda-riepilogo in sola
+            // lettura e' stata RIMOSSA (dichiarato R19): ripeteva passi,
+            // allenamenti, peso e macro gia' visibili nei campi
+            // precompilati qui sotto e spingeva «Salva obiettivi» fuori
+            // vista. Resta la sua unica informazione non duplicata.
+            Text(state.noteText, style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
             Column(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.Surface).padding(AppDensity.CARD_PADDING_DP.dp),
             ) {
