@@ -426,12 +426,7 @@ class MainActivity : ComponentActivity() {
                     settingsPrefsEarly.getString("settings", null))
             })
         val allenamentoViewModel = AllenamentoViewModel(repository)
-        val manualSessionPrefs = getSharedPreferences("evo4_sessioni", MODE_PRIVATE)
-        val manualSessionViewModel = it.evoluzione.evo4.ui.sessioni.ManualSessionViewModel(
-            object : it.evoluzione.evo4.ui.sessioni.ManualSessionStore {
-                override fun readRaw(): String? = manualSessionPrefs.getString("registro", null)
-                override fun writeRaw(raw: String) { manualSessionPrefs.edit().putString("registro", raw).apply() }
-            })
+        val manualSessionViewModel = createManualSessionViewModel(this)
         manualSessionViewModel.load()
         // Passi 358/359/360 (fronte 7): monitoraggio in Allenamento.
         // Stato vero, tick persistiti in «evo4_monitor», risultato del
@@ -443,13 +438,7 @@ class MainActivity : ComponentActivity() {
         // ponte freschezza/watchdog) e persiste i tick; qui restano
         // gli hook di avvio/stop, SOLO espliciti dalla schermata.
         val monitorPrefs = getSharedPreferences("evo4_monitor", MODE_PRIVATE)
-        val sessionMonitorViewModel = it.evoluzione.evo4.ui.sessioni.SessionMonitorViewModel(
-            object : it.evoluzione.evo4.ui.sessioni.SessionMonitorStore {
-                override fun readRaw(): String? = monitorPrefs.getString("ticks", null)
-                override fun writeRaw(raw: String) { monitorPrefs.edit().putString("ticks", raw).apply() }
-                override fun readRunning(): Boolean = monitorPrefs.getBoolean("running", false)
-                override fun writeRunning(running: Boolean) { monitorPrefs.edit().putBoolean("running", running).apply() }
-            })
+        val sessionMonitorViewModel = createSessionMonitorViewModel(monitorPrefs)
         sessionMonitorViewModel.serviceStartHook = { it.evoluzione.evo4.ui.sessioni.SessionMonitorService.start(this) }
         sessionMonitorViewModel.serviceStopHook = { it.evoluzione.evo4.ui.sessioni.SessionMonitorService.stop(this) }
         // Lotto 532: ritentativo della ripartenza fallita da evento di
