@@ -157,6 +157,65 @@ const val MEAL_ROW_GAP_DP = 6
 /** Barra TOTALE GIORNATA (barra inferiore della pagina Diario). */
 const val DIARIO_TOTALE_BAR_DP = 48
 
+// ---- Lotto 679+680 (E23, correzione da collaudo di Nicola sulla 935,
+// 2026-12-27 06:48): «la chat va messa piu' in alto, sopra la barra a
+// scomparsa» + «ed e' sparita la chat» ----
+
+/**
+ * DIAGNOSI E23 (provata dal codice, non a sensazione): sulla 935 il
+ * pannello chat NON era guasto — era CHIUSO. `panelMealCode` partiva
+ * da null e il pannello si rendeva solo dopo un tocco su una riga
+ * pasto; un secondo tocco sulla stessa riga lo richiudeva. Aprendo il
+ * Diario senza toccare una riga, la chat non esisteva nella pagina:
+ * «sparita». Gli _actual Roborazzi non potevano vederlo: il test del
+ * pannello lo apriva con un tocco esplicito, e le catture della pagina
+ * sono senza stato chat. FIX: il pannello e' SEMPRE aperto sul Diario,
+ * ancorato subito sotto il riepilogo; il tocco su una riga CAMBIA il
+ * pasto del pannello, non lo chiude mai.
+ */
+/** Pasto iniziale del pannello secondo l'ora del giorno (fasce di
+ *  Nicola: colazione prima dell'allenamento del mattino, postworkout
+ *  dopo, poi pranzo/spuntino/cena/prenanna). E' solo il punto di
+ *  partenza: il pasto si cambia con un tocco sul riepilogo. */
+fun defaultPanelMealForHour(hour: Int): String = when (hour) {
+    in 5..9 -> "breakfast"
+    in 10..11 -> "postworkout"
+    in 12..15 -> "lunch"
+    in 16..17 -> "snack"
+    in 18..22 -> "dinner"
+    else -> "prenanna"
+}
+
+/**
+ * Pasto con cui il pannello si presenta all'apertura del Diario: il
+ * pasto gia' selezionato in app (se valido) vince; altrimenti la
+ * fascia oraria. Mai null: il pannello esiste sempre.
+ */
+fun initialPanelMeal(selectedMealType: String?, hour: Int): String =
+    if (selectedMealType != null && MEAL_TYPES.any { it.first == selectedMealType }) selectedMealType
+    else defaultPanelMealForHour(hour)
+
+/**
+ * Tocco su una riga del riepilogo col pannello sempre aperto: seleziona
+ * quel pasto (anche se e' gia' quello aperto — il pannello NON si
+ * chiude mai dal riepilogo); un codice sconosciuto non cambia nulla.
+ */
+fun panelMealAfterRowTap(current: String, tapped: String): String =
+    if (MEAL_TYPES.any { it.first == tapped }) tapped else current
+
+/**
+ * Spazio riservato in fondo alla pagina per la barra di navigazione
+ * di sistema (pillola dei gesti): la barra TOTALE GIORNATA lo riserva
+ * con navigationBarsPadding, cosi' il suo testo resta SEMPRE sopra la
+ * pillola e mai mezzo coperto (seconda meta' della diagnosi E23:
+ * sulla 935, quando la barra a scomparsa si nascondeva scorrendo, la
+ * distanza inferiore del contenitore scendeva alla sola maniglia e la
+ * TOTALE — senza insets propri — cadeva sul bordo inferiore, dietro
+ * la pillola). La barra a scomparsa e' coperta dalla distanza del
+ * contenitore (FLOATING_BAR_CONTENT_CLEARANCE_DP a barra visibile).
+ */
+const val DIARIO_NAV_INSET_DP = 24
+
 /** Spazio dichiarato per il pannello di inserimento aperto (stato
  *  iniziale: titolo, chip «Come ieri» se presente, riquadro, fonti). */
 const val DIARIO_PANEL_BUDGET_DP = 210
@@ -172,7 +231,10 @@ fun diarioOneScreenBudgetDp(panelOpen: Boolean): Int {
     val header = 20 + 32 + 24 + 20 + 18 + 5 * 6 // voci + interlinee colonna
     val rows = 6 * MEAL_ROW_HEIGHT_DP + 5 * MEAL_ROW_GAP_DP
     val panel = if (panelOpen) DIARIO_PANEL_BUDGET_DP + 6 else 0
-    return header + rows + panel + DIARIO_TOTALE_BAR_DP + 2 * 4 // padding verticale pagina
+    // Lotto 680 (E23): la barra TOTALE riserva anche l'inset di
+    // navigazione di sistema (DIARIO_NAV_INSET_DP) — il budget lo
+    // conta, cosi' la prova resta onesta sul dispositivo vero.
+    return header + rows + panel + DIARIO_TOTALE_BAR_DP + DIARIO_NAV_INSET_DP + 2 * 4 // padding verticale pagina
 }
 
 /** Altezza viewport di riferimento del collaudo (1080x2340 @3.0). */

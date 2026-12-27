@@ -97,6 +97,39 @@ class DiarioScreenshotTest {
     }
 
     /**
+     * E23 (lotti 679+680, Nicola 2026-12-27 06:48): PROVA DI
+     * ACCETTAZIONE — Diario aperto e NESSUN tocco: il pannello chat
+     * deve gia' essere presente e VISIBILE sotto il riepilogo, con il
+     * riquadro di invio, e la barra TOTALE GIORNATA visibile insieme,
+     * nella stessa schermata 1080x2340 (360x780 dp). Sulla 935 il
+     * pannello partiva chiuso («ed e' sparita la chat») e questo test
+     * non esisteva: le catture erano senza stato chat e il test del
+     * pannello lo apriva con un tocco, mascherando il difetto.
+     */
+    @Test
+    fun diario_panelVisibleOnOpen_fontScale1() {
+        val state = ScreenshotFixtures.fullDayDiarioState()
+        val chat = FoodChatUiState(
+            catalogSize = 0, historySyncText = null, lines = emptyList(),
+            parseStatus = null, savedMessage = null, totalsText = null,
+        )
+        composeRule.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(3.0f, fontScale = 1.0f)) {
+                EvoTheme {
+                    DiarioScreen(state = state, selectedMealId = null, foodChatState = chat,
+                        initialPanelMealType = "lunch")
+                }
+            }
+        }
+        // Nessun tocco: pannello gia' aperto sul pasto iniziale.
+        composeRule.onNodeWithText("Inserisci in Pranzo").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Aggiungi foto o codice a barre").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Invia").assertExists()
+        // E la barra TOTALE sta nella stessa schermata, per intero.
+        composeRule.onNodeWithText("TOTALE GIORNATA").assertIsDisplayed()
+    }
+
+    /**
      * E21 (lotti 671+672, Nicola 2026-12-27 05:20): pannello aperto
      * dalla riga «Pranzo» del RIEPILOGO (la riga e' la scelta del
      * pasto — niente piu' elenco «Pasto fissato»); riquadro stile

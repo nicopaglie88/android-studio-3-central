@@ -26,7 +26,9 @@ import it.evoluzione.evo4.ui.theme.EvoTokens
  *   «Opzione 1 Chat / Opzione 2 Lista pasti» e la tripla
  *   Manuale/Barcode/Chat. Resta UN solo pannello di inserimento.
  * - LE RIGHE PASTO SONO IL TASTO: tocco su uno dei sei pasti → il
- *   pannello si apre GIA' FISSATO su quel pasto (tocco di nuovo = chiude).
+ *   pannello si fissa su quel pasto. Lotto 679 (E23): il pannello e'
+ *   SEMPRE aperto all'ingresso (prima partiva chiuso e la chat
+ *   «spariva»); il tocco cambia pasto, non chiude mai.
  * - Nel pannello: campo testo + icone fotocamera/galleria/microfono/
  *   barcode sulla stessa riga (in FoodChatCard), chip «Come ieri» a 1
  *   tocco quando ieri quel pasto esiste, proposta → UN tasto «Salva».
@@ -80,9 +82,21 @@ fun DiarioScreen(
     onRemoveItem: (mealId: String, itemIndex: Int) -> Unit = { _, _ -> },
     onRemoveMeal: (String) -> Unit = {},
     onOpenBarcode: () -> Unit = {},
+    // Lotto 679 (E23): pasto iniziale del pannello (dal pasto gia'
+    // selezionato in app, passato da MainActivity); null = fascia
+    // oraria. Il pannello parte SEMPRE aperto: vedi DiarioLogic.
+    initialPanelMealType: String? = null,
 ) {
-    // Lotto 658: il pasto il cui pannello e' aperto (null = nessun pannello).
-    var panelMealCode by remember { mutableStateOf<String?>(null) }
+    // Lotto 679 (E23, «ed e' sparita la chat»): il pannello NON parte
+    // piu' chiuso. Prima panelMealCode nasceva null e la chat esisteva
+    // solo dopo un tocco su una riga (e un secondo tocco la richiudeva):
+    // aprendo il Diario la chat non si vedeva affatto. Ora il pannello
+    // e' sempre aperto, ancorato subito sotto il riepilogo, sul pasto
+    // selezionato o della fascia oraria; il tocco su una riga cambia
+    // il pasto, non chiude mai (panelMealAfterRowTap).
+    var panelMealCode by remember {
+        mutableStateOf(initialPanelMeal(initialPanelMealType, java.time.LocalTime.now().hour))
+    }
     // Lotto 677 (E22): il pasto il cui DETTAGLIO voci e' aperto (null =
     // nessun dettaglio) — si apre SOLO dal tap dedicato sulla zona
     // destra della riga, mai dal tap di selezione.
@@ -93,9 +107,15 @@ fun DiarioScreen(
     Scaffold(
         containerColor = EvoTokens.Bg,
         // Lotto 659: TOTALE GIORNATA sempre visibile, barra inferiore.
+        // Lotto 680 (E23): navigationBarsPadding — la barra riserva lo
+        // spazio della pillola di navigazione di sistema, cosi' il
+        // testo TOTALE resta sempre sopra la pillola e mai mezzo
+        // coperto, anche quando la barra a scomparsa si nasconde e la
+        // distanza del contenitore scende alla sola maniglia.
         bottomBar = {
             Box(
                 Modifier.fillMaxWidth().background(EvoTokens.Surface)
+                    .navigationBarsPadding()
                     .padding(horizontal = AppDensity.SCREEN_H_PADDING_DP.dp, vertical = 12.dp),
             ) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -155,7 +175,8 @@ fun DiarioScreen(
                             Modifier.weight(1f).fillMaxHeight()
                                 .clickable {
                                     if (mealRowTap(false, slot) == MealRowTap.SELECT) {
-                                        panelMealCode = if (panelMealCode == slot.mealType) null else slot.mealType
+                                        // Lotto 679 (E23): seleziona, mai chiudere.
+                                        panelMealCode = panelMealAfterRowTap(panelMealCode, slot.mealType)
                                     }
                                 }.padding(horizontal = 8.dp),
                             contentAlignment = androidx.compose.ui.Alignment.CenterStart,
@@ -173,7 +194,8 @@ fun DiarioScreen(
                                         detailMealCode = if (detailMealCode == slot.mealType) null else slot.mealType
                                         correctionKey = null
                                     } else {
-                                        panelMealCode = if (panelMealCode == slot.mealType) null else slot.mealType
+                                        // Lotto 679 (E23): seleziona, mai chiudere.
+                                        panelMealCode = panelMealAfterRowTap(panelMealCode, slot.mealType)
                                     }
                                 }.padding(horizontal = 8.dp),
                             contentAlignment = androidx.compose.ui.Alignment.CenterEnd,
@@ -223,9 +245,12 @@ fun DiarioScreen(
             }
 
             // PANNELLO UNICO DI INSERIMENTO (lotto 658; E21: sotto il
-            // riepilogo-scelta): aperto sul pasto scelto nel riepilogo.
+            // riepilogo-scelta; E23 lotto 679: SEMPRE presente e
+            // ancorato qui, subito sotto il riepilogo e sopra la barra
+            // TOTALE — mai sotto la piega all'apertura, mai chiudibile
+            // dal riepilogo). Pasto = quello scelto nel riepilogo.
             val panelMeal = panelMealCode
-            if (panelMeal != null) {
+            run {
                 foodChatState?.let { chat ->
                     it.evoluzione.evo4.ui.foodchat.FoodChatCard(chat,
                         onAnalyze = { t -> onFoodChatAnalyzeFixed(t, panelMeal) },
