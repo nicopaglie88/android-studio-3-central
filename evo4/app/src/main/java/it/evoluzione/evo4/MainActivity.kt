@@ -29,7 +29,6 @@ import androidx.compose.ui.Modifier
 import it.evoluzione.evo4.data.local.room.EvoDatabaseFactory
 import it.evoluzione.evo4.data.remote.AppRemoteConfig
 import it.evoluzione.evo4.data.remote.RemoteSourceFactory
-import it.evoluzione.evo4.data.remote.UrlConnectionHttpGet
 import it.evoluzione.evo4.data.repository.EvoRepository
 import it.evoluzione.evo4.ui.allenamento.AllenamentoScreen
 import it.evoluzione.evo4.ui.allenamento.AllenamentoViewModel
@@ -204,40 +203,12 @@ class MainActivity : ComponentActivity() {
         // costruzione). Senza ensurer (lettura partita prima
         // dell'assegnazione) vale la config dalla sessione salvata,
         // come prima del lotto.
-        var repoSessionEnsurerRef: it.evoluzione.evo4.data.remote.SessionEnsurer? = null
+        // Lotto 753 (E30-a): costruzione estratta in RepositoryWiring
+        // (createEvoRepository + RepositorySessionHolder), semantica
+        // del lotto 558 invariata.
+        val repoHolder = RepositorySessionHolder()
         val db = EvoDatabaseFactory.create(this)
-        val repository = EvoRepository(
-            dailyDao = db.dailyValueDao(),
-            foodDao = db.foodDao(),
-            syncStateDao = db.syncStateDao(),
-            remote = it.evoluzione.evo4.data.remote.SessionRemoteDataSource(
-                // Lotto 558 (guasto CORPO 2026-12-25): la sorgente del
-                // repository risolve la config a ogni lettura tramite
-                // l'ensurer (rinnovo incluso) — prima il trasporto era
-                // costruito una sola volta qui, col JWT valido in
-                // questo istante, e restava morto a JWT scaduto.
-                configProvider = {
-                    repoSessionEnsurerRef?.ensuredConfig(System.currentTimeMillis())
-                        ?: AppRemoteConfig.neonConfig(
-                            BuildConfig.SUPABASE_API_KEY,
-                            it.evoluzione.evo4.data.remote.deserializeAuthSession(
-                                it.evoluzione.evo4.data.security.SecurePrefs.encrypted(this, "evo4_auth").getString("session", null)),
-                            System.currentTimeMillis(),
-                        )
-                },
-                peekProvider = {
-                    repoSessionEnsurerRef?.peekConfig(System.currentTimeMillis())
-                        ?: AppRemoteConfig.neonPeekConfig(
-                            BuildConfig.SUPABASE_API_KEY,
-                            it.evoluzione.evo4.data.remote.deserializeAuthSession(
-                                it.evoluzione.evo4.data.security.SecurePrefs.encrypted(this, "evo4_auth").getString("session", null)),
-                            System.currentTimeMillis(),
-                        )
-                },
-                httpFactory = { UrlConnectionHttpGet() },
-            ),
-            workoutDao = db.workoutDao(),
-        )
+        val repository = createEvoRepository(this, db, repoHolder)
         // Sync periodica WorkManager (politica SyncSchedule, KEEP: nessun duplicato ai riavvii).
         it.evoluzione.evo4.data.sync.EvoSyncScheduler.schedule(this)
         val settingsPrefsEarly = getSharedPreferences("evo4_settings", MODE_PRIVATE)
@@ -1091,7 +1062,7 @@ class MainActivity : ComponentActivity() {
             refreshFn = { session, now -> supabaseAuthClient.refreshSession(session, now) },
             apiKey = BuildConfig.SUPABASE_API_KEY,
         )
-        repoSessionEnsurerRef = sessionEnsurer
+        repoHolder.ensurer = sessionEnsurer
         neonSessionEnsurerRef = {
             sessionEnsurer.ensuredConfig(System.currentTimeMillis())
         }
