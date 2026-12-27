@@ -22,7 +22,11 @@ class BackupViewModel(private val repository: EvoRepository) : ViewModel() {
     fun load(today: LocalDate = LocalDate.now()) {
         viewModelScope.launch {
             val snapshots = repository.snapshotsBetween("2000-01-01", today.toString())
-            val diaries = snapshots.map { repository.diary(it.recordDate) }
+            // Lotto 691 (gate E37): diari COMPLETI — anche i pasti di giorni
+            // senza snapshot daily (prima fuori dall'export in silenzio).
+            val diaries = completeDiaries(
+                snapshots.map { repository.diary(it.recordDate) },
+                repository.allLocalMeals())
             _state.value = buildExport(
                 snapshots, diaries, repository.allPlans(), repository.allSessions(),
                 Instant.now().toString())

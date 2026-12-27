@@ -65,6 +65,18 @@ fun BackupScreen(state: BackupUiState, onBack: () -> Unit = {}, onVerify: (Strin
             Text("Backup / Export", style = MaterialTheme.typography.headlineSmall,
                 color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
             Text(state.headerText, style = MaterialTheme.typography.bodyMedium, color = EvoTokens.SilverDim)
+            if (state.localOnlyExportJson.isNotEmpty()) {
+                Text("SOLO SU QUESTO TELEFONO (${state.localOnlyMeals} pasti, non sul server)", style = MaterialTheme.typography.labelLarge, color = EvoTokens.SilverDim)
+                Text("Questi pasti esistono solo in questa installazione: prima di disinstallare l'app, conserva questo documento — dopo la reinstallazione potrai reimportarlo da «Applica import» qui sotto.",
+                    style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
+                Column(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.Surface).padding(AppDensity.CARD_PADDING_DP.dp),
+                ) {
+                    SelectionContainer {
+                        Text(state.localOnlyExportJson, style = MaterialTheme.typography.bodySmall, color = EvoTokens.Silver)
+                    }
+                }
+            }
             if (state.exportJson.isNotEmpty()) {
                 Text("EXPORT COMPLETO (JSON, con checksum)", style = MaterialTheme.typography.labelLarge, color = EvoTokens.SilverDim)
                 Column(
