@@ -264,6 +264,10 @@ class MainActivity : ComponentActivity() {
         // piu' sotto) per le derivazioni checklist INC-03/INC-04.
         var backupVmRef: BackupViewModel? = null
         var storiciVmRef: StoriciViewModel? = null
+        // Lotto 757 (E30-a): persistenza grezzi estratta in
+        // GhRawPersistenceWiring (GhRawPersistence), chiavi e
+        // semantica dei passi 399/419/423 invariate.
+        val ghRawPersistence = GhRawPersistence { getSharedPreferences("evo4_ghraw", MODE_PRIVATE) }
         val evoluzioneViewModel = EvoluzioneViewModel(
             repository, it.evoluzione.evo4.data.health.HealthConnectReader(this),
             googleHealthRawReader = ghRawReader,
@@ -396,35 +400,19 @@ class MainActivity : ComponentActivity() {
             // SharedPreferences dedicate; il ViewModel carica una sola
             // volta e salva a ogni giro (loader/saver semplici, nessun
             // fully-qualified dentro lambda, regola del passo 385).
-            rawFailureHistoryLoader = {
-                getSharedPreferences("evo4_ghraw", MODE_PRIVATE).getString("failure_history", null)
-            },
-            rawFailureHistorySaver = { raw ->
-                getSharedPreferences("evo4_ghraw", MODE_PRIVATE).edit().putString("failure_history", raw).apply()
-            },
+            rawFailureHistoryLoader = ghRawPersistence::loadFailureHistory,
+            rawFailureHistorySaver = ghRawPersistence::saveFailureHistory,
             // Passo 419: persistenza della ripresa grezzi nelle stesse
             // SharedPreferences: un parziale sopravvive alla chiusura
             // dell'app e il giro successivo riprende dalla pagina del
             // fallimento anche dopo un riavvio; record null = chiave
             // rimossa (nessuna ripresa stantia).
-            rawResumeLoader = { slot ->
-                getSharedPreferences("evo4_ghraw", MODE_PRIVATE).getString("resume_$slot", null)
-            },
-            rawResumeSaver = { slot, record ->
-                val edit = getSharedPreferences("evo4_ghraw", MODE_PRIVATE).edit()
-                if (record == null) edit.remove("resume_$slot") else edit.putString("resume_$slot", record)
-                edit.apply()
-            },
+            rawResumeLoader = ghRawPersistence::loadResume,
+            rawResumeSaver = ghRawPersistence::saveResume,
             // Passo 423: persistenza dell'esito della ripresa grezzi
             // nelle stesse SharedPreferences (chiave per slot).
-            rawResumeOutcomeLoader = { slot ->
-                getSharedPreferences("evo4_ghraw", MODE_PRIVATE).getString("resume_outcome_$slot", null)
-            },
-            rawResumeOutcomeSaver = { slot, record ->
-                val edit = getSharedPreferences("evo4_ghraw", MODE_PRIVATE).edit()
-                if (record == null) edit.remove("resume_outcome_$slot") else edit.putString("resume_outcome_$slot", record)
-                edit.apply()
-            },
+            rawResumeOutcomeLoader = ghRawPersistence::loadResumeOutcome,
+            rawResumeOutcomeSaver = ghRawPersistence::saveResumeOutcome,
         )
         // Lotto 598: aggiornamento all'apertura — rilettura HC + Neon
         // sul posto e, solo se l'ultimo dato server e' fermo oltre la
