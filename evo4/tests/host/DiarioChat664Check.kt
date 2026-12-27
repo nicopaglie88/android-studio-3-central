@@ -36,7 +36,7 @@ fun main() {
     // campo di scrittura e dopo «Salva» (fuori dal percorso)
     check(card.split("\"Database e fonti ›\"").size - 1 == 1, "la voce fonti compare una sola volta nella card")
     val sourcesIdx = card.indexOf("\"Database e fonti ›\"")
-    check(sourcesIdx > card.indexOf("CHAT_ANALYZE_SPEC.label"), "la voce fonti sta dopo «Analizza» (in fondo)")
+    check(sourcesIdx > card.indexOf("chatSendEnabled"), "la voce fonti sta dopo il riquadro di invio (in fondo, E21)")
     check(sourcesIdx > card.indexOf("Text(\"Salva\""), "la voce fonti sta dopo «Salva» (fuori dal percorso)")
     check(card.indexOf("sourcesPanelLines(showSources, state.historySyncText)") > sourcesIdx,
         "le righe fonti si rendono solo sotto la loro voce, via sourcesPanelLines")
@@ -65,16 +65,17 @@ fun main() {
     check(card.contains("if (message.fromUser) EvoTokens.Primary else EvoTokens.SurfaceAlt"),
         "bolle di Nicola in verde, dell'assistente in SurfaceAlt")
     check(card.contains("chatSavedMessage(renderedStatusTexts)"), "il salvataggio e' un messaggio della chat")
-    val inputIdx = card.lastIndexOf("OutlinedTextField(text, { text = it }")
+    val inputIdx = card.lastIndexOf("TextField(text, { text = it }")
     check(inputIdx > card.indexOf("state.lines.forEachIndexed"),
         "il campo di scrittura sta DOPO le proposte (in fondo, forma chat)")
     check(inputIdx > card.indexOf("Text(\"Salva\""), "il campo sta dopo il blocco di salvataggio delle proposte")
-    // semplificazioni nuove conservate dentro la chat ripristinata
-    check(card.contains("ExposedDropdownMenuBox") && card.contains("\"Pasto fissato\""),
-        "elenco a scomparsa del pasto in testa alla chat (661 conservato)")
+    // E21: elenco a scomparsa sostituito dalla scelta nel riepilogo;
+    // ingressi conservati sotto il «+», microfono nel riquadro.
+    check(!card.contains("ExposedDropdownMenuBox"),
+        "E21: elenco a scomparsa sostituito dalla scelta nel riepilogo Diario")
     check(card.contains("PhotoCamera") && card.contains("Icons.Filled.Image") &&
         card.contains("Icons.Filled.Mic") && card.contains("QrCodeScanner"),
-        "riga icone fotocamera/galleria/microfono/barcode conservata (662)")
+        "ingressi fotocamera/galleria/microfono/barcode conservati (662 -> E21)")
     check(card.contains("\"Come ieri\""), "chip «Come ieri» conservata nella chat")
     val diario = File("app/src/main/java/it/evoluzione/evo4/ui/diario/DiarioScreen.kt").readText()
     check(diario.contains("panelMealCode") && diario.contains("bottomBar"),

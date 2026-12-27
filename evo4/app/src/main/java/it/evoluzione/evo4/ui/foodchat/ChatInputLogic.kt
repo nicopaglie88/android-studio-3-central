@@ -199,3 +199,31 @@ fun chatConversationMessages(
 
 /** Messaggio di salvataggio in coda alla conversazione, se distinto dall'esito analisi. */
 fun chatSavedMessage(statusTexts: List<String>): String? = statusTexts.getOrNull(1)
+
+// ---- Lotto 672 (E21, Nicola 2026-12-27 05:20): RIQUADRO DI SCRITTURA
+// STILE Muse — pillola con «+», campo che cresce, microfono, freccia
+// di invio; «Analizza» ASSORBITO dall'invio (dichiarato in consegna).
+
+/** Il riquadro cresce con le righe fino a questo massimo; oltre, il
+ *  testo scorre DENTRO il riquadro (mai crescita infinita). */
+const val CHAT_INPUT_MAX_LINES = 5
+
+/** La freccia di invio si attiva (e si colora) SOLO con contenuto:
+ *  testo non vuoto oppure almeno una foto in anteprima. */
+fun chatSendEnabled(text: String, pendingPhotoCount: Int): Boolean =
+    text.isNotBlank() || pendingPhotoCount > 0
+
+/** Voci sotto il «+»: i tre ingressi conservati (fotocamera, galleria,
+ *  codice a barre) — si spostano, non spariscono. */
+val CHAT_PLUS_MENU: List<Pair<String, ChatInputAction>> = listOf(
+    "Fotocamera" to ChatInputAction.CAMERA_CAPTURE,
+    "Galleria" to ChatInputAction.PHOTO_PICKER,
+    "Codice a barre" to ChatInputAction.BARCODE_SCAN,
+)
+
+/** Etichetta dell'anteprima rimovibile di una foto in attesa di invio. */
+fun pendingPhotoLabel(index: Int): String = "Foto ${index + 1} in attesa"
+
+/** Rimozione di un'anteprima: indice fuori range = nessuna rimozione. */
+fun removePendingPhoto(photos: List<String>, index: Int): List<String> =
+    if (index in photos.indices) photos.filterIndexed { i, _ -> i != index } else photos

@@ -21,13 +21,15 @@ fun main() {
     // (a) misura tocchi prima/dopo (aggiornata dai lotti 661+662:
     // fotocamera e voce ripristinati e misurati — vedi DiarioPanel661Check)
     check(DIARIO_TAP_FLOWS.size == 6, "i flussi misurati sono 6")
-    val expected = mapOf("testo" to (5 to 4), "foto" to (5 to 4), "barcode" to (3 to 2), "come ieri" to (4 to 3),
-        "fotocamera" to (5 to 4), "voce" to (6 to 5))
+    // Aggiornato E21 (lotto 671): "prima" = flussi 927, "dopo" = E21.
+    // Testo/come-ieri/voce invariati; foto/fotocamera/barcode +1 per
+    // «+» e anteprima (scelta di Nicola, dichiarata in DiarioLogic).
+    val expected = mapOf("testo" to (4 to 4), "foto" to (4 to 6), "barcode" to (2 to 3), "come ieri" to (3 to 3),
+        "fotocamera" to (4 to 6), "voce" to (5 to 5))
     for (f in DIARIO_TAP_FLOWS) {
         val (b, a) = expected.getValue(f.name)
         check(f.beforeCount == b, "flusso ${f.name}: prima atteso $b, trovato ${f.beforeCount}")
         check(f.afterCount == a, "flusso ${f.name}: dopo atteso $a, trovato ${f.afterCount}")
-        check(f.afterCount < f.beforeCount, "flusso ${f.name}: deve accorciarsi (${f.beforeCount} -> ${f.afterCount})")
     }
 
     // (b) vista compatta sui dati veri della fixture (vasetto Müller)
@@ -66,7 +68,7 @@ fun main() {
     check(diario.contains("Elimina voce"), "DiarioScreen: elimina dentro la correzione")
     check(diario.contains("comeIeriAvailable"), "DiarioScreen: chip «Come ieri» cablata")
     val card = File("app/src/main/java/it/evoluzione/evo4/ui/foodchat/FoodChatScreen.kt").readText()
-    check(card.contains("QrCodeScanner"), "card: icona barcode sulla riga del campo")
+    check(card.contains("QrCodeScanner"), "card: barcode sotto il «+» del riquadro (E21)")
     check(card.contains("\"Come ieri\""), "card: chip «Come ieri» presente")
     check(card.contains("Text(\"Salva\""), "card: UN tasto «Salva»")
     check(!card.contains("Salva pasto nel diario"), "card: via la vecchia scritta di salvataggio")
@@ -74,7 +76,7 @@ fun main() {
     // TORNATI sulla riga per volere di Nicola — l'asserzione 658 che
     // li voleva assenti e' superata dalla sua correzione del 23:02.
     check(card.contains("PhotoCamera") && card.contains("Icons.Filled.Mic"),
-        "card: fotocamera e microfono ripristinati sulla riga (correzione 23:02 sulla 924)")
+        "card: fotocamera (sotto «+») e microfono (nel riquadro) presenti (E21)")
 
     println("DIARIO PRATICO 658+659 OK — tocchi: " +
         DIARIO_TAP_FLOWS.joinToString("; ") { "${it.name} ${it.beforeCount}->${it.afterCount}" })

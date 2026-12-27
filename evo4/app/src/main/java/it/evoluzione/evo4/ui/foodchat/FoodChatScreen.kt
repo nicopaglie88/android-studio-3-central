@@ -6,10 +6,13 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.QrCodeScanner
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -149,15 +152,20 @@ fun FoodChatCard(
     // (barcode → Gemini → OCR). Microfono = dettatura di sistema in
     // italiano, il testo va nel campo, modificabile prima di
     // «Analizza»; se il riconoscimento non e' disponibile, dichiarato.
+    // Lotto 672 (E21): le foto scelte NON partono subito — diventano
+    // ANTEPRIME rimovibili nel riquadro; l'analisi parte all'INVIO e
+    // la foto entra allora in chat come messaggio (come oggi).
+    var pendingPhotos by remember { mutableStateOf<List<Uri>>(emptyList()) }
+    var plusOpen by remember { mutableStateOf(false) }
     val cameraLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.TakePicture()) { ok ->
         val uri = pendingCameraUri
-        if (ok && uri != null) handleOcrImage(uri)
+        if (ok && uri != null) pendingPhotos = pendingPhotos + uri
         else if (!ok) inputStatus = "Foto non scattata: nessun testo letto."
     }
     val photoPicker = rememberLauncherForActivityResult(
         ActivityResultContracts.PickVisualMedia()) { uri ->
-        if (uri != null) handleOcrImage(uri)
+        if (uri != null) pendingPhotos = pendingPhotos + uri
     }
     val speechLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult()) { result ->
@@ -208,43 +216,11 @@ fun FoodChatCard(
             color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
         // Lotto 612 (E4): il pasto fissato si vede in TESTA alla chat,
         // prima di scrivere o fotografare — mai richiesto di nuovo.
-        // Lotto 661 (correzioni di Nicola sulla 924, 23:02): il pasto
-        // fissato e' un ELENCO A SCOMPARSA — preimpostato sul pasto da
-        // cui il pannello e' stato aperto, cambiabile da qui: i sei
-        // pasti in ordine fisso (panelMealOptions), la scelta passa da
-        // panelMealSelection e il chiamante aggiorna il pasto fissato,
-        // cosi' analisi e «Salva» vanno al nuovo pasto.
-        if (fixedMealType != null) {
-            var mealMenuOpen by remember { mutableStateOf(false) }
-            ExposedDropdownMenuBox(
-                expanded = mealMenuOpen,
-                onExpandedChange = { mealMenuOpen = it },
-            ) {
-                OutlinedTextField(
-                    value = it.evoluzione.evo4.ui.diario.mealTypeLabel(fixedMealType),
-                    onValueChange = {},
-                    readOnly = true,
-                    label = { Text("Pasto fissato") },
-                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = mealMenuOpen) },
-                    modifier = Modifier.menuAnchor().fillMaxWidth(),
-                )
-                ExposedDropdownMenu(
-                    expanded = mealMenuOpen,
-                    onDismissRequest = { mealMenuOpen = false },
-                ) {
-                    it.evoluzione.evo4.ui.diario.panelMealOptions().forEach { (code, label) ->
-                        DropdownMenuItem(
-                            text = { Text(label) },
-                            onClick = {
-                                mealMenuOpen = false
-                                onFixedMealChange(
-                                    it.evoluzione.evo4.ui.diario.panelMealSelection(fixedMealType, code))
-                            },
-                        )
-                    }
-                }
-            }
-        }
+        // Lotto 672 (E21, Nicola 2026-12-27 05:20): l'ELENCO A
+        // SCOMPARSA «Pasto fissato» (661) NON sta piu' qui — la scelta
+        // del pasto e' la riga del RIEPILOGO PASTI in Diario (lotto
+        // 671), evidenziata; qui resta solo il titolo col pasto scelto.
+        // (onFixedMealChange resta nella firma per il cablaggio.)
         // Lotto 665 (correzioni sulla 926, 23:23): CONVERSAZIONE.
         // La chat torna conversazionale com'era prima della 924:
         // messaggi di Nicola (foto caricate, bolle a destra) e
@@ -447,39 +423,117 @@ fun FoodChatCard(
             }
             Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
         }
-        Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(AppDensity.INNER_GAP_DP.dp)) {
-            OutlinedTextField(text, { text = it },
-                label = { Text("Cibi, es. 200g yogurt") },
-                singleLine = true, modifier = Modifier.weight(1f))
-            IconButton(onClick = { launchCamera() }) {
-                Icon(Icons.Filled.PhotoCamera, contentDescription = "Fotocamera",
-                    tint = EvoTokens.Primary)
+        // Lotto 672 (E21): RIQUADRO DI SCRITTURA STILE Muse —
+        // pillola arrotondata: «+» a sinistra (fotocamera/galleria/
+        // barcode sotto il «+», ingressi conservati), campo testo che
+        // cresce fino a CHAT_INPUT_MAX_LINES righe e poi scorre
+        // dentro, microfono (dettatura nel campo), freccia di INVIO
+        // colorata solo con contenuto (chatSendEnabled). «Analizza»
+        // sparisce assorbito dall'invio. Le foto scelte stanno in
+        // ANTEPRIMA rimovibile (✕) dentro il riquadro finche' non si
+        // invia; all'invio entrano in chat come messaggi (handleOcrImage).
+        Column(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
+                .background(EvoTokens.SurfaceAlt)
+                .padding(horizontal = 8.dp, vertical = 6.dp),
+        ) {
+            if (plusOpen) {
+                CHAT_PLUS_MENU.forEach { (label, action) ->
+                    Row(
+                        Modifier.fillMaxWidth().clickable {
+                            plusOpen = false
+                            when (action) {
+                                ChatInputAction.CAMERA_CAPTURE -> launchCamera()
+                                ChatInputAction.PHOTO_PICKER -> photoPicker.launch(
+                                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                                ChatInputAction.BARCODE_SCAN -> onBarcode()
+                                else -> {}
+                            }
+                        }.padding(horizontal = 8.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(AppDensity.INNER_GAP_DP.dp),
+                    ) {
+                        Icon(
+                            when (action) {
+                                ChatInputAction.CAMERA_CAPTURE -> Icons.Filled.PhotoCamera
+                                ChatInputAction.PHOTO_PICKER -> Icons.Filled.Image
+                                else -> Icons.Filled.QrCodeScanner
+                            },
+                            contentDescription = label, tint = EvoTokens.Primary)
+                        Text(label, style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver)
+                    }
+                }
             }
-            IconButton(onClick = {
-                photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-            }) {
-                Icon(Icons.Filled.Image, contentDescription = "Foto",
-                    tint = EvoTokens.Primary)
+            pendingPhotos.forEachIndexed { index, uri ->
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                ) {
+                    val thumb = remember(uri) {
+                        try {
+                            val opts = android.graphics.BitmapFactory.Options().apply { inSampleSize = 16 }
+                            context.contentResolver.openInputStream(uri)?.use {
+                                android.graphics.BitmapFactory.decodeStream(it, null, opts)
+                            }?.asImageBitmap()
+                        } catch (e: Exception) { null }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(AppDensity.INNER_GAP_DP.dp),
+                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        if (thumb != null) {
+                            androidx.compose.foundation.Image(thumb, contentDescription = pendingPhotoLabel(index),
+                                modifier = Modifier.size(40.dp).clip(RoundedCornerShape(8.dp)),
+                                contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                        } else {
+                            Icon(Icons.Filled.Image, contentDescription = pendingPhotoLabel(index),
+                                tint = EvoTokens.Primary)
+                        }
+                        Text(pendingPhotoLabel(index), style = MaterialTheme.typography.bodySmall,
+                            color = EvoTokens.Silver)
+                    }
+                    Text("✕", style = MaterialTheme.typography.titleMedium, color = EvoTokens.Primary,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.clickable {
+                            pendingPhotos = removePendingPhoto(pendingPhotos.map { it.toString() }, index)
+                                .map { Uri.parse(it) }
+                        })
+                }
             }
-            IconButton(onClick = { launchSpeech() }) {
-                Icon(Icons.Filled.Mic, contentDescription = "Microfono",
-                    tint = EvoTokens.Primary)
-            }
-            IconButton(onClick = { onBarcode() }) {
-                Icon(Icons.Filled.QrCodeScanner, contentDescription = "Codice a barre",
-                    tint = EvoTokens.Primary)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.Bottom) {
+                IconButton(onClick = { plusOpen = !plusOpen }) {
+                    Icon(Icons.Filled.Add, contentDescription = "Aggiungi foto o codice a barre",
+                        tint = EvoTokens.Primary)
+                }
+                TextField(text, { text = it },
+                    placeholder = { Text("Cibi, es. 200g yogurt") },
+                    singleLine = false, minLines = 1, maxLines = CHAT_INPUT_MAX_LINES,
+                    colors = TextFieldDefaults.colors(
+                        focusedContainerColor = EvoTokens.SurfaceAlt,
+                        unfocusedContainerColor = EvoTokens.SurfaceAlt,
+                        focusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
+                        unfocusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent),
+                    modifier = Modifier.weight(1f))
+                IconButton(onClick = { launchSpeech() }) {
+                    Icon(Icons.Filled.Mic, contentDescription = "Microfono",
+                        tint = EvoTokens.Primary)
+                }
+                val sendEnabled = chatSendEnabled(text, pendingPhotos.size)
+                IconButton(
+                    enabled = sendEnabled,
+                    onClick = {
+                        val toSend = text
+                        val photos = pendingPhotos
+                        text = ""; pendingPhotos = emptyList()
+                        if (toSend.isNotBlank()) onAnalyze(toSend)
+                        photos.forEach { handleOcrImage(it) }
+                    }) {
+                    Icon(Icons.Filled.ArrowUpward, contentDescription = "Invia",
+                        tint = if (sendEnabled) EvoTokens.Primary else EvoTokens.SilverDim)
+                }
             }
         }
         inputStatus?.let {
             Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
             Text(it, style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
-        }
-        Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-            Text(CHAT_ANALYZE_SPEC.label, style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Primary,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.clickable { onAnalyze(text) })
         }
         // Lotto 664: la voce «Database e fonti ›» sta SOLO qui, in
         // fondo alla card e fuori dal percorso di inserimento,

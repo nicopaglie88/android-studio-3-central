@@ -123,7 +123,22 @@ data class DiarioState(
     /** Lotto 658 (Diario Pratico 22:34): tipi pasto con almeno una voce
      *  IERI — accendono la chip «Come ieri» nel pannello di quel pasto. */
     val yesterdayMealTypes: Set<String> = emptySet(),
+    /** Lotto 671 (E21, Nicola 2026-12-27 05:20): riepilogo calorie nel
+     *  formato consumate/obiettivo — obiettivo = fabbisogno automatico
+     *  del giorno gia' in app; senza fabbisogno, solo le consumate
+     *  (mai un obiettivo inventato). */
+    val calorieGoalText: String = "",
 )
+
+/** Formato consumate/obiettivo del riepilogo calorie (E21). */
+fun calorieGoalText(consumedKcal: Double, goalKcal: Double?): String =
+    if (goalKcal != null && goalKcal > 0.0)
+        "${fmtIntIT(consumedKcal)} / ${fmtIntIT(goalKcal)} kcal"
+    else "${fmtIntIT(consumedKcal)} kcal"
+
+/** E21: righe pasto STRETTE ma con altezza di tocco sicura. */
+const val MEAL_ROW_MIN_TOUCH_DP = 48
+const val MEAL_ROW_VERTICAL_PADDING_DP = 2
 
 /** Tipi pasto di ieri con almeno una voce: la chip «Come ieri» esiste solo per questi. */
 fun yesterdayMealTypesWithItems(yesterdayMeals: List<FoodMealRecord>): Set<String> =
@@ -179,40 +194,39 @@ data class TapFlow(val name: String, val beforeSteps: List<String>, val afterSte
 }
 
 val DIARIO_TAP_FLOWS: List<TapFlow> = listOf(
+    // Lotto 671 (E21, Nicola 2026-12-27 05:20): MISURA ONESTA prima/dopo
+    // E21. «Prima» = flussi della 927 (riga pasto + riga 4 icone +
+    // «Analizza»); «dopo» = riepilogo-scelta + riquadro stile Muse
+    // («+», anteprime, freccia di invio). Testo e come-ieri INVARIATI;
+    // foto/fotocamera/barcode +1 azione: e' il prezzo dichiarato del
+    // «+» e dell'anteprima verificabile prima dell'invio (scelta di
+    // Nicola nelle foto di riferimento), non un passaggio nascosto.
     TapFlow("testo",
-        beforeSteps = listOf("＋ Aggiungi pasto", "digita il testo nella Chat (opzione 1)",
-            "Analizza", "scegli il pasto (non era fissato)", "Salva pasto nel diario"),
-        afterSteps = listOf("tocca la riga del pasto", "digita il testo", "Analizza", "Salva")),
+        beforeSteps = listOf("tocca la riga del pasto", "digita il testo", "Analizza", "Salva"),
+        afterSteps = listOf("tocca la riga del pasto nel riepilogo (scelta)", "digita il testo nel riquadro",
+            "freccia di invio", "Salva")),
     TapFlow("foto",
-        beforeSteps = listOf("＋ Aggiungi pasto", "icona foto nella Chat (opzione 1)",
-            "scatta/scegli la foto (sistema)", "scegli il pasto (non era fissato)", "Salva pasto nel diario"),
-        afterSteps = listOf("tocca la riga del pasto", "icona foto nel pannello",
-            "scatta/scegli la foto (sistema)", "Salva")),
+        beforeSteps = listOf("tocca la riga del pasto", "icona foto nel pannello",
+            "scatta/scegli la foto (sistema)", "Salva"),
+        afterSteps = listOf("tocca la riga del pasto nel riepilogo (scelta)", "«+» nel riquadro",
+            "Galleria", "scegli la foto (sistema) — anteprima nel riquadro", "freccia di invio", "Salva")),
     TapFlow("barcode",
-        beforeSteps = listOf("＋ Aggiungi pasto", "riga del pasto nella Lista pasti",
-            "«Codice a barre» tra i tre metodi"),
-        afterSteps = listOf("tocca la riga del pasto", "icona codice a barre nel pannello")),
+        beforeSteps = listOf("tocca la riga del pasto", "icona codice a barre nel pannello"),
+        afterSteps = listOf("tocca la riga del pasto nel riepilogo (scelta)", "«+» nel riquadro",
+            "Codice a barre")),
     TapFlow("come ieri",
-        beforeSteps = listOf("＋ Aggiungi pasto", "digita «pranzo come ieri» nella Chat",
-            "Analizza", "Salva pasto nel diario"),
-        afterSteps = listOf("tocca la riga del pasto", "chip «Come ieri»", "Salva")),
-    // Lotto 662 (correzioni sulla 924, 23:02): fotocamera diretta e
-    // microfono RIPRISTINATI nel pannello (il 658 li aveva tolti dalla
-    // riga quotidiana, Nicola li rivuole). Il cambio pasto dall'elenco
-    // a scomparsa (661) NON aggiunge azioni ai flussi: il pasto resta
-    // preimpostato dalla riga e cambiarlo e' un'azione in piu' solo
-    // quando Nicola lo vuole — i flussi misurati sono quelli senza
-    // cambio, come prima.
+        beforeSteps = listOf("tocca la riga del pasto", "chip «Come ieri»", "Salva"),
+        afterSteps = listOf("tocca la riga del pasto nel riepilogo (scelta)", "chip «Come ieri»", "Salva")),
     TapFlow("fotocamera",
-        beforeSteps = listOf("＋ Aggiungi pasto", "icona fotocamera nella Chat (opzione 1)",
-            "scatta la foto (sistema)", "scegli il pasto (non era fissato)", "Salva pasto nel diario"),
-        afterSteps = listOf("tocca la riga del pasto", "icona fotocamera nel pannello",
-            "scatta la foto (sistema)", "Salva")),
+        beforeSteps = listOf("tocca la riga del pasto", "icona fotocamera nel pannello",
+            "scatta la foto (sistema)", "Salva"),
+        afterSteps = listOf("tocca la riga del pasto nel riepilogo (scelta)", "«+» nel riquadro",
+            "Fotocamera", "scatta la foto (sistema) — anteprima nel riquadro", "freccia di invio", "Salva")),
     TapFlow("voce",
-        beforeSteps = listOf("＋ Aggiungi pasto", "icona microfono nella Chat (opzione 1)",
-            "detta i cibi", "Analizza", "scegli il pasto (non era fissato)", "Salva pasto nel diario"),
-        afterSteps = listOf("tocca la riga del pasto", "icona microfono nel pannello",
-            "detta i cibi", "Analizza", "Salva")),
+        beforeSteps = listOf("tocca la riga del pasto", "icona microfono nel pannello",
+            "detta i cibi", "Analizza", "Salva"),
+        afterSteps = listOf("tocca la riga del pasto nel riepilogo (scelta)", "icona microfono nel riquadro",
+            "detta i cibi (testo nel campo)", "freccia di invio", "Salva")),
 )
 
 fun buildDiario(date: String, diary: DayDiary, requirementKcal: Double?): DiarioState {
@@ -222,7 +236,8 @@ fun buildDiario(date: String, diary: DayDiary, requirementKcal: Double?): Diario
     if (meals.isEmpty()) {
         return DiarioState(date, emptyList(), "Nessun pasto oggi", null, null,
             "Nessun pasto registrato oggi: aggiungi il primo pasto qui sotto",
-            buildMealSlots(diary), dayTotalsText(diary))
+            buildMealSlots(diary), dayTotalsText(diary),
+            calorieGoalText = calorieGoalText(diary.totalCaloriesKcal, requirementKcal))
     }
     val totals = "${meals.size} pasti · ${fmtIntIT(diary.totalCaloriesKcal)} kcal · " +
         "P ${fmtIntIT(diary.totalProteinG)}g · C ${fmtIntIT(diary.totalCarbohydrateG)}g · G ${fmtIntIT(diary.totalFatG)}g"
@@ -230,5 +245,6 @@ fun buildDiario(date: String, diary: DayDiary, requirementKcal: Double?): Diario
         "Residuo sul fabbisogno: ~${fmtIntIT(diary.residualKcal(it))} kcal"
     }
     return DiarioState(date, meals, "Oggi ${fmtIntIT(diary.totalCaloriesKcal)} kcal", totals, residual, null,
-        buildMealSlots(diary), dayTotalsText(diary))
+        buildMealSlots(diary), dayTotalsText(diary),
+        calorieGoalText = calorieGoalText(diary.totalCaloriesKcal, requirementKcal))
 }

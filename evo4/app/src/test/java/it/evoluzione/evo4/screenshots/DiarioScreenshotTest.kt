@@ -97,10 +97,13 @@ class DiarioScreenshotTest {
     }
 
     /**
-     * Lotti 661+662: pannello aperto dalla riga «Pranzo» — elenco a
-     * scomparsa preimpostato su Pranzo, tasti Fotocamera/Microfono/
-     * Foto/Codice a barre presenti; dall'elenco si sceglie «Cena» e
-     * il campo del pannello mostra Cena (riga pasto + campo = 2 nodi).
+     * E21 (lotti 671+672, Nicola 2026-12-27 05:20): pannello aperto
+     * dalla riga «Pranzo» del RIEPILOGO (la riga e' la scelta del
+     * pasto — niente piu' elenco «Pasto fissato»); riquadro stile
+     * Muse: «+» che apre Fotocamera/Galleria/Codice a barre,
+     * microfono nel riquadro, freccia «Invia» presente; cambio pasto
+     * toccando la riga «Cena» del riepilogo -> titolo «Inserisci in
+     * Cena». Ori invariati (pannello chiuso nelle catture).
      */
     @Test
     fun diario_panelControls_fontScale1() {
@@ -116,37 +119,32 @@ class DiarioScreenshotTest {
                 }
             }
         }
-        // La riga pasto e' il tasto: tocco reale sulle coordinate.
+        // La riga pasto del riepilogo e' la scelta: tocco reale.
         composeRule.onNodeWithText("Pranzo").performTouchInput { click(center) }
         composeRule.waitForIdle()
-        // Elenco a scomparsa presente, preimpostato sul pasto aperto.
-        composeRule.onNodeWithText("Pasto fissato").assertExists()
-        composeRule.onAllNodesWithText("Pranzo").assertCountEquals(2)
-        // Tasti ripristinati (662) accanto a galleria e barcode.
-        composeRule.onNodeWithContentDescription("Fotocamera").assertExists()
+        // Niente elenco a scomparsa: il pasto scelto si vede dal titolo.
+        composeRule.onAllNodesWithText("Pasto fissato").assertCountEquals(0)
+        composeRule.onNodeWithText("Inserisci in Pranzo").assertExists()
+        // Riquadro: «+», microfono, freccia di invio.
+        composeRule.onNodeWithContentDescription("Aggiungi foto o codice a barre").assertExists()
         composeRule.onNodeWithContentDescription("Microfono").assertExists()
-        composeRule.onNodeWithContentDescription("Foto").assertExists()
+        composeRule.onNodeWithContentDescription("Invia").assertExists()
+        // Sotto il «+» i tre ingressi conservati.
+        composeRule.onNodeWithContentDescription("Aggiungi foto o codice a barre")
+            .performTouchInput { click(center) }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithContentDescription("Fotocamera").assertExists()
+        composeRule.onNodeWithContentDescription("Galleria").assertExists()
         composeRule.onNodeWithContentDescription("Codice a barre").assertExists()
-        // Lotto 664 (correzioni sulla 926): la voce «Database e
-        // fonti ›» esiste in fondo alla card, ma il blocco e'
-        // CHIUSO: nessuna riga di spiegazione nel percorso.
+        // Lotto 664: la voce «Database e fonti ›» esiste in fondo alla
+        // card, ma il blocco e' CHIUSO: nessuna riga nel percorso.
         composeRule.onNodeWithText("Database e fonti ›").assertExists()
         composeRule.onAllNodesWithText(
             "Database privato: gli alimenti tuoi — storico dei pasti e quelli salvati da te.")
             .assertCountEquals(0)
-        // Apertura elenco (tocco sul campo «Pasto fissato») e cambio
-        // pasto a «Cena»: sia la voce di menu sia — se il tocco cade
-        // sulla riga — il tasto-riga portano il pannello su Cena.
-        composeRule.onNodeWithText("Pasto fissato").performTouchInput { click(center) }
-        composeRule.waitForIdle()
+        // Cambio pasto dal riepilogo: tocco sulla riga «Cena».
         composeRule.onAllNodesWithText("Cena")[0].performTouchInput { click(center) }
         composeRule.waitForIdle()
-        // Esito atteso: il campo elenco mostra «Cena» e la riga Cena
-        // esiste (il titolo «Inserisci in Cena» puo' contare come
-        // terzo nodo nei matcher testuali: si chiede >= 2, non = 2 —
-        // correzione dal report CI 925, dove il campo mostrava gia'
-        // EditableText 'Cena' e i nodi trovati erano 3).
-        val cenaNodes = composeRule.onAllNodesWithText("Cena").fetchSemanticsNodes().size
-        check(cenaNodes >= 2) { "dopo il cambio pasto attesi >= 2 nodi «Cena» (campo+riga), trovati $cenaNodes" }
+        composeRule.onNodeWithText("Inserisci in Cena").assertExists()
     }
 }

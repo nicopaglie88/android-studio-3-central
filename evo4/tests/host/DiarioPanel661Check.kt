@@ -33,13 +33,13 @@ fun main() {
 
     // (2)+(3) sorgenti della card e del Diario
     val card = File("app/src/main/java/it/evoluzione/evo4/ui/foodchat/FoodChatScreen.kt").readText()
-    check(card.contains("ExposedDropdownMenuBox"), "card: elenco a scomparsa (ExposedDropdownMenuBox)")
-    check(card.contains("panelMealOptions()"), "card: le voci dell'elenco vengono da panelMealOptions")
-    check(card.contains("panelMealSelection(fixedMealType, code)"), "card: la scelta passa da panelMealSelection")
-    check(card.contains("onFixedMealChange"), "card: il cambio pasto risale al chiamante")
-    check(card.contains("\"Pasto fissato\""), "card: il campo elenco dichiara «Pasto fissato»")
-    check(card.contains("PhotoCamera") && card.contains("contentDescription = \"Fotocamera\""),
-        "card: tasto fotocamera ripristinato sulla riga")
+    // E21 (lotto 671/672): l'elenco a scomparsa «Pasto fissato» e'
+    // SOSTITUITO dalla scelta nel RIEPILOGO PASTI del Diario; la
+    // logica pura 661 resta per lo storico, la card non la rende piu'.
+    check(!card.contains("ExposedDropdownMenuBox"), "card E21: elenco a scomparsa sostituito dal riepilogo-scelta")
+    check(!card.contains("\"Pasto fissato\""), "card E21: via il campo «Pasto fissato» (scelta nel riepilogo)")
+    check(card.contains("PhotoCamera") && card.contains("CHAT_PLUS_MENU"),
+        "card: fotocamera sotto il «+» del riquadro (E21)")
     check(card.contains("ActivityResultContracts.TakePicture()"), "card: la fotocamera scatta in app (TakePicture)")
     check(card.contains("FileProvider.getUriForFile"), "card: file dello scatto via FileProvider")
     check(card.contains("filled.Mic") || card.contains("Icons.Filled.Mic"), "card: tasto microfono ripristinato")
@@ -47,27 +47,20 @@ fun main() {
     check(card.contains("RecognizerIntent.ACTION_RECOGNIZE_SPEECH"), "card: dettatura di sistema nel campo testo")
     check(card.contains("speechResultText("), "card: il dettato entra nel campo via speechResultText")
     check(card.contains("Icons.Filled.Image") && card.contains("QrCodeScanner"),
-        "card: galleria e codice a barre restano sulla riga")
-    // la foto della fotocamera entra nello stesso percorso della galleria
+        "card: galleria e codice a barre restano, sotto il «+» (E21)")
+    // E21: lo scatto diventa ANTEPRIMA nel riquadro; all'invio va a
+    // handleOcrImage come la galleria (stesso percorso di analisi).
     val cameraBlock = card.substringAfter("val cameraLauncher").substringBefore("val photoPicker")
-    check(cameraBlock.contains("handleOcrImage(uri)"), "card: lo scatto va a handleOcrImage come la galleria")
+    check(cameraBlock.contains("pendingPhotos = pendingPhotos + uri"), "card E21: lo scatto diventa anteprima")
+    check(card.contains("photos.forEach { handleOcrImage(it) }"), "card E21: all'invio le anteprime vanno a handleOcrImage")
     val diario = File("app/src/main/java/it/evoluzione/evo4/ui/diario/DiarioScreen.kt").readText()
-    check(diario.contains("onFixedMealChange = { panelMealCode = it }"),
-        "Diario: il cambio dall'elenco rifissa il pannello sul nuovo pasto")
+    check(diario.contains("panelMealCode == slot.mealType"),
+        "Diario E21: la riga scelta nel riepilogo e' evidenziata ed e' la scelta del pasto")
 
-    // (3) misura tocchi: 6 flussi, tutti accorciati, valori attesi esatti
-    check(DIARIO_TAP_FLOWS.size == 6, "i flussi misurati sono 6 (4 del 658 + fotocamera + voce)")
-    val expected = mapOf(
-        "testo" to (5 to 4), "foto" to (5 to 4), "barcode" to (3 to 2), "come ieri" to (4 to 3),
-        "fotocamera" to (5 to 4), "voce" to (6 to 5))
-    for (f in DIARIO_TAP_FLOWS) {
-        val (b, a) = expected.getValue(f.name)
-        check(f.beforeCount == b, "flusso ${f.name}: prima atteso $b, trovato ${f.beforeCount}")
-        check(f.afterCount == a, "flusso ${f.name}: dopo atteso $a, trovato ${f.afterCount}")
-        check(f.afterCount < f.beforeCount, "flusso ${f.name}: deve accorciarsi (${f.beforeCount} -> ${f.afterCount})")
-    }
+    // (3) misura tocchi E21: vedi DiarioPratico658Check (stessa tabella)
+    check(DIARIO_TAP_FLOWS.size == 6, "i flussi misurati sono 6")
 
-    println("DIARIO PANNELLO 661+662 OK — elenco a scomparsa (6 pasti, cambio valido/sconosciuto onesto), " +
-        "fotocamera+microfono ripristinati; tocchi: " +
+    println("DIARIO PANNELLO 661+662/E21 OK — scelta pasto nel riepilogo (elenco sostituito, dichiarato), " +
+        "fotocamera+microfono conservati; tocchi: " +
         DIARIO_TAP_FLOWS.joinToString("; ") { "${it.name} ${it.beforeCount}->${it.afterCount}" })
 }

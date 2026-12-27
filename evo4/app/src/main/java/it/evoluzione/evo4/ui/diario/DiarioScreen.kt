@@ -112,12 +112,79 @@ fun DiarioScreen(
                 fontWeight = FontWeight.Bold, modifier = Modifier.clickable { onBack() })
             Text("Diario di oggi", style = MaterialTheme.typography.headlineSmall,
                 color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
-            Text("Oggi ${state.dayTotalText}", style = MaterialTheme.typography.titleMedium, color = EvoTokens.Silver)
+            // Lotto 671 (E21): riepilogo calorie consumate/obiettivo.
+            Text("Oggi ${state.calorieGoalText}", style = MaterialTheme.typography.titleMedium, color = EvoTokens.Silver)
+            Text(state.dayTotalText, style = MaterialTheme.typography.bodyMedium, color = EvoTokens.SilverDim)
             state.residualText?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = EvoTokens.SilverDim) }
 
-            // PANNELLO UNICO DI INSERIMENTO (lotto 658): compare sotto
-            // l'intestazione quando un pasto e' aperto, gia' fissato
-            // su quel pasto; la riga del pasto resta il suo tasto.
+            // Lotto 671 (E21, Nicola 2026-12-27 05:20): il RIEPILOGO
+            // PASTI sta SUBITO SOTTO «Oggi» e il riepilogo calorie, ed
+            // E' la SCELTA del pasto: tocco su una riga = quel pasto
+            // diventa il pasto di inserimento (riga evidenziata); il
+            // pannello chat sta SOTTO il riepilogo. Righe strette
+            // (padding verticale minimo) ma altezza di tocco sicura
+            // >= MEAL_ROW_MIN_TOUCH_DP (48 dp).
+            Text("RIEPILOGO PASTI", style = MaterialTheme.typography.labelLarge,
+                color = EvoTokens.Primary, fontWeight = FontWeight.Bold)
+            state.summary.forEach { slot ->
+                Column(Modifier.fillMaxWidth()) {
+                    Row(
+                        Modifier.fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(if (panelMealCode == slot.mealType) EvoTokens.SurfaceAlt else EvoTokens.Bg)
+                            .clickable {
+                                panelMealCode = if (panelMealCode == slot.mealType) null else slot.mealType
+                            }.heightIn(min = MEAL_ROW_MIN_TOUCH_DP.dp)
+                            .padding(horizontal = 8.dp, vertical = MEAL_ROW_VERTICAL_PADDING_DP.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                    ) {
+                        Text(slot.label, style = MaterialTheme.typography.titleMedium,
+                            color = if (panelMealCode == slot.mealType) EvoTokens.Primary else EvoTokens.Silver,
+                            fontWeight = FontWeight.Bold)
+                        Text(mealSlotRightText(slot), style = MaterialTheme.typography.bodyMedium,
+                            color = EvoTokens.Silver,
+                            fontWeight = if (slot.isEmpty) FontWeight.Normal else FontWeight.Bold)
+                    }
+                    slot.items.forEachIndexed { index, item ->
+                        val key = "${slot.mealType}:$index"
+                        Row(
+                            Modifier.fillMaxWidth().clickable {
+                                correctionKey = if (correctionKey == key) null else key
+                            }.padding(vertical = 3.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Text(itemRowLeftText(item),
+                                style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver,
+                                modifier = Modifier.weight(1f))
+                            Text(itemRowKcalText(item),
+                                style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver)
+                        }
+                        if (correctionKey == key) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(AppDensity.CARD_SPACING_DP.dp)) {
+                                val mealId = slot.meal?.backendId
+                                if (mealId != null) {
+                                    Text("Elimina voce", style = MaterialTheme.typography.bodyMedium,
+                                        color = EvoTokens.Primary, fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.clickable {
+                                            correctionKey = null; onRemoveItem(mealId, index)
+                                        })
+                                }
+                                if (slot.canRemoveMeal && mealId != null) {
+                                    Text("Rimuovi pasto", style = MaterialTheme.typography.bodyMedium,
+                                        color = EvoTokens.SilverDim,
+                                        modifier = Modifier.clickable {
+                                            correctionKey = null; onRemoveMeal(mealId)
+                                        })
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // PANNELLO UNICO DI INSERIMENTO (lotto 658; E21: sotto il
+            // riepilogo-scelta): aperto sul pasto scelto nel riepilogo.
             val panelMeal = panelMealCode
             if (panelMeal != null) {
                 foodChatState?.let { chat ->
@@ -144,66 +211,6 @@ fun DiarioScreen(
                         onBarcode = onOpenBarcode,
                         comeIeriAvailable = panelMeal in state.yesterdayMealTypes,
                         onComeIeri = { onFoodChatAnalyzeFixed("come ieri", panelMeal) })
-                }
-            }
-
-            // RIEPILOGO PASTI COMPATTO (lotto 659): sei righe pasto in
-            // ordine fisso; la riga pasto porta i totali ed e' il tasto
-            // che apre il pannello; le voci sono righe compatte con
-            // kcal a destra, senza bottoni.
-            Text("RIEPILOGO PASTI", style = MaterialTheme.typography.labelLarge,
-                color = EvoTokens.Primary, fontWeight = FontWeight.Bold)
-            state.summary.forEach { slot ->
-                Column(Modifier.fillMaxWidth()) {
-                    Row(
-                        Modifier.fillMaxWidth().clickable {
-                            panelMealCode = if (panelMealCode == slot.mealType) null else slot.mealType
-                        }.padding(vertical = 6.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        Text(slot.label, style = MaterialTheme.typography.titleMedium,
-                            color = if (panelMealCode == slot.mealType) EvoTokens.Primary else EvoTokens.Silver,
-                            fontWeight = FontWeight.Bold)
-                        Text(mealSlotRightText(slot), style = MaterialTheme.typography.bodyMedium,
-                            color = EvoTokens.Silver,
-                            fontWeight = if (slot.isEmpty) FontWeight.Normal else FontWeight.Bold)
-                    }
-                    slot.items.forEachIndexed { index, item ->
-                        val key = "${slot.mealType}:$index"
-                        Row(
-                            Modifier.fillMaxWidth().clickable {
-                                correctionKey = if (correctionKey == key) null else key
-                            }.padding(vertical = 3.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                        ) {
-                            Text(itemRowLeftText(item),
-                                style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver,
-                                modifier = Modifier.weight(1f))
-                            Text(itemRowKcalText(item),
-                                style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver)
-                        }
-                        if (correctionKey == key) {
-                            // Correzione DENTRO la riga toccata: elimina
-                            // voce (e rimozione pasto, se applicabile).
-                            Row(horizontalArrangement = Arrangement.spacedBy(AppDensity.CARD_SPACING_DP.dp)) {
-                                val mealId = slot.meal?.backendId
-                                if (mealId != null) {
-                                    Text("Elimina voce", style = MaterialTheme.typography.bodyMedium,
-                                        color = EvoTokens.Primary, fontWeight = FontWeight.Bold,
-                                        modifier = Modifier.clickable {
-                                            correctionKey = null; onRemoveItem(mealId, index)
-                                        })
-                                }
-                                if (slot.canRemoveMeal && mealId != null) {
-                                    Text("Rimuovi pasto", style = MaterialTheme.typography.bodyMedium,
-                                        color = EvoTokens.SilverDim,
-                                        modifier = Modifier.clickable {
-                                            correctionKey = null; onRemoveMeal(mealId)
-                                        })
-                                }
-                            }
-                        }
-                    }
                 }
             }
         }
