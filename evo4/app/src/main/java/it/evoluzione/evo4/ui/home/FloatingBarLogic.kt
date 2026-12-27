@@ -28,7 +28,7 @@ data class FloatingBarSpec(
 )
 
 /** Raggio degli angoli della barra fluttuante (pillola del disegno). */
-const val FLOATING_BAR_CORNER_RADIUS_DP: Int = 30
+const val FLOATING_BAR_CORNER_RADIUS_DP: Int = 0
 
 /**
  * Margine orizzontale (passo 477, collaudo Nicola 2026-12-24 07:31):
@@ -36,17 +36,17 @@ const val FLOATING_BAR_CORNER_RADIUS_DP: Int = 30
  * tagliata al bordo: ALLUNGATA a ~14dp per lato, cosi' le 5 voci
  * entrano intere senza scorrimento alle larghezze reali.
  */
-const val FLOATING_BAR_H_MARGIN_DP: Int = 14
+const val FLOATING_BAR_H_MARGIN_DP: Int = 0
 
 /**
  * Spazio tra la barra e il bordo inferiore (oltre agli insets di
  * sistema; passo 477): la 473 l'aveva spinta troppo in basso (6dp) —
  * risollevata a ~12dp, sempre sopra la barra di sistema via insets.
  */
-const val FLOATING_BAR_BOTTOM_GAP_DP: Int = 12
+const val FLOATING_BAR_BOTTOM_GAP_DP: Int = 0
 
 /** Alpha dello sfondo (passo 473): un pelo trasparente, 0,90. */
-const val FLOATING_BAR_BACKGROUND_ALPHA: Float = 0.90f
+const val FLOATING_BAR_BACKGROUND_ALPHA: Float = 1.0f
 
 /**
  * RIFINITURA BARRA (Nicola, 2026-12-25 16:11, dalla vista reale della
@@ -72,7 +72,7 @@ fun floatingBarIconName(route: String): String = when (route) {
 }
 
 /** Larghezza minima di una voce: sotto questa le etichette si stringono. */
-const val FLOATING_BAR_ITEM_MIN_WIDTH_DP: Int = 68
+const val FLOATING_BAR_ITEM_MIN_WIDTH_DP: Int = 52
 
 /** Padding interno orizzontale totale della barra. */
 const val FLOATING_BAR_INNER_PADDING_DP: Int = 12
@@ -120,54 +120,29 @@ fun floatingBarSpec(screenWidthDp: Int): FloatingBarSpec = FloatingBarSpec(
 fun floatingBarLabelFits(label: String): Boolean =
     navLabelFits(label, navLabelSpec(label).fontSizeSp, FLOATING_BAR_ITEM_MIN_WIDTH_DP - 8)
 
-// ---- Barra a SCOMPARSA (lotto 604, scelta A di Nicola 2026-12-25
-// 22:01, mockup «12-Dashboard-armoniosa-A»): logica pura della
-// visibilita', la schermata/contenitore rende solo questa. ----
+// ---- Barra FISSA (mockup 27, scelta di Nicola 2026-12-27 17:18:
+// «5, il piu' sempre fisso»): la barra e' a tutta larghezza e
+// SEMPRE visibile; sostituisce la scelta A a scomparsa (lotto 604)
+// e la centrale rialzata a sole icone (lotto 589). ----
 
-/** Ritardo di auto-scomparsa sulle pagine a facciata unica: ~3 s senza tocchi. */
-const val BAR_AUTO_HIDE_DELAY_MS: Long = 3000L
+/** La barra non si nasconde mai: nessun ritardo di auto-hide. */
+const val BAR_AUTO_HIDE_DELAY_MS: Long = Long.MAX_VALUE
 
-/** Maniglia che resta a barra nascosta: linea sottile ~5dp, centrata, neutra. */
+/** Altezza dichiarata della barra fissa (icona+etichetta+padding). */
+const val BAR_FIXED_HEIGHT_DP: Int = 60
+
+/** Maniglia: non piu' resa (resta la costante per i check storici). */
 const val BAR_HANDLE_HEIGHT_DP: Int = 5
 const val BAR_HANDLE_WIDTH_DP: Int = 64
-
-/** Zona di richiamo al bordo inferiore: tocco o swipe verso l'alto da qui riapre la barra. */
 const val BAR_HANDLE_ZONE_HEIGHT_DP: Int = 28
-
-/** Soglia (dp) oltre la quale un delta di scorrimento cambia la visibilita'. */
 const val BAR_SCROLL_DELTA_THRESHOLD_DP: Int = 4
 
-/**
- * Visibilita' dopo un periodo senza tocchi: SOLO le pagine a
- * facciata unica (Dashboard) nascondono la barra dopo il ritardo;
- * sulle pagine con scorrimento la barra resta finche' non si scorre.
- */
-fun barVisibleAfterIdle(facadePage: Boolean, visible: Boolean, idleMs: Long): Boolean =
-    if (!facadePage) visible else visible && idleMs < BAR_AUTO_HIDE_DELAY_MS
+/** Sempre visibile, qualunque idle: la scelta 27 supera l'auto-hide. */
+fun barVisibleAfterIdle(facadePage: Boolean, visible: Boolean, idleMs: Long): Boolean = true
 
-/**
- * Visibilita' dopo uno scorrimento (pagine con scroll): scorrere
- * verso il BASSO (delta positivo = contenuto che scorre in su) la
- * nasconde, scorrere verso l'ALTO la mostra; a inizio pagina
- * (atTop) e' SEMPRE visibile. Delta sotto soglia: invariata.
- */
-fun barVisibleAfterScroll(visible: Boolean, scrollDownDp: Int, atTop: Boolean): Boolean = when {
-    atTop -> true
-    scrollDownDp > BAR_SCROLL_DELTA_THRESHOLD_DP -> false
-    scrollDownDp < -BAR_SCROLL_DELTA_THRESHOLD_DP -> true
-    else -> visible
-}
+/** Sempre visibile, qualunque scorrimento. */
+fun barVisibleAfterScroll(visible: Boolean, scrollDownDp: Int, atTop: Boolean): Boolean = true
 
-/**
- * Distanza inferiore dei contenuti secondo visibilita' e tipo di
- * pagina (spec. punto 1c): facciata unica = ALTEZZA PIENA (0, la
- * barra/maniglia e' overlay e non riserva spazio); pagine con
- * scroll a barra visibile = clearance piena (l'ultima riga resta
- * raggiungibile sopra la barra); a barra nascosta = solo la zona
- * della maniglia, mai la clearance piena.
- */
-fun barContentClearanceDp(visible: Boolean, facadePage: Boolean): Int = when {
-    facadePage -> 0
-    visible -> FLOATING_BAR_CONTENT_CLEARANCE_DP
-    else -> BAR_HANDLE_ZONE_HEIGHT_DP
-}
+/** La barra occupa sempre il suo spazio: clearance piena su ogni pagina. */
+fun barContentClearanceDp(visible: Boolean, facadePage: Boolean): Int =
+    FLOATING_BAR_CONTENT_CLEARANCE_DP

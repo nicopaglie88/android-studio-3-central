@@ -10,13 +10,13 @@ fun main() {
     check(floatingBarIconName("altro") == "more") { "icona altro" }
     check(floatingBarIconName("insert") == "add") { "icona inserisci" }
     check(floatingBarIconName("sconosciuta") == "dot") { "rotta ignota onesta" }
-    check(FLOATING_BAR_CENTER_SIZE_DP > 52) { "centrale piu' grande del vecchio 52: $FLOATING_BAR_CENTER_SIZE_DP" }
+    check(!File("app/src/main/java/it/evoluzione/evo4/ui/home/FloatingBottomBar.kt").readText().contains("FLOATING_BAR_CENTER_SIZE_DP")) { "centrale rialzata superata dal mockup 27: nessuna voce rialzata" }
     check(FLOATING_BAR_ICON_SIZE_DP >= 24) { "icone leggibili: $FLOATING_BAR_ICON_SIZE_DP" }
     check(FLOATING_BAR_VERTICAL_PADDING_DP < 8) { "barra piu' sottile: $FLOATING_BAR_VERTICAL_PADDING_DP" }
     val bar = File("app/src/main/java/it/evoluzione/evo4/ui/home/FloatingBottomBar.kt").readText()
     check(!bar.contains("Text(\"•\"")) { "segnaposto puntino rimosso" }
     check(bar.contains("Icons.Filled.Home") && bar.contains("Icons.Filled.MenuBook") && bar.contains("Icons.Filled.MoreHoriz")) { "icone vere in barra" }
-    check(bar.contains("FLOATING_BAR_CENTER_SIZE_DP")) { "centrale grande in barra" }
+    check(!bar.contains("FLOATING_BAR_CENTER_SIZE_DP")) { "centrale non rialzata (mockup 27)" }
     val dash = File("app/src/main/java/it/evoluzione/evo4/ui/home/DashboardScreen.kt").readText()
     check(dash.contains("statusBarsPadding()")) { "titolo Dashboard sotto la barra di stato mai piu'" }
     check(dash.contains("spacedBy(DashboardLogic.SECTION_GAP_DP.dp)")) { "spaziature Dashboard compatte" }
