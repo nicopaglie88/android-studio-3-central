@@ -14,8 +14,14 @@ import java.util.UUID
  * ViewModel Diario: carica il diario di oggi da Room, crea pasti con UUID
  * client (backendId provvisorio + externalRequestId = stesso UUID, chiave di
  * dedup per la futura sync) e persiste subito ogni mutazione via
- * EvoRepository.saveMeal/deleteMeal. Il fabbisogno viene dallo snapshot di
- * oggi (total_calories_kcal), mai stimato: se manca, nessun residuo.
+ * EvoRepository.saveMeal/deleteMeal. L'obiettivo (lotto 693, E44) e' il
+ * PRESUNTO dello stesso motore della Dashboard (EnergyBalanceLogic:
+ * BMR Mifflin + attive efficaci HC+sessioni, ripiego coerente dalle
+ * totali) — mai piu' il totale cumulativo total_calories_kcal, che era
+ * un'altra definizione e un'altra sorgente (fuga dati 2026-12-27:
+ * Diario 3.312 contro Dashboard 2.007). Motore non calcolabile
+ * (profilo/peso/fonti assenti) -> obiettivo null: nessun numero
+ * inventato e nessun totale travestito da obiettivo.
  */
 /** Stato della ricerca alimenti nel modulo «Aggiungi voce» (passo 477). */
 data class DiarioItemSearchState(
@@ -34,6 +40,9 @@ class DiarioViewModel(
     private val repository: EvoRepository,
     private val localCatalogProvider: () -> List<it.evoluzione.evo4.data.model.FoodItemRecord> = { emptyList() },
     private val webFetcher: it.evoluzione.evo4.ui.foodchat.OpenFoodFactsFetcher? = null,
+    /** Lotto 693 (E44): profilo per il motore energia, stessa fonte
+     * della Home (prefs impostazioni parsate in MainActivity). */
+    private val settingsProvider: () -> it.evoluzione.evo4.ui.impostazioni.EvoSettings? = { null },
 ) : ViewModel() {
 
     private val _state = MutableStateFlow<DiarioState?>(null)
@@ -114,7 +123,32 @@ class DiarioViewModel(
         loadedDateIso = date.toString()
         viewModelScope.launch {
             val iso = date.toString()
-            val requirement = repository.snapshot(iso).value("total_calories_kcal")
+            // Lotto 693 (E44): obiettivo = presunto del motore, lo
+            // STESSO numero della Dashboard per costruzione (stessa
+            // funzione pura, stessi ingredienti): profilo dalle
+            // impostazioni, peso = ultima pesata <= data, attive HC +
+            // kcal sessioni del giorno, totale solo come ripiego
+            // coerente del motore. Niente motore -> nessun obiettivo.
+            val snap = repository.snapshot(iso)
+            val settings = settingsProvider()
+            val weight = repository.snapshotsBetween(
+                date.minusDays(30).toString(), iso)
+                .filter { it.recordDate <= iso }
+                .sortedByDescending { it.recordDate }
+                .firstNotNullOfOrNull { it.value("weight_kg") }
+            val now = java.time.LocalTime.now()
+            val minutes = if (date == LocalDate.now()) now.hour * 60 + now.minute else 1440
+            val requirement = if (settings != null) {
+                it.evoluzione.evo4.ui.home.computeEnergyBalanceWithExercise(
+                    weightKg = weight,
+                    heightCm = settings.heightCm, birthYear = settings.birthYear,
+                    sex = settings.sex, referenceIso = iso,
+                    nowMinutesOfDay = minutes,
+                    activeKcal = snap.value("active_calories_kcal"),
+                    exerciseKcal = snap.value("exercise_calories_kcal"),
+                    totalKcal = snap.value("total_calories_kcal"),
+                )?.projectedKcal
+            } else null
             // Lotto 682 (E26): niente piu' caricamento dei pasti di ieri
             // per la chip «Come ieri» (rimossa su richiesta di Nicola);
             // il percorso scritto «come ieri» legge ieri da se' nel

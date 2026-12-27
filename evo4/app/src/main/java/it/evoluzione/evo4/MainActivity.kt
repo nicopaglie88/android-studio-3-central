@@ -573,7 +573,13 @@ class MainActivity : ComponentActivity() {
         }
         val diarioViewModel = DiarioViewModel(repository,
             localCatalogProvider = sharedLocalCatalogProvider,
-            webFetcher = sharedOffFetcher)
+            webFetcher = sharedOffFetcher,
+            // Lotto 693 (E44): profilo per l'obiettivo-motore del Diario,
+            // stessa fonte della Home (prefs impostazioni).
+            settingsProvider = {
+                it.evoluzione.evo4.ui.impostazioni.parseSettings(
+                    settingsPrefsEarly.getString("settings", null))
+            })
         val foodChatPrefs = getSharedPreferences("evo4_foodchat", MODE_PRIVATE)
         lateinit var foodChatViewModel: FoodChatViewModel
         foodChatViewModel = FoodChatViewModel(repository, object : FoodChatStore {
