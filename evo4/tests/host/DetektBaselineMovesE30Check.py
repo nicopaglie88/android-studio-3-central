@@ -56,6 +56,47 @@ for fname, symbols in extracted.items():
         )
         check(not stale, f"baseline detekt: voce stantia di {sym} ancora sotto MainActivity.kt (ri-ancorarla al file estratto, lezione CI 993/994)")
 
+# Lotto 773 (riparazione CI 1005 su HEAD 8ceb5f7): le voci-eccezione
+# generiche per file sono l'altro fratello della stessa classe. I catch
+# del fetcher Gemini estratti da MainActivity col lotto 765 erano coperti
+# dalle voci MainActivity.kt$MainActivity$e:; in FoodChatWiring.kt
+# (top-level) risultano NUOVI per detekt -> 3 voci ri-ancorate col 772.
+for exc_id in (
+    "SwallowedException:FoodChatWiring.kt$e: Exception",
+    "SwallowedException:FoodChatWiring.kt$e: SocketTimeoutException",
+    "TooGenericExceptionCaught:FoodChatWiring.kt$e: Exception",
+):
+    check(
+        exc_id in baseline,
+        f"baseline detekt: voce eccezione {exc_id} assente (ri-ancoraggio lotto 772, lezione CI 1005)",
+    )
+# Regola generale: un file estratto E30 che contiene catch deve avere
+# almeno una voce-eccezione ancorata a se' in baseline; se un'estrazione
+# futura sposta dei catch, questo check diventa rosso PRIMA della CI.
+for fname in extracted:
+    src = main_dir / fname
+    if src.exists() and "catch (e:" in src.read_text():
+        anchored = any(
+            (rule + ":" + fname + "$") in baseline
+            for rule in ("SwallowedException", "TooGenericExceptionCaught")
+        )
+        check(
+            anchored,
+            f"baseline detekt: {fname} contiene catch ma nessuna voce eccezione ancorata al file (ri-ancorarla nello stesso lotto dell'estrazione, lezione CI 1005)",
+        )
+# Lotto 773: firma cambiata dal lotto 770 (records: DiagnosticRecords)
+# non ri-ancorata dal lotto 771 -> voce LongParameterList stantia di
+# saveCrashPrefs, CI 1005 rossa. L'ID corrente deve esserci, lo stantio no.
+check(
+    "records: DiagnosticRecords = DiagnosticRecords(), )" in baseline
+    and "LongParameterList:DiagnosticaLogic.kt$( store: DiagnosticaStore" in baseline,
+    "baseline detekt: LongParameterList di saveCrashPrefs non ancorata alla firma corrente (lotto 770/772)",
+)
+check(
+    "ocrRecord: String? = null, )" not in baseline,
+    "baseline detekt: voce stantia LongParameterList di saveCrashPrefs (firma pre-770 con ocrRecord) ancora presente",
+)
+
 check(
     "LongMethod:SecondaryScreensSection.kt$@Composable fun SecondaryScreensSection(" in baseline,
     "baseline detekt: LongMethod di SecondaryScreensSection non ancorata a SecondaryScreensSection.kt",
