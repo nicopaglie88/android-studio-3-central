@@ -35,12 +35,16 @@ fun main() {
     check(buildDiario("2026-12-27", diary, null).calorieGoalText == "136 kcal", "stato senza fabbisogno onesto")
 
     val diario = File("app/src/main/java/it/evoluzione/evo4/ui/diario/DiarioScreen.kt").readText()
+    // Lotto 728 (E40-c): testa in UNA riga «Oggi · consumate/obiettivo»
+    // ed etichetta «RIEPILOGO PASTI» rimossa (righe auto-evidenti);
+    // il riepilogo-scelta resta subito sotto la testa, pannello sotto.
     val idxGoal = diario.indexOf("state.calorieGoalText")
-    val idxSummary = diario.indexOf("\"RIEPILOGO PASTI\"")
+    val idxSummary = diario.indexOf("state.summary.forEach")
     val idxPanel = diario.indexOf("PANNELLO UNICO DI INSERIMENTO")
     check(idxGoal in 0 until idxSummary, "riepilogo calorie sopra il riepilogo pasti")
     check(idxSummary in 0 until idxPanel, "riepilogo-scelta SUBITO sotto «Oggi», pannello sotto il riepilogo")
-    check(diario.split("\"RIEPILOGO PASTI\"").size - 1 == 1, "un solo riepilogo pasti (il vecchio sotto il pannello e' via)")
+    check(!diario.contains("\"RIEPILOGO PASTI\""), "etichetta riepilogo pasti rimossa (E40-c)")
+    check(diario.contains("\"Oggi · ${'$'}{state.calorieGoalText}\""), "testa Diario in una riga sola (E40-c)")
     check(diario.contains("MEAL_ROW_HEIGHT_DP.dp"), "righe pasto con altezza dichiarata (E22)")
     check(diario.contains("if (panelMealCode == slot.mealType) EvoTokens.SurfaceAlt"),
         "la riga del pasto scelto e' evidenziata")

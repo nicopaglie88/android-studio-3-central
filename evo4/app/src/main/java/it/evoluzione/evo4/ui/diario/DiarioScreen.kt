@@ -138,10 +138,12 @@ fun DiarioScreen(
         ) {
             Text("‹ Indietro", style = MaterialTheme.typography.labelLarge, color = EvoTokens.Primary,
                 fontWeight = FontWeight.Bold, modifier = Modifier.clickable { onBack() })
-            Text("Diario di oggi", style = MaterialTheme.typography.headlineSmall,
+            // Lotto 728 (E40-c, direttiva 2026-12-27 15:43): testa
+            // in UNA riga — intestazione «Oggi» e riepilogo calorie
+            // consumate/obiettivo (lotto 671, E21) fusi, niente due
+            // righe separate «Diario di oggi» + «Oggi …».
+            Text("Oggi · ${state.calorieGoalText}", style = MaterialTheme.typography.headlineSmall,
                 color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
-            // Lotto 671 (E21): riepilogo calorie consumate/obiettivo.
-            Text("Oggi ${state.calorieGoalText}", style = MaterialTheme.typography.titleMedium, color = EvoTokens.Silver)
             // Lotto 674 (fix CI 931): la riga coi totali completi NON
             // si ripete qui — vive una volta sola nella barra TOTALE
             // GIORNATA (la sentinella del test visivo la conta esatta).
@@ -160,8 +162,9 @@ fun DiarioScreen(
             // dettaglio aperto apposta (prima erano sempre visibili e
             // gonfiavano la pagina: e' la causa principale delle righe
             // «troppo larghe» e del riquadro coperto dalla barra).
-            Text("RIEPILOGO PASTI", style = MaterialTheme.typography.labelLarge,
-                color = EvoTokens.Primary, fontWeight = FontWeight.Bold)
+            // Lotto 728 (E40-c): etichetta «RIEPILOGO PASTI» via —
+            // le sei righe sono auto-evidenti (rimozione dichiarata
+            // nel manifesto 728; le righe e le loro funzioni restano).
             state.summary.forEach { slot ->
                 Column(Modifier.fillMaxWidth()) {
                     Row(
