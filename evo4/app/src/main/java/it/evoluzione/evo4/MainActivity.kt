@@ -545,16 +545,27 @@ class MainActivity : ComponentActivity() {
         }, factsProvider = {
             // Fatti SOLO tecnici: versione/build installati, Android/API e
             // conteggi locali reali (Room). Nessun valore di salute passa
-            // alla diagnostica (P0-47); sync/fonti: nessun testo reale
-            // collegato qui, la logica dichiara i vuoti onesti.
+            // alla diagnostica (P0-47).
+            // Lotto 801 (E66, T6-13): sync/fonti ORA cablate sui dati
+            // reali — prima non veniva passato nulla e l'anteprima
+            // dichiarava il falso («mai eseguita», «nessuna fonte») con
+            // dati vivi. Sync = watermark change_log applicato; fonti =
+            // fonti distinte presenti negli snapshot locali (solo nomi,
+            // nessun valore).
             val today = java.time.LocalDate.now()
+            val allSnapshots = repository.snapshotsBetween("2000-01-01", today.toString())
+            val diagWatermark = repository.watermark()
             DiagnosticFacts(
                 appVersionName = BuildConfig.VERSION_NAME,
                 versionCode = BuildConfig.VERSION_CODE.toLong(),
                 androidRelease = android.os.Build.VERSION.RELEASE ?: "",
                 sdkInt = android.os.Build.VERSION.SDK_INT,
-                localDays = repository.snapshotsBetween("2000-01-01", today.toString()).size,
+                localDays = allSnapshots.size,
                 localPlans = repository.allPlans().size,
+                syncStatusText = it.evoluzione.evo4.ui.diagnostica.diagnosticSyncStatusText(
+                    diagWatermark.lastId, diagWatermark.lastChangedAt),
+                sourceStatusTexts = it.evoluzione.evo4.ui.diagnostica.diagnosticSourceStatusTexts(
+                    allSnapshots.flatMap { snap -> snap.values.values.map { rec -> rec.source } }),
                 // Passo 406: ultimo crash conservato dal gestore in
                 // onCreate (prefs Diagnostica, chiave «last_crash»):
                 // entra in anteprima come «Ultimo errore» (redatto da
@@ -726,6 +737,33 @@ class MainActivity : ComponentActivity() {
                 androidx.activity.compose.BackHandler(enabled = showImpostazioni) {
                     showImpostazioni = false; altroViewModel.load(); showAltro = true
                 }
+                // Lotto 800 (E65, T6-12): stessa classe su TUTTE le figlie
+                // di Altro renderizzate qui — l'Indietro di sistema replica
+                // l'Indietro in-app (hub Altro), mai l'uscita dall'app.
+                // Censimento metodo K nel manifesto 800-801: una sola di
+                // queste superfici e' aperta per volta (catena else-if).
+                androidx.activity.compose.BackHandler(enabled = showAllegati || showNotifiche ||
+                    showSicurezza || showCancellazione || showDiagnostica || showRegistro ||
+                    showMisurePers || showPianificazione || showSostituzioni || showCardio ||
+                    showOcr || showOcrLabel || showBarcode || showMealCopy || showFoodSearch ||
+                    showDimagrimento || showGrafici || showAggiornamenti || showBackup) {
+                    showAllegati = false; showNotifiche = false; showSicurezza = false
+                    showCancellazione = false; showDiagnostica = false; showRegistro = false
+                    showMisurePers = false; showPianificazione = false; showSostituzioni = false
+                    showCardio = false; showOcr = false; showOcrLabel = false; showBarcode = false
+                    showMealCopy = false; showFoodSearch = false; showDimagrimento = false
+                    showGrafici = false; showAggiornamenti = false; showBackup = false
+                    altroViewModel.load(); showAltro = true
+                }
+                // Lotto 800 (E65): Misura — l'Indietro in-app torna a Oggi.
+                androidx.activity.compose.BackHandler(enabled = showMisura) {
+                    showMisura = false; viewModel.load()
+                }
+                // Lotto 800 (E65): Schede/Seduta — l'Indietro in-app torna
+                // alla superficie Allenamento (che resta aperta sotto).
+                androidx.activity.compose.BackHandler(enabled = showSchede || showSeduta) {
+                    showSchede = false; showSeduta = false; allenamentoViewModel.load()
+                }
                 // Lotti 522-525: la catena delle schermate secondarie vive
                 // nella funzione membro SecondaryScreensSection (Evo4Root
                 // aveva superato il limite JVM di 64 KB per metodo, CI 830);
@@ -749,6 +787,32 @@ class MainActivity : ComponentActivity() {
                     showGuidaChat -> "guidaChat"
                     showAccount -> "account"
                     else -> null
+                }
+                // Lotto 800 (E65, T6-12): Indietro di sistema sulle
+                // superfici secondarie tecniche (Account inclusa) =
+                // stesso esito dell'Indietro in-app (onBackToAltro: chiude
+                // la superficie e apre l'hub Altro), mai uscita dall'app.
+                androidx.activity.compose.BackHandler(enabled = secondaryId != null) {
+                    when (secondaryId) {
+                        "hcGranularita" -> showHcGranularita = false
+                        "hcSync" -> showHcSync = false
+                        "freschezza" -> showFreschezza = false
+                        "accessibilita" -> showAccessibilita = false
+                        "personalizzazione" -> showPersonalizzazione = false
+                        "carico" -> showCarico = false
+                        "formule" -> showFormule = false
+                        "statoSync" -> showStatoSync = false
+                        "flussiMaestro" -> showFlussiMaestro = false
+                        "accettazione" -> showAccettazione = false
+                        "widget" -> showWidget = false
+                        "prove" -> showProve = false
+                        "pianoCollaudo" -> showPianoCollaudo = false
+                        "checklistRemota" -> showChecklistRemota = false
+                        "screenshotQa" -> showScreenshotQa = false
+                        "guidaChat" -> showGuidaChat = false
+                        "account" -> showAccount = false
+                    }
+                    altroViewModel.load(); showAltro = true
                 }
                 androidx.compose.foundation.layout.Box(
                     Modifier.fillMaxSize()) {
