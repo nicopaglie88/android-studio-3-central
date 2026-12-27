@@ -1006,7 +1006,7 @@ class EvoluzioneViewModel(
      * Doppia pressione mentre la rilettura locale gira = ignorata.
      */
     fun manualRefresh(today: LocalDate = LocalDate.now()) {
-        if (manualRefreshRunning || hcRunning) return
+        if (!ManualRefreshLogic.canStart(manualRefreshRunning, hcRunning, refreshWaitRunning)) return
         manualRefreshRunning = true
         manualRefreshRequestedAtIso = java.time.Instant.now().toString()
         _state.value = _state.value?.copy(manualRefreshRunning = true)

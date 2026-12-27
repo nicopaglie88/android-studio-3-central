@@ -39,6 +39,16 @@ object ManualRefreshLogic {
     const val BUTTON_LABEL: String = "Aggiorna (Health Connect + server)"
     const val RUNNING_LABEL: String = "Aggiornamento richiesto…"
 
+    /**
+     * Lotto 805 (E69): una nuova richiesta «Aggiorna» parte SOLO se
+     * nessuna fase della precedente e' attiva — rilettura locale,
+     * import Health Connect o ATTESA del giro server. Caso reale
+     * (chat 6, 1017): la n.52 e' partita con la n.51 ancora PENDING
+     * perche' la guardia storica ignorava l'attesa server.
+     */
+    fun canStart(manualRunning: Boolean, hcRunning: Boolean, waitRunning: Boolean): Boolean =
+        !manualRunning && !hcRunning && !waitRunning
+
     /** I canali coperti dal tasto: entrambi, sempre insieme (decisione Nicola 2026-12-24). */
     val CHANNELS: List<RefreshChannel> = listOf(RefreshChannel.GOOGLE_HEALTH, RefreshChannel.ZEPP)
 
