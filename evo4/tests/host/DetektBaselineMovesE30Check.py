@@ -42,6 +42,7 @@ extracted = {
     "SecondaryScreensSection.kt": ["SecondaryScreensSection"],
     "BackupExportWiring.kt": ["createExcelExportViewModel", "createJsonSchemaViewModel", "createImportPreflightViewModel"],
     "SystemToolsWiring.kt": ["createAggiornamentiViewModel", "createNotificheViewModel", "createSicurezzaViewModel", "createCancellazioneViewModel"],
+    "PersonalRecordsWiring.kt": ["createRegistroViewModel", "createMisurePersViewModel", "createPianificazioneViewModel", "createSostituzioniViewModel"],
 }
 for fname, symbols in extracted.items():
     check((main_dir / fname).exists(), f"E30: file estratto {fname} assente")

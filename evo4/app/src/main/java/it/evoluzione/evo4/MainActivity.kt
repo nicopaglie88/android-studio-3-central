@@ -636,39 +636,10 @@ class MainActivity : ComponentActivity() {
             // leggibili a vista e da remoto.
             diagnosticaPrefs.getString("last_ocr", null)
         })
-        val registroPrefs = getSharedPreferences("evo4_registro", MODE_PRIVATE)
-        val registroViewModel = RegistroViewModel(object : RegistroStore {
-            override fun readRaw(): String? = registroPrefs.getString("entries", null)
-            override fun writeRaw(raw: String) {
-                registroPrefs.edit().putString("entries", raw).apply()
-            }
-        })
-        val misurePersPrefs = getSharedPreferences("evo4_misurepers", MODE_PRIVATE)
-        val misurePersViewModel = MisurePersViewModel(object : MisurePersStore {
-            override fun readRaw(): String? = misurePersPrefs.getString("defs", null)
-            override fun writeRaw(raw: String) {
-                misurePersPrefs.edit().putString("defs", raw).apply()
-            }
-        }, object : it.evoluzione.evo4.ui.misurepers.MisurePersValuesStore {
-            override fun readValuesRaw(): String? = misurePersPrefs.getString("values", null)
-            override fun writeValuesRaw(raw: String) {
-                misurePersPrefs.edit().putString("values", raw).apply()
-            }
-        })
-        val pianificazionePrefs = getSharedPreferences("evo4_pianificazione", MODE_PRIVATE)
-        val pianificazioneViewModel = PianificazioneViewModel(object : PianificazioneStore {
-            override fun readRaw(): String? = pianificazionePrefs.getString("loads", null)
-            override fun writeRaw(raw: String) {
-                pianificazionePrefs.edit().putString("loads", raw).apply()
-            }
-        }, plannedDaysProvider = { repository.plannedDays() })
-        val sostituzioniPrefs = getSharedPreferences("evo4_sostituzioni", MODE_PRIVATE)
-        val sostituzioniViewModel = SostituzioniViewModel(object : SostituzioniStore {
-            override fun readRaw(): String? = sostituzioniPrefs.getString("entries", null)
-            override fun writeRaw(raw: String) {
-                sostituzioniPrefs.edit().putString("entries", raw).apply()
-            }
-        })
+        val registroViewModel = createRegistroViewModel(this)
+        val misurePersViewModel = createMisurePersViewModel(this)
+        val pianificazioneViewModel = createPianificazioneViewModel(this, repository)
+        val sostituzioniViewModel = createSostituzioniViewModel(this)
         val cardioPrefs = getSharedPreferences("evo4_cardio", MODE_PRIVATE)
         val cardioViewModel = CardioViewModel(object : CardioStore {
             override fun readRaw(): String? = cardioPrefs.getString("sessions", null)
