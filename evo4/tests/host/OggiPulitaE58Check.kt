@@ -30,7 +30,7 @@ fun main() {
     // Presunto motore = 2.556,25 (BMR 1.756,25 + attive 800): delta unico
     // = 2.556,25 − 1.240 = +1.316,25 su ENTRAMBE le superfici.
     val diario = dash.sections.first { it.title == "DIARIO DI OGGI" }
-    ck58(diario.note == "Delta: 1.316 kcal", "nota Oggi: ${diario.note}")
+    ck58(diario.note == "Delta: +1.316 kcal", "nota Oggi (segno esplicito dal lotto 804): ${diario.note}")
     val delta = dash.summary?.deltaKcal
     ck58(delta != null && kotlin.math.abs(delta - 1316.25) < 0.01, "summary delta segno unico: $delta")
     ck58(DashboardLogic.deltaTag(delta) == "DEFICIT ATTESO", "tag su delta positivo: ${DashboardLogic.deltaTag(delta)}")

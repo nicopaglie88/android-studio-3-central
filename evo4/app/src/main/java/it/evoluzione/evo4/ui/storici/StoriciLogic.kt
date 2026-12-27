@@ -7,6 +7,7 @@ import it.evoluzione.evo4.data.model.WorkoutSessionRecord
 import it.evoluzione.evo4.ui.diario.mealTypeLabel
 import it.evoluzione.evo4.ui.home.fmtDecIT
 import it.evoluzione.evo4.ui.home.fmtIntIT
+import it.evoluzione.evo4.ui.home.fmtSignedDecIT
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -61,7 +62,7 @@ fun buildStorici(
     val misureRows = weights.mapIndexed { i, (date, kg) ->
         val prev = weights.getOrNull(i + 1)?.second
         StoriciRow(storiciDateIT(date), "${fmtDecIT(kg)} kg",
-            prev?.let { "variazione ${fmtDecIT(kg - it)} kg sulla pesata precedente" })
+            prev?.let { "variazione ${fmtSignedDecIT(kg - it)} kg sulla pesata precedente" })
     }
 
     // Pasti: solo pasti con almeno una voce (T6-07/E52: un pasto vuoto non e'

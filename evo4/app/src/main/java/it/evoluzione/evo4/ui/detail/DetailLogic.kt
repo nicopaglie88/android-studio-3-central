@@ -5,6 +5,7 @@ import it.evoluzione.evo4.data.model.DaySnapshot
 import it.evoluzione.evo4.ui.home.fmtDecIT
 import it.evoluzione.evo4.ui.home.fmtDurationMin
 import it.evoluzione.evo4.ui.home.fmtIntIT
+import it.evoluzione.evo4.ui.home.fmtSignedDecIT
 import it.evoluzione.evo4.ui.home.fmtSignedKcal
 import it.evoluzione.evo4.ui.home.sourceLabelFor
 import java.time.LocalDate
@@ -96,7 +97,7 @@ private fun corpoDetail(input: DetailInput): DetailState {
     val desc = input.weightHistory.asReversed()
     desc.forEachIndexed { i, (date, kg) ->
         val prev = desc.getOrNull(i + 1)?.second
-        val note = prev?.let { "variazione ${fmtDecIT(kg - it)} kg sulla pesata precedente" }
+        val note = prev?.let { "variazione ${fmtSignedDecIT(kg - it)} kg sulla pesata precedente" }
         rows += DetailRow(date, "${fmtDecIT(kg)} kg", note)
     }
     input.today.value("sleep_duration_min")?.let { sleep ->

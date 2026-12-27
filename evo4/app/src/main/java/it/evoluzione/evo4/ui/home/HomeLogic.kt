@@ -19,6 +19,11 @@ fun fmtIntIT(v: Double): String =
 fun fmtDecIT(v: Double, decimals: Int = 1): String =
     String.format(Locale.ITALIAN, "%,.${decimals}f", v)
 
+/** Lotto 804 (E68/V4-08): decimale con segno esplicito — «+» solo sul
+ *  positivo, il negativo conserva il «-» di fmtDecIT, zero neutro. */
+fun fmtSignedDecIT(v: Double, decimals: Int = 1): String =
+    if (v > 0) "+" + fmtDecIT(v, decimals) else fmtDecIT(v, decimals)
+
 fun fmtSignedKcal(v: Double): String {
     val s = fmtIntIT(abs(v))
     return when {

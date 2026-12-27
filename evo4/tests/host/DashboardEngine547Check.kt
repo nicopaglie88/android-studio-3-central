@@ -44,7 +44,7 @@ fun main() {
     val diario = dash.sections.first { it.title == "DIARIO DI OGGI" }
     check(diario.rows[0].valueText == "1.240 / 2.556 kcal") {
         "obiettivo automatico = presunto (2.556), non il fabbisogno passato (2.700): ${diario.rows[0]}" }
-    check(diario.note == "Delta: 1.316 kcal") { "delta = presunto - assunte: ${diario.note}" }
+    check(diario.note == "Delta: +1.316 kcal") { "delta = presunto - assunte, segno esplicito (lotto 804, E68/V4-02): ${diario.note}" }
     check(diario.progress != null && kotlin.math.abs(diario.progress!! - 1240f / 2556.25f) < 0.001f) {
         "barra sul presunto: ${diario.progress}" }
 

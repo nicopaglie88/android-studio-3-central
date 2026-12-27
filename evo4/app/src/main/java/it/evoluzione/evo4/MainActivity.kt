@@ -835,7 +835,20 @@ class MainActivity : ComponentActivity() {
                             refreshStatusText = it.evoluzione.evo4.ui.home.HomeRefreshBarLogic.rowStatusText(
                                 dashEvoState?.manualRefreshRunning ?: false, dashEvoState?.manualRefreshText),
                             onRefresh = { evoluzioneViewModel.manualRefresh() },
-                            onNavigate = { route -> barNavigate(route) })
+                            onNavigate = { route ->
+                                // Lotto 804 (E68/V4-01): le rotte di
+                                // dettaglio della Dashboard (Peso e
+                                // Salute·Sonno -> «andamento») si aprono
+                                // col percorso dettaglio della Home;
+                                // barNavigate non le gestisce e cadeva su
+                                // Oggi. Le altre rotte restano a barNavigate.
+                                val kind = it.evoluzione.evo4.ui.detail.DetailKind.fromRoute(route)
+                                if (kind != null) {
+                                    closeAllScreens()
+                                    detailViewModel.load()
+                                    detailKind = kind
+                                } else barNavigate(route)
+                            })
                     }
                 } else if (showMisura) {
                     val misuraState by misuraViewModel.state.collectAsState()

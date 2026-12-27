@@ -521,8 +521,8 @@ fun buildDashboard(
         // fabbisogno server resta l'etichetta storica «Residuo».
         note = effectiveGoalKcal?.let {
             if (energyBalance != null && energyBalance.activeFromTotalFallback)
-                "Delta: ${fmtIntIT(it - intake)} kcal · attive stimate dalle kcal totali"
-            else if (energyBalance != null) "Delta: ${fmtIntIT(it - intake)} kcal"
+                "Delta: ${fmtSignedKcal(it - intake)} · attive stimate dalle kcal totali"
+            else if (energyBalance != null) "Delta: ${fmtSignedKcal(it - intake)}"
             else "Residuo: ${fmtIntIT(it - intake)} kcal"
         },
     )
