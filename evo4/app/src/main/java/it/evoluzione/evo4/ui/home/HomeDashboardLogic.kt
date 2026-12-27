@@ -61,6 +61,18 @@ fun FreshKind.ledGreen(): Boolean = this == FreshKind.FRESH
  */
 enum class LedBand { GREEN, YELLOW, RED }
 
+/**
+ * Lotto 806 (E70, D5-01, classe DATI): il Peso CORPO e il set BIA
+ * possono venire da pesate di giorni diversi (caso reale chat 5:
+ * peso Google 88,8 del 25/12 + set BIA Zepp del 26/12 da 89,7 kg).
+ * Il ripiego CORPO resta (regola di Nicola), ma le due date si
+ * DICHIARANO in facciata: nota solo se entrambe presenti e diverse.
+ */
+fun bodyDatesNote(weightDate: String?, biaDate: String?): String? {
+    if (weightDate == null || biaDate == null || weightDate == biaDate) return null
+    return "Peso del ${dateLabelIT(weightDate)} · composizione del ${dateLabelIT(biaDate)}"
+}
+
 fun bodyLedBand(recordDate: String?, referenceIso: String): LedBand {
     if (recordDate == null) return LedBand.RED
     val days = runCatching {
@@ -380,6 +392,10 @@ fun buildDashboard(
             bodyMetric("Acqua", bodyLatestOf("water_percent"), decFmt(" %")),
             bodyMetric("Massa ossea", bodyLatestOf("bone_mass_kg"), decFmt(" kg")),
             bodyMetric("Grasso viscerale", bodyLatestOf("visceral_fat"), intFmt()),
+            // Lotto 806 (E70, D5-02): muscolo scheletrico distinto
+            // dalla massa muscolare totale — alla fonte esiste
+            // (34,0 kg il 26/12) e in app non compariva mai.
+            bodyMetric("Muscolo scheletrico", bodyLatestOf("skeletal_muscle_kg"), decFmt(" kg")),
             computedBmrMetric ?: bodyMetric("Metabolismo basale", latestOf("bmr_kcal"), intFmt(" kcal")),
             // Riscontro Katch-McArdle (lotto 546): solo con BIA reale.
             energyBalance?.katchBmrKcal?.let { katch ->
@@ -388,6 +404,9 @@ fun buildDashboard(
                     ledBand = bodyLedBand(fatLatest?.date, referenceIso))
             },
         ),
+        // Lotto 806 (E70, D5-01): date dichiarate se peso e set BIA
+        // vengono da pesate diverse (data del grasso = data del set).
+        note = bodyDatesNote(weight?.date, fatLatest?.date),
     )
 
     // ---- ATTIVITA' (Fitbit Air) — SOLO giorno in vista (lotto 560) ----

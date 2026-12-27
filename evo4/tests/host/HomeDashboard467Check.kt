@@ -35,8 +35,10 @@ fun main() {
     check(corpo.big.map { it.valueText } == listOf("89,3 kg", "31,7 %", "51,7 kg")) { "corpo grandi: ${corpo.big}" }
     check(corpo.big.all { it.fresh == FreshKind.STALE && !it.fresh.ledGreen() }) {
         "ultimo dato reale di ieri mostrato e dichiarato fermo (rosso), mai finto di oggi: ${corpo.big}" }
-    check(corpo.rows.map { it.label } == listOf("Acqua", "Massa ossea", "Grasso viscerale", "Metabolismo basale")) { "righe corpo: ${corpo.rows}" }
-    check(corpo.rows[3].valueText == "1.741 kcal") { "BMR formattato IT: ${corpo.rows[3]}" }
+    // Lotto 806 (E70, D5-02, dichiarato nel manifesto): riga
+    // «Muscolo scheletrico» aggiunta prima del Metabolismo basale.
+    check(corpo.rows.map { it.label } == listOf("Acqua", "Massa ossea", "Grasso viscerale", "Muscolo scheletrico", "Metabolismo basale")) { "righe corpo: ${corpo.rows}" }
+    check(corpo.rows[4].valueText == "1.741 kcal") { "BMR formattato IT: ${corpo.rows[4]}" }
 
     val att = dash.sections[1]
     check(att.big[0].valueText == "21.304" && att.big[0].fresh == FreshKind.FRESH && att.big[0].fresh.ledGreen()) { "passi di oggi LED verde: ${att.big[0]}" }
