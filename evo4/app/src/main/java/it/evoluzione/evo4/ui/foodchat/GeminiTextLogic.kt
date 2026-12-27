@@ -41,7 +41,9 @@ const val GEMINI_TEXT_PROMPT: String =
     "lista di oggetti con \"nome\" (nome dell'alimento, senza quantita' ne' articoli) e " +
     "\"grammi\" (quantita' in grammi come numero, o null se il messaggio non la dice). " +
     "Applica le correzioni presenti nel messaggio (es. «no, erano 150» vince sul primo numero). " +
-    "Non aggiungere alimenti non nominati e non mettere MAI valori nutrizionali: servono solo nomi e quantita'. " +
+    "Non aggiungere alimenti non nominati. Per ogni voce aggiungi ANCHE i valori nutrizionali stimati " +
+    "per 100 g: \"kcal100\", \"proteine100\", \"carboidrati100\", \"grassi100\" (numeri, o null se non li sai stimare). " +
+    "Sono STIME dichiarate: l'utente le vede marcate «proposta Gemini» e le conferma con una spunta prima dell'uso. " +
     "Una quantita' riferita a un nutriente (es. «25g proteine» in «skyr 200g 25g proteine») NON e' un alimento a se': " +
     "l'alimento e' il prodotto nominato, con la sua quantita' propria. " +
     "Se il messaggio non contiene alimenti, rispondi con \"voci\" lista vuota."
@@ -181,8 +183,22 @@ fun buildGeminiTextRequestJson(userText: String?): String? {
 
 enum class GeminiTextStatus { FOUND, NETWORK_ERROR, API_ERROR, UNREADABLE, NO_ITEMS, TIMEOUT, RATE_LIMITED, KEY_REJECTED }
 
-/** Una voce interpretata da Gemini: SOLO nome e quantita' (mai valori). */
-data class GeminiTextItem(val name: String, val grams: Double?)
+/**
+ * Una voce interpretata da Gemini: nome, quantita' e — dal lotto
+ * 796 (E64, decisione di Nicola 2026-12-27 22:27 che SOSTITUISCE la
+ * regola del lotto 666) — i valori per 100 g STIMATI da Gemini.
+ * La stima non vale mai da sola: diventa utilizzabile solo con la
+ * spunta di conferma di Nicola sulla scheda (geminiConfirmed).
+ * kcal assente/invalida = voce senza valori (tutti i campi null).
+ */
+data class GeminiTextItem(
+    val name: String,
+    val grams: Double?,
+    val kcal100: Double? = null,
+    val protein100: Double? = null,
+    val carbs100: Double? = null,
+    val fat100: Double? = null,
+)
 
 data class GeminiTextResult(
     val status: GeminiTextStatus,
@@ -240,7 +256,14 @@ fun parseGeminiTextResponse(json: String?, httpCode: Int? = null, timedOut: Bool
         // diventa un alimento nemmeno se lo propone Gemini.
         if (normalizeFoodText(name) in NON_FOOD_WORDS || isNonFoodPhrase(name)) return@mapNotNull null
         val grams = (m["grammi"] as? Number)?.toDouble()?.takeIf { it > 0.0 && !it.isNaN() }
-        GeminiTextItem(name, grams)
+        // Lotto 796 (E64): valori per 100 g stimati — validati qui:
+        // kcal obbligatoria >= 0, macro >= 0; un valore sporco
+        // azzera la stima della voce, mai la voce stessa.
+        fun est(key: String): Double? =
+            (m[key] as? Number)?.toDouble()?.takeIf { it >= 0.0 && !it.isNaN() }
+        val kcal = est("kcal100")
+        if (kcal == null) GeminiTextItem(name, grams)
+        else GeminiTextItem(name, grams, kcal, est("proteine100"), est("carboidrati100"), est("grassi100"))
     }
     if (items.isEmpty()) return GeminiTextResult(GeminiTextStatus.NO_ITEMS, emptyList())
     return GeminiTextResult(GeminiTextStatus.FOUND, items)
@@ -263,11 +286,19 @@ data class GeminiTextLines(
 fun applyGeminiTextItems(items: List<GeminiTextItem>, catalog: List<FoodItemRecord>): GeminiTextLines {
     val lines = items.map { item ->
         val match = searchFoods(catalog, item.name).results.firstOrNull()
+        // Lotto 796 (E64): la stima Gemini si allega SOLO alle voci
+        // non trovate nel database (il database vince sempre) e
+        // resta NON confermata: senza spunta non entra in nulla.
+        val geminiPer100 = if (match == null && item.kcal100 != null) FoodItemRecord(
+            item.name.trim(), 100.0, "g", item.kcal100, item.protein100, item.carbs100, item.fat100,
+            null, "stima Gemini",
+        ) else null
         FoodChatLine(
             requestedName = item.name,
             quantityG = item.grams ?: DEFAULT_PROPOSAL_GRAMS,
             quantityWasProposed = item.grams == null,
             matched = match,
+            geminiPer100 = geminiPer100,
         )
     }
     val found = lines.count { it.found }
@@ -276,6 +307,8 @@ fun applyGeminiTextItems(items: List<GeminiTextItem>, catalog: List<FoodItemReco
         lines.isEmpty() -> "Gemini non ha riconosciuto alimenti nel testo"
         found == lines.size ->
             "Interpretato da Gemini: $names — valori dal tuo database."
+        found == 0 && lines.any { it.geminiPer100 != null } ->
+            "Interpretato da Gemini: $names — nessuno nel tuo database: in scheda trovi la proposta Gemini (stima) da confermare con la spunta, oppure Open Food Facts o i valori a mano."
         found == 0 ->
             "Interpretato da Gemini: $names — nessuno nel tuo database: per ciascuno parte la ricerca Open Food Facts (con la tua conferma) o i valori a mano."
         else ->

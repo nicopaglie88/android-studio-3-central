@@ -64,6 +64,8 @@ fun FoodChatCard(
     onSearchWeb: (Int) -> Unit = {},
     // Lotto 748 (E48-b): spunta «salva nel database» sulla riga.
     onToggleSaveToDb: (Int) -> Unit = {},
+    // Lotto 796 (E64): spunta obbligatoria sulla proposta Gemini.
+    onToggleGeminiConfirm: (Int) -> Unit = {},
     // Lotto 767 (E49-b): «Riprova» dell'ultimo invio Gemini fallito.
     onRetryGemini: () -> Unit = {},
     onConfirmWeb: (Int) -> Unit = {},
@@ -290,6 +292,23 @@ fun FoodChatCard(
                 Text("${fmtIntIT(it)} kcal · P ${fmtIntIT(line.proteinG ?: 0.0)}g · " +
                     "C ${fmtIntIT(line.carbohydrateG ?: 0.0)}g · G ${fmtIntIT(line.fatG ?: 0.0)}g",
                     style = MaterialTheme.typography.bodySmall, color = EvoTokens.Silver)
+            }
+            if (line.geminiPer100 != null && line.matched == null) {
+                // Lotto 796 (E64): proposta Gemini COMPLETA in scheda:
+                // valori per 100 g dichiarati «stima», correggibili
+                // coi campi manuali sotto, utilizzabili SOLO con
+                // questa spunta obbligatoria di Nicola.
+                val g = line.geminiPer100
+                Text("Stima Gemini per 100 g: ${fmtIntIT(g.caloriesKcal ?: 0.0)} kcal · " +
+                    "P ${fmtIntIT(g.proteinG ?: 0.0)}g · C ${fmtIntIT(g.carbohydrateG ?: 0.0)}g · " +
+                    "G ${fmtIntIT(g.fatG ?: 0.0)}g",
+                    style = MaterialTheme.typography.bodySmall, color = EvoTokens.Silver)
+                Text(
+                    if (line.geminiConfirmed) "☑ Proposta Gemini confermata" else "☐ Conferma proposta Gemini (stima)",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = if (line.geminiConfirmed) EvoTokens.Primary else EvoTokens.SilverDim,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.clickable { onToggleGeminiConfirm(index) })
             }
             if (line.ready && line.matched == null) {
                 // Lotto 748 (E48-b, direttiva di Nicola 17:23): la

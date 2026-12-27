@@ -35,7 +35,11 @@ fun main() {
     check666(req.contains("200 grammi di pollo"), "il messaggio di Nicola va nella richiesta")
     check666(req.contains("responseMimeType"), "uscita JSON forzata")
     check666(!req.contains("inlineData"), "nessuna immagine nella rotta testo")
-    check666(GEMINI_TEXT_PROMPT.contains("MAI valori nutrizionali"), "il prompt vieta i valori: solo nomi e quantita'")
+    // Lotto 796 (E64, decisione di Nicola 2026-12-27 22:27): asserzione
+    // aggiornata — la regola 666 «mai valori da Gemini» e' SUPERATA:
+    // il prompt ora chiede i valori per 100 g come STIMA dichiarata,
+    // utilizzabile solo con la spunta di conferma (GeminiProponeE64Check).
+    check666(GEMINI_TEXT_PROMPT.contains("STIME dichiarate"), "il prompt chiede i valori come stime dichiarate (E64)")
     check666(buildGeminiTextRequestJson("   ") == null, "testo vuoto = nessuna chiamata")
     check666(buildGeminiTextRequestJson(null) == null, "testo assente = nessuna chiamata")
 

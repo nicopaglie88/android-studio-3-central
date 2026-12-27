@@ -161,9 +161,19 @@ data class FoodChatLine(
      * (mai automatico, mai pannello valori in facciata).
      */
     val saveToDb: Boolean = false,
+    /**
+     * Lotto 796 (E64, decisione di Nicola 2026-12-27 22:27):
+     * valori per 100 g STIMATI da Gemini per una voce non trovata
+     * nel database. Sono una PROPOSTA dichiarata: entrano in
+     * [per100], nei totali e nel pasto SOLO con [geminiConfirmed].
+     */
+    val geminiPer100: FoodItemRecord? = null,
+    /** Spunta obbligatoria di Nicola sulla proposta Gemini: default OFF, niente entra senza. */
+    val geminiConfirmed: Boolean = false,
 ) {
     val found: Boolean get() = matched != null
     val per100: FoodItemRecord? get() = matched ?: labelPer100 ?: webPer100 ?: manualPer100
+        ?: if (geminiConfirmed) geminiPer100 else null
     val ready: Boolean get() = per100 != null
     private fun scaled(v: Double?): Double? = per100?.let { p -> v?.let { it * quantityG / 100.0 } }
     val caloriesKcal: Double? get() = scaled(per100?.caloriesKcal)
@@ -178,6 +188,8 @@ data class FoodChatLine(
             (if (quantityWasProposed) " (quantita' proposta)" else "")
         webPer100 != null -> "valori da Open Food Facts confermati da te · ${fmtDecIT(quantityG)} g"
         manualPer100 != null -> "inserito a mano · ${fmtDecIT(quantityG)} g"
+        geminiPer100 != null && geminiConfirmed -> "valori stimati da Gemini e confermati da te (stima) · ${fmtDecIT(quantityG)} g"
+        geminiPer100 != null -> "proposta Gemini (stima): valori per 100 g in scheda — conferma con la spunta per usarli · ${fmtDecIT(quantityG)} g"
         webProposal != null -> "trovato in rete (Open Food Facts): valori PROPOSTI, confermali o rifiutali — senza conferma non entrano nel pasto"
         else -> "NON trovato nel database: cerca in rete (Open Food Facts) o inserisci i valori a mano"
     }
@@ -505,6 +517,11 @@ fun buildChatMeal(id: String, mealDate: String, mealType: String, lines: List<Fo
         if (line.saveToDb && line.matched == null && line.labelPer100 != null && line.labelHasRealName) {
             newFoods += line.labelPer100
         }
+        // Lotto 796 (E64): voce Gemini CONFERMATA con spunta DB =
+        // entra nel database personale marcata come stima confermata.
+        if (line.saveToDb && line.matched == null && line.geminiConfirmed && line.geminiPer100 != null) {
+            newFoods += line.geminiPer100.copy(brand = "stima Gemini confermata")
+        }
     }
     if (meal.items.isEmpty()) {
         return FoodChatMealResult(null, excluded, emptyList(),
@@ -520,6 +537,9 @@ fun buildChatMeal(id: String, mealDate: String, mealType: String, lines: List<Fo
 
 // ---- Persistenza del database alimenti locale della chat (una riga per alimento) ----
 // Formato: C|nome|kcal|proteine|carboidrati|grassi  (valori per 100 g; vuoto = N/D)
+// Lotto 796 (E64): 7° campo OPZIONALE = marca/brand (es. «stima
+// Gemini confermata»): le righe vecchie a 6 campi si rileggono
+// invariate (brand null), quelle nuove lo portano in coda.
 
 private fun numField(v: Double?): String = v?.let { fmtDecIT(it).replace(',', '.') } ?: ""
 
@@ -529,7 +549,9 @@ fun serializeChatFoods(foods: List<FoodItemRecord>): String {
         val per = toPer100(f) ?: return@mapNotNull null
         val key = normalizeFoodText(per.foodName)
         if (key.isEmpty() || !seen.add(key)) return@mapNotNull null
-        "C|${per.foodName.trim()}|${numField(per.caloriesKcal)}|${numField(per.proteinG)}|${numField(per.carbohydrateG)}|${numField(per.fatG)}"
+        val brand = per.brand?.trim()?.replace('|', ' ')?.takeIf { it.isNotEmpty() }
+        "C|${per.foodName.trim()}|${numField(per.caloriesKcal)}|${numField(per.proteinG)}|${numField(per.carbohydrateG)}|${numField(per.fatG)}" +
+            (brand?.let { "|$it" } ?: "")
     }.joinToString("\n")
 }
 
@@ -538,14 +560,15 @@ fun parseChatFoods(raw: String?): List<FoodItemRecord> {
     val result = mutableListOf<FoodItemRecord>()
     for (line in raw.lines()) {
         val parts = line.split("|")
-        if (parts.size != 6 || parts[0] != "C") continue
+        if ((parts.size != 6 && parts.size != 7) || parts[0] != "C") continue
         val name = parts[1].trim()
         val kcal = parts[2].trim().toDoubleOrNull()
         if (name.isEmpty() || kcal == null || kcal < 0.0) continue
         if (result.any { normalizeFoodText(it.foodName) == normalizeFoodText(name) }) continue
         result += FoodItemRecord(name, 100.0, "g", kcal,
             parts[3].trim().toDoubleOrNull(), parts[4].trim().toDoubleOrNull(),
-            parts[5].trim().toDoubleOrNull(), null, null)
+            parts[5].trim().toDoubleOrNull(), null,
+            parts.getOrNull(6)?.trim()?.takeIf { it.isNotEmpty() })
     }
     return result
 }

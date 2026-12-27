@@ -635,8 +635,25 @@ class FoodChatViewModel(
             _state.value = current("Valori non validi per «${line.requestedName}»: servono almeno le kcal per 100 g (>= 0)")
             return
         }
+        // Lotto 796 (E64): su una riga con proposta Gemini i valori
+        // corretti a mano SOSTITUISCONO la stima (marca conservata)
+        // e la spunta di conferma resta dovuta: correggere non e'
+        // confermare.
+        if (line.geminiPer100 != null && line.matched == null) {
+            lines = lines.mapIndexed { i, l ->
+                if (i == index) l.copy(geminiPer100 = per.copy(brand = "stima Gemini")) else l }
+            _state.value = current("Valori della proposta Gemini corretti per «${line.requestedName}»: conferma con la spunta per usarli")
+            return
+        }
         lines = lines.mapIndexed { i, l -> if (i == index) withManualValues(l, per) else l }
         _state.value = current("Valori salvati per «${line.requestedName}»: entrera' nel pasto e nel database alimenti")
+    }
+
+    /** Lotto 796 (E64): spunta obbligatoria sulla proposta Gemini. */
+    fun toggleGeminiConfirm(index: Int) {
+        if (index !in lines.indices) return
+        lines = lines.mapIndexed { i, l -> if (i == index) l.copy(geminiConfirmed = !l.geminiConfirmed) else l }
+        _state.value = current()
     }
 
     fun removeLine(index: Int) {
