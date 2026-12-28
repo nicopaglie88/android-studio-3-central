@@ -68,6 +68,9 @@ fun liveSessionLines(state: ManualControlState, nowSec: Long): List<String> {
     return listOf(
         "In corso: ${state.activeType}",
         "Avviata alle ${hhmmss(start)} · durata finora ${durationText(nowSec - start)}",
+        // Lotto 822 (E75, segnalazione di Nicola 2026-12-28 08:04 sullo
+        // stato cardio poco chiaro): COME fermarla, detto in facciata.
+        "Tocca il quadrato ${state.activeType} per terminarla",
     )
 }
 

@@ -1586,6 +1586,7 @@ class MainActivity : ComponentActivity() {
                             onSetWeight = { exPos, setPos, kg -> sedutaViewModel.setWeight(exPos, setPos, kg) },
                             onQuickReps = { exPos, setPos, steps -> sedutaViewModel.quickReps(exPos, setPos, steps) },
                             onSetReps = { exPos, setPos, reps -> sedutaViewModel.setReps(exPos, setPos, reps) },
+                            onRemoveExercise = { exPos -> sedutaViewModel.removeExercise(exPos) },
                             restEndsAtMs = sedutaRestEndsAt,
                             onRestAdd30 = { sedutaViewModel.addRest30() },
                             onRestSkip = { sedutaViewModel.skipRest() },

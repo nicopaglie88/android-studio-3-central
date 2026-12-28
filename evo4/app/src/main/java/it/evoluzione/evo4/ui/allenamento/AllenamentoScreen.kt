@@ -125,7 +125,7 @@ fun AllenamentoScreen(
                     }
                 }
                 val liveLines = it.evoluzione.evo4.ui.sessioni.liveSessionLines(
-                    manualControl, System.currentTimeMillis() / 1000)
+                    manualControl, liveNowSec)
                 liveLines.forEach { line ->
                     Text(line, style = MaterialTheme.typography.bodyMedium.copy(fontSize = AppDensity.BODY_SP.sp), color = EvoTokens.Primary)
                 }
@@ -205,7 +205,10 @@ fun AllenamentoScreen(
                     }
                 }
             }
-            state.theoretical?.let { theo ->
+            // Lotto 822 (E75): con una sessione MANUALE attiva la card
+            // proposta non viene resa (spec. Nicola 08:04); con seduta
+            // palestra attiva resta il blocco E54 (AVVIA disabilitato).
+            (if (manualActive) null else state.theoretical)?.let { theo ->
                 // Card PROPOSTA unica (mockup 14): giornata a rotazione
                 // della scheda attiva, AVVIA grande e «Cambia giornata»
                 // alla pari (G3: stessa altezza, testo su una riga).

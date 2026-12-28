@@ -38,6 +38,9 @@ data class ExerciseBlock(
     val targetText: String? = null,
     /** Riga «Ultima volta» del mockup 15 (lotto 608). */
     val lastTimeText: String? = null,
+    /** Lotto 822 (E75, spec. Nicola 2026-12-28 07:59): esercizio ESEGUITO
+     *  (serie presenti e TUTTE completate) — la schermata lo rende VERDE. */
+    val done: Boolean = false,
 )
 
 /** Azione del pulsante principale a fondo seduta (lotto 597, S2). */
@@ -116,6 +119,21 @@ object GymSessionLogic {
         val day = parts[2].toIntOrNull() ?: return iso
         if (month !in 1..12 || day !in 1..31) return iso
         return "$day ${MONTHS_IT[month - 1]}"
+    }
+
+    /**
+     * Lotto 822 (E75, spec. Nicola 2026-12-28 07:59 — «SALTARE un
+     * esercizio» durante la seduta): posizione del prossimo esercizio
+     * con serie ancora aperte DOPO [currentPos]; se nessuno segue, il
+     * primo aperto diverso da [currentPos] (giro completo); se
+     * [currentPos] e' l'unico aperto o tutti sono chiusi, null (il
+     * salto non ha dove andare e la schermata non lo propone).
+     */
+    fun nextExercisePosition(session: WorkoutSessionRecord, currentPos: Int): Int? {
+        val sorted = session.exercises.sortedBy { it.position }
+        val open = sorted.filter { ex -> ex.sets.any { !it.completed } }
+        return open.firstOrNull { it.position > currentPos }?.position
+            ?: open.firstOrNull { it.position != currentPos }?.position
     }
 
     /** Posizione dell'esercizio corrente: primo con serie aperte, altrimenti l'ultimo. */
@@ -246,6 +264,7 @@ fun buildSeduta(
             targetText = GymSessionLogic.targetText(
                 ex.sets.size, targetRepsByExercise[ex.exerciseName.lowercase()], ex.restSeconds),
             lastTimeText = GymSessionLogic.lastTimeText(ex.exerciseName, previous),
+            done = ex.sets.isNotEmpty() && ex.sets.all { it.completed },
         )
     }
     val closed = session.status == SessionStatus.COMPLETED

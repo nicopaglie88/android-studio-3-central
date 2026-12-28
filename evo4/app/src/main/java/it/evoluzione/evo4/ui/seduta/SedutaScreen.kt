@@ -40,6 +40,8 @@ fun SedutaScreen(
     state: SedutaState,
     onBack: () -> Unit = {},
     onToggleSet: (exercisePosition: Int, setPosition: Int) -> Unit = { _, _ -> },
+    /** Lotto 822 (E75): CANCELLA l'esercizio dalla seduta in corso (conferma in due tocchi in card). */
+    onRemoveExercise: (exercisePosition: Int) -> Unit = {},
     /** Inserimento rapido peso (lotto 495): passi da 2,5 kg sulla serie. */
     onQuickWeight: (exercisePosition: Int, setPosition: Int, steps: Int) -> Unit = { _, _, _ -> },
     /** Peso diretto numerico (lotto 540): kg gia' interpretati da parseDirectWeight. */
@@ -173,10 +175,12 @@ fun SedutaScreen(
                         .padding(AppDensity.CARD_PADDING_DP.dp),
                 ) {
                     // G4: nome su riga propria, contatore serie SOTTO.
+                    // Lotto 822 (E75): esercizio ESEGUITO = nome VERDE.
                     Text(current.name, style = MaterialTheme.typography.titleLarge.copy(fontSize = AppDensity.SCREEN_TITLE_SP.sp),
-                        color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
-                    Text(current.progressText, style = MaterialTheme.typography.bodySmall.copy(fontSize = AppDensity.SMALL_SP.sp),
-                        color = EvoTokens.SilverDim)
+                        color = if (current.done) EvoTokens.Primary else EvoTokens.Silver, fontWeight = FontWeight.Bold)
+                    Text(if (current.done) "${current.progressText} · ✓ completato" else current.progressText,
+                        style = MaterialTheme.typography.bodySmall.copy(fontSize = AppDensity.SMALL_SP.sp),
+                        color = if (current.done) EvoTokens.Primary else EvoTokens.SilverDim)
                     current.targetText?.let {
                         Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
                         Text(it, style = MaterialTheme.typography.bodyMedium.copy(fontSize = AppDensity.BODY_SP.sp), color = EvoTokens.Silver)
@@ -200,6 +204,34 @@ fun SedutaScreen(
                         Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
                         Text(it, style = MaterialTheme.typography.bodySmall.copy(fontSize = AppDensity.SMALL_SP.sp), color = EvoTokens.SilverDim)
                     }
+                    // Lotto 822 (E75, spec. Nicola 07:59): DURANTE la
+                    // seduta, SALTA o CANCELLA l'esercizio corrente
+                    // senza chiudere la seduta. Salta = selezione al
+                    // prossimo esercizio aperto; Cancella = rimozione
+                    // vera con conferma in due tocchi (come Annulla).
+                    if (!state.isClosed) {
+                        var confirmRemove by remember(state.session.id, current.position) { mutableStateOf(false) }
+                        Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(AppDensity.INNER_GAP_DP.dp)) {
+                            val nextPos = GymSessionLogic.nextExercisePosition(state.session, current.position)
+                            if (nextPos != null) {
+                                Text("Salta esercizio", style = MaterialTheme.typography.bodyMedium.copy(fontSize = AppDensity.BODY_SP.sp),
+                                    color = EvoTokens.Primary, fontWeight = FontWeight.Bold, softWrap = false,
+                                    modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(EvoTokens.SurfaceAlt)
+                                        .clickable { selectedPos = nextPos }
+                                        .padding(horizontal = 14.dp, vertical = 6.dp))
+                            }
+                            Text(if (confirmRemove) "Confermi? Cancella esercizio" else "Cancella esercizio",
+                                style = MaterialTheme.typography.bodyMedium.copy(fontSize = AppDensity.BODY_SP.sp),
+                                color = EvoTokens.Danger, fontWeight = FontWeight.Bold, softWrap = false,
+                                modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(EvoTokens.SurfaceAlt)
+                                    .clickable {
+                                        if (confirmRemove) { confirmRemove = false; selectedPos = null; onRemoveExercise(current.position) }
+                                        else confirmRemove = true
+                                    }
+                                    .padding(horizontal = 14.dp, vertical = 6.dp))
+                        }
+                    }
                 }
             }
             // A SEGUIRE: gli altri esercizi, compatti, tocco = diventa corrente.
@@ -217,8 +249,9 @@ fun SedutaScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
                         ) {
-                            Text(block.name, style = MaterialTheme.typography.bodyMedium.copy(fontSize = AppDensity.BODY_SP.sp),
-                                color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
+                            Text(if (block.done) "✓ ${block.name}" else block.name,
+                                style = MaterialTheme.typography.bodyMedium.copy(fontSize = AppDensity.BODY_SP.sp),
+                                color = if (block.done) EvoTokens.Primary else EvoTokens.Silver, fontWeight = FontWeight.Bold)
                             Text((block.targetText?.removePrefix("Target ") ?: block.progressText),
                                 style = MaterialTheme.typography.bodySmall.copy(fontSize = AppDensity.SMALL_SP.sp), color = EvoTokens.SilverDim,
                                 maxLines = 1, softWrap = false)

@@ -157,6 +157,19 @@ class SedutaViewModel(private val repository: EvoRepository) : ViewModel() {
     }
 
     /**
+     * Lotto 822 (E75): CANCELLA un esercizio dalla seduta in corso
+     * (removeExercise pura; seduta chiusa = invariata). saveSession
+     * riscrive esercizi/serie della seduta: la rimozione persiste.
+     */
+    fun removeExercise(exercisePosition: Int) {
+        val current = _state.value?.session ?: return
+        viewModelScope.launch {
+            val updated = removeExercise(current, exercisePosition)
+            if (updated != current) { repository.saveSession(updated); publish(updated) }
+        }
+    }
+
+    /**
      * Eliminazione fisica della seduta aperta (lotto 539).
      * Lotto 597 (S3a): [onDone] scatta SOLO a cancellazione completata —
      * chi chiama ricarica la lista/naviga via da quel momento, mai prima
