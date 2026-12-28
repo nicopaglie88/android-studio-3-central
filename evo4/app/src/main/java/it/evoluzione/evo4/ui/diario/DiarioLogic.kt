@@ -46,7 +46,7 @@ fun mealTypeLabel(code: String): String =
  */
 fun foodChatCardTitle(): String = "Inserimento Alimenti con ChatGPT"
 
-fun foodChatCardSubtitle(): String = "Apri la chat qui dentro, senza uscire dall'app"
+fun foodChatCardSubtitle(): String = "Apre la chat ChatGPT, fuori dall'app"
 
 fun foodChatCardAction(): String = "Apri ›"
 

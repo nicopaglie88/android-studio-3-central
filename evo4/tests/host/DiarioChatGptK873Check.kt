@@ -7,7 +7,7 @@ import it.evoluzione.evo4.ui.diario.foodChatCardTitle
  * primaria via Worker, FoodChatUrlK881Check); qui restano i testi. */
 fun main() {
     check(foodChatCardTitle() == "Inserimento Alimenti con ChatGPT") { foodChatCardTitle() }
-    check(foodChatCardSubtitle() == "Apri la chat qui dentro, senza uscire dall'app") { foodChatCardSubtitle() }
+    check(foodChatCardSubtitle() == "Apre la chat ChatGPT, fuori dall'app") { foodChatCardSubtitle() }
     check(foodChatCardAction() == "Apri ›") { foodChatCardAction() }
     println("DiarioChatGptK873Check OK: testi scheda ChatGPT (mockup 36)")
 }
