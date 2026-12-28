@@ -168,14 +168,51 @@ check(
     "baseline detekt: voce ComplexCondition con la condizione Gemini a 4 clausole (va corretta nel codice, non ancorata)",
 )
 fcl_src = (main_dir / "ui/foodchat/FoodChatLogic.kt").read_text()
+# Forma aggiornata dal lotto 813: il lotto 810 (E71, manifesto 810-811)
+# ha cambiato la semantica di confirmedGemini (ora = geminiPer100 senza
+# gate geminiConfirmed, perche' la spunta di conferma e' stata rimossa
+# da Nicola) senza aggiornare questa guardia, rossa su host da allora.
 check(
-    "val confirmedGemini = if (line.geminiConfirmed) line.geminiPer100 else null" in fcl_src
+    "val confirmedGemini = line.geminiPer100" in fcl_src
     and "line.saveToDb && line.matched == null && confirmedGemini != null" in fcl_src,
-    "FoodChatLogic: estrazione confirmedGemini del lotto 798 assente in buildChatMeal",
+    "FoodChatLogic: estrazione confirmedGemini (forma lotto 810) assente in buildChatMeal",
+)
+check(
+    "val confirmedGemini = if (line.geminiConfirmed) line.geminiPer100 else null" not in fcl_src,
+    "FoodChatLogic: forma pre-810 di confirmedGemini (gate geminiConfirmed) tornata in buildChatMeal",
 )
 check(
     "line.geminiConfirmed && line.geminiPer100 != null" not in fcl_src,
     "FoodChatLogic: condizione Gemini a 4 clausole tornata in buildChatMeal (ComplexCondition, lezione CI 1022/1023)",
+)
+
+# Lotto 813 (riparazione CI su 810/811, run 52233450232 e 52233784117):
+# il lotto 810 ha aggiunto onInsertLine a FoodChatCard e
+# onFoodChatInsertLine a DiarioScreen e ha aggiornato il commento di
+# onToggleGeminiConfirm, SENZA ri-ancorare i 4 ID baseline -> detekt
+# FAILURE con 4 weighted issues (stessa classe di 798/799). Regole:
+# gli ID correnti coi parametri 810 devono esserci (2 occorrenze per
+# parametro: LongMethod+LongParameterList), il commento corrente 810
+# deve essere in baseline, le forme stantie pre-810 assenti.
+check(
+    baseline.count("onInsertLine: (Int)") == 2,
+    "baseline detekt: FoodChatCard non ancorata alla firma corrente (parametro onInsertLine del lotto 810 assente, lezione CI su 810/811)",
+)
+check(
+    baseline.count("onFoodChatInsertLine: (Int, String)") == 2,
+    "baseline detekt: DiarioScreen non ancorata alla firma corrente (parametro onFoodChatInsertLine del lotto 810 assente, lezione CI su 810/811)",
+)
+check(
+    "RIMOSSA dalla facciata nel lotto 810 (E71); parametro conservato" in baseline,
+    "baseline detekt: commento corrente del lotto 810 su onToggleGeminiConfirm assente (firma FoodChatCard stantia)",
+)
+check(
+    "onToggleGeminiConfirm: (Int) -&gt; Unit = {}, // Lotto 767" not in baseline,
+    "baseline detekt: forma stantia pre-810 di FoodChatCard ancora presente (onToggleGeminiConfirm seguito dal commento Lotto 767)",
+)
+check(
+    "onFoodChatToggleGeminiConfirm: (Int) -&gt; Unit = {}, onFoodChatRetryGemini" not in baseline,
+    "baseline detekt: forma stantia pre-810 di DiarioScreen ancora presente (onFoodChatInsertLine assente)",
 )
 
 if failures:
