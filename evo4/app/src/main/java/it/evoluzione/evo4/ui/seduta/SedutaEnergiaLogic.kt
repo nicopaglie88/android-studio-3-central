@@ -229,6 +229,16 @@ data class PresunteCardioInput(
     val restingHrBpm: Double? = null,
 )
 
+/**
+ * Lotto 859 (riparazione CI 1068/1069, ComplexCondition del lotto 857):
+ * FC a riposo valida per il TRIMP — reale (> 0) e sotto la FCmax Tanaka;
+ * null = nessun TRIMP, mai inventata. Estratta da [presunteCardioAtClosure].
+ */
+private fun restingHrForTrimp(restingHrBpm: Double?, ageYears: Int): Double? {
+    val resting = restingHrBpm ?: return null
+    return if (resting > 0 && resting < fcMaxTanaka(ageYears)) resting else null
+}
+
 fun presunteCardioAtClosure(
     session: it.evoluzione.evo4.data.model.WorkoutSessionRecord,
     input: PresunteCardioInput,
@@ -249,10 +259,8 @@ fun presunteCardioAtClosure(
     // FC a riposo reale valida, il testo salvato dichiara anche lo
     // sforzo TRIMP in AU — solo dettaglio, mai kcal, mai Bilancio.
     // Col ripiego Fitbit la serie è insufficiente: nessun TRIMP.
-    val resting = input.restingHrBpm
-    val testo = if (result.metodo == "Keytel" && resting != null && resting > 0 &&
-        resting < fcMaxTanaka(input.ageYears)
-    ) {
+    val resting = restingHrForTrimp(input.restingHrBpm, input.ageYears)
+    val testo = if (result.metodo == "Keytel" && resting != null) {
         val trimp = cardioTrimp(
             input.minuteHr.filterNotNull(), resting, null, input.ageYears, input.male)
         if (trimp > 0) result.testo + " · Sforzo TRIMP: ${trimp.roundToInt()} AU" else result.testo
