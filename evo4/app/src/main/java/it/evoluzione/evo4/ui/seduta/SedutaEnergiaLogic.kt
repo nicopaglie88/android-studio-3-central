@@ -238,6 +238,53 @@ fun presunteCardioAtClosure(
     return session.copy(presunteKcal = result.kcal, presunteTesto = result.testo)
 }
 
+/** Parametri di [presunteCardioFromSamples] in un solo oggetto (firma sotto soglia detekt, come i lotti 832/852). */
+data class PresunteCardioSamplesInput(
+    val bodyWeightKg: Double?,
+    val ageYears: Int,
+    val male: Boolean,
+    val bmrKcal: Double?,
+    val fitbitKcal: Double?,
+)
+
+/**
+ * Lotto 853 (E78 residuo — composizione pura campioni→chiusura):
+ * anello che mancava tra i campioni BLE del monitoraggio e la
+ * chiusura Cardio del lotto 852. Dai campioni (atSec, bpm) — in app
+ * estratti dai tick persistiti con `SessionMonitorLogic.hrSamplesIn`
+ * — costruisce la serie per-minuto (lotto 851) sulla finestra VERA
+ * della seduta (startedAt/endedAt) e delega a
+ * [presunteCardioAtClosure], di cui valgono tutte le guardie (solo
+ * COMPLETED, mai se già salvato, peso/BMR richiesti, copertura
+ * scarsa senza stima Fitbit = invariata). Finestra assente, non
+ * parsabile o non positiva: seduta invariata, mai kcal inventate.
+ * Il chiamante Android (lettura dei tick in SedutaViewModel) resta
+ * dichiarato non cablato nel manifesto 853-854.
+ */
+fun presunteCardioFromSamples(
+    session: it.evoluzione.evo4.data.model.WorkoutSessionRecord,
+    hrSamples: List<Pair<Long, Int>>,
+    input: PresunteCardioSamplesInput,
+): it.evoluzione.evo4.data.model.WorkoutSessionRecord {
+    val startIso = session.startedAt ?: return session
+    val endIso = session.endedAt ?: return session
+    val startSec: Long
+    val endSec: Long
+    try {
+        startSec = java.time.Instant.parse(startIso).epochSecond
+        endSec = java.time.Instant.parse(endIso).epochSecond
+    } catch (e: java.time.format.DateTimeParseException) {
+        return session
+    }
+    if (endSec <= startSec) return session
+    val minutes = ((endSec - startSec + 59) / 60).toInt().coerceAtLeast(1)
+    val series = it.evoluzione.evo4.data.ble.BleHrMinuteSeries.minuteAverages(hrSamples, startSec, minutes)
+    return presunteCardioAtClosure(
+        session,
+        PresunteCardioInput(series, input.bodyWeightKg, input.ageYears, input.male, input.bmrKcal, input.fitbitKcal),
+    )
+}
+
 fun pesiSforzoLines(volumeKg: Double, durationMin: Double, sessionRpe: Double?): List<String> {
     val lines = mutableListOf<String>()
     if (volumeKg > 0) {
