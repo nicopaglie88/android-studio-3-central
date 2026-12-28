@@ -366,11 +366,16 @@ fun sessionAnalysisLines(
     // come già per il T6-23). Le presunte sono analisi di dettaglio e
     // NON entrano nel Bilancio giornaliero.
     val durationMin = sessionDurationMinutes(session)
-    if (durationMin != null && durationMin > 0 && bodyWeightKg != null && bodyWeightKg > 0) {
+    val weightKg = bodyWeightKg
+    if (durationMin != null && weightKg != null) {
+        // Lotto 833: condizione estratta in val (ComplexCondition detekt
+        // sulla forma a 4 termini del lotto 831, CI 1047).
+        val hasPresunteBase = durationMin > 0 && weightKg > 0
+        if (hasPresunteBase) {
         val perExercise = session.exercises.associate { it.exerciseName to it.volumeKg }
         lines += pesiMet(
             PesiMetInput(
-                durationMin, bodyWeightKg, vol,
+                durationMin, weightKg, vol,
                 session.exercises.map { it.exerciseName }, circuit = false,
                 volumePerEsercizio = perExercise,
             ),
@@ -382,6 +387,7 @@ fun sessionAnalysisLines(
         ) completedRpes.average() else null
         lines += pesiSforzoLines(vol, durationMin, sessionRpe)
             .filter { !it.startsWith("Volume di carico") }
+        }
     }
     return lines
 }
@@ -395,7 +401,9 @@ fun sessionDurationMinutes(session: WorkoutSessionRecord): Double? {
             java.time.Instant.parse(start), java.time.Instant.parse(end),
         ).seconds
         if (seconds > 0) seconds / 60.0 else null
-    } catch (e: Exception) {
+    } catch (e: java.time.format.DateTimeParseException) {
+        // Lotto 833: catch specifico (TooGeneric/Swallowed detekt, CI 1047);
+        // Instant.parse lancia questa — comportamento invariato: null.
         null
     }
 }
