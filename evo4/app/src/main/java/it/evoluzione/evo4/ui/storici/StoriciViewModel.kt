@@ -25,4 +25,12 @@ class StoriciViewModel(private val repository: EvoRepository) : ViewModel() {
             _state.value = buildStorici(snapshots, diaries, repository.allSessions())
         }
     }
+
+    /** Lotto 811 (E72): cancellazione seduta dallo Storico (tap prolungato + conferma in UI). */
+    fun deleteSession(sessionId: String) {
+        viewModelScope.launch {
+            repository.deleteSession(sessionId)
+            load()
+        }
+    }
 }

@@ -2,14 +2,21 @@ package it.evoluzione.evo4.ui.storici
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
@@ -25,8 +32,28 @@ import it.evoluzione.evo4.ui.theme.EvoTokens
  * della Home (passo 194), di Altro (198), Account (202), Dettaglio (205)
  * e Sicurezza (208).
  */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-fun StoriciScreen(state: StoriciUiState, onBack: () -> Unit = {}) {
+fun StoriciScreen(state: StoriciUiState, onBack: () -> Unit = {},
+    // Lotto 811 (E72, specifica di Nicola 2026-12-28 06:25):
+    // cancellazione seduta con TAP PROLUNGATO + conferma.
+    onDeleteSession: (String) -> Unit = {}) {
+    var pendingDelete by remember { mutableStateOf<StoriciRow?>(null) }
+    pendingDelete?.let { row ->
+        AlertDialog(
+            onDismissRequest = { pendingDelete = null },
+            title = { Text("Cancellare questa seduta?") },
+            text = { Text("${row.label} · ${row.value}. La cancellazione è definitiva.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    row.id?.let { onDeleteSession(it) }
+                    pendingDelete = null
+                }) { Text("Cancella") }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingDelete = null }) { Text("Annulla") }
+            })
+    }
     Scaffold(containerColor = EvoTokens.Bg) { padding ->
         Column(
             Modifier.padding(padding).verticalScroll(rememberScrollState())
@@ -45,7 +72,12 @@ fun StoriciScreen(state: StoriciUiState, onBack: () -> Unit = {}) {
                 } else {
                     section.rows.forEach { row ->
                         Column(
-                            Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.Surface).padding(AppDensity.CARD_PADDING_DP.dp),
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.Surface)
+                                .then(
+                                    if (row.deletable && row.id != null)
+                                        Modifier.combinedClickable(onLongClick = { pendingDelete = row }) {}
+                                    else Modifier)
+                                .padding(AppDensity.CARD_PADDING_DP.dp),
                         ) {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                 Text(row.label, style = MaterialTheme.typography.bodyMedium.copy(fontSize = AppDensity.BODY_SP.sp), color = EvoTokens.Silver)

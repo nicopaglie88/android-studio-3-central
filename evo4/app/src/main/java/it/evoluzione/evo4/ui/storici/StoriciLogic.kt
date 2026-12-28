@@ -20,7 +20,30 @@ import java.util.Locale
  * allenamenti compaiono solo le sedute COMPLETED — bozze e sedute in corso
  * non sono storico. Ordine sempre dal piu' recente.
  */
-data class StoriciRow(val label: String, val value: String, val note: String? = null)
+data class StoriciRow(
+    val label: String, val value: String, val note: String? = null,
+    /** Lotto 811 (E72): id del record sorgente; solo le righe seduta lo portano. */
+    val id: String? = null,
+    /** Lotto 811 (E72): true solo per le sedute — tap prolungato + conferma = cancellazione. */
+    val deletable: Boolean = false,
+)
+
+/**
+ * Lotto 811 (E72/T6-23): durata della seduta da startedAt/endedAt ISO
+ * («durata 45 min» / «durata 1 h 05 min»); orari assenti, non ISO o
+ * durata non positiva = null (mai una durata inventata). Le kcal
+ * della seduta NON sono registrate nel modello: non compaiono.
+ */
+fun sessionDurationText(startedAt: String?, endedAt: String?): String? {
+    if (startedAt == null || endedAt == null) return null
+    val start = runCatching { java.time.Instant.parse(startedAt) }.getOrNull() ?: return null
+    val end = runCatching { java.time.Instant.parse(endedAt) }.getOrNull() ?: return null
+    val minutes = java.time.Duration.between(start, end).toMinutes()
+    if (minutes <= 0) return null
+    val h = minutes / 60
+    val m = minutes % 60
+    return if (h > 0) "durata $h h ${m.toString().padStart(2, '0')} min" else "durata $m min"
+}
 
 data class StoriciSection(val title: String, val rows: List<StoriciRow>, val emptyText: String)
 
@@ -76,14 +99,19 @@ fun buildStorici(
                 "P ${fmtIntIT(meal.totalProteinG)}g · C ${fmtIntIT(meal.totalCarbohydrateG)}g · G ${fmtIntIT(meal.totalFatG)}g · ${meal.items.size} voci")
         }
 
-    // Allenamenti: solo sedute completate, data desc.
+    // Allenamenti: solo sedute completate, data desc. Lotto 811
+    // (E72): riga con id + cancellabile (tap prolungato in UI) e
+    // durata in nota quando gli orari ISO esistono (T6-23).
     val workoutRows = sessions
         .filter { it.status == SessionStatus.COMPLETED }
         .sortedByDescending { it.sessionDate }
         .map { s ->
+            val duration = sessionDurationText(s.startedAt, s.endedAt)
             StoriciRow("${storiciDateIT(s.sessionDate)} · ${s.planDayLabel ?: "Seduta libera"}",
                 "volume ${fmtIntIT(s.totalVolumeKg)} kg",
-                "${s.completedSets}/${s.totalSets} serie completate")
+                "${s.completedSets}/${s.totalSets} serie completate" +
+                    (duration?.let { " · $it" } ?: ""),
+                id = s.id, deletable = true)
         }
 
     // Copertura temporale dichiarata (lotto 572, audit A12): lo storico

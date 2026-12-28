@@ -1269,7 +1269,8 @@ class MainActivity : ComponentActivity() {
                             Text("Caricamento dati locali…", color = EvoTokens.Silver)
                         }
                     } else {
-                        StoriciScreen(currentStorici, onBack = { showStorici = false; altroViewModel.load(); showAltro = true })
+                        StoriciScreen(currentStorici, onBack = { showStorici = false; altroViewModel.load(); showAltro = true },
+                            onDeleteSession = { storiciViewModel.deleteSession(it) })
                     }
                 } else if (showAltro) {
                     val altroState by altroViewModel.state.collectAsState()
