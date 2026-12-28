@@ -1,0 +1,167 @@
+package it.evoluzione.evo4.ui.seduta
+
+import it.evoluzione.evo4.ui.home.fmtDecIT
+import kotlin.math.exp
+import kotlin.math.max
+import kotlin.math.roundToInt
+
+/**
+ * Lotto 830 (E78) — calorie PRESUNTE e sforzo per seduta, metodo della
+ * chat 5 del 2026-12-28 (vincolante, SPEC in
+ * ~/workspace/analisi-dati-evidenze/METODO-CALORIE-SFORZO-SEDUTA-20261228.md):
+ * - CARDIO: Keytel et al. 2005 minuto-per-minuto; sotto 90 bpm quota
+ *   basale (logica FLEX); copertura FC <50% = niente Keytel, ripiego
+ *   dichiarato «stima Fitbit». Sforzo: TRIMP di Banister (AU, mai kcal).
+ * - PESI: MAI da FC. MET Compendium 2024 (default 02054 = 3,5;
+ *   02052 = 5,0 se dominanti squat/stacco >=50% del volume;
+ *   02055 = 5,8 se circuito/superserie o densita >= 250 kg/min —
+ *   soglie dichiarate qui, convenzione della linea). Sforzo: volume e
+ *   densita; sRPE di Foster solo se un RPE e' stato davvero inserito.
+ * - Etichette: sempre «presunte ±30%» o «stima Fitbit»; mai
+ *   «bruciate/misurate»; EPOC mai sommato; TRIMP mai sui Pesi.
+ * - Le presunte EVO sono ANALISI di dettaglio: non entrano nel Bilancio
+ *   giornaliero (che somma le kcal Fitbit) senza decisione di Nicola.
+ */
+
+fun fcMaxTanaka(ageYears: Int): Double = 208.0 - 0.7 * ageYears
+
+data class CardioEnergiaResult(
+    val kcal: Double,
+    /** Minuti con FC reale / durata totale (0..1). */
+    val copertura: Double,
+    /** "Keytel" oppure "Fitbit" (ripiego dichiarato). */
+    val metodo: String,
+    val minutiStimati: Int,
+    val testo: String,
+)
+
+fun cardioKeytel(
+    minuteHr: List<Double?>,
+    weightKg: Double,
+    ageYears: Int,
+    male: Boolean,
+    bmrKcal: Double,
+    fitbitKcal: Double?,
+    fcMaxMisurata: Double? = null,
+): CardioEnergiaResult? {
+    if (minuteHr.isEmpty() || weightKg <= 0 || bmrKcal <= 0) return null
+    val fcMax = fcMaxMisurata ?: fcMaxTanaka(ageYears)
+    val valid = minuteHr.map { hr ->
+        hr?.takeIf { it in 40.0..(fcMax + 10.0) }
+    }
+    val realCount = valid.count { it != null }
+    if (realCount == 0) return fitbitFallback(fitbitKcal, 0.0)
+    val copertura = realCount.toDouble() / minuteHr.size
+    if (copertura < 0.5) return fitbitFallback(fitbitKcal, copertura)
+    val meanValid = valid.filterNotNull().average()
+    // Riempimento buchi: gap <=3 min tra vicini validi = interpolazione
+    // lineare; gap piu' lunghi (o bordi) = FC media dei minuti validi.
+    val filled = DoubleArray(minuteHr.size)
+    var stimati = 0
+    for (i in valid.indices) {
+        val v = valid[i]
+        if (v != null) { filled[i] = v; continue }
+        stimati++
+        var prev = i - 1; while (prev >= 0 && valid[prev] == null) prev--
+        var next = i + 1; while (next < valid.size && valid[next] == null) next++
+        filled[i] = if (prev >= 0 && next < valid.size && (next - prev - 1) <= 3) {
+            val a = valid[prev]!!; val b = valid[next]!!
+            a + (b - a) * (i - prev).toDouble() / (next - prev).toDouble()
+        } else meanValid
+    }
+    val basaleMin = bmrKcal / 1440.0
+    var kcal = 0.0
+    for (hr in filled) {
+        val ee = if (hr >= 90.0) {
+            val kj = if (male) {
+                -55.0969 + 0.6309 * hr + 0.1988 * weightKg + 0.2017 * ageYears
+            } else {
+                -20.4022 + 0.4472 * hr - 0.1263 * weightKg + 0.0740 * ageYears
+            }
+            kj / 4.184
+        } else basaleMin
+        kcal += max(ee, basaleMin)
+    }
+    val parziale = if (copertura < 0.7) " · copertura FC parziale" else ""
+    return CardioEnergiaResult(
+        kcal = kcal, copertura = copertura, metodo = "Keytel", minutiStimati = stimati,
+        testo = "Calorie presunte (Keytel): ~${kcal.roundToInt()} kcal · presunte ±30%$parziale",
+    )
+}
+
+private fun fitbitFallback(fitbitKcal: Double?, copertura: Double): CardioEnergiaResult? {
+    val kcal = fitbitKcal ?: return null
+    return CardioEnergiaResult(
+        kcal = kcal, copertura = copertura, metodo = "Fitbit", minutiStimati = 0,
+        testo = "Calorie: ~${kcal.roundToInt()} kcal · stima Fitbit (copertura FC insufficiente)",
+    )
+}
+
+/** TRIMP di Banister (uomini): unita arbitrarie AU, mai convertito in kcal. */
+fun cardioTrimp(
+    minuteHr: List<Double>,
+    restingHr: Double,
+    fcMaxMisurata: Double?,
+    ageYears: Int,
+): Double {
+    val fcMax = fcMaxMisurata ?: fcMaxTanaka(ageYears)
+    val range = fcMax - restingHr
+    if (range <= 0) return 0.0
+    return minuteHr.sumOf { hr ->
+        val d = ((hr - restingHr) / range).coerceIn(0.0, 1.0)
+        d * 0.64 * exp(1.92 * d)
+    }
+}
+
+data class PesiMetResult(
+    val kcal: Double,
+    val met: Double,
+    val codice: String,
+    val testo: String,
+)
+
+fun pesiMet(
+    durationMin: Double,
+    weightKg: Double,
+    volumeKg: Double?,
+    exerciseNames: List<String>,
+    circuit: Boolean,
+    volumePerEsercizio: Map<String, Double>? = null,
+): PesiMetResult {
+    val density = if (volumeKg != null && durationMin > 0) volumeKg / durationMin else 0.0
+    val heavyShare = if (volumePerEsercizio != null && volumeKg != null && volumeKg > 0) {
+        volumePerEsercizio.filterKeys { name ->
+            val n = name.lowercase()
+            n.contains("squat") || n.contains("stacco") || n.contains("deadlift")
+        }.values.sum() / volumeKg
+    } else 0.0
+    val (codice, met) = when {
+        circuit || density >= 250.0 -> "02055" to 5.8
+        heavyShare >= 0.5 -> "02052" to 5.0
+        else -> "02054" to 3.5
+    }
+    val kcal = met * 3.5 * weightKg / 200.0 * durationMin
+    val nota = if (volumeKg == null || volumeKg <= 0.0) " · scheda senza carichi: stima ridotta" else ""
+    return PesiMetResult(
+        kcal = kcal, met = met, codice = codice,
+        testo = "Calorie presunte (MET $codice · ${fmtDecIT(met, 1)}): " +
+            "~${kcal.roundToInt()} kcal · presunte ±30%$nota",
+    )
+}
+
+fun pesiSforzoLines(volumeKg: Double, durationMin: Double, sessionRpe: Double?): List<String> {
+    val lines = mutableListOf<String>()
+    if (volumeKg > 0) {
+        lines += "Volume di carico: ${fmtDecIT(volumeKg, if (volumeKg % 1.0 == 0.0) 0 else 1)} kg"
+        if (durationMin > 0) {
+            val d = volumeKg / durationMin
+            lines += "Sforzo: densità ${fmtDecIT(d, if (d % 1.0 == 0.0) 0 else 1)} kg/min"
+        }
+    }
+    if (sessionRpe != null && durationMin > 0) {
+        val srpe = sessionRpe * durationMin
+        lines += "Sforzo percepito: sRPE ${srpe.roundToInt()} AU " +
+            "(RPE ${fmtDecIT(sessionRpe, if (sessionRpe % 1.0 == 0.0) 0 else 1)} × ${durationMin.roundToInt()} min)"
+    }
+    return lines
+}
