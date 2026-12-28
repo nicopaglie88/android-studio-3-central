@@ -1,7 +1,7 @@
 plugins {
-    id 'com.android.application' version '9.1.1'
-    id 'org.jetbrains.kotlin.plugin.compose' version '2.2.21'
-    id 'com.google.devtools.ksp' version '2.3.6'
+    id 'com.android.application' version '9.5.3'
+    id 'org.jetbrains.kotlin.plugin.compose' version '2.5.0'
+    id 'com.google.devtools.ksp' version '2.3.16'
     // Categoria A (SPEC-CATEGORIA-A-TEST-VISIVI, sonda lotto 635): test
     // visivi Roborazzi su Robolectric, solo test JVM (src/test).
     id 'io.github.takahirom.roborazzi' version '1.84.0'
@@ -129,23 +129,23 @@ afterEvaluate {
     }
 }
 dependencies {
-    implementation 'androidx.core:core-ktx:1.16.0'
+    implementation 'androidx.core:core-ktx:1.20.0'
     // Archiviazione cifrata (A2, lotto 688, verifica totale E37):
     // EncryptedSharedPreferences per sessione e chiave Gemini.
-    implementation 'androidx.security:security-crypto:1.1.0-alpha06'
+    implementation 'androidx.security:security-crypto:1.1.0'
     implementation 'androidx.activity:activity-compose:1.10.1'
-    implementation platform('androidx.compose:compose-bom:2025.01.01')
+    implementation platform('androidx.compose:compose-bom:2026.12.00')
     implementation 'androidx.compose.ui:ui'
     implementation 'androidx.compose.material3:material3'
-    implementation 'androidx.navigation:navigation-compose:2.8.9'
+    implementation 'androidx.navigation:navigation-compose:2.10.2'
     implementation 'androidx.lifecycle:lifecycle-viewmodel-compose:2.10.0'
-    implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2'
+    implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0'
     // Room 2.7.2 (verificato su Google Maven il 2026-12-19; KSP 2.2.21-2.0.4 su Maven Central).
-    implementation 'androidx.room:room-runtime:2.7.2'
-    implementation 'androidx.room:room-ktx:2.7.2'
-    ksp 'androidx.room:room-compiler:2.7.2'
+    implementation 'androidx.room:room-runtime:2.8.5'
+    implementation 'androidx.room:room-ktx:2.8.5'
+    ksp 'androidx.room:room-compiler:2.8.5'
     // WorkManager 2.10.0 (verificato su Google Maven il 2026-12-19): sync periodica (SyncSchedule/EvoSyncWorker).
-    implementation 'androidx.work:work-runtime-ktx:2.10.0'
+    implementation 'androidx.work:work-runtime-ktx:2.12.0'
     // Health Connect client 1.1.0 stabile (verificato su Google Maven il 2026-12-19): lettore fonti (HealthConnectReader).
     implementation 'androidx.health.connect:connect-client:1.1.0'
     // ML Kit Text Recognition 16.0.1 (modello latino integrato nell'APK, on-device): motore OCR (MlKitOcrEngine, passo 342).
@@ -160,7 +160,7 @@ dependencies {
     implementation 'com.google.android.gms:play-services-code-scanner:16.1.0'
     // Icone Material (passo 487): ingressi chat alimenti come icone
     // (PhotoCamera, Image, Mic) senza scritte.
-    implementation 'androidx.compose.material:material-icons-extended:1.7.6'
+    implementation 'androidx.compose.material:material-icons-extended:1.7.8'
     // Vico: aggiunto nel lotto grafici.
     // Test strumentati (passo 349): versioni stabili note su Google Maven.
     androidTestImplementation 'androidx.test.ext:junit:1.2.1'
@@ -174,7 +174,7 @@ dependencies {
     testImplementation 'org.robolectric:robolectric:4.18.1'
     testImplementation 'io.github.takahirom.roborazzi:roborazzi:1.84.0'
     testImplementation 'io.github.takahirom.roborazzi:roborazzi-compose:1.84.0'
-    testImplementation platform('androidx.compose:compose-bom:2025.01.01')
+    testImplementation platform('androidx.compose:compose-bom:2026.12.00')
     testImplementation 'androidx.compose.ui:ui-test-junit4'
     debugImplementation 'androidx.compose.ui:ui-test-manifest'
 }
