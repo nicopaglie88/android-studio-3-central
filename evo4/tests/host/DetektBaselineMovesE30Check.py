@@ -295,6 +295,40 @@ check(
     "FoodChatViewModel: call site recordGeminiDiagnostic(geminiDiagnosticHook, attesi 2 (vision+text, lotto 820)",
 )
 
+# Lotto 829 (riparazione CI 1044 su 826/827): il lotto 826 ha riscritto
+# DiarioScreen rimuovendo i commenti inline DENTRO la firma
+# (// Lotto 655, // Lotto 657, // Lotto 748, // Lotto 810) SENZA
+# ri-ancorare la baseline: l'ID detekt e' costruito sul testo sorgente
+# della firma, commenti inclusi -> LongMethod+LongParameterList di
+# DiarioScreen «nuovi» per detekt (2 weighted issues, CI 1044 FAILURE).
+# Quarta recidiva della classe (798/799, 812/813, 818/819). Regole:
+# gli ID DiarioScreen in baseline non contengono i commenti pre-826;
+# la forma corrente (parametri adiacenti senza commento in mezzo) e'
+# ancorata in entrambe le voci; conteggio ID invariato 277.
+_diario_ids829 = [
+    line for line in baseline.splitlines()
+    if "DiarioScreen.kt$" in line
+]
+check(
+    len(_diario_ids829) == 2,
+    "baseline detekt: attese esattamente 2 voci ancorate a DiarioScreen.kt (LongMethod+LongParameterList)",
+)
+for _stale_comment829 in ("// Lotto 655", "// Lotto 657", "// Lotto 748", "// Lotto 810 (E71)"):
+    check(
+        all(_stale_comment829 not in line for line in _diario_ids829),
+        f"baseline detekt: ID DiarioScreen stantio, contiene ancora il commento di firma pre-826 '{_stale_comment829}' (ri-ancorare, lezione CI 1044)",
+    )
+check(
+    baseline.count(
+        "onFoodChatAnalyzePhotoBarcode: (List&lt;String&gt;, String?) -&gt; Unit = { b, _ -&gt; onFoodChatAnalyzePhoto(b) }, onFoodChatAnalyzePhotoBarcodeFixed"
+    ) == 2,
+    "baseline detekt: DiarioScreen non ancorata alla firma corrente post-826 (parametri barcode adiacenti senza commento, attese 2 occorrenze, lezione CI 1044)",
+)
+check(
+    baseline.count("<ID>") == 277,
+    "baseline detekt: conteggio ID atteso 277 anche dopo il ri-ancoraggio 828 (sostituzione, nessuna voce nuova)",
+)
+
 if failures:
     for f in failures:
         print("FAIL:", f)
