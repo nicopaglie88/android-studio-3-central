@@ -1166,7 +1166,7 @@ class EvoluzioneViewModel(
                 it.evoluzione.evo4.data.remote.MealDelegateCallOutcome.NO_SESSION ->
                     it.evoluzione.evo4.data.remote.MealDelegateLogic.NO_SESSION_TEXT
                 it.evoluzione.evo4.data.remote.MealDelegateCallOutcome.OK ->
-                    call.state?.let { it.evoluzione.evo4.data.remote.MealDelegateLogic.statusText(it) }
+                    call.state?.let { st -> it.evoluzione.evo4.data.remote.MealDelegateLogic.statusText(st) }
                         ?: it.evoluzione.evo4.data.remote.MealDelegateLogic.NETWORK_ERROR_TEXT
                 else -> it.evoluzione.evo4.data.remote.MealDelegateLogic.NETWORK_ERROR_TEXT
             }
