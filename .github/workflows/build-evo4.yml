@@ -63,7 +63,7 @@ jobs:
           openssl rand 32 > fk.bin
           openssl enc -aes-256-cbc -salt -pbkdf2 -in evo4/app/build/outputs/apk/debug/app-debug.apk -out app.apk.enc -pass file:fk.bin
           openssl pkeyutl -encrypt -pubin -inkey pub.pem -pkeyopt rsa_padding_mode:oaep -in fk.bin -out fk.enc
-          tar -cf evo4-${{ github.run_number }}-${GITHUB_SHA::7}.tar app.apk.enc fk.enc
+          tar -cf - app.apk.enc fk.enc | split -b 90m -d - evo4-${{ github.run_number }}-${GITHUB_SHA::7}.tar.part-
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           if git ls-remote --exit-code --heads origin builds > /dev/null 2>&1; then
@@ -75,7 +75,7 @@ jobs:
             git -C ../builds-wt rm -rf . > /dev/null 2>&1 || true
           fi
           mkdir -p ../builds-wt/builds
-          cp evo4-${{ github.run_number }}-${GITHUB_SHA::7}.tar ../builds-wt/builds/
+          cp evo4-${{ github.run_number }}-${GITHUB_SHA::7}.tar.part-* ../builds-wt/builds/
           git -C ../builds-wt add builds/
           git -C ../builds-wt commit -m "Build cifrata evo4-${{ github.run_number }} (${GITHUB_SHA::7})"
           git -C ../builds-wt push origin builds
