@@ -39,9 +39,12 @@ val ALTRO_PRIMARY_LABELS: List<String> = listOf("Evoluzione", "Storici", "Impost
 /** Etichetta dell'unica voce contenitore (area tecnica) con tutte le altre sezioni. */
 const val ALTRO_GROUP_LABEL = "Strumenti e diagnostica"
 
-/** Lotto 783 (E55, quadro C.6): padding verticale compatto delle righe-indice del menu Altro. */
-const val ALTRO_ENTRY_V_PADDING_DP: Int = 10
-const val ALTRO_GROUP_V_PADDING_DP: Int = 10
+/** Lotto 783 (E55, quadro C.6): padding verticale compatto delle righe-indice del menu Altro.
+ *  Lotto 809 (E68, V4-10): 10 -> 6 — le schede misurate dalla chat 4
+ *  sulla 1017 erano ~215-240 px (~62-68 dp); a 6 dp la scheda scende
+ *  a ~54 dp senza toccare testi, voci ne' rotte. */
+const val ALTRO_ENTRY_V_PADDING_DP: Int = 6
+const val ALTRO_GROUP_V_PADDING_DP: Int = 6
 
 val AltroCatalog: List<AltroEntry> = listOf(
     AltroEntry("Evoluzione", "Fonti collegate, sincronizzazione e dati", "evoluzione"),
