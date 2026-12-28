@@ -1,6 +1,7 @@
 package it.evoluzione.evo4.data.remote
 
 import it.evoluzione.evo4.data.model.DailyValueRecord
+import it.evoluzione.evo4.data.model.FoodItemRecord
 import it.evoluzione.evo4.data.model.FoodMealRecord
 import it.evoluzione.evo4.data.sync.ChangeLogEntry
 import it.evoluzione.evo4.data.sync.Watermark
@@ -20,4 +21,5 @@ object NotConnectedRemoteDataSource : RemoteDataSource {
     override suspend fun fetchAllFoodMeals(limit: Int): List<FoodMealRecord> = emptyList()
     override suspend fun fetchFoodMealsPage(limit: Int, offset: Int): List<FoodMealRecord> = emptyList()
     override suspend fun fetchChangeLogAfter(watermark: Watermark, limit: Int): List<ChangeLogEntry> = emptyList()
+    override suspend fun fetchVerifiedFoods(limit: Int): List<FoodItemRecord> = emptyList()
 }

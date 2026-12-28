@@ -1,6 +1,7 @@
 package it.evoluzione.evo4.data.remote
 
 import it.evoluzione.evo4.data.model.DailyValueRecord
+import it.evoluzione.evo4.data.model.FoodItemRecord
 import it.evoluzione.evo4.data.model.FoodMealRecord
 import it.evoluzione.evo4.data.sync.ChangeLogEntry
 import it.evoluzione.evo4.data.sync.Watermark
@@ -40,6 +41,19 @@ interface RemoteDataSource {
 
     /** Eventi change_log con id > watermark.lastId, in ordine di id, al massimo [limit]. */
     suspend fun fetchChangeLogAfter(watermark: Watermark, limit: Int = 500): List<ChangeLogEntry>
+
+    /**
+     * Database alimenti VERIFICATO (lotto 867, E67-b): le voci di
+     * `evoluzione.food_database` (valori per 100 g alla fonte), sorgente
+     * del parametro `verifiedDb` di buildIntegratedCatalog — finora il
+     * ramo «database verificato» del catalogo non aveva sorgente e la
+     * priorita' effettiva restava locale > storico. Prerequisito server
+     * provato alla fonte il 2026-12-28: stessa RLS/grants di
+     * food_meals/food_items per il ruolo authenticated.
+     * Implementazione di default VUOTA: i fake host e le sorgenti non
+     * collegate restano onesti (nessun valore inventato).
+     */
+    suspend fun fetchVerifiedFoods(limit: Int = 500): List<FoodItemRecord> = emptyList()
 }
 
 /** Query canoniche (verificate in sola lettura sul backend reale il 2026-12-19). */
@@ -65,6 +79,10 @@ object RemoteQueries {
             "FROM evoluzione.food_meals m " +
             "JOIN evoluzione.food_items i ON i.meal_id = m.id " +
             "ORDER BY m.meal_date, m.meal_type, i.created_at LIMIT :limit"
+
+    const val FOOD_DATABASE: String =
+        "SELECT name, brand, barcode, calories_kcal, protein_g, carbohydrate_g, fat_g, fiber_g " +
+            "FROM evoluzione.food_database ORDER BY name LIMIT :limit"
 
     const val CHANGE_LOG_AFTER: String =
         "SELECT id, changed_at, table_name, operation, row_id " +

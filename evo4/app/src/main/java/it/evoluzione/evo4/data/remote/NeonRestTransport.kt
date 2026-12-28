@@ -121,6 +121,19 @@ object NeonRestRequests {
         return RestRequest(url, headers(config))
     }
 
+    /**
+     * Database alimenti verificato (lotto 867, E67-b): nessuna data,
+     * ordine per nome, tetto [limit] dichiarato. I valori alla fonte
+     * sono per 100 g (voce USDA yogurt 61 kcal/100 g, verificata).
+     */
+    fun verifiedFoods(config: NeonRestConfig, limit: Int = 500): RestRequest {
+        require(limit in 1..2000) { "Limite food_database fuori range: $limit" }
+        val select = "name,brand,barcode,calories_kcal,protein_g,carbohydrate_g,fat_g,fiber_g"
+        val url = "${base(config)}/food_database?select=$select" +
+            "&order=name&limit=$limit"
+        return RestRequest(url, headers(config))
+    }
+
     fun changeLogAfter(config: NeonRestConfig, watermark: Watermark, limit: Int = 500): RestRequest {
         require(limit in 1..5000) { "Limite change_log fuori range: $limit" }
         val select = "id,changed_at,table_name,operation,row_id"
@@ -180,6 +193,29 @@ object NeonRestParsing {
         }
     }
 
+    /**
+     * Righe food_database -> voci per 100 g: quantity fissata a
+     * 100.0 «g» perche' i valori alla fonte sono per 100 g. Nome
+     * assente = riga rifiutata (errore dichiarato); kcal/macro
+     * assenti restano null, mai inventati.
+     */
+    fun verifiedFoods(json: String): List<FoodItemRecord> {
+        val rows = MiniJson.parse(json) as? List<*> ?: throw IllegalArgumentException("Risposta food_database non e' un array")
+        return rows.map { raw ->
+            val row = raw as? Map<*, *> ?: throw IllegalArgumentException("Riga food_database non e' un oggetto")
+            FoodItemRecord(
+                foodName = row.str("name") ?: throw IllegalArgumentException("Riga food_database senza name"),
+                quantity = 100.0, quantityUnit = "g",
+                caloriesKcal = row.num("calories_kcal"),
+                proteinG = row.num("protein_g"),
+                carbohydrateG = row.num("carbohydrate_g"),
+                fatG = row.num("fat_g"),
+                fiberG = row.num("fiber_g"),
+                brand = row.str("brand"),
+            )
+        }
+    }
+
     fun changeLog(json: String): List<ChangeLogEntry> {
         val rows = MiniJson.parse(json) as? List<*> ?: throw IllegalArgumentException("Risposta change_log non e' un array")
         return rows.map { raw ->
@@ -226,6 +262,11 @@ class NeonRestTransport(
     override suspend fun fetchChangeLogAfter(watermark: Watermark, limit: Int): List<ChangeLogEntry> {
         val req = NeonRestRequests.changeLogAfter(config, watermark, limit)
         return NeonRestParsing.changeLog(http.get(req.url, req.headers))
+    }
+
+    override suspend fun fetchVerifiedFoods(limit: Int): List<FoodItemRecord> {
+        val req = NeonRestRequests.verifiedFoods(config, limit)
+        return NeonRestParsing.verifiedFoods(http.get(req.url, req.headers))
     }
 }
 

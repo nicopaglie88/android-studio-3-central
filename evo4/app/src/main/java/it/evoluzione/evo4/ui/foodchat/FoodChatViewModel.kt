@@ -142,7 +142,8 @@ class FoodChatViewModel(
 
     private suspend fun rebuildCatalog() {
         val history = repository.allLocalMeals()
-        catalog = buildIntegratedCatalog(history, localCatalogProvider() + chatFoods)
+        catalog = buildIntegratedCatalog(history, localCatalogProvider() + chatFoods,
+            verifiedDb = repository.verifiedFoods())
     }
 
     fun load() {

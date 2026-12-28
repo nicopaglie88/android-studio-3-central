@@ -1,6 +1,7 @@
 package it.evoluzione.evo4.data.remote
 
 import it.evoluzione.evo4.data.model.DailyValueRecord
+import it.evoluzione.evo4.data.model.FoodItemRecord
 import it.evoluzione.evo4.data.model.FoodMealRecord
 import it.evoluzione.evo4.data.sync.ChangeLogEntry
 import it.evoluzione.evo4.data.sync.Watermark
@@ -71,4 +72,7 @@ class SessionRemoteDataSource(
 
     override suspend fun fetchChangeLogAfter(watermark: Watermark, limit: Int): List<ChangeLogEntry> =
         delegate().fetchChangeLogAfter(watermark, limit)
+
+    override suspend fun fetchVerifiedFoods(limit: Int): List<FoodItemRecord> =
+        delegate().fetchVerifiedFoods(limit)
 }

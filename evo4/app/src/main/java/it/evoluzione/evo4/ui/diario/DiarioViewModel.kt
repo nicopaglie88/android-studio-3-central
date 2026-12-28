@@ -68,7 +68,8 @@ class DiarioViewModel(
             statusText = "Ricerca di «$q» nel database…")
         viewModelScope.launch {
             val catalog = it.evoluzione.evo4.ui.foodchat.buildIntegratedCatalog(
-                repository.allLocalMeals(), localCatalogProvider())
+                repository.allLocalMeals(), localCatalogProvider(),
+                verifiedDb = repository.verifiedFoods())
             val local = it.evoluzione.evo4.ui.foodsearch.searchFoods(catalog, q).results
             if (!diarioShouldSearchWeb(local)) {
                 _itemSearch.value = DiarioItemSearchState(query = q, localResults = local,

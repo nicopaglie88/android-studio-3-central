@@ -145,6 +145,18 @@ class EvoRepository(
         )
     }
 
+    /**
+     * Database alimenti verificato dal remoto (lotto 867, E67-b):
+     * sorgente del parametro verifiedDb del catalogo integrato.
+     * Senza remoto collegato o con la lettura in errore ritorna lista
+     * VUOTA: il catalogo resta locale+storico e nessun valore viene
+     * inventato; l'errore di rete non rompe mai la chat/Diario.
+     */
+    suspend fun verifiedFoods(): List<it.evoluzione.evo4.data.model.FoodItemRecord> {
+        if (!isRemoteConnected()) return emptyList()
+        return runCatching { remote.fetchVerifiedFoods() }.getOrDefault(emptyList())
+    }
+
     /** Tutti i pasti locali (storico completo in Room), per il catalogo chat. */
     suspend fun allLocalMeals(): List<FoodMealRecord> =
         foodDao.mealsAll().map { entity -> entity.toRecord(foodDao.itemsOf(entity.backendId)) }
