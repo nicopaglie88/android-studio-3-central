@@ -74,36 +74,52 @@ fun StoriciScreen(state: StoriciUiState, onBack: () -> Unit = {},
                     Text(section.emptyText, style = MaterialTheme.typography.bodyMedium.copy(fontSize = AppDensity.BODY_SP.sp), color = EvoTokens.SilverDim)
                 } else {
                     section.rows.forEach { row ->
-                        // Lotto 823 (E75/T6-26): sulle righe seduta il
-                        // TAP apre il dettaglio e la pressione lunga
-                        // chiede la cancellazione, con indication di
-                        // feedback durante la pressione (il gesto
-                        // fragile senza feedback era la fuga T6-26).
-                        val rowInteraction = remember(row.id, row.label) { androidx.compose.foundation.interaction.MutableInteractionSource() }
-                        Column(
-                            Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.Surface)
-                                .then(
-                                    if (row.deletable && row.id != null)
-                                        Modifier.combinedClickable(
-                                            interactionSource = rowInteraction,
-                                            indication = androidx.compose.foundation.LocalIndication.current,
-                                            onClick = { onOpenSession(row.id) },
-                                            onLongClick = { pendingDelete = row })
-                                    else Modifier)
-                                .padding(AppDensity.CARD_PADDING_DP.dp),
-                        ) {
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text(row.label, style = MaterialTheme.typography.bodyMedium.copy(fontSize = AppDensity.BODY_SP.sp), color = EvoTokens.Silver)
-                                Text(row.value, style = MaterialTheme.typography.bodyMedium.copy(fontSize = AppDensity.BODY_SP.sp), color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
-                            }
-                            row.note?.let {
-                                Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
-                                Text(it, style = MaterialTheme.typography.bodySmall.copy(fontSize = AppDensity.SMALL_SP.sp), color = EvoTokens.SilverDim)
-                            }
-                        }
+                        StoriciRowCard(row, onOpenSession) { pendingDelete = it }
                     }
                 }
             }
+        }
+    }
+}
+
+/**
+ * Lotto 824 (riparazione CI 1041, detekt LongMethod 62/60 su
+ * StoriciScreen): la resa della singola riga vive qui, composable
+ * privato dedicato — StoriciScreen torna sotto soglia senza voce di
+ * baseline nuova. Comportamento invariato.
+ * Lotto 823 (E75/T6-26): sulle righe seduta il TAP apre il dettaglio
+ * e la pressione lunga chiede la cancellazione, con indication di
+ * feedback durante la pressione (il gesto fragile senza feedback
+ * era la fuga T6-26).
+ */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+private fun StoriciRowCard(row: StoriciRow, onOpenSession: (String) -> Unit,
+    onRequestDelete: (StoriciRow) -> Unit) {
+    val rowInteraction = remember(row.id, row.label) { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    // Lotto 824: id in val locale — lo smart cast sulla proprieta'
+    // non sopravvive dentro la lambda onClick (rischio compile che
+    // la CI 1041, ferma a detekt, non ha mai raggiunto).
+    val sessionId = row.id
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.Surface)
+            .then(
+                if (row.deletable && sessionId != null)
+                    Modifier.combinedClickable(
+                        interactionSource = rowInteraction,
+                        indication = androidx.compose.foundation.LocalIndication.current,
+                        onClick = { onOpenSession(sessionId) },
+                        onLongClick = { onRequestDelete(row) })
+                else Modifier)
+            .padding(AppDensity.CARD_PADDING_DP.dp),
+    ) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(row.label, style = MaterialTheme.typography.bodyMedium.copy(fontSize = AppDensity.BODY_SP.sp), color = EvoTokens.Silver)
+            Text(row.value, style = MaterialTheme.typography.bodyMedium.copy(fontSize = AppDensity.BODY_SP.sp), color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
+        }
+        row.note?.let {
+            Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
+            Text(it, style = MaterialTheme.typography.bodySmall.copy(fontSize = AppDensity.SMALL_SP.sp), color = EvoTokens.SilverDim)
         }
     }
 }
