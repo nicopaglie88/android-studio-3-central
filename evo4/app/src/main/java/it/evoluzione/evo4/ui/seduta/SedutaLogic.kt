@@ -58,7 +58,23 @@ data class SedutaState(
     /** Lotto 597 (S2): a 0 serie il pulsante principale ANNULLA la seduta. */
     val closeAction: SedutaCloseAction = SedutaCloseAction.NONE,
     val closeLabel: String = "Chiudi seduta",
+    /**
+     * Lotto 834 (E78 residuo): peso corporeo piu' recente (dalle pesate
+     * locali), portato dal ViewModel per le calorie presunte MET nel
+     * riepilogo della seduta chiusa. Null = nessuna pesata disponibile:
+     * nessuna riga kcal, mai inventata.
+     */
+    val bodyWeightKg: Double? = null,
 )
+
+/**
+ * Lotto 834 (E78): ultima pesata per data ISO dalla storia pesate
+ * (coppie data->kg): vince la data piu' recente, non l'ordine della
+ * lista; storia vuota o valore non positivo sulla data piu' recente
+ * = null (mai un peso inventato o stantio spacciato per ultimo).
+ */
+fun latestBodyWeightKg(history: List<Pair<String, Double>>): Double? =
+    history.maxByOrNull { it.first }?.second?.takeIf { it > 0 }
 
 /**
  * Lotto 815 (E74, fuga T6-22 — collaudo chat 6 su 1031, 2026-12-28):
@@ -246,6 +262,7 @@ fun buildSeduta(
     session: WorkoutSessionRecord,
     previous: WorkoutSessionRecord? = null,
     targetRepsByExercise: Map<String, String?> = emptyMap(),
+    bodyWeightKg: Double? = null,
 ): SedutaState {
     val title = session.planDayLabel ?: "Seduta libera"
     val blocks = session.exercises.sortedBy { it.position }.map { ex ->
@@ -297,6 +314,7 @@ fun buildSeduta(
             SedutaCloseAction.NONE -> "Seduta completata"
             else -> "Chiudi seduta"
         },
+        bodyWeightKg = bodyWeightKg,
     )
 }
 

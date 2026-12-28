@@ -35,6 +35,9 @@ class SedutaViewModel(private val repository: EvoRepository) : ViewModel() {
     /** Seduta precedente completata (per i pesi a fianco, lotto 495). */
     private var previous: WorkoutSessionRecord? = null
 
+    /** Lotto 834 (E78): peso corporeo piu' recente dalle pesate locali. */
+    private var bodyWeightKg: Double? = null
+
     /** Target reps per esercizio (dalla scheda della seduta), chiave = nome minuscolo. */
     private var targetReps: Map<String, String?> = emptyMap()
 
@@ -43,7 +46,7 @@ class SedutaViewModel(private val repository: EvoRepository) : ViewModel() {
     val restEndsAtMs: StateFlow<Long?> = _restEndsAtMs
 
     private fun publish(session: WorkoutSessionRecord) {
-        _state.value = buildSeduta(session, previous, targetReps)
+        _state.value = buildSeduta(session, previous, targetReps, bodyWeightKg)
     }
 
     fun open(sessionId: String) {
@@ -63,6 +66,9 @@ class SedutaViewModel(private val repository: EvoRepository) : ViewModel() {
                     .also { repository.saveSession(it) }
             } else session
             previous = previousSessionFor(resumed, all)
+            // Lotto 834 (E78): peso corporeo per le presunte MET del
+            // riepilogo — ultima pesata locale, assente = nessuna kcal.
+            bodyWeightKg = latestBodyWeightKg(repository.weightHistory())
             // Target reps dalla giornata di scheda della seduta.
             targetReps = if (resumed.planId != null) {
                 val plan = repository.allPlans().firstOrNull { it.id == resumed.planId }

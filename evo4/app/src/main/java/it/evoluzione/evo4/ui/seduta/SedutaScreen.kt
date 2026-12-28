@@ -279,7 +279,7 @@ fun SedutaScreen(
                 ) {
                     Text("Riepilogo e analisi", style = MaterialTheme.typography.titleMedium.copy(fontSize = AppDensity.ENTRY_TITLE_SP.sp),
                         color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
-                    sessionAnalysisLines(state.session).forEach { line ->
+                    sessionAnalysisLines(state.session, state.bodyWeightKg).forEach { line ->
                         Text(line, style = MaterialTheme.typography.bodyMedium.copy(fontSize = AppDensity.BODY_SP.sp), color = EvoTokens.Silver)
                     }
                     Text(if (confirmDeleteClosed) "Confermi? Tocca ancora per cancellare" else "Cancella seduta",
