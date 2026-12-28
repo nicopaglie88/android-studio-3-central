@@ -165,6 +165,7 @@ import it.evoluzione.evo4.ui.backup.BackupScreen
 import it.evoluzione.evo4.ui.backup.BackupViewModel
 import it.evoluzione.evo4.ui.storici.StoriciViewModel
 import it.evoluzione.evo4.ui.diario.DiarioScreen
+import it.evoluzione.evo4.ui.diario.FOOD_CHAT_URL
 import it.evoluzione.evo4.ui.diario.DiarioViewModel
 import it.evoluzione.evo4.ui.foodchat.FoodChatStore
 import it.evoluzione.evo4.ui.foodchat.FoodChatViewModel
@@ -1530,6 +1531,8 @@ class MainActivity : ComponentActivity() {
                             Text("Caricamento dati locali…", color = EvoTokens.Silver)
                         }
                     } else {
+                        // Lotto 873 (K8): contesto per l'intent ChatGPT.
+                        val diarioContext = androidx.compose.ui.platform.LocalContext.current
                         DiarioScreen(currentDiario,
                             selectedMealId = diarioViewModel.selectedMeal()?.backendId,
                             // Lotto 679 (E23): il pannello chat parte
@@ -1572,6 +1575,22 @@ class MainActivity : ComponentActivity() {
                             },
                             onRemoveItem = { mealId, idx -> diarioViewModel.removeItem(mealId, idx) },
                             onRemoveMeal = { diarioViewModel.removeMeal(it) },
+                            // Lotto 873 (pacchetto K, K8): apertura della
+                            // chat di inserimento alimenti via intent di
+                            // sistema sull'URL della logica Diario; se
+                            // nessuna app/browser risponde, avviso onesto.
+                            onOpenFoodChat = {
+                                val intent = android.content.Intent(
+                                    android.content.Intent.ACTION_VIEW,
+                                    android.net.Uri.parse(FOOD_CHAT_URL))
+                                try {
+                                    diarioContext.startActivity(intent)
+                                } catch (e: android.content.ActivityNotFoundException) {
+                                    android.widget.Toast.makeText(diarioContext,
+                                        "ChatGPT non disponibile su questo telefono",
+                                        android.widget.Toast.LENGTH_LONG).show()
+                                }
+                            },
                             onOpenBarcode = { showDiario = false; showBarcode = true })
                     }
                 } else if (showSchede) {

@@ -33,6 +33,24 @@ val MEAL_TYPES: List<Pair<String, String>> = listOf(
 fun mealTypeLabel(code: String): String =
     MEAL_TYPES.firstOrNull { it.first == code }?.second ?: code
 
+/**
+ * Lotto 873 (pacchetto K, punto K8; mockup 36 chat 4): collegamento
+ * alla chat «Inserimento Alimenti» di ChatGPT dal Diario.
+ * L'URL della conversazione specifica non e' registrato in nessuna
+ * sede del progetto: si usa l'ingresso generale di ChatGPT, che su
+ * Android viene intercettato dall'app ChatGPT se installata
+ * (altrimenti si apre nel browser). Il collegamento alla
+ * conversazione specifica NON si dichiara attivo finche' non e'
+ * provato sul dispositivo (collaudo chat 6 sulla build del pacchetto).
+ */
+const val FOOD_CHAT_URL: String = "https://chatgpt.com/"
+
+fun foodChatCardTitle(): String = "Inserimento Alimenti con ChatGPT"
+
+fun foodChatCardSubtitle(): String = "Apri la chat qui dentro, senza uscire dall'app"
+
+fun foodChatCardAction(): String = "Apri ›"
+
 fun createMeal(id: String, mealDate: String, mealType: String): FoodMealRecord? {
     if (id.isBlank() || mealDate.isBlank()) return null
     if (MEAL_TYPES.none { it.first == mealType }) return null

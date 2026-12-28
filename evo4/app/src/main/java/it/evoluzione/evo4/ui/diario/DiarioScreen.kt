@@ -78,6 +78,7 @@ fun DiarioScreen(
         { _, _, _, _, _, _, _ -> },
     onRemoveItem: (mealId: String, itemIndex: Int) -> Unit = { _, _ -> },
     onRemoveMeal: (String) -> Unit = {},
+    onOpenFoodChat: () -> Unit = {},
     onOpenBarcode: () -> Unit = {},
     initialPanelMealType: String? = null,
 ) {
@@ -113,6 +114,26 @@ fun DiarioScreen(
             Text("Oggi · ${state.calorieGoalText}", style = MaterialTheme.typography.headlineSmall,
                 color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
             state.residualText?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = EvoTokens.SilverDim) }
+            // Lotto 873 (pacchetto K, K8; mockup 36): riga-scheda
+            // sottile subito sotto l'obiettivo e sopra i pasti —
+            // un tocco apre la chat di inserimento alimenti.
+            Row(
+                Modifier.fillMaxWidth()
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(EvoTokens.Surface)
+                    .clickable { onOpenFoodChat() }
+                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(foodChatCardTitle(), style = MaterialTheme.typography.bodyLarge,
+                        color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
+                    Text(foodChatCardSubtitle(), style = MaterialTheme.typography.bodySmall,
+                        color = EvoTokens.SilverDim)
+                }
+                Text(foodChatCardAction(), style = MaterialTheme.typography.bodyLarge,
+                    color = EvoTokens.Primary, fontWeight = FontWeight.Bold)
+            }
             state.emptyText?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = EvoTokens.SilverDim) }
 
             state.summary.forEach { slot ->
