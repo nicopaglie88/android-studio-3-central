@@ -16,12 +16,12 @@ fun main() {
     // Facciata essenziale: gli elementi quotidiani restano.
     ckE40b(screen.contains("▶ AVVIA"), "proposta con AVVIA in facciata")
     ckE40b(screen.contains("Cambia giornata"), "Cambia giornata in facciata")
-    ckE40b(screen.contains("manualSquares()"), "tre quadrati manuali in facciata")
+    ckE40b(screen.contains("TipoSelector") && screen.contains("selectedTipo"), "selettore tipo in facciata (lotto 871 K3/K4: sostituisce i tre quadrati, R19 in manifesto 871-872)")
     ckE40b(screen.contains("GymHomeLogic.monitorRowText"), "monitoraggio compatto in facciata")
     ckE40b(screen.contains("Tocca per riprendere"), "ripresa seduta in facciata")
     // Progressive disclosure: UNA voce Altro, sezioni dietro showMore.
     ckE40b(screen.contains("var showMore by remember"), "stato showMore presente")
-    ckE40b(screen.contains("\"Altro ›\""), "voce Altro presente")
+    ckE40b(screen.contains("\"Tutti gli allenamenti ›\""), "voce Tutti gli allenamenti presente (lotto 871: rinomina di Altro, mockup 34)")
     ckE40b(screen.contains("if (showMore && others.isNotEmpty())"), "altre giornate dietro Altro")
     ckE40b(screen.contains("if (showMore && state.recentCompleted.isNotEmpty())"), "ultime sedute dietro Altro")
     ckE40b(screen.contains("if (showMore) {"), "gestione dietro Altro")
