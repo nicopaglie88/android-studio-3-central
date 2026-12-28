@@ -117,6 +117,21 @@ fun geminiNoItemsText(): String =
 fun geminiDiagnosticRecord(d: GeminiDiagnostic): String =
     "kind=${d.kind} status=${d.status} http=${d.httpCode ?: 0} ms=${d.elapsedMs} model=${d.model} attempts=${d.attempts}"
 
+/**
+ * Lotto 820 (E28, riparazione CI su 818/819): invio del record al
+ * canale Diagnostica — estratto da FoodChatViewModel (era il suo
+ * metodo privato recordGemini) per riportare la classe sotto la
+ * soglia TooManyFunctions: la voce di baseline ancorata dal lotto 818
+ * NON ha soppresso il rilievo in CI (run 52245951761, 1 weighted
+ * issue residua), quindi la contromisura e' il conteggio reale.
+ * Comportamento identico: la diagnostica non deve mai rompere la chat.
+ */
+fun recordGeminiDiagnostic(hook: ((String) -> Unit)?, d: GeminiDiagnostic) {
+    try {
+        hook?.invoke(geminiDiagnosticRecord(d))
+    } catch (_: Exception) { /* la diagnostica non deve mai rompere la chat */ }
+}
+
 data class GeminiDiagnostic(
     val kind: String,
     val status: String,
