@@ -43,6 +43,48 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release create evo4-${{ github.run_number }} evo4/app/build/outputs/apk/debug/app-debug.apk --title EVO4-${{ github.run_number }} --notes Build-automatica-EVO4-4.0-APK-debug
+      - name: Encrypt APK and deposit on builds branch
+        if: success()
+        working-directory: ${{ github.workspace }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cat > pub.pem <<'EOF'
+          -----BEGIN PUBLIC KEY-----
+          MIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEAl1Ua/gxdgAr55SHBsOqd
+          Or8QgNMNOmie39YjeyBEjO2DtS6bAxqrg0ARLg30V4QdmFriaylIYyhjfOJwiG0p
+          uDgITMTFDstooNwyVoHBK9tBjBsK+twIXUbFgmYjfpq/wPmo7ITLFLjaiA2Yzdek
+          rAGnbuZ9fh5qfQujzwRFbMF7adcP7XNgspBA0pPVhPShrLdzOmyN8KRH69/1z5H3
+          HxakpyOD01tgRwRCiJXuFepSZ3dsdabiQ1jFJlMN08S19OqbXD0OoQXLkR2TxFdp
+          /SHWHHetDLhtrQLKozBsLERkTECtPFPOK6wyqVyR/d/aUJvUP6YP3k8rZjxp1YQe
+          h/FPiyevX7zj5GprDZRFdB/1C0Y1u9jDY1PS3YPIRV8hOI66+4dpB/3nAotxDCnI
+          GOs4u6Fh0XkVMC9ZF90UyteF1wYrBamwyrGJvQxlbc4qMpssOUXNWmwjvjOEtnph
+          9gm/xZ2iMOhcRgDZjAqdG+zFYKXCCq4DpsmijEsaME+oiNs1A+UFhKpwOSieDS9b
+          7JrGdeACvjS19Cel8h92o0u2tQUfBs7Mr0wHZO3VRNXRFWu9bE9dg+Psns1CwK3G
+          vF1edVvxJp0OKuhBwR86WP3CzfVsCG51vk8ohCZro+Bv8EYRK6/nCZVXOTHiNXaP
+          g32NThUamYiFbN8DHtSP9GkCAwEAAQ==
+          -----END PUBLIC KEY-----
+          EOF
+          openssl rand 32 > fk.bin
+          openssl enc -aes-256-cbc -salt -pbkdf2 -in evo4/app/build/outputs/apk/debug/app-debug.apk -out app.apk.enc -pass file:fk.bin
+          openssl pkeyutl -encrypt -pubin -inkey pub.pem -pkeyopt rsa_padding_mode:oaep -in fk.bin -out fk.enc
+          tar -cf evo4-${{ github.run_number }}-${GITHUB_SHA::7}.tar app.apk.enc fk.enc
+          split -b 90M evo4-${{ github.run_number }}-${GITHUB_SHA::7}.tar evo4-${{ github.run_number }}-${GITHUB_SHA::7}.tar.part-
+          cp evo4-${{ github.run_number }}-${GITHUB_SHA::7}.tar.part-* ../builds-wt/builds/
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git ls-remote --exit-code --heads origin builds > /dev/null 2>&1; then
+            git fetch origin builds
+            git worktree add ../builds-wt origin/builds
+          else
+            git worktree add --detach ../builds-wt
+            git -C ../builds-wt checkout --orphan builds
+            git -C ../builds-wt rm -rf . > /dev/null 2>&1 || true
+          fi
+          mkdir -p ../builds-wt/builds
+          git -C ../builds-wt add builds/
+          git -C ../builds-wt commit -m "Build cifrata evo4-${{ github.run_number }} (${GITHUB_SHA::7})"
+          git -C ../builds-wt push origin builds
        
   screenshot-tests:
     needs: build
