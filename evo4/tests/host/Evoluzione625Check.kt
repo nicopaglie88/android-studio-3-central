@@ -22,7 +22,9 @@ fun main() {
 
     // Testi superati: catalogo Evoluzione e pagina Fonti dicono Neon.
     ck625(EvoluzioneCatalog.none { it.howItConnects.contains("Supabase") }, "catalogo senza Supabase")
-    ck625(EvoluzioneCatalog.any { it.howItConnects.contains("Neon") }, "catalogo cita Neon")
+    // Lotto 865 (E77 voce 2): il catalogo quotidiano non nomina piu' il backend:
+    // testo semplice per l'utente; il nome Neon resta nelle superfici tecniche.
+    ck625(EvoluzioneCatalog.none { it.howItConnects.contains("Neon") }, "catalogo quotidiano senza nome backend")
     ck625(SyncSourcesSpec.none { it.label.contains("Supabase") }, "fonti sync senza Supabase")
     ck625(SyncSourcesSpec.any { it.label.contains("Neon") }, "fonti sync citano Neon")
 

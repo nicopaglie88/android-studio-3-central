@@ -31,8 +31,8 @@ val EvoluzioneCatalog: List<SourceCatalogEntry> = listOf(
     SourceCatalogEntry(
         DataSource.GOOGLE_HEALTH,
         listOf("Passi", "Cuore", "Sonno", "Attività", "Peso"),
-        "Fetcher server su Neon con Google Health API e webhook: scarica i dati appena il Fitbit Air si sincronizza con Google Health, anche a telefono spento",
-        note = "Modalità test Google: il consenso scade in fretta e va rinnovato; verifica Restricted-scope per la produzione in preparazione",
+        "Dati scaricati dal server appena il Fitbit Air si aggiorna in Google Health, anche a telefono spento",
+        note = "Il permesso Google va rinnovato spesso finché Google non approva l'app in modo definitivo",
     ),
 )
 

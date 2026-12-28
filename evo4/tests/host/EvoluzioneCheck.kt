@@ -31,11 +31,11 @@ fun main() {
     check(partial.connectedCount == 1 && partial.headerText.startsWith("1 fonti collegate su 3")) { "parziale: ${partial.headerText}" }
     check(partial.rows[0].statusText == "Collegata" && partial.rows[1].statusText == "Non collegata") { "stati puntuali: ${partial.rows}" }
 
-    // Google Health: nota test/Restricted presente; Zepp: fornisce peso via ponte cloud (E53/C.9, non Health Connect)
+    // Google Health: nota rinnovo in parole semplici (lotto 865, E77 voce 2); Zepp: fornisce peso via ponte cloud (E53/C.9, non Health Connect)
     val gh = empty.rows.first { it.label == "Google Health lato server" }
-    check(gh.note?.contains("Restricted") == true && gh.providesText.contains("Cuore") && gh.howItConnects.contains("Google Health API")) { "google health: $gh" }
+    check(gh.note?.contains("rinnovato spesso") == true && gh.providesText.contains("Cuore") && gh.howItConnects.contains("anche a telefono spento")) { "google health: $gh" }
     val zepp = empty.rows.first { it.label == "Zepp (bilancia)" }
     check(zepp.providesText.contains("Peso") && zepp.howItConnects.contains("ponte cloud") && !zepp.howItConnects.contains("Health Connect")) { "zepp: $zepp" }
 
-    println("EvoluzioneCheck OK: catalogo 3 fonti in ordine, stati non collegate onesti, header vuoto/solo-locale distinti, sync mai eseguita vs watermark id=14660, conteggio parziale 1/3, nota test/Restricted Google Health presente")
+    println("EvoluzioneCheck OK: catalogo 3 fonti in ordine, stati non collegate onesti, header vuoto/solo-locale distinti, sync mai eseguita vs watermark id=14660, conteggio parziale 1/3, nota rinnovo semplice Google Health presente")
 }

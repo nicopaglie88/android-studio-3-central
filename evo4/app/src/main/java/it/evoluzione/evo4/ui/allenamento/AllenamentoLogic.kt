@@ -226,7 +226,7 @@ fun buildAllenamento(input: AllenamentoInput): AllenamentoState {
     }
 
     val emptyText = if (input.plans.isEmpty() && active == null && drafts.isEmpty() && recent.isEmpty())
-        "Nessuna scheda e nessuna seduta su questo telefono: le schede si creano qui, le sedute restano locali finche' la sync server non e' approvata"
+        "Nessuna scheda e nessuna seduta su questo telefono: le schede si creano qui, le sedute restano su questo telefono"
     else null
 
     // Lotto 528: teorica della giornata proposta dalla scheda attiva
