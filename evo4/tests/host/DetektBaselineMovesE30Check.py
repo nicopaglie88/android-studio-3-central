@@ -260,6 +260,41 @@ check(
     "baseline detekt: conteggio ID atteso 277 (276 + TooManyFunctions FoodChatViewModel del lotto 818)",
 )
 
+# --- Lotto 821 (E28, riparazione CI su 818/819): conteggio reale
+# funzioni di FoodChatViewModel. La voce di baseline TooManyFunctions
+# ancorata dal lotto 818 NON ha soppresso il rilievo in CI (run
+# 52245951761 su HEAD 09d81ddb: 1 weighted issue residua, 25/25).
+# Contromisura attiva: la classe resta SOTTO la soglia di detekt.yml
+# (thresholdInClasses=25) per conteggio reale, qualunque sia il
+# comportamento della baseline; recordGemini vive fuori dalla classe
+# come recordGeminiDiagnostic in GeminiTextLogic.kt (lotto 820).
+import re as _re821
+
+_vm821 = (main_dir / "ui/foodchat/FoodChatViewModel.kt").read_text()
+_gtl821 = (main_dir / "ui/foodchat/GeminiTextLogic.kt").read_text()
+_class_body821 = _vm821[_vm821.index("class FoodChatViewModel("):]
+_fun_count821 = len(_re821.findall(
+    r"^    (?:private\s+|internal\s+|protected\s+|override\s+|suspend\s+)*fun\s+\w+",
+    _class_body821, _re821.M))
+check(
+    _fun_count821 <= 24,
+    f"FoodChatViewModel: conteggio funzioni della classe {_fun_count821} > 24 "
+    "(soglia detekt TooManyFunctions=25; la baseline NON sopprime questa voce, "
+    "lezione CI 52245951761 — estrarre un helper, non ancorare)",
+)
+check(
+    "private fun recordGemini(" not in _vm821,
+    "FoodChatViewModel: recordGemini tornato privato nella classe (lotto 820 lo ha estratto in GeminiTextLogic)",
+)
+check(
+    "fun recordGeminiDiagnostic(hook: ((String) -> Unit)?, d: GeminiDiagnostic)" in _gtl821,
+    "GeminiTextLogic: recordGeminiDiagnostic assente (forma estratta del lotto 820)",
+)
+check(
+    _vm821.count("recordGeminiDiagnostic(geminiDiagnosticHook,") == 2,
+    "FoodChatViewModel: call site recordGeminiDiagnostic(geminiDiagnosticHook, attesi 2 (vision+text, lotto 820)",
+)
+
 if failures:
     for f in failures:
         print("FAIL:", f)
