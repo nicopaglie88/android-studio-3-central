@@ -386,7 +386,7 @@ fun buildDiario(date: String, diary: DayDiary, requirementKcal: Double?): Diario
     // l'intero obiettivo gia' in testata (consumate/obiettivo) — doppione
     // muto; compare solo col primo pasto registrato.
     // Lotto 863 (E77 voce 3): «Restano ~... kcal» — via il gergo
-    // «Residuo sul fabbisogno»; valore e regola di comparsa invariati.
+    // tecnico precedente; valore e regola di comparsa invariati.
     val residual = requirementKcal?.takeIf { diary.totalCaloriesKcal > 0.0 }?.let {
         "Restano ~${fmtIntIT(diary.residualKcal(it))} kcal"
     }
