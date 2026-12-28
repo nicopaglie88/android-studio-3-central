@@ -165,7 +165,6 @@ import it.evoluzione.evo4.ui.backup.BackupScreen
 import it.evoluzione.evo4.ui.backup.BackupViewModel
 import it.evoluzione.evo4.ui.storici.StoriciViewModel
 import it.evoluzione.evo4.ui.diario.DiarioScreen
-import it.evoluzione.evo4.ui.diario.FOOD_CHAT_URL
 import it.evoluzione.evo4.ui.diario.DiarioViewModel
 import it.evoluzione.evo4.ui.foodchat.FoodChatStore
 import it.evoluzione.evo4.ui.foodchat.FoodChatViewModel
@@ -1575,25 +1574,51 @@ class MainActivity : ComponentActivity() {
                             },
                             onRemoveItem = { mealId, idx -> diarioViewModel.removeItem(mealId, idx) },
                             onRemoveMeal = { diarioViewModel.removeMeal(it) },
-                            // Lotto 873 (pacchetto K, K8): apertura della
-                            // chat di inserimento alimenti via intent di
-                            // sistema sull'URL della logica Diario; se
-                            // nessuna app/browser risponde, avviso onesto.
+                            // Lotti 873+881 (pacchetto K, K8 forma
+                            // primaria): l'URL esatto della chat NON sta
+                            // nell'app — al tocco lo si chiede al Worker
+                            // evo-canale (POST /diario/chat-url, JWT della
+                            // sessione) in un thread dedicato e si apre
+                            // l'URL restituito; ogni esito senza URL
+                            // dichiara il suo caso, mai un'apertura
+                            // presunta.
                             onOpenFoodChat = {
-                                val intent = android.content.Intent(
-                                    android.content.Intent.ACTION_VIEW,
-                                    android.net.Uri.parse(FOOD_CHAT_URL))
-                                try {
-                                    diarioContext.startActivity(intent)
-                                } catch (e: android.content.ActivityNotFoundException) {
-                                    // Lotto 875: eccezione registrata, non
-                                    // inghiottita (detekt SwallowedException,
-                                    // FAILURE CI su HEAD 8cedd137).
-                                    android.util.Log.w("EVO4-Diario",
-                                        "Nessuna app/browser per la chat alimenti", e)
-                                    android.widget.Toast.makeText(diarioContext,
-                                        "ChatGPT non disponibile su questo telefono",
-                                        android.widget.Toast.LENGTH_LONG).show()
+                                kotlin.concurrent.thread {
+                                    val call = it.evoluzione.evo4.data.remote.FoodChatUrlHttpClient({
+                                        neonHolder.configEnsured().bearerToken
+                                    }).fetchUrl()
+                                    val mainHandler = android.os.Handler(
+                                        android.os.Looper.getMainLooper())
+                                    mainHandler.post {
+                                        val url = call.url
+                                        if (call.outcome == it.evoluzione.evo4.data.remote.FoodChatUrlOutcome.OK && url != null) {
+                                            val intent = android.content.Intent(
+                                                android.content.Intent.ACTION_VIEW,
+                                                android.net.Uri.parse(url))
+                                            try {
+                                                diarioContext.startActivity(intent)
+                                            } catch (e: android.content.ActivityNotFoundException) {
+                                                // Lotto 875: eccezione registrata, non
+                                                // inghiottita (detekt SwallowedException).
+                                                android.util.Log.w("EVO4-Diario",
+                                                    "Nessuna app/browser per la chat alimenti", e)
+                                                android.widget.Toast.makeText(diarioContext,
+                                                    "ChatGPT non disponibile su questo telefono",
+                                                    android.widget.Toast.LENGTH_LONG).show()
+                                            }
+                                        } else {
+                                            val text = when (call.outcome) {
+                                                it.evoluzione.evo4.data.remote.FoodChatUrlOutcome.NO_SESSION ->
+                                                    it.evoluzione.evo4.data.remote.FoodChatUrlLogic.NO_SESSION_TEXT
+                                                it.evoluzione.evo4.data.remote.FoodChatUrlOutcome.NETWORK_ERROR ->
+                                                    it.evoluzione.evo4.data.remote.FoodChatUrlLogic.NETWORK_ERROR_TEXT
+                                                else ->
+                                                    it.evoluzione.evo4.data.remote.FoodChatUrlLogic.NO_URL_TEXT
+                                            }
+                                            android.widget.Toast.makeText(diarioContext,
+                                                text, android.widget.Toast.LENGTH_LONG).show()
+                                        }
+                                    }
                                 }
                             },
                             onOpenBarcode = { showDiario = false; showBarcode = true })
