@@ -279,6 +279,18 @@ fun itemRowLeftText(item: FoodItemRecord): String {
     return if (qty.isNullOrEmpty()) item.foodName else "${item.foodName} · $qty"
 }
 
+/**
+ * Lotto 826 (E76, Nicola 2026-12-28 08:51): macro della singola voce
+ * nel DETTAGLIO del pasto sola lettura — solo i valori presenti nella
+ * voce («P 22g · C 8g · G 0g»); nessun valore presente = riga vuota,
+ * mai macro inventate.
+ */
+fun itemMacroText(item: FoodItemRecord): String = listOfNotNull(
+    item.proteinG?.let { "P ${fmtIntIT(it)}g" },
+    item.carbohydrateG?.let { "C ${fmtIntIT(it)}g" },
+    item.fatG?.let { "G ${fmtIntIT(it)}g" },
+).joinToString(" · ")
+
 // ---- Lotto 661 (correzioni di Nicola sulla 924, 2026-12-26 23:02):
 // scelta del pasto con ELENCO A SCOMPARSA nel pannello ----
 
@@ -357,8 +369,11 @@ fun buildDiario(date: String, diary: DayDiary, requirementKcal: Double?): Diario
     }
     if (meals.isEmpty()) {
         return DiarioState(date, emptyList(), "Nessun pasto oggi", null, null,
-            "Nessun pasto registrato oggi: aggiungi il primo pasto qui sotto — " +
-                "puoi anche scrivere «<pasto> come ieri» nel riquadro",
+            // Lotto 826 (E76): Diario sola lettura — l'inserimento
+            // avviene fuori dall'app, dalla chat collegata.
+            "Nessun pasto registrato oggi. L'inserimento avviene fuori " +
+                "dall'app, dalla chat collegata: qui trovi i pasti " +
+                "registrati, appena arrivano.",
             buildMealSlots(diary), dayTotalsText(diary),
             calorieGoalText = calorieGoalText(diary.totalCaloriesKcal, requirementKcal))
     }
