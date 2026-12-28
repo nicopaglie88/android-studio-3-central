@@ -1,9 +1,11 @@
 // Lotti 796+797 (E64 nuovo modello Diario + E63 T6-11, metodo N):
 // test di regressione scritto PRIMA della correzione.
-// E64: Gemini propone la voce COMPLETA (nome, quantita', valori per
-// 100 g come stima); niente entra nel pasto senza la spunta di
-// conferma; confermata + spunta DB = voce nel database personale
-// marcata «stima Gemini confermata». E63: proposta con TUTTI i cibi
+// E64 (aggiornato E71, lotto 810): Gemini propone la voce COMPLETA
+// (nome, quantita', valori per 100 g come stima dichiarata); dal
+// 2026-12-28 la spunta obbligatoria di conferma NON esiste piu'
+// (decisioni di Nicola 05:54/06:24/06:25): la riga e' pronta e la
+// spunta DB pre-attiva la porta nel database personale marcata
+// «stima Gemini confermata». E63: proposta con TUTTI i cibi
 // senza valori = blocco esplicito al salvataggio (mai pasto vuoto
 // da 0 kcal); accordo singolare/plurale in «cibi senza valori».
 import it.evoluzione.evo4.data.model.FoodItemRecord
@@ -35,24 +37,23 @@ fun main() {
         "{\"voci\":[{\"nome\":\"cosa strana\",\"grammi\":100,\"kcal100\":-5}]}"))
     check(bad.items[0].kcal100 == null) { "kcal negativa scartata: ${bad.items[0]}" }
 
-    // --- E64: senza spunta la riga NON e' pronta e NON entra nel pasto ---
+    // --- E64 aggiornato al modello E71 (lotto 810, decisioni di
+    // Nicola 2026-12-28 05:54/06:24/06:25 che SUPERANO la spunta
+    // obbligatoria del 22:27): la riga Gemini e' pronta da sola,
+    // entra nel pasto all'inserimento; la spunta DB e' PRE-ATTIVA.
     val applied = applyGeminiTextItems(resp.items, emptyList())
     check(applied.lines.size == 1) { "righe: ${applied.lines.size}" }
     val line = applied.lines[0]
     check(line.geminiPer100 != null) { "valori Gemini in scheda" }
-    check(!line.geminiConfirmed) { "spunta di conferma spenta di default" }
-    check(!line.ready) { "senza spunta la riga non e' pronta" }
-    check(line.statusText.contains("proposta Gemini")) { "provenienza dichiarata: ${line.statusText}" }
-    val blocked = buildChatMeal("id1", "2026-12-27", "breakfast", applied.lines)
-    check(blocked.meal == null) { "senza spunta nessun pasto" }
-
-    // --- E64: con la spunta la riga e' pronta, entra nel pasto coi valori stimati ---
-    val confirmed = line.copy(geminiConfirmed = true)
-    check(confirmed.ready) { "con la spunta la riga e' pronta" }
+    check(line.ready) { "riga pronta senza spunta di conferma (E71)" }
+    check(line.statusText.contains("stima Gemini")) { "provenienza dichiarata: ${line.statusText}" }
+    val confirmed = line
     check(confirmed.caloriesKcal == 124.0) { "kcal scalate 200 g: ${confirmed.caloriesKcal}" }
     val saved = buildChatMeal("id2", "2026-12-27", "breakfast", listOf(confirmed))
-    check(saved.meal != null && saved.meal!!.items.size == 1) { "pasto con la voce confermata" }
-    check(saved.newFoods.isEmpty()) { "senza spunta DB il cibo non entra nel database" }
+    check(saved.meal != null && saved.meal!!.items.size == 1) { "pasto con la voce Gemini" }
+    check(saved.newFoods.size == 1) { "spunta DB pre-attiva: la voce entra nel database" }
+    val noDb = buildChatMeal("id2b", "2026-12-27", "breakfast", listOf(line.copy(saveToDb = false)))
+    check(noDb.meal != null && noDb.newFoods.isEmpty()) { "spunta DB tolta: nessun ingresso nel database" }
 
     // --- E64: spunta DB = voce nel database marcata «stima Gemini confermata» ---
     val toDb = buildChatMeal("id3", "2026-12-27", "breakfast", listOf(confirmed.copy(saveToDb = true)))

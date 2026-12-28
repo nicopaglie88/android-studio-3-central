@@ -187,8 +187,9 @@ enum class GeminiTextStatus { FOUND, NETWORK_ERROR, API_ERROR, UNREADABLE, NO_IT
  * Una voce interpretata da Gemini: nome, quantita' e — dal lotto
  * 796 (E64, decisione di Nicola 2026-12-27 22:27 che SOSTITUISCE la
  * regola del lotto 666) — i valori per 100 g STIMATI da Gemini.
- * La stima non vale mai da sola: diventa utilizzabile solo con la
- * spunta di conferma di Nicola sulla scheda (geminiConfirmed).
+ * La stima e' dichiarata «stima Gemini» in scheda; dal lotto 810
+ * (E71, direttiva di Nicola 2026-12-28 06:24) e' utilizzabile
+ * senza spunta di conferma: l'inserimento e' il tap di Nicola.
  * kcal assente/invalida = voce senza valori (tutti i campi null).
  */
 data class GeminiTextItem(

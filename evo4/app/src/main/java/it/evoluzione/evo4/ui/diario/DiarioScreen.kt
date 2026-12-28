@@ -71,6 +71,8 @@ fun DiarioScreen(
     // Lotto 748 (E48-b): spunta «salva nel database».
     onFoodChatToggleSaveToDb: (Int) -> Unit = {},
     onFoodChatToggleGeminiConfirm: (Int) -> Unit = {},
+    // Lotto 810 (E71): tap su una riga pronta = inserimento immediato nel pasto.
+    onFoodChatInsertLine: (Int, String) -> Unit = { _, _ -> },
     onFoodChatRetryGemini: () -> Unit = {},
     onFoodChatConfirmWeb: (Int) -> Unit = {},
     onFoodChatRejectWeb: (Int) -> Unit = {},
@@ -278,6 +280,7 @@ fun DiarioScreen(
                         onSearchWeb = onFoodChatSearchWeb,
                         onToggleSaveToDb = onFoodChatToggleSaveToDb,
                         onToggleGeminiConfirm = onFoodChatToggleGeminiConfirm,
+                        onInsertLine = { idx -> onFoodChatInsertLine(idx, panelMeal) },
                         onRetryGemini = onFoodChatRetryGemini,
                         onConfirmWeb = onFoodChatConfirmWeb,
                         onRejectWeb = onFoodChatRejectWeb,

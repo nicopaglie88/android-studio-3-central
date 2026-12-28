@@ -193,27 +193,28 @@ data class FoodChatLine(
     /** True se la riga da etichetta ha un nome reale (letto o scritto da Nicola). */
     val labelHasRealName: Boolean = false,
     /**
-     * Lotto 748 (E48-b, direttiva di Nicola 2026-12-27 17:23):
-     * spunta «salva nel database» sulla scheda del prodotto
-     * riconosciuto e NON in catalogo. Default OFF: il salvataggio
-     * del pasto NON crea piu' la voce nel database locale; solo
-     * con la spunta attiva la voce entra nel catalogo al «Salva»
-     * (mai automatico, mai pannello valori in facciata).
+     * Spunta «inserisci nel database» sulla scheda del prodotto
+     * riconosciuto e NON in catalogo. Lotto 748 (E48-b): default OFF.
+     * SUPERATO da Nicola il 2026-12-28 06:25 (E71): la spunta e'
+     * PRE-ATTIVA — Nicola la toglie solo se NON vuole salvare
+     * l'alimento; i valori nel database sono sempre per 100 g.
      */
-    val saveToDb: Boolean = false,
+    val saveToDb: Boolean = true,
     /**
-     * Lotto 796 (E64, decisione di Nicola 2026-12-27 22:27):
-     * valori per 100 g STIMATI da Gemini per una voce non trovata
-     * nel database. Sono una PROPOSTA dichiarata: entrano in
-     * [per100], nei totali e nel pasto SOLO con [geminiConfirmed].
+     * Lotto 796 (E64): valori per 100 g STIMATI da Gemini per una
+     * voce non trovata nel database, PROPOSTA dichiarata «stima».
+     * Lotto 810 (E71, direttiva di Nicola 2026-12-28 06:24 «non
+     * chiedere mille conferme»): la spunta obbligatoria di conferma
+     * e' RIMOSSA — la riga e' pronta coi valori stimati dichiarati;
+     * l'azione di Nicola e' il TAP di inserimento (o «Salva»).
      */
     val geminiPer100: FoodItemRecord? = null,
-    /** Spunta obbligatoria di Nicola sulla proposta Gemini: default OFF, niente entra senza. */
+    /** Residuo del modello E64 (lotto 796): non e' piu' un cancello; resta per compatibilita' dei test storici. */
     val geminiConfirmed: Boolean = false,
 ) {
     val found: Boolean get() = matched != null
     val per100: FoodItemRecord? get() = matched ?: labelPer100 ?: webPer100 ?: manualPer100
-        ?: if (geminiConfirmed) geminiPer100 else null
+        ?: geminiPer100
     val ready: Boolean get() = per100 != null
     private fun scaled(v: Double?): Double? = per100?.let { p -> v?.let { it * quantityG / 100.0 } }
     val caloriesKcal: Double? get() = scaled(per100?.caloriesKcal)
@@ -234,8 +235,7 @@ data class FoodChatLine(
         }
         webPer100 != null -> "valori da Open Food Facts confermati da te · ${fmtDecIT(quantityG)} g"
         manualPer100 != null -> "inserito a mano · ${fmtDecIT(quantityG)} g"
-        geminiPer100 != null && geminiConfirmed -> "valori stimati da Gemini e confermati da te (stima) · ${fmtDecIT(quantityG)} g"
-        geminiPer100 != null -> "proposta Gemini (stima): valori per 100 g in scheda — conferma con la spunta per usarli · ${fmtDecIT(quantityG)} g"
+        geminiPer100 != null -> "stima Gemini · valori per 100 g in scheda · ${fmtDecIT(quantityG)} g"
         webProposal != null -> "trovato in rete (Open Food Facts): valori PROPOSTI, confermali o rifiutali — senza conferma non entrano nel pasto"
         else -> "NON trovato nel database: cerca in rete (Open Food Facts) o inserisci i valori a mano"
     }
@@ -496,9 +496,9 @@ fun withQuantity(line: FoodChatLine, quantityG: Double?): FoodChatLine {
 
 /**
  * Lotto 797 (E63, fuga T6-11 registrata prima della correzione):
- * true se la proposta ha righe ma NESSUNA ha valori utilizzabili
- * (una proposta Gemini non confermata conta come senza valori:
- * la spunta e' cio' che la rende utilizzabile).
+ * true se la proposta ha righe ma NESSUNA ha valori utilizzabili.
+ * (Lotto 810/E71: la proposta Gemini e' utilizzabile da sola,
+ * stima dichiarata — nessun cancello di conferma.)
  */
 fun allLinesWithoutValues(lines: List<FoodChatLine>): Boolean =
     lines.isNotEmpty() && lines.all { it.per100 == null }
@@ -506,7 +506,7 @@ fun allLinesWithoutValues(lines: List<FoodChatLine>): Boolean =
 /** Testo del blocco anti-pasto-vuoto: esplicito, col rimedio. */
 fun emptyMealBlockText(lines: List<FoodChatLine>): String =
     "Pasto NON salvato: nessun cibo della proposta ha valori utilizzabili — " +
-        "conferma la proposta Gemini con la spunta, conferma i valori da rete o inseriscili a mano. " +
+        "conferma i valori da rete o inseriscili a mano. " +
         "Nessun pasto vuoto da 0 kcal viene salvato."
 
 data class FoodChatMealResult(
@@ -580,11 +580,11 @@ fun buildChatMeal(id: String, mealDate: String, mealType: String, lines: List<Fo
         if (line.saveToDb && line.matched == null && line.labelPer100 != null && line.labelHasRealName) {
             newFoods += line.labelPer100
         }
-        // Lotto 796 (E64): voce Gemini CONFERMATA con spunta DB =
-        // entra nel database personale marcata come stima confermata.
-        // Lotto 798: valore confermato estratto in una val nominata —
-        // la condizione resta a 3 clausole (detekt ComplexCondition).
-        val confirmedGemini = if (line.geminiConfirmed) line.geminiPer100 else null
+        // Lotto 796 (E64) + lotto 810 (E71): voce Gemini INSERITA
+        // da Nicola (tap o «Salva») con spunta DB attiva (pre-attiva
+        // di default, decisione 2026-12-28 06:25) = entra nel
+        // database personale marcata come stima confermata da lui.
+        val confirmedGemini = line.geminiPer100
         if (line.saveToDb && line.matched == null && confirmedGemini != null) {
             newFoods += confirmedGemini.copy(brand = "stima Gemini confermata")
         }

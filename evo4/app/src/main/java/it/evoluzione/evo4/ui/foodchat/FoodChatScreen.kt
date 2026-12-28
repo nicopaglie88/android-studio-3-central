@@ -65,8 +65,13 @@ fun FoodChatCard(
     onSearchWeb: (Int) -> Unit = {},
     // Lotto 748 (E48-b): spunta «salva nel database» sulla riga.
     onToggleSaveToDb: (Int) -> Unit = {},
-    // Lotto 796 (E64): spunta obbligatoria sulla proposta Gemini.
+    // Lotto 796 (E64): spunta obbligatoria sulla proposta Gemini —
+    // RIMOSSA dalla facciata nel lotto 810 (E71); parametro conservato
+    // per il cablaggio esistente, non piu' reso.
     onToggleGeminiConfirm: (Int) -> Unit = {},
+    // Lotto 810 (E71): TAP sulla scheda di una riga pronta = la riga
+    // entra subito nel pasto (pasto noto dalla card).
+    onInsertLine: (Int) -> Unit = {},
     // Lotto 767 (E49-b): «Riprova» dell'ultimo invio Gemini fallito.
     onRetryGemini: () -> Unit = {},
     onConfirmWeb: (Int) -> Unit = {},
@@ -275,11 +280,16 @@ fun FoodChatCard(
         // Lotto 665: ogni proposta e' un MESSAGGIO dell'assistente
         // (bolla a sinistra): nome, valori, quantita' e conferme
         // restano dentro la bolla, come prima della 924.
+        val insertMealType = fixedMealType ?: state.mealType
         state.lines.forEachIndexed { index, line ->
             Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
             Column(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
                     .background(EvoTokens.SurfaceAlt)
+                    .then(
+                        if (line.ready && insertMealType != null)
+                            Modifier.clickable { onInsertLine(index) }
+                        else Modifier)
                     .padding(horizontal = 12.dp, vertical = 8.dp),
             ) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -294,30 +304,26 @@ fun FoodChatCard(
                     "C ${fmtIntIT(line.carbohydrateG ?: 0.0)}g · G ${fmtIntIT(line.fatG ?: 0.0)}g",
                     style = MaterialTheme.typography.bodySmall, color = EvoTokens.Silver)
             }
-            if (line.geminiPer100 != null && line.matched == null) {
-                // Lotto 796 (E64): proposta Gemini COMPLETA in scheda:
-                // valori per 100 g dichiarati «stima», correggibili
-                // coi campi manuali sotto, utilizzabili SOLO con
-                // questa spunta obbligatoria di Nicola.
+            if (line.geminiPer100 != null && line.matched == null && line.manualPer100 == null) {
+                // Lotto 810 (E71, direttiva di Nicola 2026-12-28
+                // 06:24): proposta Gemini in scheda SENZA spunta di
+                // conferma — valori per 100 g dichiarati «stima»,
+                // correggibili coi campi manuali sotto; il TAP sulla
+                // scheda inserisce la riga nel pasto.
                 val g = line.geminiPer100
                 Text("Stima Gemini per 100 g: ${fmtIntIT(g.caloriesKcal ?: 0.0)} kcal · " +
                     "P ${fmtIntIT(g.proteinG ?: 0.0)}g · C ${fmtIntIT(g.carbohydrateG ?: 0.0)}g · " +
-                    "G ${fmtIntIT(g.fatG ?: 0.0)}g",
+                    "G ${fmtIntIT(g.fatG ?: 0.0)}g · tocca la scheda per inserire",
                     style = MaterialTheme.typography.bodySmall, color = EvoTokens.Silver)
-                Text(
-                    if (line.geminiConfirmed) "☑ Proposta Gemini confermata" else "☐ Conferma proposta Gemini (stima)",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = if (line.geminiConfirmed) EvoTokens.Primary else EvoTokens.SilverDim,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.clickable { onToggleGeminiConfirm(index) })
             }
             if (line.ready && line.matched == null) {
-                // Lotto 748 (E48-b, direttiva di Nicola 17:23): la
-                // creazione nel database e' SOLO su richiesta, con
-                // questa spunta sulla scheda del prodotto riconosciuto
-                // e non in database. Default non attiva.
+                // Lotto 810 (E71, decisione di Nicola 2026-12-28
+                // 06:25): la SOLA spunta residua e' questa, per il
+                // DATABASE, ed e' PRE-ATTIVA — Nicola la toglie solo
+                // se non vuole salvare l'alimento. Valori database
+                // sempre per 100 g: la quantita' non si chiede.
                 Text(
-                    if (line.saveToDb) "☑ Salva nel database" else "☐ Salva nel database",
+                    if (line.saveToDb) "☑ Inserisci nel database (valori per 100 g)" else "☐ Inserisci nel database (valori per 100 g)",
                     style = MaterialTheme.typography.bodyMedium,
                     color = if (line.saveToDb) EvoTokens.Primary else EvoTokens.SilverDim,
                     fontWeight = FontWeight.Bold,

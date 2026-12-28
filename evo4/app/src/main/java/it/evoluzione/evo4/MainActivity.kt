@@ -1499,6 +1499,7 @@ class MainActivity : ComponentActivity() {
                             onFoodChatSearchWeb = { foodChatViewModel.searchWeb(it) },
                             onFoodChatToggleSaveToDb = { foodChatViewModel.toggleSaveToDb(it) },
                             onFoodChatToggleGeminiConfirm = { foodChatViewModel.toggleGeminiConfirm(it) },
+                            onFoodChatInsertLine = { idx, meal -> foodChatViewModel.confirmLine(idx, meal) },
                             onFoodChatRetryGemini = { foodChatViewModel.retryLastGeminiText() },
                             onFoodChatConfirmWeb = { foodChatViewModel.confirmWeb(it) },
                             onFoodChatRejectWeb = { foodChatViewModel.rejectWeb(it) },

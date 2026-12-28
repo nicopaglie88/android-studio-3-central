@@ -635,21 +635,62 @@ class FoodChatViewModel(
             _state.value = current("Valori non validi per «${line.requestedName}»: servono almeno le kcal per 100 g (>= 0)")
             return
         }
-        // Lotto 796 (E64): su una riga con proposta Gemini i valori
-        // corretti a mano SOSTITUISCONO la stima (marca conservata)
-        // e la spunta di conferma resta dovuta: correggere non e'
-        // confermare.
+        // Lotto 810 (E71 + T6-16): su una riga con proposta Gemini i
+        // valori corretti a mano SOSTITUISCONO la stima e la
+        // provenienza diventa MANUALE («inserito a mano») — prima
+        // restavano etichettati «stima Gemini» (provenienza falsa).
         if (line.geminiPer100 != null && line.matched == null) {
             lines = lines.mapIndexed { i, l ->
-                if (i == index) l.copy(geminiPer100 = per.copy(brand = "stima Gemini")) else l }
-            _state.value = current("Valori della proposta Gemini corretti per «${line.requestedName}»: conferma con la spunta per usarli")
+                if (i == index) withManualValues(l.copy(geminiPer100 = null), per) else l }
+            _state.value = current("Valori corretti da te per «${line.requestedName}»: sono tuoi, non una stima Gemini")
             return
         }
         lines = lines.mapIndexed { i, l -> if (i == index) withManualValues(l, per) else l }
         _state.value = current("Valori salvati per «${line.requestedName}»: entrera' nel pasto e nel database alimenti")
     }
 
-    /** Lotto 796 (E64): spunta obbligatoria sulla proposta Gemini. */
+    /**
+     * Lotto 810 (E71, direttiva di Nicola 2026-12-28 06:24): TAP su
+     * una riga della lista = la riga entra SUBITO nel pasto (stesso
+     * percorso di salvataggio di [confirm], limitato a quella riga:
+     * id deterministico, newFoods con la spunta database della riga).
+     * Riga senza valori o pasto non valido = messaggio esplicito,
+     * nessun salvataggio silenzioso. Le altre righe restano proposte.
+     */
+    fun confirmLine(index: Int, mealType: String) {
+        if (index !in lines.indices) return
+        val line = lines[index]
+        val today = LocalDate.now().toString()
+        val single = listOf(line)
+        val result = buildChatMeal(chatMealCommitId(today, mealType, single), today, mealType, single)
+        if (result.meal == null) {
+            parseStatus = result.statusText
+            _state.value = current()
+            return
+        }
+        viewModelScope.launch {
+            try {
+                repository.saveMeal(result.meal)
+                if (result.newFoods.isNotEmpty()) {
+                    chatFoods = mergeChatFoods(chatFoods, result.newFoods)
+                    store.writeRaw(serializeChatFoods(chatFoods))
+                    rebuildCatalog()
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                parseStatus = commitSaveFailureText(e.message ?: e.javaClass.simpleName)
+                _state.value = current()
+                return@launch
+            }
+            lines = lines.filterIndexed { i, _ -> i != index }
+            parseStatus = null
+            _state.value = current("«${line.requestedName}» inserito nel pasto · ${result.statusText}")
+            onMealSaved()
+        }
+    }
+
+    /** Residuo E64: la spunta di conferma NON e' piu' resa in facciata (lotto 810/E71); funzione conservata per il cablaggio esistente. */
     fun toggleGeminiConfirm(index: Int) {
         if (index !in lines.indices) return
         lines = lines.mapIndexed { i, l -> if (i == index) l.copy(geminiConfirmed = !l.geminiConfirmed) else l }
