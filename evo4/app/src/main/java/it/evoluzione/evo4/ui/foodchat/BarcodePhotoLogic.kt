@@ -123,5 +123,5 @@ fun barcodeProposalStatusText(gtin: String, record: FoodItemRecord): String {
     record.carbohydrateG?.let { parts += "C ${fmtDecIT(it)} g" }
     record.fatG?.let { parts += "G ${fmtDecIT(it)} g" }
     return "Codice a barre $gtin: «${record.foodName}» su Open Food Facts — ${parts.joinToString(" · ")} per 100 g. " +
-        "Scrivi la quantita' (es. «200 grammi di questo») per aggiungerla al pasto."
+        "Scrivi la Quantità (es. «200 grammi di questo») per aggiungerla al pasto."
 }

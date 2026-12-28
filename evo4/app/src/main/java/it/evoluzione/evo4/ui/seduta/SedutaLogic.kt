@@ -57,6 +57,24 @@ data class SedutaState(
     val closeLabel: String = "Chiudi seduta",
 )
 
+/**
+ * Lotto 815 (E74, fuga T6-22 — collaudo chat 6 su 1031, 2026-12-28):
+ * il banner di chiusura mostrava il timestamp ISO grezzo in UTC
+ * («chiusa 2026-12-28T05:00:04.524472Z»). Qui l'istante ISO viene
+ * reso leggibile in ora locale Europe/Rome («28 dic · 06:00»);
+ * input assente o non parsabile = null (il banner omette l'orario,
+ * mai la stringa grezza in facciata).
+ */
+fun fmtClosedAtIT(isoInstant: String?): String? {
+    val raw = isoInstant?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+    val instant = runCatching { java.time.Instant.parse(raw) }.getOrNull() ?: return null
+    val local = instant.atZone(java.time.ZoneId.of("Europe/Rome"))
+    val months = listOf("gen", "feb", "mar", "apr", "mag", "giu", "lug", "ago", "set", "ott", "nov", "dic")
+    val hh = local.hour.toString().padStart(2, '0')
+    val mm = local.minute.toString().padStart(2, '0')
+    return "${local.dayOfMonth} ${months[local.monthValue - 1]} · $hh:$mm"
+}
+
 private fun setDetail(reps: Int?, weightKg: Double?): String {
     val r = reps?.toString() ?: "N/D"
     val w = weightKg?.let { "${fmtDecIT(it, if (it % 1.0 == 0.0) 0 else 1)} kg" } ?: "N/D"
@@ -249,7 +267,7 @@ fun buildSeduta(
         exercises = blocks,
         canClose = canClose,
         closeHint = when {
-            closed -> "Seduta completata${session.endedAt?.let { " · chiusa $it" } ?: ""}"
+            closed -> "Seduta completata${fmtClosedAtIT(session.endedAt)?.let { " · chiusa $it" } ?: ""}"
             session.completedSets == 0 -> "Nessuna serie completata: puoi annullare la seduta, viene eliminata"
             else -> "Chiudi la seduta: restera' nello storico come completata"
         },

@@ -422,8 +422,13 @@ fun parseFoodChat(text: String, catalog: List<FoodItemRecord>): FoodChatParse {
         )
     }
     val found = lines.count { it.found }
+    // Lotto 815 (E74, T6-20): accordo singolare/plurale nei conteggi
+    // («1 cibi» sul campo) — stessa classe corretta per i totali nel
+    // lotto 797, qui i fratelli del riepilogo e della nota di salvataggio.
     val status = when {
         lines.isEmpty() -> "Nessun cibo riconosciuto nel testo: $rejected segmenti senza nome"
+        lines.size == 1 && found == 1 -> "1 cibo, trovato nel database integrato · totale ${fmtIntIT(chatTotalKcal(lines))} kcal"
+        lines.size == 1 -> "1 cibo, nessuno nel database integrato: cerca su Open Food Facts o inserisci i valori a mano"
         found == lines.size -> "${lines.size} cibi, tutti trovati nel database integrato · totale ${fmtIntIT(chatTotalKcal(lines))} kcal"
         found == 0 -> "${lines.size} cibi, nessuno nel database integrato: cerca su Open Food Facts o inserisci i valori a mano"
         else -> "${lines.size} cibi: $found trovati nel database, ${lines.size - found} da cercare in rete (con conferma) o inserire a mano"
@@ -597,9 +602,14 @@ fun buildChatMeal(id: String, mealDate: String, mealType: String, lines: List<Fo
             else "Nessun cibo con valori completi: pasto non salvato, nessun valore inventato")
     }
     val status = buildString {
-        append("Pasto da chat: ${meal.items.size} cibi · ${fmtIntIT(meal.totalCaloriesKcal)} kcal")
-        if (excluded.isNotEmpty()) append(" · ${excluded.size} esclusi senza valori")
-        if (newFoods.isNotEmpty()) append(" · ${newFoods.size} nuovi alimenti salvati nel database")
+        // Lotto 815 (E74, T6-20): accordo singolare/plurale.
+        append("Pasto da chat: ${if (meal.items.size == 1) "1 cibo" else "${meal.items.size} cibi"} · ${fmtIntIT(meal.totalCaloriesKcal)} kcal")
+        if (excluded.isNotEmpty()) append(
+            if (excluded.size == 1) " · 1 escluso senza valori"
+            else " · ${excluded.size} esclusi senza valori")
+        if (newFoods.isNotEmpty()) append(
+            if (newFoods.size == 1) " · 1 nuovo alimento salvato nel database"
+            else " · ${newFoods.size} nuovi alimenti salvati nel database")
     }
     return FoodChatMealResult(meal, excluded, newFoods, status)
 }
