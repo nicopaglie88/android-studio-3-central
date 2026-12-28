@@ -38,6 +38,16 @@ class SedutaViewModel(private val repository: EvoRepository) : ViewModel() {
     /** Lotto 834 (E78): peso corporeo piu' recente dalle pesate locali. */
     private var bodyWeightKg: Double? = null
 
+    /**
+     * Lotto 856 (E78 residuo — chiamante Android): tick del monitoraggio
+     * e profilo Cardio, forniti da MainActivity. Entrambi opzionali: se
+     * non impostati, close() segue il percorso del lotto 845 identico.
+     * I tick sono letti dal provider a ogni chiusura (stato fresco
+     * della prefs «evo4_monitor», mai una copia stantia).
+     */
+    var monitorTicksProvider: (() -> List<it.evoluzione.evo4.ui.sessioni.DetectionTick>)? = null
+    var cardioProfileProvider: (() -> CardioProfileInput?)? = null
+
     /** Target reps per esercizio (dalla scheda della seduta), chiave = nome minuscolo. */
     private var targetReps: Map<String, String?> = emptyMap()
 
@@ -197,7 +207,17 @@ class SedutaViewModel(private val repository: EvoRepository) : ViewModel() {
             val closed = closeSession(current, Instant.now().toString())
             // Lotto 845 (E78): alla chiusura il risultato presunte Pesi
             // viene calcolato e SALVATO sulla seduta (peso corrente).
-            val updated = presuntePesiAtClosure(closed, bodyWeightKg)
+            // Lotto 856 (E78): con i provider del monitoraggio impostati
+            // la chiusura passa dall'orchestratore 855 (Pesi = stessa
+            // via MET; seduta senza esercizi = Cardio dai tick FC);
+            // senza provider il percorso 845 resta identico.
+            val ticksProvider = monitorTicksProvider
+            val profileProvider = cardioProfileProvider
+            val updated = if (ticksProvider != null && profileProvider != null) {
+                presunteAtClosureFromTicks(closed, ticksProvider(), bodyWeightKg, profileProvider())
+            } else {
+                presuntePesiAtClosure(closed, bodyWeightKg)
+            }
             if (updated != current) { repository.saveSession(updated); publish(updated) }
         }
     }

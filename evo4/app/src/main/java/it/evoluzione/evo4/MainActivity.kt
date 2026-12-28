@@ -494,6 +494,25 @@ class MainActivity : ComponentActivity() {
             }
         }
         val sedutaViewModel = SedutaViewModel(repository)
+        // Lotto 856 (E78 residuo — chiamante Android della chiusura
+        // Cardio): tick del monitoraggio letti FRESCI dalla prefs
+        // «evo4_monitor»/«ticks» a ogni chiusura e profilo dal Profilo
+        // in app; anno di nascita o sesso assenti = provider nullo,
+        // mai valori inventati (la via Cardio resta onestamente spenta).
+        sedutaViewModel.monitorTicksProvider = {
+            it.evoluzione.evo4.ui.sessioni.SessionMonitorLogic.parseTicks(
+                monitorPrefs.getString("ticks", null) ?: "").first
+        }
+        sedutaViewModel.cardioProfileProvider = {
+            val st = it.evoluzione.evo4.ui.impostazioni.parseSettings(
+                settingsPrefsEarly.getString("settings", null))
+            val age = it.evoluzione.evo4.ui.home.ageYearsAt(
+                st.birthYear, java.time.LocalDate.now().toString())
+            val male = when (st.sex) { "M" -> true; "F" -> false; else -> null }
+            if (age != null && male != null) {
+                it.evoluzione.evo4.ui.seduta.CardioProfileInput(age, male, st.heightCm)
+            } else null
+        }
         val planEditViewModel = PlanEditViewModel(repository)
         // Passo 477: catalogo locale e fetcher Open Food Facts CONDIVISI
         // tra chat alimenti e ricerca nel modulo Diario (stessa ricerca,
