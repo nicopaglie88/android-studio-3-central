@@ -3,6 +3,8 @@ package it.evoluzione.evo4.ui.foodchat
 import it.evoluzione.evo4.data.model.FoodItemRecord
 import it.evoluzione.evo4.ui.home.fmtDecIT
 import it.evoluzione.evo4.ui.ocrlabel.LabelNutrients
+import it.evoluzione.evo4.ui.ocrlabel.isPlausibleNameLine
+import it.evoluzione.evo4.ui.ocrlabel.labelEnergyIncoherence
 import it.evoluzione.evo4.ui.ocrlabel.parseLabelLines
 
 /**
@@ -68,7 +70,7 @@ data class LabelPhotoProposal(
         n.fiberG?.let { parts += "fibre ${fmtDecIT(it)} g" }
         n.saltG?.let { parts += "sale ${fmtDecIT(it)} g" }
         return "Etichetta nutrizionale — $displayName: ${parts.joinToString(" · ")} per 100 g. " +
-            "Scrivi la quantita' (es. «200 grammi di questo») per aggiungerla al pasto."
+            "Scrivi la Quantità (es. «200 grammi di questo») per aggiungerla al pasto."
     }
 }
 
@@ -110,10 +112,10 @@ fun looksLikeLabelTable(lines: List<String>): Boolean {
     return distinct >= 2 || joined.contains("valori nutrizionali") || joined.contains("nährwert")
 }
 
-/** Nome prodotto da una foto confezione: prima riga con lettere che non sia una riga nutriente. */
+/** Nome prodotto da una foto confezione: prima riga PLAUSIBILE (lotto 814, T6-19) che non sia una riga nutriente. */
 fun packagingNameFromLines(lines: List<String>): String? =
     lines.map { it.trim() }.firstOrNull { line ->
-        line.length in 2..60 && line.any { it.isLetter() } &&
+        line.length in 2..60 && isPlausibleNameLine(line) &&
             NUTRIENT_WORDS.none { line.lowercase().contains(it) }
     }
 
@@ -126,6 +128,14 @@ fun classifyPhotoBlocks(blocks: List<String>): PhotoClassification {
     val lines = blocks.flatMap { it.split("\n") }.map { it.trim() }.filter { it.isNotEmpty() }
     val parsed = parseLabelLines(lines)
     val candidate = parsed.candidate
+    // Lotto 814 (E73, fuga T6-17): tabella letta ma energeticamente
+    // incoerente (macro che non riproducono le kcal dichiarate =
+    // lettura OCR incerta, es. numero spezzato) -> NON si propone:
+    // stop onesto come per la tabella non letta, mai valori
+    // silenziosamente sbagliati nel pasto.
+    if (candidate != null && labelEnergyIncoherence(candidate.nutrients) != null) {
+        return PhotoClassification(PhotoPhotoKind.LABEL_UNREADABLE, null, null, ocrBlocksToChatText(blocks))
+    }
     if (candidate != null && candidate.nutrients.kcalPer100 != null &&
         candidate.nutrients.presentCount >= 3
     ) {
@@ -280,10 +290,10 @@ data class ChatPhoto(
     fun declarationText(): String = when (kind) {
         PhotoPhotoKind.LABEL ->
             "Foto $number caricata: etichetta nutrizionale letta (${label?.displayName ?: LABEL_PLACEHOLDER_NAME}) — " +
-                "scrivi la quantita' (es. «200g di questo» o «200g della foto $number») per legarla al pasto."
+                "scrivi la Quantità (es. «200g di questo» o «200g della foto $number») per legarla al pasto."
         PhotoPhotoKind.PACKAGING ->
             "Foto $number caricata: confezione${packagingName?.let { " — nome «$it»" } ?: ""}, nessuna tabella letta: " +
-                "fotografa la tabella nutrizionale o scrivi nome e quantita' del cibo."
+                "fotografa la tabella nutrizionale o scrivi nome e Quantità del cibo."
         PhotoPhotoKind.LABEL_UNREADABLE ->
             "Foto $number caricata: tabella vista ma NON letta — riprova con una foto piu' dritta e vicina."
         PhotoPhotoKind.FREE_TEXT ->

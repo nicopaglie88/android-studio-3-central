@@ -107,6 +107,47 @@ fun labelSodiumToSalt(sodiumG: Double): Double = kotlin.math.round(sodiumG * 2.5
 fun labelPerPortionToPer100(value: Double, portionGrams: Double): Double =
     kotlin.math.round(value * 100.0 / portionGrams * 10.0) / 10.0
 
+/**
+ * Lotto 814 (E73, fuga T6-17 — collaudo chat 6 su 1031, 2026-12-28):
+ * coerenza ENERGETICA della lettura OCR. Sul campo ML Kit ha spezzato
+ * «11,0» in «1» + «1,0 g» e il parser ha preso il primo token: P 1,0
+ * salvato in silenzio (pasto con P 3 g su 250 g invece di ~27,5 g).
+ * Controllo oggettivo, mai una riparazione a sensazione: coi fattori
+ * Atwater (P 4, C 4, G 9, fibre 2 kcal/g) i macro letti devono
+ * riprodurre l'energia dichiarata entro la tolleranza degli
+ * arrotondamenti di etichetta (max 10 kcal, 25%). Fuori tolleranza =
+ * lettura incerta dichiarata, mai valori proposti in silenzio.
+ * Giudizio solo con kcal E proteine E carboidrati E grassi presenti:
+ * dati parziali = nessun giudizio inventato.
+ */
+fun labelEnergyIncoherence(n: LabelNutrients): String? {
+    val kcal = n.kcalPer100 ?: return null
+    val p = n.proteinG ?: return null
+    val c = n.carbsG ?: return null
+    val f = n.fatG ?: return null
+    val computed = 4.0 * p + 4.0 * c + 9.0 * f + 2.0 * (n.fiberG ?: 0.0)
+    val tolerance = maxOf(10.0, 0.25 * kcal)
+    if (kotlin.math.abs(computed - kcal) <= tolerance) return null
+    return "Energia dichiarata (${formatLabelNumber(kcal)} kcal) incoerente coi macro letti " +
+        "(proteine/carboidrati/grassi danno ~${formatLabelNumber(computed)} kcal): lettura OCR incerta, correggi in revisione"
+}
+
+/**
+ * Lotto 814 (E74, fuga T6-19 — collaudo chat 6 su 1031, 2026-12-28):
+ * una riga puo' essere il NOME di un alimento solo se e' plausibile:
+ * almeno 2 lettere, lettere almeno quante le cifre, nessun orario
+ * HH:MM dentro. Sul campo la riga «22:21 O°» (orario foto + simbolo)
+ * e' diventata il nome della voce in Diario e Storici.
+ */
+fun isPlausibleNameLine(line: String): Boolean {
+    val t = line.trim()
+    if (t.length < 2) return false
+    if (Regex("""\d{1,2}:\d{2}""").containsMatchIn(t)) return false
+    val letters = t.count { it.isLetter() }
+    val digits = t.count { it.isDigit() }
+    return letters >= 2 && letters >= digits
+}
+
 /** Incoerenza dichiarata tra valori scritti correlati, altrimenti null. */
 fun labelIncoherence(n: LabelNutrients): String? {
     if (n.sugarsG != null && n.carbsG != null && n.sugarsG > n.carbsG) {
@@ -115,6 +156,7 @@ fun labelIncoherence(n: LabelNutrients): String? {
     if (n.saturatedFatG != null && n.fatG != null && n.saturatedFatG > n.fatG) {
         return "Grassi saturi scritti (${n.saturatedFatG} g) oltre i grassi scritti (${n.fatG} g): etichetta incoerente, correggi in revisione"
     }
+    labelEnergyIncoherence(n)?.let { return it }
     return null
 }
 
@@ -267,7 +309,12 @@ fun parseLabelLines(inputLines: List<String>): LabelParseResult {
         val lower = line.lowercase()
         val rule = NUTRIENT_RULES.firstOrNull { r -> r.keywords.any { lower.contains(it) } }
         if (rule == null) {
-            if (name == null && line.length >= 2 && line.any { it.isLetter() }) {
+            // Lotto 814: l'intestazione della tabella non e' un nome
+            // (filtro prima solo in ChatLabelLogic.classifyPhotoBlocks:
+            // fratello metodo K, qui vale per ogni percorso OCR).
+            val isTableHeader = lower.contains("valori nutrizionali") || lower.contains("nutrition") ||
+                lower.contains("dichiarazione")
+            if (name == null && !isTableHeader && isPlausibleNameLine(line)) {
                 name = line.replace(Regex("""\s+"""), " ").trim(' ', '-', ':', ';')
             } else {
                 unrecognized += line
