@@ -369,9 +369,11 @@ fun sessionAnalysisLines(
     if (durationMin != null && durationMin > 0 && bodyWeightKg != null && bodyWeightKg > 0) {
         val perExercise = session.exercises.associate { it.exerciseName to it.volumeKg }
         lines += pesiMet(
-            durationMin, bodyWeightKg, vol,
-            session.exercises.map { it.exerciseName }, circuit = false,
-            volumePerEsercizio = perExercise,
+            PesiMetInput(
+                durationMin, bodyWeightKg, vol,
+                session.exercises.map { it.exerciseName }, circuit = false,
+                volumePerEsercizio = perExercise,
+            ),
         ).testo
         val completedRpes = session.exercises.flatMap { it.sets }
             .filter { it.completed }.mapNotNull { it.rpe }

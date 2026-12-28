@@ -35,17 +35,26 @@ data class CardioEnergiaResult(
     val testo: String,
 )
 
-fun cardioKeytel(
-    minuteHr: List<Double?>,
-    weightKg: Double,
-    ageYears: Int,
-    male: Boolean,
-    bmrKcal: Double,
-    fitbitKcal: Double?,
-    fcMaxMisurata: Double? = null,
-): CardioEnergiaResult? {
+/** Parametri di [cardioKeytel] in un solo oggetto (lotto 832: firma sotto soglia detekt). */
+data class CardioKeytelInput(
+    val minuteHr: List<Double?>,
+    val weightKg: Double,
+    val ageYears: Int,
+    val male: Boolean,
+    val bmrKcal: Double,
+    val fitbitKcal: Double?,
+    val fcMaxMisurata: Double? = null,
+)
+
+fun cardioKeytel(input: CardioKeytelInput): CardioEnergiaResult? {
+    val minuteHr = input.minuteHr
+    val weightKg = input.weightKg
+    val ageYears = input.ageYears
+    val male = input.male
+    val bmrKcal = input.bmrKcal
+    val fitbitKcal = input.fitbitKcal
     if (minuteHr.isEmpty() || weightKg <= 0 || bmrKcal <= 0) return null
-    val fcMax = fcMaxMisurata ?: fcMaxTanaka(ageYears)
+    val fcMax = input.fcMaxMisurata ?: fcMaxTanaka(ageYears)
     val valid = minuteHr.map { hr ->
         hr?.takeIf { it in 40.0..(fcMax + 10.0) }
     }
@@ -120,14 +129,22 @@ data class PesiMetResult(
     val testo: String,
 )
 
-fun pesiMet(
-    durationMin: Double,
-    weightKg: Double,
-    volumeKg: Double?,
-    exerciseNames: List<String>,
-    circuit: Boolean,
-    volumePerEsercizio: Map<String, Double>? = null,
-): PesiMetResult {
+/** Parametri di [pesiMet] in un solo oggetto (lotto 832: firma sotto soglia detekt). */
+data class PesiMetInput(
+    val durationMin: Double,
+    val weightKg: Double,
+    val volumeKg: Double?,
+    val exerciseNames: List<String>,
+    val circuit: Boolean,
+    val volumePerEsercizio: Map<String, Double>? = null,
+)
+
+fun pesiMet(input: PesiMetInput): PesiMetResult {
+    val durationMin = input.durationMin
+    val weightKg = input.weightKg
+    val volumeKg = input.volumeKg
+    val circuit = input.circuit
+    val volumePerEsercizio = input.volumePerEsercizio
     val density = if (volumeKg != null && durationMin > 0) volumeKg / durationMin else 0.0
     val heavyShare = if (volumePerEsercizio != null && volumeKg != null && volumeKg > 0) {
         volumePerEsercizio.filterKeys { name ->
