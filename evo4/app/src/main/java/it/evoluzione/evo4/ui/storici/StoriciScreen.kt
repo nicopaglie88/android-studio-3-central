@@ -68,17 +68,35 @@ fun StoriciScreen(state: StoriciUiState, onBack: () -> Unit = {},
             Text("Storici", style = MaterialTheme.typography.headlineSmall.copy(fontSize = AppDensity.SCREEN_TITLE_SP.sp),
                 color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
             Text(state.headerText, style = MaterialTheme.typography.bodyMedium.copy(fontSize = AppDensity.BODY_SP.sp), color = EvoTokens.SilverDim)
-            state.sections.forEach { section ->
-                Text(section.title.uppercase(), style = MaterialTheme.typography.labelLarge.copy(fontSize = AppDensity.BACK_LABEL_SP.sp), color = EvoTokens.SilverDim)
-                if (section.rows.isEmpty()) {
+            // Lotto 835 (E77): Storici DIVISI PER DATA — gruppi per
+            // giorno (intestazione = data, righe con etichetta breve);
+            // a storico vuoto restano i testi vuoti delle sezioni.
+            if (state.dateGroups.isNotEmpty()) {
+                state.dateGroups.forEach { group ->
+                    StoriciDateGroupSection(group, onOpenSession) { pendingDelete = it }
+                }
+            } else {
+                state.sections.forEach { section ->
                     Text(section.emptyText, style = MaterialTheme.typography.bodyMedium.copy(fontSize = AppDensity.BODY_SP.sp), color = EvoTokens.SilverDim)
-                } else {
-                    section.rows.forEach { row ->
-                        StoriciRowCard(row, onOpenSession) { pendingDelete = it }
-                    }
                 }
             }
         }
+    }
+}
+
+/**
+ * Lotto 835 (E77): resa di un gruppo per data — intestazione con la
+ * data e righe con l'etichetta breve (groupLabel: la data non si
+ * ripete su ogni riga). Le righe passano dalla stessa StoriciRowCard:
+ * tap=dettaglio e pressione lunga=cancellazione invariati. Composable
+ * privato dedicato (classe detekt 824): StoriciScreen non cresce.
+ */
+@Composable
+private fun StoriciDateGroupSection(group: StoriciDateGroup, onOpenSession: (String) -> Unit,
+    onRequestDelete: (StoriciRow) -> Unit) {
+    Text(group.title.uppercase(), style = MaterialTheme.typography.labelLarge.copy(fontSize = AppDensity.BACK_LABEL_SP.sp), color = EvoTokens.SilverDim)
+    group.rows.forEach { row ->
+        StoriciRowCard(row.copy(label = row.groupLabel ?: row.label), onOpenSession, onRequestDelete)
     }
 }
 

@@ -26,7 +26,27 @@ data class StoriciRow(
     val id: String? = null,
     /** Lotto 811 (E72): true solo per le sedute — tap prolungato + conferma = cancellazione. */
     val deletable: Boolean = false,
+    /** Lotto 835 (E77): data ISO della riga, per la divisione per data. */
+    val dateIso: String? = null,
+    /** Lotto 835 (E77): etichetta breve senza data (la data fa da intestazione di gruppo). */
+    val groupLabel: String? = null,
 )
+
+/** Lotto 835 (E77): gruppo di righe Storici di una stessa data. */
+data class StoriciDateGroup(val dateIso: String, val title: String, val rows: List<StoriciRow>)
+
+/**
+ * Lotto 835 (E77 voce 1, appunti Nicola 2026-12-28 08:23): righe
+ * divise per data — gruppi in ordine di data decrescente; dentro la
+ * data, ordine delle sezioni (Misure, Pasti, Allenamenti) e ordine
+ * delle righe invariati. Righe senza data restano fuori dai gruppi
+ * (in buildStorici ogni riga porta la sua data).
+ */
+fun storiciDateGroups(sections: List<StoriciSection>): List<StoriciDateGroup> =
+    sections.flatMap { it.rows }.filter { it.dateIso != null }
+        .groupBy { it.dateIso!! }
+        .entries.sortedByDescending { it.key }
+        .map { (date, rows) -> StoriciDateGroup(date, storiciDateIT(date), rows) }
 
 /**
  * Lotto 811 (E72/T6-23): durata della seduta da startedAt/endedAt ISO
@@ -50,6 +70,8 @@ data class StoriciSection(val title: String, val rows: List<StoriciRow>, val emp
 data class StoriciUiState(
     val headerText: String,
     val sections: List<StoriciSection>,
+    /** Lotto 835 (E77): stessa informazione delle sezioni, divisa per data. */
+    val dateGroups: List<StoriciDateGroup> = emptyList(),
 ) {
     val totalRows: Int get() = sections.sumOf { it.rows.size }
 }
@@ -85,7 +107,8 @@ fun buildStorici(
     val misureRows = weights.mapIndexed { i, (date, kg) ->
         val prev = weights.getOrNull(i + 1)?.second
         StoriciRow(storiciDateIT(date), "${fmtDecIT(kg)} kg",
-            prev?.let { "variazione ${fmtSignedDecIT(kg - it)} kg sulla pesata precedente" })
+            prev?.let { "variazione ${fmtSignedDecIT(kg - it)} kg sulla pesata precedente" },
+            dateIso = date, groupLabel = "Peso")
     }
 
     // Pasti: solo pasti con almeno una voce (T6-07/E52: un pasto vuoto non e'
@@ -96,7 +119,8 @@ fun buildStorici(
         .sortedByDescending { it.mealDate }
         .map { meal ->
             StoriciRow("${storiciDateIT(meal.mealDate)} · ${mealTypeLabel(meal.mealType)}", "${fmtIntIT(meal.totalCaloriesKcal)} kcal",
-                "P ${fmtIntIT(meal.totalProteinG)}g · C ${fmtIntIT(meal.totalCarbohydrateG)}g · G ${fmtIntIT(meal.totalFatG)}g · ${meal.items.size} voci")
+                "P ${fmtIntIT(meal.totalProteinG)}g · C ${fmtIntIT(meal.totalCarbohydrateG)}g · G ${fmtIntIT(meal.totalFatG)}g · ${meal.items.size} voci",
+                dateIso = meal.mealDate, groupLabel = mealTypeLabel(meal.mealType))
         }
 
     // Allenamenti: solo sedute completate, data desc. Lotto 811
@@ -111,7 +135,8 @@ fun buildStorici(
                 "volume ${fmtIntIT(s.totalVolumeKg)} kg",
                 "${s.completedSets}/${s.totalSets} serie completate" +
                     (duration?.let { " · $it" } ?: ""),
-                id = s.id, deletable = true)
+                id = s.id, deletable = true,
+                dateIso = s.sessionDate, groupLabel = s.planDayLabel ?: "Seduta libera")
         }
 
     // Copertura temporale dichiarata (lotto 572, audit A12): lo storico
@@ -129,9 +154,10 @@ fun buildStorici(
             "Storico locale: ${weights.size} pesate · ${mealRows.size} pasti · ${workoutRows.size} allenamenti completati" +
                 (coverageText?.let { " · $it" } ?: "")
     }
-    return StoriciUiState(headerText, listOf(
+    val sections = listOf(
         StoriciSection("Misure", misureRows, "Nessuna pesata registrata"),
         StoriciSection("Pasti", mealRows, "Nessun pasto registrato"),
         StoriciSection("Allenamenti", workoutRows, "Nessun allenamento completato"),
-    ))
+    )
+    return StoriciUiState(headerText, sections, storiciDateGroups(sections))
 }
