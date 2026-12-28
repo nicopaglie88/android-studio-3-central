@@ -301,3 +301,49 @@ fun pesiSforzoLines(volumeKg: Double, durationMin: Double, sessionRpe: Double?):
     }
     return lines
 }
+
+/** Profilo minimo per la via Cardio alla chiusura (dal Profilo in app, lotto 856). */
+data class CardioProfileInput(
+    val ageYears: Int,
+    val male: Boolean,
+    val heightCm: Int?,
+)
+
+/**
+ * Lotto 855 (E78 residuo — ORCHESTRATORE PURO di chiusura dai tick):
+ * l'anello che il lotto 853 dichiarava non cablato, in forma pura.
+ * Discriminatore nel record stesso: una seduta CON esercizi è Pesi →
+ * via MET del lotto 845, tick ignorati (i Pesi MAI dalla FC, metodo
+ * chat 5); una seduta SENZA esercizi è Cardio → BMR Mifflin dal peso
+ * corrente e dal profilo (I-DAT-05), campioni FC estratti dai tick del
+ * monitoraggio sulla finestra vera della seduta e delega alla
+ * composizione 853 (guardie 852 invariate). Profilo assente, finestra
+ * non parsabile o non positiva: seduta invariata, mai kcal inventate.
+ */
+fun presunteAtClosureFromTicks(
+    session: it.evoluzione.evo4.data.model.WorkoutSessionRecord,
+    ticks: List<it.evoluzione.evo4.ui.sessioni.DetectionTick>,
+    bodyWeightKg: Double?,
+    profile: CardioProfileInput?,
+): it.evoluzione.evo4.data.model.WorkoutSessionRecord {
+    if (session.exercises.isNotEmpty()) return presuntePesiAtClosure(session, bodyWeightKg)
+    val prof = profile ?: return session
+    val startIso = session.startedAt ?: return session
+    val endIso = session.endedAt ?: return session
+    val startSec: Long
+    val endSec: Long
+    try {
+        startSec = java.time.Instant.parse(startIso).epochSecond
+        endSec = java.time.Instant.parse(endIso).epochSecond
+    } catch (e: java.time.format.DateTimeParseException) {
+        return session
+    }
+    if (endSec <= startSec) return session
+    val bmr = it.evoluzione.evo4.ui.home.mifflinStJeorBmr(
+        bodyWeightKg, prof.heightCm, prof.ageYears, if (prof.male) "M" else "F")
+    val samples = it.evoluzione.evo4.ui.sessioni.SessionMonitorLogic.hrSamplesIn(ticks, startSec, endSec)
+    return presunteCardioFromSamples(
+        session, samples,
+        PresunteCardioSamplesInput(bodyWeightKg, prof.ageYears, prof.male, bmr, null),
+    )
+}
