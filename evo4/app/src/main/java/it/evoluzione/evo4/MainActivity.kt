@@ -481,6 +481,12 @@ class MainActivity : ComponentActivity() {
         // base dichiarata). Calcolata una volta all'avvio e inoltrata a
         // entrambi i ViewModel sessioni; un fallimento di lettura lascia
         // la base assente (n.d.), mai un valore inventato.
+        // Lotto 858 (E78 residuo): la stessa base FC a riposo serve
+        // anche al provider profilo della chiusura seduta (TRIMP,
+        // lotto 857) — conservata qui e letta a ogni chiusura; finché
+        // il blocco sotto non la valorizza resta null (nessun TRIMP,
+        // mai un valore inventato).
+        var restingBaseForSeduta: Double? = null
         lifecycleScope.launch {
             runCatching {
                 val todayBase = java.time.LocalDate.now()
@@ -489,6 +495,7 @@ class MainActivity : ComponentActivity() {
                 val baseBpm = it.evoluzione.evo4.ui.sessioni.RestingHrBaseLogic.baseFromDailyValues(
                     snapsBase.mapNotNull { s -> s.value("resting_hr_bpm")?.let { v -> s.recordDate to v } },
                     todayBase.toString())
+                restingBaseForSeduta = baseBpm
                 sessionMonitorViewModel.setRestingBase(baseBpm)
                 manualSessionViewModel.setRestingBase(baseBpm)
             }
@@ -510,7 +517,7 @@ class MainActivity : ComponentActivity() {
                 st.birthYear, java.time.LocalDate.now().toString())
             val male = when (st.sex) { "M" -> true; "F" -> false; else -> null }
             if (age != null && male != null) {
-                it.evoluzione.evo4.ui.seduta.CardioProfileInput(age, male, st.heightCm)
+                it.evoluzione.evo4.ui.seduta.CardioProfileInput(age, male, st.heightCm, restingBaseForSeduta)
             } else null
         }
         val planEditViewModel = PlanEditViewModel(repository)
