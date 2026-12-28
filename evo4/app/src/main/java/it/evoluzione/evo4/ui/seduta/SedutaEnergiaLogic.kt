@@ -195,6 +195,49 @@ fun presuntePesiAtClosure(
     return session.copy(presunteKcal = result.kcal, presunteTesto = result.testo)
 }
 
+/**
+ * Lotto 852 (E78 residuo — presunte CARDIO alla chiusura): con la
+ * serie FC per-minuto del canale BLE in app (lotto 851,
+ * BleHrMinuteSeries) il risultato Keytel viene calcolato e SALVATO
+ * sulla seduta, come per i Pesi (lotto 845). Guardie oneste: solo
+ * seduta COMPLETED, mai se un risultato è già salvato (congelato),
+ * serie FC non vuota (una seduta senza serie — es. Pesi — non viene
+ * toccata: i Pesi MAI dalla FC, metodo chat 5), durata vera, peso e
+ * BMR disponibili. Senza copertura FC sufficiente cardioKeytel
+ * dichiara il ripiego «stima Fitbit» o null: in quel caso la seduta
+ * resta invariata, mai kcal inventate. Il risultato è SOLO analisi
+ * di dettaglio: non entra nel Bilancio (decisione E78 invariata).
+ * Il cablaggio serie→chiusura dal servizio di monitoraggio resta
+ * dichiarato non provato nel manifesto 851-852.
+ */
+/** Parametri di [presunteCardioAtClosure] in un solo oggetto (firma sotto soglia detekt, come il lotto 832). */
+data class PresunteCardioInput(
+    val minuteHr: List<Double?>,
+    val bodyWeightKg: Double?,
+    val ageYears: Int,
+    val male: Boolean,
+    val bmrKcal: Double?,
+    val fitbitKcal: Double?,
+)
+
+fun presunteCardioAtClosure(
+    session: it.evoluzione.evo4.data.model.WorkoutSessionRecord,
+    input: PresunteCardioInput,
+): it.evoluzione.evo4.data.model.WorkoutSessionRecord {
+    if (session.status != it.evoluzione.evo4.data.model.SessionStatus.COMPLETED) return session
+    if (session.presunteKcal != null || session.presunteTesto != null) return session
+    if (input.minuteHr.isEmpty()) return session
+    val weightKg = input.bodyWeightKg ?: return session
+    val bmr = input.bmrKcal ?: return session
+    if (weightKg <= 0 || bmr <= 0) return session
+    val result = cardioKeytel(
+        CardioKeytelInput(
+            input.minuteHr, weightKg, input.ageYears, input.male, bmr, input.fitbitKcal,
+        ),
+    ) ?: return session
+    return session.copy(presunteKcal = result.kcal, presunteTesto = result.testo)
+}
+
 fun pesiSforzoLines(volumeKg: Double, durationMin: Double, sessionRpe: Double?): List<String> {
     val lines = mutableListOf<String>()
     if (volumeKg > 0) {
