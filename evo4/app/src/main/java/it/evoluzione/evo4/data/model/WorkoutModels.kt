@@ -83,6 +83,15 @@ data class WorkoutSessionRecord(
     val status: SessionStatus,
     val notes: String?,
     val exercises: List<SessionExerciseRecord> = emptyList(),
+    /**
+     * Lotto 845 (E78): risultato presunte Pesi SALVATO alla chiusura
+     * (metodo chat 5: calcolo alla chiusura e risultato salvato per
+     * seduta). Null = mai calcolato (seduta aperta, o chiusura senza
+     * durata/peso disponibili). Una volta salvato non si ricalcola:
+     * il dettaglio mostra [presunteTesto] anche se il peso cambia.
+     */
+    val presunteKcal: Double? = null,
+    val presunteTesto: String? = null,
 ) {
     /** Chiave di dedup verso il server: per le sedute create dal client coincide con id. */
     val externalRequestId: String get() = id

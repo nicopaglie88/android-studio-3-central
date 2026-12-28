@@ -383,9 +383,22 @@ fun sessionAnalysisLines(
     // disponibile; senza uno dei due, nessuna riga kcal (mai inventata,
     // come già per il T6-23). Le presunte sono analisi di dettaglio e
     // NON entrano nel Bilancio giornaliero.
+    // Lotto 845 (E78): se il risultato è SALVATO sulla seduta (calcolato
+    // alla chiusura), quella riga VINCE sul ricalcolo e compare anche
+    // senza peso corrente — è il risultato congelato alla chiusura.
     val durationMin = sessionDurationMinutes(session)
     val weightKg = bodyWeightKg
-    if (durationMin != null && weightKg != null) {
+    val storedTesto = session.presunteTesto
+    if (storedTesto != null) {
+        lines += storedTesto
+        val completedRpes = session.exercises.flatMap { it.sets }
+            .filter { it.completed }.mapNotNull { it.rpe }
+        val sessionRpe = if (completedRpes.isNotEmpty() &&
+            completedRpes.size == session.completedSets
+        ) completedRpes.average() else null
+        lines += pesiSforzoLines(vol, durationMin ?: 0.0, sessionRpe)
+            .filter { !it.startsWith("Volume di carico") }
+    } else if (durationMin != null && weightKg != null) {
         // Lotto 833: condizione estratta in val (ComplexCondition detekt
         // sulla forma a 4 termini del lotto 831, CI 1047).
         val hasPresunteBase = durationMin > 0 && weightKg > 0

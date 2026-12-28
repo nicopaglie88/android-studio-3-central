@@ -14,5 +14,5 @@ object EvoDatabaseFactory {
             context.applicationContext,
             EvoDatabase::class.java,
             EvoRoomSchema.DATABASE_NAME,
-        ).build()
+        ).addMigrations(EvoMigrations.MIGRATION_1_2).build()
 }

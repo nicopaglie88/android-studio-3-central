@@ -1,0 +1,26 @@
+package it.evoluzione.evo4.data.local.room
+
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
+
+/**
+ * Migrazioni Room EVO 4.0 (lotto 845, E78 — prima migrazione del
+ * progetto: il DB sul telefono di Nicola e' v1 e senza migrazione
+ * registrata Room non puo' aprirlo a schema cambiato).
+ *
+ * 1 → 2: colonne presunte della seduta (risultato E78 salvato alla
+ * chiusura). Solo ADD COLUMN nullable: nessun dato esistente toccato,
+ * nessuna tabella ricreata.
+ */
+object EvoMigrations {
+    val MIGRATION_1_2: Migration = object : Migration(1, 2) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                "ALTER TABLE ${EvoRoomSchema.TABLE_SESSIONS} ADD COLUMN presunteKcal REAL",
+            )
+            db.execSQL(
+                "ALTER TABLE ${EvoRoomSchema.TABLE_SESSIONS} ADD COLUMN presunteTesto TEXT",
+            )
+        }
+    }
+}

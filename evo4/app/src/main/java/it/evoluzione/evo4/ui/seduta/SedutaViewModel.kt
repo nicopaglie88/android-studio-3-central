@@ -194,7 +194,10 @@ class SedutaViewModel(private val repository: EvoRepository) : ViewModel() {
     fun close() {
         val current = _state.value?.session ?: return
         viewModelScope.launch {
-            val updated = closeSession(current, Instant.now().toString())
+            val closed = closeSession(current, Instant.now().toString())
+            // Lotto 845 (E78): alla chiusura il risultato presunte Pesi
+            // viene calcolato e SALVATO sulla seduta (peso corrente).
+            val updated = presuntePesiAtClosure(closed, bodyWeightKg)
             if (updated != current) { repository.saveSession(updated); publish(updated) }
         }
     }

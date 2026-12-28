@@ -166,6 +166,35 @@ fun pesiMet(input: PesiMetInput): PesiMetResult {
     )
 }
 
+/**
+ * Lotto 845 (E78 residuo — PERSISTENZA): alla chiusura della seduta
+ * Pesi calcola il risultato presunte MET e lo SALVA sulla seduta
+ * (metodo chat 5: «calcolo alla chiusura/prima sync e risultato
+ * salvato per seduta» — il peso corporeo di domani non deve cambiare
+ * il risultato di ieri). Condizioni, tutte necessarie: seduta
+ * COMPLETED, risultato non ancora salvato, durata vera e peso > 0.
+ * In ogni altro caso la seduta torna invariata. Stessi input di
+ * `sessionAnalysisLines` (lotto 831): un solo metodo di calcolo.
+ */
+fun presuntePesiAtClosure(
+    session: it.evoluzione.evo4.data.model.WorkoutSessionRecord,
+    bodyWeightKg: Double?,
+): it.evoluzione.evo4.data.model.WorkoutSessionRecord {
+    if (session.status != it.evoluzione.evo4.data.model.SessionStatus.COMPLETED) return session
+    if (session.presunteKcal != null || session.presunteTesto != null) return session
+    val durationMin = sessionDurationMinutes(session) ?: return session
+    val weightKg = bodyWeightKg ?: return session
+    if (durationMin <= 0 || weightKg <= 0) return session
+    val result = pesiMet(
+        PesiMetInput(
+            durationMin, weightKg, session.totalVolumeKg,
+            session.exercises.map { it.exerciseName }, circuit = false,
+            volumePerEsercizio = session.exercises.associate { it.exerciseName to it.volumeKg },
+        ),
+    )
+    return session.copy(presunteKcal = result.kcal, presunteTesto = result.testo)
+}
+
 fun pesiSforzoLines(volumeKg: Double, durationMin: Double, sessionRpe: Double?): List<String> {
     val lines = mutableListOf<String>()
     if (volumeKg > 0) {

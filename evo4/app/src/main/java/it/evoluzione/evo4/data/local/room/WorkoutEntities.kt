@@ -89,6 +89,9 @@ data class WorkoutSessionEntity(
     val notes: String?,
     /** Per le sedute create dal client = id (dedup sync, pattern pasti). */
     val externalRequestId: String?,
+    /** Lotto 845 (E78): presunte Pesi salvate alla chiusura (migrazione 1→2). */
+    val presunteKcal: Double? = null,
+    val presunteTesto: String? = null,
 )
 
 @Entity(
@@ -183,6 +186,7 @@ fun WorkoutSessionRecord.toSessionEntity(): WorkoutSessionEntity = WorkoutSessio
     id = id, planId = planId, planDayPosition = planDayPosition, planDayLabel = planDayLabel,
     sessionDate = sessionDate, startedAt = startedAt, endedAt = endedAt,
     status = status.name, notes = notes, externalRequestId = externalRequestId,
+    presunteKcal = presunteKcal, presunteTesto = presunteTesto,
 )
 
 fun WorkoutSessionRecord.toSessionExerciseEntities(): List<SessionExerciseEntity> =
@@ -207,6 +211,7 @@ fun WorkoutSessionEntity.toRecord(
     id = id, planId = planId, planDayPosition = planDayPosition, planDayLabel = planDayLabel,
     sessionDate = sessionDate, startedAt = startedAt, endedAt = endedAt,
     status = SessionStatus.valueOf(status), notes = notes,
+    presunteKcal = presunteKcal, presunteTesto = presunteTesto,
     exercises = exercises.sortedBy { it.position }.map { ex ->
         SessionExerciseRecord(
             position = ex.position, exerciseName = ex.exerciseName,
