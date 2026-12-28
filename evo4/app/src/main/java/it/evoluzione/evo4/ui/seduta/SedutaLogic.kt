@@ -342,9 +342,13 @@ fun removeExercise(session: WorkoutSessionRecord, position: Int): WorkoutSession
  * startedAt/endedAt (assente = riga omessa, mai inventata), serie
  * completate/totali, volume totale e per esercizio (sole serie
  * completate). Le kcal della seduta NON sono registrate nel modello
- * (T6-23): non compaiono, mai stimate.
+ * (T6-23): compaiono SOLO come presunte MET del lotto 831 (E78) quando
+ * il chiamante fornisce il peso corporeo — mai senza, mai «misurate».
  */
-fun sessionAnalysisLines(session: WorkoutSessionRecord): List<String> {
+fun sessionAnalysisLines(
+    session: WorkoutSessionRecord,
+    bodyWeightKg: Double? = null,
+): List<String> {
     val lines = mutableListOf<String>()
     it.evoluzione.evo4.ui.storici.sessionDurationText(session.startedAt, session.endedAt)
         ?.let { lines += it.replaceFirstChar { c -> c.uppercase() } }
@@ -356,7 +360,42 @@ fun sessionAnalysisLines(session: WorkoutSessionRecord): List<String> {
         lines += "${ex.exerciseName}: ${ex.completedSets}/${ex.sets.size} serie · " +
             "volume ${fmtDecIT(v, if (v % 1.0 == 0.0) 0 else 1)} kg"
     }
+    // Lotto 831 (E78, metodo chat 5 2026-12-28): calorie PRESUNTE MET e
+    // sforzo della seduta Pesi — SOLO con durata vera e peso corporeo
+    // disponibile; senza uno dei due, nessuna riga kcal (mai inventata,
+    // come già per il T6-23). Le presunte sono analisi di dettaglio e
+    // NON entrano nel Bilancio giornaliero.
+    val durationMin = sessionDurationMinutes(session)
+    if (durationMin != null && durationMin > 0 && bodyWeightKg != null && bodyWeightKg > 0) {
+        val perExercise = session.exercises.associate { it.exerciseName to it.volumeKg }
+        lines += pesiMet(
+            durationMin, bodyWeightKg, vol,
+            session.exercises.map { it.exerciseName }, circuit = false,
+            volumePerEsercizio = perExercise,
+        ).testo
+        val completedRpes = session.exercises.flatMap { it.sets }
+            .filter { it.completed }.mapNotNull { it.rpe }
+        val sessionRpe = if (completedRpes.isNotEmpty() &&
+            completedRpes.size == session.completedSets
+        ) completedRpes.average() else null
+        lines += pesiSforzoLines(vol, durationMin, sessionRpe)
+            .filter { !it.startsWith("Volume di carico") }
+    }
     return lines
+}
+
+/** Durata seduta in minuti da startedAt/endedAt ISO; null se assenti o non parsabili. */
+fun sessionDurationMinutes(session: WorkoutSessionRecord): Double? {
+    val start = session.startedAt ?: return null
+    val end = session.endedAt ?: return null
+    return try {
+        val seconds = java.time.Duration.between(
+            java.time.Instant.parse(start), java.time.Instant.parse(end),
+        ).seconds
+        if (seconds > 0) seconds / 60.0 else null
+    } catch (e: Exception) {
+        null
+    }
 }
 
 /**

@@ -57,6 +57,14 @@ fun main() {
     check(lines.any { it == "Panca piana: 2/4 serie · volume 960 kg" }) { "riga panca: $lines" }
     check(lines.any { it == "Squat: 1/3 serie · volume 400 kg" }) { "riga squat: $lines" }
     check(lines.none { it.contains("kcal", ignoreCase = true) }) { "kcal mai inventate: $lines" }
+    // Lotto 831 (E78): CON peso corporeo (88,8 kg) e durata vera (90 min)
+    // compaiono le presunte MET dichiarate e la densita di sforzo;
+    // volume 1.360 kg, dominanti pesanti 400/1.360 <50% -> MET 3,5:
+    // 3,5*3,5*88,8/200*90 = 489,5 -> ~490 kcal presunte +/-30%.
+    val linesW = sessionAnalysisLines(a, bodyWeightKg = 88.8)
+    check(linesW.any { it.contains("presunte ±30%") && it.contains("~490 kcal") }) { "presunte MET: $linesW" }
+    check(linesW.any { it.contains("densità") && it.contains("kg/min") }) { "densita sforzo: $linesW" }
+    check(linesW.none { it.contains("bruciate", ignoreCase = true) }) { "mai bruciate: $linesW" }
     // Seduta chiusa: removeExercise NON deve modificarla.
     check(removeExercise(a, 0) == a) { "chiusa immutabile a removeExercise" }
 
