@@ -495,7 +495,7 @@ class MainActivity : ComponentActivity() {
                 val baseBpm = it.evoluzione.evo4.ui.sessioni.RestingHrBaseLogic.baseFromDailyValues(
                     snapsBase.mapNotNull { s -> s.value("resting_hr_bpm")?.let { v -> s.recordDate to v } },
                     todayBase.toString())
-                restingBaseForSeduta = baseBpm
+                restingBaseForSeduta = baseBpm?.toDouble()
                 sessionMonitorViewModel.setRestingBase(baseBpm)
                 manualSessionViewModel.setRestingBase(baseBpm)
             }
