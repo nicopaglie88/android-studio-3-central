@@ -37,7 +37,10 @@ import it.evoluzione.evo4.ui.theme.EvoTokens
 fun StoriciScreen(state: StoriciUiState, onBack: () -> Unit = {},
     // Lotto 811 (E72, specifica di Nicola 2026-12-28 06:25):
     // cancellazione seduta con TAP PROLUNGATO + conferma.
-    onDeleteSession: (String) -> Unit = {}) {
+    onDeleteSession: (String) -> Unit = {},
+    // Lotto 823 (E75, specifica di Nicola 2026-12-28 08:03):
+    // TAP sulla seduta = DETTAGLIO con riepilogo e analisi.
+    onOpenSession: (String) -> Unit = {}) {
     var pendingDelete by remember { mutableStateOf<StoriciRow?>(null) }
     pendingDelete?.let { row ->
         AlertDialog(
@@ -71,11 +74,21 @@ fun StoriciScreen(state: StoriciUiState, onBack: () -> Unit = {},
                     Text(section.emptyText, style = MaterialTheme.typography.bodyMedium.copy(fontSize = AppDensity.BODY_SP.sp), color = EvoTokens.SilverDim)
                 } else {
                     section.rows.forEach { row ->
+                        // Lotto 823 (E75/T6-26): sulle righe seduta il
+                        // TAP apre il dettaglio e la pressione lunga
+                        // chiede la cancellazione, con indication di
+                        // feedback durante la pressione (il gesto
+                        // fragile senza feedback era la fuga T6-26).
+                        val rowInteraction = remember(row.id, row.label) { androidx.compose.foundation.interaction.MutableInteractionSource() }
                         Column(
                             Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.Surface)
                                 .then(
                                     if (row.deletable && row.id != null)
-                                        Modifier.combinedClickable(onLongClick = { pendingDelete = row }) {}
+                                        Modifier.combinedClickable(
+                                            interactionSource = rowInteraction,
+                                            indication = androidx.compose.foundation.LocalIndication.current,
+                                            onClick = { onOpenSession(row.id) },
+                                            onLongClick = { pendingDelete = row })
                                     else Modifier)
                                 .padding(AppDensity.CARD_PADDING_DP.dp),
                         ) {

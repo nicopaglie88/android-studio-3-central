@@ -1270,7 +1270,8 @@ class MainActivity : ComponentActivity() {
                         }
                     } else {
                         StoriciScreen(currentStorici, onBack = { showStorici = false; altroViewModel.load(); showAltro = true },
-                            onDeleteSession = { storiciViewModel.deleteSession(it) })
+                            onDeleteSession = { storiciViewModel.deleteSession(it) },
+                            onOpenSession = { sedutaViewModel.open(it); showStorici = false; showSeduta = true })
                     }
                 } else if (showAltro) {
                     val altroState by altroViewModel.state.collectAsState()
@@ -1644,6 +1645,8 @@ class MainActivity : ComponentActivity() {
                                 }
                             },
                             onResume = { sessionId -> sedutaViewModel.open(sessionId); showSeduta = true },
+                            onOpenSession = { sedutaViewModel.open(it); showSeduta = true },
+                            onDeleteSession = { allenamentoViewModel.deleteSession(it) },
                             onEditPlans = { planEditViewModel.load(); showSchede = true })
                     }
                 } else if (currentDetail != null) {

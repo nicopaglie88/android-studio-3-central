@@ -3,6 +3,7 @@ package it.evoluzione.evo4.ui.allenamento
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -47,6 +48,9 @@ fun AllenamentoScreen(
     onBack: () -> Unit = {},
     onStartDay: (planId: String, dayPosition: Int) -> Unit = { _, _ -> },
     onResume: (sessionId: String) -> Unit = {},
+    /** Lotto 823 (E75): TAP su seduta recente = dettaglio/analisi; pressione lunga = cancellazione (spec. Nicola 08:03 + 08:08). */
+    onOpenSession: (sessionId: String) -> Unit = {},
+    onDeleteSession: (sessionId: String) -> Unit = {},
     onEditPlans: () -> Unit = {},
     manualControl: it.evoluzione.evo4.ui.sessioni.ManualControlState? = null,
     sessionsView: it.evoluzione.evo4.ui.sessioni.SessionsViewState? = null,
@@ -76,6 +80,40 @@ fun AllenamentoScreen(
             // ultime sedute, gestione) stanno dietro «Altro ›» in fondo:
             // in facciata restano solo ripresa, quadrati e proposta.
             var showMore by remember { mutableStateOf(false) }
+            // Lotto 822 (E75, segnalazione Nicola 08:04): orologio da
+            // 1 s SOLO con una sessione manuale attiva — la «durata
+            // finora» deve AVANZARE (sul campo restava ferma al valore
+            // della prima composizione: cardio 07:03 letto «0h26»
+            // alle 08:30). manualActive nasconde la proposta PESI:
+            // durante QUALSIASI seduta in corso un'altra giornata non
+            // sta in facciata e AVVIA non risulta attivo.
+            val manualActive = manualControl?.isActive == true
+            var liveNowSec by remember { mutableStateOf(System.currentTimeMillis() / 1000) }
+            androidx.compose.runtime.LaunchedEffect(manualActive) {
+                if (manualActive) {
+                    while (true) {
+                        liveNowSec = System.currentTimeMillis() / 1000
+                        kotlinx.coroutines.delay(1000)
+                    }
+                }
+            }
+            // Lotto 823: dialogo di conferma cancellazione seduta
+            // (pressione lunga sulle card recenti/bozze, come Storici).
+            var pendingDeleteRow by remember { mutableStateOf<SessionRow?>(null) }
+            pendingDeleteRow?.let { row ->
+                AlertDialog(
+                    onDismissRequest = { pendingDeleteRow = null },
+                    title = { Text("Cancellare questa seduta?") },
+                    text = { Text("${row.title} · ${row.progressText}. La cancellazione è definitiva.") },
+                    confirmButton = {
+                        TextButton(onClick = {
+                            pendingDeleteRow = null
+                            onDeleteSession(row.session.id)
+                        }) { Text("Cancella") }
+                    },
+                    dismissButton = { TextButton(onClick = { pendingDeleteRow = null }) { Text("Annulla") } },
+                )
+            }
             // Striscia «allenamento attivo»: solo con una seduta in
             // corso, toccabile per riprenderla (lotto 597 S1).
             val resumeId = resumeTargetId(state)
@@ -343,11 +381,15 @@ fun AllenamentoScreen(
                 Text(it, style = MaterialTheme.typography.bodyMedium.copy(fontSize = AppDensity.BODY_SP.sp), color = EvoTokens.Silver)
             }
             state.resumableDrafts.forEach { row ->
-                SessionCard(row, "BOZZA — tocca per riprendere", EvoTokens.Silver) { onResume(row.session.id) }
+                SessionCard(row, "BOZZA — tocca per riprendere", EvoTokens.Silver,
+                    onClick = { onResume(row.session.id) },
+                    onLongClick = { pendingDeleteRow = row })
             }
             // Senza scheda attiva con giornate (nessuna proposta): le
-            // schede restano avviabili da qui, nulla va perso.
-            if (state.theoretical == null) {
+            // schede restano avviabili da qui, nulla va perso. Lotto
+            // 822: NON rese con una seduta (palestra o manuale) in
+            // corso — un avvio concorrente non sta in facciata.
+            if (state.theoretical == null && state.active == null && !manualActive) {
                 state.plans.forEach { planRow ->
                     Column(
                         Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.Surface).padding(AppDensity.CARD_PADDING_DP.dp),
@@ -373,7 +415,11 @@ fun AllenamentoScreen(
             if (showMore && state.recentCompleted.isNotEmpty()) {
                 Text("Ultime sedute", style = MaterialTheme.typography.titleMedium.copy(fontSize = AppDensity.ENTRY_TITLE_SP.sp),
                     color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
-                state.recentCompleted.forEach { row -> SessionCard(row, row.session.sessionDate, EvoTokens.Silver) {} }
+                state.recentCompleted.forEach { row ->
+                    SessionCard(row, row.session.sessionDate, EvoTokens.Silver,
+                        onClick = { onOpenSession(row.session.id) },
+                        onLongClick = { pendingDeleteRow = row })
+                }
             }
             // Lotto 729 (E40-b): UNA voce «Altro ›» in fondo apre le
             // sezioni secondarie (altre giornate, ultime sedute,
@@ -396,11 +442,22 @@ fun AllenamentoScreen(
     }
 }
 
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-private fun SessionCard(row: SessionRow, label: String, accent: androidx.compose.ui.graphics.Color, onClick: () -> Unit) {
+private fun SessionCard(row: SessionRow, label: String, accent: androidx.compose.ui.graphics.Color,
+    onClick: () -> Unit, onLongClick: (() -> Unit)? = null) {
+    // Lotto 823 (E75/T6-26): tap = apri, pressione lunga = chiedi
+    // cancellazione, con indication di feedback durante la pressione.
+    val interaction = remember(row.session.id) { androidx.compose.foundation.interaction.MutableInteractionSource() }
     Column(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.Surface)
-            .clickable { onClick() }.padding(AppDensity.CARD_PADDING_DP.dp),
+            .then(
+                if (onLongClick != null) Modifier.combinedClickable(
+                    interactionSource = interaction,
+                    indication = androidx.compose.foundation.LocalIndication.current,
+                    onClick = onClick, onLongClick = onLongClick)
+                else Modifier.clickable { onClick() })
+            .padding(AppDensity.CARD_PADDING_DP.dp),
     ) {
         Text(label, style = MaterialTheme.typography.labelLarge.copy(fontSize = AppDensity.BACK_LABEL_SP.sp), color = accent, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))

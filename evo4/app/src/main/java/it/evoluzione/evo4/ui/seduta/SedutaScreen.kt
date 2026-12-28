@@ -265,6 +265,33 @@ fun SedutaScreen(
             state.volumeText?.let {
                 Text(it, style = MaterialTheme.typography.bodySmall.copy(fontSize = AppDensity.SMALL_SP.sp), color = EvoTokens.SilverDim)
             }
+            // Lotto 823 (E75, spec. Nicola 07:59 + 08:03): a seduta
+            // chiusa questa schermata E' il dettaglio dallo Storico e
+            // il riepilogo di fine sessione: card «Riepilogo e analisi»
+            // con i soli dati veri + via ESPLICITA di cancellazione
+            // (T6-26: oltre al tap prolungato, un'azione visibile).
+            if (state.isClosed) {
+                var confirmDeleteClosed by remember(state.session.id) { mutableStateOf(false) }
+                Column(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.Surface)
+                        .padding(AppDensity.CARD_PADDING_DP.dp),
+                    verticalArrangement = Arrangement.spacedBy(AppDensity.INNER_GAP_DP.dp),
+                ) {
+                    Text("Riepilogo e analisi", style = MaterialTheme.typography.titleMedium.copy(fontSize = AppDensity.ENTRY_TITLE_SP.sp),
+                        color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
+                    sessionAnalysisLines(state.session).forEach { line ->
+                        Text(line, style = MaterialTheme.typography.bodyMedium.copy(fontSize = AppDensity.BODY_SP.sp), color = EvoTokens.Silver)
+                    }
+                    Text(if (confirmDeleteClosed) "Confermi? Tocca ancora per cancellare" else "Cancella seduta",
+                        style = MaterialTheme.typography.bodyMedium.copy(fontSize = AppDensity.BODY_SP.sp),
+                        color = EvoTokens.Danger, fontWeight = FontWeight.Bold,
+                        modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(EvoTokens.SurfaceAlt)
+                            .clickable {
+                                if (confirmDeleteClosed) onDeleteSession() else confirmDeleteClosed = true
+                            }
+                            .padding(horizontal = 14.dp, vertical = 6.dp))
+                }
+            }
             // Fondo pagina: Chiudi seduta + Annulla affiancati (mockup 15).
             var confirmCancel by remember(state.session.id) { mutableStateOf(false) }
             var confirmDelete by remember(state.session.id) { mutableStateOf(false) }

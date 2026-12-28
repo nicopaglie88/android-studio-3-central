@@ -322,6 +322,44 @@ fun updateSet(
 }
 
 /**
+ * Lotto 822 (E75, spec. Nicola 2026-12-28 07:59 — «CANCELLARE un
+ * esercizio» durante la seduta): rimuove l'esercizio [position] dalla
+ * seduta in corso. Seduta COMPLETED = invariata (immutabile, come
+ * toggle/update); posizione assente = invariata. La persistenza e'
+ * del ViewModel (saveSession riscrive esercizi e serie: la rimozione
+ * resta). Le serie completate degli ALTRI esercizi non si toccano.
+ */
+fun removeExercise(session: WorkoutSessionRecord, position: Int): WorkoutSessionRecord {
+    if (session.status == SessionStatus.COMPLETED) return session
+    if (session.exercises.none { it.position == position }) return session
+    return session.copy(exercises = session.exercises.filter { it.position != position })
+}
+
+/**
+ * Lotto 823 (E75, spec. Nicola 2026-12-28 07:59 + 08:03): RIEPILOGO +
+ * ANALISI della seduta, stessa superficie a fine sessione e al tap
+ * sullo Storico. Solo dati che l'app ha davvero: durata da
+ * startedAt/endedAt (assente = riga omessa, mai inventata), serie
+ * completate/totali, volume totale e per esercizio (sole serie
+ * completate). Le kcal della seduta NON sono registrate nel modello
+ * (T6-23): non compaiono, mai stimate.
+ */
+fun sessionAnalysisLines(session: WorkoutSessionRecord): List<String> {
+    val lines = mutableListOf<String>()
+    it.evoluzione.evo4.ui.storici.sessionDurationText(session.startedAt, session.endedAt)
+        ?.let { lines += it.replaceFirstChar { c -> c.uppercase() } }
+    lines += "Serie completate: ${session.completedSets}/${session.totalSets}"
+    val vol = session.totalVolumeKg
+    lines += "Volume totale: ${fmtDecIT(vol, if (vol % 1.0 == 0.0) 0 else 1)} kg"
+    session.exercises.sortedBy { it.position }.forEach { ex ->
+        val v = ex.volumeKg
+        lines += "${ex.exerciseName}: ${ex.completedSets}/${ex.sets.size} serie · " +
+            "volume ${fmtDecIT(v, if (v % 1.0 == 0.0) 0 else 1)} kg"
+    }
+    return lines
+}
+
+/**
  * Eliminazione seduta (lotto 539, dal collaudo sul campo del 2026-12-25:
  * le sedute non si potevano eliminare dall'interfaccia): ritorna la lista
  * senza la seduta indicata; id assente = lista invariata. La cancellazione

@@ -60,6 +60,19 @@ class AllenamentoViewModel(private val repository: EvoRepository) : ViewModel() 
         }
     }
 
+    /**
+     * Lotto 823 (E75, spec. Nicola 2026-12-28 08:08): cancellazione di
+     * una seduta ANCHE dalla sezione Allenamento (prima esisteva solo
+     * in Storici, lotto 811): stesso repository.deleteSession provato
+     * sul campo da Storici; poi ricarica la pagina.
+     */
+    fun deleteSession(sessionId: String) {
+        viewModelScope.launch {
+            repository.deleteSession(sessionId)
+            load()
+        }
+    }
+
     /** Riprende una seduta esistente (stesso UUID, stato ACTIVE); poi ricarica. */
     fun resume(sessionId: String, today: LocalDate = LocalDate.now()) {
         viewModelScope.launch {
