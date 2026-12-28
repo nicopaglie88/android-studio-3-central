@@ -307,6 +307,14 @@ class MainActivity : ComponentActivity() {
                     neonHolder.configEnsured()
                 }).send(it.evoluzione.evo4.data.remote.RefreshRequestFamily.BOTH)
             },
+            // Lotto 837: Aggiorna DIRETTO sul Worker evo-canale
+            // (POST /aggiorna-ora, JWT corrente a ogni chiamata):
+            // sostituisce in manualRefresh il giro segnalino+poller.
+            directRefreshCaller = {
+                it.evoluzione.evo4.data.remote.DirectRefreshHttpClient({
+                    neonHolder.configEnsured()
+                }).poll()
+            },
             // Lotti 499/500: invio schede/sedute locali verso Neon a
             // ogni «Aggiorna» manuale, con la sessione corrente.
             workoutSyncPusher = {

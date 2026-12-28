@@ -224,6 +224,14 @@ class EvoluzioneViewModel(
     /** Lotto 497: rilettura dello stato della propria richiesta (pending -> done/failed) a ogni refresh. */
     private val refreshSignalStatusReader: ((Long) -> it.evoluzione.evo4.data.remote.RefreshRequestRecord?)? = null,
     /**
+     * Lotto 837 (Aggiorna DIRETTO, decisione Nicola 2026-12-28 10:23):
+     * caller del canale diretto POST /aggiorna-ora sul Worker
+     * evo-canale (lotto 836). Se cablato, manualRefresh gira il giro
+     * diretto con polling bounded e il segnalino 497 resta solo il
+     * ripiego dei contesti non cablati. Null = percorso storico.
+     */
+    private val directRefreshCaller: (() -> it.evoluzione.evo4.data.remote.DirectRefreshCall)? = null,
+    /**
      * Invio schede/sedute verso Neon (lotti 499/500): provider che legge
      * schede/sedute locali e le invia con verifica conteggi. Null = non
      * cablato: nessuna dichiarazione di invio. Gira in manualRefresh
@@ -1028,14 +1036,21 @@ class EvoluzioneViewModel(
         // riga creata riletta dalla risposta; NO_SESSION e
         // NETWORK_ERROR dichiarati, mai mascherati da «aggiornato».
         viewModelScope.launch {
-            val result = runCatching {
-                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { sender() }
-            }.getOrNull()
             val hcPart = if (healthConnectReader != null) {
                 "Rilettura Health Connect avviata ora sul telefono (esito nella card Health Connect). "
             } else {
                 "Rilettura Health Connect non avviata: lettore non disponibile su questo dispositivo. "
             }
+            // Lotto 837: col caller diretto cablato il giro server e'
+            // quello DIRETTO sul Worker (niente segnalino ne' attesa
+            // poller); senza caller resta il percorso 497 qui sotto.
+            val direct = directRefreshCaller
+            if (direct != null) {
+                manualRefreshText = hcPart + runDirectRefresh(direct)
+            } else {
+            val result = runCatching {
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { sender() }
+            }.getOrNull()
             manualRefreshText = hcPart + when (result?.outcome) {
                 it.evoluzione.evo4.data.remote.RefreshSignalSendOutcome.REGISTERED -> {
                     manualRefreshRequestId = result.request?.id
@@ -1046,6 +1061,7 @@ class EvoluzioneViewModel(
                 it.evoluzione.evo4.data.remote.RefreshSignalSendOutcome.NO_SESSION ->
                     it.evoluzione.evo4.data.remote.RefreshRequestLogic.NO_SESSION_TEXT
                 else -> it.evoluzione.evo4.data.remote.RefreshRequestLogic.NETWORK_ERROR_TEXT
+            }
             }
             // Lotti 499/500: invio schede/sedute verso Neon nello
             // stesso tocco «Aggiorna» (esito onesto appeso al testo:
@@ -1120,6 +1136,49 @@ class EvoluzioneViewModel(
             // giro si chiude in app, senza riapertura (prima i valori
             // nuovi arrivavano solo alla riapertura, provato sul campo).
             manualRefreshRequestId?.let { reqId -> awaitRefreshCompletion(today, reqId) }
+        }
+    }
+
+    /**
+     * Lotto 837: giro DIRETTO sul Worker — richiama /aggiorna-ora
+     * finche' lo stato e' in_corso (attesa [DirectRefreshLogic.POLL_INTERVAL_MS],
+     * tetto [DirectRefreshLogic.MAX_POLLS]), mostrando l'avanzamento
+     * nello stato. Esiti onesti: NO_SESSION/NETWORK_ERROR distinti,
+     * finale dal Worker (aggiornato/parziale/errore_auth), tetto =
+     * TIMEOUT dichiarato, mai un aggiornato presunto. Ritorna il solo
+     * testo della gamba server; le fasi locali di manualRefresh
+     * (sedute, storico, refresh) proseguono dopo, invariate.
+     */
+    private suspend fun runDirectRefresh(
+        caller: () -> it.evoluzione.evo4.data.remote.DirectRefreshCall,
+    ): String {
+        var polls = 0
+        while (true) {
+            val call = runCatching {
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { caller() }
+            }.getOrNull() ?: return it.evoluzione.evo4.data.remote.DirectRefreshLogic.NETWORK_ERROR_TEXT
+            when (call.outcome) {
+                it.evoluzione.evo4.data.remote.DirectRefreshCallOutcome.NO_SESSION ->
+                    return it.evoluzione.evo4.data.remote.DirectRefreshLogic.NO_SESSION_TEXT
+                it.evoluzione.evo4.data.remote.DirectRefreshCallOutcome.NETWORK_ERROR ->
+                    return it.evoluzione.evo4.data.remote.DirectRefreshLogic.NETWORK_ERROR_TEXT
+                it.evoluzione.evo4.data.remote.DirectRefreshCallOutcome.OK -> {
+                    val status = call.status
+                        ?: return it.evoluzione.evo4.data.remote.DirectRefreshLogic.NETWORK_ERROR_TEXT
+                    if (!it.evoluzione.evo4.data.remote.DirectRefreshLogic.shouldPollAgain(status.state)) {
+                        return it.evoluzione.evo4.data.remote.DirectRefreshLogic.statusText(status)
+                    }
+                    polls++
+                    if (polls >= it.evoluzione.evo4.data.remote.DirectRefreshLogic.MAX_POLLS) {
+                        return it.evoluzione.evo4.data.remote.DirectRefreshLogic.TIMEOUT_TEXT
+                    }
+                    _state.value = _state.value?.copy(
+                        manualRefreshText = it.evoluzione.evo4.data.remote.DirectRefreshLogic.statusText(status),
+                        manualRefreshRunning = true,
+                    )
+                    kotlinx.coroutines.delay(it.evoluzione.evo4.data.remote.DirectRefreshLogic.POLL_INTERVAL_MS)
+                }
+            }
         }
     }
 
