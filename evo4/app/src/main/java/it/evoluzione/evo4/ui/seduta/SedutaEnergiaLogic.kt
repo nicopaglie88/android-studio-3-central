@@ -106,19 +106,26 @@ private fun fitbitFallback(fitbitKcal: Double?, copertura: Double): CardioEnergi
     )
 }
 
-/** TRIMP di Banister (uomini): unita arbitrarie AU, mai convertito in kcal. */
+/**
+ * TRIMP di Banister: unita arbitrarie AU, mai convertito in kcal.
+ * Coefficienti sesso-specifici (lotto 857): uomini 0,64·e^(1,92·d),
+ * donne 0,86·e^(1,67·d); prima la funzione era solo «uomini» senza
+ * parametro e senza chiamanti.
+ */
 fun cardioTrimp(
     minuteHr: List<Double>,
     restingHr: Double,
     fcMaxMisurata: Double?,
     ageYears: Int,
+    male: Boolean = true,
 ): Double {
     val fcMax = fcMaxMisurata ?: fcMaxTanaka(ageYears)
     val range = fcMax - restingHr
     if (range <= 0) return 0.0
+    val (k, b) = if (male) 0.64 to 1.92 else 0.86 to 1.67
     return minuteHr.sumOf { hr ->
         val d = ((hr - restingHr) / range).coerceIn(0.0, 1.0)
-        d * 0.64 * exp(1.92 * d)
+        d * k * exp(b * d)
     }
 }
 
@@ -218,6 +225,8 @@ data class PresunteCardioInput(
     val male: Boolean,
     val bmrKcal: Double?,
     val fitbitKcal: Double?,
+    /** Lotto 857: FC a riposo REALE (base passo 411) per lo sforzo TRIMP; null = nessun TRIMP. */
+    val restingHrBpm: Double? = null,
 )
 
 fun presunteCardioAtClosure(
@@ -235,7 +244,20 @@ fun presunteCardioAtClosure(
             input.minuteHr, weightKg, input.ageYears, input.male, bmr, input.fitbitKcal,
         ),
     ) ?: return session
-    return session.copy(presunteKcal = result.kcal, presunteTesto = result.testo)
+    // Lotto 857 (E78 residuo — sforzo TRIMP con chiamante): solo col
+    // metodo Keytel (serie FC sufficiente per definizione) e con una
+    // FC a riposo reale valida, il testo salvato dichiara anche lo
+    // sforzo TRIMP in AU — solo dettaglio, mai kcal, mai Bilancio.
+    // Col ripiego Fitbit la serie è insufficiente: nessun TRIMP.
+    val resting = input.restingHrBpm
+    val testo = if (result.metodo == "Keytel" && resting != null && resting > 0 &&
+        resting < fcMaxTanaka(input.ageYears)
+    ) {
+        val trimp = cardioTrimp(
+            input.minuteHr.filterNotNull(), resting, null, input.ageYears, input.male)
+        if (trimp > 0) result.testo + " · Sforzo TRIMP: ${trimp.roundToInt()} AU" else result.testo
+    } else result.testo
+    return session.copy(presunteKcal = result.kcal, presunteTesto = testo)
 }
 
 /** Parametri di [presunteCardioFromSamples] in un solo oggetto (firma sotto soglia detekt, come i lotti 832/852). */
@@ -245,6 +267,8 @@ data class PresunteCardioSamplesInput(
     val male: Boolean,
     val bmrKcal: Double?,
     val fitbitKcal: Double?,
+    /** Lotto 857: inoltro della FC a riposo per il TRIMP (vedi [PresunteCardioInput]). */
+    val restingHrBpm: Double? = null,
 )
 
 /**
@@ -281,7 +305,9 @@ fun presunteCardioFromSamples(
     val series = it.evoluzione.evo4.data.ble.BleHrMinuteSeries.minuteAverages(hrSamples, startSec, minutes)
     return presunteCardioAtClosure(
         session,
-        PresunteCardioInput(series, input.bodyWeightKg, input.ageYears, input.male, input.bmrKcal, input.fitbitKcal),
+        PresunteCardioInput(
+            series, input.bodyWeightKg, input.ageYears, input.male, input.bmrKcal, input.fitbitKcal,
+            input.restingHrBpm),
     )
 }
 
@@ -307,6 +333,8 @@ data class CardioProfileInput(
     val ageYears: Int,
     val male: Boolean,
     val heightCm: Int?,
+    /** Lotto 857: FC a riposo reale (base passo 411) per il TRIMP; null = nessun TRIMP. */
+    val restingHrBpm: Double? = null,
 )
 
 /**
@@ -344,6 +372,6 @@ fun presunteAtClosureFromTicks(
     val samples = it.evoluzione.evo4.ui.sessioni.SessionMonitorLogic.hrSamplesIn(ticks, startSec, endSec)
     return presunteCardioFromSamples(
         session, samples,
-        PresunteCardioSamplesInput(bodyWeightKg, prof.ageYears, prof.male, bmr, null),
+        PresunteCardioSamplesInput(bodyWeightKg, prof.ageYears, prof.male, bmr, null, prof.restingHrBpm),
     )
 }
