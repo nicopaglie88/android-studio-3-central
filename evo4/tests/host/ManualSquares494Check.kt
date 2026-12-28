@@ -26,7 +26,12 @@ fun main() {
 
     check(liveSessionLines(idle, 7200).isEmpty()) { "nessuna sessione: nessun dato in corso" }
     val live = liveSessionLines(active, 3600 + 35 * 60)
-    check(live.size == 2 && live[0].contains("CARDIO") && live[1].contains("0h35")) { "dati in corso: tipo e durata maturata: $live" }
+    // Lotto 879: riallineato alla logica vigente — la terza riga (come
+    // terminarla) e' stata aggiunta dal lotto 822 (E75, Nicola 2026-12-28
+    // 08:04); il check era rimasto all'attesa di 2 righe (deriva check/logica).
+    check(live.size == 3 && live[0].contains("CARDIO") && live[1].contains("0h35") &&
+        live[2].contains("Tocca il quadrato CARDIO per terminarla")) {
+        "dati in corso: tipo, durata maturata e come terminarla: $live" }
 
     // Riepilogo: con campioni battito e senza (dichiarato, mai kcal inventate)
     val withHr = MergedSession(ManualSessionType.PESI, 3600, 3600 + 2700,
