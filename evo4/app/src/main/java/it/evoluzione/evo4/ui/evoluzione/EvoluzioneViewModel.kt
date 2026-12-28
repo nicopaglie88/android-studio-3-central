@@ -270,14 +270,6 @@ class EvoluzioneViewModel(
     private val onManualRefreshCompleted: (() -> Unit)? = null,
 ) : ViewModel() {
 
-    /** Lettore grezzi effettivo per questo giro: provider di sessione se presente, altrimenti quello fisso. */
-    private fun resolveRawReader(): (suspend (List<String>) -> GoogleHealthRawReadResult)? =
-        googleHealthRawReaderProvider?.invoke() ?: googleHealthRawReader
-
-    /** Lettore con ripresa effettivo per questo giro (passo 418). */
-    private fun resolveRawResumeReader(): (suspend (List<String>, GoogleHealthRawReadResult?) -> GoogleHealthRawReadResult)? =
-        googleHealthRawResumeReaderProvider?.invoke() ?: googleHealthRawResumeReader
-
     /**
      * Custodi della ripresa (passo 418): uno per giro, perche'
      * breve e storico hanno finestre diverse. Conservano l'ultimo
@@ -586,7 +578,7 @@ class EvoluzioneViewModel(
         // Passo 461: il candidato e' quello del fascio unico sopra
         // (stesso istante dell'avviso), non una seconda chiamata.
         val candidate = noticeAndCandidate.candidate
-        val resumeReader = if (candidate != null) resolveRawResumeReader() else null
+        val resumeReader = if (candidate != null) resolveProviderOrFallback(googleHealthRawResumeReaderProvider, googleHealthRawResumeReader) else null
         val roundResult = if (resumeReader != null && candidate != null) {
             resumeReader(dates, candidate)
         } else {
@@ -669,10 +661,6 @@ class EvoluzioneViewModel(
             )
         return roundResult
     }
-
-    /** Config grezzi effettiva per i testi di readiness: provider di sessione se presente. */
-    private fun resolveRawConfig(): GoogleHealthRawReadConfig =
-        googleHealthRawConfigProvider?.invoke() ?: googleHealthRawConfig
 
     private val _state = MutableStateFlow<EvoluzioneUiState?>(null)
     val state: StateFlow<EvoluzioneUiState?> = _state
@@ -917,7 +905,7 @@ class EvoluzioneViewModel(
 
     /** Passo 387: testo del cancello di lettura grezzi alimentato dai fatti reali (config di sessione + ultimo giro). */
     private fun rawGateText(): String {
-        val cfg = resolveRawConfig()
+        val cfg = resolveProviderOrFallback(googleHealthRawConfigProvider, googleHealthRawConfig)
         return buildRawReadGate(
             RawReadGateInput(
                 keyWired = cfg.isConfigured,
@@ -1410,9 +1398,9 @@ class EvoluzioneViewModel(
      */
     fun importGoogleHealthRaw(today: LocalDate = LocalDate.now()) {
         if (ghRawRunning) return
-        val reader = resolveRawReader()
+        val reader = resolveProviderOrFallback(googleHealthRawReaderProvider, googleHealthRawReader)
         if (reader == null) {
-            ghRawResultText = GoogleHealthRawTransport.readinessText(resolveRawConfig())
+            ghRawResultText = GoogleHealthRawTransport.readinessText(resolveProviderOrFallback(googleHealthRawConfigProvider, googleHealthRawConfig))
             viewModelScope.launch { refresh(today) }
             return
         }
@@ -1551,9 +1539,9 @@ class EvoluzioneViewModel(
      */
     fun importGoogleHealthRawHistory(today: LocalDate = LocalDate.now()) {
         if (ghRawRunning) return
-        val reader = resolveRawReader()
+        val reader = resolveProviderOrFallback(googleHealthRawReaderProvider, googleHealthRawReader)
         if (reader == null) {
-            ghRawResultText = GoogleHealthRawTransport.readinessText(resolveRawConfig())
+            ghRawResultText = GoogleHealthRawTransport.readinessText(resolveProviderOrFallback(googleHealthRawConfigProvider, googleHealthRawConfig))
             viewModelScope.launch { refresh(today) }
             return
         }
@@ -1771,7 +1759,7 @@ class EvoluzioneViewModel(
             // altrimenti readiness sulla config reale cablata in app
             // (chiave assente, o presente ma RLS senza percorso dedicato).
             ghRawText = (ghRawResultText
-                ?: GoogleHealthRawTransport.readinessText(resolveRawConfig())) +
+                ?: GoogleHealthRawTransport.readinessText(resolveProviderOrFallback(googleHealthRawConfigProvider, googleHealthRawConfig))) +
                 " · Cancello lettura: " + rawGateText() +
                 (ghRawResumeNoticeText?.let { " · $it" } ?: "") +
                 (ghRawResumeSecondaryNoticeText?.let { " · $it" } ?: "") +
@@ -1823,3 +1811,15 @@ class EvoluzioneViewModel(
         )
     }
 }
+
+/**
+ * Lotto 841 (riparazione CI 1055, TooManyFunctions 25/25): pattern
+ * «provider di sessione se presente, altrimenti il valore fisso»,
+ * prima duplicato nei tre metodi privati resolveRawReader /
+ * resolveRawResumeReader / resolveRawConfig della classe (estratti
+ * qui per portare il conteggio reale delle funzioni sotto soglia,
+ * come nel lotto 820 — la baseline non sopprime TooManyFunctions).
+ * Comportamento invariato: provider?.invoke() ?: fallback.
+ */
+internal fun <T> resolveProviderOrFallback(provider: (() -> T)?, fallback: T): T =
+    provider?.invoke() ?: fallback
