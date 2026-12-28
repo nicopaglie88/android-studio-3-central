@@ -39,6 +39,13 @@ class AccountViewModel(
     private val apiKeyPresent: Boolean = false,
     private val signInFn: ((String, String, Long) -> NeonSignInResult)? = null,
     private val refreshFn: ((NeonAuthSession, Long) -> NeonSignInResult)? = null,
+    /**
+     * Lotto 839 (E79): hook di rinnovo della delega «Collega chat
+     * pasti» — invocato SOLO a login riuscito e DOPO la persistenza
+     * della sessione, con la sessione appena salvata. Null = nessun
+     * rinnovo automatico (resta il tasto manuale in Evoluzione).
+     */
+    private val onSignInSuccess: ((NeonAuthSession) -> Unit)? = null,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow<AccountUiState?>(null)
@@ -126,6 +133,9 @@ class AccountViewModel(
             when (result) {
                 is NeonSignInResult.Success -> {
                     authStore?.writeRaw(serializeAuthSession(result.session))
+                    // Lotto 839 (E79): la delega chat pasti si rinnova
+                    // a ogni login, con la sessione appena salvata.
+                    runCatching { onSignInSuccess?.invoke(result.session) }
                     authMessage = "Accesso riuscito: sessione salvata su questo dispositivo"
                 }
                 is NeonSignInResult.Failure -> {

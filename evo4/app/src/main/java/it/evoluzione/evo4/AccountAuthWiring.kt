@@ -74,7 +74,23 @@ fun createAccountViewModel(
         }
     }, apiKeyPresent = true, // Lotto 490: endpoint Neon Auth pubblico cablato in build, accesso sempre tentabile.
         signInFn = { email, password, now -> supabaseAuthClient.signIn(email, password, now) },
-        refreshFn = { session, now -> supabaseAuthClient.refreshSession(session, now) })
+        refreshFn = { session, now -> supabaseAuthClient.refreshSession(session, now) },
+        // Lotto 839 (E79): rinnovo della delega «Collega chat pasti»
+        // a ogni login riuscito — la sessione scade e senza rinnovo
+        // la chat vede «in_attesa/delega_scaduta». Gira in un thread
+        // dedicato (chiamata HTTP bloccante), esito non bloccante:
+        // il tasto manuale in Evoluzione resta la via dichiarata.
+        onSignInSuccess = { session ->
+            kotlin.concurrent.thread(isDaemon = true, name = "evo-delega-pasti") {
+                runCatching {
+                    it.evoluzione.evo4.data.remote.MealDelegateHttpClient({
+                        val token = session.refreshToken
+                        if (session.accessToken.isBlank() || token.isNullOrBlank()) null
+                        else it.evoluzione.evo4.data.remote.MealDelegateCredentials(session.accessToken, token)
+                    }).delegate()
+                }
+            }
+        })
     // Passo 412: rinnovo automatico all'avvio — una sessione salvata
     // scaduta col refresh token viene rinnovata qui, senza aspettare
     // l'apertura della pagina Account, cosi' anche i giri grezzi in

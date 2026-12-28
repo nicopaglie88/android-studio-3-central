@@ -36,7 +36,7 @@ import it.evoluzione.evo4.ui.theme.EvoTokens
  * Solo rendering: testi e stati onesti arrivano da EvoluzioneLogic.
  */
 @Composable
-fun EvoluzioneScreen(state: EvoluzioneUiState, onBack: () -> Unit = {}, onSyncNow: () -> Unit = {}, onImportHealthConnect: () -> Unit = {}, onRequestHealthConnectPermissions: () -> Unit = {}, onImportGoogleHealth: () -> Unit = {}, onImportGoogleHealthRaw: () -> Unit = {}, onImportGoogleHealthRawHistory: () -> Unit = {}, onManualRefresh: () -> Unit = {}) {
+fun EvoluzioneScreen(state: EvoluzioneUiState, onBack: () -> Unit = {}, onSyncNow: () -> Unit = {}, onImportHealthConnect: () -> Unit = {}, onRequestHealthConnectPermissions: () -> Unit = {}, onImportGoogleHealth: () -> Unit = {}, onImportGoogleHealthRaw: () -> Unit = {}, onImportGoogleHealthRawHistory: () -> Unit = {}, onManualRefresh: () -> Unit = {}, onCollegaChatPasti: () -> Unit = {}) {
     var showTechnical by remember { mutableStateOf(false) }
     Scaffold(containerColor = EvoTokens.Bg) { padding ->
         Column(
@@ -67,6 +67,26 @@ fun EvoluzioneScreen(state: EvoluzioneUiState, onBack: () -> Unit = {}, onSyncNo
                 )
             }
             state.manualRefreshText?.let {
+                Text(it, style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
+            }
+
+            // Tasto «Collega chat pasti» (lotto 839, E79): un tocco
+            // invia la delega di sessione al canale pasti; la delega
+            // si rinnova da sola a ogni accesso in Account.
+            Box(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp))
+                    .background(EvoTokens.Surface)
+                    .clickable(enabled = !state.mealDelegateRunning) { onCollegaChatPasti() }
+                    .padding(vertical = AppDensity.CARD_PADDING_DP.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    if (state.mealDelegateRunning) "Collegamento chat pasti in corso…" else "Collega chat pasti",
+                    style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold,
+                    color = EvoTokens.Primary,
+                )
+            }
+            state.mealDelegateText?.let {
                 Text(it, style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
             }
 

@@ -315,6 +315,18 @@ class MainActivity : ComponentActivity() {
                     neonHolder.configEnsured()
                 }).poll()
             },
+            // Lotto 839 (E79): delega «Collega chat pasti» — JWT
+            // corrente (config assicurata) + token di sessione
+            // salvato in Account, letti a ogni tocco.
+            mealDelegateCaller = {
+                it.evoluzione.evo4.data.remote.MealDelegateHttpClient({
+                    val jwt = neonHolder.configEnsured().bearerToken
+                    val sessionToken = it.evoluzione.evo4.data.remote.deserializeAuthSession(
+                        authPrefsEarly.getString("session", null))?.refreshToken
+                    if (jwt.isBlank() || sessionToken.isNullOrBlank()) null
+                    else it.evoluzione.evo4.data.remote.MealDelegateCredentials(jwt, sessionToken)
+                }).delegate()
+            },
             // Lotti 499/500: invio schede/sedute locali verso Neon a
             // ogni «Aggiorna» manuale, con la sessione corrente.
             workoutSyncPusher = {
@@ -1679,6 +1691,7 @@ class MainActivity : ComponentActivity() {
                             onBack = { showEvoluzione = false; altroViewModel.load(); showAltro = true },
                             onSyncNow = { evoluzioneViewModel.syncNow() },
                             onManualRefresh = { evoluzioneViewModel.manualRefresh() },
+                            onCollegaChatPasti = { evoluzioneViewModel.collegaChatPasti() },
                             onImportHealthConnect = { evoluzioneViewModel.importHealthConnect() },
                             onImportGoogleHealth = { evoluzioneViewModel.importGoogleHealth() },
                             onImportGoogleHealthRaw = { evoluzioneViewModel.importGoogleHealthRaw() },

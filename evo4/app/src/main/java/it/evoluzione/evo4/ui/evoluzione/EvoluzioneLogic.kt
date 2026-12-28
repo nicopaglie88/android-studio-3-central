@@ -86,6 +86,10 @@ data class EvoluzioneUiState(
     val manualRefreshText: String? = null,
     /** True mentre il tasto «Aggiorna» sta eseguendo la rilettura locale: niente doppie richieste. */
     val manualRefreshRunning: Boolean = false,
+    /** Stato onesto «Collega chat pasti» (lotto 839, E79); null = mai premuto in questa sessione. */
+    val mealDelegateText: String? = null,
+    /** True mentre la delega chat pasti è in corso: niente doppie deleghe. */
+    val mealDelegateRunning: Boolean = false,
 )
 
 /** Etichetta del pulsante di sync manuale: dichiara la finestra reale sincronizzata. */

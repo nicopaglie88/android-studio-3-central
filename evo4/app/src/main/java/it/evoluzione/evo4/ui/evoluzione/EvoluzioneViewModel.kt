@@ -232,6 +232,13 @@ class EvoluzioneViewModel(
      */
     private val directRefreshCaller: (() -> it.evoluzione.evo4.data.remote.DirectRefreshCall)? = null,
     /**
+     * Lotto 839 (E79 «Collega chat pasti»): caller di delega di
+     * sessione verso POST /diario/delega sul Worker evo-canale
+     * (lotto 838). Null = canale non cablato: il tasto dichiara
+     * NON cablato, mai un collegamento presunto.
+     */
+    private val mealDelegateCaller: (() -> it.evoluzione.evo4.data.remote.MealDelegateCall)? = null,
+    /**
      * Invio schede/sedute verso Neon (lotti 499/500): provider che legge
      * schede/sedute locali e le invia con verifica conteggi. Null = non
      * cablato: nessuna dichiarazione di invio. Gira in manualRefresh
@@ -683,6 +690,9 @@ class EvoluzioneViewModel(
     /** Passo 479: stato onesto del tasto «Aggiorna» entrambi i canali (ManualRefreshLogic). */
     private var manualRefreshText: String? = null
     private var manualRefreshRunning: Boolean = false
+    /** Lotto 839 (E79): stato onesto della delega «Collega chat pasti» in questa sessione. */
+    private var mealDelegateText: String? = null
+    private var mealDelegateRunning: Boolean = false
     private var manualRefreshRequestedAtIso: String? = null
     /** Lotto 497: id dell'ultima richiesta on-demand registrata in questa sessione (per la rilettura di stato). */
     private var manualRefreshRequestId: Long? = null
@@ -1136,6 +1146,45 @@ class EvoluzioneViewModel(
             // giro si chiude in app, senza riapertura (prima i valori
             // nuovi arrivavano solo alla riapertura, provato sul campo).
             manualRefreshRequestId?.let { reqId -> awaitRefreshCompletion(today, reqId) }
+        }
+    }
+
+    /**
+     * Lotto 839 (E79): «Collega chat pasti» — invia la delega di
+     * sessione al Worker (POST /diario/delega, lotto 838) con le
+     * credenziali correnti. Esiti onesti: non cablato dichiarato,
+     * NO_SESSION/NETWORK_ERROR distinti, attiva SOLO sulla risposta
+     * del Worker (MealDelegateLogic.statusText). Un solo giro alla
+     * volta: la guardia mealDelegateRunning ignora i tocchi doppi.
+     * La delega si rinnova da sola a ogni login (hook Account).
+     */
+    fun collegaChatPasti() {
+        if (mealDelegateRunning) return
+        val caller = mealDelegateCaller
+        if (caller == null) {
+            mealDelegateText = "Chat pasti: collegamento non cablato in questa build, nessun collegamento dichiarato."
+            _state.value = _state.value?.copy(mealDelegateText = mealDelegateText)
+            return
+        }
+        mealDelegateRunning = true
+        mealDelegateText = "Collegamento chat pasti in corso…"
+        _state.value = _state.value?.copy(
+            mealDelegateText = mealDelegateText, mealDelegateRunning = true)
+        viewModelScope.launch {
+            val call = runCatching {
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { caller() }
+            }.getOrNull()
+            mealDelegateText = when (call?.outcome) {
+                it.evoluzione.evo4.data.remote.MealDelegateCallOutcome.NO_SESSION ->
+                    it.evoluzione.evo4.data.remote.MealDelegateLogic.NO_SESSION_TEXT
+                it.evoluzione.evo4.data.remote.MealDelegateCallOutcome.OK ->
+                    call.state?.let { it.evoluzione.evo4.data.remote.MealDelegateLogic.statusText(it) }
+                        ?: it.evoluzione.evo4.data.remote.MealDelegateLogic.NETWORK_ERROR_TEXT
+                else -> it.evoluzione.evo4.data.remote.MealDelegateLogic.NETWORK_ERROR_TEXT
+            }
+            mealDelegateRunning = false
+            _state.value = _state.value?.copy(
+                mealDelegateText = mealDelegateText, mealDelegateRunning = false)
         }
     }
 
@@ -1765,6 +1814,12 @@ class EvoluzioneViewModel(
             hcRequestText = availability?.let {
                 HealthConnectPermissionRequest.requestText(it, hcMissing)
             },
+        ).copy(
+            // Lotto 839 (E79): i campi delega non passano dai builder
+            // (firme invariate) e si riapplicano qui dalle variabili
+            // di sessione, come gli avanzamenti del giro diretto 837.
+            mealDelegateText = mealDelegateText,
+            mealDelegateRunning = mealDelegateRunning,
         )
     }
 }
