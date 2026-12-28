@@ -21,6 +21,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import it.evoluzione.evo4.ui.theme.AppDensity
 import it.evoluzione.evo4.ui.theme.EvoTokens
+import it.evoluzione.evo4.ui.theme.SaveActionButton
 
 /**
  * Sezione «Impostazioni» (SPEC-HOME §2.8): obiettivi personali locali
@@ -94,8 +95,8 @@ fun ImpostazioniScreen(
                     label = { Text("Obiettivo peso kg (vuoto = non impostato)") },
                     singleLine = true, modifier = Modifier.fillMaxWidth())
                 Spacer(Modifier.height(AppDensity.CARD_SPACING_DP.dp))
-                Text("Salva obiettivi", style = MaterialTheme.typography.labelLarge, color = EvoTokens.Primary,
-                    modifier = Modifier.clickable { onSave(stepGoal, weekly, weight) })
+                // Lotto 808 (E68, V4-03): corpo da pulsante, non testo-link.
+                SaveActionButton("Salva obiettivi") { onSave(stepGoal, weekly, weight) }
                 Spacer(Modifier.height(AppDensity.CARD_SPACING_DP.dp))
                 Text(state.profileText, style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver)
                 Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
@@ -115,8 +116,7 @@ fun ImpostazioniScreen(
                     label = { Text("Vita cm (opzionale, 40–200)") },
                     singleLine = true, modifier = Modifier.fillMaxWidth())
                 Spacer(Modifier.height(AppDensity.CARD_SPACING_DP.dp))
-                Text("Salva profilo", style = MaterialTheme.typography.labelLarge, color = EvoTokens.Primary,
-                    modifier = Modifier.clickable { onSaveProfile(height, birthYear, sex, waist) })
+                SaveActionButton("Salva profilo") { onSaveProfile(height, birthYear, sex, waist) }
                 Spacer(Modifier.height(AppDensity.CARD_SPACING_DP.dp))
                 OutlinedTextField(proteinGoal, { proteinGoal = it.filter { c -> c.isDigit() } },
                     label = { Text("Obiettivo proteine g (0–1.000)") },
@@ -130,8 +130,7 @@ fun ImpostazioniScreen(
                     label = { Text("Obiettivo grassi g (0–1.000)") },
                     singleLine = true, modifier = Modifier.fillMaxWidth())
                 Spacer(Modifier.height(AppDensity.CARD_SPACING_DP.dp))
-                Text("Salva obiettivi macro", style = MaterialTheme.typography.labelLarge, color = EvoTokens.Primary,
-                    modifier = Modifier.clickable { onSaveMacroGoals(proteinGoal, carbsGoal, fatGoal) })
+                SaveActionButton("Salva obiettivi macro") { onSaveMacroGoals(proteinGoal, carbsGoal, fatGoal) }
                 val msg = state.savedMessage
                 if (msg != null) {
                     Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
@@ -159,13 +158,12 @@ fun ImpostazioniScreen(
                     singleLine = true, modifier = Modifier.fillMaxWidth())
                 Spacer(Modifier.height(AppDensity.CARD_SPACING_DP.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(AppDensity.SCREEN_V_PADDING_DP.dp)) {
-                    Text("Salva chiave", style = MaterialTheme.typography.labelLarge, color = EvoTokens.Primary,
-                        modifier = Modifier.clickable {
-                            geminiMsg = if (onSaveGeminiKey(geminiKeyDraft)) {
-                                geminiKeyDraft = ""
-                                "Chiave salvata su questo telefono."
-                            } else "Chiave non valida: controlla di averla copiata tutta, senza spazi."
-                        })
+                    SaveActionButton("Salva chiave", fillWidth = false) {
+                        geminiMsg = if (onSaveGeminiKey(geminiKeyDraft)) {
+                            geminiKeyDraft = ""
+                            "Chiave salvata su questo telefono."
+                        } else "Chiave non valida: controlla di averla copiata tutta, senza spazi."
+                    }
                     if (geminiKeyPresent) {
                         Text("Rimuovi chiave", style = MaterialTheme.typography.labelLarge, color = EvoTokens.SilverDim,
                             modifier = Modifier.clickable {

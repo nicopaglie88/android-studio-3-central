@@ -23,6 +23,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import it.evoluzione.evo4.ui.theme.AppDensity
 import it.evoluzione.evo4.ui.theme.EvoTokens
+import it.evoluzione.evo4.ui.theme.SaveActionButton
 
 /**
  * Sezione «Notifiche» (checklist P1-31/P1-32/P2-03, privacy P0-47):
@@ -106,8 +107,8 @@ fun NotificheScreen(
                 OutlinedTextField(quietEnd, { quietEnd = it.filter { c -> c.isDigit() || c == ':' } },
                     label = { Text("Fine (HH:MM)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 Spacer(Modifier.height(AppDensity.CARD_SPACING_DP.dp))
-                Text("Salva orari silenziosi", style = MaterialTheme.typography.labelLarge, color = EvoTokens.Primary,
-                    modifier = Modifier.clickable { onSaveQuietWindow(quietStart, quietEnd) })
+                // Lotto 808 (E68, V4-03): corpo da pulsante, non testo-link.
+                SaveActionButton("Salva orari silenziosi") { onSaveQuietWindow(quietStart, quietEnd) }
                 Spacer(Modifier.height(AppDensity.CARD_SPACING_DP.dp))
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {

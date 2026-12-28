@@ -38,6 +38,7 @@ import it.evoluzione.evo4.ui.diario.MEAL_TYPES
 import it.evoluzione.evo4.ui.home.fmtIntIT
 import it.evoluzione.evo4.ui.theme.AppDensity
 import it.evoluzione.evo4.ui.theme.EvoTokens
+import it.evoluzione.evo4.ui.theme.SaveActionButton
 
 /**
  * Card CHAT ALIMENTI dentro il Diario: testo libero (scritto o dettato con
@@ -411,10 +412,10 @@ fun FoodChatCard(
                         OutlinedTextField(mF, { mF = it.filter { c -> c.isDigit() || c == ',' || c == '.' } },
                             label = { Text("G") }, singleLine = true, modifier = Modifier.weight(1f))
                     }
-                    Text("Salva valori", style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Primary,
-                        fontWeight = FontWeight.Bold, modifier = Modifier.clickable {
-                            onSetManual(index, num(mKcal), num(mP), num(mC), num(mF))
-                        })
+                    // Lotto 808 (E68, V4-03): corpo da pulsante, non testo-link.
+                    SaveActionButton("Salva valori") {
+                        onSetManual(index, num(mKcal), num(mP), num(mC), num(mF))
+                    }
                 }
             }
             }
@@ -445,9 +446,8 @@ fun FoodChatCard(
             }
             Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
             // Lotto 658: UN solo tasto di salvataggio, «Salva».
-            Text("Salva", style = MaterialTheme.typography.titleMedium,
-                color = EvoTokens.Primary, fontWeight = FontWeight.Bold,
-                modifier = Modifier.clickable { onConfirm(effectiveMeal ?: mealType) })
+            // Lotto 808 (E68, V4-03): corpo da pulsante pieno.
+            SaveActionButton("Salva") { onConfirm(effectiveMeal ?: mealType) }
         }
         // Lotto 656+665: il salvataggio e' l'ultimo MESSAGGIO
         // dell'assistente nella conversazione — si rende solo se
