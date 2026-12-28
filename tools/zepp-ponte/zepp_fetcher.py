@@ -235,21 +235,35 @@ def zepp_get(host, path, params, apptoken):
     req.add_header("appPlatform", "web")
     req.add_header("appname", "com.xiaomi.hm.health")
     opener = urllib.request.build_opener(_NoRedirect())
-    try:
-        with opener.open(req, timeout=TIMEOUT_S) as resp:
-            body = resp.read().decode("utf-8", "replace")
-            try:
-                return resp.status, json.loads(body)
-            except json.JSONDecodeError:
-                return resp.status, body
-    except urllib.error.HTTPError as e:
-        body = e.read().decode("utf-8", "replace")
+    # Ritentativi sugli errori di trasporto (correzione 2026-12-28,
+    # fronte prestazioni Aggiorna): http.client.IncompleteRead NON e'
+    # un URLError/OSError e prima NON veniva intercettato da nessuna
+    # except — risaliva e uccideva il processo (rc=1, richieste 53-55
+    # marcate failed) senza nemmeno provare l'host di riserva. Ora e'
+    # un errore di rete come gli altri: fino a 3 tentativi, poi il
+    # chiamante applica la sua logica (host fallback / auth / stop).
+    # Gli HTTPError restano verdetti del server: mai ritentati qui.
+    last_err = None
+    for attempt in range(3):
+        if attempt:
+            time.sleep(3)
         try:
-            return e.code, json.loads(body)
-        except json.JSONDecodeError:
-            return e.code, body
-    except (urllib.error.URLError, TimeoutError, OSError, RuntimeError) as e:
-        return None, f"ERRORE DI RETE: {e}"
+            with opener.open(req, timeout=TIMEOUT_S) as resp:
+                body = resp.read().decode("utf-8", "replace")
+                try:
+                    return resp.status, json.loads(body)
+                except json.JSONDecodeError:
+                    return resp.status, body
+        except urllib.error.HTTPError as e:
+            body = e.read().decode("utf-8", "replace")
+            try:
+                return e.code, json.loads(body)
+            except json.JSONDecodeError:
+                return e.code, body
+        except (urllib.error.URLError, TimeoutError, OSError, RuntimeError,
+                http.client.HTTPException) as e:
+            last_err = e
+    return None, f"ERRORE DI RETE: {last_err}"
 
 
 def extract_items(payload):
@@ -475,7 +489,23 @@ class Neon:
         # innocuo per gli upsert (raw, daily_values), puo' duplicare la
         # riga di ingestion_log (successo nel primo giro: 2 righe 'applied'
         # identiche — deduplicare in lettura).
-        for attempt, wait in enumerate((0,) + (45,) * 29):
+        # Orizzonte ritentativi parametrizzabile (2026-12-28, fronte
+        # prestazioni): il giro giornaliero non presidiato tiene la
+        # politica lunga storica (default: 45 s x 29); il poller
+        # «Aggiorna», dove un'attesa di 45 s a chiamata brucia minuti
+        # percepiti da Nicola, passa ZEPP_Q_WAITS con passi brevi.
+        # IncompleteRead aggiunto agli errori ritentati: e' un
+        # HTTPException, non un OSError — prima risaliva e uccideva
+        # il giro (richieste 53-55 del 2026-12-28).
+        waits_env = os.environ.get("ZEPP_Q_WAITS", "")
+        if waits_env:
+            try:
+                waits = tuple(float(x) for x in waits_env.split(",") if x.strip())
+            except ValueError:
+                waits = (0,) + (45,) * 29
+        else:
+            waits = (0,) + (45,) * 29
+        for attempt, wait in enumerate(waits):
             if wait:
                 time.sleep(wait)
             req = urllib.request.Request(self.url, data=body, method="POST")
@@ -487,7 +517,8 @@ class Neon:
             except urllib.error.HTTPError:
                 raise
             except (http.client.RemoteDisconnected, ConnectionError,
-                    TimeoutError, OSError, urllib.error.URLError) as e:
+                    TimeoutError, OSError, urllib.error.URLError,
+                    http.client.HTTPException) as e:
                 last = e
         raise last
 
