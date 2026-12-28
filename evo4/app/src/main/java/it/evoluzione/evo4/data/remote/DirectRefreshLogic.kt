@@ -167,3 +167,68 @@ object DirectRefreshLogic {
         return null
     }
 }
+
+/**
+ * Lotto 877 (pacchetto K, punto K1): tempi per segmento del giro
+ * «Aggiorna» misurati IN APP — decisione della principale 2026-12-28
+ * 18:59 sul parere C.2 della chat 7: prima la misura per segmento,
+ * poi le strategie A–D. Segmenti misurati qui (perimetro app):
+ * canale = attesa del giro server (diretto /aggiorna-ora o segnalino
+ * 497); invioNeon = gamba telefono→Neon (push schede/sedute +
+ * cancellazioni); riletturaNeon = pull + storico daily_values da
+ * Neon. I segmenti interni al Worker (scarico Google, punti
+ * esaminati/scritti, elaborazione) NON sono visibili dall'app: li
+ * strumenta la linea Migrazione sul Worker. Health Connect parte
+ * asincrono nel giro: il suo tempo NON e' misurato qui e la riga lo
+ * dichiara — mai un tempo inventato. Logica pura, provata su host.
+ */
+data class RefreshSegmentTimes(
+    val canaleMs: Long? = null,
+    val invioNeonMs: Long? = null,
+    val riletturaNeonMs: Long? = null,
+)
+
+object RefreshSegmentLogic {
+
+    /** Millisecondi tra due nanoTime; mai negativi. */
+    fun elapsedMs(startNanos: Long, endNanos: Long): Long =
+        ((endNanos - startNanos) / 1_000_000L).coerceAtLeast(0L)
+
+    /** Formato secondi con un decimale, separatore italiano, da interi (niente locale). */
+    fun fmtMs(ms: Long?): String {
+        if (ms == null) return "n/d"
+        val decimi = (ms + 50L) / 100L
+        return "${decimi / 10L},${decimi % 10L} s"
+    }
+
+    /** Etichetta del segmento misurato piu' lungo, o null se nessuno e' misurato. */
+    fun dominantLabel(times: RefreshSegmentTimes): String? {
+        val misurati = listOfNotNull(
+            times.canaleMs?.let { "canale (giro server)" to it },
+            times.invioNeonMs?.let { "invio telefono→Neon" to it },
+            times.riletturaNeonMs?.let { "rilettura da Neon" to it },
+        )
+        return misurati.maxByOrNull { it.second }?.first
+    }
+
+    /** Totale dei soli segmenti misurati; null se nessuno e' misurato. */
+    fun measuredTotalMs(times: RefreshSegmentTimes): Long? {
+        val parti = listOfNotNull(times.canaleMs, times.invioNeonMs, times.riletturaNeonMs)
+        return if (parti.isEmpty()) null else parti.sum()
+    }
+
+    /**
+     * Riga diagnostica appesa all'esito del giro: tempi per segmento,
+     * totale misurato e segmento dominante. Health Connect dichiarato
+     * non misurato (lettura asincrona, esito nella sua card).
+     */
+    fun segmentLine(times: RefreshSegmentTimes): String {
+        val dominante = dominantLabel(times)?.let { " Dominante: $it." } ?: ""
+        return "Tempi del giro per segmento (misura K1): canale ${fmtMs(times.canaleMs)} · " +
+            "invio telefono→Neon ${fmtMs(times.invioNeonMs)} · " +
+            "rilettura da Neon ${fmtMs(times.riletturaNeonMs)} · " +
+            "totale misurato ${fmtMs(measuredTotalMs(times))}.$dominante " +
+            "Health Connect non misurato in questa riga (lettura asincrona, esito nella sua card); " +
+            "i segmenti interni al canale (scarico Google, elaborazione) si leggono dai log del canale."
+    }
+}

@@ -1039,6 +1039,11 @@ class EvoluzioneViewModel(
             } else {
                 "Rilettura Health Connect non avviata: lettore non disponibile su questo dispositivo. "
             }
+            // Lotto 877 (K1): misura del segmento CANALE del giro
+            // (attesa server, diretto o segnalino) — vedi
+            // RefreshSegmentLogic: la riga segmenti si appende a fine
+            // giro, nessun comportamento cambia.
+            val segCanaleStart = System.nanoTime()
             // Lotto 837: col caller diretto cablato il giro server e'
             // quello DIRETTO sul Worker (niente segnalino ne' attesa
             // poller); senza caller resta il percorso 497 qui sotto.
@@ -1061,6 +1066,10 @@ class EvoluzioneViewModel(
                 else -> it.evoluzione.evo4.data.remote.RefreshRequestLogic.NETWORK_ERROR_TEXT
             }
             }
+            val segCanaleMs = it.evoluzione.evo4.data.remote.RefreshSegmentLogic
+                .elapsedMs(segCanaleStart, System.nanoTime())
+            // Lotto 877 (K1): inizio misura segmento INVIO telefono→Neon.
+            val segInvioStart = System.nanoTime()
             // Lotti 499/500: invio schede/sedute verso Neon nello
             // stesso tocco «Aggiorna» (esito onesto appeso al testo:
             // inviato solo se completo, verificato solo se i conteggi
@@ -1090,6 +1099,11 @@ class EvoluzioneViewModel(
                         it.evoluzione.evo4.data.sync.WorkoutDeleteLogic.statusText(deleteResult)
                 }
             }
+            val segInvioMs = it.evoluzione.evo4.data.remote.RefreshSegmentLogic
+                .elapsedMs(segInvioStart, System.nanoTime())
+            // Lotto 877 (K1): inizio misura segmento RILETTURA da Neon
+            // (pull + storico daily qui sotto).
+            val segRiletturaStart = System.nanoTime()
             // Lotto 503: ripristino da Neon nello stesso tocco, solo
             // con invio completo o locale vuoto (pullAllowed): importa
             // gli id assenti in locale, mai sovrascrive il locale.
@@ -1126,6 +1140,18 @@ class EvoluzioneViewModel(
                     manualRefreshText = manualRefreshText + " " + historyText + "."
                 }
             }
+            // Lotto 877 (K1): riga segmenti appesa all'esito del giro
+            // (misure vere di questo giro; gambe non percorse = tempi
+            // ~0 misurati, mai valori inventati).
+            manualRefreshText = manualRefreshText + " " +
+                it.evoluzione.evo4.data.remote.RefreshSegmentLogic.segmentLine(
+                    it.evoluzione.evo4.data.remote.RefreshSegmentTimes(
+                        canaleMs = segCanaleMs,
+                        invioNeonMs = segInvioMs,
+                        riletturaNeonMs = it.evoluzione.evo4.data.remote.RefreshSegmentLogic
+                            .elapsedMs(segRiletturaStart, System.nanoTime()),
+                    ),
+                )
             manualRefreshRunning = false
             refresh(today)
             // Lotto 510: a giro finito la Home si ricarica da sola.
