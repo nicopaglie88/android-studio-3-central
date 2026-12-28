@@ -697,6 +697,9 @@ class MainActivity : ComponentActivity() {
                 // Lotto 528: «Cambia programma» dalla Home apre
                 // Allenamento con la scelta giornata gia' visibile.
                 var allenamentoDayPicker by remember { mutableStateOf(false) }
+                // Lotto 871 (K3/K4): tipo preselezionato in Allenamento
+                // dalle rotte distinte Dashboard (lotto 869).
+                var allenamentoTipo by remember { mutableStateOf(it.evoluzione.evo4.ui.sessioni.ManualSessionType.PESI) }
                 var showSeduta by remember { mutableStateOf(false) }
                 var showSchede by remember { mutableStateOf(false) }
                 var showDiario by remember { mutableStateOf(false) }
@@ -765,7 +768,7 @@ class MainActivity : ComponentActivity() {
                         // Lotto 869 (K7): rotte distinte Cardio/Pesi dai
                         // Minuti attivi Dashboard — aprono Allenamento
                         // (preselezione del tipo col selettore K3/K4).
-                        "allenamento-cardio", "allenamento-pesi" -> { allenamentoDayPicker = false; allenamentoViewModel.load(); showAllenamento = true }
+                        "allenamento-cardio", "allenamento-pesi" -> { allenamentoDayPicker = false; allenamentoTipo = if (route == "allenamento-cardio") it.evoluzione.evo4.ui.sessioni.ManualSessionType.CARDIO else it.evoluzione.evo4.ui.sessioni.ManualSessionType.PESI; allenamentoViewModel.load(); showAllenamento = true }
                         "diario" -> { diarioViewModel.load(); foodChatViewModel.load(); showDiario = true }
                         "altro" -> { altroViewModel.load(); showAltro = true }
                         "misura", "acqua" -> { misuraFocusWater = route == "acqua"; misuraViewModel.load(); showMisura = true }
@@ -1677,6 +1680,7 @@ class MainActivity : ComponentActivity() {
                         val monitorState by sessionMonitorViewModel.state.collectAsState()
                         AllenamentoScreen(currentAllenamento,
                             startWithDayPicker = allenamentoDayPicker,
+                            initialTipo = allenamentoTipo,
                             manualControl = manualControl,
                             sessionsView = sessionsView,
                             manualMessage = manualMessage,
@@ -1787,6 +1791,8 @@ class MainActivity : ComponentActivity() {
                                 // arriva col selettore K3/K4 — intanto
                                 // entrambe aprono Allenamento (mai un tocco morto).
                                 allenamentoDayPicker = route == "allenamento-cambia"
+                                if (route == "allenamento-cardio") allenamentoTipo = it.evoluzione.evo4.ui.sessioni.ManualSessionType.CARDIO
+                                if (route == "allenamento-pesi") allenamentoTipo = it.evoluzione.evo4.ui.sessioni.ManualSessionType.PESI
                                 allenamentoViewModel.load()
                                 showAllenamento = true
                             } else if (route == "diario") {

@@ -65,6 +65,8 @@ fun AllenamentoScreen(
     onMonitorStop: () -> Unit = {},
     /** Lotto 528: aperto da «Cambia programma» in Home = scelta giornata subito visibile. */
     startWithDayPicker: Boolean = false,
+    /** Lotto 871 (K3/K4): tipo preselezionato dalle rotte distinte Dashboard (allenamento-cardio/pesi). */
+    initialTipo: it.evoluzione.evo4.ui.sessioni.ManualSessionType = it.evoluzione.evo4.ui.sessioni.ManualSessionType.PESI,
 ) {
     Scaffold(containerColor = EvoTokens.Bg) { padding ->
         Column(
@@ -128,47 +130,116 @@ fun AllenamentoScreen(
                     Text("Tocca per riprendere", style = MaterialTheme.typography.bodySmall.copy(fontSize = AppDensity.SMALL_SP.sp), color = EvoTokens.Primary, fontWeight = FontWeight.Bold)
                 }
             }
-            if (manualControl != null) {
-                // TRE QUADRATI GRANDI SUBITO (mockup 14): PESI · CARDIO ·
-                // CAMMINATA senza card contenitore ne' titolo sopra.
-                var pendingSquare by remember { mutableStateOf<it.evoluzione.evo4.ui.sessioni.ManualSessionType?>(null) }
-                Row(horizontalArrangement = Arrangement.spacedBy(AppDensity.INNER_GAP_DP.dp)) {
-                    it.evoluzione.evo4.ui.sessioni.manualSquares().forEach { square ->
-                        val isActiveSquare = manualControl.isActive && manualControl.activeType == square.type
-                        Column(
-                            Modifier.weight(1f).clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp))
-                                .background(if (isActiveSquare) EvoTokens.Primary else EvoTokens.SurfaceAlt)
-                                .then(if (square.type == it.evoluzione.evo4.ui.sessioni.ManualSessionType.PESI && !isActiveSquare)
-                                    Modifier.border(1.dp, EvoTokens.Primary, RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)) else Modifier)
-                                .clickable { pendingSquare = square.type }
-                                .padding(vertical = GymHomeLogic.SQUARE_V_PADDING_DP.dp),
-                            horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
-                        ) {
-                            val icon = when (square.iconKey) {
-                                "FitnessCenter" -> Icons.Filled.FitnessCenter
-                                "DirectionsRun" -> Icons.Filled.DirectionsRun
-                                else -> Icons.Filled.DirectionsWalk
-                            }
-                            Icon(icon, contentDescription = square.label,
-                                tint = if (isActiveSquare) EvoTokens.OnPrimary else EvoTokens.Silver,
-                                modifier = Modifier.size(GymHomeLogic.SQUARE_ICON_DP.dp))
-                            Spacer(Modifier.height(6.dp))
-                            // G6: margine interno dichiarato — l'etichetta
-                            // (CAMMINATA) non tocca mai i bordi del quadrato.
-                            Text(square.label, style = MaterialTheme.typography.bodyMedium.copy(fontSize = AppDensity.BODY_SP.sp),
-                                color = if (isActiveSquare) EvoTokens.OnPrimary else EvoTokens.Silver,
-                                fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false,
-                                modifier = Modifier.padding(horizontal = GymHomeLogic.SQUARE_LABEL_H_PADDING_DP.dp))
+            var selectedTipo by remember(initialTipo) { mutableStateOf(initialTipo) }
+            // Lotto 871 (pacchetto K, K3/K4 — mockup 31-34): SELETTORE
+            // A SEGMENTI Pesi/Cardio/Camminata in testa (TipoSelector, sostituisce i
+            // tre quadrati grandi, R19 dichiarato in manifesto) e sotto
+            // UNA scheda del tipo scelto. Il dialogo di conferma e la
+            // scelta PESI libera/giornata restano gli stessi di prima.
+            var pendingSquare by remember { mutableStateOf<it.evoluzione.evo4.ui.sessioni.ManualSessionType?>(null) }
+            val todayIso = remember { java.time.LocalDate.now().toString() }
+            val donePesi = todayCompletedPesi(state, todayIso)
+            Row(horizontalArrangement = Arrangement.spacedBy(AppDensity.INNER_GAP_DP.dp)) {
+                it.evoluzione.evo4.ui.sessioni.ManualSessionType.values().forEach { tipo ->
+                    val selected = selectedTipo == tipo
+                    Column(
+                        Modifier.weight(1f).clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp))
+                            .background(if (selected) EvoTokens.Primary else EvoTokens.SurfaceAlt)
+                            .clickable { selectedTipo = tipo }
+                            .padding(vertical = GymHomeLogic.SQUARE_V_PADDING_DP.dp),
+                        horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
+                    ) {
+                        val icon = when (tipo) {
+                            it.evoluzione.evo4.ui.sessioni.ManualSessionType.PESI -> Icons.Filled.FitnessCenter
+                            it.evoluzione.evo4.ui.sessioni.ManualSessionType.CARDIO -> Icons.Filled.DirectionsRun
+                            it.evoluzione.evo4.ui.sessioni.ManualSessionType.CAMMINATA -> Icons.Filled.DirectionsWalk
                         }
+                        Icon(icon, contentDescription = tipo.name,
+                            tint = if (selected) EvoTokens.OnPrimary else EvoTokens.Silver,
+                            modifier = Modifier.size(GymHomeLogic.SQUARE_ICON_DP.dp))
+                        Spacer(Modifier.height(6.dp))
+                        Text(when (tipo) {
+                            it.evoluzione.evo4.ui.sessioni.ManualSessionType.PESI -> "Pesi"
+                            it.evoluzione.evo4.ui.sessioni.ManualSessionType.CARDIO -> "Cardio"
+                            it.evoluzione.evo4.ui.sessioni.ManualSessionType.CAMMINATA -> "Camminata"
+                        }, style = MaterialTheme.typography.bodyMedium.copy(fontSize = AppDensity.BODY_SP.sp),
+                            color = if (selected) EvoTokens.OnPrimary else EvoTokens.Silver,
+                            fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false,
+                            modifier = Modifier.padding(horizontal = GymHomeLogic.SQUARE_LABEL_H_PADDING_DP.dp))
                     }
                 }
+            }
+            if (manualControl != null) {
                 val liveLines = it.evoluzione.evo4.ui.sessioni.liveSessionLines(
                     manualControl, liveNowSec)
-                liveLines.forEach { line ->
-                    Text(line, style = MaterialTheme.typography.bodyMedium.copy(fontSize = AppDensity.BODY_SP.sp), color = EvoTokens.Primary)
+                if (manualControl.isActive) {
+                    liveLines.forEach { line ->
+                        Text(line, style = MaterialTheme.typography.bodyMedium.copy(fontSize = AppDensity.BODY_SP.sp), color = EvoTokens.Primary)
+                    }
                 }
                 manualMessage?.let {
                     Text(it, style = MaterialTheme.typography.bodySmall.copy(fontSize = AppDensity.SMALL_SP.sp), color = EvoTokens.SilverDim)
+                }
+                // Scheda del tipo scelto (mockup 31-33).
+                when (selectedTipo) {
+                    it.evoluzione.evo4.ui.sessioni.ManualSessionType.PESI -> {
+                        if (donePesi != null && state.active == null) {
+                            Column(
+                                Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.Surface)
+                                    .clickable { onOpenSession(donePesi.session.id) }
+                                    .padding(AppDensity.CARD_PADDING_DP.dp),
+                            ) {
+                                Text("Pesi · fatto oggi ✓", style = MaterialTheme.typography.titleMedium.copy(fontSize = AppDensity.ENTRY_TITLE_SP.sp), color = EvoTokens.Primary, fontWeight = FontWeight.Bold)
+                                pesiDoneRows(donePesi).forEach { line ->
+                                    Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
+                                    Text(line, style = MaterialTheme.typography.bodyMedium.copy(fontSize = AppDensity.BODY_SP.sp), color = EvoTokens.Silver)
+                                }
+                                Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
+                                Text("Dettaglio ›", style = MaterialTheme.typography.bodyMedium.copy(fontSize = AppDensity.BODY_SP.sp), color = EvoTokens.Primary, fontWeight = FontWeight.Bold)
+                            }
+                            // Avvio SECONDARIO a contorno (mockup 31):
+                            // stesso flusso di scelta libera/giornata.
+                            OutlinedButton(onClick = { pendingSquare = it.evoluzione.evo4.ui.sessioni.ManualSessionType.PESI },
+                                modifier = Modifier.fillMaxWidth().height(GymHomeLogic.PROPOSAL_BUTTON_HEIGHT_DP.dp)) {
+                                Text("Avvia una nuova sessione Pesi", color = EvoTokens.Silver, maxLines = 1, softWrap = false)
+                            }
+                        }
+                    }
+                    else -> {
+                        val tipoNome = if (selectedTipo == it.evoluzione.evo4.ui.sessioni.ManualSessionType.CARDIO) "Cardio" else "Camminata"
+                        val activeThis = manualControl.isActive && manualControl.activeType == selectedTipo
+                        val lastRow = lastManualRowFor(
+                            (sessionsView?.manualRows ?: emptyList()) + (sessionsView?.autoRows ?: emptyList()), selectedTipo)
+                        Column(
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.Surface)
+                                .padding(AppDensity.CARD_PADDING_DP.dp),
+                        ) {
+                            Text("$tipoNome · ${if (activeThis) "in corso" else "non ancora oggi"}",
+                                style = MaterialTheme.typography.titleMedium.copy(fontSize = AppDensity.ENTRY_TITLE_SP.sp), color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
+                            if (!activeThis) {
+                                lastRow?.let {
+                                    Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
+                                    Text("Ultima: $it", style = MaterialTheme.typography.bodySmall.copy(fontSize = AppDensity.SMALL_SP.sp), color = EvoTokens.SilverDim)
+                                }
+                            }
+                            Spacer(Modifier.height(AppDensity.CARD_SPACING_DP.dp))
+                            if (activeThis) {
+                                Button(onClick = { onManualStop() },
+                                    modifier = Modifier.fillMaxWidth().height(GymHomeLogic.PROPOSAL_BUTTON_HEIGHT_DP.dp)) {
+                                    Text("Ferma", fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                                }
+                            } else {
+                                // Avvio PRIMARIO pieno (mockup 33): apre
+                                // il dialogo di conferma esistente; con
+                                // un'altra sessione attiva il dialogo
+                                // dichiara il blocco (stesso esito).
+                                Button(onClick = { pendingSquare = selectedTipo },
+                                    modifier = Modifier.fillMaxWidth().height(GymHomeLogic.PROPOSAL_BUTTON_HEIGHT_DP.dp)) {
+                                    Text("Avvia ${tipoNome.lowercase()}", fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                                }
+                            }
+                        }
+                    }
                 }
                 pendingSquare?.let { tapped ->
                     val action = it.evoluzione.evo4.ui.sessioni.squareTapAction(manualControl, tapped)
@@ -246,7 +317,8 @@ fun AllenamentoScreen(
             // Lotto 822 (E75): con una sessione MANUALE attiva la card
             // proposta non viene resa (spec. Nicola 08:04); con seduta
             // palestra attiva resta il blocco E54 (AVVIA disabilitato).
-            (if (manualActive) null else state.theoretical)?.let { theo ->
+            (if (manualActive || selectedTipo != it.evoluzione.evo4.ui.sessioni.ManualSessionType.PESI ||
+                todayCompletedPesi(state, java.time.LocalDate.now().toString()) != null) null else state.theoretical)?.let { theo ->
                 // Card PROPOSTA unica (mockup 14): giornata a rotazione
                 // della scheda attiva, AVVIA grande e «Cambia giornata»
                 // alla pari (G3: stessa altezza, testo su una riga).
@@ -425,7 +497,7 @@ fun AllenamentoScreen(
             // sezioni secondarie (altre giornate, ultime sedute,
             // gestione); «Nascondi ‹» le richiude. Nulla è rimosso:
             // la gestione resta a un tocco in più dal fondo pagina.
-            Text(if (showMore) "Nascondi ‹" else "Altro ›",
+            Text(if (showMore) "Nascondi ‹" else "Tutti gli allenamenti ›",
                 style = MaterialTheme.typography.bodyMedium.copy(fontSize = AppDensity.BODY_SP.sp), color = EvoTokens.Primary,
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.fillMaxWidth().clickable { showMore = !showMore }.padding(vertical = 10.dp),

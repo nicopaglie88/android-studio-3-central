@@ -175,6 +175,57 @@ fun existingSessionForDay(
     .sortedByDescending { it.startedAt ?: it.sessionDate }
     .firstOrNull()
 
+/**
+ * Lotto 871 (pacchetto K, K3/K4 — mockup chat 4 n. 31–34): selettore
+ * tipo in testa e UNA scheda del tipo scelto. Modi dell'azione di
+ * avvio nella scheda: PRIMARIO pieno quando oggi quel tipo non è
+ * ancora fatto (l'unica azione possibile è avviare), SECONDARIO a
+ * contorno quando è già fatto, BLOCCATO finché una seduta è aperta.
+ */
+enum class TipoCardMode { PRIMARIO, SECONDARIO, BLOCCATO }
+
+fun tipoStartMode(doneToday: Boolean, anyActive: Boolean): TipoCardMode = when {
+    anyActive -> TipoCardMode.BLOCCATO
+    doneToday -> TipoCardMode.SECONDARIO
+    else -> TipoCardMode.PRIMARIO
+}
+
+/** Seduta PESI completata OGGI (la più recente), o null: la scheda «fatto oggi». */
+fun todayCompletedPesi(state: AllenamentoState, todayIso: String): SessionRow? =
+    state.recentCompleted.firstOrNull { it.session.sessionDate == todayIso }
+
+/** Durata in minuti tra due istanti ISO; null onesto se assenti o non parsabili. */
+fun sessionDurationMinutes(startedAt: String?, endedAt: String?): Int? {
+    val start = startedAt?.let { runCatching { java.time.Instant.parse(it) }.getOrNull() } ?: return null
+    val end = endedAt?.let { runCatching { java.time.Instant.parse(it) }.getOrNull() } ?: return null
+    val minutes = java.time.Duration.between(start, end).toMinutes()
+    return if (minutes >= 0) minutes.toInt() else null
+}
+
+/**
+ * Righe della scheda PESI fatto-oggi (mockup 31): scheda/giornata,
+ * esercizi e serie, volume, durata, calorie presunte salvate alla
+ * chiusura (E78) quando presenti — mai valori inventati.
+ */
+fun pesiDoneRows(row: SessionRow): List<String> {
+    val s = row.session
+    val rows = mutableListOf<String>()
+    rows += "${row.title} · ${s.exercises.size} esercizi · ${row.progressText}"
+    row.volumeText?.let { rows += it.replaceFirstChar { c -> c.uppercase() } }
+    sessionDurationMinutes(s.startedAt, s.endedAt)?.let { rows += "Durata $it′" }
+    s.presunteTesto?.takeIf { it.isNotBlank() }?.let { rows += it }
+    return rows
+}
+
+/**
+ * Ultima riga nota del tipo dalle righe della vista sessioni
+ * (manuali fuse + automatiche, formato «TIPO hh:mm–hh:mm (…)»):
+ * per Cardio/Camminata la scheda mostra l'ultima sessione registrata
+ * dal canale sessioni, senza inventare misure che quel canale non ha.
+ */
+fun lastManualRowFor(rows: List<String>, type: it.evoluzione.evo4.ui.sessioni.ManualSessionType): String? =
+    rows.lastOrNull { it.startsWith(type.name) }
+
 data class AllenamentoInput(
     val plans: List<WorkoutPlanRecord>,
     val sessions: List<WorkoutSessionRecord>,
