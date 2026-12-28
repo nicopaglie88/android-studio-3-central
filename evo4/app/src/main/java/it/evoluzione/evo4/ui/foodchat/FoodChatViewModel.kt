@@ -42,6 +42,8 @@ data class FoodChatUiState(
     val chatPhotos: List<ChatPhoto> = emptyList(),
     /** Lotto 767 (E49-b): true quando l'ultimo invio testo e' fallito in un esito Gemini dichiarato: la schermata mostra «Riprova». */
     val geminiRetryAvailable: Boolean = false,
+    /** Lotto 816 (E74, T6-21): voci del catalogo personale salvato, per la gestione (rimozione/correzione) nel pannello fonti. */
+    val personalCatalog: List<FoodItemRecord> = emptyList(),
 )
 
 /**
@@ -141,6 +143,7 @@ class FoodChatViewModel(
         photoDeclarations = photos.map { it.declarationText() },
         chatPhotos = photos,
         geminiRetryAvailable = geminiRetryAvailable,
+        personalCatalog = chatFoods,
     )
 
     private suspend fun rebuildCatalog() {
@@ -701,6 +704,26 @@ class FoodChatViewModel(
         if (index !in lines.indices) return
         lines = lines.filterIndexed { i, _ -> i != index }
         _state.value = current()
+    }
+
+    /** Lotto 816 (E74, T6-21): rimuove una voce dal catalogo personale e persiste subito. */
+    fun removePersonalFood(name: String) {
+        val updated = removeChatFood(chatFoods, name)
+        if (updated == chatFoods) return
+        chatFoods = updated
+        store.writeRaw(serializeChatFoods(chatFoods))
+        viewModelScope.launch { rebuildCatalog(); _state.value = current("«$name» rimosso dal tuo catalogo") }
+    }
+
+    /** Lotto 816 (E74, T6-21): corregge i valori per 100 g di una voce del catalogo personale e persiste subito. */
+    fun updatePersonalFood(name: String, kcal: Double?, proteinG: Double?, carbohydrateG: Double?, fatG: Double?) {
+        if (kcal == null || kcal < 0.0) return
+        val corrected = FoodItemRecord(name, 100.0, "g", kcal, proteinG, carbohydrateG, fatG, null, null)
+        val updated = updateChatFood(chatFoods, name, corrected)
+        if (updated == chatFoods) return
+        chatFoods = updated
+        store.writeRaw(serializeChatFoods(chatFoods))
+        viewModelScope.launch { rebuildCatalog(); _state.value = current("Valori di «$name» corretti nel tuo catalogo") }
     }
 
     /** Lotto 748 (E48-b): spunta «salva nel database» sulla riga. */

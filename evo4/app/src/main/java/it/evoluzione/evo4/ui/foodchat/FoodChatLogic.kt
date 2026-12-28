@@ -663,6 +663,55 @@ fun mergeChatFoods(existing: List<FoodItemRecord>, newFoods: List<FoodItemRecord
     return byKey.values.toList()
 }
 
+// ---- Lotto 816 (E74, T6-21): gestione del catalogo personale ----
+// Il catalogo personale (chatFoods) si alimenta dalle conferme ma
+// deve essere GESTIBILE dall'app: rimozione e correzione delle voci
+// dal pannello «Database e fonti». Nome confrontato normalizzato
+// (maiuscole/spazi irrilevanti); voce assente = lista invariata,
+// mai un errore inventato.
+
+/** Rimuove la voce [name] dal catalogo personale; assente = invariato. */
+fun removeChatFood(foods: List<FoodItemRecord>, name: String): List<FoodItemRecord> {
+    val key = normalizeFoodText(name)
+    if (key.isEmpty()) return foods
+    return foods.filter { normalizeFoodText(it.foodName) != key }
+}
+
+/**
+ * Corregge i valori per 100 g della voce [name] con [corrected].
+ * Se i valori cambiano e la voce portava la marca «stima Gemini
+ * confermata», la marca cade: i valori corretti a mano non sono
+ * piu' la stima di Gemini (fratello di T6-16/E71: provenienza
+ * onesta). Voce assente = lista invariata.
+ */
+fun updateChatFood(foods: List<FoodItemRecord>, name: String, corrected: FoodItemRecord): List<FoodItemRecord> {
+    val key = normalizeFoodText(name)
+    if (key.isEmpty()) return foods
+    val per = toPer100(corrected) ?: return foods
+    return foods.map { f ->
+        if (normalizeFoodText(f.foodName) != key) f
+        else {
+            val valuesChanged = f.caloriesKcal != per.caloriesKcal || f.proteinG != per.proteinG ||
+                f.carbohydrateG != per.carbohydrateG || f.fatG != per.fatG
+            val brand = if (valuesChanged && f.brand == "stima Gemini confermata") null else f.brand
+            per.copy(foodName = f.foodName, brand = brand)
+        }
+    }
+}
+
+/** Righe di gestione del catalogo personale per il pannello fonti: nome, valori per 100 g, marca. */
+fun personalCatalogLines(foods: List<FoodItemRecord>): List<String> = foods.map { f ->
+    val per = toPer100(f) ?: f
+    buildString {
+        append(per.foodName)
+        append(" · ${fmtIntIT(per.caloriesKcal ?: 0.0)} kcal/100 g")
+        per.proteinG?.let { append(" · P ${fmtDecIT(it)}") }
+        per.carbohydrateG?.let { append(" · C ${fmtDecIT(it)}") }
+        per.fatG?.let { append(" · G ${fmtDecIT(it)}") }
+        per.brand?.takeIf { it.isNotEmpty() }?.let { append(" · $it") }
+    }
+}
+
 // ---- Passo 484: riconoscimento del PASTO dal testo della chat + pannello fonti ----
 
 /** Parole chiave pasto (forma normalizzata) -> codice pasto, dalla piu' lunga alla piu' corta. */

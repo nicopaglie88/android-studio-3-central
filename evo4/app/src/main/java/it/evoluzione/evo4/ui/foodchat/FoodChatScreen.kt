@@ -98,6 +98,10 @@ fun FoodChatCard(
     // il chiamante aggiorna il pasto fissato, analisi e «Salva»
     // seguono il nuovo pasto.
     onFixedMealChange: (String) -> Unit = {},
+    // Lotto 816 (E74, T6-21): gestione del catalogo personale dal
+    // pannello «Database e fonti» (rimozione/correzione voci).
+    onRemovePersonalFood: (String) -> Unit = {},
+    onUpdatePersonalFood: (String, Double?, Double?, Double?, Double?) -> Unit = { _, _, _, _, _ -> },
 ) {
     var text by remember { mutableStateOf("") }
     var mealType by remember { mutableStateOf("lunch") }
@@ -597,6 +601,54 @@ fun FoodChatCard(
             fontWeight = FontWeight.Bold, modifier = Modifier.clickable { showSources = !showSources })
         sourcesPanelLines(showSources, state.historySyncText).forEach { line ->
             Text(line, style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
+        }
+        // Lotto 816 (E74, T6-21): gestione del catalogo personale —
+        // SOLO dentro il pannello fonti aperto (I-DIA-05), mai nel
+        // percorso di inserimento. Tap su una voce = dialogo con
+        // valori per 100 g correggibili e rimozione della voce.
+        if (showSources && state.personalCatalog.isNotEmpty()) {
+            var editingFood by remember { mutableStateOf<it.evoluzione.evo4.data.model.FoodItemRecord?>(null) }
+            Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
+            Text("I tuoi alimenti salvati (${state.personalCatalog.size}) — tocca una voce per correggerla o rimuoverla",
+                style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
+            personalCatalogLines(state.personalCatalog).forEachIndexed { idx, line ->
+                Text(line, style = MaterialTheme.typography.bodySmall, color = EvoTokens.Primary,
+                    modifier = Modifier.clickable { editingFood = state.personalCatalog[idx] })
+            }
+            editingFood?.let { food ->
+                var kcalText by remember(food) { mutableStateOf(food.caloriesKcal?.toString()?.replace('.', ',') ?: "") }
+                var proteinText by remember(food) { mutableStateOf(food.proteinG?.toString()?.replace('.', ',') ?: "") }
+                var carbsText by remember(food) { mutableStateOf(food.carbohydrateG?.toString()?.replace('.', ',') ?: "") }
+                var fatText by remember(food) { mutableStateOf(food.fatG?.toString()?.replace('.', ',') ?: "") }
+                AlertDialog(
+                    onDismissRequest = { editingFood = null },
+                    title = { Text(food.foodName) },
+                    text = {
+                        Column {
+                            Text("Valori per 100 g", style = MaterialTheme.typography.bodySmall)
+                            OutlinedTextField(value = kcalText, onValueChange = { kcalText = it },
+                                label = { Text("kcal") }, singleLine = true)
+                            OutlinedTextField(value = proteinText, onValueChange = { proteinText = it },
+                                label = { Text("Proteine (g)") }, singleLine = true)
+                            OutlinedTextField(value = carbsText, onValueChange = { carbsText = it },
+                                label = { Text("Carboidrati (g)") }, singleLine = true)
+                            OutlinedTextField(value = fatText, onValueChange = { fatText = it },
+                                label = { Text("Grassi (g)") }, singleLine = true)
+                        }
+                    },
+                    confirmButton = {
+                        TextButton(onClick = {
+                            onUpdatePersonalFood(food.foodName, num(kcalText), num(proteinText), num(carbsText), num(fatText))
+                            editingFood = null
+                        }) { Text("Salva correzione") }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = {
+                            onRemovePersonalFood(food.foodName)
+                            editingFood = null
+                        }) { Text("Rimuovi voce") }
+                    })
+            }
         }
     }
 }

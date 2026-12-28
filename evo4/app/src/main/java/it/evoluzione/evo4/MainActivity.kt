@@ -1496,6 +1496,8 @@ class MainActivity : ComponentActivity() {
                             onFoodChatManual = { idx, k, pr, c, f -> foodChatViewModel.setManualValues(idx, k, pr, c, f) },
                             onFoodChatRemove = { foodChatViewModel.removeLine(it) },
                             onFoodChatRemovePhoto = { foodChatViewModel.removePhoto(it) },
+                            onFoodChatRemovePersonalFood = { foodChatViewModel.removePersonalFood(it) },
+                            onFoodChatUpdatePersonalFood = { name, k, p, c, f -> foodChatViewModel.updatePersonalFood(name, k, p, c, f) },
                             onFoodChatConfirm = { foodChatViewModel.confirm(it) },
                             onFoodChatSearchWeb = { foodChatViewModel.searchWeb(it) },
                             onFoodChatToggleSaveToDb = { foodChatViewModel.toggleSaveToDb(it) },

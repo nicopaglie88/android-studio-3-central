@@ -78,6 +78,9 @@ fun DiarioScreen(
     onFoodChatRejectWeb: (Int) -> Unit = {},
     onFoodChatSelectWeb: (Int, Int) -> Unit = { _, _ -> },
     onFoodChatRemovePhoto: (Int) -> Unit = {},
+    // Lotto 816 (E74, T6-21): gestione catalogo personale dalla card chat.
+    onFoodChatRemovePersonalFood: (String) -> Unit = {},
+    onFoodChatUpdatePersonalFood: (String, Double?, Double?, Double?, Double?) -> Unit = { _, _, _, _, _ -> },
     itemSearchState: DiarioItemSearchState? = null,
     onItemSearch: (String) -> Unit = {},
     onItemSelectResult: (Int, Boolean, Double?) -> Unit = { _, _, _ -> },
@@ -286,6 +289,8 @@ fun DiarioScreen(
                         onRejectWeb = onFoodChatRejectWeb,
                         onSelectWebProposal = onFoodChatSelectWeb,
                         onRemovePhoto = onFoodChatRemovePhoto,
+                        onRemovePersonalFood = onFoodChatRemovePersonalFood,
+                        onUpdatePersonalFood = onFoodChatUpdatePersonalFood,
                         fixedMealType = panelMeal,
                         // Lotto 661: cambio pasto dall'elenco a
                         // scomparsa nel pannello — il pannello resta
