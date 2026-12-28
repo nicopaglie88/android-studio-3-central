@@ -84,7 +84,7 @@ jobs:
           cp evo4-${{ github.run_number }}-${GITHUB_SHA::7}.tar.part-* ../builds-wt/builds/
           git -C ../builds-wt add builds/
           git -C ../builds-wt commit -m "Build cifrata evo4-${{ github.run_number }} (${GITHUB_SHA::7})"
-          git -C ../builds-wt push origin builds
+          git -C ../builds-wt push origin HEAD:builds
        
   screenshot-tests:
     needs: build
