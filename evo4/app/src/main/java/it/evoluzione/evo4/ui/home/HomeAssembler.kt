@@ -253,6 +253,8 @@ fun assembleHome(input: HomeWeekInput): HomeState {
             fatGoalG = input.settings.fatGoalG,
             // Lotto 847 (E78): sedute locali -> righe dettaglio Dashboard.
             daySessions = input.planSessions,
+            // Lotto 869 (K6): obiettivo passi vero dalle Impostazioni.
+            stepGoal = input.settings.stepGoal,
         )
     } else {
         val selSnap = input.selectedSnapshot
@@ -282,6 +284,8 @@ fun assembleHome(input: HomeWeekInput): HomeState {
             selectedIso = selectedIso,
             // Lotto 847 (E78): righe dettaglio anche per il giorno scelto.
             daySessions = input.planSessions,
+            // Lotto 869 (K6): obiettivo passi vero dalle Impostazioni.
+            stepGoal = input.settings.stepGoal,
         )
     }
     return base.copy(trend = trend, morning = morning, dashboard = dashboard)

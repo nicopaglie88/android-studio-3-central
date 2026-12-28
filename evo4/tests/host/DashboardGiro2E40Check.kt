@@ -20,14 +20,21 @@ fun main() {
     ck742(DashboardLogic.HEALTH_ROW_TOP_DP == 2, "margine righe salute 2: ${DashboardLogic.HEALTH_ROW_TOP_DP}")
     ck742(DashboardLogic.BILANCIO_SPACER_DP == 2, "spacer Bilancio 2: ${DashboardLogic.BILANCIO_SPACER_DP}")
     val budget = DashboardLogic.facadeBudgetDp()
-    ck742(budget == 425, "budget facciata giro 2 = 425 dp (era 460): $budget")
+    // Lotto 869 (K5/K7): budget ricalcolato sulla struttura nuova —
+    // sparkline fuori (−11) ma tessera Minuti a tre righe separate
+    // (+52): 466 dp dichiarati, sempre sotto il bersaglio 600.
+    ck742(budget == 466, "budget facciata dopo K5/K7 = 466 dp (giro 2: 425): $budget")
     ck742(budget <= DashboardLogic.ONE_SCREEN_TARGET_DP, "sotto il bersaglio piano unico")
     val screen = File("app/src/main/java/it/evoluzione/evo4/ui/home/DashboardScreen.kt").readText()
-    ck742(screen.split("fontSize = 22.sp").size - 1 == 2, "valori Peso e tessere a 22sp")
+    // Lotto 869 (K6): struttura unica StatTile — il valore a 22sp e'
+    // definito UNA volta e vale per Peso/Passi/Distanza.
+    ck742(screen.split("fontSize = 22.sp").size - 1 == 1, "valori tessere uniformi a 22sp (struttura unica K6)")
     // Aggiornato lotto 790 (check obsoleto dichiarato): dal lotto 768
     // le icone Minuti usano la costante MINUTES_ICON_DP (18), non piu'
     // il letterale 20.dp — l'asserzione sul letterale era rossa a HEAD.
-    ck742(screen.split("DashboardLogic.MINUTES_ICON_DP").size - 1 == 3, "icone Minuti dalla costante MINUTES_ICON_DP")
+    // Lotto 869 (K7): le tre righe Minuti passano dalla sola
+    // MinutesRow — la costante icona e' usata una volta, per tutte.
+    ck742(screen.split("DashboardLogic.MINUTES_ICON_DP").size - 1 == 1, "icone Minuti dalla costante MINUTES_ICON_DP (riga unica K7)")
     ck742(screen.contains("DashboardLogic.intakeObjectiveText"), "riga Assunte/Obiettivo conservata")
     ck742(screen.contains("DashboardLogic.sleepHealthLines"), "righe Sonno-Salute conservate")
     ck742(DashboardLogic.BALANCE_CELL_LABELS == listOf("Consumate", "Presunte"), "celle Bilancio invariate")

@@ -142,6 +142,10 @@ data class DashboardSummary(
     val restingHrBpm: Double? = null,
     val hrvMs: Double? = null,
     val spo2Pct: Double? = null,
+    /** Lotto 869 (K6): passi del giorno in vista e obiettivo passi
+     *  dalle Impostazioni, per la riga di contesto uniforme Passi. */
+    val stepsToday: Double? = null,
+    val stepsGoal: Int = 10_000,
 )
 
 data class HomeDashboard(
@@ -327,6 +331,10 @@ fun buildDashboard(
      *  ATTIVITA' (vedi [dashboardDaySessionRows]); default vuoto =
      *  nessuna riga, comportamento precedente invariato. */
     daySessions: List<WorkoutSessionRecord> = emptyList(),
+    /** Lotto 869 (K6): obiettivo passi dalle Impostazioni di Nicola
+     *  (EvoSettings.stepGoal); il default e' il default dichiarato
+     *  delle Impostazioni, mai un valore inventato in facciata. */
+    stepGoal: Int = 10_000,
 ): HomeDashboard {
     // Vista di un altro giorno: solo i valori di quel giorno esatto.
     val exactDate: String? = if (selectedIso != todayIso) selectedIso else null
@@ -653,6 +661,8 @@ fun buildDashboard(
             restingHrBpm = dayOf("resting_hr_bpm")?.value,
             hrvMs = dayOf("hrv_ms")?.value,
             spo2Pct = dayOf("spo2_percent")?.value,
+            stepsToday = steps?.value,
+            stepsGoal = stepGoal,
         ),
     )
 }

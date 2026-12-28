@@ -762,6 +762,10 @@ class MainActivity : ComponentActivity() {
                     when (route) {
                         "dashboard" -> { viewModel.load(); showDashboard = true }
                         "allenamento" -> { allenamentoDayPicker = false; allenamentoViewModel.load(); showAllenamento = true }
+                        // Lotto 869 (K7): rotte distinte Cardio/Pesi dai
+                        // Minuti attivi Dashboard — aprono Allenamento
+                        // (preselezione del tipo col selettore K3/K4).
+                        "allenamento-cardio", "allenamento-pesi" -> { allenamentoDayPicker = false; allenamentoViewModel.load(); showAllenamento = true }
                         "diario" -> { diarioViewModel.load(); foodChatViewModel.load(); showDiario = true }
                         "altro" -> { altroViewModel.load(); showAltro = true }
                         "misura", "acqua" -> { misuraFocusWater = route == "acqua"; misuraViewModel.load(); showMisura = true }
@@ -1777,7 +1781,11 @@ class MainActivity : ComponentActivity() {
                             }
                         }, onCardClick = { route ->
                             val kind = DetailKind.fromRoute(route)
-                            if (route == "allenamento" || route == "allenamento-cambia") {
+                            if (route in setOf("allenamento", "allenamento-cambia", "allenamento-cardio", "allenamento-pesi")) {
+                                // Lotto 869 (K7): rotte distinte Cardio/Pesi
+                                // dalla Dashboard; la preselezione del tipo
+                                // arriva col selettore K3/K4 — intanto
+                                // entrambe aprono Allenamento (mai un tocco morto).
                                 allenamentoDayPicker = route == "allenamento-cambia"
                                 allenamentoViewModel.load()
                                 showAllenamento = true

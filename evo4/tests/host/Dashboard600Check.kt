@@ -25,6 +25,9 @@ fun main() {
     // lotto 727 (macro fuori dalla facciata Dashboard, restano nel
     // Diario) — resta la barra VS dalle costanti di budget.
     ck600(screen.contains("DashboardLogic.VS_BAR_HEIGHT_DP.dp"), "barre interne dalle costanti di budget")
-    ck600(screen.contains("DashboardLogic.SPARK_HEIGHT_DP.dp") && screen.contains("DashboardLogic.HEALTH_ROW_TOP_DP.dp"), "sparkline e righe salute dalle costanti di budget")
+    // Lotto 869 (K5): la sparkline Peso e' FUORI dalla Dashboard per
+    // direttiva di Nicola (variazione scritta al suo posto) — resta
+    // l'asserzione sulle righe salute dalle costanti di budget.
+    ck600(!screen.contains("SparkCanvas") && screen.contains("DashboardLogic.HEALTH_ROW_TOP_DP.dp"), "K5: niente sparkline in Dashboard; righe salute dalle costanti di budget")
     println("Dashboard600Check OK: budget facciata $budget dp (596: ~721 dp)")
 }

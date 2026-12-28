@@ -1,6 +1,5 @@
 package it.evoluzione.evo4.ui.home
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -19,10 +18,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -154,77 +151,44 @@ fun DashboardScreen(
         val attivita = dash?.sections?.firstOrNull { it.title == "ATTIVITÀ" }
         Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max),
             horizontalArrangement = Arrangement.spacedBy(DashboardLogic.GRID_GAP_DP.dp)) {
-            Column(
-                Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(DashboardLogic.TILE_RADIUS_DP.dp)).background(EvoTokens.Surface)
-                    .border(1.dp, EvoTokens.Divider, RoundedCornerShape(DashboardLogic.TILE_RADIUS_DP.dp))
-                    .clickable { onNavigate(DashboardLogic.tapRouteFor(DashboardLogic.Block.WEIGHT)) }.padding(DashboardLogic.TILE_PADDING_DP.dp),
-            ) {
-                Text("PESO", style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 1.3.sp),
-                    color = EvoTokens.SilverDim, fontWeight = FontWeight.Bold)
-                Text(corpo?.big?.getOrNull(0)?.valueText ?: "N/D",
-                    style = MaterialTheme.typography.titleLarge.copy(fontSize = 22.sp), color = Color.White, fontWeight = FontWeight.ExtraBold)
-                val spark = sum?.weightSpark
-                if (spark != null && spark.available) {
-                    SparkCanvas(spark)
-                    val chip = DashboardLogic.weightDeltaChipText(spark)
-                    val chipKind = DashboardLogic.weightDeltaChipKind(spark)
-                    if (chip != null && chipKind != null) {
-                        val chipColor = when (chipKind) {
-                            DashboardLogic.WeightChipKind.DROP -> EvoTokens.Primary
-                            DashboardLogic.WeightChipKind.RISE -> EvoTokens.Danger
-                            DashboardLogic.WeightChipKind.FLAT -> EvoTokens.SilverDim
-                        }
-                        val chipBg = when (chipKind) {
-                            DashboardLogic.WeightChipKind.DROP -> Color(0xFF123B2A)
-                            DashboardLogic.WeightChipKind.RISE -> Color(0xFF3B2323)
-                            DashboardLogic.WeightChipKind.FLAT -> Color(0xFF2A2F36)
-                        }
-                        Text(chip, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold,
-                            color = chipColor, maxLines = 1, softWrap = false,
-                            modifier = Modifier.padding(top = 3.dp).clip(RoundedCornerShape(8.dp))
-                                .background(chipBg).padding(horizontal = 6.dp, vertical = 2.dp))
-                    }
-                }
-            }
-            StatTile("PASSI", attivita?.big?.getOrNull(0)?.valueText ?: "N/D",
-                DashboardLogic.tapRouteFor(DashboardLogic.Block.STEPS), onNavigate, Modifier.weight(1f))
-            StatTile("DISTANZA", attivita?.big?.getOrNull(1)?.valueText ?: "N/D",
-                DashboardLogic.tapRouteFor(DashboardLogic.Block.DISTANCE), onNavigate, Modifier.weight(1f))
+            // Lotto 869 (K5/K6, mockup 35): NIENTE sparkline nel Peso
+            // (illeggibile e coperta, diagnosi chat 6 sulla 1075) —
+            // le tre tessere hanno UNA sola struttura: etichetta,
+            // valore con unita' piccola, riga di contesto (Peso =
+            // variazione 7 giorni scritta; Passi = obiettivo con
+            // check; Distanza = «oggi»).
+            StatTile(StatTileSpec("PESO", corpo?.big?.getOrNull(0)?.valueText ?: "N/D",
+                DashboardTilesLogic.weightContextText(sum?.weightSpark),
+                DashboardLogic.tapRouteFor(DashboardLogic.Block.WEIGHT)), onNavigate, Modifier.weight(1f))
+            StatTile(StatTileSpec("PASSI", attivita?.big?.getOrNull(0)?.valueText ?: "N/D",
+                DashboardTilesLogic.stepsContextText(sum?.stepsToday, sum?.stepsGoal ?: 10_000),
+                DashboardLogic.tapRouteFor(DashboardLogic.Block.STEPS)), onNavigate, Modifier.weight(1f))
+            StatTile(StatTileSpec("DISTANZA", attivita?.big?.getOrNull(1)?.valueText ?: "N/D",
+                DashboardTilesLogic.DISTANCE_CONTEXT_TEXT,
+                DashboardLogic.tapRouteFor(DashboardLogic.Block.DISTANCE)), onNavigate, Modifier.weight(1f))
         }
         // ---- MINUTI ATTIVI a tutta larghezza ----
+        // Lotto 869 (K7, mockup 35): tre RIGHE SEPARATE, ognuna con
+        // la sua destinazione — Cardio -> attivita' cardio, Pesi ->
+        // attivita' pesi (rotte distinte in DashboardLogic; sulla
+        // 1075 entrambe finivano sulla scheda PESI); l'etichetta e
+        // le Ore attive sono inerti, come chiesto da Nicola.
         Column(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(DashboardLogic.TILE_RADIUS_DP.dp)).background(EvoTokens.Surface)
                 .border(1.dp, EvoTokens.Divider, RoundedCornerShape(DashboardLogic.TILE_RADIUS_DP.dp))
-                .clickable { onNavigate(DashboardLogic.tapRouteFor(DashboardLogic.Block.ACTIVE_MINUTES)) }
                 .padding(DashboardLogic.TILE_PADDING_DP.dp),
         ) {
             Text("MINUTI ATTIVI", style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 1.3.sp),
                 color = Color(0xFFE8B54D), fontWeight = FontWeight.Bold, maxLines = 1)
-            // Lotto 768 (E50, quadro C.1): tre gruppi a peso uguale,
-            // niente freccia in coda (rimozione dichiarata nel
-            // manifesto 768-769; la tessera resta toccabile) — il
-            // terzo valore «Ore attive» non viene piu' tagliato.
-            Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(DashboardLogic.MINUTES_ROW_GAP_DP.dp)) {
-                Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Icon(Icons.Filled.Favorite, contentDescription = "Cardio", tint = Color(0xFFE5484D), modifier = Modifier.size(DashboardLogic.MINUTES_ICON_DP.dp))
-                    Text("Cardio ${DashboardLogic.minutesText(sum?.cardioMin)}",
-                        style = MaterialTheme.typography.bodyMedium, color = Color.White, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
-                }
-                Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Icon(Icons.Filled.FitnessCenter, contentDescription = "Pesi", tint = Color(0xFF2FCE7E), modifier = Modifier.size(DashboardLogic.MINUTES_ICON_DP.dp))
-                    Text("Pesi ${DashboardLogic.minutesText(sum?.strengthMin)}",
-                        style = MaterialTheme.typography.bodyMedium, color = Color.White, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
-                }
-                Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Icon(Icons.Filled.DirectionsWalk, contentDescription = "Ore attive", tint = EvoTokens.Silver, modifier = Modifier.size(DashboardLogic.MINUTES_ICON_DP.dp))
-                    Text(DashboardLogic.activeHoursText(sum?.activeTotalMin),
-                        style = MaterialTheme.typography.bodyMedium, color = Color.White, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
-                }
-            }
+            MinutesRow(Icons.Filled.Favorite, Color(0xFFE5484D),
+                "Cardio ${DashboardLogic.minutesText(sum?.cardioMin)}",
+                DashboardTilesLogic.minutesRowRoute(DashboardTilesLogic.MinutesRow.CARDIO), onNavigate)
+            MinutesRow(Icons.Filled.FitnessCenter, Color(0xFF2FCE7E),
+                "Pesi ${DashboardLogic.minutesText(sum?.strengthMin)}",
+                DashboardTilesLogic.minutesRowRoute(DashboardTilesLogic.MinutesRow.PESI), onNavigate)
+            MinutesRow(Icons.Filled.DirectionsWalk, EvoTokens.Silver,
+                "Ore attive ${DashboardLogic.activeHoursText(sum?.activeTotalMin)}",
+                DashboardTilesLogic.minutesRowRoute(DashboardTilesLogic.MinutesRow.ACTIVE_HOURS), onNavigate)
         }
         Spacer(Modifier.weight(1f))
         // ---- SONNO · SALUTE a tutta larghezza: due righe piene ----
@@ -254,44 +218,54 @@ private fun BalanceCell(label: String, valueKcal: Double?, modifier: Modifier = 
     }
 }
 
+/** Lotto 869 (K6): dati di una tessera statistica uniforme. */
+private data class StatTileSpec(val label: String, val value: String, val context: String, val route: String)
+
 @Composable
-private fun StatTile(label: String, value: String, route: String, onNavigate: (String) -> Unit, modifier: Modifier = Modifier) {
+private fun StatTile(spec: StatTileSpec, onNavigate: (String) -> Unit, modifier: Modifier = Modifier) {
+    // Lotto 869 (K6): struttura UNICA per Peso/Passi/Distanza —
+    // etichetta, valore su una riga con unita' piu' piccola, riga
+    // di contesto sotto; allineamento in testa per tutte e tre
+    // (sostituisce la centratura del lotto 807, legata alla vecchia
+    // tessera Peso con sparkline: rimozione dichiarata in manifesto).
+    val (valuePart, unitPart) = DashboardTilesLogic.statValueParts(spec.value)
     Column(
         modifier.fillMaxHeight().clip(RoundedCornerShape(DashboardLogic.TILE_RADIUS_DP.dp)).background(EvoTokens.Surface)
             .border(1.dp, EvoTokens.Divider, RoundedCornerShape(DashboardLogic.TILE_RADIUS_DP.dp))
-            .clickable { onNavigate(route) }.padding(DashboardLogic.TILE_PADDING_DP.dp),
-        // Lotto 807 (E68, V4-07): la riga statistiche e' ad altezza
-        // forzata (tessera Peso con sparkline+chip); il contenuto
-        // corto di Passi/Distanza si CENTRA in verticale invece di
-        // lasciare ~40% di vuoto tutto sotto il valore.
-        verticalArrangement = Arrangement.Center,
+            .clickable { onNavigate(spec.route) }.padding(DashboardLogic.TILE_PADDING_DP.dp),
     ) {
-        Text(label, style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 1.3.sp),
+        Text(spec.label, style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 1.3.sp),
             color = EvoTokens.SilverDim, fontWeight = FontWeight.Bold)
-        Text(value, style = MaterialTheme.typography.titleLarge.copy(fontSize = 22.sp), color = Color.White, fontWeight = FontWeight.ExtraBold, maxLines = 1,
-            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+        Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(valuePart, style = MaterialTheme.typography.titleLarge.copy(fontSize = 22.sp), color = Color.White, fontWeight = FontWeight.ExtraBold, maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            if (unitPart != null) {
+                Text(unitPart, style = MaterialTheme.typography.bodyMedium, color = EvoTokens.SilverDim, fontWeight = FontWeight.Bold, maxLines = 1)
+            }
+        }
+        Text(spec.context, style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim, maxLines = 1,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            modifier = Modifier.padding(top = 3.dp))
     }
 }
 
 @Composable
-private fun SparkCanvas(spark: WeekSparkline) {
-    Canvas(Modifier.fillMaxWidth().height(DashboardLogic.SPARK_HEIGHT_DP.dp).padding(top = 4.dp)) {
-        val w = size.width; val h = size.height
-        val xs = spark.slots.indices.map { i -> if (spark.slots.size <= 1) w / 2 else w * i / (spark.slots.size - 1) }
-        for (seg in spark.segments) {
-            for (j in 0 until seg.size - 1) {
-                val a = seg[j]; val b = seg[j + 1]
-                val ya = spark.normalizedY[a] ?: continue; val yb = spark.normalizedY[b] ?: continue
-                drawLine(color = Color(0xFF4DA3E8),
-                    start = Offset(xs[a], h - (ya * h).toFloat()),
-                    end = Offset(xs[b], h - (yb * h).toFloat()),
-                    strokeWidth = 2.2.dp.toPx(), cap = StrokeCap.Round)
-            }
-        }
-        spark.slots.indices.forEach { i ->
-            val y = spark.normalizedY[i] ?: return@forEach
-            drawCircle(color = Color(0xFF4DA3E8), radius = 2.4.dp.toPx(),
-                center = Offset(xs[i], h - (y * h).toFloat()))
+private fun MinutesRow(icon: androidx.compose.ui.graphics.vector.ImageVector, tint: Color,
+    text: String, route: String?, onNavigate: (String) -> Unit) {
+    // Lotto 869 (K7): riga separata della tessera Minuti attivi;
+    // route null = riga inerte (Ore attive), nessun tocco morto.
+    // Icona decorativa: il testo accanto la descrive (contentDescription null).
+    Row(
+        Modifier.fillMaxWidth().padding(top = DashboardTilesLogic.MINUTES_ROW_TOP_DP.dp)
+            .then(if (route != null) Modifier.clickable { onNavigate(route) } else Modifier),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(DashboardLogic.MINUTES_ICON_DP.dp))
+        Text(text, style = MaterialTheme.typography.bodyMedium, color = Color.White, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+        if (route != null) {
+            Spacer(Modifier.weight(1f))
+            Text("›", style = MaterialTheme.typography.titleMedium, color = EvoTokens.Primary, fontWeight = FontWeight.Bold)
         }
     }
 }

@@ -197,9 +197,13 @@ object DashboardLogic {
         // Minuti con icone a 20 (era 22) nella formula.
         val bilancio = BILANCIO_V_PADDING_DP * 2 + 16 + 40 +
             (5 + VS_BAR_HEIGHT_DP) + 16 + 36
-        val rowWeightSteps = TILE_PADDING_DP * 2 + 16 + 22 +
-            (3 + SPARK_HEIGHT_DP) + (3 + 18)
-        val rowMinutesHealth = (TILE_PADDING_DP * 2 + 16 + 20) +
+        // Lotto 869 (K6): riga statistiche uniforme — etichetta 16 +
+        // valore 22 + riga di contesto (3+18); la sparkline e la chip
+        // del Peso (K5) non occupano piu' spazio in facciata.
+        val rowWeightSteps = TILE_PADDING_DP * 2 + 16 + 22 + (3 + 18)
+        // Lotto 869 (K7): tessera Minuti = etichetta 16 + TRE righe
+        // separate (margine MINUTES_ROW_TOP_DP + riga 20 ciascuna).
+        val rowMinutesHealth = (TILE_PADDING_DP * 2 + 16 + 3 * (DashboardTilesLogic.MINUTES_ROW_TOP_DP + 20)) +
             (TILE_PADDING_DP * 2 + 16 + 2 * (HEALTH_ROW_TOP_DP + 18))
         return 28 + 44 + bilancio + rowWeightSteps + rowMinutesHealth +
             SECTION_GAP_DP * 5 + PAGE_V_PADDING_DP * 2 + DASHBOARD_CLEARANCE_SPACER_DP
@@ -358,4 +362,78 @@ object DashboardLogic {
         Block.ACTIVE_MINUTES -> "allenamento"
         Block.HEALTH_SLEEP -> "andamento"
     }
+}
+
+/**
+ * Pacchetto K (lotto 869): logica pura delle tessere Dashboard
+ * K5/K6/K7 — oggetto separato per non appesantire DashboardLogic
+ * (TooManyFunctions) e per tenere insieme le regole del pacchetto.
+ */
+object DashboardTilesLogic {
+// ---- Pacchetto K (2026-12-28, scheda Registro unico n. 1) ----
+
+/**
+ * K5 (mockup 35 chat 4; diagnosi chat 6 sulla 1075: sparkline
+ * ~15 px, tagliata e coperta dalla pillola): la variazione peso
+ * 7 giorni come TESTO leggibile — «−0,4 kg in 7 giorni»,
+ * «+0,9 kg in 7 giorni», «0 kg in 7 giorni» (pari senza segno,
+ * soglia ±0,05 come la chip). Storico scarso = null onesto.
+ */
+fun weightVariationText(spark: WeekSparkline?): String? {
+    val d = spark?.takeIf { it.available }?.deltaKg?.let { kotlin.math.round(it * 10) / 10 } ?: return null
+    val sign = when { d > 0.05 -> "+"; d < -0.05 -> "−"; else -> "" }
+    val absText = kotlin.math.abs(d).toString().replace('.', ',')
+        .let { if (it.contains(',')) it.trimEnd('0').trimEnd(',') else it }
+    return "$sign$absText kg in 7 giorni"
+}
+
+/** Riga di contesto della tessera Peso: variazione scritta o «—». */
+fun weightContextText(spark: WeekSparkline?): String = weightVariationText(spark) ?: "—"
+
+/**
+ * K6: scrittura uniforme delle tre tessere — il valore sta su
+ * UNA riga e l'unita' si rende piu' piccola accanto: qui si
+ * separano valore e unita' dai testi metrici esistenti
+ * («89,7 kg» -> 89,7|kg; «19.982» -> 19.982|nessuna;
+ * «13,9 km» -> 13,9|km; «N/D» intatto).
+ */
+fun statValueParts(valueText: String): Pair<String, String?> {
+    val parts = valueText.trim().split(" ")
+    return if (parts.size == 2) parts[0] to parts[1] else valueText to null
+}
+
+/**
+ * K6: riga di contesto Passi = obiettivo dalle Impostazioni,
+ * con «✓» SOLO se raggiunto oggi; passi assenti = «—» (mai
+ * l'obiettivo presentato come dato di un altro giorno).
+ */
+fun stepsContextText(stepsToday: Double?, goal: Int): String = when {
+    stepsToday == null -> "—"
+    stepsToday >= goal -> "obiettivo ${fmtIntIT(goal.toDouble())} ✓"
+    else -> "obiettivo ${fmtIntIT(goal.toDouble())}"
+}
+
+/** K6: riga di contesto Distanza (mockup 35). */
+const val DISTANCE_CONTEXT_TEXT: String = "oggi"
+
+/** Margine sopra ogni riga della tessera Minuti attivi (K7). */
+const val MINUTES_ROW_TOP_DP: Int = 4
+
+/** K7: le tre righe separate della tessera Minuti attivi. */
+enum class MinutesRow { CARDIO, PESI, ACTIVE_HOURS }
+
+/**
+ * K7 (difetto provato dalla chat 6 sulla 1075: «Cardio 129′»
+ * apriva la scheda PESI perche' le righe condividevano la
+ * destinazione della tessera): ogni riga ha la SUA rotta;
+ * le ore attive restano inerti (null = nessuna destinazione),
+ * come chiesto da Nicola («le ore attive ci stanno come sono»).
+ * La preselezione del tipo dentro Allenamento arriva col
+ * selettore K3/K4; MainActivity intanto apre Allenamento.
+ */
+fun minutesRowRoute(row: MinutesRow): String? = when (row) {
+    MinutesRow.CARDIO -> "allenamento-cardio"
+    MinutesRow.PESI -> "allenamento-pesi"
+    MinutesRow.ACTIVE_HOURS -> null
+}
 }
