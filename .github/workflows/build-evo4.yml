@@ -38,11 +38,13 @@ jobs:
           EVO4_KEYSTORE_PASSWORD: ${{ secrets.EVO4_KEYSTORE_PASSWORD }}
           EVO4_KEY_PASSWORD: ${{ secrets.EVO4_KEY_PASSWORD }}
         run: gradle :app:assembleDebug --console=plain
-      - name: Publish APK as release asset
-        working-directory: ${{ github.workspace }}
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh release create evo4-${{ github.run_number }} evo4/app/build/outputs/apk/debug/app-debug.apk --title EVO4-${{ github.run_number }} --notes Build-automatica-EVO4-4.0-APK-debug
+            - name: Upload APK as CI artifact
+          uses: actions/upload-artifact@v4
+        with:
+          name: evo4-apk-${{ github.run_number }}
+          path: evo4/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
   screenshot-tests:
     needs: build
     runs-on: ubuntu-latest
