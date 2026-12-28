@@ -117,6 +117,25 @@ class DiarioViewModel(
                 _state.value?.date, today.toString(), loadedDateIso)) {
             load(today)
         }
+        // Lotto 827 (E76, voce chat 1 2026-12-28 09:14): alla
+        // riapertura del Diario si scaricano i pasti di OGGI dal
+        // remoto — cosi' un pasto scritto su Neon dalla chat
+        // collegata compare senza attendere la sync periodica.
+        refreshMealsFromRemote()
+    }
+
+    /**
+     * Sync pasti di oggi dal remoto (idempotente in EvoRepository:
+     * dedup su UUID backend / externalRequestId, nessun duplicato,
+     * nessuno storico scaricato). Un errore di rete NON rompe la
+     * vista: restano i dati locali gia' in Room e la sync successiva
+     * riprova — mai un'eccezione verso la UI, mai un dato inventato.
+     */
+    fun refreshMealsFromRemote() {
+        viewModelScope.launch {
+            try { repository.syncMeals(LocalDate.now().toString()) } catch (e: Exception) { /* resta il locale */ }
+            load()
+        }
     }
 
     fun load(date: LocalDate = LocalDate.now()) {
