@@ -1586,6 +1586,11 @@ class MainActivity : ComponentActivity() {
                                 try {
                                     diarioContext.startActivity(intent)
                                 } catch (e: android.content.ActivityNotFoundException) {
+                                    // Lotto 875: eccezione registrata, non
+                                    // inghiottita (detekt SwallowedException,
+                                    // FAILURE CI su HEAD 8cedd137).
+                                    android.util.Log.w("EVO4-Diario",
+                                        "Nessuna app/browser per la chat alimenti", e)
                                     android.widget.Toast.makeText(diarioContext,
                                         "ChatGPT non disponibile su questo telefono",
                                         android.widget.Toast.LENGTH_LONG).show()

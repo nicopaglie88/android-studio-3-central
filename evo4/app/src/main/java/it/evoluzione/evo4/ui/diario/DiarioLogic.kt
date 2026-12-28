@@ -36,12 +36,14 @@ fun mealTypeLabel(code: String): String =
 /**
  * Lotto 873 (pacchetto K, punto K8; mockup 36 chat 4): collegamento
  * alla chat «Inserimento Alimenti» di ChatGPT dal Diario.
- * L'URL della conversazione specifica non e' registrato in nessuna
- * sede del progetto: si usa l'ingresso generale di ChatGPT, che su
- * Android viene intercettato dall'app ChatGPT se installata
- * (altrimenti si apre nel browser). Il collegamento alla
- * conversazione specifica NON si dichiara attivo finche' non e'
- * provato sul dispositivo (collaudo chat 6 sulla build del pacchetto).
+ * FORMA CORRETTA del lotto 875 (decisione della principale
+ * 2026-12-28 19:59, prima del push): l'URL esatto della
+ * conversazione NON entra in questo repository pubblico; la
+ * costante resta provvisoriamente l'ingresso generale e la forma
+ * primaria via Worker (l'app chiede l'URL al Worker col JWT e apre
+ * la risposta) arriva col lotto 881 in testa allo stack. Il
+ * collegamento alla conversazione specifica NON si dichiara attivo
+ * finche' non e' provato sul dispositivo (collaudo chat 6).
  */
 const val FOOD_CHAT_URL: String = "https://chatgpt.com/"
 
