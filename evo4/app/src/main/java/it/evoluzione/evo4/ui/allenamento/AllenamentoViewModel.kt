@@ -25,8 +25,12 @@ class AllenamentoViewModel(private val repository: EvoRepository) : ViewModel() 
 
     fun load(today: LocalDate = LocalDate.now()) {
         viewModelScope.launch {
+            // Lotto 883 (K4): snapshot Health di oggi (cardio/passi)
+            // per la giornata Cardio/Camminata della scheda del tipo.
+            val snap = repository.snapshot(today.toString())
             _state.value = buildAllenamento(
-                AllenamentoInput(repository.allPlans(), repository.allSessions(), today.toString()))
+                AllenamentoInput(repository.allPlans(), repository.allSessions(), today.toString(),
+                    todayCardioMin = snap.cardioTrainingMin, todaySteps = snap.steps))
         }
     }
 

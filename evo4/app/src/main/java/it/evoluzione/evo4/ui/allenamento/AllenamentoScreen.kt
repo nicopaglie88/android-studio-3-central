@@ -206,20 +206,39 @@ fun AllenamentoScreen(
                         }
                     }
                     else -> {
-                        val tipoNome = if (selectedTipo == it.evoluzione.evo4.ui.sessioni.ManualSessionType.CARDIO) "Cardio" else "Camminata"
+                        val isCardio = selectedTipo == it.evoluzione.evo4.ui.sessioni.ManualSessionType.CARDIO
+                        val tipoNome = if (isCardio) "Cardio" else "Camminata"
                         val activeThis = manualControl.isActive && manualControl.activeType == selectedTipo
+                        // Lotto 883 (K4): giornata dai dati Health di
+                        // oggi — Cardio fatto se cardio_training_min>0;
+                        // Camminata coi passi di oggi (nessun contatore
+                        // minuti distinto alla fonte, I-DAT-04).
+                        val healthRows = if (isCardio) cardioDayRows(state.todayCardioMin) else camminataDayRows(state.todaySteps)
+                        val doneHealth = isCardio && cardioDoneToday(state.todayCardioMin)
                         val lastRow = lastManualRowFor(
                             (sessionsView?.manualRows ?: emptyList()) + (sessionsView?.autoRows ?: emptyList()), selectedTipo)
                         Column(
                             Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.Surface)
                                 .padding(AppDensity.CARD_PADDING_DP.dp),
                         ) {
-                            Text("$tipoNome · ${if (activeThis) "in corso" else "non ancora oggi"}",
-                                style = MaterialTheme.typography.titleMedium.copy(fontSize = AppDensity.ENTRY_TITLE_SP.sp), color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
+                            Text(when {
+                                activeThis -> "$tipoNome · in corso"
+                                doneHealth -> "$tipoNome · fatto oggi ✓"
+                                healthRows.isNotEmpty() -> tipoNome
+                                else -> "$tipoNome · non ancora oggi"
+                            },
+                                style = MaterialTheme.typography.titleMedium.copy(fontSize = AppDensity.ENTRY_TITLE_SP.sp),
+                                color = if (doneHealth) EvoTokens.Primary else EvoTokens.Silver, fontWeight = FontWeight.Bold)
                             if (!activeThis) {
-                                lastRow?.let {
+                                healthRows.forEach { row ->
                                     Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
-                                    Text("Ultima: $it", style = MaterialTheme.typography.bodySmall.copy(fontSize = AppDensity.SMALL_SP.sp), color = EvoTokens.SilverDim)
+                                    Text(row, style = MaterialTheme.typography.bodyMedium.copy(fontSize = AppDensity.BODY_SP.sp), color = EvoTokens.Silver)
+                                }
+                                if (!doneHealth) {
+                                    lastRow?.let {
+                                        Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
+                                        Text("Ultima: $it", style = MaterialTheme.typography.bodySmall.copy(fontSize = AppDensity.SMALL_SP.sp), color = EvoTokens.SilverDim)
+                                    }
                                 }
                             }
                             Spacer(Modifier.height(AppDensity.CARD_SPACING_DP.dp))
@@ -227,6 +246,13 @@ fun AllenamentoScreen(
                                 Button(onClick = { onManualStop() },
                                     modifier = Modifier.fillMaxWidth().height(GymHomeLogic.PROPOSAL_BUTTON_HEIGHT_DP.dp)) {
                                     Text("Ferma", fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                                }
+                            } else if (doneHealth) {
+                                // Fatto oggi dai dati Health: avvio
+                                // SECONDARIO a contorno (pattern Pesi).
+                                OutlinedButton(onClick = { pendingSquare = selectedTipo },
+                                    modifier = Modifier.fillMaxWidth().height(GymHomeLogic.PROPOSAL_BUTTON_HEIGHT_DP.dp)) {
+                                    Text("Avvia una nuova sessione $tipoNome", color = EvoTokens.Silver, maxLines = 1, softWrap = false)
                                 }
                             } else {
                                 // Avvio PRIMARIO pieno (mockup 33): apre

@@ -62,6 +62,12 @@ data class AllenamentoState(
     val theoretical: TheoreticalDayView? = null,
     /** Lotto 535: opzioni di avvio PESI in un unico punto (libera o giornata di scheda). */
     val pesiStartOptions: List<PesiStartOption> = emptyList(),
+    /** Lotto 883 (correzione K4): minuti cardio di OGGI dai dati Health
+     * (daily_values cardio_training_min, gli stessi della Dashboard);
+     * null = nessun dato Health per oggi. */
+    val todayCardioMin: Double? = null,
+    /** Lotto 883: passi di OGGI dai dati Health; null = nessun dato. */
+    val todaySteps: Double? = null,
 )
 
 /**
@@ -226,10 +232,40 @@ fun pesiDoneRows(row: SessionRow): List<String> {
 fun lastManualRowFor(rows: List<String>, type: it.evoluzione.evo4.ui.sessioni.ManualSessionType): String? =
     rows.lastOrNull { it.startsWith(type.name) }
 
+/**
+ * Lotto 883 (correzione K4, collaudo chat 6 su 1085): la giornata Cardio
+ * si presenta DAI DATI HEALTH di oggi (cardio_training_min di
+ * daily_values, lo stesso numero che la Dashboard mostra), non solo
+ * dalle sessioni locali: con 129' di cardio Health la scheda NON puo'
+ * dire «non ancora oggi». Il ripiego «Ultima» resta solo se oggi non
+ * c'e' cardio nei dati Health.
+ */
+fun cardioDoneToday(todayCardioMin: Double?): Boolean =
+    todayCardioMin != null && todayCardioMin > 0.0
+
+/** Righe giornata Cardio dai dati Health; vuote senza cardio oggi. */
+fun cardioDayRows(todayCardioMin: Double?): List<String> =
+    if (cardioDoneToday(todayCardioMin)) listOf("Durata ${fmtIntIT(todayCardioMin!!)}′ · dati Health di oggi")
+    else emptyList()
+
+/**
+ * Lotto 883 — Camminata: daily_values non ha un contatore minuti
+ * distinto per la camminata (le sessioni di cammino confluiscono nel
+ * cardio, I-DAT-04). La giornata si presenta coi PASSI di oggi dai
+ * dati Health, dichiarati come passi: mai una seduta inventata.
+ * Vuote senza passi oggi.
+ */
+fun camminataDayRows(todaySteps: Double?): List<String> =
+    if (todaySteps != null && todaySteps > 0.0) listOf("Oggi: ${fmtIntIT(todaySteps)} passi · dati Health")
+    else emptyList()
+
 data class AllenamentoInput(
     val plans: List<WorkoutPlanRecord>,
     val sessions: List<WorkoutSessionRecord>,
     val todayIso: String,
+    /** Lotto 883: dati Health di oggi (snapshot daily_values), se presenti. */
+    val todayCardioMin: Double? = null,
+    val todaySteps: Double? = null,
 )
 
 private fun sessionRow(s: WorkoutSessionRecord): SessionRow {
@@ -300,5 +336,6 @@ fun buildAllenamento(input: AllenamentoInput): AllenamentoState {
     val pesiStartOptions = PesiStartChoiceLogic.options(
         orderedPlans.firstOrNull(), input.sessions, input.todayIso)
 
-    return AllenamentoState(header, active, drafts, planRows, recent, emptyText, theoretical, pesiStartOptions)
+    return AllenamentoState(header, active, drafts, planRows, recent, emptyText, theoretical, pesiStartOptions,
+        todayCardioMin = input.todayCardioMin, todaySteps = input.todaySteps)
 }
