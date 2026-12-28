@@ -127,10 +127,13 @@ data class DiarioState(
     val calorieGoalText: String = "",
 )
 
-/** Formato consumate/obiettivo del riepilogo calorie (E21). */
+/** Formato consumate/obiettivo del riepilogo calorie (E21).
+ *  Lotto 863 (E77 voce 3): in parole semplici — «136 di 2.203 kcal»:
+ *  il formato-rapporto «136 / 2.203» non diceva cosa fosse il secondo
+ *  numero. Valori e ripiego senza obiettivo invariati. */
 fun calorieGoalText(consumedKcal: Double, goalKcal: Double?): String =
     if (goalKcal != null && goalKcal > 0.0)
-        "${fmtIntIT(consumedKcal)} / ${fmtIntIT(goalKcal)} kcal"
+        "${fmtIntIT(consumedKcal)} di ${fmtIntIT(goalKcal)} kcal"
     else "${fmtIntIT(consumedKcal)} kcal"
 
 /** E21: righe pasto STRETTE ma con altezza di tocco sicura. */
@@ -382,8 +385,10 @@ fun buildDiario(date: String, diary: DayDiary, requirementKcal: Double?): Diario
     // Lotto 787 (E59, quadro C.10): ad assunte 0 il Residuo ridice
     // l'intero obiettivo gia' in testata (consumate/obiettivo) — doppione
     // muto; compare solo col primo pasto registrato.
+    // Lotto 863 (E77 voce 3): «Restano ~... kcal» — via il gergo
+    // «Residuo sul fabbisogno»; valore e regola di comparsa invariati.
     val residual = requirementKcal?.takeIf { diary.totalCaloriesKcal > 0.0 }?.let {
-        "Residuo sul fabbisogno: ~${fmtIntIT(diary.residualKcal(it))} kcal"
+        "Restano ~${fmtIntIT(diary.residualKcal(it))} kcal"
     }
     return DiarioState(date, meals, "Oggi ${fmtIntIT(diary.totalCaloriesKcal)} kcal", totals, residual, null,
         buildMealSlots(diary), dayTotalsText(diary),

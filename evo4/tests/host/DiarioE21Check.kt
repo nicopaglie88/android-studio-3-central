@@ -18,8 +18,8 @@ fun main() {
     fun check(cond: Boolean, msg: String) { if (!cond) throw AssertionError(msg) }
 
     // (1) formato consumate/obiettivo
-    check(calorieGoalText(0.0, 2203.0) == "0 / 2.203 kcal", "obiettivo: ${calorieGoalText(0.0, 2203.0)}")
-    check(calorieGoalText(136.0, 2203.0) == "136 / 2.203 kcal", "consumate/obiettivo")
+    check(calorieGoalText(0.0, 2203.0) == "0 di 2.203 kcal", "obiettivo: ${calorieGoalText(0.0, 2203.0)}")
+    check(calorieGoalText(136.0, 2203.0) == "136 di 2.203 kcal", "consumate/obiettivo")
     check(calorieGoalText(136.0, null) == "136 kcal", "senza fabbisogno: solo consumate, mai inventato")
     check(calorieGoalText(136.0, 0.0) == "136 kcal", "obiettivo zero = assente onesto")
     // E22 (Nicola 2026-12-27 05:56) ha SUPERATO il minimo 48 dp di E21:
@@ -31,7 +31,7 @@ fun main() {
     val diary = DayDiary("2026-12-27", listOf(
         FoodMealRecord("m1", "2026-12-27", "postworkout", "app", null, "m1", listOf(item))))
     val st = buildDiario("2026-12-27", diary, 2203.0)
-    check(st.calorieGoalText == "136 / 2.203 kcal", "stato Diario porta consumate/obiettivo: ${st.calorieGoalText}")
+    check(st.calorieGoalText == "136 di 2.203 kcal", "stato Diario porta consumate/obiettivo: ${st.calorieGoalText}")
     check(buildDiario("2026-12-27", diary, null).calorieGoalText == "136 kcal", "stato senza fabbisogno onesto")
 
     val diario = File("app/src/main/java/it/evoluzione/evo4/ui/diario/DiarioScreen.kt").readText()

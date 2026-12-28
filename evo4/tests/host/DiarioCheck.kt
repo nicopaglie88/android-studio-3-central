@@ -44,7 +44,7 @@ fun main() {
     val diary = DayDiary("2026-12-19", listOf(dinner, meal))
     val withReq = buildDiario("2026-12-19", diary, 2270.0)
     check(withReq.meals.map { it.mealType } == listOf("lunch", "dinner")) { "ordine pasti: ${withReq.meals.map { it.mealType }}" }
-    check(withReq.header == "Oggi 472 kcal" && withReq.residualText == "Residuo sul fabbisogno: ~1.798 kcal") { "stato con fabbisogno: $withReq" }
+    check(withReq.header == "Oggi 472 kcal" && withReq.residualText == "Restano ~1.798 kcal") { "stato con fabbisogno: $withReq" }
     val noReq = buildDiario("2026-12-19", diary, null)
     check(noReq.residualText == null && noReq.totalsText != null) { "senza fabbisogno nessun residuo inventato: $noReq" }
     val empty = buildDiario("2026-12-19", DayDiary("2026-12-19", emptyList()), 2270.0)
