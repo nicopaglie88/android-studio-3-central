@@ -215,6 +215,51 @@ check(
     "baseline detekt: forma stantia pre-810 di DiarioScreen ancora presente (onFoodChatInsertLine assente)",
 )
 
+# Lotto 819 (riparazione CI 52244145021/52244216598 su 816/817):
+# il lotto 816 ha aggiunto onRemovePersonalFood/onUpdatePersonalFood a
+# FoodChatCard e onFoodChatRemovePersonalFood/onFoodChatUpdatePersonalFood
+# a DiarioScreen, e removePersonalFood/updatePersonalFood a
+# FoodChatViewModel, SENZA ri-ancorare la baseline -> detekt FAILURE con
+# 5 weighted issues (4 ID stantii + TooManyFunctions nuovo 25/25),
+# terza recidiva della classe (798/799, 812/813). Regole: gli ID
+# correnti coi parametri 816 devono esserci (2 occorrenze per parametro:
+# LongMethod+LongParameterList per ciascuna schermata), le forme
+# stantie pre-816 assenti, la voce TooManyFunctions del ViewModel
+# ancorata, conteggio totale ID = 277 (276 + TooManyFunctions nuova,
+# dichiarato nel manifesto 818-819).
+check(
+    baseline.count("onRemovePersonalFood: (String)") == 2,
+    "baseline detekt: FoodChatCard non ancorata alla firma corrente (parametro onRemovePersonalFood del lotto 816 assente, lezione CI su 816/817)",
+)
+check(
+    baseline.count("onUpdatePersonalFood: (String, Double?, Double?, Double?, Double?)") == 2,
+    "baseline detekt: FoodChatCard non ancorata alla firma corrente (parametro onUpdatePersonalFood del lotto 816 assente, lezione CI su 816/817)",
+)
+check(
+    baseline.count("onFoodChatRemovePersonalFood: (String)") == 2,
+    "baseline detekt: DiarioScreen non ancorata alla firma corrente (parametro onFoodChatRemovePersonalFood del lotto 816 assente, lezione CI su 816/817)",
+)
+check(
+    baseline.count("onFoodChatUpdatePersonalFood: (String, Double?, Double?, Double?, Double?)") == 2,
+    "baseline detekt: DiarioScreen non ancorata alla firma corrente (parametro onFoodChatUpdatePersonalFood del lotto 816 assente, lezione CI su 816/817)",
+)
+check(
+    "onFixedMealChange: (String) -&gt; Unit = {}, )" not in baseline,
+    "baseline detekt: forma stantia pre-816 di FoodChatCard ancora presente (onFixedMealChange come ultimo parametro)",
+)
+check(
+    "onFoodChatRemovePhoto: (Int) -&gt; Unit = {}, itemSearchState" not in baseline,
+    "baseline detekt: forma stantia pre-816 di DiarioScreen ancora presente (onFoodChatRemovePersonalFood assente)",
+)
+check(
+    "TooManyFunctions:FoodChatViewModel.kt$FoodChatViewModel" in baseline,
+    "baseline detekt: voce TooManyFunctions di FoodChatViewModel assente (25 funzioni dopo i lotti 816, lezione CI su 816/817)",
+)
+check(
+    baseline.count("<ID>") == 277,
+    "baseline detekt: conteggio ID atteso 277 (276 + TooManyFunctions FoodChatViewModel del lotto 818)",
+)
+
 if failures:
     for f in failures:
         print("FAIL:", f)
