@@ -2,6 +2,10 @@ package it.evoluzione.evo4.ui.home
 
 import it.evoluzione.evo4.data.model.DayDiary
 import it.evoluzione.evo4.data.model.DaySnapshot
+import it.evoluzione.evo4.data.model.SessionStatus
+import it.evoluzione.evo4.data.model.WorkoutSessionRecord
+import java.time.Duration
+import java.time.Instant
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -251,6 +255,57 @@ fun isZeroCompositionDay(snapshot: DaySnapshot): Boolean {
     return bia.size >= 2 && bia.all { it == 0.0 }
 }
 
+/**
+ * Lotto 847 (E78 residuo — PRESENZA sedute in Dashboard).
+ * DECISIONE ANTI-DOPPIO-CONTEGGIO (classe DATI, manifesto 847-848):
+ * le sedute concluse del giorno in vista compaiono in ATTIVITA' come
+ * righe di DETTAGLIO separate. Le kcal presunte salvate per seduta
+ * (lotto 845) NON entrano in Bilancio, obiettivo o motore energia:
+ * i minuti/kcal Google delle stesse sedute sono gia' nel motore
+ * (E43) — sommarle sarebbe doppio conteggio. Per questo la riga
+ * presunte e' etichettata «solo dettaglio» e questa funzione NON
+ * restituisce totali da riusare altrove.
+ * - solo sedute COMPLETED con sessionDate == giorno in vista
+ *   (regola lotto 560: mai dati di un altro giorno);
+ * - durata da startedAt/endedAt reali; istanti illeggibili = durata
+ *   non conteggiata, mai inventata;
+ * - riga presunte SOLO se almeno una seduta del giorno ha un
+ *   risultato salvato (lotto 845): somma dei soli salvati;
+ * - nessuna seduta conclusa quel giorno: nessuna riga.
+ */
+fun dashboardDaySessionRows(
+    sessions: List<WorkoutSessionRecord>,
+    referenceIso: String,
+): List<DashMetric> {
+    val done = sessions.filter {
+        it.status == SessionStatus.COMPLETED && it.sessionDate == referenceIso
+    }
+    if (done.isEmpty()) return emptyList()
+    val totalMin = done.sumOf { s ->
+        val start = s.startedAt?.let { runCatching { Instant.parse(it) }.getOrNull() }
+        val end = s.endedAt?.let { runCatching { Instant.parse(it) }.getOrNull() }
+        if (start != null && end != null && end.isAfter(start))
+            Duration.between(start, end).toMinutes().toDouble()
+        else 0.0
+    }
+    val rows = mutableListOf(
+        DashMetric(
+            "Sedute concluse",
+            if (totalMin > 0.0) "${done.size} · ${fmtDurationMin(totalMin)}" else "${done.size}",
+            FreshKind.FRESH,
+        ),
+    )
+    val saved = done.mapNotNull { it.presunteKcal }
+    if (saved.isNotEmpty()) {
+        rows += DashMetric(
+            "Calorie presunte sedute",
+            "${fmtIntIT(saved.sum())} kcal presunte ±30% · solo dettaglio",
+            FreshKind.FRESH,
+        )
+    }
+    return rows
+}
+
 fun buildDashboard(
     history: List<DaySnapshot>,
     todayIso: String,
@@ -268,6 +323,10 @@ fun buildDashboard(
     fatGoalG: Int = 80,
     /** Minuti da mezzanotte per il BMR pro-rata; null = mezzanotte (0). */
     nowMinutesOfDay: Int? = null,
+    /** Lotto 847 (E78): sedute locali per le righe di dettaglio in
+     *  ATTIVITA' (vedi [dashboardDaySessionRows]); default vuoto =
+     *  nessuna riga, comportamento precedente invariato. */
+    daySessions: List<WorkoutSessionRecord> = emptyList(),
 ): HomeDashboard {
     // Vista di un altro giorno: solo i valori di quel giorno esatto.
     val exactDate: String? = if (selectedIso != todayIso) selectedIso else null
@@ -438,6 +497,10 @@ fun buildDashboard(
         actRows += DashMetric("Kcal presunte fine giornata", fmtIntIT(energyBalance.projectedKcal),
             freshnessForValue(true, energyDate, referenceIso))
     }
+    // Lotto 847 (E78): sedute concluse del giorno in vista, righe di
+    // dettaglio separate — mai sommate al Bilancio/motore (decisione
+    // anti-doppio-conteggio in dashboardDaySessionRows).
+    actRows += dashboardDaySessionRows(daySessions, referenceIso)
     val attivita = DashSection(
         title = "ATTIVITÀ", sourceLabel = actSource,
         big = listOf(

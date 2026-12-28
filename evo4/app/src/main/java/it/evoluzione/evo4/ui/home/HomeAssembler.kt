@@ -251,6 +251,8 @@ fun assembleHome(input: HomeWeekInput): HomeState {
             proteinGoalG = input.settings.proteinGoalG,
             carbsGoalG = input.settings.carbsGoalG,
             fatGoalG = input.settings.fatGoalG,
+            // Lotto 847 (E78): sedute locali -> righe dettaglio Dashboard.
+            daySessions = input.planSessions,
         )
     } else {
         val selSnap = input.selectedSnapshot
@@ -278,6 +280,8 @@ fun assembleHome(input: HomeWeekInput): HomeState {
                 )?.projectedKcal
             },
             selectedIso = selectedIso,
+            // Lotto 847 (E78): righe dettaglio anche per il giorno scelto.
+            daySessions = input.planSessions,
         )
     }
     return base.copy(trend = trend, morning = morning, dashboard = dashboard)
