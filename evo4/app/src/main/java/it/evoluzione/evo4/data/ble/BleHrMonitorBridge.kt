@@ -61,3 +61,40 @@ object BleHrMonitorBridge {
             "Battito BLE: ultimo campione non piu' fresco (${state.samples} campioni ricevuti)"
     }
 }
+
+/**
+ * Lotto 851 (E78 residuo — serie FC Cardio in app): serie FC
+ * PER-MINUTO dai campioni BLE che il monitoraggio sessioni già
+ * riceve (bpm, atSec). È l'ingresso che mancava a `cardioKeytel`
+ * (lotto 830, metodo chat 5): media dei bpm di ogni minuto dall'
+ * inizio sessione. Onestà: i minuti senza campioni restano null
+ * (la copertura la dichiara cardioKeytel, mai valori inventati);
+ * i campioni fuori dalla finestra della seduta e i bpm fuori
+ * banda plausibile (30..220) sono ignorati, non corretti.
+ */
+object BleHrMinuteSeries {
+
+    const val MIN_PLAUSIBLE_BPM: Int = 30
+    const val MAX_PLAUSIBLE_BPM: Int = 220
+
+    fun minuteAverages(
+        samples: List<Pair<Long, Int>>,
+        startSec: Long,
+        minutes: Int,
+    ): List<Double?> {
+        if (minutes <= 0) return emptyList()
+        val sums = DoubleArray(minutes)
+        val counts = IntArray(minutes)
+        for ((atSec, bpm) in samples) {
+            if (bpm !in MIN_PLAUSIBLE_BPM..MAX_PLAUSIBLE_BPM) continue
+            val idx = ((atSec - startSec) / 60).toInt()
+            if (idx !in 0 until minutes) continue
+            // atSec < startSec: la divisione tronca verso zero, un
+            // campione di 30 s prima finirebbe nel minuto 0 — escluso.
+            if (atSec < startSec) continue
+            sums[idx] += bpm
+            counts[idx] += 1
+        }
+        return List(minutes) { i -> if (counts[i] > 0) sums[i] / counts[i] else null }
+    }
+}
