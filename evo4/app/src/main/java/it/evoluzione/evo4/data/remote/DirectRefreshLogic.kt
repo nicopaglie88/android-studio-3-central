@@ -1,0 +1,169 @@
+package it.evoluzione.evo4.data.remote
+
+/**
+ * Aggiorna DIRETTO via Worker «evo-canale» — lotto 836 (decisione di
+ * Nicola 2026-12-28 10:23, interfaccia della chat 2 del 10:30,
+ * priorita' 1 del programma a sei lotti del 10:54).
+ *
+ * Contratto (provato dalla chat 2 sulle rotte vere, giro completo
+ * 25 s): POST https://evo-canale.nicopaglie.workers.dev/aggiorna-ora
+ * con header Authorization: Bearer <JWT Neon dell'utente loggato>,
+ * nessun corpo. L'operazione composita lato Worker scarica Google
+ * Health (finestra fresca 48 h SOLO su questa via manuale), elabora
+ * e gira il ponte Zepp, saltando richiesta/attesa poller/claim/VM.
+ * L'app richiama finche' la risposta dice stato="in_corso" (attese
+ * tipiche 1-3 chiamate; campi fase, tipi_fatti/tipi_totali, punti,
+ * durata_ms). Finali: "aggiornato" | "aggiornato_parziale" (dettagli
+ * negli errori/note lato Worker) | "errore_auth" (consenso Google
+ * caduto); HTTP 401 = JWT invalido/scaduto.
+ *
+ * Stati ONESTI: «aggiornato» si dichiara solo sullo stato finale del
+ * Worker E i dati si dichiarano arrivati quando letti in app (il
+ * flusso manualRefresh rilegge in locale dopo il giro, come sempre);
+ * risposte illeggibili o stati fuori insieme = UNKNOWN, mai un
+ * aggiornato presunto. Logica pura; l'HTTP vero e' nel client.
+ */
+enum class DirectRefreshState { IN_CORSO, AGGIORNATO, AGGIORNATO_PARZIALE, ERRORE_AUTH, UNKNOWN }
+
+data class DirectRefreshStatus(
+    val state: DirectRefreshState,
+    val fase: String? = null,
+    val tipiFatti: Long? = null,
+    val tipiTotali: Long? = null,
+    val punti: Long? = null,
+    val durataMs: Long? = null,
+)
+
+object DirectRefreshLogic {
+
+    const val WORKER_URL: String = "https://evo-canale.nicopaglie.workers.dev/aggiorna-ora"
+
+    /** Attesa tra una richiamata e l'altra mentre il giro e' in_corso. */
+    const val POLL_INTERVAL_MS: Long = 3_000L
+
+    /** Tetto richiamate: il giro provato dura ~25 s; oltre ~3 minuti si dichiara il tetto, mai un successo. */
+    const val MAX_POLLS: Int = 60
+
+    /**
+     * Richiesta POST al Worker col JWT della sessione, o null senza
+     * JWT (nessuna richiesta parte senza sessione: NO_SESSION).
+     * Token solo nell'header, mai in URL.
+     */
+    fun buildRequest(jwt: String): NeonHttpRequest? {
+        if (jwt.isBlank()) return null
+        return NeonHttpRequest(
+            method = "POST",
+            url = WORKER_URL,
+            headers = linkedMapOf(
+                "Authorization" to "Bearer $jwt",
+                "Accept" to "application/json",
+            ),
+            body = null,
+        )
+    }
+
+    /** Si richiama solo mentre il Worker dichiara il giro in corso. */
+    fun shouldPollAgain(state: DirectRefreshState): Boolean = state == DirectRefreshState.IN_CORSO
+
+    /**
+     * Parsa la risposta del Worker. HTTP 401 = ERRORE_AUTH qualunque
+     * sia il corpo; non-2xx diversi = UNKNOWN; corpo illeggibile o
+     * stato fuori insieme = UNKNOWN (mai aggiornato presunto).
+     */
+    fun parseResponse(httpStatus: Int?, body: String?): DirectRefreshStatus {
+        if (httpStatus == 401) return DirectRefreshStatus(DirectRefreshState.ERRORE_AUTH)
+        if (httpStatus == null || httpStatus !in 200..299) return DirectRefreshStatus(DirectRefreshState.UNKNOWN)
+        val stato = if (body.isNullOrBlank()) null else jsonFieldString(body, "stato")
+        val state = when (stato?.trim()?.lowercase()) {
+            "in_corso" -> DirectRefreshState.IN_CORSO
+            "aggiornato" -> DirectRefreshState.AGGIORNATO
+            "aggiornato_parziale" -> DirectRefreshState.AGGIORNATO_PARZIALE
+            "errore_auth" -> DirectRefreshState.ERRORE_AUTH
+            else -> DirectRefreshState.UNKNOWN
+        }
+        if (body.isNullOrBlank()) return DirectRefreshStatus(state)
+        return DirectRefreshStatus(
+            state = state,
+            fase = jsonFieldString(body, "fase"),
+            tipiFatti = jsonFieldLong(body, "tipi_fatti"),
+            tipiTotali = jsonFieldLong(body, "tipi_totali"),
+            punti = jsonFieldLong(body, "punti"),
+            durataMs = jsonFieldLong(body, "durata_ms"),
+        )
+    }
+
+    /** Testo di stato in app per l'esito REALE del giro diretto. */
+    fun statusText(status: DirectRefreshStatus): String = when (status.state) {
+        DirectRefreshState.IN_CORSO -> {
+            val avanzamento = if (status.tipiFatti != null && status.tipiTotali != null) {
+                " (fase ${status.fase ?: "in corso"}: tipi ${status.tipiFatti}/${status.tipiTotali}" +
+                    (status.punti?.let { ", $it punti finora" } ?: "") + ")"
+            } else ""
+            "Aggiornamento diretto in corso$avanzamento: il giro sul canale di Nicola sta scaricando ed elaborando. Non ancora aggiornato."
+        }
+        DirectRefreshState.AGGIORNATO -> {
+            val punti = status.punti?.let { "$it punti Google scaricati" } ?: "scarico Google completato"
+            val durata = status.durataMs?.let { ", giro in ${it / 1000} s" } ?: ""
+            "Aggiornamento diretto completato: $punti$durata, elaborazione e bilancia Zepp nel giro. I dati nuovi si dichiarano arrivati quando vengono letti in app."
+        }
+        DirectRefreshState.AGGIORNATO_PARZIALE ->
+            "Aggiornamento diretto completato solo in parte: alcuni tipi o una gamba del giro (Google/elaborazione/Zepp) non sono andati a segno. Vale ciò che è stato letto in app; il resto lo rimette a posto la cadenza automatica."
+        DirectRefreshState.ERRORE_AUTH ->
+            "Aggiornamento diretto NON riuscito: sessione o consenso Google da rinnovare (errore di autenticazione lato canale). Nessun dato nuovo dichiarato; resta la cadenza automatica."
+        DirectRefreshState.UNKNOWN ->
+            "Aggiornamento diretto: risposta del canale non riconosciuta, nessun aggiornamento dichiarato. Resta la cadenza automatica."
+    }
+
+    /** Testo quando il giro diretto non e' partito per sessione assente/scaduta. */
+    const val NO_SESSION_TEXT: String =
+        "Aggiornamento diretto NON partito: nessuna sessione Neon valida su questo dispositivo (serve l'accesso in Account). Resta la rilettura Health Connect locale e la cadenza automatica."
+
+    /** Testo quando la chiamata al canale non ha avuto risposta di rete. */
+    const val NETWORK_ERROR_TEXT: String =
+        "Aggiornamento diretto non riuscito (rete/canale non raggiungibile): il giro non e' partito. Riprova quando la rete risponde."
+
+    /** Testo a tetto richiamate raggiunto con giro ancora dichiarato in corso. */
+    const val TIMEOUT_TEXT: String =
+        "Aggiornamento diretto ancora in corso lato canale oltre il tempo di attesa in app: non viene dichiarato aggiornato; i giri programmati rimettono comunque a posto i dati."
+
+    // --- Lettura campi JSON minimale (stesso pattern di RefreshRequestLogic) ---
+
+    private fun jsonFieldString(json: String, field: String): String? {
+        val key = "\"$field\""
+        var idx = json.indexOf(key)
+        while (idx >= 0) {
+            var i = idx + key.length
+            while (i < json.length && (json[i].isWhitespace() || json[i] == ':')) i++
+            if (i < json.length && json[i] == '"') {
+                val sb = StringBuilder()
+                i++
+                while (i < json.length) {
+                    val c = json[i]
+                    if (c == '\\' && i + 1 < json.length) { sb.append(json[i + 1]); i += 2 }
+                    else if (c == '"') return sb.toString()
+                    else { sb.append(c); i++ }
+                }
+                return null
+            }
+            idx = json.indexOf(key, idx + key.length)
+        }
+        return null
+    }
+
+    private fun jsonFieldLong(json: String, field: String): Long? {
+        val key = "\"$field\""
+        var idx = json.indexOf(key)
+        while (idx >= 0) {
+            var i = idx + key.length
+            while (i < json.length && (json[i].isWhitespace() || json[i] == ':')) i++
+            val start = i
+            if (i < json.length && json[i] == '-') i++
+            while (i < json.length && json[i].isDigit()) i++
+            if (i > start && (i - start) > if (json.getOrNull(start) == '-') 1 else 0) {
+                return json.substring(start, i).toLongOrNull()
+            }
+            idx = json.indexOf(key, idx + key.length)
+        }
+        return null
+    }
+}
