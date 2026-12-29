@@ -118,15 +118,6 @@ import it.evoluzione.evo4.ui.accettazione.AcceptanceGatesViewModel
 import it.evoluzione.evo4.ui.widget.WidgetShortcutsScreen
 import it.evoluzione.evo4.ui.widget.WidgetShortcutsStore
 import it.evoluzione.evo4.ui.widget.WidgetShortcutsViewModel
-import it.evoluzione.evo4.ui.prove.ChecklistEvidenceScreen
-import it.evoluzione.evo4.ui.prove.ChecklistEvidenceStore
-import it.evoluzione.evo4.ui.prove.ChecklistEvidenceViewModel
-import it.evoluzione.evo4.ui.prove.DeviceTestPlanScreen
-import it.evoluzione.evo4.ui.prove.DeviceTestReadinessStore
-import it.evoluzione.evo4.ui.prove.DeviceTestReadinessViewModel
-import it.evoluzione.evo4.ui.prove.RemoteNoveltiesScreen
-import it.evoluzione.evo4.ui.prove.RemoteNoveltiesStore
-import it.evoluzione.evo4.ui.prove.RemoteNoveltiesViewModel
 import it.evoluzione.evo4.ui.impostazioni.ImpostazioniScreen
 import it.evoluzione.evo4.ui.impostazioni.ImpostazioniViewModel
 import it.evoluzione.evo4.ui.impostazioni.SettingsGroupsViewModel
@@ -647,9 +638,6 @@ class MainActivity : ComponentActivity() {
         val formulasViewModel = createFormulasViewModel(this)
         val acceptanceGatesViewModel = createAcceptanceGatesViewModel(this)
         val widgetShortcutsViewModel = createWidgetShortcutsViewModel(this)
-        val checklistEvidenceViewModel = createChecklistEvidenceViewModel(this)
-        val deviceTestReadinessViewModel = createDeviceTestReadinessViewModel(this)
-        val remoteNoveltiesViewModel = createRemoteNoveltiesViewModel(this)
         val mealCopyViewModel = createMealCopyViewModel(this)
         val accountViewModel = createAccountViewModel(this, ghRawHolder, repoHolder, neonHolder)
         val impostazioniViewModel = createImpostazioniViewModel(this)
@@ -714,9 +702,6 @@ class MainActivity : ComponentActivity() {
                 var showFormule by remember { mutableStateOf(false) }
                 var showAccettazione by remember { mutableStateOf(false) }
                 var showWidget by remember { mutableStateOf(false) }
-                var showProve by remember { mutableStateOf(false) }
-                var showPianoCollaudo by remember { mutableStateOf(false) }
-                var showChecklistRemota by remember { mutableStateOf(false) }
                 var showImpostazioni by remember { mutableStateOf(false) }
                 var showMisura by remember { mutableStateOf(false) }
                 var misuraFocusWater by remember { mutableStateOf(false) }
@@ -730,7 +715,7 @@ class MainActivity : ComponentActivity() {
                 // Barra FISSA mockup 27 (scelta di Nicola 2026-12-27
                 // 17:18): sempre visibile, nessun stato di visibilita'.
                 // Passo 473: barra fluttuante a livello di contenitore app.
-                val closeAllScreens: () -> Unit = { showDashboard = false; showEvoluzione = false; showAllenamento = false; showSeduta = false; showSchede = false; showDiario = false; showAltro = false; showStorici = false; showBackup = false; showAggiornamenti = false; showAccount = false; showAllegati = false; showDiagnostica = false; showMisurePers = false; showPianificazione = false; showCardio = false; showOcr = false; showOcrLabel = false; showBarcode = false; showMealCopy = false; showFoodSearch = false; showDimagrimento = false; showGrafici = false; showHcGranularita = false; showHcSync = false; showFreschezza = false; showAccessibilita = false; showCarico = false; showFormule = false; showAccettazione = false; showWidget = false; showProve = false; showPianoCollaudo = false; showChecklistRemota = false; showImpostazioni = false; showMisura = false; detailKind = null }
+                val closeAllScreens: () -> Unit = { showDashboard = false; showEvoluzione = false; showAllenamento = false; showSeduta = false; showSchede = false; showDiario = false; showAltro = false; showStorici = false; showBackup = false; showAggiornamenti = false; showAccount = false; showAllegati = false; showDiagnostica = false; showMisurePers = false; showPianificazione = false; showCardio = false; showOcr = false; showOcrLabel = false; showBarcode = false; showMealCopy = false; showFoodSearch = false; showDimagrimento = false; showGrafici = false; showHcGranularita = false; showHcSync = false; showFreschezza = false; showAccessibilita = false; showCarico = false; showFormule = false; showAccettazione = false; showWidget = false; showImpostazioni = false; showMisura = false; detailKind = null }
                 val barSelectedRoute = when {
                     showAllenamento || showSeduta || showSchede -> "allenamento"
                     showDashboard -> "dashboard"
@@ -809,9 +794,6 @@ class MainActivity : ComponentActivity() {
                     showFormule -> "formule"
                     showAccettazione -> "accettazione"
                     showWidget -> "widget"
-                    showProve -> "prove"
-                    showPianoCollaudo -> "pianoCollaudo"
-                    showChecklistRemota -> "checklistRemota"
                     showAccount -> "account"
                     else -> null
                 }
@@ -829,9 +811,6 @@ class MainActivity : ComponentActivity() {
                         "formule" -> showFormule = false
                         "accettazione" -> showAccettazione = false
                         "widget" -> showWidget = false
-                        "prove" -> showProve = false
-                        "pianoCollaudo" -> showPianoCollaudo = false
-                        "checklistRemota" -> showChecklistRemota = false
                         "account" -> showAccount = false
                     }
                     altroViewModel.load(); showAltro = true
@@ -1146,7 +1125,7 @@ class MainActivity : ComponentActivity() {
                     }
                 } else if (secondaryId != null) {
                     SecondaryScreensSection(secondaryId,
-                        hcGranularityViewModel, hcHistorySyncViewModel, freshnessViewModel, accessibilityViewModel, perceivedLoadViewModel, formulasViewModel, acceptanceGatesViewModel, widgetShortcutsViewModel, checklistEvidenceViewModel, deviceTestReadinessViewModel, remoteNoveltiesViewModel, accountViewModel,
+                        hcGranularityViewModel, hcHistorySyncViewModel, freshnessViewModel, accessibilityViewModel, perceivedLoadViewModel, formulasViewModel, acceptanceGatesViewModel, widgetShortcutsViewModel, accountViewModel,
                         onBackToAltro = { id ->
                             when (id) {
                                 "hcGranularita" -> showHcGranularita = false
@@ -1157,9 +1136,6 @@ class MainActivity : ComponentActivity() {
                                 "formule" -> showFormule = false
                                         "accettazione" -> showAccettazione = false
                                 "widget" -> showWidget = false
-                                "prove" -> showProve = false
-                                "pianoCollaudo" -> showPianoCollaudo = false
-                                "checklistRemota" -> showChecklistRemota = false
                                                 "account" -> showAccount = false
                             }
                             altroViewModel.load(); showAltro = true
@@ -1368,19 +1344,6 @@ class MainActivity : ComponentActivity() {
                                     showAltro = false
                                     widgetShortcutsViewModel.load()
                                     showWidget = true
-                                } else if (route == "prove") {
-                                    showAltro = false
-                                    checklistEvidenceViewModel.load()
-                                    showProve = true
-                                } else if (route == "pianocollaudo") {
-                                    showAltro = false
-                                    deviceTestReadinessViewModel.load()
-                                    showPianoCollaudo = true
-                                } else if (route == "checklistremota") {
-                                    showAltro = false
-                                    remoteNoveltiesViewModel.load()
-                                    showChecklistRemota = true
-                                }
                             })
                     }
                 } else if (showDiario) {

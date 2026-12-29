@@ -11,12 +11,6 @@ import it.evoluzione.evo4.ui.copiapasti.MealCopyViewModel
 import it.evoluzione.evo4.ui.copiapasti.MealTemplateStore
 import it.evoluzione.evo4.ui.formule.FormulasStore
 import it.evoluzione.evo4.ui.formule.FormulasViewModel
-import it.evoluzione.evo4.ui.prove.ChecklistEvidenceStore
-import it.evoluzione.evo4.ui.prove.ChecklistEvidenceViewModel
-import it.evoluzione.evo4.ui.prove.DeviceTestReadinessStore
-import it.evoluzione.evo4.ui.prove.DeviceTestReadinessViewModel
-import it.evoluzione.evo4.ui.prove.RemoteNoveltiesStore
-import it.evoluzione.evo4.ui.prove.RemoteNoveltiesViewModel
 import it.evoluzione.evo4.ui.widget.WidgetShortcutsStore
 import it.evoluzione.evo4.ui.widget.WidgetShortcutsViewModel
 
@@ -24,7 +18,7 @@ import it.evoluzione.evo4.ui.widget.WidgetShortcutsViewModel
  * Lotto 793 (E30-a): cablaggio dei ViewModel dell'area tecnica
  * (accessibilita', carico, formule, stato
  * sync, flussi maestro, accettazione,
- * widget, prove) e della copia pasti, estratto da MainActivity
+ * widget) e della copia pasti, estratto da MainActivity
  * a comportamento invariato: stesse SharedPreferences e chiavi.
  */
 
@@ -93,32 +87,8 @@ fun createWidgetShortcutsViewModel(context: Context): WidgetShortcutsViewModel {
     })
 }
 
-fun createChecklistEvidenceViewModel(context: Context): ChecklistEvidenceViewModel {
-    val provePrefs = context.getSharedPreferences("evo4_prove", Context.MODE_PRIVATE)
-    return ChecklistEvidenceViewModel(object : ChecklistEvidenceStore {
-        override fun readEvidenceRaw(): String? = provePrefs.getString("evidence", null)
-        override fun writeEvidenceRaw(raw: String) { provePrefs.edit().putString("evidence", raw).apply() }
-    })
-}
 
-fun createDeviceTestReadinessViewModel(context: Context): DeviceTestReadinessViewModel {
-    val provePrefs = context.getSharedPreferences("evo4_prove", Context.MODE_PRIVATE)
-    return DeviceTestReadinessViewModel(object : DeviceTestReadinessStore {
-        override fun readDeclaredRaw(): String? = provePrefs.getString("readiness", null)
-        override fun writeDeclaredRaw(raw: String) { provePrefs.edit().putString("readiness", raw).apply() }
-    }, object : ChecklistEvidenceStore {
-        override fun readEvidenceRaw(): String? = provePrefs.getString("evidence", null)
-        override fun writeEvidenceRaw(raw: String) { provePrefs.edit().putString("evidence", raw).apply() }
-    })
-}
 
-fun createRemoteNoveltiesViewModel(context: Context): RemoteNoveltiesViewModel {
-    val provePrefs = context.getSharedPreferences("evo4_prove", Context.MODE_PRIVATE)
-    return RemoteNoveltiesViewModel(object : RemoteNoveltiesStore {
-        override fun readVerifiedRaw(): String? = provePrefs.getString("remote_novelties", null)
-        override fun writeVerifiedRaw(raw: String) { provePrefs.edit().putString("remote_novelties", raw).apply() }
-    })
-}
 
 fun createMealCopyViewModel(context: Context): MealCopyViewModel {
     val mealCopyPrefs = context.getSharedPreferences("evo4_copiapasti", Context.MODE_PRIVATE)

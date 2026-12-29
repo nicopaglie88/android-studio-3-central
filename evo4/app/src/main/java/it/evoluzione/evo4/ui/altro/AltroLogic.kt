@@ -7,8 +7,7 @@ package it.evoluzione.evo4.ui.altro
  * Pianificazione, Cardio, OCR schede/etichette, Barcode,
  * Copia pasti, Ricerca alimenti, Dimagrimento, Grafici, Health Connect,
  * Freschezza, Accessibilita', Carico, Formule,
- * Prove, Accettazione, Widget,
- * Tracciabilita', Piano di collaudo). Tutte le voci hanno una schermata
+ * Accettazione, Widget). Tutte le voci hanno una schermata
  * reale (route non nulla). Il riepilogo in testata usa solo fatti
  * locali (giorni con dati, schede).
  *
@@ -73,9 +72,6 @@ val AltroCatalog: List<AltroEntry> = listOf(
     AltroEntry("Formule", "Coefficienti dei calcoli", "formule"),
     AltroEntry("Porte di accettazione", "Controlli finali prima della consegna", "accettazione"),
     AltroEntry("Widget e scorciatoie", "Widget sulla schermata del telefono e scorciatoie", "widget"),
-    AltroEntry("Tracciabilita' prove", "Dove sono registrate le prove dei collaudi", "prove"),
-    AltroEntry("Piano di collaudo", "Passi per provare l'app sul telefono", "pianocollaudo"),
-    AltroEntry("Checklist verifica remota", "Novita' da guardare a vista sul telefono, una per una", "checklistremota"),
 )
 
 data class AltroUiState(

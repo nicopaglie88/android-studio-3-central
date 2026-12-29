@@ -15,7 +15,7 @@ fun main() {
     check(s.entries.none { routeFor(it) == "flussimaestro" }) {
         "rotta flussimaestro ancora presente nel catalogo Altro"
     }
-    check(s.entries.size == 29) { "catalogo Altro atteso a 29 voci dopo la rimozione: ${s.entries.size}" }
+    check(s.entries.size == 26) { "catalogo Altro atteso a 29 voci dopo la rimozione: ${s.entries.size}" }
     check(s.entries.map { it.label }.take(3) == listOf("Evoluzione", "Storici", "Impostazioni")) {
         "testa del catalogo invariata: ${s.entries.map { it.label }.take(3)}"
     }

@@ -24,12 +24,6 @@ import it.evoluzione.evo4.ui.healthconnect.HcGranularityScreen
 import it.evoluzione.evo4.ui.healthconnect.HcGranularityViewModel
 import it.evoluzione.evo4.ui.healthconnect.HcHistorySyncScreen
 import it.evoluzione.evo4.ui.healthconnect.HcHistorySyncViewModel
-import it.evoluzione.evo4.ui.prove.ChecklistEvidenceScreen
-import it.evoluzione.evo4.ui.prove.ChecklistEvidenceViewModel
-import it.evoluzione.evo4.ui.prove.DeviceTestPlanScreen
-import it.evoluzione.evo4.ui.prove.DeviceTestReadinessViewModel
-import it.evoluzione.evo4.ui.prove.RemoteNoveltiesScreen
-import it.evoluzione.evo4.ui.prove.RemoteNoveltiesViewModel
 import it.evoluzione.evo4.ui.theme.EvoTokens
 import it.evoluzione.evo4.ui.widget.WidgetShortcutsScreen
 import it.evoluzione.evo4.ui.widget.WidgetShortcutsViewModel
@@ -53,7 +47,7 @@ import it.evoluzione.evo4.ui.widget.WidgetShortcutsViewModel
 // commento del 525) e rimossa l'annotazione orfana rimasta sopra
 // secondaryId dalla funzione locale del 522 (CI 834).
 @Composable
-fun SecondaryScreensSection(id: String, hcGranularityViewModel: HcGranularityViewModel, hcHistorySyncViewModel: HcHistorySyncViewModel, freshnessViewModel: FreshnessViewModel, accessibilityViewModel: AccessibilityViewModel, perceivedLoadViewModel: PerceivedLoadViewModel, formulasViewModel: FormulasViewModel, acceptanceGatesViewModel: AcceptanceGatesViewModel, widgetShortcutsViewModel: WidgetShortcutsViewModel, checklistEvidenceViewModel: ChecklistEvidenceViewModel, deviceTestReadinessViewModel: DeviceTestReadinessViewModel, remoteNoveltiesViewModel: RemoteNoveltiesViewModel, accountViewModel: AccountViewModel, onBackToAltro: (String) -> Unit) {
+fun SecondaryScreensSection(id: String, hcGranularityViewModel: HcGranularityViewModel, hcHistorySyncViewModel: HcHistorySyncViewModel, freshnessViewModel: FreshnessViewModel, accessibilityViewModel: AccessibilityViewModel, perceivedLoadViewModel: PerceivedLoadViewModel, formulasViewModel: FormulasViewModel, acceptanceGatesViewModel: AcceptanceGatesViewModel, widgetShortcutsViewModel: WidgetShortcutsViewModel, accountViewModel: AccountViewModel, onBackToAltro: (String) -> Unit) {
     if (id == "hcGranularita") {
                         val hcGranularityState by hcGranularityViewModel.state.collectAsState()
                         val currentHcGranularity = hcGranularityState
@@ -181,45 +175,6 @@ fun SecondaryScreensSection(id: String, hcGranularityViewModel: HcGranularityVie
                                 onSetData = { d, t, c, q, s, h, a, r -> widgetShortcutsViewModel.setData(d, t, c, q, s, h, a, r) },
                                 onClearData = { widgetShortcutsViewModel.clearData() },
                                 onSetRoute = { r, p -> widgetShortcutsViewModel.setRoute(r, p) })
-                        }
-    } else if (id == "prove") {
-                        val proveState by checklistEvidenceViewModel.state.collectAsState()
-                        val currentProve = proveState
-                        if (currentProve == null) {
-                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                Text("Caricamento dati locali…", color = EvoTokens.Silver)
-                            }
-                        } else {
-                            ChecklistEvidenceScreen(currentProve,
-                                onBack = { onBackToAltro("prove") },
-                                onAddEvidence = { i, k, r -> checklistEvidenceViewModel.addEvidence(i, k, r) },
-                                onRemoveEvidence = { i, k, r -> checklistEvidenceViewModel.removeEvidence(i, k, r) })
-                        }
-    } else if (id == "pianoCollaudo") {
-                        val pianoState by deviceTestReadinessViewModel.state.collectAsState()
-                        val currentPiano = pianoState
-                        if (currentPiano == null) {
-                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                Text("Caricamento dati locali…", color = EvoTokens.Silver)
-                            }
-                        } else {
-                            DeviceTestPlanScreen(currentPiano,
-                                onBack = { onBackToAltro("pianoCollaudo") },
-                                onAddPrerequisite = { i, p -> deviceTestReadinessViewModel.addPrerequisite(i, p) },
-                                onRemovePrerequisite = { i, p -> deviceTestReadinessViewModel.removePrerequisite(i, p) })
-                        }
-    } else if (id == "checklistRemota") {
-                        val remoteState by remoteNoveltiesViewModel.state.collectAsState()
-                        val currentRemote = remoteState
-                        if (currentRemote == null) {
-                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                Text("Caricamento dati locali…", color = EvoTokens.Silver)
-                            }
-                        } else {
-                            RemoteNoveltiesScreen(currentRemote,
-                                onBack = { onBackToAltro("checklistRemota") },
-                                onDeclareVerified = { remoteNoveltiesViewModel.declareVerified(it) },
-                                onRemoveVerified = { remoteNoveltiesViewModel.removeVerified(it) })
                         }
     } else if (id == "account") {
                         val accountState by accountViewModel.state.collectAsState()
