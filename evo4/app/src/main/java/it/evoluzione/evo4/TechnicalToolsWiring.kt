@@ -23,8 +23,6 @@ import it.evoluzione.evo4.ui.prove.RemoteNoveltiesStore
 import it.evoluzione.evo4.ui.prove.RemoteNoveltiesViewModel
 import it.evoluzione.evo4.ui.screenshotqa.ScreenshotQaStore
 import it.evoluzione.evo4.ui.screenshotqa.ScreenshotQaViewModel
-import it.evoluzione.evo4.ui.statosync.SyncStatusStore
-import it.evoluzione.evo4.ui.statosync.SyncStatusViewModel
 import it.evoluzione.evo4.ui.widget.WidgetShortcutsStore
 import it.evoluzione.evo4.ui.widget.WidgetShortcutsViewModel
 
@@ -77,16 +75,6 @@ fun createFormulasViewModel(context: Context): FormulasViewModel {
         override fun writeModifiedRaw(raw: String) { formulePrefs.edit().putString("modified", raw).apply() }
         override fun readInputsRaw(): String? = formulePrefs.getString("inputs", null)
         override fun writeInputsRaw(raw: String) { formulePrefs.edit().putString("inputs", raw).apply() }
-    })
-}
-
-fun createSyncStatusViewModel(context: Context): SyncStatusViewModel {
-    val statoSyncPrefs = context.getSharedPreferences("evo4_statosync", Context.MODE_PRIVATE)
-    return SyncStatusViewModel(object : SyncStatusStore {
-        override fun readEventsRaw(): String? = statoSyncPrefs.getString("events", null)
-        override fun writeEventsRaw(raw: String) { statoSyncPrefs.edit().putString("events", raw).apply() }
-        override fun readReferenceRaw(): String? = statoSyncPrefs.getString("reference", null)
-        override fun writeReferenceRaw(raw: String) { statoSyncPrefs.edit().putString("reference", raw).apply() }
     })
 }
 

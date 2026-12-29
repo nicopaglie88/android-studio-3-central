@@ -125,9 +125,6 @@ import it.evoluzione.evo4.ui.carico.PerceivedLoadViewModel
 import it.evoluzione.evo4.ui.formule.FormulasScreen
 import it.evoluzione.evo4.ui.formule.FormulasStore
 import it.evoluzione.evo4.ui.formule.FormulasViewModel
-import it.evoluzione.evo4.ui.statosync.SyncStatusScreen
-import it.evoluzione.evo4.ui.statosync.SyncStatusStore
-import it.evoluzione.evo4.ui.statosync.SyncStatusViewModel
 import it.evoluzione.evo4.ui.guidachat.ChatGuideScreen
 import it.evoluzione.evo4.ui.guidachat.ChatGuideStore
 import it.evoluzione.evo4.ui.guidachat.ChatGuideViewModel
@@ -678,7 +675,6 @@ class MainActivity : ComponentActivity() {
         val accessibilityViewModel = createAccessibilityViewModel(this)
         val perceivedLoadViewModel = createPerceivedLoadViewModel(this)
         val formulasViewModel = createFormulasViewModel(this)
-        val syncStatusViewModel = createSyncStatusViewModel(this)
         val chatGuideViewModel = createChatGuideViewModel(this)
         val screenshotQaViewModel = createScreenshotQaViewModel(this)
         val masterFlowsViewModel = createMasterFlowsViewModel(this)
@@ -754,7 +750,6 @@ class MainActivity : ComponentActivity() {
                 var showAccessibilita by remember { mutableStateOf(false) }
                 var showCarico by remember { mutableStateOf(false) }
                 var showFormule by remember { mutableStateOf(false) }
-                var showStatoSync by remember { mutableStateOf(false) }
                 var showGuidaChat by remember { mutableStateOf(false) }
                 var showScreenshotQa by remember { mutableStateOf(false) }
                 var showFlussiMaestro by remember { mutableStateOf(false) }
@@ -776,7 +771,7 @@ class MainActivity : ComponentActivity() {
                 // Barra FISSA mockup 27 (scelta di Nicola 2026-12-27
                 // 17:18): sempre visibile, nessun stato di visibilita'.
                 // Passo 473: barra fluttuante a livello di contenitore app.
-                val closeAllScreens: () -> Unit = { showDashboard = false; showEvoluzione = false; showAllenamento = false; showSeduta = false; showSchede = false; showDiario = false; showAltro = false; showStorici = false; showBackup = false; showAggiornamenti = false; showAccount = false; showAllegati = false; showNotifiche = false; showSicurezza = false; showCancellazione = false; showDiagnostica = false; showRegistro = false; showMisurePers = false; showPianificazione = false; showSostituzioni = false; showCardio = false; showOcr = false; showOcrLabel = false; showBarcode = false; showMealCopy = false; showFoodSearch = false; showDimagrimento = false; showGrafici = false; showHcGranularita = false; showHcSync = false; showFreschezza = false; showAccessibilita = false; showCarico = false; showFormule = false; showStatoSync = false; showGuidaChat = false; showScreenshotQa = false; showFlussiMaestro = false; showAccettazione = false; showWidget = false; showProve = false; showPianoCollaudo = false; showChecklistRemota = false; showImpostazioni = false; showMisura = false; detailKind = null }
+                val closeAllScreens: () -> Unit = { showDashboard = false; showEvoluzione = false; showAllenamento = false; showSeduta = false; showSchede = false; showDiario = false; showAltro = false; showStorici = false; showBackup = false; showAggiornamenti = false; showAccount = false; showAllegati = false; showNotifiche = false; showSicurezza = false; showCancellazione = false; showDiagnostica = false; showRegistro = false; showMisurePers = false; showPianificazione = false; showSostituzioni = false; showCardio = false; showOcr = false; showOcrLabel = false; showBarcode = false; showMealCopy = false; showFoodSearch = false; showDimagrimento = false; showGrafici = false; showHcGranularita = false; showHcSync = false; showFreschezza = false; showAccessibilita = false; showCarico = false; showFormule = false; showGuidaChat = false; showScreenshotQa = false; showFlussiMaestro = false; showAccettazione = false; showWidget = false; showProve = false; showPianoCollaudo = false; showChecklistRemota = false; showImpostazioni = false; showMisura = false; detailKind = null }
                 val barSelectedRoute = when {
                     showAllenamento || showSeduta || showSchede -> "allenamento"
                     showDashboard -> "dashboard"
@@ -853,7 +848,6 @@ class MainActivity : ComponentActivity() {
                     showAccessibilita -> "accessibilita"
                     showCarico -> "carico"
                     showFormule -> "formule"
-                    showStatoSync -> "statoSync"
                     showFlussiMaestro -> "flussiMaestro"
                     showAccettazione -> "accettazione"
                     showWidget -> "widget"
@@ -877,7 +871,6 @@ class MainActivity : ComponentActivity() {
                         "accessibilita" -> showAccessibilita = false
                         "carico" -> showCarico = false
                         "formule" -> showFormule = false
-                        "statoSync" -> showStatoSync = false
                         "flussiMaestro" -> showFlussiMaestro = false
                         "accettazione" -> showAccettazione = false
                         "widget" -> showWidget = false
@@ -1270,7 +1263,6 @@ class MainActivity : ComponentActivity() {
                     }
                 } else if (secondaryId != null) {
                     SecondaryScreensSection(secondaryId,
-                        hcGranularityViewModel, hcHistorySyncViewModel, freshnessViewModel, accessibilityViewModel, perceivedLoadViewModel, formulasViewModel, syncStatusViewModel, masterFlowsViewModel, acceptanceGatesViewModel, widgetShortcutsViewModel, checklistEvidenceViewModel, deviceTestReadinessViewModel, remoteNoveltiesViewModel, screenshotQaViewModel, chatGuideViewModel, accountViewModel,
                         onBackToAltro = { id ->
                             when (id) {
                                 "hcGranularita" -> showHcGranularita = false
@@ -1279,7 +1271,6 @@ class MainActivity : ComponentActivity() {
                                 "accessibilita" -> showAccessibilita = false
                                         "carico" -> showCarico = false
                                 "formule" -> showFormule = false
-                                "statoSync" -> showStatoSync = false
                                 "flussiMaestro" -> showFlussiMaestro = false
                                 "accettazione" -> showAccettazione = false
                                 "widget" -> showWidget = false
@@ -1508,10 +1499,6 @@ class MainActivity : ComponentActivity() {
                                     showAltro = false
                                     formulasViewModel.load()
                                     showFormule = true
-                                } else if (route == "statosync") {
-                                    showAltro = false
-                                    syncStatusViewModel.load()
-                                    showStatoSync = true
                                 } else if (route == "guidachat") {
                                     showAltro = false
                                     chatGuideViewModel.load()

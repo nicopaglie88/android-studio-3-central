@@ -1,6 +1,5 @@
 import it.evoluzione.evo4.data.health.HealthConnectPermissionRequest
 import it.evoluzione.evo4.ui.evoluzione.EvoluzioneCatalog
-import it.evoluzione.evo4.ui.statosync.SyncSourcesSpec
 import java.io.File
 
 fun ck625(cond: Boolean, msg: String) { if (!cond) throw AssertionError("Evoluzione625Check: $msg") }
@@ -25,8 +24,6 @@ fun main() {
     // Lotto 865 (E77 voce 2): il catalogo quotidiano non nomina piu' il backend:
     // testo semplice per l'utente; il nome Neon resta nelle superfici tecniche.
     ck625(EvoluzioneCatalog.none { it.howItConnects.contains("Neon") }, "catalogo quotidiano senza nome backend")
-    ck625(SyncSourcesSpec.none { it.label.contains("Supabase") }, "fonti sync senza Supabase")
-    ck625(SyncSourcesSpec.any { it.label.contains("Neon") }, "fonti sync citano Neon")
 
     // Schermata: struttura davanti/dietro e nulla eliminato.
     val screen = File("app/src/main/java/it/evoluzione/evo4/ui/evoluzione/EvoluzioneScreen.kt").readText()

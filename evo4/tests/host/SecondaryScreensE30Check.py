@@ -9,7 +9,7 @@ if "@Composable\nfun SecondaryScreensSection(id: String" not in sec: fails.appen
 ids = ["hcGranularita","hcSync","freschezza","accessibilita","personalizzazione","carico","formule","statoSync","flussiMaestro","accettazione","widget","prove","pianoCollaudo","checklistRemota","screenshotQa","guidaChat","account"]
 for i in ids:
     if f'id == "{i}"' not in sec: fails.append(f"ramo schermata assente: {i}")
-for needle in ["HcGranularityScreen(","HcHistorySyncScreen(","FreshnessScreen(","AccessibilityScreen(","PersonalizationScreen(","PerceivedLoadScreen(","FormulasScreen(","SyncStatusScreen(","MasterFlowsScreen(","AcceptanceGatesScreen(","WidgetShortcutsScreen(","ChecklistEvidenceScreen(","DeviceTestPlanScreen(","RemoteNoveltiesScreen(","ScreenshotQaScreen(","ChatGuideScreen(","AccountScreen("]:
+for needle in ["HcGranularityScreen(","HcHistorySyncScreen(","FreshnessScreen(","AccessibilityScreen(","PersonalizationScreen(","PerceivedLoadScreen(","FormulasScreen(","MasterFlowsScreen(","AcceptanceGatesScreen(","WidgetShortcutsScreen(","ChecklistEvidenceScreen(","DeviceTestPlanScreen(","RemoteNoveltiesScreen(","ScreenshotQaScreen(","ChatGuideScreen(","AccountScreen("]:
     if needle not in sec: fails.append(f"schermata assente: {needle}")
 if fails:
     print("FAIL:", "; ".join(fails)); sys.exit(1)

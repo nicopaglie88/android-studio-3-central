@@ -2,7 +2,7 @@ import java.io.File
 
 /**
  * Lotto 576 — audit A11 residuo, strato Screen (altre schermate
- * secondarie): Stato sync, Prove screenshot, Guida chat, Formule,
+ * secondarie): Prove screenshot, Guida chat, Formule,
  * Flussi maestro, Widget e scorciatoie, Storico Health Connect.
  * Stessa classe del lotto 575: formule interne «mai presunto /
  * NON dichiarato» e riferimenti tecnici (passo 343, EvoWidgetProvider,
@@ -13,7 +13,6 @@ import java.io.File
 fun main() {
     val base = "app/src/main/java/it/evoluzione/evo4/ui"
     val files = listOf(
-        "statosync/SyncStatusScreen.kt", "statosync/SyncStatusViewModel.kt",
         "screenshotqa/ScreenshotQaScreen.kt", "screenshotqa/ScreenshotQaViewModel.kt",
         "guidachat/ChatGuideScreen.kt", "guidachat/ChatGuideViewModel.kt",
         "formule/FormulasScreen.kt", "formule/FormulasViewModel.kt",
@@ -34,11 +33,9 @@ fun main() {
             check(!visible.contains(b)) { "$rel contiene ancora «$b» nei testi visibili" }
         }
     }
-    val sync = File("$base/statosync/SyncStatusScreen.kt").readText()
-    check(sync.contains("Nessun evento di sincronizzazione salvato")) { "Stato sync: dicitura utente assente" }
     val hc = File("$base/healthconnect/HcHistorySyncScreen.kt").readText()
     check(hc.contains("non sono ancora collegati a questa schermata")) { "HC storico: limite detto in chiaro assente" }
     val widget = File("$base/widget/WidgetShortcutsScreen.kt").readText()
     check(widget.contains("Un valore mancante resta vuoto.")) { "Widget: dicitura utente assente" }
-    println("ScreenTexts576Check OK: testi visibili di Stato sync, Prove screenshot, Guida chat, Formule, Flussi maestro, Widget e Storico HC senza formule interne ne' riferimenti tecnici, logica invariata")
+    println("ScreenTexts576Check OK: testi visibili di Prove screenshot, Guida chat, Formule, Flussi maestro, Widget e Storico HC senza formule interne ne' riferimenti tecnici, logica invariata")
 }

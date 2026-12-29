@@ -36,8 +36,6 @@ import it.evoluzione.evo4.ui.prove.RemoteNoveltiesScreen
 import it.evoluzione.evo4.ui.prove.RemoteNoveltiesViewModel
 import it.evoluzione.evo4.ui.screenshotqa.ScreenshotQaScreen
 import it.evoluzione.evo4.ui.screenshotqa.ScreenshotQaViewModel
-import it.evoluzione.evo4.ui.statosync.SyncStatusScreen
-import it.evoluzione.evo4.ui.statosync.SyncStatusViewModel
 import it.evoluzione.evo4.ui.theme.EvoTokens
 import it.evoluzione.evo4.ui.widget.WidgetShortcutsScreen
 import it.evoluzione.evo4.ui.widget.WidgetShortcutsViewModel
@@ -61,7 +59,7 @@ import it.evoluzione.evo4.ui.widget.WidgetShortcutsViewModel
 // commento del 525) e rimossa l'annotazione orfana rimasta sopra
 // secondaryId dalla funzione locale del 522 (CI 834).
 @Composable
-fun SecondaryScreensSection(id: String, hcGranularityViewModel: HcGranularityViewModel, hcHistorySyncViewModel: HcHistorySyncViewModel, freshnessViewModel: FreshnessViewModel, accessibilityViewModel: AccessibilityViewModel, perceivedLoadViewModel: PerceivedLoadViewModel, formulasViewModel: FormulasViewModel, syncStatusViewModel: SyncStatusViewModel, masterFlowsViewModel: MasterFlowsViewModel, acceptanceGatesViewModel: AcceptanceGatesViewModel, widgetShortcutsViewModel: WidgetShortcutsViewModel, checklistEvidenceViewModel: ChecklistEvidenceViewModel, deviceTestReadinessViewModel: DeviceTestReadinessViewModel, remoteNoveltiesViewModel: RemoteNoveltiesViewModel, screenshotQaViewModel: ScreenshotQaViewModel, chatGuideViewModel: ChatGuideViewModel, accountViewModel: AccountViewModel, onBackToAltro: (String) -> Unit) {
+fun SecondaryScreensSection(id: String, hcGranularityViewModel: HcGranularityViewModel, hcHistorySyncViewModel: HcHistorySyncViewModel, freshnessViewModel: FreshnessViewModel, accessibilityViewModel: AccessibilityViewModel, perceivedLoadViewModel: PerceivedLoadViewModel, formulasViewModel: FormulasViewModel, masterFlowsViewModel: MasterFlowsViewModel, acceptanceGatesViewModel: AcceptanceGatesViewModel, widgetShortcutsViewModel: WidgetShortcutsViewModel, checklistEvidenceViewModel: ChecklistEvidenceViewModel, deviceTestReadinessViewModel: DeviceTestReadinessViewModel, remoteNoveltiesViewModel: RemoteNoveltiesViewModel, screenshotQaViewModel: ScreenshotQaViewModel, chatGuideViewModel: ChatGuideViewModel, accountViewModel: AccountViewModel, onBackToAltro: (String) -> Unit) {
     if (id == "hcGranularita") {
                         val hcGranularityState by hcGranularityViewModel.state.collectAsState()
                         val currentHcGranularity = hcGranularityState
@@ -163,21 +161,7 @@ fun SecondaryScreensSection(id: String, hcGranularityViewModel: HcGranularityVie
                                 onSetInputs = { i, b, s, c -> formulasViewModel.setInputs(i, b, s, c) },
                                 onClearInputs = { formulasViewModel.clearInputs() })
                         }
-    } else if (id == "statoSync") {
-                        val statoSyncState by syncStatusViewModel.state.collectAsState()
-                        val currentStatoSync = statoSyncState
-                        if (currentStatoSync == null) {
-                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                Text("Caricamento dati locali…", color = EvoTokens.Silver)
-                            }
-                        } else {
-                            SyncStatusScreen(currentStatoSync,
-                                onBack = { onBackToAltro("statoSync") },
-                                onAddEvent = { src, out, at, code, msg, rec -> syncStatusViewModel.addEvent(src, out, at, code, msg, rec) },
-                                onRemoveEvent = { src, out, at -> syncStatusViewModel.removeEvent(src, out, at) },
-                                onSetReference = { syncStatusViewModel.setReference(it) },
-                                onClearReference = { syncStatusViewModel.clearReference() })
-                        }
+    }  }
     } else if (id == "flussiMaestro") {
                         val masterFlowsState by masterFlowsViewModel.state.collectAsState()
                         val currentMasterFlows = masterFlowsState
