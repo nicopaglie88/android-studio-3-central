@@ -19,7 +19,7 @@ fun main() {
         ), "2026-12-29",
     )
     // Pasti registrati in ordine inverso rispetto ai pasti canonici:
-    // l'ordine in linea segue createdAt (registrazione), mai l'ora mostrata.
+    // dal lotto 956 l'ordine in linea segue gli ORARI FISSI C4 del tipo.
     val diary = DayDiary(
         "2026-12-29",
         listOf(
@@ -49,7 +49,9 @@ fun main() {
     check(titles.indexOf("Colazione") < titles.indexOf("Pesi · Lunedì – gambe a"), "colazione registrata 06:55 prima della seduta 07:02: $titles")
     check(titles.last() == "Riepilogo serale", "riepilogo ultimo: $titles")
     val lunch = today.events.first { it.title == "Pranzo" }
-    check(lunch.timeLabel == null, "ora del pasto MAI mostrata (createdAt e' registrazione)")
+    // Lotto 956 (C4, scheda n. 28): ora del pasto = ORARIO FISSO del tipo
+    // (Pranzo 13:30), MAI il createdAt di registrazione (13:05 Rome).
+    check(lunch.timeLabel == "13:30", "ora fissa C4 del Pranzo, non il createdAt: ${lunch.timeLabel}")
     check(lunch.detail == "890 kcal", "dettaglio pasto: ${lunch.detail}")
     check(lunch.route == "diario", "tap pasto -> Diario")
     val sess = today.events.first { it.kind == OggiEventoKind.SESSIONE }

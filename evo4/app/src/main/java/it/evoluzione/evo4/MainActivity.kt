@@ -1612,7 +1612,14 @@ class MainActivity : ComponentActivity() {
                         }
                     } else {
                         val homeEvoState by evoluzioneViewModel.state.collectAsState()
-                        HomeScreen(current.copy(refreshLastUpdateText = homeEvoState?.lastSourceUpdateText),
+                        // Lotto 956 (C4): le attivita' Cardio/Camminata del
+                        // registro sessioni entrano nella linea Oggi via
+                        // fusione pura (schema lotto 955 in Storici).
+                        val homeManualControl by manualSessionViewModel.control.collectAsState()
+                        HomeScreen(current.copy(refreshLastUpdateText = homeEvoState?.lastSourceUpdateText,
+                            oggiLinea = current.oggiLinea?.let {
+                                it.evoluzione.evo4.ui.home.withOggiActivities(it, homeManualControl?.closed ?: emptyList())
+                            }),
                             refreshStatusText = it.evoluzione.evo4.ui.home.HomeRefreshBarLogic.rowStatusText(
                             homeEvoState?.manualRefreshRunning ?: false, homeEvoState?.manualRefreshText), onRefresh = {
                             // Riga «Aggiorna» in Home (passo 480): stesso
