@@ -384,9 +384,11 @@ private fun SetRowCompact(
         Stepper(
             valueText = row.weightKg?.let { kg -> "${fmtDecIT(kg, if (kg % 1.0 == 0.0) 0 else 1)} kg" } ?: "— kg",
             enabled = enabled,
-            onMinus = { onQuickWeight(-1) },
-            onPlus = { onQuickWeight(+1) },
-            onValue = onEditKg,
+            actions = StepperActions(
+                onMinus = { onQuickWeight(-1) },
+                onPlus = { onQuickWeight(+1) },
+                onValue = onEditKg,
+            ),
             // Lotto 890 (scheda n. 10): peso riproposto in ROSSO finche' non confermato.
             valueColor = if (row.weightProposed) EvoTokens.Danger else EvoTokens.Silver,
         )
@@ -394,9 +396,11 @@ private fun SetRowCompact(
         Stepper(
             valueText = row.reps?.let { "$it reps" } ?: "— reps",
             enabled = enabled,
-            onMinus = { onQuickReps(-1) },
-            onPlus = { onQuickReps(+1) },
-            onValue = onEditReps,
+            actions = StepperActions(
+                onMinus = { onQuickReps(-1) },
+                onPlus = { onQuickReps(+1) },
+                onValue = onEditReps,
+            ),
         )
         Spacer(Modifier.weight(1f))
         Box(
@@ -411,14 +415,19 @@ private fun SetRowCompact(
     }
 }
 
+/** Callback dello Stepper raggruppate (lotto 891: firma sotto la soglia detekt LongParameterList). */
+private data class StepperActions(
+    val onMinus: () -> Unit,
+    val onPlus: () -> Unit,
+    val onValue: () -> Unit,
+)
+
 /** Stepper compatto: − valore + in un contenitore unico; tocco sul valore = inserimento diretto. */
 @Composable
 private fun Stepper(
     valueText: String,
     enabled: Boolean,
-    onMinus: () -> Unit,
-    onPlus: () -> Unit,
-    onValue: () -> Unit,
+    actions: StepperActions,
     valueColor: androidx.compose.ui.graphics.Color = EvoTokens.Silver,
 ) {
     Row(
@@ -426,13 +435,13 @@ private fun Stepper(
         verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
     ) {
         Text("−", style = MaterialTheme.typography.titleMedium, color = EvoTokens.Primary, fontWeight = FontWeight.Bold,
-            modifier = Modifier.clickable(enabled = enabled) { onMinus() }
+            modifier = Modifier.clickable(enabled = enabled) { actions.onMinus() }
                 .padding(horizontal = 10.dp, vertical = 8.dp))
         Text(valueText, style = MaterialTheme.typography.bodyMedium.copy(fontSize = AppDensity.BODY_SP.sp),
             color = valueColor, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false,
-            modifier = Modifier.clickable(enabled = enabled) { onValue() })
+            modifier = Modifier.clickable(enabled = enabled) { actions.onValue() })
         Text("+", style = MaterialTheme.typography.titleMedium, color = EvoTokens.Primary, fontWeight = FontWeight.Bold,
-            modifier = Modifier.clickable(enabled = enabled) { onPlus() }
+            modifier = Modifier.clickable(enabled = enabled) { actions.onPlus() }
                 .padding(horizontal = 10.dp, vertical = 8.dp))
     }
 }
