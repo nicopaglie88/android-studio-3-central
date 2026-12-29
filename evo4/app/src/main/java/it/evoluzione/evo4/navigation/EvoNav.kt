@@ -16,6 +16,14 @@ enum class EvoDestination(val route: String, val label: String) {
     ALTRO("altro", "Altro"),
 }
 
+/**
+ * Destinazione di AVVIO dell'app (lotto 910, E94/scheda n. 16,
+ * ordine di Nicola 2026-12-29): l'app si apre SEMPRE sulla
+ * Dashboard. Sede unica e pura della decisione: MainActivity nasce
+ * con questa destinazione attiva; le altre restano a un tap.
+ */
+val EvoStartDestination: EvoDestination = EvoDestination.DASHBOARD
+
 enum class QuickAddAction(val label: String) {
     PASTO("Pasto"), MISURA("Misura"), ALLENAMENTO("Allenamento"), ACQUA_NOTA("Acqua/nota"),
 }

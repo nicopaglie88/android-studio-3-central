@@ -747,7 +747,10 @@ class MainActivity : ComponentActivity() {
                 var detailKind by remember { mutableStateOf<DetailKind?>(null) }
                 val currentDetail = detailKind
                 var showQuickAddGlobal by remember { mutableStateOf(false) }
-                var showDashboard by remember { mutableStateOf(false) }
+                // Lotto 910 (E94, scheda n. 16): avvio SEMPRE sulla
+                // Dashboard (EvoStartDestination) — il flag nasce
+                // attivo; Oggi resta a un tap sulla barra.
+                var showDashboard by remember { mutableStateOf(true) }
                 // Barra FISSA mockup 27 (scelta di Nicola 2026-12-27
                 // 17:18): sempre visibile, nessun stato di visibilita'.
                 // Passo 473: barra fluttuante a livello di contenitore app.
