@@ -44,6 +44,7 @@ import it.evoluzione.evo4.ui.evoluzione.deriveStoriciChecklistEvidence
 import it.evoluzione.evo4.ui.backup.verifyExport
 import it.evoluzione.evo4.ui.home.HomeScreen
 import it.evoluzione.evo4.ui.home.HomeViewModel
+import it.evoluzione.evo4.ui.home.withOggiActivities
 import it.evoluzione.evo4.ui.altro.AltroScreen
 import it.evoluzione.evo4.ui.altro.AltroViewModel
 import it.evoluzione.evo4.ui.storici.StoriciScreen
@@ -1617,8 +1618,8 @@ class MainActivity : ComponentActivity() {
                         // fusione pura (schema lotto 955 in Storici).
                         val homeManualControl by manualSessionViewModel.control.collectAsState()
                         HomeScreen(current.copy(refreshLastUpdateText = homeEvoState?.lastSourceUpdateText,
-                            oggiLinea = current.oggiLinea?.let {
-                                it.evoluzione.evo4.ui.home.withOggiActivities(it, homeManualControl?.closed ?: emptyList())
+                            oggiLinea = current.oggiLinea?.let { linea ->
+                                withOggiActivities(linea, homeManualControl?.closed ?: emptyList())
                             }),
                             refreshStatusText = it.evoluzione.evo4.ui.home.HomeRefreshBarLogic.rowStatusText(
                             homeEvoState?.manualRefreshRunning ?: false, homeEvoState?.manualRefreshText), onRefresh = {
