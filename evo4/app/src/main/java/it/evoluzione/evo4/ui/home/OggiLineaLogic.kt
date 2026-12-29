@@ -4,6 +4,7 @@ import it.evoluzione.evo4.data.model.DayDiary
 import it.evoluzione.evo4.data.model.DaySnapshot
 import it.evoluzione.evo4.data.model.SessionStatus
 import it.evoluzione.evo4.data.model.WorkoutSessionRecord
+import it.evoluzione.evo4.ui.allenamento.sessionDurationMinutes
 import it.evoluzione.evo4.ui.diario.MEAL_TYPES
 import it.evoluzione.evo4.ui.diario.mealTypeLabel
 import java.time.Instant
@@ -127,8 +128,12 @@ private fun sessioniEventi(input: OggiLineaInput): List<OggiEvento> =
             (it.status == SessionStatus.COMPLETED || it.status == SessionStatus.ACTIVE)
     }.map { s ->
         val startMin = minutesOfInstantRome(s.startedAt)
-        val endMin = minutesOfInstantRome(s.endedAt)
-        val durationMin = if (startMin != null && endMin != null && endMin > startMin) endMin - startMin else null
+        // Lotto 902 (E89/T6-33): la durata viene dalla derivazione
+        // UNICA del dettaglio seduta (Duration.between sugli istanti
+        // pieni) — mai dalla differenza dei minuti-del-giorno troncati,
+        // che dava +1′ quando i secondi di inizio superano quelli di
+        // fine (72′ in linea contro 71′ nel dettaglio, ricollaudo 1104).
+        val durationMin = sessionDurationMinutes(s.startedAt, s.endedAt)
         val detailParts = mutableListOf<String>()
         if (s.status == SessionStatus.ACTIVE) detailParts += "in corso"
         else if (durationMin != null) detailParts += "$durationMin minuti"

@@ -84,5 +84,16 @@ fun main() {
     check(emptyPast.emptyNote == OGGI_PAST_EMPTY_NOTE, "nota giorno passato vuoto")
     check(emptyPast.events.last().detail.contains("non calcolabili"), "riepilogo passato senza dati onesto")
 
+    // --- Lotto 902 (E89/T6-33): durata = derivazione unica del dettaglio ---
+    // Seduta 07:03:50 -> 08:15:05 (Rome): durata vera 71'15" -> dettaglio 71'.
+    // La vecchia formula (differenza dei minuti troncati) dava 72'.
+    val sess902 = session.copy(
+        id = "s902", startedAt = "2026-12-29T06:03:50Z", endedAt = "2026-12-29T07:15:05Z",
+    )
+    val linea902 = buildOggiLinea(OggiLineaInput(snap, diary, listOf(sess902), summary, isToday = true, nowMinutesOfDay = 15 * 60 + 40))
+    val ev902 = linea902.events.first { it.kind == OggiEventoKind.SESSIONE }
+    check(ev902.detail.contains("71 minuti"), "durata unica col dettaglio (71'): ${ev902.detail}")
+    check(!ev902.detail.contains("72 minuti"), "mai il +1' della differenza dei floor: ${ev902.detail}")
+
     println("OggiLinea900Check OK")
 }
