@@ -183,7 +183,6 @@
     <ID>LongParameterList:WeightLossScreen.kt$( state: WeightLossUiState, onBack: () -&gt; Unit = {}, onAddWeight: (String, String, String) -&gt; Unit = { _, _, _ -&gt; }, onRemoveWeight: (String) -&gt; Unit = {}, onSetTarget: (String) -&gt; Unit = {}, onClearTarget: () -&gt; Unit = {}, onAddPhoto: (String, String, String) -&gt; Unit = { _, _, _ -&gt; }, onRemovePhoto: (String) -&gt; Unit = {}, )</ID>
     <ID>LongParameterList:WidgetShortcutsViewModel.kt$WidgetShortcutsViewModel$( deltaText: String, totalText: String, cardioText: String, dailyText: String, source: String, timeLabel: String, actionTitle: String, actionRoute: String?, )</ID>
     <ID>SwallowedException:AllenamentoScreenshotTest.kt$AllenamentoScreenshotTest$e: AssertionError</ID>
-    <ID>SwallowedException:BarcodePhotoLogic.kt$e: Exception</ID>
     <ID>SwallowedException:DiarioScreenshotTest.kt$DiarioScreenshotTest$e: AssertionError</ID>
     <ID>SwallowedException:DiarioViewModel.kt$DiarioViewModel$e: Exception</ID>
     <ID>SwallowedException:EvoRepository.kt$EvoRepository$e: Exception</ID>
@@ -207,7 +206,6 @@
     <ID>SwallowedException:SecurePrefs.kt$SecurePrefs$e: Exception</ID>
     <ID>SwallowedException:SedutaScreenshotTest.kt$SedutaScreenshotTest$e: AssertionError</ID>
     <ID>TooGenericExceptionCaught:BackupImportLogic.kt$e: Exception</ID>
-    <ID>TooGenericExceptionCaught:BarcodePhotoLogic.kt$e: Exception</ID>
     <ID>TooGenericExceptionCaught:DiarioViewModel.kt$DiarioViewModel$e: Exception</ID>
     <ID>TooGenericExceptionCaught:EvoRepository.kt$EvoRepository$e: Exception</ID>
     <ID>TooGenericExceptionCaught:EvoSyncWorker.kt$EvoSyncWorker$e: Exception</ID>

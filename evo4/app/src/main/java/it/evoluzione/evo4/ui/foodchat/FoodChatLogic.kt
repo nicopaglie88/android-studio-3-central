@@ -870,15 +870,6 @@ fun buildComeIeriLines(yesterdayMeals: List<FoodMealRecord>, mealType: String): 
     return ComeIeriResult(lines, skipped, true, status)
 }
 
-/** Testi del pannello «Database e fonti ›»: visibili SOLO al tap, mai in testa alla chat. */
-val CHAT_SOURCES_PANEL_LINES: List<String> = listOf(
-    "Database privato: gli alimenti tuoi — storico dei pasti e quelli salvati da te.",
-    "Database pubblico: Open Food Facts — oltre 4 milioni di prodotti reali.",
-    "Fonti dei valori: prima cerca nel tuo database; se manca, in Open Food Facts. I valori dalla rete entrano solo dopo la tua conferma.",
-    "Foto: prima il codice a barre (Open Food Facts); se non basta, Gemini legge la foto — solo con la tua chiave salvata in Impostazioni; altrimenti la tabella viene letta sul telefono.",
-    "Testo: con la tua chiave salvata, Gemini interpreta i messaggi in linguaggio libero (alimenti e quantita'); i valori restano sempre quelli del tuo database o di Open Food Facts. Senza chiave, l'analisi del testo resta sul telefono.",
-)
-
 /**
  * Testi iniziali della chat (passo 484): SOLO titolo, link alle fonti,
  * scelte di ingresso e azione — NESSUN blocco informativo iniziale.

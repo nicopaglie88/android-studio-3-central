@@ -184,8 +184,8 @@ check(
 # Lotto 819 (storico): superato dal lotto 947 come il blocco 813.
 
 check(
-    baseline.count("<ID>") == 236,
-    "baseline detekt: conteggio ID atteso 236 (249 fino al lotto 946; -13 lotto 947 guscio foodchat: voci dei file rimossi FoodChatScreen/FoodChatViewModel/FoodChatWiring; 277 fino al lotto 929; -4 lotto 930 Personalizzazione, -5 lotto 931 StatoSync, -1 lotto 932 Sostituzioni, -1 lotto 935 Registro, -4 lotto 936 GuidaChat, -2 lotto 937 Notifiche, -1 lotto 938 Cancellazione, -2 lotto 939 SicurezzaScreen, -3 lotto 940 ScreenshotQa, -2 lotto 941 FlussiMaestro, -1 lotto 943 Accettazione, -1 lotto 944 BarcodeScreen, -1 lotto 946 FoodSearchScreen: voci dei file rimossi, conteggi verificati per commit nel lotto 933)",
+    baseline.count("<ID>") == 234,
+    "baseline detekt: conteggio ID atteso 234 (236 fino al lotto 947; -2 lotto 948 Logic orfane foodchat: voci di BarcodePhotoLogic; 249 fino al lotto 946; -13 lotto 947 guscio foodchat: voci dei file rimossi FoodChatScreen/FoodChatViewModel/FoodChatWiring; 277 fino al lotto 929; -4 lotto 930 Personalizzazione, -5 lotto 931 StatoSync, -1 lotto 932 Sostituzioni, -1 lotto 935 Registro, -4 lotto 936 GuidaChat, -2 lotto 937 Notifiche, -1 lotto 938 Cancellazione, -2 lotto 939 SicurezzaScreen, -3 lotto 940 ScreenshotQa, -2 lotto 941 FlussiMaestro, -1 lotto 943 Accettazione, -1 lotto 944 BarcodeScreen, -1 lotto 946 FoodSearchScreen: voci dei file rimossi, conteggi verificati per commit nel lotto 933)",
 )
 
 # --- Lotto 821 (storico): FoodChatViewModel RIMOSSO col lotto 947.
@@ -228,8 +228,8 @@ check(
     "baseline detekt: parametri foodchat ancora presenti dopo la rimozione del guscio (lotto 947)",
 )
 check(
-    baseline.count("<ID>") == 236,
-    "baseline detekt: conteggio ID atteso 236 anche dopo il ri-ancoraggio 828 (sostituzione, nessuna voce nuova; totale aggiornato nel lotto 933 dopo le rimozioni 930-932, nel lotto 935 dopo la rimozione Registro, nel lotto 936 dopo la rimozione GuidaChat, nel lotto 937 dopo la rimozione Notifiche, nel lotto 938 dopo la rimozione Cancellazione e nel lotto 939 dopo la rimozione SicurezzaScreen e nel lotto 940 dopo la rimozione ScreenshotQa e nel lotto 943 dopo la rimozione Accettazione e nel lotto 944 dopo la rimozione BarcodeScreen e nel lotto 946 dopo la rimozione FoodSearchScreen)",
+    baseline.count("<ID>") == 234,
+    "baseline detekt: conteggio ID atteso 234 anche dopo il ri-ancoraggio 828 (sostituzione, nessuna voce nuova; totale aggiornato nel lotto 933 dopo le rimozioni 930-932, nel lotto 935 dopo la rimozione Registro, nel lotto 936 dopo la rimozione GuidaChat, nel lotto 937 dopo la rimozione Notifiche, nel lotto 938 dopo la rimozione Cancellazione e nel lotto 939 dopo la rimozione SicurezzaScreen e nel lotto 940 dopo la rimozione ScreenshotQa e nel lotto 943 dopo la rimozione Accettazione e nel lotto 944 dopo la rimozione BarcodeScreen e nel lotto 946 dopo la rimozione FoodSearchScreen e nel lotto 948 dopo la rimozione BarcodePhotoLogic)",
 )
 
 if failures:

@@ -404,3 +404,8 @@ fun ocrDiagnosticText(blocks: List<String>, kind: PhotoPhotoKind, atMillis: Long
     blocks.forEachIndexed { i, b -> sb.append("--- block ").append(i).append(" ---\n").append(b).append('\n') }
     return sb.toString()
 }
+
+/** Testo OCR unito dai blocchi: ricollocato qui da ChatInputLogic (rimossa, lotto 948) — unico consumatore vivo e' classifyPhotoBlocks in questo file. */
+fun ocrBlocksToChatText(blocks: List<String>): String =
+    blocks.flatMap { it.split("\n") }.map { it.trim() }.filter { it.isNotEmpty() }
+        .joinToString(" ")
