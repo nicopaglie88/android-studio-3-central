@@ -1763,7 +1763,7 @@ class MainActivity : ComponentActivity() {
                         val manualMessage by manualSessionViewModel.message.collectAsState()
                         val manualSummary by manualSessionViewModel.summary.collectAsState()
                         val monitorState by sessionMonitorViewModel.state.collectAsState()
-                        AllenamentoScreen(currentAllenamento,
+                        AllenamentoScreen(currentAllenamento.copy(cardioLiveLine = cardioLiveLine),
                             startWithDayPicker = allenamentoDayPicker,
                             initialTipo = allenamentoTipo,
                             manualControl = manualControl,
@@ -1773,7 +1773,6 @@ class MainActivity : ComponentActivity() {
                             onManualStop = { manualSessionViewModel.stop(System.currentTimeMillis() / 1000) },
                             manualSummary = manualSummary,
                             onDismissSummary = { manualSessionViewModel.dismissSummary() },
-                            cardioLiveLine = cardioLiveLine,
                             monitorStatus = it.evoluzione.evo4.ui.sessioni.SessionMonitorLogic.statusText(monitorState),
                             monitorRunning = monitorState.running,
                             onMonitorStart = { sessionMonitorViewModel.startMonitor(System.currentTimeMillis() / 1000) },

@@ -68,6 +68,11 @@ data class AllenamentoState(
     val todayCardioMin: Double? = null,
     /** Lotto 883: passi di OGGI dai dati Health; null = nessun dato. */
     val todaySteps: Double? = null,
+    /** Lotto 896 (scheda n. 12, E86) + 897: riga battito live/zona per
+     *  la sessione Cardio attiva, calcolata dal chiamante (BLE + FCmax)
+     *  e portata NELLO STATO: un parametro nuovo su AllenamentoScreen
+     *  cambia la firma e invalida la baseline detekt (CI 1099). */
+    val cardioLiveLine: String? = null,
 )
 
 /**
