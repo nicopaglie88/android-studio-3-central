@@ -252,11 +252,14 @@ fun DiarioScreen(
                 // Lotto 904 (scheda n. 13): la riga principale misura
                 // l'obiettivo dai macro (Atwater); le presunte stanno
                 // sotto, etichettate «consumo previsto» (rendimento).
-                val finGoal = fin?.goalKcal
+                // Lotto 906 (correzione CI del 904): il cancello di
+                // visibilita' sta nella logica pura (diarioFinalReady)
+                // — la vista non compone condizioni complesse (detekt
+                // ComplexCondition sulla forma a 4 termini del 904).
                 val finPct = fin?.goalPct
-                if (fin != null && finGoal != null && finGoal > 0 && finPct != null) {
+                if (fin != null && diarioFinalReady(fin) && finPct != null) {
                     Text("${fmtIntIT(fin.intakeKcal)} kcal · " +
-                        "obiettivo ${fmtIntIT(finGoal.toDouble())} · " +
+                        "obiettivo ${fmtIntIT(fin.goalKcal.toDouble())} · " +
                         "${fmtIntIT(finPct)}%",
                         style = MaterialTheme.typography.titleMedium,
                         color = EvoTokens.Silver, fontWeight = FontWeight.Bold)

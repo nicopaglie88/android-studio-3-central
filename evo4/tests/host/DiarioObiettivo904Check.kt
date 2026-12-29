@@ -35,5 +35,8 @@ fun main() {
     check(st.calorieGoalText == "880 di 1.760 kcal") { "testata Diario: ${st.calorieGoalText}" }
     check(st.residualText == "Restano ~880 kcal") { "residuo su obiettivo macro: ${st.residualText}" }
     check(st.daySummary?.projectedKcal == 4060.0) { "presunte restano nel riepilogo come rendimento" }
+    // Lotto 906: cancello del blocco finale nella logica pura.
+    check(diarioFinalReady(s) && !diarioFinalReady(zero) && !diarioFinalReady(null)) {
+        "diarioFinalReady: valido/zero/null" }
     println("DiarioObiettivo904Check OK: obiettivo 1.760 dai macro, presunte = rendimento etichettato")
 }

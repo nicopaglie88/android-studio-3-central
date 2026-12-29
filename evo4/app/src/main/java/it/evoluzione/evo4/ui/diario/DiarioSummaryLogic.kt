@@ -23,6 +23,14 @@ fun diarioHeadText(s: DayNutritionSummary): String? {
 fun diarioHeadNote(): String =
     "Obiettivo dai tuoi obiettivi macro (proteine ×4 · carboidrati ×4 · grassi ×9)"
 
+/** Cancello di visibilità del blocco finale (lotto 906, correzione CI
+ *  del 904): il blocco completo si mostra solo con obiettivo-macro
+ *  valido (> 0) e % calcolabile; altrimenti la vista mostra il solo
+ *  totale. Sta qui, nella logica pura, non in una condizione composta
+ *  nella vista (detekt ComplexCondition). */
+fun diarioFinalReady(s: DayNutritionSummary?): Boolean =
+    s != null && s.goalKcal > 0 && s.goalPct != null
+
 /** Riga rendimento del blocco finale (lotto 904): le presunte sono la
  *  stima del consumo previsto, etichettata come tale — mai obiettivo.
  *  Null senza presunte (motore N/D). */
