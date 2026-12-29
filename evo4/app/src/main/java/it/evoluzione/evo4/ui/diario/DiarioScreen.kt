@@ -82,7 +82,6 @@ fun DiarioScreen(
     onRemoveItem: (mealId: String, itemIndex: Int) -> Unit = { _, _ -> },
     onRemoveMeal: (String) -> Unit = {},
     onOpenFoodChat: () -> Unit = {},
-    onOpenBarcode: () -> Unit = {},
     initialPanelMealType: String? = null,
 ) {
     // Il pasto il cui DETTAGLIO alimenti e' aperto (null = nessuno).

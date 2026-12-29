@@ -256,8 +256,8 @@ check(
     "baseline detekt: voce TooManyFunctions di FoodChatViewModel assente (25 funzioni dopo i lotti 816, lezione CI su 816/817)",
 )
 check(
-    baseline.count("<ID>") == 251,
-    "baseline detekt: conteggio ID atteso 251 (277 fino al lotto 929; -4 lotto 930 Personalizzazione, -5 lotto 931 StatoSync, -1 lotto 932 Sostituzioni, -1 lotto 935 Registro, -4 lotto 936 GuidaChat, -2 lotto 937 Notifiche, -1 lotto 938 Cancellazione, -2 lotto 939 SicurezzaScreen, -3 lotto 940 ScreenshotQa, -2 lotto 941 FlussiMaestro, -1 lotto 943 Accettazione: voci dei file rimossi, conteggi verificati per commit nel lotto 933)",
+    baseline.count("<ID>") == 250,
+    "baseline detekt: conteggio ID atteso 250 (277 fino al lotto 929; -4 lotto 930 Personalizzazione, -5 lotto 931 StatoSync, -1 lotto 932 Sostituzioni, -1 lotto 935 Registro, -4 lotto 936 GuidaChat, -2 lotto 937 Notifiche, -1 lotto 938 Cancellazione, -2 lotto 939 SicurezzaScreen, -3 lotto 940 ScreenshotQa, -2 lotto 941 FlussiMaestro, -1 lotto 943 Accettazione, -1 lotto 944 BarcodeScreen: voci dei file rimossi, conteggi verificati per commit nel lotto 933)",
 )
 
 # --- Lotto 821 (E28, riparazione CI su 818/819): conteggio reale
@@ -325,8 +325,8 @@ check(
     "baseline detekt: DiarioScreen non ancorata alla firma corrente post-826 (parametri barcode adiacenti senza commento, attese 2 occorrenze, lezione CI 1044)",
 )
 check(
-    baseline.count("<ID>") == 251,
-    "baseline detekt: conteggio ID atteso 251 anche dopo il ri-ancoraggio 828 (sostituzione, nessuna voce nuova; totale aggiornato nel lotto 933 dopo le rimozioni 930-932, nel lotto 935 dopo la rimozione Registro, nel lotto 936 dopo la rimozione GuidaChat, nel lotto 937 dopo la rimozione Notifiche, nel lotto 938 dopo la rimozione Cancellazione e nel lotto 939 dopo la rimozione SicurezzaScreen e nel lotto 940 dopo la rimozione ScreenshotQa e nel lotto 943 dopo la rimozione Accettazione)",
+    baseline.count("<ID>") == 250,
+    "baseline detekt: conteggio ID atteso 250 anche dopo il ri-ancoraggio 828 (sostituzione, nessuna voce nuova; totale aggiornato nel lotto 933 dopo le rimozioni 930-932, nel lotto 935 dopo la rimozione Registro, nel lotto 936 dopo la rimozione GuidaChat, nel lotto 937 dopo la rimozione Notifiche, nel lotto 938 dopo la rimozione Cancellazione e nel lotto 939 dopo la rimozione SicurezzaScreen e nel lotto 940 dopo la rimozione ScreenshotQa e nel lotto 943 dopo la rimozione Accettazione e nel lotto 944 dopo la rimozione BarcodeScreen)",
 )
 
 if failures:

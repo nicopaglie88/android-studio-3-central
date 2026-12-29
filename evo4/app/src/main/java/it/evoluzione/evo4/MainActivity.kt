@@ -75,10 +75,6 @@ import it.evoluzione.evo4.ui.ocrlabel.OcrLabelLinesStore
 import it.evoluzione.evo4.ui.ocrlabel.OcrLabelScreen
 import it.evoluzione.evo4.ui.ocrlabel.OcrLabelStore
 import it.evoluzione.evo4.ui.ocrlabel.OcrLabelViewModel
-import it.evoluzione.evo4.ui.barcode.BarcodeScansStore
-import it.evoluzione.evo4.ui.barcode.BarcodeScreen
-import it.evoluzione.evo4.ui.barcode.BarcodeStore
-import it.evoluzione.evo4.ui.barcode.BarcodeViewModel
 import it.evoluzione.evo4.ui.copiapasti.MealCopyScreen
 import it.evoluzione.evo4.ui.copiapasti.MealCopyViewModel
 import it.evoluzione.evo4.ui.copiapasti.MealTemplateStore
@@ -623,7 +619,6 @@ class MainActivity : ComponentActivity() {
         val cardioViewModel = createCardioViewModel(this)
         val ocrViewModel = createOcrViewModel(this)
         val ocrLabelViewModel = createOcrLabelViewModel(this)
-        val barcodeViewModel = createBarcodeViewModel(this)
         val foodSearchViewModel = createFoodSearchViewModel(this)
         val weightLossViewModel = createWeightLossViewModel(this)
         val chartsViewModel = createChartsViewModel(this)
@@ -685,7 +680,6 @@ class MainActivity : ComponentActivity() {
                 var showCardio by remember { mutableStateOf(false) }
                 var showOcr by remember { mutableStateOf(false) }
                 var showOcrLabel by remember { mutableStateOf(false) }
-                var showBarcode by remember { mutableStateOf(false) }
                 var showMealCopy by remember { mutableStateOf(false) }
                 var showFoodSearch by remember { mutableStateOf(false) }
                 var showDimagrimento by remember { mutableStateOf(false) }
@@ -710,7 +704,7 @@ class MainActivity : ComponentActivity() {
                 // Barra FISSA mockup 27 (scelta di Nicola 2026-12-27
                 // 17:18): sempre visibile, nessun stato di visibilita'.
                 // Passo 473: barra fluttuante a livello di contenitore app.
-                val closeAllScreens: () -> Unit = { showDashboard = false; showEvoluzione = false; showAllenamento = false; showSeduta = false; showSchede = false; showDiario = false; showAltro = false; showStorici = false; showBackup = false; showAggiornamenti = false; showAccount = false; showAllegati = false; showDiagnostica = false; showMisurePers = false; showPianificazione = false; showCardio = false; showOcr = false; showOcrLabel = false; showBarcode = false; showMealCopy = false; showFoodSearch = false; showDimagrimento = false; showGrafici = false; showHcGranularita = false; showHcSync = false; showFreschezza = false; showAccessibilita = false; showCarico = false; showFormule = false; showWidget = false; showImpostazioni = false; showMisura = false; detailKind = null }
+                val closeAllScreens: () -> Unit = { showDashboard = false; showEvoluzione = false; showAllenamento = false; showSeduta = false; showSchede = false; showDiario = false; showAltro = false; showStorici = false; showBackup = false; showAggiornamenti = false; showAccount = false; showAllegati = false; showDiagnostica = false; showMisurePers = false; showPianificazione = false; showCardio = false; showOcr = false; showOcrLabel = false; showMealCopy = false; showFoodSearch = false; showDimagrimento = false; showGrafici = false; showHcGranularita = false; showHcSync = false; showFreschezza = false; showAccessibilita = false; showCarico = false; showFormule = false; showWidget = false; showImpostazioni = false; showMisura = false; detailKind = null }
                 val barSelectedRoute = when {
                     showAllenamento || showSeduta || showSchede -> "allenamento"
                     showDashboard -> "dashboard"
@@ -757,12 +751,12 @@ class MainActivity : ComponentActivity() {
                 androidx.activity.compose.BackHandler(enabled = showAllegati ||
                     showDiagnostica ||
                     showMisurePers || showPianificazione || showCardio ||
-                    showOcr || showOcrLabel || showBarcode || showMealCopy || showFoodSearch ||
+                    showOcr || showOcrLabel || showMealCopy || showFoodSearch ||
                     showDimagrimento || showGrafici || showAggiornamenti || showBackup) {
                     showAllegati = false
                     showDiagnostica = false
                     showMisurePers = false; showPianificazione = false
-                    showCardio = false; showOcr = false; showOcrLabel = false; showBarcode = false
+                    showCardio = false; showOcr = false; showOcrLabel = false
                     showMealCopy = false; showFoodSearch = false; showDimagrimento = false
                     showGrafici = false; showAggiornamenti = false; showBackup = false
                     altroViewModel.load(); showAltro = true
@@ -1037,20 +1031,6 @@ class MainActivity : ComponentActivity() {
                                 }
                             })
                     }
-                } else if (showBarcode) {
-                    val barcodeState by barcodeViewModel.state.collectAsState()
-                    val currentBarcode = barcodeState
-                    if (currentBarcode == null) {
-                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            Text("Caricamento dati locali…", color = EvoTokens.Silver)
-                        }
-                    } else {
-                        BarcodeScreen(currentBarcode,
-                            onBack = { showBarcode = false; altroViewModel.load(); showAltro = true },
-                            onLookup = { barcodeViewModel.lookup(it) },
-                            onAssociate = { code, name, nutrients -> barcodeViewModel.associate(code, name, nutrients) },
-                            onRemove = { barcodeViewModel.remove(it) })
-                    }
                 } else if (showMealCopy) {
                     val mealCopyState by mealCopyViewModel.state.collectAsState()
                     val currentMealCopy = mealCopyState
@@ -1276,10 +1256,6 @@ class MainActivity : ComponentActivity() {
                                     showAltro = false
                                     ocrLabelViewModel.load()
                                     showOcrLabel = true
-                                } else if (route == "barcode") {
-                                    showAltro = false
-                                    barcodeViewModel.load()
-                                    showBarcode = true
                                 } else if (route == "copiapasti") {
                                     showAltro = false
                                     mealCopyViewModel.load()
@@ -1447,7 +1423,7 @@ class MainActivity : ComponentActivity() {
                                     }
                                 }
                             },
-                            onOpenBarcode = { showDiario = false; showBarcode = true })
+                            )
                     }
                 } else if (showSchede) {
                     val schedeState by planEditViewModel.state.collectAsState()

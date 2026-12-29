@@ -1,9 +1,6 @@
 package it.evoluzione.evo4
 
 import android.content.Context
-import it.evoluzione.evo4.ui.barcode.BarcodeScansStore
-import it.evoluzione.evo4.ui.barcode.BarcodeStore
-import it.evoluzione.evo4.ui.barcode.BarcodeViewModel
 import it.evoluzione.evo4.ui.barcode.parseBarcodeCatalog
 import it.evoluzione.evo4.ui.cardio.CardioRefStore
 import it.evoluzione.evo4.ui.cardio.CardioStore
@@ -20,7 +17,7 @@ import it.evoluzione.evo4.ui.ocrlabel.OcrLabelViewModel
 
 /**
  * Lotto 792 (E30-a): cablaggio dei ViewModel Cardio, OCR,
- * OCR etichetta, Barcode e Ricerca alimenti, estratto da
+ * OCR etichetta e Ricerca alimenti, estratto da
  * MainActivity a comportamento invariato: stesse
  * SharedPreferences e chiavi.
  */
@@ -66,21 +63,6 @@ fun createOcrLabelViewModel(context: Context): OcrLabelViewModel {
         override fun readLinesRaw(): String? = ocrLabelPrefs.getString("unrecognized", null)
         override fun writeLinesRaw(raw: String) {
             ocrLabelPrefs.edit().putString("unrecognized", raw).apply()
-        }
-    })
-}
-
-fun createBarcodeViewModel(context: Context): BarcodeViewModel {
-    val barcodePrefs = context.getSharedPreferences("evo4_barcode", Context.MODE_PRIVATE)
-    return BarcodeViewModel(object : BarcodeStore {
-        override fun readCatalogRaw(): String? = barcodePrefs.getString("catalog", null)
-        override fun writeCatalogRaw(raw: String) {
-            barcodePrefs.edit().putString("catalog", raw).apply()
-        }
-    }, object : BarcodeScansStore {
-        override fun readScansRaw(): String? = barcodePrefs.getString("scans", null)
-        override fun writeScansRaw(raw: String) {
-            barcodePrefs.edit().putString("scans", raw).apply()
         }
     })
 }
