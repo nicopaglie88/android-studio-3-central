@@ -9,8 +9,6 @@ import it.evoluzione.evo4.ui.carico.PerceivedLoadStore
 import it.evoluzione.evo4.ui.carico.PerceivedLoadViewModel
 import it.evoluzione.evo4.ui.copiapasti.MealCopyViewModel
 import it.evoluzione.evo4.ui.copiapasti.MealTemplateStore
-import it.evoluzione.evo4.ui.flussimaestro.MasterFlowsStore
-import it.evoluzione.evo4.ui.flussimaestro.MasterFlowsViewModel
 import it.evoluzione.evo4.ui.formule.FormulasStore
 import it.evoluzione.evo4.ui.formule.FormulasViewModel
 import it.evoluzione.evo4.ui.prove.ChecklistEvidenceStore
@@ -74,13 +72,6 @@ fun createFormulasViewModel(context: Context): FormulasViewModel {
     })
 }
 
-fun createMasterFlowsViewModel(context: Context): MasterFlowsViewModel {
-    val masterFlowsPrefs = context.getSharedPreferences("evo4_flussimaestro", Context.MODE_PRIVATE)
-    return MasterFlowsViewModel(object : MasterFlowsStore {
-        override fun readResultsRaw(): String? = masterFlowsPrefs.getString("results", null)
-        override fun writeResultsRaw(raw: String) { masterFlowsPrefs.edit().putString("results", raw).apply() }
-    })
-}
 
 fun createAcceptanceGatesViewModel(context: Context): AcceptanceGatesViewModel {
     val acceptanceGatesPrefs = context.getSharedPreferences("evo4_accettazione", Context.MODE_PRIVATE)

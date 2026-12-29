@@ -18,8 +18,6 @@ import it.evoluzione.evo4.ui.carico.PerceivedLoadScreen
 import it.evoluzione.evo4.ui.carico.PerceivedLoadViewModel
 import it.evoluzione.evo4.ui.evoluzione.FreshnessScreen
 import it.evoluzione.evo4.ui.evoluzione.FreshnessViewModel
-import it.evoluzione.evo4.ui.flussimaestro.MasterFlowsScreen
-import it.evoluzione.evo4.ui.flussimaestro.MasterFlowsViewModel
 import it.evoluzione.evo4.ui.formule.FormulasScreen
 import it.evoluzione.evo4.ui.formule.FormulasViewModel
 import it.evoluzione.evo4.ui.healthconnect.HcGranularityScreen
@@ -55,7 +53,7 @@ import it.evoluzione.evo4.ui.widget.WidgetShortcutsViewModel
 // commento del 525) e rimossa l'annotazione orfana rimasta sopra
 // secondaryId dalla funzione locale del 522 (CI 834).
 @Composable
-fun SecondaryScreensSection(id: String, hcGranularityViewModel: HcGranularityViewModel, hcHistorySyncViewModel: HcHistorySyncViewModel, freshnessViewModel: FreshnessViewModel, accessibilityViewModel: AccessibilityViewModel, perceivedLoadViewModel: PerceivedLoadViewModel, formulasViewModel: FormulasViewModel, masterFlowsViewModel: MasterFlowsViewModel, acceptanceGatesViewModel: AcceptanceGatesViewModel, widgetShortcutsViewModel: WidgetShortcutsViewModel, checklistEvidenceViewModel: ChecklistEvidenceViewModel, deviceTestReadinessViewModel: DeviceTestReadinessViewModel, remoteNoveltiesViewModel: RemoteNoveltiesViewModel, accountViewModel: AccountViewModel, onBackToAltro: (String) -> Unit) {
+fun SecondaryScreensSection(id: String, hcGranularityViewModel: HcGranularityViewModel, hcHistorySyncViewModel: HcHistorySyncViewModel, freshnessViewModel: FreshnessViewModel, accessibilityViewModel: AccessibilityViewModel, perceivedLoadViewModel: PerceivedLoadViewModel, formulasViewModel: FormulasViewModel, acceptanceGatesViewModel: AcceptanceGatesViewModel, widgetShortcutsViewModel: WidgetShortcutsViewModel, checklistEvidenceViewModel: ChecklistEvidenceViewModel, deviceTestReadinessViewModel: DeviceTestReadinessViewModel, remoteNoveltiesViewModel: RemoteNoveltiesViewModel, accountViewModel: AccountViewModel, onBackToAltro: (String) -> Unit) {
     if (id == "hcGranularita") {
                         val hcGranularityState by hcGranularityViewModel.state.collectAsState()
                         val currentHcGranularity = hcGranularityState
@@ -156,19 +154,6 @@ fun SecondaryScreensSection(id: String, hcGranularityViewModel: HcGranularityVie
                                 onRemoveModified = { formulasViewModel.removeModified(it) },
                                 onSetInputs = { i, b, s, c -> formulasViewModel.setInputs(i, b, s, c) },
                                 onClearInputs = { formulasViewModel.clearInputs() })
-                        }
-    } else if (id == "flussiMaestro") {
-                        val masterFlowsState by masterFlowsViewModel.state.collectAsState()
-                        val currentMasterFlows = masterFlowsState
-                        if (currentMasterFlows == null) {
-                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                Text("Caricamento dati locali\u2026", color = EvoTokens.Silver)
-                            }
-                        } else {
-                            MasterFlowsScreen(currentMasterFlows,
-                                onBack = { onBackToAltro("flussiMaestro") },
-                                onAddResult = { f, st, o -> masterFlowsViewModel.addResult(f, st, o) },
-                                onRemoveResult = { f, st -> masterFlowsViewModel.removeResult(f, st) })
                         }
     } else if (id == "accettazione") {
                         val acceptanceGatesState by acceptanceGatesViewModel.state.collectAsState()

@@ -112,9 +112,6 @@ import it.evoluzione.evo4.ui.carico.PerceivedLoadViewModel
 import it.evoluzione.evo4.ui.formule.FormulasScreen
 import it.evoluzione.evo4.ui.formule.FormulasStore
 import it.evoluzione.evo4.ui.formule.FormulasViewModel
-import it.evoluzione.evo4.ui.flussimaestro.MasterFlowsScreen
-import it.evoluzione.evo4.ui.flussimaestro.MasterFlowsStore
-import it.evoluzione.evo4.ui.flussimaestro.MasterFlowsViewModel
 import it.evoluzione.evo4.ui.accettazione.AcceptanceGatesScreen
 import it.evoluzione.evo4.ui.accettazione.AcceptanceGatesStore
 import it.evoluzione.evo4.ui.accettazione.AcceptanceGatesViewModel
@@ -648,7 +645,6 @@ class MainActivity : ComponentActivity() {
         val accessibilityViewModel = createAccessibilityViewModel(this)
         val perceivedLoadViewModel = createPerceivedLoadViewModel(this)
         val formulasViewModel = createFormulasViewModel(this)
-        val masterFlowsViewModel = createMasterFlowsViewModel(this)
         val acceptanceGatesViewModel = createAcceptanceGatesViewModel(this)
         val widgetShortcutsViewModel = createWidgetShortcutsViewModel(this)
         val checklistEvidenceViewModel = createChecklistEvidenceViewModel(this)
@@ -716,7 +712,6 @@ class MainActivity : ComponentActivity() {
                 var showAccessibilita by remember { mutableStateOf(false) }
                 var showCarico by remember { mutableStateOf(false) }
                 var showFormule by remember { mutableStateOf(false) }
-                var showFlussiMaestro by remember { mutableStateOf(false) }
                 var showAccettazione by remember { mutableStateOf(false) }
                 var showWidget by remember { mutableStateOf(false) }
                 var showProve by remember { mutableStateOf(false) }
@@ -735,7 +730,7 @@ class MainActivity : ComponentActivity() {
                 // Barra FISSA mockup 27 (scelta di Nicola 2026-12-27
                 // 17:18): sempre visibile, nessun stato di visibilita'.
                 // Passo 473: barra fluttuante a livello di contenitore app.
-                val closeAllScreens: () -> Unit = { showDashboard = false; showEvoluzione = false; showAllenamento = false; showSeduta = false; showSchede = false; showDiario = false; showAltro = false; showStorici = false; showBackup = false; showAggiornamenti = false; showAccount = false; showAllegati = false; showDiagnostica = false; showMisurePers = false; showPianificazione = false; showCardio = false; showOcr = false; showOcrLabel = false; showBarcode = false; showMealCopy = false; showFoodSearch = false; showDimagrimento = false; showGrafici = false; showHcGranularita = false; showHcSync = false; showFreschezza = false; showAccessibilita = false; showCarico = false; showFormule = false; showFlussiMaestro = false; showAccettazione = false; showWidget = false; showProve = false; showPianoCollaudo = false; showChecklistRemota = false; showImpostazioni = false; showMisura = false; detailKind = null }
+                val closeAllScreens: () -> Unit = { showDashboard = false; showEvoluzione = false; showAllenamento = false; showSeduta = false; showSchede = false; showDiario = false; showAltro = false; showStorici = false; showBackup = false; showAggiornamenti = false; showAccount = false; showAllegati = false; showDiagnostica = false; showMisurePers = false; showPianificazione = false; showCardio = false; showOcr = false; showOcrLabel = false; showBarcode = false; showMealCopy = false; showFoodSearch = false; showDimagrimento = false; showGrafici = false; showHcGranularita = false; showHcSync = false; showFreschezza = false; showAccessibilita = false; showCarico = false; showFormule = false; showAccettazione = false; showWidget = false; showProve = false; showPianoCollaudo = false; showChecklistRemota = false; showImpostazioni = false; showMisura = false; detailKind = null }
                 val barSelectedRoute = when {
                     showAllenamento || showSeduta || showSchede -> "allenamento"
                     showDashboard -> "dashboard"
@@ -812,7 +807,6 @@ class MainActivity : ComponentActivity() {
                     showAccessibilita -> "accessibilita"
                     showCarico -> "carico"
                     showFormule -> "formule"
-                    showFlussiMaestro -> "flussiMaestro"
                     showAccettazione -> "accettazione"
                     showWidget -> "widget"
                     showProve -> "prove"
@@ -833,7 +827,6 @@ class MainActivity : ComponentActivity() {
                         "accessibilita" -> showAccessibilita = false
                         "carico" -> showCarico = false
                         "formule" -> showFormule = false
-                        "flussiMaestro" -> showFlussiMaestro = false
                         "accettazione" -> showAccettazione = false
                         "widget" -> showWidget = false
                         "prove" -> showProve = false
@@ -1153,7 +1146,7 @@ class MainActivity : ComponentActivity() {
                     }
                 } else if (secondaryId != null) {
                     SecondaryScreensSection(secondaryId,
-                        hcGranularityViewModel, hcHistorySyncViewModel, freshnessViewModel, accessibilityViewModel, perceivedLoadViewModel, formulasViewModel, masterFlowsViewModel, acceptanceGatesViewModel, widgetShortcutsViewModel, checklistEvidenceViewModel, deviceTestReadinessViewModel, remoteNoveltiesViewModel, accountViewModel,
+                        hcGranularityViewModel, hcHistorySyncViewModel, freshnessViewModel, accessibilityViewModel, perceivedLoadViewModel, formulasViewModel, acceptanceGatesViewModel, widgetShortcutsViewModel, checklistEvidenceViewModel, deviceTestReadinessViewModel, remoteNoveltiesViewModel, accountViewModel,
                         onBackToAltro = { id ->
                             when (id) {
                                 "hcGranularita" -> showHcGranularita = false
@@ -1162,8 +1155,7 @@ class MainActivity : ComponentActivity() {
                                 "accessibilita" -> showAccessibilita = false
                                         "carico" -> showCarico = false
                                 "formule" -> showFormule = false
-                                "flussiMaestro" -> showFlussiMaestro = false
-                                "accettazione" -> showAccettazione = false
+                                        "accettazione" -> showAccettazione = false
                                 "widget" -> showWidget = false
                                 "prove" -> showProve = false
                                 "pianoCollaudo" -> showPianoCollaudo = false
@@ -1368,10 +1360,6 @@ class MainActivity : ComponentActivity() {
                                     showAltro = false
                                     formulasViewModel.load()
                                     showFormule = true
-                                } else if (route == "flussimaestro") {
-                                    showAltro = false
-                                    masterFlowsViewModel.load()
-                                    showFlussiMaestro = true
                                 } else if (route == "accettazione") {
                                     showAltro = false
                                     acceptanceGatesViewModel.load()
