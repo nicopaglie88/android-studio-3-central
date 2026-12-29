@@ -118,9 +118,28 @@ class PatternGridView(ctx: Context) : View(ctx) {
     /** Sequenza corrente (copia), per controlli locali della schermata. */
     fun currentSequence(): IntArray = selected.toIntArray()
 
+    /**
+     * La griglia vive dentro la ScrollView delle Impostazioni (Remote 3.2):
+     * senza questo blocco la ScrollView intercetta il gesto per scorrere la
+     * pagina, la sequenza si interrompe dopo 1-2 punti e la registrazione
+     * fallisce con «Segno troppo corto». All'ACTION_DOWN chiediamo a tutta
+     * la catena dei genitori, fino alla ScrollView inclusa, di NON
+     * intercettare il tocco finche' il dito non si solleva; all'UP/CANCEL
+     * rilasciamo il blocco. Cosi' l'intero disegno resta alla griglia.
+     */
+    private fun setParentsDisallowIntercept(disallow: Boolean) {
+        var p: android.view.ViewParent? = parent
+        while (p != null) {
+            p.requestDisallowInterceptTouchEvent(disallow)
+            if (p is android.widget.ScrollView) break
+            p = (p as? View)?.parent ?: break
+        }
+    }
+
     override fun onTouchEvent(event: MotionEvent): Boolean {
         when (event.action) {
             MotionEvent.ACTION_DOWN -> {
+                setParentsDisallowIntercept(true)
                 selected.clear()
                 tracking = true
                 fingerX = event.x; fingerY = event.y
@@ -138,6 +157,7 @@ class PatternGridView(ctx: Context) : View(ctx) {
                 return true
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                setParentsDisallowIntercept(false)
                 if (!tracking) return false
                 tracking = false
                 fingerX = -1f; fingerY = -1f
