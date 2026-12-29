@@ -17,7 +17,7 @@ fun main() {
     check(s.entries.none { routeFor(it) == "barcode" }) {
         "rotta barcode ancora presente nel catalogo Altro"
     }
-    check(s.entries.size == 23) { "catalogo Altro atteso a 24 voci dopo la rimozione: ${s.entries.size}" }
+    check(s.entries.size == 22) { "catalogo Altro atteso a 24 voci dopo la rimozione: ${s.entries.size}" }
     val root = File("app/src/main/java/it/evoluzione/evo4")
     check(!File(root, "ui/barcode/BarcodeScreen.kt").exists()) { "BarcodeScreen.kt ancora presente" }
     check(!File(root, "ui/barcode/BarcodeViewModel.kt").exists()) { "BarcodeViewModel.kt ancora presente" }

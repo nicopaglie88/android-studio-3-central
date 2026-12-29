@@ -1,9 +1,6 @@
 package it.evoluzione.evo4
 
 import android.content.Context
-import it.evoluzione.evo4.ui.cardio.CardioRefStore
-import it.evoluzione.evo4.ui.cardio.CardioStore
-import it.evoluzione.evo4.ui.cardio.CardioViewModel
 import it.evoluzione.evo4.ui.ocr.OcrLinesStore
 import it.evoluzione.evo4.ui.ocr.OcrStore
 import it.evoluzione.evo4.ui.ocr.OcrViewModel
@@ -12,26 +9,13 @@ import it.evoluzione.evo4.ui.ocrlabel.OcrLabelStore
 import it.evoluzione.evo4.ui.ocrlabel.OcrLabelViewModel
 
 /**
- * Lotto 792 (E30-a): cablaggio dei ViewModel Cardio, OCR e
- * OCR etichetta, estratto da
- * MainActivity a comportamento invariato: stesse
- * SharedPreferences e chiavi.
+ * Lotto 792 (E30-a): cablaggio dei ViewModel OCR e
+ * OCR etichetta, estratto da MainActivity a comportamento
+ * invariato: stesse SharedPreferences e chiavi.
+ * Lotto 953 (sezione B): la fabbrica del ViewModel Cardio e' uscita
+ * con la schermata Cardio-strumento; il riferimento FCmax si legge
+ * da SettingsWiring (readCardioMaxHrReference).
  */
-
-fun createCardioViewModel(context: Context): CardioViewModel {
-    val cardioPrefs = context.getSharedPreferences("evo4_cardio", Context.MODE_PRIVATE)
-    return CardioViewModel(object : CardioStore {
-        override fun readRaw(): String? = cardioPrefs.getString("sessions", null)
-        override fun writeRaw(raw: String) {
-            cardioPrefs.edit().putString("sessions", raw).apply()
-        }
-    }, object : CardioRefStore {
-        override fun readRefRaw(): String? = cardioPrefs.getString("maxhr", null)
-        override fun writeRefRaw(raw: String) {
-            cardioPrefs.edit().putString("maxhr", raw).apply()
-        }
-    })
-}
 
 fun createOcrViewModel(context: Context): OcrViewModel {
     val ocrPrefs = context.getSharedPreferences("evo4_ocr", Context.MODE_PRIVATE)

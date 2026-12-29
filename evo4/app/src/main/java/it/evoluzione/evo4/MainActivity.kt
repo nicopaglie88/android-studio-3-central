@@ -63,10 +63,6 @@ import it.evoluzione.evo4.ui.misurepers.MisurePersViewModel
 import it.evoluzione.evo4.ui.pianificazione.PianificazioneScreen
 import it.evoluzione.evo4.ui.pianificazione.PianificazioneStore
 import it.evoluzione.evo4.ui.pianificazione.PianificazioneViewModel
-import it.evoluzione.evo4.ui.cardio.CardioRefStore
-import it.evoluzione.evo4.ui.cardio.CardioScreen
-import it.evoluzione.evo4.ui.cardio.CardioStore
-import it.evoluzione.evo4.ui.cardio.CardioViewModel
 import it.evoluzione.evo4.ui.ocr.OcrLinesStore
 import it.evoluzione.evo4.ui.ocr.OcrScreen
 import it.evoluzione.evo4.ui.ocr.OcrStore
@@ -608,7 +604,6 @@ class MainActivity : ComponentActivity() {
         })
         val misurePersViewModel = createMisurePersViewModel(this)
         val pianificazioneViewModel = createPianificazioneViewModel(this, repository)
-        val cardioViewModel = createCardioViewModel(this)
         val ocrViewModel = createOcrViewModel(this)
         val ocrLabelViewModel = createOcrLabelViewModel(this)
         val weightLossViewModel = createWeightLossViewModel(this)
@@ -668,7 +663,6 @@ class MainActivity : ComponentActivity() {
                 var showDiagnostica by remember { mutableStateOf(false) }
                 var showMisurePers by remember { mutableStateOf(false) }
                 var showPianificazione by remember { mutableStateOf(false) }
-                var showCardio by remember { mutableStateOf(false) }
                 var showOcr by remember { mutableStateOf(false) }
                 var showOcrLabel by remember { mutableStateOf(false) }
                 var showMealCopy by remember { mutableStateOf(false) }
@@ -694,7 +688,7 @@ class MainActivity : ComponentActivity() {
                 // Barra FISSA mockup 27 (scelta di Nicola 2026-12-27
                 // 17:18): sempre visibile, nessun stato di visibilita'.
                 // Passo 473: barra fluttuante a livello di contenitore app.
-                val closeAllScreens: () -> Unit = { showDashboard = false; showEvoluzione = false; showAllenamento = false; showSeduta = false; showSchede = false; showDiario = false; showAltro = false; showStorici = false; showBackup = false; showAggiornamenti = false; showAccount = false; showAllegati = false; showDiagnostica = false; showMisurePers = false; showPianificazione = false; showCardio = false; showOcr = false; showOcrLabel = false; showMealCopy = false; showDimagrimento = false; showGrafici = false; showHcGranularita = false; showHcSync = false; showFreschezza = false; showAccessibilita = false; showCarico = false; showFormule = false; showWidget = false; showImpostazioni = false; showMisura = false; detailKind = null }
+                val closeAllScreens: () -> Unit = { showDashboard = false; showEvoluzione = false; showAllenamento = false; showSeduta = false; showSchede = false; showDiario = false; showAltro = false; showStorici = false; showBackup = false; showAggiornamenti = false; showAccount = false; showAllegati = false; showDiagnostica = false; showMisurePers = false; showPianificazione = false; showOcr = false; showOcrLabel = false; showMealCopy = false; showDimagrimento = false; showGrafici = false; showHcGranularita = false; showHcSync = false; showFreschezza = false; showAccessibilita = false; showCarico = false; showFormule = false; showWidget = false; showImpostazioni = false; showMisura = false; detailKind = null }
                 val barSelectedRoute = when {
                     showAllenamento || showSeduta || showSchede -> "allenamento"
                     showDashboard -> "dashboard"
@@ -740,13 +734,13 @@ class MainActivity : ComponentActivity() {
                 // queste superfici e' aperta per volta (catena else-if).
                 androidx.activity.compose.BackHandler(enabled = showAllegati ||
                     showDiagnostica ||
-                    showMisurePers || showPianificazione || showCardio ||
+                    showMisurePers || showPianificazione ||
                     showOcr || showOcrLabel || showMealCopy ||
                     showDimagrimento || showGrafici || showAggiornamenti || showBackup) {
                     showAllegati = false
                     showDiagnostica = false
                     showMisurePers = false; showPianificazione = false
-                    showCardio = false; showOcr = false; showOcrLabel = false
+                    showOcr = false; showOcrLabel = false
                     showMealCopy = false; showDimagrimento = false
                     showGrafici = false; showAggiornamenti = false; showBackup = false
                     altroViewModel.load(); showAltro = true
@@ -951,19 +945,6 @@ class MainActivity : ComponentActivity() {
                             onSetCycleWeeks = { pianificazioneViewModel.setCycleWeeks(it) },
                             onAddLoad = { pianificazioneViewModel.addLoad(it) },
                             onRemoveLoad = { pianificazioneViewModel.removeLoad(it) })
-                    }
-                } else if (showCardio) {
-                    val cardioState by cardioViewModel.state.collectAsState()
-                    val currentCardio = cardioState
-                    if (currentCardio == null) {
-                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            Text("Caricamento dati locali…", color = EvoTokens.Silver)
-                        }
-                    } else {
-                        CardioScreen(currentCardio,
-                            onBack = { showCardio = false; altroViewModel.load(); showAltro = true },
-                            onAddSession = { cardioViewModel.addSession(it) },
-                            onRemoveSession = { cardioViewModel.removeSession(it) })
                     }
                 } else if (showOcr) {
                     val ocrState by ocrViewModel.state.collectAsState()
@@ -1220,10 +1201,6 @@ class MainActivity : ComponentActivity() {
                                     showAltro = false
                                     pianificazioneViewModel.load()
                                     showPianificazione = true
-                                } else if (route == "cardio") {
-                                    showAltro = false
-                                    cardioViewModel.load()
-                                    showCardio = true
                                 } else if (route == "ocr") {
                                     showAltro = false
                                     ocrViewModel.load()
@@ -1485,7 +1462,10 @@ class MainActivity : ComponentActivity() {
                         // anche per la sessione manuale Cardio — avvio/stop
                         // del client legati alla sessione Cardio attiva
                         // (stesso pattern permessi della Seduta).
-                        val cardioHrState by cardioViewModel.state.collectAsState()
+                        // Lotto 953 (sezione B): schermata Cardio-strumento rimossa —
+                        // il riferimento FCmax della riga live si legge dallo store
+                        // condiviso con Impostazioni (prefs evo4_cardio/maxhr, lotto 929).
+                        val cardioMaxHrRef = androidx.compose.runtime.remember { readCardioMaxHrReference(this@MainActivity) }
                         val cardioSessionActive = manualControl?.isActive == true &&
                             manualControl?.activeType == it.evoluzione.evo4.ui.sessioni.ManualSessionType.CARDIO
                         androidx.compose.runtime.LaunchedEffect(cardioSessionActive) {
@@ -1500,7 +1480,7 @@ class MainActivity : ComponentActivity() {
                         }
                         val cardioLiveLine = if (cardioSessionActive) {
                             it.evoluzione.evo4.ui.cardio.CardioLiveLogic.liveLine(
-                                bleStats, cardioHrState?.maxHr, System.currentTimeMillis()) ?: when {
+                                bleStats, cardioMaxHrRef, System.currentTimeMillis()) ?: when {
                                 blePhase == it.evoluzione.evo4.data.ble.BlePhase.SCANNING ||
                                     blePhase == it.evoluzione.evo4.data.ble.BlePhase.CONNECTING ||
                                     blePhase == it.evoluzione.evo4.data.ble.BlePhase.DISCOVERING ->

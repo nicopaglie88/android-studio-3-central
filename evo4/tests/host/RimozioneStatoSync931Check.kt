@@ -14,7 +14,7 @@ fun main() {
     check(s.entries.none { routeFor(it) == "statosync" }) {
         "rotta statosync ancora presente nel catalogo Altro"
     }
-    check(s.entries.size == 23) { "catalogo Altro atteso a 29 voci dopo le rimozioni fino al lotto 940: ${s.entries.size}" }
+    check(s.entries.size == 22) { "catalogo Altro atteso a 29 voci dopo le rimozioni fino al lotto 940: ${s.entries.size}" }
     check(s.entries.map { it.label }.take(3) == listOf("Evoluzione", "Storici", "Impostazioni")) {
         "testa del catalogo invariata: ${s.entries.map { it.label }.take(3)}"
     }

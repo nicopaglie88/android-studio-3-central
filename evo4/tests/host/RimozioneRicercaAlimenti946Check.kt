@@ -18,7 +18,7 @@ fun main() {
     check(s.entries.none { routeFor(it) == "foodsearch" }) {
         "rotta foodsearch ancora presente nel catalogo Altro"
     }
-    check(s.entries.size == 23) { "catalogo Altro atteso a 23 voci dopo la rimozione: ${s.entries.size}" }
+    check(s.entries.size == 22) { "catalogo Altro atteso a 23 voci dopo la rimozione: ${s.entries.size}" }
     val root = File("app/src/main/java/it/evoluzione/evo4")
     check(!File(root, "ui/foodsearch/FoodSearchScreen.kt").exists()) { "FoodSearchScreen.kt ancora presente" }
     check(!File(root, "ui/foodsearch/FoodSearchViewModel.kt").exists()) { "FoodSearchViewModel.kt ancora presente" }
