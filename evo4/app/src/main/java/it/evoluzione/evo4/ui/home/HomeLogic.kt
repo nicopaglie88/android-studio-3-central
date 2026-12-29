@@ -100,6 +100,12 @@ data class HomeState(
      * [assembleHome] (mai renderizzata).
      */
     val dashboard: HomeDashboard? = null,
+    /**
+     * Lotto 900 (E87): linea del giorno per la vista Oggi, da
+     * [buildOggiLinea] in assembleHome; null solo per stati costruiti
+     * fuori da [assembleHome] (la vista ricade sulle sezioni).
+     */
+    val oggiLinea: OggiLineaState? = null,
 )
 
 /** Input per la prossima azione (precedenza SPEC §2.2). */

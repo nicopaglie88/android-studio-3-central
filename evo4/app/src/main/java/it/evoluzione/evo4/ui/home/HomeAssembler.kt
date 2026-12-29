@@ -288,5 +288,39 @@ fun assembleHome(input: HomeWeekInput): HomeState {
             stepGoal = input.settings.stepGoal,
         )
     }
-    return base.copy(trend = trend, morning = morning, dashboard = dashboard)
+    // Lotto 900 (E87): linea del giorno per la vista Oggi — eventi del
+    // SOLO giorno in vista (snapshot/diary/sedute di quel giorno), col
+    // riepilogo unico (lotto 885) costruito sul presunto di quel giorno
+    // (oggi: requirement; giorno passato: ricalcolo a giorno intero
+    // sullo snapshot scelto, stessa formula della Dashboard).
+    val lineaSnapshot = if (selectedIso == null) input.today else input.selectedSnapshot
+        ?: dashHistory.firstOrNull { it.recordDate == selectedIso }
+    val lineaDiary = if (selectedIso == null) input.diary
+        else input.selectedDiary ?: input.historyDiaries[selectedIso] ?: DayDiary(selectedIso, emptyList())
+    val lineaProjected = if (selectedIso == null) requirement else lineaSnapshot?.let { sel ->
+        computeEnergyBalanceWithExercise(
+            weightKg = input.weightHistory.lastOrNull { it.first <= selectedIso }?.second,
+            heightCm = input.settings.heightCm, birthYear = input.settings.birthYear,
+            sex = input.settings.sex, referenceIso = selectedIso,
+            nowMinutesOfDay = 1440,
+            activeKcal = sel.value("active_calories_kcal"),
+            exerciseKcal = sel.value("exercise_calories_kcal"),
+            totalKcal = sel.value("total_calories_kcal"),
+        )?.projectedKcal
+    }
+    val lineaSummary = buildDaySummary(
+        intakeKcal = lineaDiary.totalCaloriesKcal,
+        projectedKcal = lineaProjected,
+        macros = MacroValues(lineaDiary.totalProteinG, lineaDiary.totalCarbohydrateG, lineaDiary.totalFatG),
+        goals = MacroGoals(input.settings.proteinGoalG, input.settings.carbsGoalG, input.settings.fatGoalG),
+    )
+    val oggiLinea = buildOggiLinea(
+        selectedSnapshot = lineaSnapshot,
+        diary = lineaDiary,
+        sessions = input.planSessions,
+        summary = lineaSummary,
+        isToday = selectedIso == null,
+        nowMinutesOfDay = input.nowMinutesOfDay,
+    )
+    return base.copy(trend = trend, morning = morning, dashboard = dashboard, oggiLinea = oggiLinea)
 }

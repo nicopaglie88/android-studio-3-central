@@ -68,16 +68,24 @@ fun HomeScreen(state: HomeState, onCardClick: (String) -> Unit = {}, onDateChang
             // LED di freschezza (verde/rosso, nessun testo); analisi del mattino e trend NON
             // compaiono piu' in Home come paragrafi (restano nel
             // dettaglio/Evoluzione).
-            state.dashboard?.sections?.forEach { section ->
-                DashboardSection(section) {
-                    onCardClick(
-                        when (section.title) {
-                            "CORPO" -> "corpo"
-                            "ATTIVITÀ" -> "passi"
-                            "DIARIO OGGI", "DIARIO" -> "diario"
-                            else -> "andamento"
-                        },
-                    )
+            // Lotto 900 (E87, scheda n. 6): Oggi e' la LINEA DEL GIORNO,
+            // non le sezioni della Dashboard (che resta la vetrina dei
+            // numeri nella sua schermata). Ripiego alle sezioni solo per
+            // stati costruiti fuori da assembleHome (oggiLinea null).
+            if (state.oggiLinea != null) {
+                OggiLineaView(state.oggiLinea, onCardClick)
+            } else {
+                state.dashboard?.sections?.forEach { section ->
+                    DashboardSection(section) {
+                        onCardClick(
+                            when (section.title) {
+                                "CORPO" -> "corpo"
+                                "ATTIVITÀ" -> "passi"
+                                "DIARIO OGGI", "DIARIO" -> "diario"
+                                else -> "andamento"
+                            },
+                        )
+                    }
                 }
             }
             // Distanza finale (passo 469): l'ultima riga scorre fin
@@ -90,6 +98,51 @@ fun HomeScreen(state: HomeState, onCardClick: (String) -> Unit = {}, onDateChang
       }
     }
 }
+/**
+ * Lotto 900 (E87): resa della linea del giorno — filo verticale,
+ * un evento per riga (ora vera o nessuna ora, titolo, UN dettaglio),
+ * marcatore ADESSO verde prima del Riepilogo serale di oggi.
+ */
+@Composable
+private fun OggiLineaView(linea: OggiLineaState, onCardClick: (String) -> Unit) {
+    Text(OGGI_LINEA_SUBTITLE, style = MaterialTheme.typography.bodySmall.copy(fontSize = HomeDensity.SMALL_SP.sp), color = EvoTokens.SilverDim)
+    linea.emptyNote?.let {
+        CardBox(onClick = {}) {
+            Text(it, style = MaterialTheme.typography.bodyMedium.copy(fontSize = HomeDensity.BODY_SP.sp), color = EvoTokens.Silver)
+        }
+    }
+    Column(Modifier.fillMaxWidth().padding(start = 6.dp)) {
+        linea.events.forEach { ev ->
+            if (linea.showNowMarker && ev.kind == OggiEventoKind.RIEPILOGO) {
+                Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(linea.nowLabel ?: "ADESSO", style = MaterialTheme.typography.labelLarge.copy(fontSize = HomeDensity.SMALL_SP.sp), color = EvoTokens.Primary, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.width(10.dp))
+                    Box(Modifier.weight(1f).height(2.dp).background(EvoTokens.Primary))
+                }
+            }
+            val titleColor = if (ev.future) EvoTokens.SilverDim else EvoTokens.Silver
+            val detailColor = if (ev.future) EvoTokens.SilverDim else EvoTokens.SilverDim
+            Row(
+                Modifier.fillMaxWidth()
+                    .then(if (ev.route != null) Modifier.clickable { onCardClick(ev.route) } else Modifier)
+                    .padding(vertical = 7.dp),
+                verticalAlignment = Alignment.Top,
+            ) {
+                Box(Modifier.size(14.dp).clip(CircleShape)
+                    .background(if (ev.future) EvoTokens.Divider else EvoTokens.Primary))
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    if (ev.timeLabel != null) {
+                        Text(ev.timeLabel, style = MaterialTheme.typography.bodySmall.copy(fontSize = HomeDensity.SMALL_SP.sp), color = EvoTokens.SilverDim)
+                    }
+                    Text(ev.title, style = MaterialTheme.typography.bodyLarge.copy(fontSize = HomeDensity.BODY_SP.sp), color = titleColor, fontWeight = FontWeight.SemiBold)
+                    Text(ev.detail, style = MaterialTheme.typography.bodySmall.copy(fontSize = HomeDensity.SMALL_SP.sp), color = detailColor)
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun CardBox(modifier: Modifier = Modifier, onClick: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     Column(
