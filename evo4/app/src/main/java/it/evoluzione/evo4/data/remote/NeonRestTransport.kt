@@ -84,7 +84,7 @@ object NeonRestRequests {
 
     fun mealsByDate(config: NeonRestConfig, mealDate: String): RestRequest {
         requireIsoDate(mealDate)
-        val select = "id,meal_date,meal_type,source,notes,external_request_id," +
+        val select = "id,meal_date,meal_type,source,notes,external_request_id,created_at," +
             "food_items(food_name,quantity,quantity_unit,calories_kcal,protein_g," +
             "carbohydrate_g,fat_g,fiber_g,brand)"
         val url = "${base(config)}/food_meals?select=$select" +
@@ -98,7 +98,7 @@ object NeonRestRequests {
      */
     fun mealsHistory(config: NeonRestConfig, limit: Int = 500): RestRequest {
         require(limit in 1..2000) { "Limite storico pasti fuori range: $limit" }
-        val select = "id,meal_date,meal_type,source,notes,external_request_id," +
+        val select = "id,meal_date,meal_type,source,notes,external_request_id,created_at," +
             "food_items(food_name,quantity,quantity_unit,calories_kcal,protein_g," +
             "carbohydrate_g,fat_g,fiber_g,brand)"
         val url = "${base(config)}/food_meals?select=$select" +
@@ -113,7 +113,7 @@ object NeonRestRequests {
     fun mealsHistoryPage(config: NeonRestConfig, limit: Int, offset: Int): RestRequest {
         require(limit in 1..100) { "Limite pagina storico fuori range: $limit" }
         require(offset >= 0) { "Offset pagina storico negativo: $offset" }
-        val select = "id,meal_date,meal_type,source,notes,external_request_id," +
+        val select = "id,meal_date,meal_type,source,notes,external_request_id,created_at," +
             "food_items(food_name,quantity,quantity_unit,calories_kcal,protein_g," +
             "carbohydrate_g,fat_g,fiber_g,brand)"
         val url = "${base(config)}/food_meals?select=$select" +
@@ -188,6 +188,7 @@ object NeonRestParsing {
                 source = row.str("source") ?: throw IllegalArgumentException("Pasto senza source"),
                 notes = row.str("notes"),
                 externalRequestId = row.str("external_request_id"),
+                createdAt = row.str("created_at"),
                 items = items,
             )
         }

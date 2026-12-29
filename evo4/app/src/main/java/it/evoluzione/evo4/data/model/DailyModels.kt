@@ -65,6 +65,16 @@ data class FoodMealRecord(
      */
     val externalRequestId: String?,
     val items: List<FoodItemRecord> = emptyList(),
+    /**
+     * Lotto 899 (E87): istante di REGISTRAZIONE del pasto alla fonte
+     * (food_meals.created_at, ISO con fuso). NON e' l'ora del pasto
+     * consumato: i pasti via chat si salvano quando Nicola conferma,
+     * anche prima del pasto (postworkout del 2026-12-29 salvato alle
+     * 05:55 CET). Uso onesto: ordinare i pasti tra loro nella linea
+     * del giorno; mai presentarlo come «ora del pasto». Null quando
+     * la fonte non lo porta (import, copie, pasti storici locali).
+     */
+    val createdAt: String? = null,
 ) {
     val totalCaloriesKcal: Double get() = items.sumOf { it.caloriesKcal ?: 0.0 }
     val totalProteinG: Double get() = items.sumOf { it.proteinG ?: 0.0 }

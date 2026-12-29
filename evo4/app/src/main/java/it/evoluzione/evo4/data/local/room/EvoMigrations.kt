@@ -28,6 +28,14 @@ object EvoMigrations {
         }
     }
 
+    val MIGRATION_3_4: Migration = object : Migration(3, 4) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                "ALTER TABLE ${EvoRoomSchema.TABLE_MEALS} ADD COLUMN createdAt TEXT",
+            )
+        }
+    }
+
     val MIGRATION_2_3: Migration = object : Migration(2, 3) {
         override fun migrate(db: SupportSQLiteDatabase) {
             db.execSQL(

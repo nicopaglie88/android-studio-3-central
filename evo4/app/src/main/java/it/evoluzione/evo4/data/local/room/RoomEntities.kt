@@ -11,7 +11,7 @@ import it.evoluzione.evo4.data.sync.Watermark
 /** Nomi tabella Room: unica fonte di verita', specchio del contratto in LocalStore.kt. */
 object EvoRoomSchema {
     const val DATABASE_NAME = "evo4.db"
-    const val DATABASE_VERSION = 3
+    const val DATABASE_VERSION = 4
     const val TABLE_DAILY = "daily_values_local"
     const val TABLE_MEALS = "food_meals_local"
     const val TABLE_ITEMS = "food_items_local"
@@ -61,6 +61,8 @@ data class FoodMealEntity(
     val source: String,
     val notes: String?,
     val externalRequestId: String?,
+    /** Lotto 899 (E87): orario di registrazione alla fonte (created_at); null = non noto. */
+    val createdAt: String? = null,
 )
 
 /** Voce di un pasto. PK (mealBackendId, position): ordine stabile, FK con delete a cascata. */
@@ -92,7 +94,7 @@ data class FoodItemEntity(
 )
 
 fun FoodMealRecord.toMealEntity(): FoodMealEntity =
-    FoodMealEntity(backendId, mealDate, mealType, source, notes, externalRequestId)
+    FoodMealEntity(backendId, mealDate, mealType, source, notes, externalRequestId, createdAt)
 
 fun FoodMealRecord.toItemEntities(): List<FoodItemEntity> =
     items.mapIndexed { i, item ->
@@ -114,6 +116,7 @@ fun FoodMealEntity.toRecord(items: List<FoodItemEntity>): FoodMealRecord = FoodM
     backendId = backendId, mealDate = mealDate, mealType = mealType, source = source,
     notes = notes, externalRequestId = externalRequestId,
     items = items.sortedBy { it.position }.map { it.toRecord() },
+    createdAt = createdAt,
 )
 
 /** Stato sync: una sola riga (id = SYNC_STATE_SINGLE_ROW_ID) con il watermark change_log. */

@@ -196,7 +196,17 @@ class EvoRepository(
      * externalRequestId = stesso UUID): REPLACE su PK, replay = nessun
      * duplicato; la futura sync lo fonde con l'UUID server via externalRequestId.
      */
-    suspend fun saveMeal(meal: FoodMealRecord) = persistMeal(meal)
+    suspend fun saveMeal(meal: FoodMealRecord) = persistMeal(
+        // Lotto 899 (E87): un pasto che nasce in app porta l'orario di
+        // registrazione vero (istante del salvataggio). I pasti che
+        // arrivano dalla fonte passano da persistMeal e conservano
+        // il loro created_at, mai uno stampato a posteriori.
+        if (meal.createdAt == null) {
+            meal.copy(createdAt = java.time.Instant.now().toString())
+        } else {
+            meal
+        },
+    )
 
     /** Rimuove un pasto locale e le sue voci (FK CASCADE sulle voci). */
     suspend fun deleteMeal(backendId: String) {
