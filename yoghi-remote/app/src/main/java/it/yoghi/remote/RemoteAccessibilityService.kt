@@ -37,12 +37,16 @@ class RemoteAccessibilityService : AccessibilityService() {
         // segno stanno piu' stretti e piu' in alto del tastierino PIN.
         // Da tarare sul campo (prova P1-segno) coi parametri cols/rows del
         // comando unlock_attempt, senza ricompilare.
-        private val DEFAULT_PATTERN_COLS = floatArrayOf(0.30f, 0.5f, 0.70f)
-        private val DEFAULT_PATTERN_ROWS = floatArrayOf(0.44f, 0.565f, 0.69f)
+        // Geometria MISURATA sul campo (S25 Ultra, 1080x2340, 2026-12-29):
+        // angoli toccati da Nicola con Posizione puntatore attiva e letti
+        // dalla barra coordinate via screenshot: alto-sx (302,1053),
+        // basso-dx (789,1532); centri e passo derivati. Sblocco verificato.
+        private val DEFAULT_PATTERN_COLS = floatArrayOf(0.280f, 0.505f, 0.730f)
+        private val DEFAULT_PATTERN_ROWS = floatArrayOf(0.450f, 0.552f, 0.655f)
 
         // Velocita' di partenza del tratto del segno: millisecondi per
         // segmento tra due punti. Sovrascrivibile da comando (ms_per_point).
-        const val DEFAULT_PATTERN_MS_PER_POINT = 180L
+        const val DEFAULT_PATTERN_MS_PER_POINT = 400L
     }
 
     private val screenshotExecutor = Executors.newSingleThreadExecutor()
@@ -178,7 +182,7 @@ class RemoteAccessibilityService : AccessibilityService() {
         val (w, h) = displaySize()
         if (w <= 0 || h <= 0) return false
         // presenta il tastierino: swipe dal basso verso il centro
-        if (!swipe(w * 0.5f, h * 0.85f, w * 0.5f, h * 0.45f, 300)) return false
+        if (!swipe(w * 0.5f, h * 0.85f, w * 0.5f, h * 0.42f, 300)) return false
         Thread.sleep(900)
         val cols = colsOverride ?: DEFAULT_PAD_COLS
         val rows = rowsOverride ?: DEFAULT_PAD_ROWS
@@ -253,7 +257,7 @@ class RemoteAccessibilityService : AccessibilityService() {
         val (w, h) = displaySize()
         if (w <= 0 || h <= 0) return false
         // presenta la griglia del segno: swipe dal basso verso il centro
-        if (!swipe(w * 0.5f, h * 0.85f, w * 0.5f, h * 0.45f, 300)) return false
+        if (!swipe(w * 0.5f, h * 0.85f, w * 0.5f, h * 0.42f, 300)) return false
         Thread.sleep(900)
         val cols = if (colsOverride != null && colsOverride.size == 3) colsOverride else DEFAULT_PATTERN_COLS
         val rows = if (rowsOverride != null && rowsOverride.size == 3) rowsOverride else DEFAULT_PATTERN_ROWS
