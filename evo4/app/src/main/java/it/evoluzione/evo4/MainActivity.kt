@@ -1179,6 +1179,15 @@ class MainActivity : ComponentActivity() {
                                     showAltro = false
                                     storiciViewModel.load()
                                     showStorici = true
+                                } else if (route == "rilevamento") {
+                                    // Lotto 961 (D4): «Rilevamento
+                                    // automatico» apre Allenamento (sede
+                                    // della riga-monitor), stessa
+                                    // sequenza della barra.
+                                    showAltro = false
+                                    allenamentoDayPicker = false
+                                    allenamentoViewModel.load()
+                                    showAllenamento = true
                                 } else if (route == "backup") {
                                     showAltro = false
                                     backupViewModel.load()

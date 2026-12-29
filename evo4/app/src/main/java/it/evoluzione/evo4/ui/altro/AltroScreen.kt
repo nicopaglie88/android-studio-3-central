@@ -46,7 +46,14 @@ fun AltroScreen(state: AltroUiState, onBack: () -> Unit = {}, onOpen: (String) -
             Text("Altro", style = MaterialTheme.typography.headlineSmall.copy(fontSize = AppDensity.SCREEN_TITLE_SP.sp),
                 color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
             Text(state.headerText, style = MaterialTheme.typography.bodyMedium.copy(fontSize = AppDensity.BODY_SP.sp), color = EvoTokens.SilverDim)
-            state.primaryEntries.forEach { entry -> AltroEntryCard(entry) { routeFor(entry)?.let(onOpen) } }
+            // Lotto 961 (D4): tre famiglie compatte — intestazione +
+            // righe a una riga; a contenitore chiuso la pagina sta in
+            // una schermata senza scorrimento (chiude V4-10).
+            state.families.forEach { family ->
+                Text(family.name.uppercase(), style = MaterialTheme.typography.labelLarge.copy(fontSize = AppDensity.SMALL_SP.sp),
+                    color = EvoTokens.Primary, fontWeight = FontWeight.Bold)
+                family.entries.forEach { entry -> AltroFamilyRow(entry) { routeFor(entry)?.let(onOpen) } }
+            }
             var groupOpen by remember { mutableStateOf(false) }
             AltroGroupCard(groupedCount = state.groupedEntries.size, open = groupOpen) { groupOpen = !groupOpen }
             if (groupOpen) {
@@ -81,6 +88,23 @@ fun AltroGroupCard(groupedCount: Int, open: Boolean, onToggle: () -> Unit) {
         }
         Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
         Text("$groupedCount sezioni", style = MaterialTheme.typography.bodySmall.copy(fontSize = AppDensity.SMALL_SP.sp), color = EvoTokens.SilverDim)
+    }
+}
+
+/** Lotto 961 (D4): riga compatta di famiglia — UNA riga sola
+ *  (etichetta + stato), stessa struttura cliccabile delle card voce. */
+@Composable
+fun AltroFamilyRow(entry: AltroEntry, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.Surface)
+            .then(if (entry.available) Modifier.clickable { onClick() } else Modifier)
+            .padding(horizontal = AppDensity.CARD_PADDING_DP.dp, vertical = ALTRO_FAMILY_ROW_V_PADDING_DP.dp),
+    ) {
+        Text(entry.label, style = MaterialTheme.typography.titleMedium.copy(fontSize = AppDensity.ENTRY_TITLE_SP.sp),
+            color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.weight(1f))
+        Text(entry.statusText, style = MaterialTheme.typography.bodySmall.copy(fontSize = AppDensity.SMALL_SP.sp),
+            color = if (entry.available) EvoTokens.Primary else EvoTokens.SilverDim)
     }
 }
 

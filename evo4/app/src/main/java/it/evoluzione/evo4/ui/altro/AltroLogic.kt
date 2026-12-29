@@ -32,8 +32,61 @@ data class AltroEntry(
     val statusText: String get() = if (available) "Apri ›" else "Non ancora disponibile"
 }
 
-/** Voci in primo piano nel menu' Altro (uso vero, ordine di Nicola). */
+/** Voci in primo piano nel menu' Altro (uso vero, ordine di Nicola).
+ *  Lotto 961 (D4): non piu' rese come lista dalla schermata — le stesse
+ *  voci vivono nelle tre famiglie [ALTRO_FAMILIES]; la costante resta
+ *  come riferimento di compatibilita' per i check storici. */
 val ALTRO_PRIMARY_LABELS: List<String> = listOf("Evoluzione", "Storici", "Impostazioni", "Account")
+
+/** Lotto 961 (D4, dossier unico — chiude V4-10 di E68): una famiglia
+ *  della pagina Altro: nome + voci compatte a un tap. */
+data class AltroFamily(
+    val name: String,
+    val entries: List<AltroEntry>,
+)
+
+const val ALTRO_FAMILY_DATI = "Dati"
+const val ALTRO_FAMILY_ALLENAMENTI = "Allenamenti"
+const val ALTRO_FAMILY_ACCOUNT_APP = "Account e app"
+
+/** Etichette di catalogo gia' rappresentate nelle famiglie: il
+ *  contenitore tecnico non le ripete (niente doppioni, R19). */
+val ALTRO_FAMILY_CATALOG_LABELS: List<String> =
+    listOf("Evoluzione", "Storici", "Impostazioni", "Account", "Aggiornamenti")
+
+/**
+ * Le TRE FAMIGLIE della pagina Altro (D4, disegno chat 4):
+ * - Dati: Storici · «Evoluzione e fonti» (rotta evoluzione esistente)
+ * - Allenamenti: «Tutti gli allenamenti» (rotta storici: la vista del
+ *   lotto 955 sta in testa a StoriciScreen — residuo C2 chiuso qui) ·
+ *   «Rilevamento automatico» (rotta rilevamento: apre Allenamento,
+ *   dove vive la riga-monitor)
+ * - Account e app: Account · «Impostazioni e obiettivi» (rotta
+ *   impostazioni esistente) · Aggiornamenti
+ * Le altre 17 voci del catalogo NON sono nelle famiglie e NON sono
+ * rimosse: restano nel contenitore «Strumenti e diagnostica»
+ * (residuo dichiarato nel manifesto 961).
+ */
+val ALTRO_FAMILIES: List<AltroFamily> = listOf(
+    AltroFamily(ALTRO_FAMILY_DATI, listOf(
+        AltroEntry("Storici", "Misure, pasti e allenamenti passati", "storici"),
+        AltroEntry("Evoluzione e fonti", "Fonti collegate, sincronizzazione e dati", "evoluzione"),
+    )),
+    AltroFamily(ALTRO_FAMILY_ALLENAMENTI, listOf(
+        AltroEntry("Tutti gli allenamenti", "Pesi e Cardio del giorno, per data", "storici"),
+        AltroEntry("Rilevamento automatico", "Sessioni riconosciute da sole in Allenamento", "rilevamento"),
+    )),
+    AltroFamily(ALTRO_FAMILY_ACCOUNT_APP, listOf(
+        AltroEntry("Account", "Accesso e sessione sul dispositivo", "account"),
+        AltroEntry("Impostazioni e obiettivi", "Obiettivi, calcoli e preferenze", "impostazioni"),
+        AltroEntry("Aggiornamenti", "Versione installata e aggiornamenti", "aggiornamenti"),
+    )),
+)
+
+/** Lotto 961 (D4): padding verticale delle righe compatte di famiglia
+ *  (una riga sola: etichetta + «Apri ›») — la pagina intera, a
+ *  contenitore chiuso, sta in una schermata senza scorrimento. */
+const val ALTRO_FAMILY_ROW_V_PADDING_DP: Int = 4
 
 /** Etichetta dell'unica voce contenitore (area tecnica) con tutte le altre sezioni. */
 const val ALTRO_GROUP_LABEL = "Strumenti e diagnostica"
@@ -74,10 +127,14 @@ data class AltroUiState(
     val headerText: String,
     /** Catalogo completo, ordine storico (compatibilita' e test). */
     val entries: List<AltroEntry>,
-    /** Voci in primo piano (passo 407): Evoluzione, Storici, Impostazioni, Account. */
+    /** Voci in primo piano (passo 407): Evoluzione, Storici, Impostazioni, Account.
+     *  Lotto 961: campo di compatibilita' — la schermata rende [families]. */
     val primaryEntries: List<AltroEntry> = entries.filter { it.label in ALTRO_PRIMARY_LABELS },
-    /** Tutte le altre voci, sotto l'unica voce contenitore [ALTRO_GROUP_LABEL]. */
-    val groupedEntries: List<AltroEntry> = entries.filter { it.label !in ALTRO_PRIMARY_LABELS },
+    /** Lotto 961 (D4): le tre famiglie compatte rese in pagina. */
+    val families: List<AltroFamily> = ALTRO_FAMILIES,
+    /** Le voci NON rappresentate nelle famiglie, sotto l'unica voce
+     *  contenitore [ALTRO_GROUP_LABEL] (17 voci: nessuna rimossa). */
+    val groupedEntries: List<AltroEntry> = entries.filter { it.label !in ALTRO_FAMILY_CATALOG_LABELS },
 )
 
 /**
