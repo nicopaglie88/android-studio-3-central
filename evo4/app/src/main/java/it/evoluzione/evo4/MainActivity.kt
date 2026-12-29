@@ -112,9 +112,6 @@ import it.evoluzione.evo4.ui.carico.PerceivedLoadViewModel
 import it.evoluzione.evo4.ui.formule.FormulasScreen
 import it.evoluzione.evo4.ui.formule.FormulasStore
 import it.evoluzione.evo4.ui.formule.FormulasViewModel
-import it.evoluzione.evo4.ui.accettazione.AcceptanceGatesScreen
-import it.evoluzione.evo4.ui.accettazione.AcceptanceGatesStore
-import it.evoluzione.evo4.ui.accettazione.AcceptanceGatesViewModel
 import it.evoluzione.evo4.ui.widget.WidgetShortcutsScreen
 import it.evoluzione.evo4.ui.widget.WidgetShortcutsStore
 import it.evoluzione.evo4.ui.widget.WidgetShortcutsViewModel
@@ -636,7 +633,6 @@ class MainActivity : ComponentActivity() {
         val accessibilityViewModel = createAccessibilityViewModel(this)
         val perceivedLoadViewModel = createPerceivedLoadViewModel(this)
         val formulasViewModel = createFormulasViewModel(this)
-        val acceptanceGatesViewModel = createAcceptanceGatesViewModel(this)
         val widgetShortcutsViewModel = createWidgetShortcutsViewModel(this)
         val mealCopyViewModel = createMealCopyViewModel(this)
         val accountViewModel = createAccountViewModel(this, ghRawHolder, repoHolder, neonHolder)
@@ -700,7 +696,6 @@ class MainActivity : ComponentActivity() {
                 var showAccessibilita by remember { mutableStateOf(false) }
                 var showCarico by remember { mutableStateOf(false) }
                 var showFormule by remember { mutableStateOf(false) }
-                var showAccettazione by remember { mutableStateOf(false) }
                 var showWidget by remember { mutableStateOf(false) }
                 var showImpostazioni by remember { mutableStateOf(false) }
                 var showMisura by remember { mutableStateOf(false) }
@@ -715,7 +710,7 @@ class MainActivity : ComponentActivity() {
                 // Barra FISSA mockup 27 (scelta di Nicola 2026-12-27
                 // 17:18): sempre visibile, nessun stato di visibilita'.
                 // Passo 473: barra fluttuante a livello di contenitore app.
-                val closeAllScreens: () -> Unit = { showDashboard = false; showEvoluzione = false; showAllenamento = false; showSeduta = false; showSchede = false; showDiario = false; showAltro = false; showStorici = false; showBackup = false; showAggiornamenti = false; showAccount = false; showAllegati = false; showDiagnostica = false; showMisurePers = false; showPianificazione = false; showCardio = false; showOcr = false; showOcrLabel = false; showBarcode = false; showMealCopy = false; showFoodSearch = false; showDimagrimento = false; showGrafici = false; showHcGranularita = false; showHcSync = false; showFreschezza = false; showAccessibilita = false; showCarico = false; showFormule = false; showAccettazione = false; showWidget = false; showImpostazioni = false; showMisura = false; detailKind = null }
+                val closeAllScreens: () -> Unit = { showDashboard = false; showEvoluzione = false; showAllenamento = false; showSeduta = false; showSchede = false; showDiario = false; showAltro = false; showStorici = false; showBackup = false; showAggiornamenti = false; showAccount = false; showAllegati = false; showDiagnostica = false; showMisurePers = false; showPianificazione = false; showCardio = false; showOcr = false; showOcrLabel = false; showBarcode = false; showMealCopy = false; showFoodSearch = false; showDimagrimento = false; showGrafici = false; showHcGranularita = false; showHcSync = false; showFreschezza = false; showAccessibilita = false; showCarico = false; showFormule = false; showWidget = false; showImpostazioni = false; showMisura = false; detailKind = null }
                 val barSelectedRoute = when {
                     showAllenamento || showSeduta || showSchede -> "allenamento"
                     showDashboard -> "dashboard"
@@ -792,7 +787,6 @@ class MainActivity : ComponentActivity() {
                     showAccessibilita -> "accessibilita"
                     showCarico -> "carico"
                     showFormule -> "formule"
-                    showAccettazione -> "accettazione"
                     showWidget -> "widget"
                     showAccount -> "account"
                     else -> null
@@ -809,7 +803,6 @@ class MainActivity : ComponentActivity() {
                         "accessibilita" -> showAccessibilita = false
                         "carico" -> showCarico = false
                         "formule" -> showFormule = false
-                        "accettazione" -> showAccettazione = false
                         "widget" -> showWidget = false
                         "account" -> showAccount = false
                     }
@@ -1125,7 +1118,7 @@ class MainActivity : ComponentActivity() {
                     }
                 } else if (secondaryId != null) {
                     SecondaryScreensSection(secondaryId,
-                        hcGranularityViewModel, hcHistorySyncViewModel, freshnessViewModel, accessibilityViewModel, perceivedLoadViewModel, formulasViewModel, acceptanceGatesViewModel, widgetShortcutsViewModel, accountViewModel,
+                        hcGranularityViewModel, hcHistorySyncViewModel, freshnessViewModel, accessibilityViewModel, perceivedLoadViewModel, formulasViewModel, widgetShortcutsViewModel, accountViewModel,
                         onBackToAltro = { id ->
                             when (id) {
                                 "hcGranularita" -> showHcGranularita = false
@@ -1134,7 +1127,6 @@ class MainActivity : ComponentActivity() {
                                 "accessibilita" -> showAccessibilita = false
                                         "carico" -> showCarico = false
                                 "formule" -> showFormule = false
-                                        "accettazione" -> showAccettazione = false
                                 "widget" -> showWidget = false
                                                 "account" -> showAccount = false
                             }
@@ -1336,11 +1328,7 @@ class MainActivity : ComponentActivity() {
                                     showAltro = false
                                     formulasViewModel.load()
                                     showFormule = true
-                                } else if (route == "accettazione") {
-                                    showAltro = false
-                                    acceptanceGatesViewModel.load()
-                                    showAccettazione = true
-                                } else if (route == "widget") {
+                                }                                } else if (route == "widget") {
                                     showAltro = false
                                     widgetShortcutsViewModel.load()
                                     showWidget = true

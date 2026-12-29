@@ -10,8 +10,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import it.evoluzione.evo4.ui.accessibilita.AccessibilityScreen
 import it.evoluzione.evo4.ui.accessibilita.AccessibilityViewModel
-import it.evoluzione.evo4.ui.accettazione.AcceptanceGatesScreen
-import it.evoluzione.evo4.ui.accettazione.AcceptanceGatesViewModel
 import it.evoluzione.evo4.ui.account.AccountScreen
 import it.evoluzione.evo4.ui.account.AccountViewModel
 import it.evoluzione.evo4.ui.carico.PerceivedLoadScreen
@@ -47,7 +45,7 @@ import it.evoluzione.evo4.ui.widget.WidgetShortcutsViewModel
 // commento del 525) e rimossa l'annotazione orfana rimasta sopra
 // secondaryId dalla funzione locale del 522 (CI 834).
 @Composable
-fun SecondaryScreensSection(id: String, hcGranularityViewModel: HcGranularityViewModel, hcHistorySyncViewModel: HcHistorySyncViewModel, freshnessViewModel: FreshnessViewModel, accessibilityViewModel: AccessibilityViewModel, perceivedLoadViewModel: PerceivedLoadViewModel, formulasViewModel: FormulasViewModel, acceptanceGatesViewModel: AcceptanceGatesViewModel, widgetShortcutsViewModel: WidgetShortcutsViewModel, accountViewModel: AccountViewModel, onBackToAltro: (String) -> Unit) {
+fun SecondaryScreensSection(id: String, hcGranularityViewModel: HcGranularityViewModel, hcHistorySyncViewModel: HcHistorySyncViewModel, freshnessViewModel: FreshnessViewModel, accessibilityViewModel: AccessibilityViewModel, perceivedLoadViewModel: PerceivedLoadViewModel, formulasViewModel: FormulasViewModel, widgetShortcutsViewModel: WidgetShortcutsViewModel, accountViewModel: AccountViewModel, onBackToAltro: (String) -> Unit) {
     if (id == "hcGranularita") {
                         val hcGranularityState by hcGranularityViewModel.state.collectAsState()
                         val currentHcGranularity = hcGranularityState
@@ -148,19 +146,6 @@ fun SecondaryScreensSection(id: String, hcGranularityViewModel: HcGranularityVie
                                 onRemoveModified = { formulasViewModel.removeModified(it) },
                                 onSetInputs = { i, b, s, c -> formulasViewModel.setInputs(i, b, s, c) },
                                 onClearInputs = { formulasViewModel.clearInputs() })
-                        }
-    } else if (id == "accettazione") {
-                        val acceptanceGatesState by acceptanceGatesViewModel.state.collectAsState()
-                        val currentAccettazione = acceptanceGatesState
-                        if (currentAccettazione == null) {
-                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                Text("Caricamento dati locali…", color = EvoTokens.Silver)
-                            }
-                        } else {
-                            AcceptanceGatesScreen(currentAccettazione,
-                                onBack = { onBackToAltro("accettazione") },
-                                onAddResult = { g, o -> acceptanceGatesViewModel.addResult(g, o) },
-                                onRemoveResult = { g -> acceptanceGatesViewModel.removeResult(g) })
                         }
     } else if (id == "widget") {
                         val widgetState by widgetShortcutsViewModel.state.collectAsState()

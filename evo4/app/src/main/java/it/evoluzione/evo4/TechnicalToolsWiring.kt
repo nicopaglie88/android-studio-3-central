@@ -3,8 +3,6 @@ package it.evoluzione.evo4
 import android.content.Context
 import it.evoluzione.evo4.ui.accessibilita.AccessibilityStore
 import it.evoluzione.evo4.ui.accessibilita.AccessibilityViewModel
-import it.evoluzione.evo4.ui.accettazione.AcceptanceGatesStore
-import it.evoluzione.evo4.ui.accettazione.AcceptanceGatesViewModel
 import it.evoluzione.evo4.ui.carico.PerceivedLoadStore
 import it.evoluzione.evo4.ui.carico.PerceivedLoadViewModel
 import it.evoluzione.evo4.ui.copiapasti.MealCopyViewModel
@@ -17,7 +15,7 @@ import it.evoluzione.evo4.ui.widget.WidgetShortcutsViewModel
 /**
  * Lotto 793 (E30-a): cablaggio dei ViewModel dell'area tecnica
  * (accessibilita', carico, formule, stato
- * sync, flussi maestro, accettazione,
+ * sync, flussi maestro,
  * widget) e della copia pasti, estratto da MainActivity
  * a comportamento invariato: stesse SharedPreferences e chiavi.
  */
@@ -67,13 +65,6 @@ fun createFormulasViewModel(context: Context): FormulasViewModel {
 }
 
 
-fun createAcceptanceGatesViewModel(context: Context): AcceptanceGatesViewModel {
-    val acceptanceGatesPrefs = context.getSharedPreferences("evo4_accettazione", Context.MODE_PRIVATE)
-    return AcceptanceGatesViewModel(object : AcceptanceGatesStore {
-        override fun readResultsRaw(): String? = acceptanceGatesPrefs.getString("results", null)
-        override fun writeResultsRaw(raw: String) { acceptanceGatesPrefs.edit().putString("results", raw).apply() }
-    })
-}
 
 fun createWidgetShortcutsViewModel(context: Context): WidgetShortcutsViewModel {
     val widgetPrefs = context.getSharedPreferences("evo4_widget", Context.MODE_PRIVATE)

@@ -14,7 +14,7 @@ fun main() {
     check(s.entries.none { routeFor(it) == "personalizzazione" }) {
         "rotta personalizzazione ancora presente nel catalogo Altro"
     }
-    check(s.entries.size == 26) { "catalogo Altro atteso a 29 voci dopo le rimozioni fino al lotto 940: ${s.entries.size}" }
+    check(s.entries.size == 25) { "catalogo Altro atteso a 29 voci dopo le rimozioni fino al lotto 940: ${s.entries.size}" }
     check(s.entries.map { it.label }.take(3) == listOf("Evoluzione", "Storici", "Impostazioni")) {
         "testa del catalogo invariata: ${s.entries.map { it.label }.take(3)}"
     }
