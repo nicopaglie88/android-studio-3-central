@@ -22,7 +22,16 @@ class WatchdogWorker(ctx: Context, params: WorkerParameters) : Worker(ctx, param
 
     override fun doWork(): Result {
         val app = applicationContext
-        if (!PollService.isRunning && Prefs.secret(app).isNotEmpty()) {
+        // Remote 3.0: il watchdog rispetta le scelte di Nicola —
+        // remoto disabilitato (stop manuale) = mai riavviare;
+        // stop automatico per inattivita' = riavvia solo se il telefono
+        // e' tornato in carica (la politica carica lo consente di nuovo).
+        if (Prefs.isAutoStopped(app) && DeviceStatus.isCharging(app)) {
+            Prefs.setAutoStopped(app, false)
+        }
+        if (!PollService.isRunning && Prefs.isEnabled(app) &&
+            !Prefs.isAutoStopped(app) && Prefs.secret(app).isNotEmpty()
+        ) {
             try {
                 val intent = Intent(app, PollService::class.java)
                 if (Build.VERSION.SDK_INT >= 26) app.startForegroundService(intent)

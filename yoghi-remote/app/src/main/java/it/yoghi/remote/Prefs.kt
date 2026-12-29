@@ -9,6 +9,13 @@ object Prefs {
     private const val KEY_URL = "relay_url"
     private const val KEY_SECRET = "relay_secret"
     private const val KEY_STATUS = "status"
+    // Remote 3.0: flag «remoto abilitato» (lo stop manuale lo azzera e il
+    // watchdog NON deve annullarlo), politica carica e ultimo comando.
+    private const val KEY_ENABLED = "remote_enabled"
+    private const val KEY_AUTO_STOPPED = "auto_stopped_inactivity"
+    private const val KEY_BATTERY_TIMEOUT_MIN = "battery_timeout_min"
+    private const val KEY_LAST_COMMAND_AT = "last_command_at"
+    const val DEFAULT_BATTERY_TIMEOUT_MIN = 30
     private const val KEY_EXECUTED_IDS = "executed_ids" // ordine di esecuzione, uno per riga
     private const val KEY_EXECUTED_RESULTS = "executed_results" // JSON: id -> [ok, message]
     private const val MAX_EXECUTED = 300
@@ -26,6 +33,54 @@ object Prefs {
             .putString(KEY_URL, url.trim().trimEnd('/'))
             .putString(KEY_SECRET, secret.trim())
             .apply()
+    }
+
+    // --- Remote 3.0: abilitazione, politica carica, attivita' ---
+
+    /**
+     * Flag persistente «remoto abilitato da Nicola». Default: true se un
+     * codice di collegamento esiste gia' (migrazione da Remote 2.0, dove
+     * l'avvio era implicito), altrimenti false.
+     */
+    fun isEnabled(ctx: Context): Boolean {
+        val prefs = ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+        if (!prefs.contains(KEY_ENABLED)) return secret(ctx).isNotEmpty()
+        return prefs.getBoolean(KEY_ENABLED, false)
+    }
+
+    fun setEnabled(ctx: Context, enabled: Boolean) {
+        ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
+            .putBoolean(KEY_ENABLED, enabled).apply()
+    }
+
+    /** True se il servizio si e' fermato da solo per inattivita' a batteria. */
+    fun isAutoStopped(ctx: Context): Boolean =
+        ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+            .getBoolean(KEY_AUTO_STOPPED, false)
+
+    fun setAutoStopped(ctx: Context, stopped: Boolean) {
+        ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
+            .putBoolean(KEY_AUTO_STOPPED, stopped).apply()
+    }
+
+    /** Minuti senza comandi dopo cui, a batteria, il servizio si ferma. */
+    fun batteryTimeoutMin(ctx: Context): Int =
+        ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+            .getInt(KEY_BATTERY_TIMEOUT_MIN, DEFAULT_BATTERY_TIMEOUT_MIN)
+
+    fun setBatteryTimeoutMin(ctx: Context, minutes: Int) {
+        val allowed = if (minutes in listOf(15, 30, 60)) minutes else DEFAULT_BATTERY_TIMEOUT_MIN
+        ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
+            .putInt(KEY_BATTERY_TIMEOUT_MIN, allowed).apply()
+    }
+
+    fun lastCommandAt(ctx: Context): Long =
+        ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+            .getLong(KEY_LAST_COMMAND_AT, 0L)
+
+    fun markCommandReceived(ctx: Context) {
+        ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
+            .putLong(KEY_LAST_COMMAND_AT, System.currentTimeMillis()).apply()
     }
 
     fun setStatus(ctx: Context, status: String) {

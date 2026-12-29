@@ -27,6 +27,21 @@
             </intent-filter>
         </activity>
 
+        <!-- Remote 3.0: impostazioni separate dalla home (codice e PIN
+             non compaiono piu' nella schermata principale). -->
+        <activity
+            android:name=".SettingsActivity"
+            android:exported="false" />
+
+        <!-- Remote 3.0: attivita' trasparente del comando wake; accende lo
+             schermo (turnScreenOn) e puo' stare sopra la schermata di blocco. -->
+        <activity
+            android:name=".WakeActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
         <service
             android:name=".PollService"
             android:exported="false"

@@ -27,6 +27,11 @@ class RemoteAccessibilityService : AccessibilityService() {
     companion object {
         @Volatile
         var instance: RemoteAccessibilityService? = null
+
+        // STIMA layout tastierino PIN Samsung: frazioni di larghezza/altezza
+        // schermo dei centri tasto. Da tarare sul campo (prova P1).
+        private val DEFAULT_PAD_COLS = floatArrayOf(0.185f, 0.5f, 0.815f)
+        private val DEFAULT_PAD_ROWS = floatArrayOf(0.56f, 0.655f, 0.75f, 0.845f)
     }
 
     private val screenshotExecutor = Executors.newSingleThreadExecutor()
@@ -133,7 +138,55 @@ class RemoteAccessibilityService : AccessibilityService() {
         "back" -> performGlobalAction(GLOBAL_ACTION_BACK)
         "home" -> performGlobalAction(GLOBAL_ACTION_HOME)
         "recents" -> performGlobalAction(GLOBAL_ACTION_RECENTS)
+        "lock" -> performGlobalAction(GLOBAL_ACTION_LOCK_SCREEN)
         else -> false
+    }
+
+    /** Blocca lo schermo (Remote 3.0, comando lock): azione globale API 28+. */
+    fun lockScreen(): Boolean = performGlobalAction(GLOBAL_ACTION_LOCK_SCREEN)
+
+    /** Dimensioni reali del display in pixel (larghezza, altezza). */
+    fun displaySize(): Pair<Int, Int> {
+        val metrics = resources.displayMetrics
+        return Pair(metrics.widthPixels, metrics.heightPixels)
+    }
+
+    /**
+     * Sonda PIN (Remote 3.0): presenta il tastierino con uno swipe verso
+     * l'alto e tocca le cifre del PIN in sequenza, a coordinate calcolate
+     * dalla geometria dello schermo. Le frazioni di default sono una STIMA
+     * del layout del tastierino Samsung (3 colonne x 4 righe nella meta'
+     * bassa dello schermo), da tarare nella prova assistita P1; il comando
+     * puo' sovrascriverle coi parametri cols/rows senza ricompilare.
+     * Il PIN arriva come CharArray, viene usato solo per scegliere le
+     * coordinate e NON viene mai registrato ne' restituito.
+     * Ritorna true se tutti i gesti sono stati inoltrati (NON e' una prova
+     * di sblocco: la verifica e' del chiamante, via keyguard/screenshot).
+     */
+    fun enterPin(pin: CharArray, colsOverride: FloatArray?, rowsOverride: FloatArray?): Boolean {
+        val (w, h) = displaySize()
+        if (w <= 0 || h <= 0) return false
+        // presenta il tastierino: swipe dal basso verso il centro
+        if (!swipe(w * 0.5f, h * 0.85f, w * 0.5f, h * 0.45f, 300)) return false
+        Thread.sleep(900)
+        val cols = colsOverride ?: DEFAULT_PAD_COLS
+        val rows = rowsOverride ?: DEFAULT_PAD_ROWS
+        var allSent = true
+        for (c in pin) {
+            val digit = c - '0'
+            if (digit !in 0..9) return false
+            // tastierino: 1-9 nelle righe 0-2, 0 al centro della riga 3
+            val col: Int
+            val row: Int
+            if (digit == 0) {
+                col = 1; row = 3
+            } else {
+                col = (digit - 1) % 3; row = (digit - 1) / 3
+            }
+            if (!tap(w * cols[col], h * rows[row])) allSent = false
+            Thread.sleep(350)
+        }
+        return allSent
     }
 
     /** Invio: azione IME ENTER sul campo focalizzato. */

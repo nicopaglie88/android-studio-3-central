@@ -37,10 +37,22 @@ class PollService : Service() {
     private val running = AtomicBoolean(false)
     private val worker = Executors.newSingleThreadExecutor()
     private var wakeLock: PowerManager.WakeLock? = null
+    private var screenWakeLock: PowerManager.WakeLock? = null
+
+    /** Inizio del giro di ascolto: riferimento del timeout se nessun comando e' ancora arrivato. */
+    @Volatile
+    private var loopStartedAt: Long = System.currentTimeMillis()
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        // Remote 3.0: se Nicola ha spento il remoto dall'app, nemmeno un
+        // riavvio di sistema (START_STICKY) deve riaccenderlo.
+        if (!Prefs.isEnabled(this)) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        Prefs.setAutoStopped(this, false)
         startForegroundWithNotification()
         acquireWakeLock()
         if (running.compareAndSet(false, true)) {
@@ -54,6 +66,12 @@ class PollService : Service() {
         running.set(false)
         isRunning = false
         releaseWakeLock()
+        try {
+            if (screenWakeLock?.isHeld == true) screenWakeLock?.release()
+        } catch (t: Throwable) {
+            // rilascio best-effort
+        }
+        screenWakeLock = null
         worker.shutdownNow()
         super.onDestroy()
     }
@@ -109,12 +127,25 @@ class PollService : Service() {
                     sleep(3000)
                     continue
                 }
+                // Politica carica (Remote 3.0): a batteria, dopo il timeout
+                // senza comandi il servizio si ferma da solo; in carica resta
+                // sempre attivo. Lo stop automatico e' distinto dallo stop
+                // manuale: il watchdog non lo annulla finche' resta a batteria.
+                if (shouldAutoStopForInactivity()) {
+                    Prefs.setAutoStopped(this, true)
+                    Prefs.setStatus(this, "Fermato da solo: nessun comando entro il timeout a batteria")
+                    running.set(false)
+                    isRunning = false
+                    stopSelf()
+                    break
+                }
                 val client = RelayClient(url, secret)
                 val cmd = client.poll() // long-poll: attende lato server fino a ~20 s
                 if (cmd == null) {
                     Prefs.setStatus(this, "Collegato al relay — in ascolto (${timeNow()})")
                     sleep(300)
                 } else if (Prefs.wasExecuted(this, cmd.id)) {
+                    Prefs.markCommandReceived(this)
                     // Riconsegna di un comando gia' eseguito (l'esito precedente
                     // non e' arrivato al relay entro la lease): confermo l'esito
                     // memorizzato con uno screenshot fresco, SENZA rieseguire.
@@ -131,6 +162,7 @@ class PollService : Service() {
                     Prefs.setStatus(this, "Comando ${cmd.type} gia' eseguito: conferma inviata")
                     sleep(200)
                 } else {
+                    Prefs.markCommandReceived(this)
                     Prefs.setStatus(this, "Eseguo comando: ${cmd.type}")
                     val result = execute(cmd)
                     // segno eseguito PRIMA di inviare l'esito: se l'invio fallisce
@@ -154,12 +186,85 @@ class PollService : Service() {
         val tree: JSONObject?
     )
 
+    /**
+     * Politica carica: true se il servizio deve fermarsi da solo — telefono
+     * NON in carica e nessun comando ricevuto entro il timeout scelto
+     * (15/30/60 min). Se non e' mai arrivato un comando, il riferimento e'
+     * l'avvio del giro di ascolto.
+     */
+    private fun shouldAutoStopForInactivity(): Boolean {
+        if (DeviceStatus.isCharging(this)) return false
+        val last = Prefs.lastCommandAt(this)
+        val reference = if (last > 0) last else loopStartedAt
+        val timeoutMs = Prefs.batteryTimeoutMin(this) * 60_000L
+        return System.currentTimeMillis() - reference > timeoutMs
+    }
+
+    /**
+     * Accende lo schermo: WakeActivity con setTurnScreenOn (via maestra) e,
+     * come riserva, WakeLock luminoso con ACQUIRE_CAUSES_WAKEUP tenuto per
+     * pochi secondi. Ritorna lo stato interattivo letto DOPO il tentativo.
+     */
+    private fun wakeScreen(dismissKeyguard: Boolean): Boolean {
+        try {
+            val intent = Intent(this, WakeActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                .putExtra(WakeActivity.EXTRA_DISMISS_KEYGUARD, dismissKeyguard)
+            startActivity(intent)
+        } catch (t: Throwable) {
+            // avvio attivita' da background negato: prova la riserva sotto
+        }
+        try {
+            val pm = getSystemService(PowerManager::class.java)
+            @Suppress("DEPRECATION")
+            val wl = pm.newWakeLock(
+                PowerManager.SCREEN_BRIGHT_WAKE_LOCK or PowerManager.ACQUIRE_CAUSES_WAKEUP,
+                "yoghi-remote:wake"
+            )
+            wl.setReferenceCounted(false)
+            wl.acquire(10_000)
+            screenWakeLock = wl
+        } catch (t: Throwable) {
+            // senza WakeLock resta il tentativo via attivita'
+        }
+        sleep(900)
+        return DeviceStatus.isScreenOn(this)
+    }
+
     private fun execute(cmd: RelayClient.Command): ExecResult {
+        val p = cmd.params
+        // Comandi Remote 3.0 che non richiedono il servizio di accessibilita'.
+        when (cmd.type) {
+            "wake" -> {
+                val on = wakeScreen(dismissKeyguard = false)
+                val shot = RemoteAccessibilityService.instance?.screenshotBase64Reduced()
+                return ExecResult(
+                    on,
+                    if (on) "schermo acceso" else "accensione schermo NON riuscita (schermo ancora spento)",
+                    shot, null
+                )
+            }
+            "status2" -> {
+                val tree = statusJson()
+                return ExecResult(true, statusMessage(tree), null, tree)
+            }
+        }
         val svc = RemoteAccessibilityService.instance
             ?: return ExecResult(false, "Servizio di accessibilita' NON attivo: abilitalo in Impostazioni", null, null)
-        val p = cmd.params
         return try {
             when (cmd.type) {
+                "lock" -> {
+                    val sent = svc.lockScreen()
+                    sleep(800)
+                    val locked = DeviceStatus.isKeyguardLocked(this) || !DeviceStatus.isScreenOn(this)
+                    ExecResult(
+                        sent && locked,
+                        if (sent && locked) "schermo bloccato (verificato)"
+                        else "blocco NON verificato: invio=${sent}, bloccato=${locked}",
+                        null, null
+                    )
+                }
+                "unlock_attempt" -> unlockAttempt(svc, p)
                 "screenshot" -> {
                     val shot = svc.screenshotBase64Reduced()
                     if (shot != null) ExecResult(true, "screenshot acquisito (ridotto)", shot, null)
@@ -216,6 +321,87 @@ class PollService : Service() {
         } catch (t: Throwable) {
             ExecResult(false, "errore: ${t.message}", null, null)
         }
+    }
+
+    /** Stato fisico del telefono per status2: mai PIN, mai codice di collegamento. */
+    private fun statusJson(): JSONObject {
+        val o = JSONObject()
+        o.put("locked", DeviceStatus.isKeyguardLocked(this))
+        o.put("keyguard_secure", DeviceStatus.isKeyguardSecure(this))
+        o.put("screen_on", DeviceStatus.isScreenOn(this))
+        o.put("charging", DeviceStatus.isCharging(this))
+        o.put("battery_pct", DeviceStatus.batteryPercent(this))
+        o.put("remote_enabled", Prefs.isEnabled(this))
+        o.put("service_running", isRunning)
+        o.put("battery_timeout_min", Prefs.batteryTimeoutMin(this))
+        o.put("pin_configured", PinStore.hasPin(this))
+        o.put("accessibility_active", RemoteAccessibilityService.instance != null)
+        return o
+    }
+
+    private fun statusMessage(o: JSONObject): String =
+        "bloccato=${o.getBoolean("locked")}, schermo_acceso=${o.getBoolean("screen_on")}, " +
+            "in_carica=${o.getBoolean("charging")}, batteria=${o.getInt("battery_pct")}%"
+
+    /**
+     * Sonda PIN (SPEC-SONDA-PIN.md): il comando NON contiene il PIN; l'app lo
+     * legge dalla custodia cifrata locale e lo azzera subito dopo l'uso.
+     * Esito onesto: successo solo se DOPO i tap il keyguard risulta chiuso,
+     * con screenshot di riscontro; se il telefono e' gia' sbloccato non
+     * digita nulla.
+     */
+    private fun unlockAttempt(svc: RemoteAccessibilityService, p: JSONObject): ExecResult {
+        if (!DeviceStatus.isKeyguardLocked(this)) {
+            return ExecResult(
+                true, "gia' sbloccato: nessuna cifra digitata",
+                svc.screenshotBase64Reduced(), null
+            )
+        }
+        val pin = PinStore.getPin(this)
+            ?: return ExecResult(
+                false, "PIN non configurato sul telefono: inseriscilo in Yoghi Remote > Impostazioni",
+                null, null
+            )
+        try {
+            wakeScreen(dismissKeyguard = true)
+            sleep(600)
+            if (!DeviceStatus.isKeyguardLocked(this)) {
+                return ExecResult(
+                    true, "sbloccato senza PIN (stato fidato/blocco non sicuro), verificato",
+                    svc.screenshotBase64Reduced(), null
+                )
+            }
+            val cols = floatArrayParam(p, "cols")
+            val rows = floatArrayParam(p, "rows")
+            val sent = svc.enterPin(pin, cols, rows)
+            sleep(1400)
+            val stillLocked = DeviceStatus.isKeyguardLocked(this)
+            val shot = svc.screenshotBase64Reduced()
+            return if (!stillLocked) {
+                ExecResult(true, "sblocco verificato: keyguard non piu' attivo", shot, null)
+            } else {
+                ExecResult(
+                    false,
+                    "sblocco NON riuscito: telefono ancora bloccato (gesti inoltrati=$sent)",
+                    shot, null
+                )
+            }
+        } finally {
+            pin.fill('0')
+        }
+    }
+
+    /** Parametri opzionali di taratura tastierino: array JSON di frazioni 0..1. */
+    private fun floatArrayParam(p: JSONObject, name: String): FloatArray? {
+        val arr = p.optJSONArray(name) ?: return null
+        if (arr.length() == 0) return null
+        val out = FloatArray(arr.length())
+        for (i in 0 until arr.length()) {
+            val v = arr.optDouble(i, -1.0)
+            if (v < 0.0 || v > 1.0) return null
+            out[i] = v.toFloat()
+        }
+        return out
     }
 
     private fun sleep(ms: Long) {
