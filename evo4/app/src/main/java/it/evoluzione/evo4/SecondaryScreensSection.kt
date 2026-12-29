@@ -161,7 +161,6 @@ fun SecondaryScreensSection(id: String, hcGranularityViewModel: HcGranularityVie
                                 onSetInputs = { i, b, s, c -> formulasViewModel.setInputs(i, b, s, c) },
                                 onClearInputs = { formulasViewModel.clearInputs() })
                         }
-    }  }
     } else if (id == "flussiMaestro") {
                         val masterFlowsState by masterFlowsViewModel.state.collectAsState()
                         val currentMasterFlows = masterFlowsState
