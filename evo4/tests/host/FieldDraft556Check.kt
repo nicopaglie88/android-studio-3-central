@@ -1,5 +1,4 @@
 import it.evoluzione.evo4.ui.misura.*
-import it.evoluzione.evo4.ui.notifiche.*
 
 /**
  * Lotto 556 — propagazione della regola bozza locale del lotto 554
@@ -10,9 +9,6 @@ import it.evoluzione.evo4.ui.notifiche.*
  *   sequenza guida: digita il peso -> il salvataggio dell'acqua ricarica
  *   lo snapshot e ripubblica lo stato -> il peso digitato RESTA; poi
  *   «Salva pesata» produce il record reale dai valori della bozza.
- * - Notifiche: campi orari legati a remember(prefs.quietStartMin/End) —
- *   sequenza guida: digita l'inizio -> un toggle ripubblica le prefs ->
- *   l'orario digitato RESTA; «Salva orari silenziosi» lo applica.
  */
 fun main() {
     // --- Misura: bozza iniziale vuota, come da disegno schermata ---
@@ -31,20 +27,7 @@ fun main() {
     val aRec = waterRecord("2026-12-25", 1.25, misuraAfter.waterMl)
     check(aRec != null && aRec.valueNumeric == 1.5 && aRec.parameterCode == WATER_CODE) { "record acqua da bozza errato: $aRec" }
 
-    // --- Notifiche: bozza iniziale dai valori salvati ---
-    val prefs = NotificationPrefs(quietEnabled = true, quietStartMin = 22 * 60, quietEndMin = 7 * 60)
-    val notif0 = draftsFromPrefs(prefs)
-    check(notif0.quietStart == "22:00" && notif0.quietEnd == "07:00") { "bozza Notifiche iniziale errata: $notif0" }
-
-    // Digita il nuovo inizio, poi le prefs vengono ripubblicate (toggle
-    // categoria): la bozza vince; la fine resta quella digitata/salvata.
-    val notifTyped = notif0.copy(quietStart = "23:30")
-    val notifAfter = notificheDraftsAfterSavedState(notifTyped, prefs.copy(quietStartMin = 21 * 60))
-    check(notifAfter == notifTyped) { "bozza Notifiche sovrascritta dalle prefs ripubblicate: $notifAfter" }
-
-    // «Salva orari silenziosi» applica la bozza con il parse esistente.
-    check(parseMinuteOfDay(notifAfter.quietStart) == 23 * 60 + 30) { "parse inizio da bozza errato" }
-    check(parseMinuteOfDay(notifAfter.quietEnd) == 7 * 60) { "parse fine da bozza errato" }
+    // Sezione orari silenziosi rimossa col lotto 937 (area rimossa, scheda n. 24).
 
     println("FIELD-DRAFT-556 OK")
 }

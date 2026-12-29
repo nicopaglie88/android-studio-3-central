@@ -12,7 +12,6 @@ package it.evoluzione.evo4.ui.impostazioni
  */
 val DailySettingsGroupIds: List<String> = listOf(
     "obiettivi_calcoli",
-    "notifiche",
     "aspetto_accessibilita",
 )
 

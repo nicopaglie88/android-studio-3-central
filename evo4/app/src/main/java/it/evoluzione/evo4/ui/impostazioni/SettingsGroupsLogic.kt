@@ -88,11 +88,6 @@ val SettingsGroupsSpec: List<SettingsGroupSpec> = listOf(
         SettingsEntrySpec("densita", "Densita' e haptics"),
         SettingsEntrySpec("accessibilita", "Contrasto, font e target"),
     )),
-    SettingsGroupSpec("notifiche", "Notifiche", "P1-42", listOf(
-        SettingsEntrySpec("categorie", "Categorie opt-in"),
-        SettingsEntrySpec("silenziosi", "Orari silenziosi"),
-        SettingsEntrySpec("anteprima", "Anteprima e privacy notifiche"),
-    )),
     SettingsGroupSpec("obiettivi_calcoli", "Obiettivi e calcoli", "P1-43", listOf(
         SettingsEntrySpec("obiettivi", "Obiettivi passi, allenamenti e peso"),
         SettingsEntrySpec("formule", "Formule e coefficienti"),

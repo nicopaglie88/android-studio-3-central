@@ -53,9 +53,6 @@ import it.evoluzione.evo4.ui.account.AccountScreen
 import it.evoluzione.evo4.ui.allegati.AllegatiScreen
 import it.evoluzione.evo4.ui.allegati.AllegatiViewModel
 import it.evoluzione.evo4.ui.allegati.UploadState
-import it.evoluzione.evo4.ui.notifiche.NotificheScreen
-import it.evoluzione.evo4.ui.notifiche.NotificheStore
-import it.evoluzione.evo4.ui.notifiche.NotificheViewModel
 import it.evoluzione.evo4.ui.sicurezza.SicurezzaScreen
 import it.evoluzione.evo4.ui.sicurezza.SicurezzaStore
 import it.evoluzione.evo4.ui.sicurezza.SicurezzaViewModel
@@ -589,7 +586,6 @@ class MainActivity : ComponentActivity() {
         }
         val allegatiViewModel = AllegatiViewModel()
         allegatiVmRef = allegatiViewModel
-        val notificheViewModel = createNotificheViewModel(this)
         val sicurezzaViewModel = createSicurezzaViewModel(this)
         val cancellazioneViewModel = createCancellazioneViewModel(this, repository)
         val diagnosticaPrefs = getSharedPreferences("evo4_diagnostica", MODE_PRIVATE)
@@ -716,7 +712,6 @@ class MainActivity : ComponentActivity() {
                 var showAggiornamenti by remember { mutableStateOf(false) }
                 var showAccount by remember { mutableStateOf(false) }
                 var showAllegati by remember { mutableStateOf(false) }
-                var showNotifiche by remember { mutableStateOf(false) }
                 var showSicurezza by remember { mutableStateOf(false) }
                 var showCancellazione by remember { mutableStateOf(false) }
                 var showDiagnostica by remember { mutableStateOf(false) }
@@ -756,7 +751,7 @@ class MainActivity : ComponentActivity() {
                 // Barra FISSA mockup 27 (scelta di Nicola 2026-12-27
                 // 17:18): sempre visibile, nessun stato di visibilita'.
                 // Passo 473: barra fluttuante a livello di contenitore app.
-                val closeAllScreens: () -> Unit = { showDashboard = false; showEvoluzione = false; showAllenamento = false; showSeduta = false; showSchede = false; showDiario = false; showAltro = false; showStorici = false; showBackup = false; showAggiornamenti = false; showAccount = false; showAllegati = false; showNotifiche = false; showSicurezza = false; showCancellazione = false; showDiagnostica = false; showMisurePers = false; showPianificazione = false; showCardio = false; showOcr = false; showOcrLabel = false; showBarcode = false; showMealCopy = false; showFoodSearch = false; showDimagrimento = false; showGrafici = false; showHcGranularita = false; showHcSync = false; showFreschezza = false; showAccessibilita = false; showCarico = false; showFormule = false; showScreenshotQa = false; showFlussiMaestro = false; showAccettazione = false; showWidget = false; showProve = false; showPianoCollaudo = false; showChecklistRemota = false; showImpostazioni = false; showMisura = false; detailKind = null }
+                val closeAllScreens: () -> Unit = { showDashboard = false; showEvoluzione = false; showAllenamento = false; showSeduta = false; showSchede = false; showDiario = false; showAltro = false; showStorici = false; showBackup = false; showAggiornamenti = false; showAccount = false; showAllegati = false; showSicurezza = false; showCancellazione = false; showDiagnostica = false; showMisurePers = false; showPianificazione = false; showCardio = false; showOcr = false; showOcrLabel = false; showBarcode = false; showMealCopy = false; showFoodSearch = false; showDimagrimento = false; showGrafici = false; showHcGranularita = false; showHcSync = false; showFreschezza = false; showAccessibilita = false; showCarico = false; showFormule = false; showScreenshotQa = false; showFlussiMaestro = false; showAccettazione = false; showWidget = false; showProve = false; showPianoCollaudo = false; showChecklistRemota = false; showImpostazioni = false; showMisura = false; detailKind = null }
                 val barSelectedRoute = when {
                     showAllenamento || showSeduta || showSchede -> "allenamento"
                     showDashboard -> "dashboard"
@@ -800,12 +795,12 @@ class MainActivity : ComponentActivity() {
                 // l'Indietro in-app (hub Altro), mai l'uscita dall'app.
                 // Censimento metodo K nel manifesto 800-801: una sola di
                 // queste superfici e' aperta per volta (catena else-if).
-                androidx.activity.compose.BackHandler(enabled = showAllegati || showNotifiche ||
+                androidx.activity.compose.BackHandler(enabled = showAllegati ||
                     showSicurezza || showCancellazione || showDiagnostica ||
                     showMisurePers || showPianificazione || showCardio ||
                     showOcr || showOcrLabel || showBarcode || showMealCopy || showFoodSearch ||
                     showDimagrimento || showGrafici || showAggiornamenti || showBackup) {
-                    showAllegati = false; showNotifiche = false; showSicurezza = false
+                    showAllegati = false; showSicurezza = false
                     showCancellazione = false; showDiagnostica = false
                     showMisurePers = false; showPianificazione = false
                     showCardio = false; showOcr = false; showOcrLabel = false; showBarcode = false
@@ -977,21 +972,6 @@ class MainActivity : ComponentActivity() {
                     } else {
                         AllegatiScreen(currentAllegati,
                             onBack = { showAllegati = false; altroViewModel.load(); showAltro = true })
-                    }
-                } else if (showNotifiche) {
-                    val notificheState by notificheViewModel.state.collectAsState()
-                    val currentNotifiche = notificheState
-                    if (currentNotifiche == null) {
-                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            Text("Caricamento dati locali…", color = EvoTokens.Silver)
-                        }
-                    } else {
-                        NotificheScreen(currentNotifiche,
-                            onBack = { showNotifiche = false; altroViewModel.load(); showAltro = true },
-                            onToggleCategory = { cat, enabled -> notificheViewModel.toggleCategory(cat, enabled) },
-                            onSetQuietEnabled = { notificheViewModel.setQuietEnabled(it) },
-                            onSetShowPreview = { notificheViewModel.setShowPreview(it) },
-                            onSaveQuietWindow = { s, e -> notificheViewModel.saveQuietWindow(s, e) })
                     }
                 } else if (showSicurezza) {
                     val sicurezzaState by sicurezzaViewModel.state.collectAsState()
@@ -1359,10 +1339,6 @@ class MainActivity : ComponentActivity() {
                                     showAltro = false
                                     allegatiViewModel.load()
                                     showAllegati = true
-                                } else if (route == "notifiche") {
-                                    showAltro = false
-                                    notificheViewModel.load()
-                                    showNotifiche = true
                                 } else if (route == "sicurezza") {
                                     showAltro = false
                                     sicurezzaViewModel.load()

@@ -8,15 +8,15 @@ import it.evoluzione.evo4.ui.altro.buildAltroState
  */
 fun main() {
     val partial = buildSettingsGroupsState(listOf(
-        "notifiche/categorie" to SettingsEntryState.CONFIGURED,
-        "notifiche/silenziosi" to SettingsEntryState.DEFAULT))
+        "app_aggiornamenti/aggiornamenti" to SettingsEntryState.CONFIGURED,
+        "app_aggiornamenti/versione" to SettingsEntryState.DEFAULT))
     check(!partial.statusText.contains("P1-") && !partial.statusText.contains("mai presunt") &&
         !partial.statusText.contains("NON dichiarat")) { "status gruppi pulito: ${partial.statusText}" }
     check(partial.groups.all { !it.statusText.contains("P1-") && !it.statusText.contains("checklist") }) {
         "status per gruppo senza codici: ${partial.groups.map { it.statusText }}"
     }
-    check(partial.groups.first { it.group.id == "notifiche" }.statusText == "Notifiche: 2 voci con stato su 3") {
-        "status gruppo notifiche: ${partial.groups.first { it.group.id == "notifiche" }.statusText}"
+    check(partial.groups.first { it.group.id == "app_aggiornamenti" }.statusText == "App e aggiornamenti: 2 voci con stato su 3") {
+        "status gruppo app_aggiornamenti: ${partial.groups.first { it.group.id == "app_aggiornamenti" }.statusText}"
     }
     check(buildAltroState(1, 1).headerText == "Dati locali: 1 giorno · 1 scheda") {
         "singolare: ${buildAltroState(1, 1).headerText}"
