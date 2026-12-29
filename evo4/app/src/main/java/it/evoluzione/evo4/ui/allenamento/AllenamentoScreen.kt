@@ -59,6 +59,8 @@ fun AllenamentoScreen(
     onManualStop: () -> Unit = {},
     manualSummary: it.evoluzione.evo4.ui.sessioni.MergedSession? = null,
     onDismissSummary: () -> Unit = {},
+    /** Lotto 896 (scheda n. 12, E86): riga battito live/zona per la sessione Cardio attiva, calcolata dal chiamante (BLE + FCmax); null = nessuna riga. */
+    cardioLiveLine: String? = null,
     monitorStatus: String? = null,
     monitorRunning: Boolean = false,
     onMonitorStart: () -> Unit = {},
@@ -240,6 +242,16 @@ fun AllenamentoScreen(
                                         Text("Ultima: $it", style = MaterialTheme.typography.bodySmall.copy(fontSize = AppDensity.SMALL_SP.sp), color = EvoTokens.SilverDim)
                                     }
                                 }
+                            }
+                            // Lotto 896 (scheda n. 12, E86): in sessione
+                            // Cardio, battito live + zona dal BLE e la
+                            // dichiarazione onesta su passi/velocita'
+                            // (alla fonte solo a fine sessione).
+                            if (activeThis && isCardio && cardioLiveLine != null) {
+                                Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
+                                Text(cardioLiveLine, style = MaterialTheme.typography.bodyMedium.copy(fontSize = AppDensity.BODY_SP.sp), color = EvoTokens.Primary, fontWeight = FontWeight.Bold)
+                                Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
+                                Text(it.evoluzione.evo4.ui.cardio.CardioLiveLogic.END_OF_SESSION_TEXT, style = MaterialTheme.typography.bodySmall.copy(fontSize = AppDensity.SMALL_SP.sp), color = EvoTokens.SilverDim)
                             }
                             Spacer(Modifier.height(AppDensity.CARD_SPACING_DP.dp))
                             if (activeThis) {

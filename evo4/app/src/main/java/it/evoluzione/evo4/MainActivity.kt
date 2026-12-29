@@ -1723,6 +1723,42 @@ class MainActivity : ComponentActivity() {
                         }
                     } else {
                         val manualControl by manualSessionViewModel.control.collectAsState()
+                        // Lotto 896 (scheda n. 12, E86): battito live BLE
+                        // anche per la sessione manuale Cardio — avvio/stop
+                        // del client legati alla sessione Cardio attiva
+                        // (stesso pattern permessi della Seduta).
+                        val cardioHrState by cardioViewModel.state.collectAsState()
+                        val cardioSessionActive = manualControl?.isActive == true &&
+                            manualControl?.activeType == it.evoluzione.evo4.ui.sessioni.ManualSessionType.CARDIO
+                        androidx.compose.runtime.LaunchedEffect(cardioSessionActive) {
+                            if (cardioSessionActive) {
+                                if (bleClient.hasPermissions()) bleClient.start()
+                                else blePermissionLauncher.launch(
+                                    it.evoluzione.evo4.data.ble.BleTransportLogic.RUNTIME_PERMISSIONS.toTypedArray())
+                            }
+                        }
+                        androidx.compose.runtime.DisposableEffect(cardioSessionActive) {
+                            onDispose { if (cardioSessionActive) bleClient.stop() }
+                        }
+                        val cardioLiveLine = if (cardioSessionActive) {
+                            it.evoluzione.evo4.ui.cardio.CardioLiveLogic.liveLine(
+                                bleStats, cardioHrState.maxHr, System.currentTimeMillis()) ?: when {
+                                blePhase == it.evoluzione.evo4.data.ble.BlePhase.SCANNING ||
+                                    blePhase == it.evoluzione.evo4.data.ble.BlePhase.CONNECTING ||
+                                    blePhase == it.evoluzione.evo4.data.ble.BlePhase.DISCOVERING ->
+                                    it.evoluzione.evo4.data.ble.BleTransportLogic.phaseText(blePhase)
+                                else -> it.evoluzione.evo4.data.ble.BleHeartRateSession.statusText(
+                                    permissionGranted = bleClient.hasPermissions(),
+                                    bluetoothOn = bleClient.isBluetoothOn(),
+                                    shareHeartRateEnabled = blePhase ==
+                                        it.evoluzione.evo4.data.ble.BlePhase.NOTIFYING ||
+                                        bleStats.accepted > 0,
+                                    deviceConnected = it.evoluzione.evo4.data.ble.BleTransportLogic
+                                        .isDeviceConnected(blePhase),
+                                    stats = bleStats, nowMs = System.currentTimeMillis(),
+                                    everConnected = bleEverConnected)
+                            }
+                        } else null
                         val sessionsView by manualSessionViewModel.view.collectAsState()
                         val manualMessage by manualSessionViewModel.message.collectAsState()
                         val manualSummary by manualSessionViewModel.summary.collectAsState()
@@ -1737,6 +1773,7 @@ class MainActivity : ComponentActivity() {
                             onManualStop = { manualSessionViewModel.stop(System.currentTimeMillis() / 1000) },
                             manualSummary = manualSummary,
                             onDismissSummary = { manualSessionViewModel.dismissSummary() },
+                            cardioLiveLine = cardioLiveLine,
                             monitorStatus = it.evoluzione.evo4.ui.sessioni.SessionMonitorLogic.statusText(monitorState),
                             monitorRunning = monitorState.running,
                             onMonitorStart = { sessionMonitorViewModel.startMonitor(System.currentTimeMillis() / 1000) },
