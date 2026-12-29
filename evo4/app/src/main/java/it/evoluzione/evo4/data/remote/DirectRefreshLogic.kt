@@ -32,6 +32,12 @@ data class DirectRefreshStatus(
     val tipiTotali: Long? = null,
     val punti: Long? = null,
     val durataMs: Long? = null,
+    /** Lotto 893 (E82): istanti per tipo dell'ultimo punto che Google aveva a quel giro (`ultimi_punti`). */
+    val ultimiPunti: Map<String, String> = emptyMap(),
+    /** Lotto 893 (E82): istante della pesata piu' recente nella nuvola Zepp (`zepp.ultima_pesata`). */
+    val zeppUltimaPesata: String? = null,
+    /** Lotto 893 (E82, B5 lato Worker): marca ISO dell'ultima elaborazione riuscita (`freschezza_elaborazione`). */
+    val freschezzaElaborazione: String? = null,
 )
 
 object DirectRefreshLogic {
@@ -89,7 +95,66 @@ object DirectRefreshLogic {
             tipiTotali = jsonFieldLong(body, "tipi_totali"),
             punti = jsonFieldLong(body, "punti"),
             durataMs = jsonFieldLong(body, "durata_ms"),
+            ultimiPunti = parseUltimiPunti(body),
+            zeppUltimaPesata = jsonObjectText(body, "zepp")?.let { jsonFieldString(it, "ultima_pesata") },
+            freschezzaElaborazione = jsonFieldString(body, "freschezza_elaborazione"),
         )
+    }
+
+    /** Oggetto `ultimi_punti` {tipo: istante ISO}: coppie leggibili; malformato = mappa vuota, mai inventata. */
+    fun parseUltimiPunti(body: String): Map<String, String> {
+        val obj = jsonObjectText(body, "ultimi_punti") ?: return emptyMap()
+        val out = linkedMapOf<String, String>()
+        var i = 0
+        while (i < obj.length) {
+            val q1 = obj.indexOf('"', i)
+            if (q1 < 0) break
+            val q2 = obj.indexOf('"', q1 + 1)
+            if (q2 < 0) break
+            val key = obj.substring(q1 + 1, q2)
+            var j = q2 + 1
+            while (j < obj.length && (obj[j].isWhitespace() || obj[j] == ':')) j++
+            if (j < obj.length && obj[j] == '"') {
+                val q3 = obj.indexOf('"', j + 1)
+                if (q3 < 0) break
+                out[key] = obj.substring(j + 1, q3)
+                i = q3 + 1
+            } else {
+                i = q2 + 1
+            }
+        }
+        return out
+    }
+
+    /** Istante piu' recente tra gli ultimi punti per tipo; null se nessuno e' un istante leggibile. */
+    fun latestSourceInstant(ultimiPunti: Map<String, String>): java.time.Instant? =
+        ultimiPunti.values.mapNotNull { runCatching { java.time.Instant.parse(it) }.getOrNull() }.maxOrNull()
+
+    private val SOURCE_FORMAT: java.time.format.DateTimeFormatter =
+        java.time.format.DateTimeFormatter.ofPattern("dd/MM HH:mm")
+
+    /** Istante ISO → «dd/MM HH:mm» Europe/Rome; illeggibile = null (mai un'ora inventata). */
+    fun formatSourceInstant(iso: String?): String? {
+        val instant = iso?.let { runCatching { java.time.Instant.parse(it) }.getOrNull() } ?: return null
+        return SOURCE_FORMAT.format(instant.atZone(java.time.ZoneId.of("Europe/Rome")))
+    }
+
+    /**
+     * Riga «ultimo dato alla fonte» (E82): dice FINO A QUANDO la fonte
+     * aveva dati a quel giro, distinguendo un ritardo della fonte da
+     * un ritardo nostro. Null se la risposta non porta nessun dato di
+     * freschezza leggibile.
+     */
+    fun sourceFreshnessLine(status: DirectRefreshStatus): String? {
+        val parti = mutableListOf<String>()
+        latestSourceInstant(status.ultimiPunti)?.let { latest ->
+            formatSourceInstant(latest.toString())?.let { parti += "ultimo dato alla fonte Google: $it" }
+        }
+        formatSourceInstant(status.zeppUltimaPesata)?.let { parti += "ultima pesata nella nuvola Zepp: $it" }
+        formatSourceInstant(status.freschezzaElaborazione)?.let { parti += "elaborazione aggiornata alle $it" }
+        if (parti.isEmpty()) return null
+        return "Freschezza alla fonte — " + parti.joinToString(" · ") +
+            ". Se l'ora è indietro, la fonte non aveva ancora sincronizzato: non è l'app ferma."
     }
 
     /** Testo di stato in app per l'esito REALE del giro diretto. */
@@ -104,10 +169,13 @@ object DirectRefreshLogic {
         DirectRefreshState.AGGIORNATO -> {
             val punti = status.punti?.let { "$it punti Google scaricati" } ?: "scarico Google completato"
             val durata = status.durataMs?.let { ", giro in ${it / 1000} s" } ?: ""
-            "Aggiornamento diretto completato: $punti$durata, elaborazione e bilancia Zepp nel giro. I dati nuovi si dichiarano arrivati quando vengono letti in app."
+            val freschezza = sourceFreshnessLine(status)?.let { " $it" } ?: ""
+            "Aggiornamento diretto completato: $punti$durata, elaborazione e bilancia Zepp nel giro. I dati nuovi si dichiarano arrivati quando vengono letti in app.$freschezza"
         }
-        DirectRefreshState.AGGIORNATO_PARZIALE ->
-            "Aggiornamento diretto completato solo in parte: alcuni tipi o una gamba del giro (Google/elaborazione/Zepp) non sono andati a segno. Vale ciò che è stato letto in app; il resto lo rimette a posto la cadenza automatica."
+        DirectRefreshState.AGGIORNATO_PARZIALE -> {
+            val freschezza = sourceFreshnessLine(status)?.let { " $it" } ?: ""
+            "Aggiornamento diretto completato solo in parte: alcuni tipi o una gamba del giro (Google/elaborazione/Zepp) non sono andati a segno. Vale ciò che è stato letto in app; il resto lo rimette a posto la cadenza automatica.$freschezza"
+        }
         DirectRefreshState.ERRORE_AUTH ->
             "Aggiornamento diretto NON riuscito: sessione o consenso Google da rinnovare (errore di autenticazione lato canale). Nessun dato nuovo dichiarato; resta la cadenza automatica."
         DirectRefreshState.UNKNOWN ->
@@ -146,6 +214,33 @@ object DirectRefreshLogic {
                 return null
             }
             idx = json.indexOf(key, idx + key.length)
+        }
+        return null
+    }
+
+    /** Testo dell'oggetto JSON annidato sotto [field] (graffe bilanciate, stringhe rispettate); assente/malformato = null. */
+    private fun jsonObjectText(json: String, field: String): String? {
+        val key = "\"$field\""
+        val idx = json.indexOf(key)
+        if (idx < 0) return null
+        var i = idx + key.length
+        while (i < json.length && (json[i].isWhitespace() || json[i] == ':')) i++
+        if (i >= json.length || json[i] != '{') return null
+        var depth = 0
+        var inString = false
+        var j = i
+        while (j < json.length) {
+            val c = json[j]
+            if (inString) {
+                if (c == '\\') j++
+                else if (c == '"') inString = false
+            } else if (c == '"') inString = true
+            else if (c == '{') depth++
+            else if (c == '}') {
+                depth--
+                if (depth == 0) return json.substring(i, j + 1)
+            }
+            j++
         }
         return null
     }
