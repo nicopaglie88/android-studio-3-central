@@ -1695,8 +1695,8 @@ class MainActivity : ComponentActivity() {
                     // permessi chiesti una volta se mancano, poi start diretto.
                     // Lotto 921 (A3/T6-36): a seduta CONCLUSa (dettaglio
                     // dallo Storico, sola lettura) il BLE NON si arma.
-                    val sedutaLiveHrAllowed = sedutaState?.let {
-                        it.evoluzione.evo4.ui.seduta.liveHrAllowed(it.session) } ?: false
+                    val sedutaLiveHrAllowed = sedutaState?.let { state ->
+                        it.evoluzione.evo4.ui.seduta.liveHrAllowed(state.session) } ?: false
                     LaunchedEffect(showSeduta, sedutaLiveHrAllowed) {
                         if (sedutaLiveHrAllowed) {
                             if (bleClient.hasPermissions()) bleClient.start()
