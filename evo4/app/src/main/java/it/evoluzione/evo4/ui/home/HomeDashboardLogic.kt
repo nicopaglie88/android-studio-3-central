@@ -642,15 +642,24 @@ fun buildDashboard(
         .mapNotNull { snap -> snap.value("weight_kg")?.let { snap.recordDate to it } }
     val weightSpark592 = runCatching { LocalDate.parse(referenceIso) }.getOrNull()
         ?.let { buildWeekSparkline(it, weightHistory592) }
+    // Lotto 885 (scheda n. 2, condizione b): riepilogo unico del
+    // giorno dal builder condiviso col Diario (DaySummaryLogic) —
+    // stessa formula (Delta = presunte − assunte); guardia (e): a
+    // parita' di giorno/istantanea i numeri Dashboard non cambiano.
+    val daySummary885 = buildDaySummary(
+        intakeKcal = intake, projectedKcal = energyBalance?.projectedKcal,
+        proteinG = diary.totalProteinG, carbsG = diary.totalCarbohydrateG,
+        fatG = diary.totalFatG, proteinGoalG = proteinGoalG,
+        carbsGoalG = carbsGoalG, fatGoalG = fatGoalG)
     return HomeDashboard(
         sections, selectedIso, todayIso,
         zeppFresh = HomeRefreshBarLogic.channelFresh(listOf(corpo)),
         healthFresh = HomeRefreshBarLogic.channelFresh(listOf(attivita, salute, sonno)),
         summary = DashboardSummary(
-            intakeKcal = intake,
+            intakeKcal = daySummary885.intakeKcal,
             soFarKcal = energyBalance?.soFarKcal,
             projectedKcal = energyBalance?.projectedKcal,
-            deltaKcal = energyBalance?.let { it.projectedKcal - intake },
+            deltaKcal = daySummary885.deltaKcal,
             proteinG = diary.totalProteinG, carbsG = diary.totalCarbohydrateG, fatG = diary.totalFatG,
             proteinGoalG = proteinGoalG, carbsGoalG = carbsGoalG, fatGoalG = fatGoalG,
             cardioMin = cardioMin582, strengthMin = strengthMin582,

@@ -173,7 +173,11 @@ class DiarioViewModel(
             // per la chip «Come ieri» (rimossa su richiesta di Nicola);
             // il percorso scritto «come ieri» legge ieri da se' nel
             // FoodChatViewModel, invariato.
-            _state.value = buildDiario(iso, repository.diary(iso), requirement)
+            // Lotto 885: obiettivi macro dalle impostazioni (stessa
+            // fonte della Dashboard) per il riepilogo unico.
+            _state.value = if (settings != null) buildDiario(iso, repository.diary(iso), requirement,
+                settings.proteinGoalG, settings.carbsGoalG, settings.fatGoalG)
+            else buildDiario(iso, repository.diary(iso), requirement)
         }
     }
 
