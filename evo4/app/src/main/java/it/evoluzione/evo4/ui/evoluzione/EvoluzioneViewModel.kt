@@ -688,6 +688,8 @@ class EvoluzioneViewModel(
     /** Lotto 839 (E79): stato onesto della delega «Collega chat pasti» in questa sessione. */
     private var mealDelegateText: String? = null
     private var mealDelegateRunning: Boolean = false
+    /** Lotto 923 (A4/T6-39): orario dell'ultimo aggiornamento tenuto in sessione, come manualRefreshText: senza il campo VM la ricostruzione di stato in refresh() lo azzerava appena impostato dal giro diretto. */
+    private var lastSourceUpdateText: String? = null
     private var manualRefreshRequestedAtIso: String? = null
     /** Lotto 497: id dell'ultima richiesta on-demand registrata in questa sessione (per la rilettura di stato). */
     private var manualRefreshRequestId: Long? = null
@@ -1254,6 +1256,7 @@ class EvoluzioneViewModel(
                         // giro senza dati di freschezza non cancella
                         // l'ultimo orario noto della sessione.
                         it.evoluzione.evo4.data.remote.DirectRefreshLogic.lastSourceTimeText(status)?.let { t ->
+                            lastSourceUpdateText = t
                             _state.value = _state.value?.copy(lastSourceUpdateText = t)
                         }
                         return it.evoluzione.evo4.data.remote.DirectRefreshLogic.statusText(status)
@@ -1861,6 +1864,9 @@ class EvoluzioneViewModel(
             // di sessione, come gli avanzamenti del giro diretto 837.
             mealDelegateText = mealDelegateText,
             mealDelegateRunning = mealDelegateRunning,
+            // Lotto 923 (A4/T6-39): stessa riapplicazione per
+            // l'orario dell'ultimo aggiornamento (campo VM gemello).
+            lastSourceUpdateText = lastSourceUpdateText,
         )
     }
 }
