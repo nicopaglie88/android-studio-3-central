@@ -19,6 +19,9 @@ data class ManualControlState(
     val activeStartSec: Long? = null,
     val closed: List<MergedSession> = emptyList(),
     val rejectedLines: Int = 0,
+    /** Lotto 914 (E96): modalita'/obiettivo della sessione Cardio attiva
+     *  (CardioModeLogic); null per gli altri tipi e per avvii senza scelta. */
+    val activeCardio: CardioModeChoice? = null,
 ) {
     val isActive: Boolean get() = activeType != null && activeStartSec != null
 }
@@ -29,11 +32,18 @@ data class ManualControlResult(
     val closedNow: MergedSession? = null,
 )
 
-fun startManual(state: ManualControlState, type: ManualSessionType, nowSec: Long): ManualControlResult {
+fun startManual(
+    state: ManualControlState, type: ManualSessionType, nowSec: Long,
+    cardio: CardioModeChoice? = null,
+): ManualControlResult {
     if (state.isActive) return ManualControlResult(state,
         "sessione manuale gia' in corso (${state.activeType}); stop prima di avviarne un'altra")
     if (nowSec <= 0) return ManualControlResult(state, "istante di avvio non valido")
-    return ManualControlResult(state.copy(activeType = type, activeStartSec = nowSec))
+    // La scelta modalita' vale SOLO per il Cardio (lotto 914): sugli altri
+    // tipi viene ignorata, mai applicata in silenzio a una sessione diversa.
+    return ManualControlResult(state.copy(
+        activeType = type, activeStartSec = nowSec,
+        activeCardio = if (type == ManualSessionType.CARDIO) cardio else null))
 }
 
 fun stopManual(
@@ -50,14 +60,20 @@ fun stopManual(
     val merged = mergeManualWithAuto(manual, autoSessions, hrSamples, breathSamples = breathSamples, restingHrBaseBpm = restingHrBaseBpm)
         ?: return ManualControlResult(state, "fine non valida (fine <= inizio): sessione non chiusa")
     return ManualControlResult(
-        state.copy(activeType = null, activeStartSec = null, closed = state.closed + merged),
+        state.copy(activeType = null, activeStartSec = null, activeCardio = null, closed = state.closed + merged),
         closedNow = merged,
     )
 }
 
 fun serializeManualControl(state: ManualControlState): String {
     val lines = mutableListOf<String>()
-    if (state.isActive) lines += "A|${state.activeType!!.name}|${state.activeStartSec}"
+    if (state.isActive) {
+        // Lotto 914: con scelta Cardio la riga attiva si estende a 5 campi
+        // («A|TIPO|start|MODO|TARGET»); senza scelta resta la forma a 3.
+        val choice = state.activeCardio
+        lines += if (choice == null) "A|${state.activeType!!.name}|${state.activeStartSec}"
+            else "A|${state.activeType!!.name}|${state.activeStartSec}|${serializeCardioChoice(choice)}"
+    }
     state.closed.forEach { m ->
         val cov = (m.coverage * 1000).toInt()
         lines += "M|${m.type.name}|${m.startSec}|${m.endSec}|${m.verdict.name}|$cov|${m.sources.joinToString("+")}"
@@ -69,6 +85,7 @@ fun parseManualControl(raw: String?): ManualControlState {
     if (raw.isNullOrBlank()) return ManualControlState()
     var activeType: ManualSessionType? = null
     var activeStart: Long? = null
+    var activeCardio: CardioModeChoice? = null
     val closed = mutableListOf<MergedSession>()
     var rejected = 0
     raw.lines().filter { it.isNotBlank() }.forEach { line ->
@@ -76,8 +93,11 @@ fun parseManualControl(raw: String?): ManualControlState {
         try {
             when (p[0]) {
                 "A" -> {
-                    if (p.size != 3 || activeType != null) { rejected++; return@forEach }
+                    // Forma storica a 3 campi e forma lotto 914 a 5 campi
+                    // (con scelta Cardio): entrambe valide, mai mescolate.
+                    if ((p.size != 3 && p.size != 5) || activeType != null) { rejected++; return@forEach }
                     activeType = ManualSessionType.valueOf(p[1]); activeStart = p[2].toLong()
+                    if (p.size == 5) activeCardio = parseCardioChoice("${p[3]}|${p[4]}")
                 }
                 "M" -> {
                     if (p.size != 7) { rejected++; return@forEach }
@@ -97,7 +117,8 @@ fun parseManualControl(raw: String?): ManualControlState {
             }
         } catch (e: Exception) { rejected++ }
     }
-    return ManualControlState(activeType, activeStart, closed, rejected)
+    return ManualControlState(activeType, activeStart, closed, rejected,
+        activeCardio = if (activeType == ManualSessionType.CARDIO) activeCardio else null)
 }
 
 /** Testo onesto del verdetto di combacio per la vista sessioni. */

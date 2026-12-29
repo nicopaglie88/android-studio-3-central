@@ -67,6 +67,8 @@ fun AllenamentoScreen(
     startWithDayPicker: Boolean = false,
     /** Lotto 871 (K3/K4): tipo preselezionato dalle rotte distinte Dashboard (allenamento-cardio/pesi). */
     initialTipo: it.evoluzione.evo4.ui.sessioni.ManualSessionType = it.evoluzione.evo4.ui.sessioni.ManualSessionType.PESI,
+    /** Lotto 914 (E96): avvio Cardio con la modalita' scelta nel dialogo modalita'. */
+    onCardioStart: (it.evoluzione.evo4.ui.sessioni.CardioModeChoice) -> Unit = {},
 ) {
     Scaffold(containerColor = EvoTokens.Bg) { padding ->
         Column(
@@ -137,6 +139,10 @@ fun AllenamentoScreen(
             // UNA scheda del tipo scelto. Il dialogo di conferma e la
             // scelta PESI libera/giornata restano gli stessi di prima.
             var pendingSquare by remember { mutableStateOf<it.evoluzione.evo4.ui.sessioni.ManualSessionType?>(null) }
+            // Lotto 914 (E96): stato del dialogo modalita' Cardio.
+            var cardioSelMode by remember { mutableStateOf(it.evoluzione.evo4.ui.sessioni.CardioStartMode.LIBERO) }
+            var cardioTargetText by remember { mutableStateOf("") }
+            var cardioModeError by remember { mutableStateOf<String?>(null) }
             val todayIso = remember { java.time.LocalDate.now().toString() }
             val donePesi = todayCompletedPesi(state, todayIso)
             Row(horizontalArrangement = Arrangement.spacedBy(AppDensity.INNER_GAP_DP.dp)) {
@@ -251,6 +257,14 @@ fun AllenamentoScreen(
                                 Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
                                 Text(it.evoluzione.evo4.ui.cardio.CardioLiveLogic.END_OF_SESSION_TEXT, style = MaterialTheme.typography.bodySmall.copy(fontSize = AppDensity.SMALL_SP.sp), color = EvoTokens.SilverDim)
                             }
+                            // Lotto 914 (E96): riga obiettivo della modalita'
+                            // scelta all'avvio (per i km: fonte a fine sessione).
+                            if (activeThis && isCardio) {
+                                it.evoluzione.evo4.ui.sessioni.cardioModeActiveLine(manualControl.activeCardio)?.let { modeLine ->
+                                    Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
+                                    Text(modeLine, style = MaterialTheme.typography.bodyMedium.copy(fontSize = AppDensity.BODY_SP.sp), color = EvoTokens.Silver)
+                                }
+                            }
                             Spacer(Modifier.height(AppDensity.CARD_SPACING_DP.dp))
                             if (activeThis) {
                                 Button(onClick = { onManualStop() },
@@ -279,6 +293,62 @@ fun AllenamentoScreen(
                 }
                 pendingSquare?.let { tapped ->
                     val action = it.evoluzione.evo4.ui.sessioni.squareTapAction(manualControl, tapped)
+                    // Lotto 914 (E96, scheda n. 18): l'avvio CARDIO libero da
+                    // blocchi chiede la MODALITA' (Minuti / Chilometri /
+                    // Intensita' predisposta / Libero) invece della conferma
+                    // generica; gli altri tipi e i blocchi restano come prima.
+                    if (tapped == it.evoluzione.evo4.ui.sessioni.ManualSessionType.CARDIO &&
+                        action == it.evoluzione.evo4.ui.sessioni.SquareTapAction.CONFIRM_START) {
+                        AlertDialog(
+                            onDismissRequest = { pendingSquare = null },
+                            title = { Text("Avvia CARDIO — scegli la modalità") },
+                            text = {
+                                Column {
+                                    it.evoluzione.evo4.ui.sessioni.cardioModeOptions().forEach { opt ->
+                                        Column(
+                                            Modifier.fillMaxWidth()
+                                                .clickable(enabled = opt.startable) {
+                                                    cardioSelMode = opt.mode; cardioModeError = null
+                                                }
+                                                .padding(vertical = 8.dp),
+                                        ) {
+                                            Text(
+                                                (if (cardioSelMode == opt.mode && opt.startable) "● " else "○ ") + opt.label,
+                                                style = MaterialTheme.typography.bodyMedium.copy(fontSize = AppDensity.BODY_SP.sp),
+                                                color = if (opt.startable) EvoTokens.Primary else EvoTokens.SilverDim,
+                                                fontWeight = FontWeight.Bold)
+                                            Text(opt.detail, style = MaterialTheme.typography.bodySmall.copy(fontSize = AppDensity.SMALL_SP.sp),
+                                                color = EvoTokens.SilverDim)
+                                        }
+                                    }
+                                    if (cardioSelMode == it.evoluzione.evo4.ui.sessioni.CardioStartMode.MINUTI ||
+                                        cardioSelMode == it.evoluzione.evo4.ui.sessioni.CardioStartMode.CHILOMETRI) {
+                                        OutlinedTextField(
+                                            value = cardioTargetText,
+                                            onValueChange = { cardioTargetText = it; cardioModeError = null },
+                                            label = { Text(if (cardioSelMode == it.evoluzione.evo4.ui.sessioni.CardioStartMode.MINUTI) "Minuti obiettivo" else "Chilometri obiettivo") },
+                                            singleLine = true, modifier = Modifier.fillMaxWidth())
+                                    }
+                                    cardioModeError?.let {
+                                        Text(it, style = MaterialTheme.typography.bodySmall.copy(fontSize = AppDensity.SMALL_SP.sp), color = EvoTokens.SilverDim)
+                                    }
+                                }
+                            },
+                            confirmButton = {
+                                TextButton(onClick = {
+                                    val (choice, reason) = it.evoluzione.evo4.ui.sessioni.validateCardioChoice(cardioSelMode, cardioTargetText)
+                                    if (choice != null) {
+                                        pendingSquare = null; cardioTargetText = ""; cardioModeError = null
+                                        onCardioStart(choice)
+                                    } else {
+                                        cardioModeError = reason
+                                    }
+                                }) { Text("Avvia cardio") }
+                            },
+                            dismissButton = { TextButton(onClick = { pendingSquare = null }) { Text("Annulla") } },
+                        )
+                        return@let
+                    }
                     // Lotto 535: al tap su PESI senza sessione attiva, UN
                     // UNICO punto di scelta: libera o giornata di scheda.
                     if (tapped == it.evoluzione.evo4.ui.sessioni.ManualSessionType.PESI &&

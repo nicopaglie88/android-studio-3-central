@@ -84,6 +84,12 @@ class ManualSessionViewModel(private val store: ManualSessionStore) : ViewModel(
 
     fun start(type: ManualSessionType, nowSec: Long) = apply(startManual(_control.value, type, nowSec))
 
+    /** Lotto 914 (E96, scheda n. 18): avvio Cardio con la modalita' scelta
+     *  nel dialogo (CardioModeLogic); la scelta resta nello stato attivo
+     *  persistito, visibile in sessione. */
+    fun startCardio(choice: CardioModeChoice, nowSec: Long) =
+        apply(startManual(_control.value, ManualSessionType.CARDIO, nowSec, cardio = choice))
+
     fun stop(nowSec: Long) {
         val start = _control.value.activeStartSec
         val hr = if (start != null) SessionMonitorLogic.hrSamplesIn(monitorTicks, start, nowSec) else emptyList()

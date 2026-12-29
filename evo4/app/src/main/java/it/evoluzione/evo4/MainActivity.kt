@@ -1779,6 +1779,7 @@ class MainActivity : ComponentActivity() {
                             sessionsView = sessionsView,
                             manualMessage = manualMessage,
                             onManualStart = { t -> manualSessionViewModel.start(t, System.currentTimeMillis() / 1000) },
+                            onCardioStart = { choice -> manualSessionViewModel.startCardio(choice, System.currentTimeMillis() / 1000) },
                             onManualStop = { manualSessionViewModel.stop(System.currentTimeMillis() / 1000) },
                             manualSummary = manualSummary,
                             onDismissSummary = { manualSessionViewModel.dismissSummary() },
