@@ -993,7 +993,10 @@ class MainActivity : ComponentActivity() {
                             onSetGroupsQuery = { settingsGroupsViewModel.setQuery(it) },
                             onClearGroupsQuery = { settingsGroupsViewModel.clearQuery() },
                             onSetEntryState = { k, st -> settingsGroupsViewModel.setEntryState(k, st) },
-                            onRemoveEntryState = { settingsGroupsViewModel.removeEntryState(it) })
+                            onRemoveEntryState = { settingsGroupsViewModel.removeEntryState(it) },
+                            onSetMeasuredMaxHr = { impostazioniViewModel.setMeasuredMaxHr(it) },
+                            onSetEstimatedMaxHr = { impostazioniViewModel.setEstimatedMaxHr(it) },
+                            onClearMaxHr = { impostazioniViewModel.clearMaxHr() })
                     }
                 } else if (showAllegati) {
                     val allegatiState by allegatiViewModel.state.collectAsState()
@@ -1135,10 +1138,7 @@ class MainActivity : ComponentActivity() {
                         CardioScreen(currentCardio,
                             onBack = { showCardio = false; altroViewModel.load(); showAltro = true },
                             onAddSession = { cardioViewModel.addSession(it) },
-                            onRemoveSession = { cardioViewModel.removeSession(it) },
-                            onSetMeasuredMaxHr = { cardioViewModel.setMeasuredMaxHr(it) },
-                            onSetEstimatedMaxHr = { cardioViewModel.setEstimatedMaxHr(it) },
-                            onClearMaxHr = { cardioViewModel.clearMaxHr() })
+                            onRemoveSession = { cardioViewModel.removeSession(it) })
                     }
                 } else if (showOcr) {
                     val ocrState by ocrViewModel.state.collectAsState()

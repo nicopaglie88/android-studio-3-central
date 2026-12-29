@@ -1,5 +1,12 @@
 package it.evoluzione.evo4.ui.impostazioni
 
+import it.evoluzione.evo4.ui.cardio.CardioRefStore
+import it.evoluzione.evo4.ui.cardio.MaxHrReference
+import it.evoluzione.evo4.ui.cardio.buildCardioUiState
+import it.evoluzione.evo4.ui.cardio.estimatedMaxHrFromAge
+import it.evoluzione.evo4.ui.cardio.measuredMaxHr
+import it.evoluzione.evo4.ui.cardio.serializeMaxHrReference
+
 /**
  * Logica pura della sezione «Impostazioni» (SPEC-HOME §2.8, voce Altro).
  * Preferenze LOCALI reali, persistite sul dispositivo (SharedPreferences
@@ -347,6 +354,8 @@ data class ImpostazioniUiState(
     val profileText: String = "",
     /** Riga obiettivi macro Diario (lotto 583). */
     val macroGoalsText: String = "",
+    /** Testo del riferimento FCmax (lotto 929: campo spostato qui da Cardio). */
+    val fcMaxText: String = "",
 )
 
 /**
@@ -399,4 +408,36 @@ fun buildImpostazioni(
             else "Profilo BMR: " + profileParts.joinToString(" · "),
         macroGoalsText = "Obiettivi macro Diario: proteine ${settings.proteinGoalG} g · carboidrati ${settings.carbsGoalG} g · grassi ${settings.fatGoalG} g (kcal: automatico)",
     )
+}
+
+/**
+ * Riferimento FCmax in Impostazioni (lotto 929, sezione B — precondizione
+ * alle rimozioni: campo+store spostati qui dalla schermata Cardio PRIMA
+ * che quella venga rimossa). Lo store e' lo stesso di sempre (prefs
+ * evo4_cardio, chiave maxhr, serializzazione di CardioLogic): nessuna
+ * migrazione, il valore gia' salvato resta valido; CardioLogic resta la
+ * sede dei tipi e delle formule (Tanaka dichiarata stima).
+ */
+fun fcMaxSettingsText(ref: MaxHrReference?): String = buildCardioUiState(emptyList(), ref).maxHrText
+
+/** FCmax misurata dichiarata: fuori 120-230 = rifiuto dichiarato, store invariato. */
+fun saveMeasuredFcMax(refStore: CardioRefStore, bpm: Int): String {
+    val ref = measuredMaxHr(bpm)
+        ?: return "FCmax misurata fuori intervallo (120-230 bpm): riferimento non salvato"
+    refStore.writeRefRaw(serializeMaxHrReference(ref))
+    return "FCmax misurata ${ref.bpm} bpm salvata su questo dispositivo"
+}
+
+/** FCmax stimata da Tanaka: la stima e' dichiarata come tale, mai spacciata per misura. */
+fun saveEstimatedFcMax(refStore: CardioRefStore, ageYears: Int): String {
+    val ref = estimatedMaxHrFromAge(ageYears)
+        ?: return "Eta' fuori intervallo (10-100): FCmax stimata non salvata"
+    refStore.writeRefRaw(serializeMaxHrReference(ref))
+    return "FCmax stimata dall'eta' (Tanaka, $ageYears anni): ${ref.bpm} bpm, salvata come stima dichiarata"
+}
+
+/** Rimozione del riferimento: da qui nessuna zona viene calcolata. */
+fun clearFcMax(refStore: CardioRefStore): String {
+    refStore.writeRefRaw(serializeMaxHrReference(null))
+    return "Riferimento FCmax rimosso: nessuna zona calcolata finche' non lo dichiari di nuovo"
 }

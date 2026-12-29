@@ -37,9 +37,6 @@ fun CardioScreen(
     onBack: () -> Unit = {},
     onAddSession: (CardioSession) -> Unit = {},
     onRemoveSession: (Int) -> Unit = {},
-    onSetMeasuredMaxHr: (Int) -> Unit = {},
-    onSetEstimatedMaxHr: (Int) -> Unit = {},
-    onClearMaxHr: () -> Unit = {},
 ) {
     var activity by remember { mutableStateOf("") }
     var dayText by remember { mutableStateOf("") }
@@ -48,8 +45,6 @@ fun CardioScreen(
     var maxHrText by remember { mutableStateOf("") }
     var kcalText by remember { mutableStateOf("") }
     var stepsText by remember { mutableStateOf("") }
-    var measuredText by remember { mutableStateOf("") }
-    var ageText by remember { mutableStateOf("") }
     Scaffold(containerColor = EvoTokens.Bg) { padding ->
         Column(
             Modifier.padding(padding).verticalScroll(rememberScrollState())
@@ -75,40 +70,6 @@ fun CardioScreen(
                     Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
                     Text(msg, style = MaterialTheme.typography.bodySmall, color = EvoTokens.Gold)
                 }
-            }
-            Column(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.Surface).padding(AppDensity.CARD_PADDING_DP.dp),
-            ) {
-                Text("FC massima di riferimento", style = MaterialTheme.typography.titleMedium,
-                    color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
-                Text(state.maxHrText, style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver)
-                Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(AppDensity.CARD_SPACING_DP.dp)) {
-                    Box(Modifier.weight(1f)) {
-                        OutlinedTextField(value = measuredText, onValueChange = { measuredText = it },
-                            label = { Text("FCmax misurata (120-230)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    }
-                    Box(Modifier.weight(1f)) {
-                        OutlinedTextField(value = ageText, onValueChange = { ageText = it },
-                            label = { Text("Eta' per stima Tanaka (10-100)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    }
-                }
-                Spacer(Modifier.height(AppDensity.CARD_PADDING_DP.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(AppDensity.CARD_SPACING_DP.dp)) {
-                    Button(onClick = { onSetMeasuredMaxHr(measuredText.trim().toIntOrNull() ?: -1) }) {
-                        Text("Salva misurata")
-                    }
-                    Button(onClick = { onSetEstimatedMaxHr(ageText.trim().toIntOrNull() ?: -1) }) {
-                        Text("Usa stima da eta'")
-                    }
-                    if (state.maxHr != null) {
-                        Button(onClick = { onClearMaxHr() }) { Text("Rimuovi") }
-                    }
-                }
-                Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
-                Text("La stima da eta' e' dichiarata come stima ovunque compaia: non e' una misura. Senza riferimento dichiarato nessuna zona viene calcolata.",
-                    style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
             }
             Column(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.Surface).padding(AppDensity.CARD_PADDING_DP.dp),

@@ -5,6 +5,7 @@ import it.evoluzione.evo4.ui.impostazioni.ImpostazioniViewModel
 import it.evoluzione.evo4.ui.impostazioni.SettingsGroupsStore
 import it.evoluzione.evo4.ui.impostazioni.SettingsGroupsViewModel
 import it.evoluzione.evo4.ui.impostazioni.SettingsStore
+import it.evoluzione.evo4.ui.cardio.CardioRefStore
 
 /**
  * Lotto 795 (E30-a): cablaggio Impostazioni e gruppi di
@@ -15,10 +16,18 @@ import it.evoluzione.evo4.ui.impostazioni.SettingsStore
 
 fun createImpostazioniViewModel(context: Context): ImpostazioniViewModel {
     val settingsPrefs = context.getSharedPreferences("evo4_settings", Context.MODE_PRIVATE)
+    // Lotto 929: il riferimento FCmax si modifica da Impostazioni; lo store
+    // e' lo stesso della schermata Cardio (prefs evo4_cardio, chiave maxhr).
+    val cardioPrefs = context.getSharedPreferences("evo4_cardio", Context.MODE_PRIVATE)
     val impostazioniViewModel = ImpostazioniViewModel(object : SettingsStore {
         override fun readRaw(): String? = settingsPrefs.getString("settings", null)
         override fun writeRaw(raw: String) {
             settingsPrefs.edit().putString("settings", raw).apply()
+        }
+    }, object : CardioRefStore {
+        override fun readRefRaw(): String? = cardioPrefs.getString("maxhr", null)
+        override fun writeRefRaw(raw: String) {
+            cardioPrefs.edit().putString("maxhr", raw).apply()
         }
     })
     return impostazioniViewModel
