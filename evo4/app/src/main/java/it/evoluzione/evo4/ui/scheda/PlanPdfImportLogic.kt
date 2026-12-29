@@ -3,6 +3,7 @@ package it.evoluzione.evo4.ui.scheda
 import it.evoluzione.evo4.data.model.PlanDayRecord
 import it.evoluzione.evo4.data.model.PlanExerciseRecord
 import it.evoluzione.evo4.data.model.WorkoutPlanRecord
+import it.evoluzione.evo4.data.model.defaultSingleDumbbell
 
 /**
  * Import scheda da testo (lotto 495, pacchetto Allenamento+Home punto A):
@@ -152,6 +153,7 @@ fun parsePlanText(
                 targetSets = col.sets, targetReps = col.reps,
                 targetWeightKg = null, restSeconds = col.restSeconds,
                 notes = col.note,
+                singleDumbbell = defaultSingleDumbbell(col.name),
             )
             continue
         }
@@ -176,6 +178,7 @@ fun parsePlanText(
             position = days.last().size, exerciseName = name, targetSets = sets,
             targetReps = reps, targetWeightKg = null, restSeconds = rest,
             notes = noteParts.joinToString(" · ").takeIf { it.isNotEmpty() },
+            singleDumbbell = defaultSingleDumbbell(name),
         )
     }
     val kept = labels.indices.filter { days[it].isNotEmpty() }

@@ -203,6 +203,36 @@ fun presuntePesiAtClosure(
 }
 
 /**
+ * Lotto 889 (scheda n. 9, decisione della principale 2026-12-29 07:31
+ * sullo storico): il testo derivato delle sedute Pesi gia' chiuse si
+ * RICALCOLA dai set salvati con la regola corrente (il volume
+ * singolo-manubrio x2 puo' spostare la classe di densita' e quindi il
+ * MET). Deterministico dai set: i set restano intatti, cambia solo il
+ * derivato. Guardie di presuntePesiAtClosure (COMPLETED, durata vera,
+ * peso > 0); in ogni altro caso la seduta torna invariata col testo
+ * salvato. Il peso corporeo e' quello disponibile al ricalcolo
+ * (caveat dichiarato in scheda n. 9, come per il Diario).
+ */
+fun presuntePesiRicalcolate(
+    session: it.evoluzione.evo4.data.model.WorkoutSessionRecord,
+    bodyWeightKg: Double?,
+): it.evoluzione.evo4.data.model.WorkoutSessionRecord {
+    if (session.status != it.evoluzione.evo4.data.model.SessionStatus.COMPLETED) return session
+    if (session.presunteTesto == null) return session
+    val durationMin = sessionDurationMinutes(session) ?: return session
+    val weightKg = bodyWeightKg ?: return session
+    if (durationMin <= 0 || weightKg <= 0) return session
+    val result = pesiMet(
+        PesiMetInput(
+            durationMin, weightKg, session.totalVolumeKg,
+            session.exercises.map { it.exerciseName }, circuit = false,
+            volumePerEsercizio = session.exercises.associate { it.exerciseName to it.volumeKg },
+        ),
+    )
+    return session.copy(presunteKcal = result.kcal, presunteTesto = result.testo)
+}
+
+/**
  * Lotto 852 (E78 residuo — presunte CARDIO alla chiusura): con la
  * serie FC per-minuto del canale BLE in app (lotto 851,
  * BleHrMinuteSeries) il risultato Keytel viene calcolato e SALVATO

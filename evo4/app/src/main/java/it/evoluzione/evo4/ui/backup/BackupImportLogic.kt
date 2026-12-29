@@ -10,6 +10,7 @@ import it.evoluzione.evo4.data.model.ExerciseSetRecord
 import it.evoluzione.evo4.data.model.SessionStatus
 import it.evoluzione.evo4.data.model.WorkoutPlanRecord
 import it.evoluzione.evo4.data.model.WorkoutSessionRecord
+import it.evoluzione.evo4.data.model.defaultSingleDumbbell
 
 /**
  * Import del backup EVO 4.0 (passo successivo dichiarato in BackupLogic):
@@ -196,7 +197,8 @@ fun parseBackup(text: String): BackupParseResult {
                     PlanDayRecord(d.intOrNull("pos") ?: 0, d.str("label"),
                         d.arr("exercises").map { e ->
                             PlanExerciseRecord(e.intOrNull("pos") ?: 0, e.str("name"), e.intOrNull("sets") ?: 0,
-                                e.strOrNull("reps"), e.numOrNull("kg"), e.intOrNull("rest"), e.strOrNull("notes"))
+                                e.strOrNull("reps"), e.numOrNull("kg"), e.intOrNull("rest"), e.strOrNull("notes"),
+                                defaultSingleDumbbell(e.str("name")))
                         })
                 })
         }
@@ -208,7 +210,8 @@ fun parseBackup(text: String): BackupParseResult {
                 status = SessionStatus.valueOf(o.str("status")), notes = o.strOrNull("notes"),
                 exercises = o.arr("exercises").map { e ->
                     SessionExerciseRecord(e.intOrNull("pos") ?: 0, e.str("name"), e.intOrNull("rest"), e.strOrNull("notes"),
-                        e.arr("sets").map { s ->
+                        singleDumbbell = defaultSingleDumbbell(e.str("name")),
+                        sets = e.arr("sets").map { s ->
                             ExerciseSetRecord(s.intOrNull("pos") ?: 0, s.intOrNull("reps"), s.numOrNull("kg"),
                                 s.bool("done"), s.numOrNull("rpe"))
                         })

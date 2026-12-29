@@ -11,6 +11,10 @@ import androidx.sqlite.db.SupportSQLiteDatabase
  * 1 → 2: colonne presunte della seduta (risultato E78 salvato alla
  * chiusura). Solo ADD COLUMN nullable: nessun dato esistente toccato,
  * nessuna tabella ricreata.
+ *
+ * 2 → 3 (lotto 889, scheda n. 9): flag singolo-manubrio su esercizi di
+ * scheda e di seduta. Solo ADD COLUMN con DEFAULT 0 (= flag spento,
+ * comportamento precedente): nessun dato esistente cambia significato.
  */
 object EvoMigrations {
     val MIGRATION_1_2: Migration = object : Migration(1, 2) {
@@ -20,6 +24,17 @@ object EvoMigrations {
             )
             db.execSQL(
                 "ALTER TABLE ${EvoRoomSchema.TABLE_SESSIONS} ADD COLUMN presunteTesto TEXT",
+            )
+        }
+    }
+
+    val MIGRATION_2_3: Migration = object : Migration(2, 3) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                "ALTER TABLE ${EvoRoomSchema.TABLE_PLAN_EXERCISES} ADD COLUMN singleDumbbell INTEGER NOT NULL DEFAULT 0",
+            )
+            db.execSQL(
+                "ALTER TABLE ${EvoRoomSchema.TABLE_SESSION_EXERCISES} ADD COLUMN singleDumbbell INTEGER NOT NULL DEFAULT 0",
             )
         }
     }

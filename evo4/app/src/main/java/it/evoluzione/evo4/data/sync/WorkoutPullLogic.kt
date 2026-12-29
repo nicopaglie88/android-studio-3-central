@@ -3,6 +3,7 @@ package it.evoluzione.evo4.data.sync
 import it.evoluzione.evo4.data.model.ExerciseSetRecord
 import it.evoluzione.evo4.data.model.PlanDayRecord
 import it.evoluzione.evo4.data.model.PlanExerciseRecord
+import it.evoluzione.evo4.data.model.defaultSingleDumbbell
 import it.evoluzione.evo4.data.model.SessionExerciseRecord
 import it.evoluzione.evo4.data.model.SessionStatus
 import it.evoluzione.evo4.data.model.WorkoutPlanRecord
@@ -102,6 +103,7 @@ object WorkoutPullLogic {
                                 targetWeightKg = numOf(ex["target_weight_kg"]),
                                 restSeconds = intOrNullOf(ex["rest_seconds"]),
                                 notes = ex["notes"] as? String,
+                                singleDumbbell = defaultSingleDumbbell(exName),
                             )
                         }
                     PlanDayRecord(dayPos, day["label"] as? String ?: "", exercises)
@@ -146,6 +148,7 @@ object WorkoutPullLogic {
                             position = exPos, exerciseName = exName,
                             restSeconds = intOrNullOf(ex["rest_seconds"]),
                             notes = ex["notes"] as? String, sets = sets,
+                            singleDumbbell = defaultSingleDumbbell(exName),
                         )
                     }
                 }

@@ -24,7 +24,29 @@ data class PlanExerciseRecord(
     val targetWeightKg: Double?,
     val restSeconds: Int?,
     val notes: String?,
+    /**
+     * Lotto 889 (scheda n. 9, decisione principale 2026-12-29 07:32 —
+     * via c): TRUE = il peso inserito e' quello del SINGOLO manubrio;
+     * il volume dell'analisi conta il doppio. Il peso salvato nelle
+     * serie non si raddoppia MAI: il x2 vive solo nel calcolo.
+     */
+    val singleDumbbell: Boolean = false,
 )
+
+/**
+ * Lotto 889 (scheda n. 9): pre-attivazione del flag singolo-manubrio
+ * per i tre esercizi a nome esplicito decisi dalla principale
+ * (due manubri, nome che lo dichiara). NON copre: Rematore manubrio
+ * (singolo, unilaterale) e gli esercizi da classificare da Nicola
+ * (Curl su panca inclinata, Squat bulgaro) — per loro vale solo il
+ * flag impostato sulla scheda.
+ */
+fun defaultSingleDumbbell(exerciseName: String): Boolean {
+    val n = exerciseName.lowercase()
+    if (!n.contains("manubr")) return false
+    return n.contains("panca inclinata") || n.contains("panca piana") ||
+        n.contains("alzate laterali")
+}
 
 data class PlanDayRecord(
     val position: Int,
@@ -60,11 +82,18 @@ data class SessionExerciseRecord(
     val restSeconds: Int?,
     val notes: String?,
     val sets: List<ExerciseSetRecord> = emptyList(),
+    /** Lotto 889 (scheda n. 9): ereditato dalla scheda — vedi [PlanExerciseRecord.singleDumbbell]. */
+    val singleDumbbell: Boolean = false,
 ) {
     val completedSets: Int get() = sets.count { it.completed }
-    /** Volume = somma(reps x kg) sulle sole serie completate. */
+    /**
+     * Volume = somma(reps x kg) sulle sole serie completate; col flag
+     * singolo-manubrio il kg salvato e' per mano e il volume conta
+     * il doppio (lotto 889, scheda n. 9).
+     */
     val volumeKg: Double get() = sets.filter { it.completed }
-        .sumOf { (it.reps ?: 0) * (it.weightKg ?: 0.0) }
+        .sumOf { (it.reps ?: 0) * (it.weightKg ?: 0.0) } *
+        (if (singleDumbbell) 2.0 else 1.0)
 }
 
 enum class SessionStatus { DRAFT, ACTIVE, COMPLETED }
@@ -122,6 +151,7 @@ data class WorkoutSessionRecord(
                 SessionExerciseRecord(
                     position = pe.position, exerciseName = pe.exerciseName,
                     restSeconds = pe.restSeconds, notes = pe.notes,
+                    singleDumbbell = pe.singleDumbbell || defaultSingleDumbbell(pe.exerciseName),
                     sets = (0 until pe.targetSets).map { s ->
                         ExerciseSetRecord(
                             position = s,

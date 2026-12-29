@@ -3,6 +3,7 @@ package it.evoluzione.evo4.ui.scheda
 import it.evoluzione.evo4.data.model.PlanDayRecord
 import it.evoluzione.evo4.data.model.PlanExerciseRecord
 import it.evoluzione.evo4.data.model.WorkoutPlanRecord
+import it.evoluzione.evo4.data.model.defaultSingleDumbbell
 
 /**
  * Logica pura di creazione/modifica schede — nessuna dipendenza Compose/Android,
@@ -61,6 +62,7 @@ fun addExercise(
         position = day.exercises.size, exerciseName = clean, targetSets = targetSets,
         targetReps = targetReps?.trim()?.takeIf { it.isNotEmpty() },
         targetWeightKg = targetWeightKg, restSeconds = restSeconds, notes = null,
+        singleDumbbell = defaultSingleDumbbell(clean),
     )
     val days = plan.days.map { if (it.position == dayPosition) it.copy(exercises = it.exercises + exercise) else it }
     return plan.copy(days = days, updatedAt = nowIso)

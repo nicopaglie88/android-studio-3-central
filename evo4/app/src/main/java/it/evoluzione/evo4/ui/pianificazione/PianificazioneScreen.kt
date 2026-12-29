@@ -47,6 +47,7 @@ fun PianificazioneScreen(
     var setsText by remember { mutableStateOf("") }
     var repsText by remember { mutableStateOf("") }
     var completed by remember { mutableStateOf(false) }
+    var dumbbell by remember { mutableStateOf(false) }
     var stalledText by remember { mutableStateOf("0") }
     Scaffold(containerColor = EvoTokens.Bg) { padding ->
         Column(
@@ -141,6 +142,11 @@ fun PianificazioneScreen(
                     Spacer(Modifier.width(AppDensity.SCREEN_V_PADDING_DP.dp))
                     Text("Obiettivo completato in tutte le serie", style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver)
                 }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Switch(checked = dumbbell, onCheckedChange = { dumbbell = it })
+                    Spacer(Modifier.width(AppDensity.SCREEN_V_PADDING_DP.dp))
+                    Text("Peso del singolo manubrio (volume ×2)", style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver)
+                }
                 Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
                 OutlinedTextField(value = stalledText, onValueChange = { stalledText = it },
                     label = { Text("Settimane di stallo (0 se nessuna)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
@@ -154,6 +160,7 @@ fun PianificazioneScreen(
                             targetReps = repsText.trim().toIntOrNull() ?: -1,
                             allSetsCompleted = completed,
                             weeksStalled = stalledText.trim().toIntOrNull() ?: -1,
+                            singleDumbbell = dumbbell,
                         )
                     )
                 }) { Text("Aggiungi carico") }

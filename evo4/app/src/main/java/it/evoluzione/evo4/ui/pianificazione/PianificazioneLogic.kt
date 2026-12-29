@@ -42,6 +42,8 @@ data class ExerciseLoad(
     val targetReps: Int,
     val allSetsCompleted: Boolean,
     val weeksStalled: Int,
+    /** Lotto 889 (scheda n. 9): peso del SINGOLO manubrio — il volume pianificato conta il doppio. */
+    val singleDumbbell: Boolean = false,
 )
 
 /** Rifiuto dichiarato se un campo e' fuori range, altrimenti null. */
@@ -137,9 +139,11 @@ fun suggestNextLoad(
     }
 }
 
-/** Tonnellaggio dichiarato di un esercizio: peso x serie x ripetizioni (0 a corpo libero). */
+/** Tonnellaggio dichiarato di un esercizio: peso x serie x ripetizioni (0 a corpo libero);
+ *  col flag singolo-manubrio (lotto 889) il peso e' per mano e il volume raddoppia. */
 fun volumeLoadKg(load: ExerciseLoad): Double =
-    if (validateExerciseLoad(load) != null) 0.0 else load.weightKg * load.targetSets * load.targetReps
+    if (validateExerciseLoad(load) != null) 0.0
+    else load.weightKg * load.targetSets * load.targetReps * (if (load.singleDumbbell) 2.0 else 1.0)
 
 /**
  * Stima 1RM con formula di Epley. Null se i dati non sono validi o le
@@ -374,7 +378,9 @@ fun persistExerciseLoads(
 
 /**
  * Serializzazione deterministica, un esercizio per riga:
- * nome|pesoKg|serie|ripetizioni|completato(0/1)|settimaneStallo.
+ * nome|pesoKg|serie|ripetizioni|completato(0/1)|settimaneStallo|singoloManubrio(0/1).
+ * Il settimo campo e' del lotto 889: le righe vecchie a 6 campi si
+ * leggono ancora (flag spento), mai scartate.
  */
 fun serializeExerciseLoads(loads: List<ExerciseLoad>): String =
     loads.joinToString("\n") { l ->
@@ -385,6 +391,7 @@ fun serializeExerciseLoads(loads: List<ExerciseLoad>): String =
             l.targetReps.toString(),
             if (l.allSetsCompleted) "1" else "0",
             l.weeksStalled.toString(),
+            if (l.singleDumbbell) "1" else "0",
         ).joinToString("|")
     }
 
@@ -397,7 +404,7 @@ fun parseExerciseLoads(raw: String?): List<ExerciseLoad> {
     val out = mutableListOf<ExerciseLoad>()
     raw.split("\n").forEach { line ->
         val p = line.split("|")
-        if (p.size != 6) return@forEach
+        if (p.size != 6 && p.size != 7) return@forEach
         val weight = p[1].trim().toDoubleOrNull() ?: return@forEach
         val sets = p[2].trim().toIntOrNull() ?: return@forEach
         val reps = p[3].trim().toIntOrNull() ?: return@forEach
@@ -409,6 +416,7 @@ fun parseExerciseLoads(raw: String?): List<ExerciseLoad> {
             targetReps = reps,
             allSetsCompleted = p[4].trim() == "1",
             weeksStalled = stalled,
+            singleDumbbell = p.getOrNull(6)?.trim() == "1",
         )
         if (validateExerciseLoad(load) != null) return@forEach
         out += load

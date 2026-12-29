@@ -11,7 +11,7 @@ import it.evoluzione.evo4.data.sync.Watermark
 /** Nomi tabella Room: unica fonte di verita', specchio del contratto in LocalStore.kt. */
 object EvoRoomSchema {
     const val DATABASE_NAME = "evo4.db"
-    const val DATABASE_VERSION = 2
+    const val DATABASE_VERSION = 3
     const val TABLE_DAILY = "daily_values_local"
     const val TABLE_MEALS = "food_meals_local"
     const val TABLE_ITEMS = "food_items_local"

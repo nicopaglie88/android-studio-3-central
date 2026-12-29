@@ -70,6 +70,8 @@ data class PlanExerciseEntity(
     val targetWeightKg: Double?,
     val restSeconds: Int?,
     val notes: String?,
+    /** Lotto 889 (scheda n. 9): flag singolo-manubrio (migrazione 2->3). */
+    val singleDumbbell: Boolean = false,
 )
 
 @Entity(
@@ -113,6 +115,8 @@ data class SessionExerciseEntity(
     val exerciseName: String,
     val restSeconds: Int?,
     val notes: String?,
+    /** Lotto 889 (scheda n. 9): flag singolo-manubrio ereditato (migrazione 2->3). */
+    val singleDumbbell: Boolean = false,
 )
 
 @Entity(
@@ -154,6 +158,7 @@ fun WorkoutPlanRecord.toPlanExerciseEntities(): List<PlanExerciseEntity> =
                 exerciseName = ex.exerciseName, targetSets = ex.targetSets,
                 targetReps = ex.targetReps, targetWeightKg = ex.targetWeightKg,
                 restSeconds = ex.restSeconds, notes = ex.notes,
+                singleDumbbell = ex.singleDumbbell,
             )
         }
     }
@@ -173,7 +178,7 @@ fun WorkoutPlanEntity.toRecord(
                 .map {
                     PlanExerciseRecord(
                         it.position, it.exerciseName, it.targetSets, it.targetReps,
-                        it.targetWeightKg, it.restSeconds, it.notes,
+                        it.targetWeightKg, it.restSeconds, it.notes, it.singleDumbbell,
                     )
                 },
         )
@@ -191,7 +196,7 @@ fun WorkoutSessionRecord.toSessionEntity(): WorkoutSessionEntity = WorkoutSessio
 
 fun WorkoutSessionRecord.toSessionExerciseEntities(): List<SessionExerciseEntity> =
     exercises.map {
-        SessionExerciseEntity(id, it.position, it.exerciseName, it.restSeconds, it.notes)
+        SessionExerciseEntity(id, it.position, it.exerciseName, it.restSeconds, it.notes, it.singleDumbbell)
     }
 
 fun WorkoutSessionRecord.toSetEntities(): List<ExerciseSetEntity> =
@@ -215,7 +220,7 @@ fun WorkoutSessionEntity.toRecord(
     exercises = exercises.sortedBy { it.position }.map { ex ->
         SessionExerciseRecord(
             position = ex.position, exerciseName = ex.exerciseName,
-            restSeconds = ex.restSeconds, notes = ex.notes,
+            restSeconds = ex.restSeconds, notes = ex.notes, singleDumbbell = ex.singleDumbbell,
             sets = sets
                 .filter { it.exercisePosition == ex.position }
                 .sortedBy { it.position }

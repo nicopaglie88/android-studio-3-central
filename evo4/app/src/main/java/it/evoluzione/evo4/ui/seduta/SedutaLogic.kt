@@ -1,5 +1,6 @@
 package it.evoluzione.evo4.ui.seduta
 
+import it.evoluzione.evo4.data.model.ExerciseSetRecord
 import it.evoluzione.evo4.data.model.SessionStatus
 import it.evoluzione.evo4.data.model.WorkoutSessionRecord
 import it.evoluzione.evo4.ui.home.fmtDecIT
@@ -23,6 +24,13 @@ data class SetRow(
     /** Valori correnti della serie per gli stepper compatti (lotto 608). */
     val weightKg: Double? = null,
     val reps: Int? = null,
+    /**
+     * Lotto 890 (scheda n. 10): peso PROPOSTO (riproposto dalla serie
+     * precedente appena confermata, non ancora confermato su questa
+     * serie) — la schermata lo rende in ROSSO; a conferma avvenuta
+     * (serie completata) torna del colore naturale per costruzione.
+     */
+    val weightProposed: Boolean = false,
 )
 
 data class ExerciseBlock(
@@ -92,6 +100,18 @@ fun fmtClosedAtIT(isoInstant: String?): String? {
     val hh = local.hour.toString().padStart(2, '0')
     val mm = local.minute.toString().padStart(2, '0')
     return "${local.dayOfMonth} ${months[local.monthValue - 1]} · $hh:$mm"
+}
+
+/**
+ * Lotto 890 (scheda n. 10): il peso di [s] e' una PROPOSTA quando la
+ * serie precedente dello stesso esercizio e' appena stata confermata
+ * con lo stesso peso e [s] e' ancora aperta. Controlli in sequenza
+ * (niente condizione composta, come da correzione detekt lotto 833).
+ */
+private fun isProposedWeight(s: ExerciseSetRecord, prev: ExerciseSetRecord?): Boolean {
+    if (s.completed || prev == null || !prev.completed) return false
+    val w = s.weightKg ?: return false
+    return prev.weightKg == w
 }
 
 private fun setDetail(reps: Int?, weightKg: Double?): String {
@@ -236,6 +256,11 @@ fun prefillFromPrevious(
 /**
  * Al completamento di una serie, la successiva ancora vuota dello
  * stesso esercizio eredita kg/reps da quella appena completata.
+ * Lotto 890 (scheda n. 10): la PRIMA serie aperta successiva riceve
+ * il PESO appena confermato anche se gia' valorizzata (es. target di
+ * scheda): e' la riproposizione che Nicola conferma o modifica; le
+ * reps si ereditano solo se vuote, come prima, e le serie oltre la
+ * prima aperta non si toccano.
  */
 fun fillNextFromCompleted(
     session: WorkoutSessionRecord, exercisePosition: Int, setPosition: Int,
@@ -245,10 +270,18 @@ fun fillNextFromCompleted(
         if (ex.position != exercisePosition) ex else {
             val done = ex.sets.firstOrNull { it.position == setPosition } ?: return@map ex
             if (!done.completed) return@map ex
+            val nextOpen = ex.sets.filter { it.position > setPosition && !it.completed }
+                .minByOrNull { it.position }
             ex.copy(sets = ex.sets.map { s ->
-                if (s.position > setPosition && !s.completed && (s.weightKg == null || s.reps == null)) {
-                    s.copy(weightKg = s.weightKg ?: done.weightKg, reps = s.reps ?: done.reps)
-                } else s
+                when {
+                    s.position == nextOpen?.position -> s.copy(
+                        weightKg = done.weightKg ?: s.weightKg,
+                        reps = s.reps ?: done.reps,
+                    )
+                    s.position > setPosition && !s.completed && (s.weightKg == null || s.reps == null) ->
+                        s.copy(weightKg = s.weightKg ?: done.weightKg, reps = s.reps ?: done.reps)
+                    else -> s
+                }
             })
         }
     })
@@ -274,9 +307,13 @@ fun buildSeduta(
             progressText = "${ex.completedSets}/${ex.sets.size} serie",
             volumeText = if (ex.volumeKg > 0.0)
                 "volume ${fmtDecIT(ex.volumeKg, if (ex.volumeKg % 1.0 == 0.0) 0 else 1)} kg" else null,
-            sets = ex.sets.sortedBy { it.position }.map { s ->
+            sets = ex.sets.sortedBy { it.position }.mapIndexed { idx, s ->
+                // Lotto 890: proposto = serie aperta il cui peso e'
+                // quello della serie precedente APPENA confermata.
+                val sorted = ex.sets.sortedBy { it.position }
                 SetRow(ex.position, s.position, "Serie ${s.position + 1}",
-                    setDetail(s.reps, s.weightKg), s.completed, s.weightKg, s.reps)
+                    setDetail(s.reps, s.weightKg), s.completed, s.weightKg, s.reps,
+                    weightProposed = isProposedWeight(s, sorted.getOrNull(idx - 1)))
             },
             targetText = GymSessionLogic.targetText(
                 ex.sets.size, targetRepsByExercise[ex.exerciseName.lowercase()], ex.restSeconds),
@@ -390,7 +427,15 @@ fun sessionAnalysisLines(
     val weightKg = bodyWeightKg
     val storedTesto = session.presunteTesto
     if (storedTesto != null) {
-        lines += storedTesto
+        // Lotto 889 (scheda n. 9, decisione principale sullo storico):
+        // per il testo MET Pesi, con peso e durata disponibili, vince
+        // il RICALCOLO deterministico dai set salvati con la regola
+        // corrente (volume singolo-manubrio x2) — un solo numero su
+        // ogni superficie; il testo salvato resta il ripiego.
+        val derivedTesto = if (storedTesto.startsWith("Calorie presunte (MET") &&
+            bodyWeightKg != null && durationMin != null
+        ) presuntePesiRicalcolate(session, bodyWeightKg).presunteTesto else null
+        lines += derivedTesto ?: storedTesto
         val completedRpes = session.exercises.flatMap { it.sets }
             .filter { it.completed }.mapNotNull { it.rpe }
         val sessionRpe = if (completedRpes.isNotEmpty() &&
