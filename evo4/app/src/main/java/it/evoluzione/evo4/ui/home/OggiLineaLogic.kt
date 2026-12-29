@@ -78,55 +78,54 @@ const val OGGI_EMPTY_NOTE: String =
 const val OGGI_PAST_EMPTY_NOTE: String =
     "Nessun evento registrato in questo giorno."
 
-fun buildOggiLinea(
-    selectedSnapshot: DaySnapshot?,
-    diary: DayDiary,
-    sessions: List<WorkoutSessionRecord>,
-    summary: DayNutritionSummary?,
-    isToday: Boolean,
-    nowMinutesOfDay: Int?,
-): OggiLineaState {
-    val events = mutableListOf<OggiEvento>()
+data class OggiLineaInput(
+    val selectedSnapshot: DaySnapshot?,
+    val diary: DayDiary,
+    val sessions: List<WorkoutSessionRecord>,
+    val summary: DayNutritionSummary?,
+    val isToday: Boolean,
+    val nowMinutesOfDay: Int?,
+)
 
-    // Sveglia: durata del sonno del giorno in vista, senza ora (E88).
+private fun svegliaEvento(selectedSnapshot: DaySnapshot?): OggiEvento? {
     val sleepMin = selectedSnapshot?.value("sleep_duration_min")
-    if (sleepMin != null && sleepMin > 0.0) {
-        events += OggiEvento(
-            kind = OggiEventoKind.SVEGLIA, timeLabel = null,
-            title = "Sveglia", detail = "Sonno ${fmtDurationMin(sleepMin)}",
-            route = "andamento", sortKey = -2,
-        )
-    }
-    // Pesata: solo il peso del giorno esatto (I-DAS-02), senza ora (E88).
-    val weight = selectedSnapshot?.value("weight_kg")
-    if (weight != null) {
-        val source = selectedSnapshot.values["weight_kg"]?.source
-            ?.let { sourceLabelFor(it) }
-        events += OggiEvento(
-            kind = OggiEventoKind.PESATA, timeLabel = null,
-            title = "Pesata",
-            detail = if (source != null) "${fmtDecIT(weight)} kg · $source" else "${fmtDecIT(weight)} kg",
-            route = "misura", sortKey = -1,
-        )
-    }
-    // Pasti: ordine da createdAt (registrazione) se presente, altrimenti
-    // ordine canonico dei pasti; l'ora NON si mostra mai.
-    diary.meals.forEach { meal ->
-        val canonical = MEAL_TYPES.indexOfFirst { it.first == meal.mealType }
-        val sort = minutesOfInstantRome(meal.createdAt)
-            ?: (1_000 + (if (canonical >= 0) canonical else 99) * 10)
-        events += OggiEvento(
-            kind = OggiEventoKind.PASTO, timeLabel = null,
-            title = mealTypeLabel(meal.mealType),
-            detail = "${fmtIntIT(meal.totalCaloriesKcal)} kcal",
-            route = "diario", sortKey = sort,
-        )
-    }
-    // Sedute locali del giorno: ora vera da startedAt.
-    sessions.filter {
-        it.sessionDate == diary.mealDate &&
+    if (sleepMin == null || sleepMin <= 0.0) return null
+    return OggiEvento(
+        kind = OggiEventoKind.SVEGLIA, timeLabel = null,
+        title = "Sveglia", detail = "Sonno ${fmtDurationMin(sleepMin)}",
+        route = "andamento", sortKey = -2,
+    )
+}
+
+private fun pesataEvento(selectedSnapshot: DaySnapshot?): OggiEvento? {
+    val weight = selectedSnapshot?.value("weight_kg") ?: return null
+    val source = selectedSnapshot.values["weight_kg"]?.source
+        ?.let { sourceLabelFor(it) }
+    return OggiEvento(
+        kind = OggiEventoKind.PESATA, timeLabel = null,
+        title = "Pesata",
+        detail = if (source != null) "${fmtDecIT(weight)} kg · $source" else "${fmtDecIT(weight)} kg",
+        route = "misura", sortKey = -1,
+    )
+}
+
+private fun pastiEventi(diary: DayDiary): List<OggiEvento> = diary.meals.map { meal ->
+    val canonical = MEAL_TYPES.indexOfFirst { it.first == meal.mealType }
+    val sort = minutesOfInstantRome(meal.createdAt)
+        ?: (1_000 + (if (canonical >= 0) canonical else 99) * 10)
+    OggiEvento(
+        kind = OggiEventoKind.PASTO, timeLabel = null,
+        title = mealTypeLabel(meal.mealType),
+        detail = "${fmtIntIT(meal.totalCaloriesKcal)} kcal",
+        route = "diario", sortKey = sort,
+    )
+}
+
+private fun sessioniEventi(input: OggiLineaInput): List<OggiEvento> =
+    input.sessions.filter {
+        it.sessionDate == input.diary.mealDate &&
             (it.status == SessionStatus.COMPLETED || it.status == SessionStatus.ACTIVE)
-    }.forEach { s ->
+    }.map { s ->
         val startMin = minutesOfInstantRome(s.startedAt)
         val endMin = minutesOfInstantRome(s.endedAt)
         val durationMin = if (startMin != null && endMin != null && endMin > startMin) endMin - startMin else null
@@ -135,7 +134,7 @@ fun buildOggiLinea(
         else if (durationMin != null) detailParts += "$durationMin minuti"
         if (s.completedSets > 0) detailParts += "${s.completedSets} serie"
         if (detailParts.isEmpty()) detailParts += "seduta registrata"
-        events += OggiEvento(
+        OggiEvento(
             kind = OggiEventoKind.SESSIONE,
             timeLabel = timeLabelRome(s.startedAt),
             title = s.planDayLabel?.let { "Pesi · $it" } ?: "Allenamento",
@@ -145,52 +144,59 @@ fun buildOggiLinea(
         )
     }
 
-    val sorted = events.sortedBy { it.sortKey }
-
-    // Riepilogo serale: oggi = unico evento futuro (segnaposto grigio);
-    // giorno passato = chiusura coi totali del riepilogo unico.
-    val riepilogo = if (isToday) {
-        OggiEvento(
+private fun riepilogoEvento(input: OggiLineaInput): OggiEvento {
+    if (input.isToday) {
+        return OggiEvento(
             kind = OggiEventoKind.RIEPILOGO, timeLabel = "sera",
             title = "Riepilogo serale",
             detail = "Arriva a fine giornata: delta e totali del giorno",
             route = null, future = true, sortKey = Int.MAX_VALUE,
         )
+    }
+    val summary = input.summary
+    val detail = if (summary == null) {
+        "Totali del giorno non calcolabili"
     } else {
-        val detail = if (summary == null) {
-            "Totali del giorno non calcolabili"
+        val parts = mutableListOf("Assunte ${fmtIntIT(summary.intakeKcal)} kcal")
+        if (summary.projectedKcal != null) {
+            parts += "Obiettivo ${fmtIntIT(summary.projectedKcal)} kcal"
+            parts += "Delta ${fmtSignedKcal(summary.deltaKcal ?: 0.0)}"
         } else {
-            val parts = mutableListOf("Assunte ${fmtIntIT(summary.intakeKcal)} kcal")
-            if (summary.projectedKcal != null) {
-                parts += "Obiettivo ${fmtIntIT(summary.projectedKcal)} kcal"
-                parts += "Delta ${fmtSignedKcal(summary.deltaKcal ?: 0.0)}"
-            } else {
-                parts += "Obiettivo N/D"
-            }
-            parts += "Proteine ${fmtIntIT(summary.proteinG)}/${summary.proteinGoalG} g"
-            parts.joinToString(" · ")
+            parts += "Obiettivo N/D"
         }
-        OggiEvento(
-            kind = OggiEventoKind.RIEPILOGO, timeLabel = "sera",
-            title = "Riepilogo serale", detail = detail,
-            route = null, future = false, sortKey = Int.MAX_VALUE,
-        )
+        parts += "Proteine ${fmtIntIT(summary.proteinG)}/${summary.proteinGoalG} g"
+        parts.joinToString(" · ")
     }
+    return OggiEvento(
+        kind = OggiEventoKind.RIEPILOGO, timeLabel = "sera",
+        title = "Riepilogo serale", detail = detail,
+        route = null, future = false, sortKey = Int.MAX_VALUE,
+    )
+}
 
-    val emptyNote = when {
-        sorted.isEmpty() && isToday -> OGGI_EMPTY_NOTE
-        sorted.isEmpty() && !isToday -> OGGI_PAST_EMPTY_NOTE
-        isToday && sorted.all { it.kind == OggiEventoKind.SVEGLIA || it.kind == OggiEventoKind.PESATA } -> OGGI_EMPTY_NOTE
-        else -> null
-    }
-    val nowLabel = if (isToday && nowMinutesOfDay != null)
-        "ADESSO · %02d:%02d".format(nowMinutesOfDay / 60, nowMinutesOfDay % 60) else null
+private fun emptyNoteFor(sorted: List<OggiEvento>, isToday: Boolean): String? = when {
+    sorted.isEmpty() && isToday -> OGGI_EMPTY_NOTE
+    sorted.isEmpty() && !isToday -> OGGI_PAST_EMPTY_NOTE
+    isToday && sorted.all {
+        it.kind == OggiEventoKind.SVEGLIA || it.kind == OggiEventoKind.PESATA
+    } -> OGGI_EMPTY_NOTE
+    else -> null
+}
 
+fun buildOggiLinea(input: OggiLineaInput): OggiLineaState {
+    val events = mutableListOf<OggiEvento>()
+    svegliaEvento(input.selectedSnapshot)?.let { events += it }
+    pesataEvento(input.selectedSnapshot)?.let { events += it }
+    events += pastiEventi(input.diary)
+    events += sessioniEventi(input)
+    val sorted = events.sortedBy { it.sortKey }
+    val nowLabel = if (input.isToday && input.nowMinutesOfDay != null)
+        "ADESSO · %02d:%02d".format(input.nowMinutesOfDay / 60, input.nowMinutesOfDay % 60) else null
     return OggiLineaState(
-        events = sorted + riepilogo,
-        showNowMarker = isToday,
+        events = sorted + riepilogoEvento(input),
+        showNowMarker = input.isToday,
         nowLabel = nowLabel,
-        emptyNote = emptyNote,
-        isToday = isToday,
+        emptyNote = emptyNoteFor(sorted, input.isToday),
+        isToday = input.isToday,
     )
 }

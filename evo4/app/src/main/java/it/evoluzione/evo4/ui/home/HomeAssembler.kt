@@ -315,12 +315,14 @@ fun assembleHome(input: HomeWeekInput): HomeState {
         goals = MacroGoals(input.settings.proteinGoalG, input.settings.carbsGoalG, input.settings.fatGoalG),
     )
     val oggiLinea = buildOggiLinea(
-        selectedSnapshot = lineaSnapshot,
-        diary = lineaDiary,
-        sessions = input.planSessions,
-        summary = lineaSummary,
-        isToday = selectedIso == null,
-        nowMinutesOfDay = input.nowMinutesOfDay,
+        OggiLineaInput(
+            selectedSnapshot = lineaSnapshot,
+            diary = lineaDiary,
+            sessions = input.planSessions,
+            summary = lineaSummary,
+            isToday = selectedIso == null,
+            nowMinutesOfDay = input.nowMinutesOfDay,
+        ),
     )
     return base.copy(trend = trend, morning = morning, dashboard = dashboard, oggiLinea = oggiLinea)
 }

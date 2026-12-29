@@ -41,7 +41,7 @@ fun main() {
     val summary = buildDaySummary(1410.0, 4060.0, MacroValues(120.0, 180.0, 50.0), MacroGoals())
 
     // --- Oggi in corso (mockup 39) ---
-    val today = buildOggiLinea(snap, diary, listOf(session), summary, isToday = true, nowMinutesOfDay = 15 * 60 + 40)
+    val today = buildOggiLinea(OggiLineaInput(snap, diary, listOf(session), summary, isToday = true, nowMinutesOfDay = 15 * 60 + 40))
     val titles = today.events.map { it.title }
     check(titles.first() == "Sveglia", "sveglia prima: $titles")
     check(titles[1] == "Pesata", "pesata seconda: $titles")
@@ -65,7 +65,7 @@ fun main() {
     check(today.emptyNote == null, "giornata piena: nessuna nota vuota")
 
     // --- Giorno passato (mockup 41): niente ADESSO, riepilogo coi totali ---
-    val past = buildOggiLinea(snap, diary, listOf(session), summary, isToday = false, nowMinutesOfDay = null)
+    val past = buildOggiLinea(OggiLineaInput(snap, diary, listOf(session), summary, isToday = false, nowMinutesOfDay = null))
     check(!past.showNowMarker && past.nowLabel == null, "giorno passato senza ADESSO")
     val rip = past.events.last()
     check(!rip.future, "riepilogo passato non e' futuro")
@@ -75,12 +75,12 @@ fun main() {
     check(rip.detail.contains("Proteine 120/170 g"), "riepilogo proteine: ${rip.detail}")
 
     // --- Giornata appena iniziata (mockup 40): solo Sveglia + frase onesta ---
-    val early = buildOggiLinea(snap, DayDiary("2026-12-29", emptyList()), emptyList(), null, isToday = true, nowMinutesOfDay = 7 * 60)
+    val early = buildOggiLinea(OggiLineaInput(snap, DayDiary("2026-12-29", emptyList()), emptyList(), null, isToday = true, nowMinutesOfDay = 7 * 60))
     check(early.emptyNote == OGGI_EMPTY_NOTE, "nota giornata appena iniziata")
     check(early.events.none { it.detail.contains("0 kcal") }, "nessuno zero finto")
 
     // --- Giorno passato vuoto: nota onesta, riepilogo non calcolabile ---
-    val emptyPast = buildOggiLinea(null, DayDiary("2026-12-28", emptyList()), emptyList(), null, isToday = false, nowMinutesOfDay = null)
+    val emptyPast = buildOggiLinea(OggiLineaInput(null, DayDiary("2026-12-28", emptyList()), emptyList(), null, isToday = false, nowMinutesOfDay = null))
     check(emptyPast.emptyNote == OGGI_PAST_EMPTY_NOTE, "nota giorno passato vuoto")
     check(emptyPast.events.last().detail.contains("non calcolabili"), "riepilogo passato senza dati onesto")
 
