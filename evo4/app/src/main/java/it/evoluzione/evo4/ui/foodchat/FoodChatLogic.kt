@@ -240,40 +240,6 @@ data class FoodChatParse(
     val statusText: String,
 )
 
-private val QTY_REGEX = Regex("""(\d+(?:[.,]\d+)?)\s*(kg|g|gr|ml)?""")
-
-private data class SegmentParts(val name: String, val quantityG: Double?, val proposed: Boolean)
-
-private fun parseSegment(raw: String): SegmentParts? {
-    var text = raw.trim()
-    if (text.isEmpty()) return null
-    var qty: Double? = null
-    // quantita' in testa: «200 g riso» / «200g riso» / «0,2 kg riso»
-    val head = QTY_REGEX.find(text)
-    if (head != null && head.range.first == 0) {
-        val v = head.groupValues[1].replace(',', '.').toDoubleOrNull()
-        val unit = head.groupValues[2]
-        if (v != null && v > 0.0 && (unit.isNotEmpty() || text.length > head.range.last + 1)) {
-            qty = if (unit == "kg") v * 1000.0 else v
-            text = text.substring(head.range.last + 1).trim()
-        }
-    }
-    if (qty == null) {
-        // quantita' in coda: «riso 200 g» / «riso 200g» / «riso 200»
-        val tail = QTY_REGEX.findAll(text).lastOrNull()
-        if (tail != null && tail.range.last == text.length - 1 && tail.range.first > 0) {
-            val v = tail.groupValues[1].replace(',', '.').toDoubleOrNull()
-            if (v != null && v > 0.0) {
-                qty = if (tail.groupValues[2] == "kg") v * 1000.0 else v
-                text = text.substring(0, tail.range.first).trim()
-            }
-        }
-    }
-    val name = text.trim().trim(',', ';').trim()
-    if (name.isEmpty()) return null
-    return SegmentParts(name, qty, qty == null)
-}
-
 private val QTY_TOKEN = Regex("""\d+(?:[.,]\d+)?(kg|g|gr|ml)?""", RegexOption.IGNORE_CASE)
 private val UNIT_TOKEN = Regex("""kg|g|gr|ml""", RegexOption.IGNORE_CASE)
 
@@ -360,89 +326,7 @@ fun stripNutrientDescriptors(text: String): String {
         .replace(Regex("""\s+"""), " ").trim()
 }
 
-/** Analizza il testo libero della chat contro il catalogo integrato. */
-fun parseFoodChat(text: String, catalog: List<FoodItemRecord>): FoodChatParse {
-    if (text.isBlank()) {
-        return FoodChatParse(emptyList(), 0, "Testo vuoto: scrivi i cibi, es. «200g pollo 100g riso» (anche senza virgola)")
-    }
-    // virgole decimali italiane («0,1 kg») protette prima di spezzare sui separatori
-    // Lotto 686 (E27): via i descrittori nutrizionali («25g proteine»)
-    // prima di ogni segmentazione — non sono alimenti.
-    val protectedText = stripNutrientDescriptors(
-        text.replace(Regex("""(\d),(\d)"""), "$1.$2"))
-    // Lotto 618 (E4-ter): l'INTERO messaggio e' solo quantita' +
-    // riferimento («200 grammi della foto 1»): va intercettato PRIMA
-    // della segmentazione, che altrimenti spezza il numero foto in
-    // un segmento a se' e lo propone come cibo.
-    val wholeNoQty = protectedText.replace(
-        Regex("""\d+(?:[.,]\d+)?\s*(kg|grammi|gr|g|ml)?""", RegexOption.IGNORE_CASE), " ",
-    ).replace(Regex("""\s+"""), " ").trim()
-    if (wholeNoQty.isNotEmpty() && isNonFoodPhrase(wholeNoQty)) {
-        return FoodChatParse(emptyList(), 1, "Nessun cibo riconosciuto nel testo: 1 segmenti senza nome")
-    }
-    val segments = protectedText.split(',', '\n', '+', ';')
-        .flatMap { it.split(Regex("""\s+e\s+""")) }
-        .flatMap { splitQuantityBlocks(it) }
-    val lines = mutableListOf<FoodChatLine>()
-    var rejected = 0
-    for (seg in segments) {
-        if (seg.isBlank()) continue
-        // Lotto 618 (E4-ter): segmento di SOLA quantita' + riferimento
-        // («200 grammi della foto 1») — la segmentazione sui blocchi
-        // quantita' lo spezzerebbe in nomi assurdi («rammi della
-        // foto», «1»): tolta la quantita', se resta solo una frase di
-        // riferimenti il segmento e' rifiutato e dichiarato.
-        val segNoQty = seg.replace(
-            Regex("""\d+(?:[.,]\d+)?\s*(kg|grammi|gr|g|ml)?""", RegexOption.IGNORE_CASE), " ",
-        ).replace(Regex("""\s+"""), " ").trim()
-        if (segNoQty.isNotEmpty() && isNonFoodPhrase(segNoQty)) { rejected++; continue }
-        val parts = parseSegment(seg)
-        if (parts == null) { rejected++; continue }
-        // Un segmento di sole cifre non e' un cibo (es. il numero di
-        // una foto rimasto da solo dopo la segmentazione).
-        if (parts.name.none { it.isLetter() }) { rejected++; continue }
-        // Lotto 612 (E4): «foto», «etichetta», «questo» e simili NON sono
-        // mai nomi di cibo (collaudo 2026-12-26: «colazione 200g foto»
-        // aveva proposto l'alimento «foto» dal database).
-        if (normalizeFoodText(parts.name) in NON_FOOD_WORDS || isNonFoodPhrase(parts.name)) { rejected++; continue }
-        val match = searchFoods(catalog, parts.name).results.firstOrNull()
-        lines += FoodChatLine(
-            requestedName = parts.name,
-            quantityG = parts.quantityG ?: DEFAULT_PROPOSAL_GRAMS,
-            quantityWasProposed = parts.proposed,
-            matched = match,
-        )
-    }
-    val found = lines.count { it.found }
-    // Lotto 815 (E74, T6-20): accordo singolare/plurale nei conteggi
-    // («1 cibi» sul campo) — stessa classe corretta per i totali nel
-    // lotto 797, qui i fratelli del riepilogo e della nota di salvataggio.
-    val status = when {
-        lines.isEmpty() -> "Nessun cibo riconosciuto nel testo: $rejected segmenti senza nome"
-        lines.size == 1 && found == 1 -> "1 cibo, trovato nel database integrato · totale ${fmtIntIT(chatTotalKcal(lines))} kcal"
-        lines.size == 1 -> "1 cibo, nessuno nel database integrato: cerca su Open Food Facts o inserisci i valori a mano"
-        found == lines.size -> "${lines.size} cibi, tutti trovati nel database integrato · totale ${fmtIntIT(chatTotalKcal(lines))} kcal"
-        found == 0 -> "${lines.size} cibi, nessuno nel database integrato: cerca su Open Food Facts o inserisci i valori a mano"
-        else -> "${lines.size} cibi: $found trovati nel database, ${lines.size - found} da cercare in rete (con conferma) o inserire a mano"
-    }
-    return FoodChatParse(lines, rejected, status)
-}
-
 fun chatTotalKcal(lines: List<FoodChatLine>): Double = lines.sumOf { it.caloriesKcal ?: 0.0 }
-fun chatTotalProtein(lines: List<FoodChatLine>): Double = lines.sumOf { it.proteinG ?: 0.0 }
-fun chatTotalCarbs(lines: List<FoodChatLine>): Double = lines.sumOf { it.carbohydrateG ?: 0.0 }
-fun chatTotalFat(lines: List<FoodChatLine>): Double = lines.sumOf { it.fatG ?: 0.0 }
-
-
-private fun validNonNegative(v: Double?): Boolean = v == null || (!v.isNaN() && v >= 0.0)
-
-
-
-/**
- * Proposta web (Open Food Facts) per una riga NON trovata: resta IN ATTESA
- * di conferma — la riga non diventa pronta e nessun valore entra nei
- * totali. Righe trovate o proposta nulla/invalida = riga invariata.
- */
 fun withWebProposal(line: FoodChatLine, proposal: FoodItemRecord?): FoodChatLine {
     if (proposal == null || line.found || line.webPer100 != null) return line
     val per = toPer100(proposal) ?: return line
@@ -456,40 +340,6 @@ fun confirmWebProposal(line: FoodChatLine): FoodChatLine {
 }
 
 
-
-/**
- * Lotto 797 (E63, fuga T6-11 registrata prima della correzione):
- * true se la proposta ha righe ma NESSUNA ha valori utilizzabili.
- * (Lotto 810/E71: la proposta Gemini e' utilizzabile da sola,
- * stima dichiarata — nessun cancello di conferma.)
- */
-fun allLinesWithoutValues(lines: List<FoodChatLine>): Boolean =
-    lines.isNotEmpty() && lines.all { it.per100 == null }
-
-/** Testo del blocco anti-pasto-vuoto: esplicito, col rimedio. */
-fun emptyMealBlockText(lines: List<FoodChatLine>): String =
-    "Pasto NON salvato: nessun cibo della proposta ha valori utilizzabili — " +
-        "conferma i valori da rete o inseriscili a mano. " +
-        "Nessun pasto vuoto da 0 kcal viene salvato."
-
-data class FoodChatMealResult(
-    /** Pasto pronto da salvare nel diario; null se nessuna riga e' completa. */
-    val meal: FoodMealRecord?,
-    /** Righe escluse dal pasto perche' senza valori (dichiarate, mai inventate). */
-    val excludedLines: List<FoodChatLine>,
-    /** Alimenti nuovi (valori a mano confermati) da salvare nel database locale. */
-    val newFoods: List<FoodItemRecord>,
-    val statusText: String,
-)
-
-
-
-
-// ---- Persistenza del database alimenti locale della chat (una riga per alimento) ----
-// Formato: C|nome|kcal|proteine|carboidrati|grassi  (valori per 100 g; vuoto = N/D)
-// Lotto 796 (E64): 7° campo OPZIONALE = marca/brand (es. «stima
-// Gemini confermata»): le righe vecchie a 6 campi si rileggono
-// invariate (brand null), quelle nuove lo portano in coda.
 
 private fun numField(v: Double?): String = v?.let { fmtDecIT(it).replace(',', '.') } ?: ""
 
@@ -584,32 +434,4 @@ fun detectMealInText(text: String): MealDetection {
     }
     return MealDetection(null, text.trim())
 }
-
-data class FoodChatMealParse(
-    val parse: FoodChatParse,
-    /** Pasto riconosciuto o fissato; null = da chiedere esplicitamente. */
-    val mealType: String?,
-    val mealMissing: Boolean,
-    val statusText: String,
-)
-
-
-// ---- Lotto 613 (E16, SPEC-06): «come ieri» — copia del pasto di ieri ----
-
-data class ComeIeriDetection(
-    val isRequest: Boolean,
-    /** Pasto riconosciuto dal testo; null = da fissato o da chiedere. */
-    val mealType: String?,
-)
-
-
-data class ComeIeriResult(
-    val lines: List<FoodChatLine>,
-    /** Voci di ieri non copiabili onestamente (senza quantita' in g/ml o senza kcal). */
-    val skippedItems: Int,
-    /** True se ieri esisteva almeno un pasto di quel tipo con voci. */
-    val yesterdayHadMeal: Boolean,
-    val statusText: String,
-)
-
 

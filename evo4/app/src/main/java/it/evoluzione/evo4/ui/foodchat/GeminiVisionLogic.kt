@@ -63,24 +63,6 @@ fun interface GeminiVisionFetcher {
 const val GEMINI_TEXT_MODEL: String = "gemini-3.1-flash-lite"
 const val GEMINI_VISION_MODEL: String = "gemini-3-flash-preview"
 
-/** Timeout del fetcher Gemini (lotto 766): connessione 15 s, lettura 20 s. */
-const val GEMINI_CONNECT_TIMEOUT_MS: Int = 15_000
-const val GEMINI_READ_TIMEOUT_MS: Int = 20_000
-
-/** Tentativi totali per il testo: 1 chiamata + 1 retry (solo esiti ritentabili). */
-const val GEMINI_MAX_ATTEMPTS: Int = 2
-
-
-
-const val GEMINI_PROMPT: String =
-    "Leggi questa foto di un prodotto alimentare o della sua etichetta nutrizionale. " +
-    "Rispondi SOLO con un oggetto JSON, senza testo intorno, con questi campi: " +
-    "\"nome\" (nome del prodotto, o null se non lo leggi), " +
-    "\"kcal\", \"proteine_g\", \"carboidrati_g\", \"grassi_g\", \"zuccheri_g\", \"fibre_g\", \"sale_g\" " +
-    "con i valori nutrizionali PER 100 g letti dall'etichetta (numeri, punto decimale). " +
-    "Se un valore non e' leggibile metti null; se la tabella non e' leggibile metti null a tutti i valori. " +
-    "Non inventare valori che non vedi."
-
 /** Chiave plausibile: non vuota, senza spazi, lunghezza minima. Mai loggata. */
 fun normalizeGeminiKey(raw: String?): String? {
     val key = raw?.trim().orEmpty()
@@ -92,37 +74,5 @@ fun geminiKeyStatusText(hasKey: Boolean): String =
     if (hasKey) "Chiave Gemini salvata: la chat foto puo' chiedere a Gemini di leggere le foto che il codice a barre non risolve."
     else "Nessuna chiave Gemini: la chat foto usa codice a barre e lettura sul telefono. La chiave gratuita si crea in Google AI Studio col tuo account Google."
 
-/** Escape JSON minimo per costruire il body senza dipendenze. */
-private fun jsonEscape(s: String): String = buildString {
-    for (c in s) when (c) {
-        '"' -> append("\\\"")
-        '\\' -> append("\\\\")
-        '\n' -> append("\\n")
-        '\r' -> append("\\r")
-        '\t' -> append("\\t")
-        else -> if (c < ' ') append(String.format("\\u%04x", c.code)) else append(c)
-    }
-}
-
-
 enum class GeminiVisionStatus { FOUND, NETWORK_ERROR, API_ERROR, UNREADABLE, NO_VALUES }
-
-data class GeminiVisionResult(
-    val status: GeminiVisionStatus,
-    /** Proposta (nome + valori per 100 g) se FOUND, altrimenti null. */
-    val proposal: LabelPhotoProposal?,
-    val statusText: String,
-)
-
-/** Testo della proposta Gemini: fonte dichiarata, valori per 100 g. */
-fun geminiProposalStatusText(proposal: LabelPhotoProposal): String {
-    val n = proposal.nutrients
-    val parts = mutableListOf<String>()
-    n.kcalPer100?.let { parts += "${fmtDecIT(it)} kcal" }
-    n.proteinG?.let { parts += "P ${fmtDecIT(it)} g" }
-    n.carbsG?.let { parts += "C ${fmtDecIT(it)} g" }
-    n.fatG?.let { parts += "G ${fmtDecIT(it)} g" }
-    return "Letta da Gemini: «${proposal.displayName}» — ${parts.joinToString(" · ")} per 100 g. " +
-        "Scrivi la quantita' (es. «200 grammi di questo») per aggiungerla al pasto."
-}
 

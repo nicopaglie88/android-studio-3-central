@@ -95,16 +95,6 @@ private val NUTRIENT_WORDS = listOf(
     "eiweiß", "eiweiss", "salz", "ballaststoffe", "natrium", "nährwert",
 )
 
-/** Testo onesto quando una foto sembra una tabella ma non si legge (lotto 612). */
-const val LABEL_UNREADABLE_TEXT =
-    "Tabella nutrizionale non letta: riprova con una foto più dritta e vicina alla tabella. " +
-        "Non uso analisi generica su una tabella che non ho letto."
-
-/**
- * Lotto 612: una foto «sembra una tabella» se contiene almeno 2 parole
- * nutriente DISTINTE (IT/EN/DE) e almeno un numero. Serve a dichiarare
- * il fallimento invece di cadere nell'analisi generica silenziosa.
- */
 fun looksLikeLabelTable(lines: List<String>): Boolean {
     val joined = lines.joinToString(" ").lowercase()
     if (joined.none { it.isDigit() }) return false
@@ -187,67 +177,6 @@ fun classifyPhotoBlocks(blocks: List<String>): PhotoClassification {
 
 
 
-data class QuantityBinding(val grams: Double?, val name: String?)
-
-
-/**
- * Lotto 619 (E4-ter, requisito di Nicola del 2026-12-26 12:28): ogni
- * foto caricata nella chat e' un OGGETTO NUMERATO e dichiarato
- * («Foto 1 caricata», «Foto 2 caricata»…), persistente nella
- * sessione del pannello e richiamabile nei messaggi successivi
- * («200g di questo», «della foto 1»): il messaggio si lega a
- * quell'oggetto e alla sua eventuale proposta etichetta, mai a
- * un'analisi generica del riferimento.
- */
-data class ChatPhoto(
-    val number: Int,
-    val kind: PhotoPhotoKind,
-    val label: LabelPhotoProposal? = null,
-    val packagingName: String? = null,
-) {
-    /** Dichiarazione visibile in chat appena la foto e' caricata. */
-    fun declarationText(): String = when (kind) {
-        PhotoPhotoKind.LABEL ->
-            "Foto $number caricata: etichetta nutrizionale letta (${label?.displayName ?: LABEL_PLACEHOLDER_NAME}) — " +
-                "scrivi la Quantità (es. «200g di questo» o «200g della foto $number») per legarla al pasto."
-        PhotoPhotoKind.PACKAGING ->
-            "Foto $number caricata: confezione${packagingName?.let { " — nome «$it»" } ?: ""}, nessuna tabella letta: " +
-                "fotografa la tabella nutrizionale o scrivi nome e Quantità del cibo."
-        PhotoPhotoKind.LABEL_UNREADABLE ->
-            "Foto $number caricata: tabella vista ma NON letta — riprova con una foto piu' dritta e vicina."
-        PhotoPhotoKind.FREE_TEXT ->
-            "Foto $number caricata: testo letto, nessuna tabella nutrizionale riconosciuta in questa foto."
-    }
-}
-
-/**
- * Lotto 631 (direttiva di Nicola del 2026-12-26 15:19, sesta prova
- * foto fallita): FOTO SENZA TABELLA = STOP TOTALE. Una foto che non
- * e' un'etichetta leggibile NON cade mai nell'analisi del suo testo
- * grezzo OCR come fosse testo digitato (sul campo: codice a barre e
- * nome storpiato della confezione sono diventati un «alimento» con
- * quantita' pescata dai numeri del codice). L'azione di flusso per
- * tipo di foto e' dichiarata qui e provata su host.
- */
-enum class PhotoFlowAction { PROPOSE_LABEL, NAME_ONLY, HONEST_UNREADABLE, STOP_NO_TABLE }
-
-
-const val PHOTO_NO_TABLE_STOP_TEXT: String =
-    "Mi fermo qui: in questa foto non c'e' una tabella nutrizionale e il testo letto dalla foto " +
-        "NON viene trattato come un alimento. Fotografa la tabella nutrizionale, oppure scrivi i cibi nel testo."
-
-
-
-
-
-/**
- * Lotto 617 (E4-bis, regola 8 «canale dati, non screenshot»): record
- * diagnostico dell'ultima foto alimenti — classificazione assegnata
- * e righe OCR GREZZE cosi' come ML Kit le ha restituite. Il
- * ViewModel lo scrive nel canale Diagnostica (prefs
- * «evo4_diagnostica», chiave «last_ocr»), leggibile da remoto:
- * mai piu' diagnosi a indovinare su come la foto e' stata letta.
- */
 fun ocrDiagnosticText(blocks: List<String>, kind: PhotoPhotoKind, atMillis: Long): String {
     val sb = StringBuilder()
     sb.append("kind=").append(kind.name).append(" at=").append(atMillis)

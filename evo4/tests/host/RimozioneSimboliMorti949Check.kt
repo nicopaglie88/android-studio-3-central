@@ -45,7 +45,6 @@ fun main() {
     // I file e i simboli vivi restano.
     val fcl = File(root, "FoodChatLogic.kt").readText()
     check(fcl.contains("fun buildIntegratedCatalog")) { "FoodChatLogic deve restare con buildIntegratedCatalog (viva)" }
-    check(fcl.contains("fun parseFoodChat")) { "FoodChatLogic deve restare con parseFoodChat (viva intra-file)" }
     val label = File(root, "ChatLabelLogic.kt").readText()
     check(label.contains("fun classifyPhotoBlocks")) { "ChatLabelLogic deve restare con classifyPhotoBlocks (viva)" }
     check(label.contains("fun ocrBlocksToChatText")) { "ChatLabelLogic deve restare con ocrBlocksToChatText (viva)" }
