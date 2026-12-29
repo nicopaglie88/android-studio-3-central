@@ -51,6 +51,8 @@ fun AllenamentoScreen(
     /** Lotto 823 (E75): TAP su seduta recente = dettaglio/analisi; pressione lunga = cancellazione (spec. Nicola 08:03 + 08:08). */
     onOpenSession: (sessionId: String) -> Unit = {},
     onDeleteSession: (sessionId: String) -> Unit = {},
+    /** Lotto 908 (E93): TAP su seduta Cardio/Camminata recente = sua analisi (riepilogo sessione esistente). */
+    onOpenMergedSession: (it.evoluzione.evo4.ui.sessioni.MergedSession) -> Unit = {},
     onEditPlans: () -> Unit = {},
     manualControl: it.evoluzione.evo4.ui.sessioni.ManualControlState? = null,
     sessionsView: it.evoluzione.evo4.ui.sessioni.SessionsViewState? = null,
@@ -520,13 +522,31 @@ fun AllenamentoScreen(
                 }
             }
             // Lotto 729 (E40-b): «Ultime sedute» dietro «Altro ›».
-            if (showMore && state.recentCompleted.isNotEmpty()) {
+            // Lotto 908 (E93): la sezione compare anche con sole sedute
+            // Cardio/Camminata del canale sessioni; le loro righe sono
+            // distinte e il tap apre la LORO analisi (riepilogo esistente).
+            if (showMore && (state.recentCompleted.isNotEmpty() || state.recentActivity.isNotEmpty())) {
                 Text("Ultime sedute", style = MaterialTheme.typography.titleMedium.copy(fontSize = AppDensity.ENTRY_TITLE_SP.sp),
                     color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
                 state.recentCompleted.forEach { row ->
                     SessionCard(row, row.session.sessionDate, EvoTokens.Silver,
                         onClick = { onOpenSession(row.session.id) },
                         onLongClick = { pendingDeleteRow = row })
+                }
+                state.recentActivity.forEach { row ->
+                    Column(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.Surface)
+                            .clickable { onOpenMergedSession(row.merged) }
+                            .padding(AppDensity.CARD_PADDING_DP.dp),
+                    ) {
+                        Text(row.dateText, style = MaterialTheme.typography.labelLarge.copy(fontSize = AppDensity.BACK_LABEL_SP.sp), color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
+                        Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text(row.title, style = MaterialTheme.typography.bodyMedium.copy(fontSize = AppDensity.BODY_SP.sp), color = EvoTokens.Silver)
+                            Text(row.detailText, style = MaterialTheme.typography.bodyMedium.copy(fontSize = AppDensity.BODY_SP.sp),
+                                color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
+                        }
+                    }
                 }
             }
             // Lotto 729 (E40-b): UNA voce «Altro ›» in fondo apre le

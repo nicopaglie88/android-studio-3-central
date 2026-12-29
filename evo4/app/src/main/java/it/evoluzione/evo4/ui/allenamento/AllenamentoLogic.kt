@@ -6,6 +6,8 @@ import it.evoluzione.evo4.data.model.WorkoutPlanRecord
 import it.evoluzione.evo4.data.model.WorkoutSessionRecord
 import it.evoluzione.evo4.ui.home.fmtDecIT
 import it.evoluzione.evo4.ui.home.fmtIntIT
+import it.evoluzione.evo4.ui.sessioni.ManualSessionType
+import it.evoluzione.evo4.ui.sessioni.MergedSession
 
 /**
  * Logica pura della sezione Allenamento — nessuna dipendenza Compose/Android,
@@ -73,6 +75,9 @@ data class AllenamentoState(
      *  e portata NELLO STATO: un parametro nuovo su AllenamentoScreen
      *  cambia la firma e invalida la baseline detekt (CI 1099). */
     val cardioLiveLine: String? = null,
+    /** Lotto 908 (E93, scheda n. 15): ultime sedute Cardio/Camminata dal
+     *  canale sessioni (MergedSession), righe distinte dalle Pesi. */
+    val recentActivity: List<RecentActivityRow> = emptyList(),
 )
 
 /**
@@ -271,7 +276,54 @@ data class AllenamentoInput(
     /** Lotto 883: dati Health di oggi (snapshot daily_values), se presenti. */
     val todayCardioMin: Double? = null,
     val todaySteps: Double? = null,
+    /** Lotto 908 (E93): sedute chiuse del canale sessioni (registro
+     *  ManualControlState.closed); default vuoto = comportamento di prima. */
+    val closedMerged: List<MergedSession> = emptyList(),
 )
+
+/**
+ * Lotto 908 (E93, scheda n. 15): riga «Ultime sedute» per una seduta
+ * Cardio/Camminata del canale sessioni. Porta la MergedSession vera:
+ * il tap apre la sua analisi esistente (riepilogo summaryLines),
+ * mai una seduta Pesi costruita.
+ */
+data class RecentActivityRow(
+    val merged: MergedSession,
+    val title: String,
+    val detailText: String,
+    val dateText: String,
+)
+
+private fun hhmmRomeOf(sec: Long): String =
+    java.time.Instant.ofEpochSecond(sec)
+        .atZone(java.time.ZoneId.of("Europe/Rome"))
+        .format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"))
+
+private fun dateRomeOf(sec: Long): String =
+    java.time.Instant.ofEpochSecond(sec)
+        .atZone(java.time.ZoneId.of("Europe/Rome"))
+        .toLocalDate().toString()
+
+/**
+ * Lotto 908: ultime sedute CARDIO/CAMMINATA dal registro sessioni,
+ * dalla piu' recente (inizio decrescente), max [limit]. Le MergedSession
+ * PESI del registro restano fuori: le sedute Pesi hanno gia' la loro
+ * derivazione Room in recentCompleted — niente doppioni.
+ */
+fun recentActivityRows(closed: List<MergedSession>, limit: Int = 5): List<RecentActivityRow> =
+    closed
+        .filter { it.type == ManualSessionType.CARDIO || it.type == ManualSessionType.CAMMINATA }
+        .sortedByDescending { it.startSec }
+        .take(limit)
+        .map { m ->
+            val title = if (m.type == ManualSessionType.CARDIO) "Cardio" else "Camminata"
+            RecentActivityRow(
+                merged = m,
+                title = title,
+                detailText = "${m.durationSec / 60}′ · ${hhmmRomeOf(m.startSec)}–${hhmmRomeOf(m.endSec)}",
+                dateText = dateRomeOf(m.startSec),
+            )
+        }
 
 private fun sessionRow(s: WorkoutSessionRecord): SessionRow {
     val title = s.planDayLabel ?: "Seduta libera"
@@ -317,7 +369,10 @@ fun buildAllenamento(input: AllenamentoInput): AllenamentoState {
         }
     }
 
-    val emptyText = if (input.plans.isEmpty() && active == null && drafts.isEmpty() && recent.isEmpty())
+    // Lotto 908 (E93): sedute Cardio/Camminata dal canale sessioni.
+    val recentActivity = recentActivityRows(input.closedMerged)
+
+    val emptyText = if (input.plans.isEmpty() && active == null && drafts.isEmpty() && recent.isEmpty() && recentActivity.isEmpty())
         "Nessuna scheda e nessuna seduta su questo telefono: le schede si creano qui, le sedute restano su questo telefono"
     else null
 
@@ -342,5 +397,6 @@ fun buildAllenamento(input: AllenamentoInput): AllenamentoState {
         orderedPlans.firstOrNull(), input.sessions, input.todayIso)
 
     return AllenamentoState(header, active, drafts, planRows, recent, emptyText, theoretical, pesiStartOptions,
-        todayCardioMin = input.todayCardioMin, todaySteps = input.todaySteps)
+        todayCardioMin = input.todayCardioMin, todaySteps = input.todaySteps,
+        recentActivity = recentActivity)
 }

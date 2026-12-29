@@ -33,6 +33,10 @@ class ManualSessionViewModel(private val store: ManualSessionStore) : ViewModel(
 
     fun dismissSummary() { _summary.value = null }
 
+    /** Lotto 908 (E93): apre l'analisi di una seduta chiusa del registro
+     *  (tap in «Ultime sedute») nel riepilogo esistente. */
+    fun showSummary(m: MergedSession) { _summary.value = m }
+
     private val _view = MutableStateFlow(buildSessionsView(null, emptyList(), monitoringConnected = false))
     val view: StateFlow<SessionsViewState> = _view
 

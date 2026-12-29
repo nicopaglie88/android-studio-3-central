@@ -1763,7 +1763,10 @@ class MainActivity : ComponentActivity() {
                         val manualMessage by manualSessionViewModel.message.collectAsState()
                         val manualSummary by manualSessionViewModel.summary.collectAsState()
                         val monitorState by sessionMonitorViewModel.state.collectAsState()
-                        AllenamentoScreen(currentAllenamento.copy(cardioLiveLine = cardioLiveLine),
+                        AllenamentoScreen(currentAllenamento.copy(cardioLiveLine = cardioLiveLine,
+                            // Lotto 908 (E93): «Ultime sedute» riceve anche le
+                            // sedute Cardio/Camminata del registro sessioni.
+                            recentActivity = it.evoluzione.evo4.ui.allenamento.recentActivityRows(manualControl?.closed ?: emptyList())),
                             startWithDayPicker = allenamentoDayPicker,
                             initialTipo = allenamentoTipo,
                             manualControl = manualControl,
@@ -1785,6 +1788,7 @@ class MainActivity : ComponentActivity() {
                             },
                             onResume = { sessionId -> sedutaViewModel.open(sessionId); showSeduta = true },
                             onOpenSession = { sedutaViewModel.open(it); showSeduta = true },
+                            onOpenMergedSession = { manualSessionViewModel.showSummary(it) },
                             onDeleteSession = { allenamentoViewModel.deleteSession(it) },
                             onEditPlans = { planEditViewModel.load(); showSchede = true })
                     }
