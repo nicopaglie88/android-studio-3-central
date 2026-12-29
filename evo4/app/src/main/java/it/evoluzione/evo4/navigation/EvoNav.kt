@@ -28,8 +28,11 @@ enum class EvoDestination(val route: String, val label: String) {
  */
 val EvoStartDestination: EvoDestination = EvoDestination.DASHBOARD
 
+/** Azioni del menu' «+» ridotto (lotto 952, sezione B, scheda
+ * n. 24): restano Misura e la sola Acqua; Pasto e Allenamento
+ * sono fuori dal menu' (si raggiungono dalle loro sezioni). */
 enum class QuickAddAction(val label: String) {
-    PASTO("Pasto"), MISURA("Misura"), ALLENAMENTO("Allenamento"), ACQUA_NOTA("Acqua/nota"),
+    MISURA("Misura"), ACQUA("Acqua"),
 }
 
 /** Voci della barra, nell'ordine di visualizzazione (lotto 915,
