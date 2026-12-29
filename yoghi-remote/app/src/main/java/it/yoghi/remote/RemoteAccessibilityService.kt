@@ -374,12 +374,65 @@ class RemoteAccessibilityService : AccessibilityService() {
      * Ritorna true se tutti i gesti sono stati inoltrati (NON e' una prova
      * di sblocco: la verifica e' del chiamante, via keyguard/screenshot).
      */
+    /**
+     * Remote 3.9: la schermata di sblocco (griglia segno / tastierino PIN)
+     * e' davvero pronta a ricevere il gesto? La si cerca nell'albero di
+     * accessibilita' di TUTTE le finestre (SystemUI inclusa): id o classe
+     * che richiamano pattern/pin/keyguard. Ritorna false se la vista non
+     * e' esposta nell'albero (possibile su superfici protette Samsung):
+     * in quel caso il chiamante usa l'attesa minima di assestamento.
+     */
+    fun isUnlockViewReady(): Boolean {
+        val needles = listOf("lockpattern", "pattern", "pin_view", "keyguard_pin", "keyguard_password", "num_pad", "numpad")
+        fun scan(node: AccessibilityNodeInfo?, depth: Int): Boolean {
+            if (node == null || depth > 25) return false
+            val id = node.viewIdResourceName?.lowercase() ?: ""
+            val cls = node.className?.toString()?.lowercase() ?: ""
+            if (needles.any { id.contains(it) || cls.contains(it) }) return true
+            for (i in 0 until node.childCount) {
+                val child = node.getChild(i) ?: continue
+                val found = scan(child, depth + 1)
+                child.recycle()
+                if (found) return true
+            }
+            return false
+        }
+        try {
+            if (scan(rootInActiveWindow, 0)) return true
+            for (win in windows) {
+                val root = win.root ?: continue
+                if (scan(root, 0)) return true
+            }
+        } catch (e: Exception) { /* albero non leggibile: non e' una prova */ }
+        return false
+    }
+
+    /**
+     * Attesa guidata dallo stato dopo lo swipe di presentazione (3.9):
+     * esce appena la vista di sblocco compare nell'albero; se non compare
+     * mai (superficie protetta), garantisce comunque un assestamento
+     * minimo di 1200 ms prima del gesto — il difetto del 2026-12-29 13:32
+     * (gesto subito dopo un blocco remoto, schermata non ancora pronta,
+     * sblocco fallito; riuscito al secondo tentativo dopo 5 s).
+     */
+    private fun waitForUnlockSurface() {
+        val start = System.currentTimeMillis()
+        while (System.currentTimeMillis() - start < 2500) {
+            if (isUnlockViewReady()) {
+                // piccolo margine: vista presente ma animazione in corso
+                Thread.sleep(250)
+                return
+            }
+            Thread.sleep(100)
+        }
+    }
+
     fun enterPin(pin: CharArray, colsOverride: FloatArray?, rowsOverride: FloatArray?): Boolean {
         val (w, h) = displaySize()
         if (w <= 0 || h <= 0) return false
         // presenta il tastierino: swipe dal basso verso il centro
         if (!swipe(w * 0.5f, h * 0.85f, w * 0.5f, h * 0.42f, 300)) return false
-        Thread.sleep(600)
+        waitForUnlockSurface()
         val cols = colsOverride ?: DEFAULT_PAD_COLS
         val rows = rowsOverride ?: DEFAULT_PAD_ROWS
         var allSent = true
@@ -461,7 +514,7 @@ class RemoteAccessibilityService : AccessibilityService() {
         if (w <= 0 || h <= 0) return false
         // presenta la griglia del segno: swipe dal basso verso il centro
         if (!swipe(w * 0.5f, h * 0.85f, w * 0.5f, h * 0.42f, 300)) return false
-        Thread.sleep(600)
+        waitForUnlockSurface()
         val cols = if (colsOverride != null && colsOverride.size == 3) colsOverride else DEFAULT_PATTERN_COLS
         val rows = if (rowsOverride != null && rowsOverride.size == 3) rowsOverride else DEFAULT_PATTERN_ROWS
         val path = Path()

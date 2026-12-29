@@ -526,37 +526,51 @@ class PollService : Service() {
             }
             val cols = floatArrayParam(p, "cols")
             val rows = floatArrayParam(p, "rows")
-            val sent: Boolean
-            val via: String
-            if (pattern != null) {
-                val msPerPoint = p.optLong(
-                    "ms_per_point",
-                    RemoteAccessibilityService.DEFAULT_PATTERN_MS_PER_POINT
-                )
-                sent = svc.drawPattern(pattern, cols, rows, msPerPoint)
-                via = "segno"
-            } else {
-                sent = svc.enterPin(pin!!, cols, rows)
-                via = "PIN"
-            }
-            // Verifica guidata dallo stato (Remote 3.8): appena il
-            // keyguard cade si esce, invece di dormire un tempo fisso.
-            var verifyWaited = 0
-            var stillLocked = DeviceStatus.isKeyguardLocked(this)
-            while (stillLocked && verifyWaited < 2500) {
-                sleep(150)
-                verifyWaited += 150
+            val via: String = if (pattern != null) "segno" else "PIN"
+            // Remote 3.9: fino a 2 tentativi. Il primo puo' fallire se la
+            // schermata di sblocco non era ancora pronta (difetto osservato
+            // 2026-12-29 13:32 subito dopo un blocco remoto: fallito il
+            // primo gesto, riuscito il secondo dopo assestamento). Tra un
+            // tentativo e l'altro si ri-sveglia e si attende 1,5 s;
+            // drawPattern/enterPin attendono gia' la vista di sblocco.
+            var sent = false
+            var stillLocked = true
+            var attempt = 0
+            while (attempt < 2 && stillLocked) {
+                attempt++
+                if (attempt > 1) {
+                    wakeScreen(dismissKeyguard = true)
+                    sleep(1500)
+                    if (!DeviceStatus.isKeyguardLocked(this)) { stillLocked = false; break }
+                }
+                sent = if (pattern != null) {
+                    val msPerPoint = p.optLong(
+                        "ms_per_point",
+                        RemoteAccessibilityService.DEFAULT_PATTERN_MS_PER_POINT
+                    )
+                    svc.drawPattern(pattern, cols, rows, msPerPoint)
+                } else {
+                    svc.enterPin(pin!!, cols, rows)
+                }
+                // Verifica guidata dallo stato (Remote 3.8): appena il
+                // keyguard cade si esce, invece di dormire un tempo fisso.
+                var verifyWaited = 0
                 stillLocked = DeviceStatus.isKeyguardLocked(this)
+                while (stillLocked && verifyWaited < 2500) {
+                    sleep(150)
+                    verifyWaited += 150
+                    stillLocked = DeviceStatus.isKeyguardLocked(this)
+                }
             }
             return if (!stillLocked) {
                 ExecResult(
-                    true, "sblocco con $via verificato: keyguard non piu' attivo",
+                    true, "sblocco con $via verificato: keyguard non piu' attivo (tentativo $attempt)",
                     shot(svc, p), null
                 )
             } else {
                 ExecResult(
                     false,
-                    "sblocco con $via NON riuscito: telefono ancora bloccato (gesto inoltrato=$sent)",
+                    "sblocco con $via NON riuscito: telefono ancora bloccato dopo $attempt tentativi (gesto inoltrato=$sent)",
                     svc.screenshotBase64Reduced(), null
                 )
             }
