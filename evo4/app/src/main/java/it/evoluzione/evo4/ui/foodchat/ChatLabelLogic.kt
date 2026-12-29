@@ -184,92 +184,11 @@ fun classifyPhotoBlocks(blocks: List<String>): PhotoClassification {
     }
 }
 
-/**
- * Fusione di due foto (lotto 585, punto 4): una e' la tabella,
- * l'altra la confezione — in qualsiasi ordine. Nome dalla confezione
- * (se la tabella non ne ha uno suo), valori dalla tabella. Null se
- * nessuna delle due e' una tabella.
- */
-fun mergeTwoPhotos(first: List<String>, second: List<String>): LabelPhotoProposal? {
-    val a = classifyPhotoBlocks(first)
-    val b = classifyPhotoBlocks(second)
-    val label = a.label ?: b.label ?: return null
-    val otherName = if (a.label != null) {
-        b.packagingName ?: classifyPhotoBlocks(second).label?.name
-    } else {
-        a.packagingName ?: a.label?.name
-    }
-    val name = label.name ?: otherName
-    return LabelPhotoProposal(name, label.nutrients)
-}
 
-/** Riga chat da una proposta etichetta: pronta coi valori per 100 g, quantita' proposta 100 g finche' Nicola non la scrive. */
-fun labelChatLine(
-    proposal: LabelPhotoProposal,
-    quantityG: Double = DEFAULT_PROPOSAL_GRAMS,
-    quantityWasProposed: Boolean = true,
-): FoodChatLine = FoodChatLine(
-    requestedName = proposal.displayName,
-    quantityG = quantityG,
-    quantityWasProposed = quantityWasProposed,
-    matched = null,
-    labelPer100 = proposal.toPer100(),
-    labelHasRealName = proposal.hasRealName,
-)
 
-/** Applica nome e/o quantita' a una riga da etichetta (nome reale -> il prodotto entra anche nel database). */
-fun bindLabelLine(line: FoodChatLine, quantityG: Double?, name: String?): FoodChatLine {
-    if (line.labelPer100 == null) return line
-    var out = line
-    if (quantityG != null && !quantityG.isNaN() && quantityG > 0.0) {
-        out = out.copy(quantityG = quantityG, quantityWasProposed = false)
-    }
-    val clean = name?.trim()?.takeIf { it.isNotEmpty() }
-    if (clean != null) {
-        out = out.copy(
-            requestedName = clean,
-            labelPer100 = out.labelPer100?.copy(foodName = clean),
-            labelHasRealName = true,
-        )
-    }
-    return out
-}
 
 data class QuantityBinding(val grams: Double?, val name: String?)
 
-/**
- * Messaggio di legame alla proposta da etichetta: «200 grammi di
- * questo» (solo quantita'), «200 grammi di farina avena» (quantita' +
- * nome), «farina avena» (solo nome). Null se il messaggio non e' un
- * legame (contiene altro testo strutturato o nessuna informazione).
- */
-fun parseQuantityBinding(rawText: String): QuantityBinding? {
-    var text = rawText.trim().lowercase()
-    if (text.isEmpty()) return null
-    // eventuale pasto in testa gestito dal chiamante; qui si lavora sul resto
-    val qtyMatch = Regex("""(\d+(?:[.,]\d+)?)\s*(kg|grammi|gr|g|ml)\b""").find(text)
-    var grams: Double? = null
-    if (qtyMatch != null) {
-        val v = qtyMatch.groupValues[1].replace(',', '.').toDoubleOrNull() ?: return null
-        grams = if (qtyMatch.groupValues[2] == "kg") v * 1000.0 else v
-        text = (text.substring(0, qtyMatch.range.first) + " " + text.substring(qtyMatch.range.last + 1))
-            .replace(Regex("""\s+"""), " ").trim()
-    }
-    val rest = text.removePrefix("di ").removePrefix("de ").trim()
-        .trim(',', ';', ':').trim()
-    val filler = setOf("questo", "questa", "quello", "quella", "di questo", "di questa", "")
-    // Lotto 617 (E4-bis): i mai-nomi (foto/etichetta/questo/tabella…)
-    // non diventano MAI un nome prodotto nemmeno nel binding: «200g
-    // foto» lega la SOLA quantita' alla proposta da etichetta.
-    // Lotto 618 (E4-ter): vale per l'intera FRASE di riferimenti
-    // («200 grammi della foto 1» = sola quantita' legata alla Foto 1).
-    val onlyNonFood = isNonFoodPhrase(rest)
-    val name = if (rest in filler || onlyNonFood) null
-        else rest.takeIf { it.length in 2..60 && it.any { c -> c.isLetter() } }
-    if (grams == null && name == null) return null
-    if (grams == null && rest.split(" ").size > 4) return null
-    return QuantityBinding(grams, name)
-}
 
 /**
  * Lotto 619 (E4-ter, requisito di Nicola del 2026-12-26 12:28): ogni
@@ -312,82 +231,14 @@ data class ChatPhoto(
  */
 enum class PhotoFlowAction { PROPOSE_LABEL, NAME_ONLY, HONEST_UNREADABLE, STOP_NO_TABLE }
 
-fun photoFlowAction(kind: PhotoPhotoKind): PhotoFlowAction = when (kind) {
-    PhotoPhotoKind.LABEL -> PhotoFlowAction.PROPOSE_LABEL
-    PhotoPhotoKind.PACKAGING -> PhotoFlowAction.NAME_ONLY
-    PhotoPhotoKind.LABEL_UNREADABLE -> PhotoFlowAction.HONEST_UNREADABLE
-    PhotoPhotoKind.FREE_TEXT -> PhotoFlowAction.STOP_NO_TABLE
-}
 
 const val PHOTO_NO_TABLE_STOP_TEXT: String =
     "Mi fermo qui: in questa foto non c'e' una tabella nutrizionale e il testo letto dalla foto " +
         "NON viene trattato come un alimento. Fotografa la tabella nutrizionale, oppure scrivi i cibi nel testo."
 
-/**
- * Lotto 650 (difetto da collaudo 902, screenshot Nicola 2026-12-26
- * 16:23): il rifiuto per una foto SENZA tabella deve uscire UNA
- * VOLTA SOLA. Dopo «Analizza» su un riferimento a quella foto
- * («200g della foto») uscivano DUE testi di rifiuto: lo STOP della
- * foto (631) + un secondo testo di binding scritto apposta nel
- * ViewModel. Qui il rifiuto canonico per tipo di foto: il ramo di
- * binding lo riusa IDENTICO, cosi' dopo Analizza resta a video lo
- * stesso unico messaggio gia' mostrato al caricamento — nessun
- * secondo rifiuto. Null = la foto ha una tabella (LABEL): il
- * binding procede con la proposta.
- */
-fun photoRefusalStatus(photo: ChatPhoto): String? = when (photo.kind) {
-    PhotoPhotoKind.LABEL -> null
-    PhotoPhotoKind.FREE_TEXT -> PHOTO_NO_TABLE_STOP_TEXT
-    PhotoPhotoKind.LABEL_UNREADABLE -> LABEL_UNREADABLE_TEXT
-    PhotoPhotoKind.PACKAGING ->
-        "Foto ${photo.number} caricata ma senza una tabella letta: non posso legare la quantita' a quella foto. " +
-            "Fotografa la tabella nutrizionale oppure scrivi nome e quantita' del cibo."
-}
 
-/**
- * Lotto 633 (direttiva di Nicola del 2026-12-26 15:19): la foto
- * caricata si deve poter ELIMINARE dalla chat. Rimozione per numero:
- * la foto sparisce dagli oggetti della sessione (non piu'
- * richiamabile, dichiarazione tolta); foto inesistente = nessun
- * cambiamento, dichiarato dal null di ritorno. I numeri delle altre
- * foto NON cambiano (i riferimenti gia' scritti restano validi).
- */
-fun removeChatPhoto(
-    existing: List<ChatPhoto>,
-    number: Int,
-): Pair<List<ChatPhoto>, ChatPhoto?> {
-    val removed = existing.firstOrNull { it.number == number } ?: return existing to null
-    return existing.filter { it.number != number } to removed
-}
 
-/** Registra una foto nella sessione: numero progressivo (max esistente + 1), mai riusato. */
-fun registerChatPhoto(
-    existing: List<ChatPhoto>,
-    kind: PhotoPhotoKind,
-    label: LabelPhotoProposal? = null,
-    packagingName: String? = null,
-): Pair<List<ChatPhoto>, ChatPhoto> {
-    val photo = ChatPhoto((existing.maxOfOrNull { it.number } ?: 0) + 1, kind, label, packagingName)
-    return (existing + photo) to photo
-}
 
-/**
- * Risolve il riferimento a una foto in un messaggio: «foto N» /
- * «della foto N» = quella foto; un riferimento deittico («di questo»,
- * «questa foto», «etichetta») senza numero = l'ULTIMA foto caricata.
- * Nessun riferimento (o foto inesistente) = null.
- */
-fun referencedChatPhoto(photos: List<ChatPhoto>, text: String): ChatPhoto? {
-    if (photos.isEmpty()) return null
-    val normalized = text.lowercase()
-    val explicit = Regex("""foto\s*(\d+)""").find(normalized)
-    if (explicit != null) {
-        return photos.firstOrNull { it.number == explicit.groupValues[1].toIntOrNull() }
-    }
-    val tokens = normalized.split(Regex("""[^a-z0-9]+""")).filter { it.isNotEmpty() }
-    val deictic = tokens.any { it in NON_FOOD_WORDS }
-    return if (deictic) photos.last() else null
-}
 
 /**
  * Lotto 617 (E4-bis, regola 8 «canale dati, non screenshot»): record

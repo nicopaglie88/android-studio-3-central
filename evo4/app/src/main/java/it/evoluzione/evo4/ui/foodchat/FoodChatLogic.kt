@@ -119,14 +119,6 @@ private fun originRank(origin: String?): Int = when (origin) {
     else -> 3
 }
 
-/** Riepilogo onesto delle provenienze presenti in un catalogo (E67). */
-fun catalogProvenanceSummary(catalog: List<FoodItemRecord>): String {
-    val parts = mutableListOf<String>()
-    if (catalog.any { it.origin == CATALOG_ORIGIN_DATABASE }) parts += "database verificato"
-    if (catalog.any { it.origin == CATALOG_ORIGIN_LOCAL }) parts += "catalogo locale"
-    if (catalog.any { it.origin == CATALOG_ORIGIN_HISTORY }) parts += "storico pasti (possibili stime)"
-    return if (parts.isEmpty()) "nessuna provenienza dichiarata" else parts.joinToString(" · ")
-}
 
 /**
  * Catalogo per-100g integrato (lotto 802, E67 — correzione della
@@ -441,36 +433,10 @@ fun chatTotalProtein(lines: List<FoodChatLine>): Double = lines.sumOf { it.prote
 fun chatTotalCarbs(lines: List<FoodChatLine>): Double = lines.sumOf { it.carbohydrateG ?: 0.0 }
 fun chatTotalFat(lines: List<FoodChatLine>): Double = lines.sumOf { it.fatG ?: 0.0 }
 
-/** Testo totali della proposta: kcal sempre, macro dai soli valori noti. */
-fun chatTotalsText(lines: List<FoodChatLine>): String {
-    val notReady = lines.count { !it.ready }
-    val base = "Totale proposta: ${fmtIntIT(chatTotalKcal(lines))} kcal · " +
-        "P ${fmtIntIT(chatTotalProtein(lines))}g · C ${fmtIntIT(chatTotalCarbs(lines))}g · G ${fmtIntIT(chatTotalFat(lines))}g"
-    // Lotto 797 (E63): accordo singolare/plurale («1 cibo», non «1 cibi»).
-    return if (notReady == 1) "$base · 1 cibo senza valori (fuori dal totale)"
-        else if (notReady > 1) "$base · $notReady cibi senza valori (fuori dal totale)" else base
-}
 
 private fun validNonNegative(v: Double?): Boolean = v == null || (!v.isNaN() && v >= 0.0)
 
-/** Valori per 100 g inseriti a mano: nome e kcal obbligatori, macro >= 0. Null = rifiutato. */
-fun manualPer100Food(name: String, kcal: Double?, protein: Double?, carbs: Double?, fat: Double?): FoodItemRecord? {
-    val clean = name.trim()
-    if (clean.isEmpty() || kcal == null || kcal.isNaN() || kcal < 0.0) return null
-    if (!validNonNegative(protein) || !validNonNegative(carbs) || !validNonNegative(fat)) return null
-    return FoodItemRecord(clean, 100.0, "g", kcal, protein, carbs, fat, null, null)
-}
 
-/** Applica i valori a mano a una riga non trovata; righe trovate o valori invalidi = invariata. */
-fun withManualValues(line: FoodChatLine, per100: FoodItemRecord?): FoodChatLine {
-    if (per100 == null || line.found) return line
-    if (normalizeFoodText(per100.foodName) != normalizeFoodText(line.requestedName) &&
-        per100.foodName.trim() != line.requestedName.trim()) {
-        // il nome dichiarato resta quello richiesto: i valori sono di quel cibo
-        return line.copy(manualPer100 = per100.copy(foodName = line.requestedName.trim()))
-    }
-    return line.copy(manualPer100 = per100)
-}
 
 /**
  * Proposta web (Open Food Facts) per una riga NON trovata: resta IN ATTESA
@@ -489,15 +455,7 @@ fun confirmWebProposal(line: FoodChatLine): FoodChatLine {
     return line.copy(webProposal = null, webPer100 = proposal)
 }
 
-/** Rifiuto della proposta web: la riga torna non trovata, nessun valore trattenuto. */
-fun rejectWebProposal(line: FoodChatLine): FoodChatLine =
-    if (line.webProposal == null) line else line.copy(webProposal = null)
 
-/** Cambia la quantita' di una riga: quantita' <= 0 o NaN = riga invariata. */
-fun withQuantity(line: FoodChatLine, quantityG: Double?): FoodChatLine {
-    if (quantityG == null || quantityG.isNaN() || quantityG <= 0.0) return line
-    return line.copy(quantityG = quantityG, quantityWasProposed = false)
-}
 
 /**
  * Lotto 797 (E63, fuga T6-11 registrata prima della correzione):
@@ -524,95 +482,8 @@ data class FoodChatMealResult(
     val statusText: String,
 )
 
-/**
- * Lotto 669 (RILIEVO SESSIONE 1, 2026-12-27): id del pasto di commit
- * DETERMINISTICO dal contenuto (data + pasto + righe pronte con nome,
- * quantita' e valori). La persistenza del diario e' un upsert per id:
- * un nuovo tocco su «Salva» dopo un fallimento a meta' strada
- * RISCRIVE lo stesso pasto invece di duplicarlo.
- */
-fun chatMealCommitId(mealDate: String, mealType: String, lines: List<FoodChatLine>): String {
-    val seed = buildString {
-        append(mealDate).append('|').append(mealType)
-        for (line in lines) {
-            if (!line.ready) continue
-            append('|').append(line.requestedName.trim()).append(':').append(line.quantityG)
-                .append(':').append(line.caloriesKcal).append(':').append(line.proteinG)
-                .append(':').append(line.carbohydrateG).append(':').append(line.fatG)
-        }
-    }
-    return java.util.UUID.nameUUIDFromBytes(seed.toByteArray(Charsets.UTF_8)).toString()
-}
 
-/**
- * Lotto 669: testo di fallimento del SALVATAGGIO sempre visibile in
- * chat (mai un esito silenzioso): la proposta resta aperta e Nicola
- * puo' riprovare; il dettaglio tecnico resta minimo e onesto.
- */
-fun commitSaveFailureText(detail: String?): String {
-    val clean = detail?.trim()?.takeIf { it.isNotEmpty() && it.length <= 80 }
-    return "Salvataggio non riuscito" + (clean?.let { " ($it)" } ?: "") +
-        ": il pasto NON e' stato salvato. La proposta e' ancora qui: tocca di nuovo «Salva» per riprovare."
-}
 
-/**
- * Costruisce il pasto da salvare: solo righe pronte (trovate o con valori a
- * mano); source «chat». I nuovi alimenti a mano tornano in [newFoods] per il
- * salvataggio nel database alimenti locale.
- */
-fun buildChatMeal(id: String, mealDate: String, mealType: String, lines: List<FoodChatLine>): FoodChatMealResult {
-    if (MEAL_TYPES.none { it.first == mealType }) {
-        return FoodChatMealResult(null, lines, emptyList(), "Tipo pasto non valido: pasto non creato")
-    }
-    var meal = createMeal(id, mealDate, mealType)
-        ?: return FoodChatMealResult(null, lines, emptyList(), "Pasto non creato: dati non validi")
-    meal = meal.copy(source = "chat")
-    val excluded = mutableListOf<FoodChatLine>()
-    val newFoods = mutableListOf<FoodItemRecord>()
-    for (line in lines) {
-        val per = line.per100
-        if (per == null || line.caloriesKcal == null) { excluded += line; continue }
-        meal = addItem(meal, line.requestedName.trim(), line.quantityG, "g",
-            line.caloriesKcal, line.proteinG, line.carbohydrateG, line.fatG)
-        // Lotto 748 (E48-b): la creazione nel database e' SOLO su
-        // richiesta — spunta saveToDb attiva sulla riga. Senza spunta
-        // la voce entra nel pasto ma NON nel catalogo locale (prima
-        // la creazione era implicita a ogni salvataggio).
-        if (line.saveToDb && line.matched == null && line.manualPer100 != null) newFoods += line.manualPer100
-        if (line.saveToDb && line.matched == null && line.webPer100 != null) newFoods += line.webPer100
-        // Lotto 585: da etichetta il prodotto entra nel database privato
-        // SOLO con un nome reale; senza nome la voce resta nel pasto.
-        if (line.saveToDb && line.matched == null && line.labelPer100 != null && line.labelHasRealName) {
-            newFoods += line.labelPer100
-        }
-        // Lotto 796 (E64) + lotto 810 (E71): voce Gemini INSERITA
-        // da Nicola (tap o «Salva») con spunta DB attiva (pre-attiva
-        // di default, decisione 2026-12-28 06:25) = entra nel
-        // database personale marcata come stima confermata da lui.
-        val confirmedGemini = line.geminiPer100
-        if (line.saveToDb && line.matched == null && confirmedGemini != null) {
-            newFoods += confirmedGemini.copy(brand = "stima Gemini confermata")
-        }
-    }
-    if (meal.items.isEmpty()) {
-        // Lotto 797 (E63, fuga T6-11): TUTTE le righe senza valori =
-        // blocco esplicito dedicato, mai un pasto vuoto da 0 kcal.
-        return FoodChatMealResult(null, excluded, emptyList(),
-            if (allLinesWithoutValues(lines)) emptyMealBlockText(lines)
-            else "Nessun cibo con valori completi: pasto non salvato, nessun valore inventato")
-    }
-    val status = buildString {
-        // Lotto 815 (E74, T6-20): accordo singolare/plurale.
-        append("Pasto da chat: ${if (meal.items.size == 1) "1 cibo" else "${meal.items.size} cibi"} · ${fmtIntIT(meal.totalCaloriesKcal)} kcal")
-        if (excluded.isNotEmpty()) append(
-            if (excluded.size == 1) " · 1 escluso senza valori"
-            else " · ${excluded.size} esclusi senza valori")
-        if (newFoods.isNotEmpty()) append(
-            if (newFoods.size == 1) " · 1 nuovo alimento salvato nel database"
-            else " · ${newFoods.size} nuovi alimenti salvati nel database")
-    }
-    return FoodChatMealResult(meal, excluded, newFoods, status)
-}
 
 // ---- Persistenza del database alimenti locale della chat (una riga per alimento) ----
 // Formato: C|nome|kcal|proteine|carboidrati|grassi  (valori per 100 g; vuoto = N/D)
@@ -670,47 +541,8 @@ fun mergeChatFoods(existing: List<FoodItemRecord>, newFoods: List<FoodItemRecord
 // (maiuscole/spazi irrilevanti); voce assente = lista invariata,
 // mai un errore inventato.
 
-/** Rimuove la voce [name] dal catalogo personale; assente = invariato. */
-fun removeChatFood(foods: List<FoodItemRecord>, name: String): List<FoodItemRecord> {
-    val key = normalizeFoodText(name)
-    if (key.isEmpty()) return foods
-    return foods.filter { normalizeFoodText(it.foodName) != key }
-}
 
-/**
- * Corregge i valori per 100 g della voce [name] con [corrected].
- * Se i valori cambiano e la voce portava la marca «stima Gemini
- * confermata», la marca cade: i valori corretti a mano non sono
- * piu' la stima di Gemini (fratello di T6-16/E71: provenienza
- * onesta). Voce assente = lista invariata.
- */
-fun updateChatFood(foods: List<FoodItemRecord>, name: String, corrected: FoodItemRecord): List<FoodItemRecord> {
-    val key = normalizeFoodText(name)
-    if (key.isEmpty()) return foods
-    val per = toPer100(corrected) ?: return foods
-    return foods.map { f ->
-        if (normalizeFoodText(f.foodName) != key) f
-        else {
-            val valuesChanged = f.caloriesKcal != per.caloriesKcal || f.proteinG != per.proteinG ||
-                f.carbohydrateG != per.carbohydrateG || f.fatG != per.fatG
-            val brand = if (valuesChanged && f.brand == "stima Gemini confermata") null else f.brand
-            per.copy(foodName = f.foodName, brand = brand)
-        }
-    }
-}
 
-/** Righe di gestione del catalogo personale per il pannello fonti: nome, valori per 100 g, marca. */
-fun personalCatalogLines(foods: List<FoodItemRecord>): List<String> = foods.map { f ->
-    val per = toPer100(f) ?: f
-    buildString {
-        append(per.foodName)
-        append(" · ${fmtIntIT(per.caloriesKcal ?: 0.0)} kcal/100 g")
-        per.proteinG?.let { append(" · P ${fmtDecIT(it)}") }
-        per.carbohydrateG?.let { append(" · C ${fmtDecIT(it)}") }
-        per.fatG?.let { append(" · G ${fmtDecIT(it)}") }
-        per.brand?.takeIf { it.isNotEmpty() }?.let { append(" · $it") }
-    }
-}
 
 // ---- Passo 484: riconoscimento del PASTO dal testo della chat + pannello fonti ----
 
@@ -761,34 +593,6 @@ data class FoodChatMealParse(
     val statusText: String,
 )
 
-/**
- * Analisi chat del nuovo Diario (passo 484): se [fixedMealType] e' dato
- * (chat aperta da Lista pasti) il pasto e' quello e non si riconosce dal
- * testo; altrimenti il pasto si riconosce dalle parole chiave e, se
- * assente, mealMissing = true con richiesta esplicita nello stato.
- * La quantita' scritta nel messaggio resta quella della proposta
- * (quantityWasProposed = false): non viene richiesta una seconda volta.
- */
-fun parseFoodChatWithMeal(text: String, catalog: List<FoodItemRecord>, fixedMealType: String? = null): FoodChatMealParse {
-    if (fixedMealType != null && MEAL_TYPES.any { it.first == fixedMealType }) {
-        // Lotto 612 (E4): col pasto fissato, un'eventuale parola-pasto nel
-        // testo viene comunque tolta dall'analisi (non diventa un cibo e
-        // non «ri-chiede» il pasto): il pasto scelto vince sempre.
-        val cleaned = detectMealInText(text).cleanedText
-        val parse = parseFoodChat(cleaned, catalog)
-        return FoodChatMealParse(parse, fixedMealType, false,
-            parse.statusText + " · pasto: " + mealTypeLabel(fixedMealType))
-    }
-    val detection = detectMealInText(text)
-    val parse = parseFoodChat(detection.cleanedText, catalog)
-    return if (detection.mealType != null) {
-        FoodChatMealParse(parse, detection.mealType, false,
-            parse.statusText + " · pasto riconosciuto: " + mealTypeLabel(detection.mealType))
-    } else {
-        FoodChatMealParse(parse, null, true,
-            parse.statusText + " · per quale pasto e'? Dimmelo nel messaggio (es. «pranzo …») o sceglilo prima di salvare: non lo indovino")
-    }
-}
 
 // ---- Lotto 613 (E16, SPEC-06): «come ieri» — copia del pasto di ieri ----
 
@@ -798,27 +602,6 @@ data class ComeIeriDetection(
     val mealType: String?,
 )
 
-/**
- * Riconosce la richiesta «come ieri» nel testo della chat («colazione
- * come ieri», «pranzo come ieri», anche solo «come ieri» col pasto
- * fissato). La frase deve comparire come parole intere; il pasto si
- * riconosce con le stesse parole chiave di [detectMealInText] sul testo
- * senza la frase. Testo normale = isRequest false, mai intercettato.
- */
-fun detectComeIeri(text: String): ComeIeriDetection {
-    val normalized = text.lowercase().replace('-', ' ').replace(Regex("""\s+"""), " ").trim()
-    val phrase = "come ieri"
-    val idx = normalized.indexOf(phrase)
-    if (idx < 0) return ComeIeriDetection(false, null)
-    val before = normalized.substring(0, idx)
-    val after = normalized.substring(idx + phrase.length)
-    val okBefore = before.isEmpty() || !before.last().isLetter()
-    val okAfter = after.isEmpty() || !after.first().isLetter()
-    if (!okBefore || !okAfter) return ComeIeriDetection(false, null)
-    val rest = (before + " " + after).trim()
-    val meal = if (rest.isEmpty()) null else detectMealInText(rest).mealType
-    return ComeIeriDetection(true, meal)
-}
 
 data class ComeIeriResult(
     val lines: List<FoodChatLine>,
@@ -829,51 +612,4 @@ data class ComeIeriResult(
     val statusText: String,
 )
 
-/**
- * Costruisce la proposta «come ieri»: le voci ESATTE dello stesso pasto
- * di ieri (stessi nomi, stesse quantita', stessi valori — la riga porta
- * i valori per 100 g ridotti dalla voce vera, cosi' scalati sulla sua
- * quantita' ridanno i valori di ieri al centesimo). Piu' record dello
- * stesso tipo si fondono in ordine. Pasto di ieri assente o vuoto =
- * dichiarato, mai inventato. Le righe sono proposte normali: Nicola le
- * puo' modificare (quantita') o rimuovere prima di salvare.
- */
-fun buildComeIeriLines(yesterdayMeals: List<FoodMealRecord>, mealType: String): ComeIeriResult {
-    val label = mealTypeLabel(mealType)
-    val meals = yesterdayMeals.filter { it.mealType == mealType }
-    val items = meals.flatMap { it.items }
-    if (items.isEmpty()) {
-        return ComeIeriResult(emptyList(), 0, false,
-            "Ieri a $label non hai registrato nulla: «come ieri» non ha niente da copiare, scrivi i cibi di oggi")
-    }
-    val lines = mutableListOf<FoodChatLine>()
-    var skipped = 0
-    for (item in items) {
-        val per = toPer100(item)
-        val qty = item.quantity
-        if (per == null || qty == null || qty <= 0.0) { skipped++; continue }
-        lines += FoodChatLine(
-            requestedName = item.foodName.trim(),
-            quantityG = qty,
-            quantityWasProposed = false,
-            matched = per,
-        )
-    }
-    if (lines.isEmpty()) {
-        return ComeIeriResult(emptyList(), skipped, true,
-            "Ieri a $label c'erano ${items.size} voci ma senza quantita' in grammi o senza kcal: non posso copiarle onestamente, scrivi i cibi di oggi")
-    }
-    val status = buildString {
-        append("Come ieri: $label di ieri copiata — ${lines.size} voci pronte da salvare · totale ${fmtIntIT(chatTotalKcal(lines))} kcal. Puoi cambiare quantita' o togliere voci prima di salvare")
-        if (skipped > 0) append(" · $skipped voci di ieri non copiate (senza quantita' in grammi o senza kcal)")
-    }
-    return ComeIeriResult(lines, skipped, true, status)
-}
 
-/**
- * Testi iniziali della chat (passo 484): SOLO titolo, link alle fonti,
- * scelte di ingresso e azione — NESSUN blocco informativo iniziale.
- */
-val CHAT_INITIAL_TEXTS: List<String> = listOf(
-    "Chat alimenti", "Database e fonti ›", "Testo scritto", "Fotocamera", "Foto / screen", "Analizza",
-)

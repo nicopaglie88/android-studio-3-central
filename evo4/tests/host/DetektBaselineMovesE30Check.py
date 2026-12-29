@@ -159,10 +159,13 @@ fcl_src = (main_dir / "ui/foodchat/FoodChatLogic.kt").read_text()
 # ha cambiato la semantica di confirmedGemini (ora = geminiPer100 senza
 # gate geminiConfirmed, perche' la spunta di conferma e' stata rimossa
 # da Nicola) senza aggiornare questa guardia, rossa su host da allora.
+# Lotto 949: buildChatMeal RIMOSSA (simbolo morto certo, censimento
+# metodo K con usi intra-file: nessun consumatore in src/main) -> la
+# guardia sulla sua forma interna si converte in regola di assenza.
 check(
-    "val confirmedGemini = line.geminiPer100" in fcl_src
-    and "line.saveToDb && line.matched == null && confirmedGemini != null" in fcl_src,
-    "FoodChatLogic: estrazione confirmedGemini (forma lotto 810) assente in buildChatMeal",
+    "fun buildChatMeal" not in fcl_src
+    and "val confirmedGemini = line.geminiPer100" not in fcl_src,
+    "FoodChatLogic: buildChatMeal (e la sua estrazione confirmedGemini) tornata dopo la rimozione del lotto 949",
 )
 check(
     "val confirmedGemini = if (line.geminiConfirmed) line.geminiPer100 else null" not in fcl_src,
@@ -191,9 +194,12 @@ check(
 # --- Lotto 821 (storico): FoodChatViewModel RIMOSSO col lotto 947.
 # Resta la forma estratta in GeminiTextLogic (file che resta nel repo).
 _gtl821 = (main_dir / "ui/foodchat/GeminiTextLogic.kt").read_text()
+# Lotto 949: recordGeminiDiagnostic RIMOSSA (simbolo morto certo,
+# censimento metodo K) -> la guardia sulla forma estratta del lotto
+# 820 si converte in regola di assenza.
 check(
-    "fun recordGeminiDiagnostic(hook: ((String) -> Unit)?, d: GeminiDiagnostic)" in _gtl821,
-    "GeminiTextLogic: recordGeminiDiagnostic assente (forma estratta del lotto 820)",
+    "fun recordGeminiDiagnostic" not in _gtl821,
+    "GeminiTextLogic: recordGeminiDiagnostic tornata dopo la rimozione del lotto 949",
 )
 check(
     "TooManyFunctions:FoodChatViewModel.kt$FoodChatViewModel" not in baseline,

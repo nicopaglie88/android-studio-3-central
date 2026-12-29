@@ -70,22 +70,7 @@ const val GEMINI_READ_TIMEOUT_MS: Int = 20_000
 /** Tentativi totali per il testo: 1 chiamata + 1 retry (solo esiti ritentabili). */
 const val GEMINI_MAX_ATTEMPTS: Int = 2
 
-/**
- * Policy di retry (lotto 766, quadro A.2): si ritenta SOLO su
- * timeout, rete assente (nessun codice, nessun corpo) o 5xx.
- * MAI su 4xx (429 limite piano, 401/403 chiave: ritentare non
- * cambia l'esito e brucia quota).
- */
-fun geminiRetryable(httpCode: Int?, timedOut: Boolean, noBody: Boolean): Boolean = when {
-    timedOut -> true
-    httpCode == null -> noBody
-    httpCode >= 500 -> true
-    else -> false
-}
 
-/** Endpoint REST Gemini (v1beta) per [model]: la chiave NON va qui, va in header. */
-fun geminiGenerateContentUrl(model: String): String =
-    "https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent"
 
 const val GEMINI_PROMPT: String =
     "Leggi questa foto di un prodotto alimentare o della sua etichetta nutrizionale. " +
@@ -119,23 +104,6 @@ private fun jsonEscape(s: String): String = buildString {
     }
 }
 
-/**
- * Body generateContent: prompt + immagine inline (base64) e uscita
- * JSON forzata (responseMimeType). Immagine assente/vuota = null:
- * senza foto la chiamata non ha senso, mai una chiamata a vuoto.
- */
-fun buildGeminiRequestJson(imageBase64: String?, mimeType: String?): String? {
-    val data = imageBase64?.trim().orEmpty()
-    if (data.isEmpty()) return null
-    val mime = mimeType?.takeIf { it.startsWith("image/") } ?: "image/jpeg"
-    return "{" +
-        "\"contents\":[{\"parts\":[" +
-        "{\"text\":\"${jsonEscape(GEMINI_PROMPT)}\"}," +
-        "{\"inlineData\":{\"mimeType\":\"$mime\",\"data\":\"${jsonEscape(data)}\"}}" +
-        "]}]," +
-        "\"generationConfig\":{\"temperature\":0,\"responseMimeType\":\"application/json\"}" +
-        "}"
-}
 
 enum class GeminiVisionStatus { FOUND, NETWORK_ERROR, API_ERROR, UNREADABLE, NO_VALUES }
 
@@ -158,57 +126,3 @@ fun geminiProposalStatusText(proposal: LabelPhotoProposal): String {
         "Scrivi la quantita' (es. «200 grammi di questo») per aggiungerla al pasto."
 }
 
-/**
- * Parsa la risposta generateContent: candidates[0].content.parts[].text
- * contiene il JSON strutturato richiesto. Errori dichiarati distinti:
- * corpo assente = NETWORK_ERROR; campo «error» = API_ERROR (solo il
- * codice numerico, mai il messaggio grezzo ne' la chiave); testo non
- * JSON o senza kcal utilizzabili = UNREADABLE/NO_VALUES. Valori
- * negativi/NaN scartati campo per campo, mai inventati.
- */
-fun parseGeminiResponse(json: String?): GeminiVisionResult {
-    if (json == null) {
-        return GeminiVisionResult(GeminiVisionStatus.NETWORK_ERROR, null,
-            "Gemini non ha risposto (connessione): provo con la lettura della tabella sul telefono.")
-    }
-    val root = try { OffJson.parse(json) as? Map<*, *> } catch (e: Exception) { null }
-        ?: return GeminiVisionResult(GeminiVisionStatus.UNREADABLE, null,
-            "Risposta Gemini non leggibile: provo con la lettura della tabella sul telefono.")
-    (root["error"] as? Map<*, *>)?.let { err ->
-        val code = (err["code"] as? Number)?.toInt()
-        return GeminiVisionResult(GeminiVisionStatus.API_ERROR, null,
-            "Gemini ha rifiutato la richiesta${code?.let { " (codice $it)" } ?: ""}: provo con la lettura della tabella sul telefono.")
-    }
-    val candidates = root["candidates"] as? List<*> ?: emptyList<Any?>()
-    val content = (candidates.firstOrNull() as? Map<*, *>)?.get("content") as? Map<*, *>
-    val parts = content?.get("parts") as? List<*> ?: emptyList<Any?>()
-    val text = parts.mapNotNull { (it as? Map<*, *>)?.get("text") as? String }
-        .joinToString("") { it }.trim()
-        .removePrefix("```json").removePrefix("```").removeSuffix("```").trim()
-    if (text.isEmpty()) {
-        return GeminiVisionResult(GeminiVisionStatus.UNREADABLE, null,
-            "Gemini non ha restituito valori per questa foto: provo con la lettura della tabella sul telefono.")
-    }
-    val inner = try { OffJson.parse(text) as? Map<*, *> } catch (e: Exception) { null }
-        ?: return GeminiVisionResult(GeminiVisionStatus.UNREADABLE, null,
-            "Risposta Gemini non strutturata: provo con la lettura della tabella sul telefono.")
-    fun num(key: String): Double? = (inner[key] as? Number)?.toDouble()
-        ?.takeIf { it >= 0.0 && !it.isNaN() }
-    val kcal = num("kcal")
-        ?: return GeminiVisionResult(GeminiVisionStatus.NO_VALUES, null,
-            "Gemini non ha letto valori utilizzabili da questa foto: provo con la lettura della tabella sul telefono.")
-    val nutrients = LabelNutrients(
-        kcalPer100 = kcal,
-        proteinG = num("proteine_g"),
-        carbsG = num("carboidrati_g"),
-        sugarsG = num("zuccheri_g"),
-        fatG = num("grassi_g"),
-        saturatedFatG = null,
-        fiberG = num("fibre_g"),
-        saltG = num("sale_g"),
-        portionGrams = null,
-    )
-    val name = (inner["nome"] as? String)?.trim()?.takeIf { it.isNotEmpty() }
-    val proposal = LabelPhotoProposal(name, nutrients)
-    return GeminiVisionResult(GeminiVisionStatus.FOUND, proposal, geminiProposalStatusText(proposal))
-}
