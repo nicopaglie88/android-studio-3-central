@@ -80,6 +80,11 @@ class RemoteAccessibilityService : AccessibilityService() {
         // Remote 3.10: nessun cancello — l'interruttore in home COMANDA
         // il blocco (acceso = parte subito), non lo abilita soltanto;
         // da remoto l'attivazione e' il comando stesso di Nicola.
+        // Remote 3.11 (regola di Nicola, 2026-12-29): una sessione di
+        // blocco dura AL MASSIMO 10 minuti; la funzione resta sempre
+        // disponibile e si toglie solo al bisogno (interruttore, comando
+        // remoto o pulsante a pressione lunga 3 s, che e' LA sicurezza).
+        val minutes = minutes.coerceIn(1, 10)
         val latch = CountDownLatch(1)
         val ok = AtomicReference(false)
         mainHandler.post {
@@ -257,17 +262,21 @@ class RemoteAccessibilityService : AccessibilityService() {
     override fun onInterrupt() { /* non usato */ }
 
     /** Screenshot a piena risoluzione (comando screenshot_hd), JPEG qualita' 65. */
-    fun screenshotBase64(): String? = captureJpeg(maxWidth = 0, quality = 65)
+    fun screenshotBase64(crop: IntArray? = null): String? =
+        captureJpeg(maxWidth = 0, quality = 65, crop = crop)
 
     /**
      * Screenshot ridotto per i comandi ordinari (Remote 2.0): larghezza max
      * 720 px, JPEG qualita' 60 — pochi secondi in meno a giro su rete mobile,
      * testo dello schermo ancora leggibile.
+     * Remote 3.11: ritaglio opzionale (crop = [x, y, w, h] in pixel pieni,
+     * applicato PRIMA della riduzione: si invia solo la zona che serve).
      */
-    fun screenshotBase64Reduced(): String? = captureJpeg(maxWidth = 720, quality = 60)
+    fun screenshotBase64Reduced(crop: IntArray? = null): String? =
+        captureJpeg(maxWidth = 720, quality = 60, crop = crop)
 
     /** Screenshot della finestra corrente come JPEG in base64, o null se fallisce. */
-    private fun captureJpeg(maxWidth: Int, quality: Int): String? {
+    private fun captureJpeg(maxWidth: Int, quality: Int, crop: IntArray? = null): String? {
         val latch = CountDownLatch(1)
         val out = AtomicReference<String?>(null)
         takeScreenshot(Display.DEFAULT_DISPLAY, screenshotExecutor, object : TakeScreenshotCallback {
@@ -278,6 +287,15 @@ class RemoteAccessibilityService : AccessibilityService() {
                     if (hw != null) {
                         var copy = hw.copy(Bitmap.Config.ARGB_8888, false)
                         hw.recycle()
+                        if (crop != null && crop.size == 4) {
+                            val cx = crop[0].coerceIn(0, copy.width - 1)
+                            val cy = crop[1].coerceIn(0, copy.height - 1)
+                            val cw = crop[2].coerceIn(1, copy.width - cx)
+                            val ch = crop[3].coerceIn(1, copy.height - cy)
+                            val cropped = Bitmap.createBitmap(copy, cx, cy, cw, ch)
+                            copy.recycle()
+                            copy = cropped
+                        }
                         if (maxWidth > 0 && copy.width > maxWidth) {
                             val scaledHeight = copy.height * maxWidth / copy.width
                             val scaled = Bitmap.createScaledBitmap(copy, maxWidth, scaledHeight, true)
@@ -557,6 +575,56 @@ class RemoteAccessibilityService : AccessibilityService() {
             if (found != null) return found
         }
         return null
+    }
+
+    /**
+     * Firma leggera della finestra attiva (Remote 3.11, attese adattive):
+     * pacchetto + id finestra + numero nodi + somma lunghezze testi.
+     * Costa pochi ms e distingue «schermata cambiata» da «ferma».
+     */
+    fun windowSignature(): String {
+        val root = rootInActiveWindow ?: return "null"
+        val counter = intArrayOf(0)
+        val textLen = intArrayOf(0)
+        fun scan(node: AccessibilityNodeInfo?, depth: Int) {
+            if (node == null || counter[0] > 300) return
+            counter[0]++
+            textLen[0] += node.text?.length ?: 0
+            textLen[0] += node.contentDescription?.length ?: 0
+            if (depth < 12) {
+                for (i in 0 until node.childCount) scan(node.getChild(i), depth + 1)
+            }
+        }
+        scan(root, 0)
+        return "${root.packageName}|${root.windowId}|${counter[0]}|${textLen[0]}"
+    }
+
+    /**
+     * Attesa adattiva (Remote 3.11): ritorna appena la finestra cambia
+     * rispetto a [before] (controllo ogni 50 ms), al piu' dopo [maxMs].
+     * Ritorna i ms effettivamente attesi. Sostituisce le pause fisse da
+     * 350 ms dopo tap/swipe/tasti: se la schermata reagisce in 80 ms,
+     * il comando riparte dopo 80 ms.
+     */
+    fun waitForWindowChange(before: String, maxMs: Long = 400): Long {
+        val start = System.currentTimeMillis()
+        while (true) {
+            val waited = System.currentTimeMillis() - start
+            if (waited >= maxMs) return waited
+            try { Thread.sleep(50) } catch (e: InterruptedException) { return waited }
+            if (windowSignature() != before) return System.currentTimeMillis() - start
+        }
+    }
+
+    /** Attende che l'app [pkg] arrivi in primo piano (max [maxMs]). */
+    fun waitForPackage(pkg: String, maxMs: Long = 1500): Long {
+        val start = System.currentTimeMillis()
+        while (true) {
+            val waited = System.currentTimeMillis() - start
+            if (rootInActiveWindow?.packageName?.toString() == pkg) return waited
+            if (waited >= maxMs) return waited
+            try { Thread.sleep(60) } catch (e: InterruptedException) { return waited }
+        }
     }
 
     /** Albero UI della finestra attiva: nodi visibili con testo e coordinate. */

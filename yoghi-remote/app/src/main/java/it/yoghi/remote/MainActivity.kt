@@ -146,7 +146,7 @@ class MainActivity : Activity() {
                 // Remote 3.10 (attesa di Nicola, 2026-12-29): l'interruttore
                 // COMANDA il blocco — acceso = il blocco parte subito,
                 // spento = il blocco si toglie subito.
-                if (on) RemoteAccessibilityService.instance?.showTapBlock(60)
+                if (on) RemoteAccessibilityService.instance?.showTapBlock(10)
                 else RemoteAccessibilityService.instance?.hideTapBlock()
                 Prefs.setTapBlockEnabled(this@MainActivity, on)
                 refreshStatus()
@@ -156,7 +156,7 @@ class MainActivity : Activity() {
         root.addView(TextView(this).apply {
             text = "Acceso: il blocco parte SUBITO e copre lo schermo, i tocchi " +
                 "non passano (uscita: pulsante a pressione lunga 3 s, oppure " +
-                "spegni questo interruttore; si toglie da solo dopo 60 min). " +
+                "spegni questo interruttore; si toglie da solo dopo 10 minuti). " +
                 "Durante i collaudi Yoghi puo' attivarlo e toglierlo da remoto."
             textSize = 13f
             setPadding(0, 4, 0, 32)
@@ -299,7 +299,7 @@ class MainActivity : Activity() {
             when (sw) {
                 nightSwitch -> Prefs.setNightMode(this, checked)
                 tapBlockSwitch -> {
-                    if (checked) RemoteAccessibilityService.instance?.showTapBlock(60)
+                    if (checked) RemoteAccessibilityService.instance?.showTapBlock(10)
                     else RemoteAccessibilityService.instance?.hideTapBlock()
                     Prefs.setTapBlockEnabled(this, checked)
                 }

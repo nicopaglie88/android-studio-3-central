@@ -278,7 +278,14 @@ class PollService : Service() {
      * esiti positivi lo stato si legge dal messaggio e da status2.
      */
     private fun shot(svc: RemoteAccessibilityService, p: JSONObject, ok: Boolean = true): String? =
-        if (p.optBoolean("shot", false) || !ok) svc.screenshotBase64Reduced() else null
+        if (p.optBoolean("shot", false) || !ok) svc.screenshotBase64Reduced(cropOf(p)) else null
+
+    /** Ritaglio screenshot dai parametri (Remote 3.11): {"crop":[x,y,w,h]}. */
+    private fun cropOf(p: JSONObject): IntArray? {
+        val a = p.optJSONArray("crop") ?: return null
+        if (a.length() != 4) return null
+        return IntArray(4) { a.optInt(it, 0) }
+    }
 
     private fun execute(cmd: RelayClient.Command): ExecResult {
         val p = cmd.params
@@ -311,6 +318,10 @@ class PollService : Service() {
                 val svcB = RemoteAccessibilityService.instance
                 val messages = mutableListOf<String>()
                 var allOk = true
+                // Remote 3.11 (pacchetto collaudi rapidi): tempi per passo
+                // nell'esito (si vede QUALE passo/passo-schermata e' lento),
+                // passi speciali "wait" {ms} e "assert_text" {contains}
+                // eseguiti sul posto, albero finale con "tree": true.
                 for (i in 0 until actions.length()) {
                     val a = actions.optJSONObject(i)
                     val type = a?.optString("type") ?: ""
@@ -319,11 +330,34 @@ class PollService : Service() {
                         allOk = false
                         break
                     }
-                    val subParams = JSONObject(a.toString())
-                    subParams.remove("type")
-                    if (i < actions.length() - 1) subParams.put("shot", false)
-                    val r = execute(RelayClient.Command(cmd.id + "-b" + i, type, subParams))
-                    messages.add("#${i + 1} $type: ${r.message}")
+                    val stepStart = System.nanoTime()
+                    val r: ExecResult = when (type) {
+                        "wait" -> {
+                            val ms = a.optLong("ms", 500).coerceIn(0, 10000)
+                            sleep(ms)
+                            ExecResult(true, "attesa ${ms} ms", null, null)
+                        }
+                        "assert_text" -> {
+                            val needle = a.optString("contains", "")
+                            val tree = svcB?.uiTree()
+                            val found = needle.isNotEmpty() &&
+                                tree != null && tree.toString().contains(needle)
+                            ExecResult(
+                                found,
+                                if (found) "testo presente: «$needle»"
+                                else "testo NON trovato: «$needle»",
+                                null, null
+                            )
+                        }
+                        else -> {
+                            val subParams = JSONObject(a.toString())
+                            subParams.remove("type")
+                            if (i < actions.length() - 1) subParams.put("shot", false)
+                            execute(RelayClient.Command(cmd.id + "-b" + i, type, subParams))
+                        }
+                    }
+                    val stepMs = (System.nanoTime() - stepStart) / 1_000_000
+                    messages.add("#${i + 1} $type (${stepMs} ms): ${r.message}")
                     if (!r.ok) {
                         allOk = false
                         break
@@ -332,8 +366,8 @@ class PollService : Service() {
                 return ExecResult(
                     allOk,
                     "batch (${messages.size}/${actions.length()} azioni): " + messages.joinToString(" · "),
-                    if (p.optBoolean("shot", false) || !allOk) svcB?.screenshotBase64Reduced() else null,
-                    null
+                    if (p.optBoolean("shot", false) || !allOk) svcB?.screenshotBase64Reduced(cropOf(p)) else null,
+                    if (p.optBoolean("tree", false)) svcB?.uiTree() else null
                 )
             }
         }
@@ -371,27 +405,31 @@ class PollService : Service() {
                     ExecResult(true, "blocco tap rimosso", svc.screenshotBase64Reduced(), null)
                 }
                 "screenshot" -> {
-                    val shot = svc.screenshotBase64Reduced()
+                    val shot = svc.screenshotBase64Reduced(cropOf(p))
                     if (shot != null) ExecResult(true, "screenshot acquisito (ridotto)", shot, null)
                     else ExecResult(false, "screenshot fallito", null, null)
                 }
                 "screenshot_hd" -> {
-                    val shot = svc.screenshotBase64()
+                    val shot = svc.screenshotBase64(cropOf(p))
                     if (shot != null) ExecResult(true, "screenshot acquisito (piena risoluzione)", shot, null)
                     else ExecResult(false, "screenshot fallito", null, null)
                 }
                 "tap" -> {
+                    // Remote 3.11: attesa adattiva — si riparte appena la
+                    // schermata cambia (max 400 ms), non dopo 350 ms fissi.
+                    val before = svc.windowSignature()
                     val ok = svc.tap(p.getDouble("x").toFloat(), p.getDouble("y").toFloat())
-                    sleep(350)
+                    if (ok) svc.waitForWindowChange(before, 400)
                     ExecResult(ok, if (ok) "tap eseguito" else "tap non riuscito", shot(svc, p, ok), null)
                 }
                 "swipe" -> {
+                    val before = svc.windowSignature()
                     val ok = svc.swipe(
                         p.getDouble("x1").toFloat(), p.getDouble("y1").toFloat(),
                         p.getDouble("x2").toFloat(), p.getDouble("y2").toFloat(),
                         p.optLong("duration_ms", 300)
                     )
-                    sleep(350)
+                    if (ok) svc.waitForWindowChange(before, 400)
                     ExecResult(ok, if (ok) "swipe eseguito" else "swipe non riuscito", shot(svc, p, ok), null)
                 }
                 "input_text" -> {
@@ -401,8 +439,10 @@ class PollService : Service() {
                 }
                 "key" -> {
                     val name = p.getString("name")
+                    val before = svc.windowSignature()
                     val ok = if (name.equals("enter", true)) svc.imeEnter() else svc.globalKey(name)
-                    sleep(350)
+                    if (ok && !name.equals("enter", true)) svc.waitForWindowChange(before, 400)
+                    else if (ok) sleep(300)
                     ExecResult(ok, if (ok) "tasto $name eseguito" else "tasto $name non riuscito", shot(svc, p, ok), null)
                 }
                 "open_app" -> {
@@ -413,7 +453,9 @@ class PollService : Service() {
                     } else {
                         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                         startActivity(intent)
-                        sleep(1500)
+                        // Remote 3.11: si riparte appena l'app e' in primo
+                        // piano (max 1500 ms), non dopo una pausa fissa.
+                        svc.waitForPackage(pkg, 1500)
                         ExecResult(true, "aperta $pkg", shot(svc, p), null)
                     }
                 }
