@@ -32,6 +32,17 @@ class RemoteAccessibilityService : AccessibilityService() {
         // schermo dei centri tasto. Da tarare sul campo (prova P1).
         private val DEFAULT_PAD_COLS = floatArrayOf(0.185f, 0.5f, 0.815f)
         private val DEFAULT_PAD_ROWS = floatArrayOf(0.56f, 0.655f, 0.75f, 0.845f)
+
+        // STIMA layout griglia SEGNO 3x3 Samsung (Remote 3.1): i punti del
+        // segno stanno piu' stretti e piu' in alto del tastierino PIN.
+        // Da tarare sul campo (prova P1-segno) coi parametri cols/rows del
+        // comando unlock_attempt, senza ricompilare.
+        private val DEFAULT_PATTERN_COLS = floatArrayOf(0.30f, 0.5f, 0.70f)
+        private val DEFAULT_PATTERN_ROWS = floatArrayOf(0.44f, 0.565f, 0.69f)
+
+        // Velocita' di partenza del tratto del segno: millisecondi per
+        // segmento tra due punti. Sovrascrivibile da comando (ms_per_point).
+        const val DEFAULT_PATTERN_MS_PER_POINT = 180L
     }
 
     private val screenshotExecutor = Executors.newSingleThreadExecutor()
@@ -187,6 +198,74 @@ class RemoteAccessibilityService : AccessibilityService() {
             Thread.sleep(350)
         }
         return allSent
+    }
+
+    /**
+     * Inoltra UN tratto continuo (stroke unico) lungo [path] per [durationMs]:
+     * a differenza di [gesture], l'attesa copre la durata del tratto piu'
+     * margine, perche' i tratti del segno possono superare i 5 s di tetto
+     * dei gesti brevi con sequenze lunghe e velocita' ridotta in taratura.
+     */
+    private fun continuousGesture(path: Path, durationMs: Long): Boolean {
+        val latch = CountDownLatch(1)
+        val ok = AtomicReference(false)
+        val stroke = GestureDescription.StrokeDescription(path, 0, durationMs.coerceAtLeast(1))
+        val dispatched = dispatchGesture(
+            GestureDescription.Builder().addStroke(stroke).build(),
+            object : GestureResultCallback() {
+                override fun onCompleted(gestureDescription: GestureDescription?) {
+                    ok.set(true); latch.countDown()
+                }
+
+                override fun onCancelled(gestureDescription: GestureDescription?) {
+                    latch.countDown()
+                }
+            }, null
+        )
+        if (!dispatched) return false
+        latch.await(durationMs + 4000, TimeUnit.MILLISECONDS)
+        return ok.get()
+    }
+
+    /**
+     * Sonda SEGNO (Remote 3.1): presenta la schermata di blocco con uno
+     * swipe verso l'alto (come enterPin) e disegna il segno con UN gesto
+     * continuo — un solo tratto il cui percorso passa per i centri dei
+     * punti della sequenza, in ordine. La durata totale e' proporzionata
+     * al numero di segmenti (msPerPoint per segmento, default
+     * [DEFAULT_PATTERN_MS_PER_POINT]).
+     * Le frazioni di default sono una STIMA della griglia Samsung, da
+     * tarare nella prova assistita P1-segno; il comando puo' sovrascriverle
+     * coi parametri cols/rows senza ricompilare.
+     * La sequenza arriva come IntArray di indici 0..8, viene usata solo
+     * per calcolare le coordinate e NON viene mai registrata ne'
+     * restituita. Ritorna true se il tratto e' stato inoltrato (NON e'
+     * una prova di sblocco: la verifica e' del chiamante).
+     */
+    fun drawPattern(
+        sequence: IntArray,
+        colsOverride: FloatArray?,
+        rowsOverride: FloatArray?,
+        msPerPoint: Long = DEFAULT_PATTERN_MS_PER_POINT
+    ): Boolean {
+        if (sequence.size < 2) return false
+        if (sequence.any { it !in 0..8 }) return false
+        val (w, h) = displaySize()
+        if (w <= 0 || h <= 0) return false
+        // presenta la griglia del segno: swipe dal basso verso il centro
+        if (!swipe(w * 0.5f, h * 0.85f, w * 0.5f, h * 0.45f, 300)) return false
+        Thread.sleep(900)
+        val cols = if (colsOverride != null && colsOverride.size == 3) colsOverride else DEFAULT_PATTERN_COLS
+        val rows = if (rowsOverride != null && rowsOverride.size == 3) rowsOverride else DEFAULT_PATTERN_ROWS
+        val path = Path()
+        sequence.forEachIndexed { i, idx ->
+            val x = w * cols[idx % 3]
+            val y = h * rows[idx / 3]
+            if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+        }
+        val segments = sequence.size - 1
+        val durationMs = (msPerPoint.coerceIn(60, 1000) * segments).coerceAtLeast(200)
+        return continuousGesture(path, durationMs)
     }
 
     /** Invio: azione IME ENTER sul campo focalizzato. */

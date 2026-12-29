@@ -34,6 +34,7 @@ class MainActivity : Activity() {
     private lateinit var codeRow: Button
     private lateinit var policyRow: Button
     private lateinit var pinRow: Button
+    private lateinit var patternRow: Button
     private val handler = Handler(Looper.getMainLooper())
     private val ticker = object : Runnable {
         override fun run() {
@@ -91,9 +92,11 @@ class MainActivity : Activity() {
         root.addView(policyRow)
         pinRow = rowButton { openSettings() }
         root.addView(pinRow)
+        patternRow = rowButton { openSettings() }
+        root.addView(patternRow)
 
         root.addView(Button(this).apply {
-            text = "Impostazioni (codice, relay, PIN)"
+            text = "Impostazioni (codice, relay, PIN, segno)"
             setOnClickListener { openSettings() }
         })
         root.addView(TextView(this).apply {
@@ -222,6 +225,9 @@ class MainActivity : Activity() {
             "${Prefs.batteryTimeoutMin(this)} min senza comandi — tocca per cambiare"
         pinRow.text = "PIN di sblocco (solo sul telefono): " +
             (if (PinStore.hasPin(this)) "configurato ••••" else "non configurato") +
+            " — tocca per gestire"
+        patternRow.text = "Segno di sblocco (solo sul telefono): " +
+            (if (PinStore.hasPattern(this)) "configurato ••••" else "non configurato") +
             " — tocca per gestire"
     }
 }

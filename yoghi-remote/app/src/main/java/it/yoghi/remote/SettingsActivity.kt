@@ -19,7 +19,12 @@ import android.widget.Toast
  *   un codice per sbaglio;
  * - URL relay: precompilato (non e' un segreto), vuoto = nessuna modifica;
  * - PIN di sblocco: campo numerico dedicato, salvato cifrato con Android
- *   Keystore tramite PinStore, mai mostrato; tasto dedicato per cancellarlo.
+ *   Keystore tramite PinStore, mai mostrato; tasto dedicato per cancellarlo;
+ * - segno di sblocco (Remote 3.1): griglia 3x3 su cui Nicola disegna il
+ *   segno DUE volte (devono coincidere); la sequenza di punti viene salvata
+ *   cifrata nello stesso PinStore, mai mostrata; tasto dedicato per
+ *   cancellarlo. Il blocco di Nicola e' il segno, non il PIN (rettifica
+ *   2026-12-29): in unlock_attempt il segno ha la precedenza.
  */
 class SettingsActivity : Activity() {
 
@@ -28,6 +33,11 @@ class SettingsActivity : Activity() {
     private lateinit var pinField: EditText
     private lateinit var codeStateView: TextView
     private lateinit var pinStateView: TextView
+    private lateinit var patternStateView: TextView
+    private lateinit var patternGrid: PatternGridView
+
+    /** Primo disegno del segno, in attesa del secondo di conferma. */
+    private var pendingPattern: IntArray? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -80,6 +90,18 @@ class SettingsActivity : Activity() {
         }
         root.addView(pinField)
 
+        patternStateView = TextView(this).apply { textSize = 14f; setPadding(0, 32, 0, 8) }
+        root.addView(patternStateView)
+        root.addView(TextView(this).apply {
+            text = "Segno di sblocco del telefono: disegnalo qui sotto col dito, " +
+                "poi disegnalo una seconda volta uguale per confermare. " +
+                "Resta solo su questo telefono, cifrato."
+        })
+        patternGrid = PatternGridView(this).apply {
+            onPatternComplete = { seq -> onPatternDrawn(seq) }
+        }
+        root.addView(patternGrid)
+
         root.addView(Button(this).apply {
             text = "Salva impostazioni"
             setOnClickListener { onSave() }
@@ -89,13 +111,18 @@ class SettingsActivity : Activity() {
             setOnClickListener { confirmClearPin() }
         })
         root.addView(Button(this).apply {
+            text = "Cancella segno"
+            setOnClickListener { confirmClearPattern() }
+        })
+        root.addView(Button(this).apply {
             text = "Indietro"
             setOnClickListener { finish() }
         })
         root.addView(TextView(this).apply {
-            text = "Il PIN serve alla sonda di sblocco remoto (unlock_attempt): " +
-                "non lascia mai il telefono e non viene mostrato da nessuna parte. " +
-                "«Cancella PIN» lo rimuove in modo definitivo."
+            text = "PIN e segno servono alla sonda di sblocco remoto (unlock_attempt): " +
+                "non lasciano mai il telefono e non vengono mostrati da nessuna parte. " +
+                "Se il segno e' configurato, unlock_attempt usa il segno (il PIN resta " +
+                "di riserva). «Cancella PIN» e «Cancella segno» li rimuovono in modo definitivo."
             textSize = 13f
             setPadding(0, 32, 0, 0)
         })
@@ -111,6 +138,57 @@ class SettingsActivity : Activity() {
             if (Prefs.secret(this).isNotEmpty()) "configurato •••• (non mostrato)" else "non configurato"
         pinStateView.text = "PIN attuale: " +
             if (PinStore.hasPin(this)) "configurato •••• (non mostrato)" else "non configurato"
+        patternStateView.text = "Segno attuale: " +
+            if (PinStore.hasPattern(this)) "configurato •••• (non mostrato)" else "non configurato"
+    }
+
+    /**
+     * Disegno del segno sulla griglia: il primo passaggio viene tenuto in
+     * memoria (solo in questa schermata) e il secondo deve coincidere,
+     * come nell'impostazione del segno di sistema. Almeno 4 punti, come
+     * richiede Android per il segno di blocco.
+     */
+    private fun onPatternDrawn(seq: IntArray) {
+        val pending = pendingPattern
+        if (pending == null) {
+            if (seq.size < 4) {
+                Toast.makeText(this, "Segno troppo corto: servono almeno 4 punti", Toast.LENGTH_LONG).show()
+                patternGrid.clearPattern()
+                return
+            }
+            pendingPattern = seq.copyOf()
+            patternGrid.clearPattern()
+            Toast.makeText(this, "Ora disegna di nuovo lo stesso segno per confermare", Toast.LENGTH_LONG).show()
+            return
+        }
+        pendingPattern = null
+        patternGrid.clearPattern()
+        if (seq.contentEquals(pending)) {
+            PinStore.setPattern(this, seq)
+            refreshStates()
+            Toast.makeText(this, "Segno salvato (cifrato, solo su questo telefono)", Toast.LENGTH_LONG).show()
+        } else {
+            Toast.makeText(this, "I due segni non coincidono: ricomincia", Toast.LENGTH_LONG).show()
+        }
+        pending.fill(-1)
+        seq.fill(-1)
+    }
+
+    private fun confirmClearPattern() {
+        if (!PinStore.hasPattern(this)) {
+            Toast.makeText(this, "Nessun segno configurato", Toast.LENGTH_SHORT).show()
+            return
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Cancellare il segno?")
+            .setMessage("Il segno di sblocco verra' rimosso dal telefono in modo definitivo. La sonda di sblocco remoto non potra' piu' usarlo.")
+            .setPositiveButton("Cancella") { _, _ ->
+                PinStore.clearPattern(this)
+                refreshStates()
+                Toast.makeText(this, "Segno cancellato", Toast.LENGTH_SHORT).show()
+            }
+            .setNegativeButton("Annulla", null)
+            .show()
     }
 
     private fun onSave() {

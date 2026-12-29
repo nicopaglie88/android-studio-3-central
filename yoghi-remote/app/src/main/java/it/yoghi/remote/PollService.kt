@@ -335,6 +335,7 @@ class PollService : Service() {
         o.put("service_running", isRunning)
         o.put("battery_timeout_min", Prefs.batteryTimeoutMin(this))
         o.put("pin_configured", PinStore.hasPin(this))
+        o.put("pattern_configured", PinStore.hasPattern(this))
         o.put("accessibility_active", RemoteAccessibilityService.instance != null)
         return o
     }
@@ -344,50 +345,86 @@ class PollService : Service() {
             "in_carica=${o.getBoolean("charging")}, batteria=${o.getInt("battery_pct")}%"
 
     /**
-     * Sonda PIN (SPEC-SONDA-PIN.md): il comando NON contiene il PIN; l'app lo
-     * legge dalla custodia cifrata locale e lo azzera subito dopo l'uso.
-     * Esito onesto: successo solo se DOPO i tap il keyguard risulta chiuso,
-     * con screenshot di riscontro; se il telefono e' gia' sbloccato non
-     * digita nulla.
+     * Sonda di sblocco (SPEC-SONDA-PIN.md + rettifica SEGNO 3.1): il comando
+     * NON contiene ne' PIN ne' segno; l'app li legge dalla custodia cifrata
+     * locale e li azzera subito dopo l'uso.
+     * Via attiva: se e' configurato un SEGNO (il blocco di Nicola e' il
+     * segno) usa drawPattern; il PIN resta fallback se configurato solo lui.
+     * Esito onesto: successo solo se DOPO il gesto il keyguard risulta
+     * chiuso, con screenshot di riscontro; se il telefono e' gia' sbloccato
+     * non disegna ne' digita nulla.
      */
     private fun unlockAttempt(svc: RemoteAccessibilityService, p: JSONObject): ExecResult {
         if (!DeviceStatus.isKeyguardLocked(this)) {
             return ExecResult(
-                true, "gia' sbloccato: nessuna cifra digitata",
+                true, "gia' sbloccato: nessun gesto eseguito",
                 svc.screenshotBase64Reduced(), null
             )
         }
-        val pin = PinStore.getPin(this)
-            ?: return ExecResult(
-                false, "PIN non configurato sul telefono: inseriscilo in Yoghi Remote > Impostazioni",
+        val hasPattern = PinStore.hasPattern(this)
+        val hasPin = PinStore.hasPin(this)
+        if (!hasPattern && !hasPin) {
+            return ExecResult(
+                false,
+                "nessun segno ne' PIN configurato sul telefono: inseriscili in Yoghi Remote > Impostazioni",
                 null, null
             )
+        }
+        val pattern = if (hasPattern) PinStore.getPattern(this) else null
+        if (hasPattern && pattern == null) {
+            return ExecResult(
+                false,
+                "segno configurato ma illeggibile (custodia cifrata non decifrabile): reinseriscilo in Impostazioni",
+                null, null
+            )
+        }
+        val pin = if (pattern == null) PinStore.getPin(this) else null
+        if (pattern == null && pin == null) {
+            return ExecResult(
+                false,
+                "PIN configurato ma illeggibile (custodia cifrata non decifrabile): reinseriscilo in Impostazioni",
+                null, null
+            )
+        }
         try {
             wakeScreen(dismissKeyguard = true)
             sleep(600)
             if (!DeviceStatus.isKeyguardLocked(this)) {
                 return ExecResult(
-                    true, "sbloccato senza PIN (stato fidato/blocco non sicuro), verificato",
+                    true, "sbloccato senza segno/PIN (stato fidato/blocco non sicuro), verificato",
                     svc.screenshotBase64Reduced(), null
                 )
             }
             val cols = floatArrayParam(p, "cols")
             val rows = floatArrayParam(p, "rows")
-            val sent = svc.enterPin(pin, cols, rows)
+            val sent: Boolean
+            val via: String
+            if (pattern != null) {
+                val msPerPoint = p.optLong(
+                    "ms_per_point",
+                    RemoteAccessibilityService.DEFAULT_PATTERN_MS_PER_POINT
+                )
+                sent = svc.drawPattern(pattern, cols, rows, msPerPoint)
+                via = "segno"
+            } else {
+                sent = svc.enterPin(pin!!, cols, rows)
+                via = "PIN"
+            }
             sleep(1400)
             val stillLocked = DeviceStatus.isKeyguardLocked(this)
             val shot = svc.screenshotBase64Reduced()
             return if (!stillLocked) {
-                ExecResult(true, "sblocco verificato: keyguard non piu' attivo", shot, null)
+                ExecResult(true, "sblocco con $via verificato: keyguard non piu' attivo", shot, null)
             } else {
                 ExecResult(
                     false,
-                    "sblocco NON riuscito: telefono ancora bloccato (gesti inoltrati=$sent)",
+                    "sblocco con $via NON riuscito: telefono ancora bloccato (gesto inoltrato=$sent)",
                     shot, null
                 )
             }
         } finally {
-            pin.fill('0')
+            pattern?.fill(-1)
+            pin?.fill('0')
         }
     }
 
