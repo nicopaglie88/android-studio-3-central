@@ -141,15 +141,10 @@ private fun andamentoDetail(input: DetailInput): DetailState {
         // attive HC + sessioni, totale solo ripiego coerente interno
         // al motore. Profilo o fonti assenti = delta non calcolabile.
         val req = if (snap != null) {
-            val weight = input.weightHistory.lastOrNull { it.first <= date.toString() }?.second
-            it.evoluzione.evo4.ui.home.computeEnergyBalanceWithExercise(
-                weightKg = weight,
-                heightCm = input.profileHeightCm, birthYear = input.profileBirthYear,
-                sex = input.profileSex, referenceIso = date.toString(),
-                nowMinutesOfDay = 1440,
-                activeKcal = snap.value("active_calories_kcal"),
-                exerciseKcal = snap.value("exercise_calories_kcal"),
-                totalKcal = snap.value("total_calories_kcal"),
+            it.evoluzione.evo4.ui.home.presunteDelGiorno(
+                snap, input.weightHistory,
+                input.profileHeightCm, input.profileBirthYear, input.profileSex,
+                1440,
             )?.projectedKcal
         } else null
         val dayDiary = input.weekDiaries[date.toString()]

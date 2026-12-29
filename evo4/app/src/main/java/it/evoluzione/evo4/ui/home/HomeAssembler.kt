@@ -99,14 +99,10 @@ fun assembleHome(input: HomeWeekInput): HomeState {
     // mai il totale Google. Peso = ultima pesata <= oggi; minuti =
     // quelli passati dal ViewModel (rilevazione in corso) o giorno
     // intero se assenti; totale solo ripiego coerente interno.
-    val requirement = computeEnergyBalanceWithExercise(
-        weightKg = input.weightHistory.lastOrNull { it.first <= todayIso }?.second,
-        heightCm = input.settings.heightCm, birthYear = input.settings.birthYear,
-        sex = input.settings.sex, referenceIso = todayIso,
-        nowMinutesOfDay = input.nowMinutesOfDay ?: 1440,
-        activeKcal = input.today.value("active_calories_kcal"),
-        exerciseKcal = input.today.value("exercise_calories_kcal"),
-        totalKcal = input.today.value("total_calories_kcal"),
+    val requirement = presunteDelGiorno(
+        input.today, input.weightHistory,
+        input.settings.heightCm, input.settings.birthYear, input.settings.sex,
+        input.nowMinutesOfDay ?: 1440,
     )?.projectedKcal
 
     val weekDeltas = input.weekSnapshots.mapNotNull { snap ->
@@ -115,15 +111,10 @@ fun assembleHome(input: HomeWeekInput): HomeState {
         // mai il totale Google: giorno intero (1440 min), peso =
         // ultima pesata fino a quel giorno, profilo dalle settings.
         // Motore non calcolabile = giorno fuori dai delta (onesto).
-        val weight = input.weightHistory.lastOrNull { it.first <= snap.recordDate }?.second
-        val req = computeEnergyBalanceWithExercise(
-            weightKg = weight,
-            heightCm = input.settings.heightCm, birthYear = input.settings.birthYear,
-            sex = input.settings.sex, referenceIso = snap.recordDate,
-            nowMinutesOfDay = 1440,
-            activeKcal = snap.value("active_calories_kcal"),
-            exerciseKcal = snap.value("exercise_calories_kcal"),
-            totalKcal = snap.value("total_calories_kcal"),
+        val req = presunteDelGiorno(
+            snap, input.weightHistory,
+            input.settings.heightCm, input.settings.birthYear, input.settings.sex,
+            1440,
         )?.projectedKcal ?: return@mapNotNull null
         val dayDiary = input.weekDiaries[snap.recordDate] ?: return@mapNotNull null
         // Lotto 788 (E60): segno unico I-DAT-05 = presunto − assunte.
@@ -271,14 +262,10 @@ fun assembleHome(input: HomeWeekInput): HomeState {
             // motore a giorno intero sullo snapshot di quel giorno
             // (peso = ultima pesata <= data), mai il suo totale.
             requirementKcal = selSnap?.let { sel ->
-                computeEnergyBalanceWithExercise(
-                    weightKg = input.weightHistory.lastOrNull { it.first <= selectedIso }?.second,
-                    heightCm = input.settings.heightCm, birthYear = input.settings.birthYear,
-                    sex = input.settings.sex, referenceIso = selectedIso,
-                    nowMinutesOfDay = 1440,
-                    activeKcal = sel.value("active_calories_kcal"),
-                    exerciseKcal = sel.value("exercise_calories_kcal"),
-                    totalKcal = sel.value("total_calories_kcal"),
+                presunteDelGiorno(
+                    sel, input.weightHistory,
+                    input.settings.heightCm, input.settings.birthYear, input.settings.sex,
+                    1440,
                 )?.projectedKcal
             },
             selectedIso = selectedIso,
@@ -298,14 +285,10 @@ fun assembleHome(input: HomeWeekInput): HomeState {
     val lineaDiary = if (selectedIso == null) input.diary
         else input.selectedDiary ?: input.historyDiaries[selectedIso] ?: DayDiary(selectedIso, emptyList())
     val lineaProjected = if (selectedIso == null) requirement else lineaSnapshot?.let { sel ->
-        computeEnergyBalanceWithExercise(
-            weightKg = input.weightHistory.lastOrNull { it.first <= selectedIso }?.second,
-            heightCm = input.settings.heightCm, birthYear = input.settings.birthYear,
-            sex = input.settings.sex, referenceIso = selectedIso,
-            nowMinutesOfDay = 1440,
-            activeKcal = sel.value("active_calories_kcal"),
-            exerciseKcal = sel.value("exercise_calories_kcal"),
-            totalKcal = sel.value("total_calories_kcal"),
+        presunteDelGiorno(
+            sel, input.weightHistory,
+            input.settings.heightCm, input.settings.birthYear, input.settings.sex,
+            1440,
         )?.projectedKcal
     }
     val lineaSummary = buildDaySummary(

@@ -1,5 +1,6 @@
 package it.evoluzione.evo4.ui.home
 
+import it.evoluzione.evo4.data.model.DaySnapshot
 import java.time.LocalDate
 import kotlin.math.roundToLong
 
@@ -242,3 +243,70 @@ fun computeEnergyBalanceWithTotalFallback(
         nowMinutesOfDay, derived, fatPercent) ?: return null
     return bal.copy(activeFromTotalFallback = true)
 }
+
+/**
+ * Lotto 957 (D1, dossier unico) — FORNITORE UNICO DELLE PRESUNTE.
+ * Prima di questo lotto gli ingredienti del motore (peso = ultima
+ * pesata <= data, profilo, minuti del giorno, kcal attive HC, kcal
+ * sessioni, kcal totali di ripiego, grasso BIA) erano assemblati in
+ * 8 punti sparsi in 5 file (HomeAssembler x4, HomeDashboardLogic,
+ * MorningAnalysisLogic, DetailLogic, DiarioViewModel): radice
+ * strutturale delle divergenze temporali tra viste (collegato A6).
+ * Ora l'assemblaggio vive SOLO qui: ogni consumatore chiede
+ * «presunte del giorno X, ora Y» a uno dei due ingressi e riceve
+ * l'[EnergyBalance] del motore (o null onesto). NESSUN cambio di
+ * formula o di valori: il fornitore delega a
+ * [computeEnergyBalanceWithExercise], di cui e' l'unico chiamante
+ * diretto in produzione.
+ *
+ * Ingresso da istantanea di giornata: peso = ultima pesata <= data
+ * dello snapshot in [weightHistory] (crescente per data, come la
+ * costruiscono tutti i chiamanti); ingredienti kcal dai codici
+ * dello snapshot; data di riferimento = data dello snapshot.
+ * Snapshot null = null (nessun giorno, nessun presunto inventato).
+ */
+fun presunteDelGiorno(
+    snapshot: DaySnapshot?,
+    weightHistory: List<Pair<String, Double>>,
+    heightCm: Int?,
+    birthYear: Int?,
+    sex: String?,
+    nowMinutesOfDay: Int,
+    fatPercent: Double? = null,
+): EnergyBalance? {
+    val snap = snapshot ?: return null
+    return presunteDaIngredienti(
+        weightKg = weightHistory.lastOrNull { it.first <= snap.recordDate }?.second,
+        heightCm = heightCm, birthYear = birthYear, sex = sex,
+        referenceIso = snap.recordDate,
+        nowMinutesOfDay = nowMinutesOfDay,
+        activeKcal = snap.value("active_calories_kcal"),
+        exerciseKcal = snap.value("exercise_calories_kcal"),
+        totalKcal = snap.value("total_calories_kcal"),
+        fatPercent = fatPercent,
+    )
+}
+
+/**
+ * Lotto 957 (D1) — ingresso del fornitore per i consumatori che
+ * estraggono gli ingredienti da viste non-DaySnapshot (Dashboard:
+ * LatestValue per-codice del giorno in vista, con peso ultimo <=
+ * giorno e grasso BIA ultimo valido). Stesso motore, stessi valori:
+ * e' l'UNICO punto di produzione che chiama
+ * [computeEnergyBalanceWithExercise].
+ */
+fun presunteDaIngredienti(
+    weightKg: Double?,
+    heightCm: Int?,
+    birthYear: Int?,
+    sex: String?,
+    referenceIso: String,
+    nowMinutesOfDay: Int,
+    activeKcal: Double?,
+    exerciseKcal: Double?,
+    totalKcal: Double?,
+    fatPercent: Double? = null,
+): EnergyBalance? = computeEnergyBalanceWithExercise(
+    weightKg, heightCm, birthYear, sex, referenceIso, nowMinutesOfDay,
+    activeKcal, exerciseKcal, totalKcal, fatPercent,
+)

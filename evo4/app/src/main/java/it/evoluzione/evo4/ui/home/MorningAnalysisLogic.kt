@@ -212,15 +212,10 @@ fun buildMorningAnalysis(
     val weightByDate = snapshots.mapNotNull { s -> s.value("weight_kg")?.let { s.recordDate to it } }
         .sortedBy { it.first }
     val energyDeltas = last7.mapNotNull { snap ->
-        val weight = weightByDate.lastOrNull { it.first <= snap.recordDate }?.second
-        val req = computeEnergyBalanceWithExercise(
-            weightKg = weight,
-            heightCm = profileHeightCm, birthYear = profileBirthYear,
-            sex = profileSex, referenceIso = snap.recordDate,
-            nowMinutesOfDay = 1440,
-            activeKcal = snap.value("active_calories_kcal"),
-            exerciseKcal = snap.value("exercise_calories_kcal"),
-            totalKcal = snap.value("total_calories_kcal"),
+        val req = presunteDelGiorno(
+            snap, weightByDate,
+            profileHeightCm, profileBirthYear, profileSex,
+            1440,
         )?.projectedKcal ?: return@mapNotNull null
         val diary = diaries[snap.recordDate] ?: return@mapNotNull null
         // Lotto 788 (E60): segno unico I-DAT-05 = presunto − assunte.

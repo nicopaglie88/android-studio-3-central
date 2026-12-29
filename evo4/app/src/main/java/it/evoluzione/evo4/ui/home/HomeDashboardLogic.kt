@@ -426,7 +426,7 @@ fun buildDashboard(
     // totali se il motore e' sul ripiego dichiarato.
     val energyDate = activeKcalLatest?.date ?: exerciseKcalLatest?.date ?: totalKcalLatest?.date
     val energyBalance: EnergyBalance? = if (exactDate == null) {
-        computeEnergyBalanceWithExercise(
+        presunteDaIngredienti(
             weightKg = weight?.value,
             heightCm = heightCm, birthYear = birthYear, sex = sex,
             referenceIso = referenceIso,

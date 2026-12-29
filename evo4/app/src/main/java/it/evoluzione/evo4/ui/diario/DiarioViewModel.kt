@@ -151,22 +151,21 @@ class DiarioViewModel(
             // coerente del motore. Niente motore -> nessun obiettivo.
             val snap = repository.snapshot(iso)
             val settings = settingsProvider()
-            val weight = repository.snapshotsBetween(
+            // Lotto 957 (D1): fornitore unico — storia pesi dagli
+            // stessi snapshot degli ultimi 30 giorni (ordine
+            // crescente del repository), peso = ultima pesata <= data
+            // scelto dal fornitore, come in tutti gli altri punti.
+            val weightHistory = repository.snapshotsBetween(
                 date.minusDays(30).toString(), iso)
                 .filter { it.recordDate <= iso }
-                .sortedByDescending { it.recordDate }
-                .firstNotNullOfOrNull { it.value("weight_kg") }
+                .mapNotNull { sn -> sn.value("weight_kg")?.let { sn.recordDate to it } }
             val now = java.time.LocalTime.now()
             val minutes = if (date == LocalDate.now()) now.hour * 60 + now.minute else 1440
             val requirement = if (settings != null) {
-                it.evoluzione.evo4.ui.home.computeEnergyBalanceWithExercise(
-                    weightKg = weight,
-                    heightCm = settings.heightCm, birthYear = settings.birthYear,
-                    sex = settings.sex, referenceIso = iso,
-                    nowMinutesOfDay = minutes,
-                    activeKcal = snap.value("active_calories_kcal"),
-                    exerciseKcal = snap.value("exercise_calories_kcal"),
-                    totalKcal = snap.value("total_calories_kcal"),
+                it.evoluzione.evo4.ui.home.presunteDelGiorno(
+                    snap, weightHistory,
+                    settings.heightCm, settings.birthYear, settings.sex,
+                    minutes,
                 )?.projectedKcal
             } else null
             // Lotto 682 (E26): niente piu' caricamento dei pasti di ieri
