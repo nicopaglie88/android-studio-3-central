@@ -44,6 +44,8 @@ fun PlanEditScreen(
     onDeletePlan: () -> Unit = {},
     /** Eliminazione scheda direttamente dalla lista (lotto 540). */
     onDeletePlanById: (String) -> Unit = {},
+    /** Rinomina scheda dalla lista (lotto 913, E95). */
+    onRenamePlan: (String, String) -> Unit = { _, _ -> },
 ) {
     val importContext = androidx.compose.ui.platform.LocalContext.current
     val pdfLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
@@ -111,6 +113,8 @@ fun PlanEditScreen(
             }
 
             var confirmDeleteId by remember { mutableStateOf<String?>(null) }
+            var renamingId by remember { mutableStateOf<String?>(null) }
+            var renameText by remember { mutableStateOf("") }
             state.plans.forEach { plan ->
                 val isSelected = plan.id == state.selected?.id
                 Column(
@@ -121,6 +125,35 @@ fun PlanEditScreen(
                     Text(plan.name + if (plan.isActive) " · attiva" else "",
                         style = MaterialTheme.typography.titleMedium, color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
                     Text(planSummary(plan), style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
+                    // Lotto 913 (E95, scheda n. 17): RINOMINA e MODIFICA
+                    // esplicite su ogni scheda in lista (prima la rinomina
+                    // esisteva solo nella logica/ViewModel, irraggiungibile).
+                    if (renamingId == plan.id) {
+                        Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
+                        OutlinedTextField(renameText, { renameText = it }, label = { Text("Nuovo nome") },
+                            singleLine = true, modifier = Modifier.fillMaxWidth())
+                        Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(AppDensity.CARD_SPACING_DP.dp)) {
+                            Text("Salva nome", style = MaterialTheme.typography.bodySmall,
+                                color = EvoTokens.Primary, fontWeight = FontWeight.Bold,
+                                modifier = Modifier.clickable {
+                                    if (renameText.isNotBlank()) onRenamePlan(plan.id, renameText)
+                                    renamingId = null
+                                })
+                            Text("Annulla", style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim,
+                                modifier = Modifier.clickable { renamingId = null })
+                        }
+                    } else {
+                        Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(AppDensity.CARD_SPACING_DP.dp)) {
+                            Text("Rinomina", style = MaterialTheme.typography.bodySmall,
+                                color = EvoTokens.Primary, fontWeight = FontWeight.Bold,
+                                modifier = Modifier.clickable { renamingId = plan.id; renameText = plan.name })
+                            Text("Modifica", style = MaterialTheme.typography.bodySmall,
+                                color = EvoTokens.Primary, fontWeight = FontWeight.Bold,
+                                modifier = Modifier.clickable { onSelect(plan.id) })
+                        }
+                    }
                     // Lotto 540: elimina scheda anche da qui, in lista,
                     // con conferma in due tocchi (prima era solo nella
                     // sezione della scheda selezionata, poco visibile).
@@ -147,6 +180,11 @@ fun PlanEditScreen(
                 // con conferma in due tocchi) — il duplicato sotto la
                 // lista e' rimosso; onDeletePlan resta cablato in
                 // MainActivity per compatibilita' ma non e' piu' reso.
+                // Lotto 913 (E95): intestazione esplicita della sezione di
+                // modifica — giornate ed esercizi qui sotto sono quelli di
+                // QUESTA scheda (scelta con «Modifica» in lista o col tocco).
+                Text("Modifica «${selected.name}»", style = MaterialTheme.typography.titleMedium,
+                    color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
                 if (!selected.isActive) {
                     Text("Rendi attiva «${selected.name}»", style = MaterialTheme.typography.bodyMedium,
                         color = EvoTokens.Primary, fontWeight = FontWeight.Bold,

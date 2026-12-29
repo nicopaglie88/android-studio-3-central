@@ -91,6 +91,18 @@ class PlanEditViewModel(private val repository: EvoRepository) : ViewModel() {
 
     fun rename(name: String) = mutate { renamePlan(it, name, Instant.now().toString()) }
 
+    /** Lotto 913 (E95, scheda n. 17): rinomina di una scheda QUALSIASI dalla
+     *  lista (anche non selezionata, es. appena importata): la logica pura
+     *  rifiuta nomi vuoti o uguali; salva solo se il record cambia davvero. */
+    fun renamePlanById(planId: String, name: String) {
+        val current = _state.value ?: return
+        val target = current.plans.firstOrNull { it.id == planId } ?: return
+        viewModelScope.launch {
+            val updated = renamePlan(target, name, Instant.now().toString())
+            if (updated != target) { repository.savePlan(updated); load(current.selected?.id) }
+        }
+    }
+
     fun addDay(label: String) = mutate { addDay(it, label, Instant.now().toString()) }
 
     fun removeDay(dayPosition: Int) = mutate { removeDay(it, dayPosition, Instant.now().toString()) }

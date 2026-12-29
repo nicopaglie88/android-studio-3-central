@@ -1648,7 +1648,8 @@ class MainActivity : ComponentActivity() {
                             onSetActive = { planEditViewModel.setActive() },
                             onImportPdf = { bytes, name -> planEditViewModel.importPdf(bytes, name) },
                             onDeletePlan = { planEditViewModel.deleteSelected() },
-                            onDeletePlanById = { planId -> planEditViewModel.deletePlanById(planId) })
+                            onDeletePlanById = { planId -> planEditViewModel.deletePlanById(planId) },
+                            onRenamePlan = { planId, name -> planEditViewModel.renamePlanById(planId, name) })
                     }
                 } else if (showSeduta) {
                     // BLE: avvio/stop legati alla visibilita' della Seduta;
