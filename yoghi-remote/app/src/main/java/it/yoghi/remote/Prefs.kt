@@ -15,6 +15,7 @@ object Prefs {
     private const val KEY_AUTO_STOPPED = "auto_stopped_inactivity"
     private const val KEY_BATTERY_TIMEOUT_MIN = "battery_timeout_min"
     private const val KEY_LAST_COMMAND_AT = "last_command_at"
+    private const val KEY_EVENTS = "event_log"
     // Remote 3.4: interruttori home — Notturno (garanzia anti-sonno) e
     // Salvaguardia batteria (lo stop automatico a batteria), piu' il
     // segnale di vita del servizio per i LED veritieri in home.
@@ -222,5 +223,36 @@ object Prefs {
             .putString(KEY_EXECUTED_IDS, ids.joinToString("\n"))
             .putString(KEY_EXECUTED_RESULTS, pruned.toString())
             .apply()
+    }
+
+    /**
+     * Scatola nera degli eventi (Remote 3.13): ultimi 50 eventi con
+     * epoch, formato "epoch|testo"; leggibile da status2
+     * (recent_events). I guasti del 2026-12-29 sono costati tempo
+     * perche' lo stato interno non era leggibile da fuori.
+     */
+    fun logEvent(ctx: Context, text: String) {
+        try {
+            val p = ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+            val arr = try {
+                org.json.JSONArray(p.getString(KEY_EVENTS, "[]") ?: "[]")
+            } catch (t: Throwable) {
+                org.json.JSONArray()
+            }
+            arr.put("${System.currentTimeMillis()}|$text")
+            while (arr.length() > 50) arr.remove(0)
+            p.edit().putString(KEY_EVENTS, arr.toString()).apply()
+        } catch (t: Throwable) {
+            // best-effort
+        }
+    }
+
+    fun recentEvents(ctx: Context): org.json.JSONArray {
+        val p = ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+        return try {
+            org.json.JSONArray(p.getString(KEY_EVENTS, "[]") ?: "[]")
+        } catch (t: Throwable) {
+            org.json.JSONArray()
+        }
     }
 }

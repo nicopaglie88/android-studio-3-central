@@ -115,7 +115,7 @@ class MainActivity : Activity() {
         root.addView(toggleButton)
 
         nightSwitch = Switch(this).apply {
-            text = "NOTTURNO"
+            text = "CONTINUA"
             textSize = 15f
             setPadding(0, 16, 0, 0)
             setOnCheckedChangeListener { _, on -> Prefs.setNightMode(this@MainActivity, on); refreshStatus() }
@@ -292,7 +292,7 @@ class MainActivity : Activity() {
             "Blocco attivo adesso: ${if (blockNow) "SI'" else "no"}"
         saverDesc.text = "Attiva: a batteria il servizio si ferma dopo " +
             "${Prefs.batteryTimeoutMin(this)} min senza comandi (tempo in Impostazioni). " +
-            "Col NOTTURNO attivo non si ferma mai. In carica non si ferma mai."
+            "Con CONTINUA attivo non si ferma mai. In carica non si ferma mai."
     }
 
     /** Aggiorna un interruttore senza far scattare il suo listener. */

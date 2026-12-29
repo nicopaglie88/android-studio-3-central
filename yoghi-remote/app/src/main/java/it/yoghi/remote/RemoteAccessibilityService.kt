@@ -83,128 +83,276 @@ class RemoteAccessibilityService : AccessibilityService() {
 
     private var blockView: View? = null
     private var blockParams: WindowManager.LayoutParams? = null
-    private var blockAutoHide: Runnable? = null
 
-    fun isTapBlockActive(): Boolean = blockView != null
+    // --- Finestra antitocco a due stati (Remote 3.13) ---
+    // OFF: nessuna finestra. FULL: blocca i tocchi (durata sessione,
+    // pulsante 3 s, fascia swipe di uscita). LIGHT: solo la scritta
+    // «Yoghi e' attivo» con la durata, trasparente ai tocchi (dopo
+    // 15 minuti di sessione, per sicurezza, fino a fine sessione).
+    @Volatile
+    var tapBlockState: String = "OFF"
 
-    fun showTapBlock(minutes: Int): Boolean {
-        // Remote 3.12 (semantica di Nicola, 2026-12-29 14:25): questa
-        // funzione mostra il blocco ORA; a decidere QUANDO mostrarlo e'
-        // PollService (automaticamente a inizio sessione, se la funzione
-        // e' abilitata dall'interruttore in home) o il comando remoto
-        // manuale. L'interruttore in home e' solo l'abilitazione.
-        // Un singolo blocco dura AL MASSIMO 10 minuti (tetto di
-        // sicurezza: lo schermo si libera da solo anche a sessione in
-        // corso); l'uscita di Nicola e' il pulsante a pressione lunga
-        // 3 s, che resta LA via di uscita sempre disponibile.
-        val minutes = minutes.coerceIn(1, 10)
+    // Ultimo errore di mostra/rimozione: NON inghiottito (rilievo R1),
+    // leggibile in status2.
+    @Volatile
+    var lastTapBlockError: String = ""
+
+    // Inizio sessione (epoch ms) per il contatore di durata sulla
+    // finestra: lo imposta PollService, proprietario della sessione.
+    @Volatile
+    var sessionStartedAtMs: Long = 0L
+
+    private var blockDurationView: TextView? = null
+    private var blockTicker: Runnable? = null
+
+    fun isTapBlockActive(): Boolean = tapBlockState != "OFF"
+
+    private fun sessionElapsedText(): String {
+        val start = sessionStartedAtMs
+        if (start <= 0) return "00:00"
+        val s = ((System.currentTimeMillis() - start) / 1000).coerceAtLeast(0)
+        val h = s / 3600
+        val m = (s % 3600) / 60
+        val sec = s % 60
+        return if (h > 0) String.format(java.util.Locale.US, "%d:%02d:%02d", h, m, sec)
+        else String.format(java.util.Locale.US, "%02d:%02d", m, sec)
+    }
+
+    private fun startBlockTicker() {
+        stopBlockTicker()
+        val ticker = object : Runnable {
+            override fun run() {
+                blockDurationView?.text = sessionElapsedText()
+                mainHandler.postDelayed(this, 1000)
+            }
+        }
+        blockTicker = ticker
+        mainHandler.post(ticker)
+    }
+
+    private fun stopBlockTicker() {
+        blockTicker?.let { mainHandler.removeCallbacks(it) }
+        blockTicker = null
+    }
+
+    // Da chiamare SOLO sul filo principale.
+    private fun removeBlockWindowOnMain() {
+        stopBlockTicker()
+        try {
+            blockView?.let { getSystemService(WindowManager::class.java).removeView(it) }
+        } catch (t: Throwable) {
+            // gia' rimossa dal sistema
+        }
+        blockView = null
+        blockParams = null
+        blockDurationView = null
+    }
+
+    // Uscita di Nicola (pulsante 3 s o swipe): registra e toglie subito.
+    private fun userExitOnMain() {
+        tapBlockUserDismissedAt = System.currentTimeMillis()
+        removeBlockWindowOnMain()
+        tapBlockState = "OFF"
+    }
+
+    // Da chiamare SOLO sul filo principale.
+    private fun buildBlockWindowOnMain(state: String) {
+        val wm = getSystemService(WindowManager::class.java)
+        if (state == "LIGHT") {
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER
+                setBackgroundColor(Color.argb(200, 8, 10, 24))
+            }
+            row.addView(TextView(this).apply {
+                text = "Yoghi \u00e8 attivo"
+                textSize = 15f
+                setTextColor(Color.WHITE)
+                gravity = Gravity.CENTER
+                setPadding(24, 18, 12, 18)
+            })
+            val dur = TextView(this).apply {
+                textSize = 13f
+                setTextColor(Color.LTGRAY)
+                gravity = Gravity.CENTER
+                setPadding(0, 18, 24, 18)
+            }
+            row.addView(dur)
+            blockDurationView = dur
+            val params = WindowManager.LayoutParams(
+                WindowManager.LayoutParams.MATCH_PARENT,
+                WindowManager.LayoutParams.WRAP_CONTENT,
+                WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+                WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+                    WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                    WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                PixelFormat.TRANSLUCENT
+            )
+            params.gravity = Gravity.TOP
+            wm.addView(row, params)
+            blockView = row
+            blockParams = params
+            startBlockTicker()
+            return
+        }
+        // FULL
+        val layout = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setBackgroundColor(Color.argb(215, 8, 10, 24))
+        }
+        layout.addView(TextView(this).apply {
+            text = "Yoghi sta lavorando"
+            textSize = 26f
+            setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER
+        })
+        val dur = TextView(this).apply {
+            textSize = 17f
+            setTextColor(Color.LTGRAY)
+            gravity = Gravity.CENTER
+        }
+        layout.addView(dur)
+        blockDurationView = dur
+        layout.addView(TextView(this).apply {
+            text = "\nSessione in corso: i tocchi sono bloccati.\n" +
+                "Per riprendere il controllo: tieni premuto il pulsante\n" +
+                "qui sotto per 3 secondi, oppure scorri da sinistra\n" +
+                "a destra sulla fascia sotto il pulsante."
+            textSize = 16f
+            setTextColor(Color.LTGRAY)
+            gravity = Gravity.CENTER
+        })
+        val holdButton = android.widget.Button(this).apply {
+            text = "TIENI PREMUTO 3 SECONDI\nPER RIPRENDERE IL CONTROLLO"
+            textSize = 15f
+        }
+        val release = Runnable {
+            holdButton.text = "CONTROLLO A NICOLA"
+            userExitOnMain()
+        }
+        holdButton.setOnTouchListener { v, ev ->
+            when (ev.action) {
+                android.view.MotionEvent.ACTION_DOWN -> {
+                    holdButton.text = "TIENI PREMUTO\u2026"
+                    mainHandler.postDelayed(release, 3000)
+                    true
+                }
+                android.view.MotionEvent.ACTION_UP,
+                android.view.MotionEvent.ACTION_CANCEL -> {
+                    mainHandler.removeCallbacks(release)
+                    if (blockView != null) {
+                        holdButton.text = "TIENI PREMUTO 3 SECONDI\nPER RIPRENDERE IL CONTROLLO"
+                    }
+                    v.performClick()
+                    true
+                }
+                else -> true
+            }
+        }
+        val holdParams = LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.WRAP_CONTENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        ).apply { setMargins(0, 64, 0, 0) }
+        layout.addView(holdButton, holdParams)
+        // Fascia swipe di uscita (Remote 3.13, richiesta di Nicola
+        // 2026-12-29 15:18): scorrimento sinistra -> destra ampio e
+        // rapido sulla fascia dedicata sotto il pulsante = uscita,
+        // stessa azione del pulsante. Soglia larga: i tocchi
+        // involontari non la imitano.
+        val swipeZone = TextView(this).apply {
+            text = "\u27f6  scorri qui da sinistra a destra per riprendere il controllo  \u27f6"
+            textSize = 14f
+            setTextColor(Color.LTGRAY)
+            gravity = Gravity.CENTER
+            setBackgroundColor(Color.argb(60, 255, 255, 255))
+            setPadding(32, 40, 32, 40)
+        }
+        var downX = 0f
+        var downAt = 0L
+        swipeZone.setOnTouchListener { _, ev ->
+            when (ev.action) {
+                android.view.MotionEvent.ACTION_DOWN -> {
+                    downX = ev.x
+                    downAt = System.currentTimeMillis()
+                    true
+                }
+                android.view.MotionEvent.ACTION_UP -> {
+                    val dx = ev.x - downX
+                    val dt = System.currentTimeMillis() - downAt
+                    val minDx = resources.displayMetrics.widthPixels * 0.35f
+                    if (dx >= minDx && dt <= 700) userExitOnMain()
+                    true
+                }
+                else -> true
+            }
+        }
+        val swipeParams = LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        ).apply { setMargins(48, 56, 48, 0) }
+        layout.addView(swipeZone, swipeParams)
+        val params = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.MATCH_PARENT,
+            WindowManager.LayoutParams.MATCH_PARENT,
+            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+            WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            PixelFormat.TRANSLUCENT
+        )
+        wm.addView(layout, params)
+        blockView = layout
+        blockParams = params
+        startBlockTicker()
+    }
+
+    private fun applyTapBlockStateOnMain(want: String): Boolean {
+        return try {
+            removeBlockWindowOnMain()
+            if (want != "OFF") buildBlockWindowOnMain(want)
+            tapBlockState = want
+            true
+        } catch (t: Throwable) {
+            lastTapBlockError =
+                (t.javaClass.simpleName + ": " + (t.message ?: "")).take(160)
+            try { removeBlockWindowOnMain() } catch (_: Throwable) {}
+            tapBlockState = "OFF"
+            false
+        }
+    }
+
+    /**
+     * Applica lo stato voluto (OFF/FULL/LIGHT) in modo sincrono e
+     * idempotente. Gli errori restano in lastTapBlockError (R1).
+     * Con force=true ricostruisce la finestra anche se lo stato
+     * risulta gia' quello (finestra rimossa dal sistema).
+     */
+    fun applyTapBlockState(want: String, force: Boolean = false): Boolean {
+        if (want == tapBlockState && !force) return true
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            return applyTapBlockStateOnMain(want)
+        }
         val latch = CountDownLatch(1)
         val ok = AtomicReference(false)
         mainHandler.post {
-            try {
-                if (blockView == null) {
-                    val wm = getSystemService(WindowManager::class.java)
-                    val layout = LinearLayout(this).apply {
-                        orientation = LinearLayout.VERTICAL
-                        gravity = Gravity.CENTER
-                        setBackgroundColor(Color.argb(215, 8, 10, 24))
-                    }
-                    layout.addView(TextView(this).apply {
-                        text = "Yoghi sta lavorando"
-                        textSize = 26f
-                        setTextColor(Color.WHITE)
-                        gravity = Gravity.CENTER
-                    })
-                    layout.addView(TextView(this).apply {
-                        text = "\nCollaudo in corso: i tocchi sono bloccati.\n" +
-                            "Per riprendere il controllo, tieni premuto\nil pulsante qui sotto per 3 secondi."
-                        textSize = 16f
-                        setTextColor(Color.LTGRAY)
-                        gravity = Gravity.CENTER
-                    })
-                    // Via di uscita di Nicola (Remote 3.6): pulsante a
-                    // pressione LUNGA (3 s). I tocchi involontari sono
-                    // brevi e non lo attivano; i gesti di Yoghi non lo
-                    // toccano mai (la finestra diventa non-toccabile
-                    // durante i gesti iniettati). Sostituisce il Volume
-                    // Su, che su questo S25 non arriva al servizio
-                    // (due prove sul campo, 2026-12-29).
-                    val holdButton = android.widget.Button(this).apply {
-                        text = "TIENI PREMUTO 3 SECONDI\nPER RIPRENDERE IL CONTROLLO"
-                        textSize = 15f
-                    }
-                    val release = Runnable {
-                        holdButton.text = "CONTROLLO A NICOLA"
-                        tapBlockUserDismissedAt = System.currentTimeMillis()
-                        hideTapBlock()
-                    }
-                    holdButton.setOnTouchListener { v, ev ->
-                        when (ev.action) {
-                            android.view.MotionEvent.ACTION_DOWN -> {
-                                holdButton.text = "TIENI PREMUTO…"
-                                mainHandler.postDelayed(release, 3000)
-                                true
-                            }
-                            android.view.MotionEvent.ACTION_UP,
-                            android.view.MotionEvent.ACTION_CANCEL -> {
-                                mainHandler.removeCallbacks(release)
-                                if (blockView != null) {
-                                    holdButton.text = "TIENI PREMUTO 3 SECONDI\nPER RIPRENDERE IL CONTROLLO"
-                                }
-                                v.performClick()
-                                true
-                            }
-                            else -> true
-                        }
-                    }
-                    val holdParams = LinearLayout.LayoutParams(
-                        LinearLayout.LayoutParams.WRAP_CONTENT,
-                        LinearLayout.LayoutParams.WRAP_CONTENT
-                    ).apply { setMargins(0, 64, 0, 0) }
-                    layout.addView(holdButton, holdParams)
-                    val params = WindowManager.LayoutParams(
-                        WindowManager.LayoutParams.MATCH_PARENT,
-                        WindowManager.LayoutParams.MATCH_PARENT,
-                        WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
-                        WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON or
-                            WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
-                        PixelFormat.TRANSLUCENT
-                    )
-                    wm.addView(layout, params)
-                    blockView = layout
-                    blockParams = params
-                }
-                blockAutoHide?.let { mainHandler.removeCallbacks(it) }
-                val hide = Runnable { hideTapBlock() }
-                blockAutoHide = hide
-                mainHandler.postDelayed(hide, minutes.coerceIn(1, 120) * 60_000L)
-                ok.set(true)
-            } catch (t: Throwable) {
-                // finestra non creabile: il chiamante dichiara il fallimento
-            } finally {
-                latch.countDown()
-            }
+            ok.set(applyTapBlockStateOnMain(want))
+            latch.countDown()
         }
         latch.await(5, TimeUnit.SECONDS)
         return ok.get()
     }
 
+    // Compatibilita' coi comandi manuali: durata e fasi le governa
+    // la macchina a stati di PollService; qui solo mostra/nascondi.
+    fun showTapBlock(minutes: Int): Boolean = applyTapBlockState("FULL")
+
     fun hideTapBlock() {
-        mainHandler.post {
-            try {
-                blockView?.let { getSystemService(WindowManager::class.java).removeView(it) }
-            } catch (t: Throwable) {
-                // gia' rimossa
-            }
-            blockView = null
-            blockParams = null
-            blockAutoHide?.let { mainHandler.removeCallbacks(it) }
-            blockAutoHide = null
-        }
+        applyTapBlockState("OFF")
     }
 
     /** Rende la finestra del blocco trasparente ai tocchi (o di nuovo catturante). */
     private fun setBlockPassthrough(passthrough: Boolean) {
+        if (tapBlockState == "LIGHT") return
         val view = blockView ?: return
         val params = blockParams ?: return
         val apply = {

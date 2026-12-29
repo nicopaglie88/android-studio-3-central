@@ -200,7 +200,7 @@ class SettingsActivity : Activity() {
             "Attivazioni di Nicola (tasto ACCENDI): ${s.nicolaActivations}\n" +
             "Attivita' remota di Yoghi: ${s.remoteMinutes} min"
         timeoutStateView.text = "Tempo di stop a batteria: ${Prefs.batteryTimeoutMin(this)} min " +
-            "senza comandi (vale solo con Salvaguardia attiva e Notturno spento)"
+            "senza comandi (vale solo con Salvaguardia attiva e Continua spento)"
         codeStateView.text = "Codice attuale: " +
             if (Prefs.secret(this).isNotEmpty()) "configurato •••• (non mostrato)" else "non configurato"
         pinStateView.text = "PIN attuale: " +

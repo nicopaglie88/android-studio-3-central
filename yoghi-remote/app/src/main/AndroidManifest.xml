@@ -67,5 +67,8 @@
                 android:resource="@xml/accessibility_config" />
         </service>
 
+        <receiver
+            android:name=".WatchdogAlarmReceiver"
+            android:exported="false" />
     </application>
 </manifest>
