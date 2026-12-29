@@ -7,6 +7,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -39,6 +40,8 @@ fun AggiornamentiScreen(
     onSetPrevious: (String, String) -> Unit = { _, _ -> },
     onDefer: (Long) -> Unit = {},
     onClearDeferral: () -> Unit = {},
+    onCheckChannel: () -> Unit = {},
+    onOpenDownload: (String) -> Unit = {},
 ) {
     var referenceText by remember { mutableStateOf(state.referenceAt ?: "") }
     var availName by remember { mutableStateOf(state.declaredAvailable?.version?.versionName ?: "") }
@@ -57,6 +60,28 @@ fun AggiornamentiScreen(
                 modifier = Modifier.clickable { onBack() })
             Text("Aggiornamenti", style = MaterialTheme.typography.headlineSmall,
                 color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
+            // Lotto 916 (E98, scheda n. 20): canale «APK Yoghi» via
+            // Worker — controllo vero su richiesta, esiti onesti; a
+            // build piu' nuova il tasto verde apre il file su Drive.
+            Column(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.Surface).padding(AppDensity.CARD_PADDING_DP.dp),
+            ) {
+                Text("Aggiornamenti da «APK Yoghi»", style = MaterialTheme.typography.titleMedium,
+                    color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
+                Text(state.channel.statusText, style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver)
+                Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
+                val downloadUrl = state.channel.downloadUrl
+                if (downloadUrl != null) {
+                    Button(
+                        onClick = { onOpenDownload(downloadUrl) },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = EvoTokens.Primary, contentColor = EvoTokens.OnPrimary),
+                    ) { Text("Scarica ${state.channel.latest?.fileName ?: "la nuova build"}") }
+                    Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
+                }
+                Button(onClick = { onCheckChannel() }) { Text("Controlla aggiornamenti") }
+            }
             Column(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.Surface).padding(AppDensity.CARD_PADDING_DP.dp),
             ) {

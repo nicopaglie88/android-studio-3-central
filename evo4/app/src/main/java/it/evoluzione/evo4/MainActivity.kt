@@ -577,6 +577,14 @@ class MainActivity : ComponentActivity() {
         val importPreflightViewModel = createImportPreflightViewModel(this, repository)
         val aggiornamentiViewModel = createAggiornamentiViewModel(this)
         aggiornamentiVmRef = aggiornamentiViewModel
+        // Lotto 916 (E98): checker del canale «APK Yoghi» — JWT
+        // corrente letto a ogni controllo dalla sessione salvata
+        // (pattern Aggiorna diretto, lotto 837).
+        aggiornamentiViewModel.channelChecker = {
+            it.evoluzione.evo4.data.remote.UpdateChannelHttpClient({
+                neonHolder.configEnsured().bearerToken
+            }).fetchLatest()
+        }
         val allegatiViewModel = AllegatiViewModel()
         allegatiVmRef = allegatiViewModel
         val notificheViewModel = createNotificheViewModel(this)
@@ -1288,7 +1296,27 @@ class MainActivity : ComponentActivity() {
                             onClearAvailable = { aggiornamentiViewModel.clearAvailable() },
                             onSetPrevious = { name, code -> aggiornamentiViewModel.setPrevious(name, code) },
                             onDefer = { aggiornamentiViewModel.defer(it) },
-                            onClearDeferral = { aggiornamentiViewModel.clearDeferral() })
+                            onClearDeferral = { aggiornamentiViewModel.clearDeferral() },
+                            onCheckChannel = { aggiornamentiViewModel.checkChannel() },
+                            onOpenDownload = { url ->
+                                // Lotto 916 (E98): apre il file della
+                                // nuova build nella cartella Drive
+                                // «APK Yoghi» (URL dichiarato dal canale,
+                                // mai costruito in app); nessuna app in
+                                // grado di aprirlo = avviso onesto.
+                                val intent = android.content.Intent(
+                                    android.content.Intent.ACTION_VIEW,
+                                    android.net.Uri.parse(url))
+                                try {
+                                    startActivity(intent)
+                                } catch (e: android.content.ActivityNotFoundException) {
+                                    android.util.Log.w("EVO4-Aggiornamenti",
+                                        "Nessuna app/browser per il file aggiornamento", e)
+                                    android.widget.Toast.makeText(this@MainActivity,
+                                        "Nessuna app in grado di aprire il file di aggiornamento",
+                                        android.widget.Toast.LENGTH_LONG).show()
+                                }
+                            })
                     }
                 } else if (showBackup) {
                     val backupState by backupViewModel.state.collectAsState()

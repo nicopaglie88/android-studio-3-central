@@ -1,8 +1,14 @@
 package it.evoluzione.evo4.ui.aggiornamenti
 
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import it.evoluzione.evo4.data.remote.UpdateChannelCall
+import it.evoluzione.evo4.data.remote.UpdateChannelLogic
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * ViewModel Aggiornamenti esteso (P1-23, passo 136): la versione
@@ -32,13 +38,55 @@ class AggiornamentiViewModel(
     private var referenceAt: String? = null
     private var installedRelease: String? = null
 
+    /**
+     * Lotto 916 (E98): checker del canale «APK Yoghi» iniettato da
+     * MainActivity (JWT corrente a ogni controllo, pattern lotto 837).
+     * Null = canale non cablato su questo percorso: il controllo
+     * dichiara onestamente il canale non collegato, mai un esito finto.
+     */
+    var channelChecker: (() -> UpdateChannelCall)? = null
+
+    private var channelState: UpdateChannelLogic.UpdateChannelState =
+        UpdateChannelLogic.UpdateChannelState()
+
     private fun current(message: String? = null): OtaUiState {
         val s = buildOtaUiState(installedName, installedCode, declaredAvailable, deferral, declaredPrevious, referenceAt, installedRelease)
+            .copy(channel = channelState)
         return if (message == null) s else s.copy(savedMessage = message)
+    }
+
+    /**
+     * Controllo VERO del canale aggiornamenti (lotto 916): una GET al
+     * Worker via [channelChecker]; l'esito (build piu' nuova / nessuna
+     * novita' / canale non ancora attivo / sessione / rete) arriva
+     * solo dalla risposta reale, mai presunto.
+     */
+    fun checkChannel() {
+        val checker = channelChecker
+        if (checker == null) {
+            channelState = UpdateChannelLogic.UpdateChannelState(
+                status = UpdateChannelLogic.ChannelStatus.CHANNEL_NOT_ACTIVE,
+                statusText = "Canale aggiornamenti non collegato su questo dispositivo: nessun controllo eseguito.",
+            )
+            _state.value = current()
+            return
+        }
+        channelState = channelState.copy(
+            status = UpdateChannelLogic.ChannelStatus.CHECKING,
+            statusText = "Controllo aggiornamenti in corso…",
+        )
+        _state.value = current()
+        viewModelScope.launch {
+            val call = withContext(Dispatchers.IO) { checker() }
+            channelState = UpdateChannelLogic.stateFromCall(
+                call, UpdateChannelLogic.parseReleaseLabel(installedRelease))
+            _state.value = current()
+        }
     }
 
     private fun persist(message: String) {
         _state.value = persistOtaData(store, installedName, installedCode, declaredAvailable, deferral, declaredPrevious, referenceAt, message, installedRelease)
+            .copy(channel = channelState)
     }
 
     fun load(versionName: String?, versionCode: Long, releaseLabel: String? = null) {

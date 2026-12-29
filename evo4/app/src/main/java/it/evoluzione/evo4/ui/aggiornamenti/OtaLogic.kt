@@ -1,5 +1,6 @@
 package it.evoluzione.evo4.ui.aggiornamenti
 
+import it.evoluzione.evo4.data.remote.UpdateChannelLogic
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 
@@ -268,6 +269,13 @@ data class OtaUiState(
     val ota: OtaState,
     val channelConnected: Boolean = false,
     val savedMessage: String? = null,
+    /**
+     * Stato del canale «APK Yoghi» via Worker (lotto 916, E98):
+     * NOT_CHECKED finché Nicola non tocca «Controlla aggiornamenti»;
+     * l'esito vero del controllo lo porta solo il ViewModel dopo la
+     * chiamata reale — mai un esito presunto in questa sede.
+     */
+    val channel: UpdateChannelLogic.UpdateChannelState = UpdateChannelLogic.UpdateChannelState(),
 ) {
     val statusText: String get() = ota.statusText
 }
