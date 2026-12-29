@@ -239,9 +239,18 @@ class PollService : Service() {
         } catch (t: Throwable) {
             // senza WakeLock resta il tentativo via attivita'
         }
-        sleep(900)
+        sleep(500)
         return DeviceStatus.isScreenOn(this)
     }
+
+    /**
+     * Screenshot di esito, salvo richiesta esplicita di saltarlo
+     * (Remote 3.6, velocita': parametro "shot": false — nelle sequenze
+     * lo screenshot serve solo all'ultimo passo, gli altri costano
+     * 1-3 s ciascuno tra cattura, codifica e invio).
+     */
+    private fun shot(svc: RemoteAccessibilityService, p: JSONObject): String? =
+        if (p.optBoolean("shot", true)) svc.screenshotBase64Reduced() else null
 
     private fun execute(cmd: RelayClient.Command): ExecResult {
         val p = cmd.params
@@ -259,6 +268,44 @@ class PollService : Service() {
             "status2" -> {
                 val tree = statusJson()
                 return ExecResult(true, statusMessage(tree), null, tree)
+            }
+            "batch" -> {
+                // Remote 3.6 (velocita'): UNA consegna, piu' azioni in
+                // sequenza sul telefono, un solo screenshot finale.
+                // Ogni azione e' un oggetto {type, ...parametri}; gli
+                // screenshot intermedi sono soppressi. Il batch si ferma
+                // al primo fallimento e lo dichiara.
+                val actions = p.optJSONArray("actions")
+                    ?: return ExecResult(false, "batch senza actions", null, null)
+                if (actions.length() == 0 || actions.length() > 20) {
+                    return ExecResult(false, "batch: servono da 1 a 20 azioni", null, null)
+                }
+                val svcB = RemoteAccessibilityService.instance
+                val messages = mutableListOf<String>()
+                var allOk = true
+                for (i in 0 until actions.length()) {
+                    val a = actions.optJSONObject(i)
+                    val type = a?.optString("type") ?: ""
+                    if (a == null || type.isEmpty() || type == "batch") {
+                        messages.add("#${i + 1} azione non valida")
+                        allOk = false
+                        break
+                    }
+                    val subParams = JSONObject(a.toString())
+                    subParams.remove("type")
+                    if (i < actions.length() - 1) subParams.put("shot", false)
+                    val r = execute(RelayClient.Command(cmd.id + "-b" + i, type, subParams))
+                    messages.add("#${i + 1} $type: ${r.message}")
+                    if (!r.ok) {
+                        allOk = false
+                        break
+                    }
+                }
+                return ExecResult(
+                    allOk,
+                    "batch (${messages.size}/${actions.length()} azioni): " + messages.joinToString(" · "),
+                    svcB?.screenshotBase64Reduced(), null
+                )
             }
         }
         val svc = RemoteAccessibilityService.instance
@@ -282,7 +329,7 @@ class PollService : Service() {
                     val shown = svc.showTapBlock(minutes)
                     ExecResult(
                         shown,
-                        if (shown) "blocco tap ATTIVO per $minutes min (Volume Su = controllo a Nicola)"
+                        if (shown) "blocco tap ATTIVO per $minutes min (uscita Nicola: pulsante a pressione lunga 3 s)"
                         else "blocco tap NON riuscito",
                         svc.screenshotBase64Reduced(), null
                     )
@@ -304,8 +351,8 @@ class PollService : Service() {
                 }
                 "tap" -> {
                     val ok = svc.tap(p.getDouble("x").toFloat(), p.getDouble("y").toFloat())
-                    sleep(700)
-                    ExecResult(ok, if (ok) "tap eseguito" else "tap non riuscito", svc.screenshotBase64Reduced(), null)
+                    sleep(350)
+                    ExecResult(ok, if (ok) "tap eseguito" else "tap non riuscito", shot(svc, p), null)
                 }
                 "swipe" -> {
                     val ok = svc.swipe(
@@ -313,19 +360,19 @@ class PollService : Service() {
                         p.getDouble("x2").toFloat(), p.getDouble("y2").toFloat(),
                         p.optLong("duration_ms", 300)
                     )
-                    sleep(700)
-                    ExecResult(ok, if (ok) "swipe eseguito" else "swipe non riuscito", svc.screenshotBase64Reduced(), null)
+                    sleep(350)
+                    ExecResult(ok, if (ok) "swipe eseguito" else "swipe non riuscito", shot(svc, p), null)
                 }
                 "input_text" -> {
                     val ok = svc.setFocusedText(p.getString("text"))
-                    sleep(500)
-                    ExecResult(ok, if (ok) "testo inserito" else "nessun campo focalizzato trovato", svc.screenshotBase64Reduced(), null)
+                    sleep(300)
+                    ExecResult(ok, if (ok) "testo inserito" else "nessun campo focalizzato trovato", shot(svc, p), null)
                 }
                 "key" -> {
                     val name = p.getString("name")
                     val ok = if (name.equals("enter", true)) svc.imeEnter() else svc.globalKey(name)
-                    sleep(600)
-                    ExecResult(ok, if (ok) "tasto $name eseguito" else "tasto $name non riuscito", svc.screenshotBase64Reduced(), null)
+                    sleep(350)
+                    ExecResult(ok, if (ok) "tasto $name eseguito" else "tasto $name non riuscito", shot(svc, p), null)
                 }
                 "open_app" -> {
                     val pkg = p.getString("package")
@@ -366,6 +413,7 @@ class PollService : Service() {
         o.put("auto_stopped", Prefs.isAutoStopped(this))
         // Remote 3.5: blocco tap e dashboard 24 ore (visibile anche in app, in Impostazioni)
         o.put("tap_block_active", RemoteAccessibilityService.instance?.isTapBlockActive() ?: false)
+        o.put("last_key_event", Prefs.lastKeyEvent(this))
         val stats = StatsStore.summary(this)
         o.put("yoghi_activations_24h", stats.yoghiActivations)
         o.put("nicola_activations_24h", stats.nicolaActivations)

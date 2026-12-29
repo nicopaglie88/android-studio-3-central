@@ -56,7 +56,7 @@ class RemoteAccessibilityService : AccessibilityService() {
 
         // Velocita' di partenza del tratto del segno: millisecondi per
         // segmento tra due punti. Sovrascrivibile da comando (ms_per_point).
-        const val DEFAULT_PATTERN_MS_PER_POINT = 400L
+        const val DEFAULT_PATTERN_MS_PER_POINT = 300L
     }
 
     private val screenshotExecutor = Executors.newSingleThreadExecutor()
@@ -96,11 +96,50 @@ class RemoteAccessibilityService : AccessibilityService() {
                     })
                     layout.addView(TextView(this).apply {
                         text = "\nCollaudo in corso: i tocchi sono bloccati.\n" +
-                            "Per riprendere il controllo premi VOLUME SU."
+                            "Per riprendere il controllo, tieni premuto\nil pulsante qui sotto per 3 secondi."
                         textSize = 16f
                         setTextColor(Color.LTGRAY)
                         gravity = Gravity.CENTER
                     })
+                    // Via di uscita di Nicola (Remote 3.6): pulsante a
+                    // pressione LUNGA (3 s). I tocchi involontari sono
+                    // brevi e non lo attivano; i gesti di Yoghi non lo
+                    // toccano mai (la finestra diventa non-toccabile
+                    // durante i gesti iniettati). Sostituisce il Volume
+                    // Su, che su questo S25 non arriva al servizio
+                    // (due prove sul campo, 2026-12-29).
+                    val holdButton = android.widget.Button(this).apply {
+                        text = "TIENI PREMUTO 3 SECONDI\nPER RIPRENDERE IL CONTROLLO"
+                        textSize = 15f
+                    }
+                    val release = Runnable {
+                        holdButton.text = "CONTROLLO A NICOLA"
+                        hideTapBlock()
+                    }
+                    holdButton.setOnTouchListener { v, ev ->
+                        when (ev.action) {
+                            android.view.MotionEvent.ACTION_DOWN -> {
+                                holdButton.text = "TIENI PREMUTO…"
+                                mainHandler.postDelayed(release, 3000)
+                                true
+                            }
+                            android.view.MotionEvent.ACTION_UP,
+                            android.view.MotionEvent.ACTION_CANCEL -> {
+                                mainHandler.removeCallbacks(release)
+                                if (blockView != null) {
+                                    holdButton.text = "TIENI PREMUTO 3 SECONDI\nPER RIPRENDERE IL CONTROLLO"
+                                }
+                                v.performClick()
+                                true
+                            }
+                            else -> true
+                        }
+                    }
+                    val holdParams = LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.WRAP_CONTENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT
+                    ).apply { setMargins(0, 64, 0, 0) }
+                    layout.addView(holdButton, holdParams)
                     val params = WindowManager.LayoutParams(
                         WindowManager.LayoutParams.MATCH_PARENT,
                         WindowManager.LayoutParams.MATCH_PARENT,
@@ -168,16 +207,30 @@ class RemoteAccessibilityService : AccessibilityService() {
     }
 
     /**
-     * Volume Su col blocco attivo = Nicola riprende il controllo: il
-     * blocco cade e il tasto viene consumato (il volume non cambia).
+     * Registra OGNI evento tasto che arriva al servizio (Remote 3.6,
+     * diagnostica): leggibile in status2 come last_key_event. Sul campo
+     * (2026-12-29, due prove) il Volume Su NON e' mai arrivato qui su
+     * questo S25: la via di uscita dal blocco e' il pulsante a pressione
+     * lunga sulla schermata. Il controllo Volume Su resta: se un giorno
+     * l'evento arrivasse, il blocco cadrebbe comunque da qui.
      */
     override fun onKeyEvent(event: KeyEvent?): Boolean {
-        if (event != null && blockView != null &&
-            event.keyCode == KeyEvent.KEYCODE_VOLUME_UP &&
-            event.action == KeyEvent.ACTION_DOWN
-        ) {
-            hideTapBlock()
-            return true
+        if (event != null) {
+            try {
+                Prefs.setLastKeyEvent(
+                    this,
+                    "${event.keyCode}/${event.action}/${System.currentTimeMillis()}"
+                )
+            } catch (t: Throwable) {
+                // diagnostica best-effort
+            }
+            if (blockView != null &&
+                event.keyCode == KeyEvent.KEYCODE_VOLUME_UP &&
+                event.action == KeyEvent.ACTION_DOWN
+            ) {
+                hideTapBlock()
+                return true
+            }
         }
         return super.onKeyEvent(event)
     }
@@ -323,7 +376,7 @@ class RemoteAccessibilityService : AccessibilityService() {
         if (w <= 0 || h <= 0) return false
         // presenta il tastierino: swipe dal basso verso il centro
         if (!swipe(w * 0.5f, h * 0.85f, w * 0.5f, h * 0.42f, 300)) return false
-        Thread.sleep(900)
+        Thread.sleep(600)
         val cols = colsOverride ?: DEFAULT_PAD_COLS
         val rows = rowsOverride ?: DEFAULT_PAD_ROWS
         var allSent = true
@@ -405,7 +458,7 @@ class RemoteAccessibilityService : AccessibilityService() {
         if (w <= 0 || h <= 0) return false
         // presenta la griglia del segno: swipe dal basso verso il centro
         if (!swipe(w * 0.5f, h * 0.85f, w * 0.5f, h * 0.42f, 300)) return false
-        Thread.sleep(900)
+        Thread.sleep(600)
         val cols = if (colsOverride != null && colsOverride.size == 3) colsOverride else DEFAULT_PATTERN_COLS
         val rows = if (rowsOverride != null && rowsOverride.size == 3) rowsOverride else DEFAULT_PATTERN_ROWS
         val path = Path()

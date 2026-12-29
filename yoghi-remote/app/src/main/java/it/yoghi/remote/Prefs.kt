@@ -21,6 +21,9 @@ object Prefs {
     private const val KEY_NIGHT_MODE = "night_mode"
     private const val KEY_BATTERY_SAVER = "battery_saver"
     private const val KEY_HEARTBEAT_AT = "heartbeat_at"
+    // Remote 3.6: ultimo evento tasto hardware visto dal servizio di
+    // accessibilita' (diagnostica Volume Su: "keycode/azione/epoch").
+    private const val KEY_LAST_KEY_EVENT = "last_key_event"
     const val DEFAULT_BATTERY_TIMEOUT_MIN = 30
     private const val KEY_EXECUTED_IDS = "executed_ids" // ordine di esecuzione, uno per riga
     private const val KEY_EXECUTED_RESULTS = "executed_results" // JSON: id -> [ok, message]
@@ -140,6 +143,15 @@ object Prefs {
         val hb = heartbeatAt(ctx)
         return hb > 0 && System.currentTimeMillis() - hb < 90_000L
     }
+
+    fun setLastKeyEvent(ctx: Context, value: String) {
+        ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
+            .putString(KEY_LAST_KEY_EVENT, value).apply()
+    }
+
+    fun lastKeyEvent(ctx: Context): String =
+        ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+            .getString(KEY_LAST_KEY_EVENT, "") ?: ""
 
     fun setStatus(ctx: Context, status: String) {
         ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putString(KEY_STATUS, status).apply()
