@@ -229,12 +229,16 @@ fun assembleHome(input: HomeWeekInput): HomeState {
     val dashHistory = (input.bodySnapshots + morningSnapshots.ifEmpty { input.weekSnapshots })
         .associateBy { it.recordDate }.values.toList()
     val selectedIso = input.selectedIso?.takeIf { it != todayIso }
+    // Lotto 962 (D3): le presunte del giorno in vista si calcolano UNA
+    // volta qui, nel percorso Dashboard; la linea Oggi (sotto) CONSUMA
+    // questo valore e non ricalcola i numeri della Dashboard.
+    var dashboardRequirementKcal: Double? = requirement
     val dashboard = if (selectedIso == null) {
         buildDashboard(
             history = dashHistory,
             todayIso = todayIso,
             diary = input.diary,
-            requirementKcal = requirement,
+            requirementKcal = dashboardRequirementKcal,
             heightCm = input.settings.heightCm,
             birthYear = input.settings.birthYear,
             sex = input.settings.sex,
@@ -261,13 +265,15 @@ fun assembleHome(input: HomeWeekInput): HomeState {
             // selezionato il ripiego obiettivo e' il presunto del
             // motore a giorno intero sullo snapshot di quel giorno
             // (peso = ultima pesata <= data), mai il suo totale.
+            // Lotto 962 (D3): il valore e' catturato in
+            // dashboardRequirementKcal e riusato dalla linea Oggi.
             requirementKcal = selSnap?.let { sel ->
                 presunteDelGiorno(
                     sel, input.weightHistory,
                     ProfiloPresunte(input.settings.heightCm, input.settings.birthYear, input.settings.sex),
                     1440,
                 )?.projectedKcal
-            },
+            }.also { dashboardRequirementKcal = it },
             selectedIso = selectedIso,
             // Lotto 847 (E78): righe dettaglio anche per il giorno scelto.
             daySessions = input.planSessions,
@@ -284,13 +290,10 @@ fun assembleHome(input: HomeWeekInput): HomeState {
         ?: dashHistory.firstOrNull { it.recordDate == selectedIso }
     val lineaDiary = if (selectedIso == null) input.diary
         else input.selectedDiary ?: input.historyDiaries[selectedIso] ?: DayDiary(selectedIso, emptyList())
-    val lineaProjected = if (selectedIso == null) requirement else lineaSnapshot?.let { sel ->
-        presunteDelGiorno(
-            sel, input.weightHistory,
-            ProfiloPresunte(input.settings.heightCm, input.settings.birthYear, input.settings.sex),
-            1440,
-        )?.projectedKcal
-    }
+    // Lotto 962 (D3): Oggi consuma il valore unico calcolato nel
+    // percorso Dashboard (dashboardRequirementKcal) — nessun ricalcolo
+    // dei numeri della Dashboard nella linea eventi.
+    val lineaProjected = dashboardRequirementKcal
     val lineaSummary = buildDaySummary(
         intakeKcal = lineaDiary.totalCaloriesKcal,
         projectedKcal = lineaProjected,
