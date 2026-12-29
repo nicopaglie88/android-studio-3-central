@@ -354,22 +354,16 @@ class PollService : Service() {
                 }
                 "unlock_attempt" -> unlockAttempt(svc, p)
                 "block_taps" -> {
+                    // Remote 3.10: nessun cancello — l'interruttore in home
+                    // comanda il blocco stesso, non un permesso separato.
                     val minutes = p.optInt("minutes", 10)
-                    if (!Prefs.isTapBlockEnabled(this)) {
-                        ExecResult(
-                            false,
-                            "blocco tap NON attivato: funzione disattivata da Nicola in home (interruttore BLOCCO TAP)",
-                            null, null
-                        )
-                    } else {
-                        val shown = svc.showTapBlock(minutes)
-                        ExecResult(
-                            shown,
-                            if (shown) "blocco tap ATTIVO per $minutes min (uscita Nicola: pulsante a pressione lunga 3 s)"
-                            else "blocco tap NON riuscito",
-                            svc.screenshotBase64Reduced(), null
-                        )
-                    }
+                    val shown = svc.showTapBlock(minutes)
+                    ExecResult(
+                        shown,
+                        if (shown) "blocco tap ATTIVO per $minutes min (uscita Nicola: pulsante a pressione lunga 3 s)"
+                        else "blocco tap NON riuscito",
+                        svc.screenshotBase64Reduced(), null
+                    )
                 }
                 "unblock_taps" -> {
                     svc.hideTapBlock()

@@ -143,17 +143,21 @@ class MainActivity : Activity() {
             text = "BLOCCO TAP (ANTI-TAP)"
             textSize = 15f
             setOnCheckedChangeListener { _, on ->
+                // Remote 3.10 (attesa di Nicola, 2026-12-29): l'interruttore
+                // COMANDA il blocco — acceso = il blocco parte subito,
+                // spento = il blocco si toglie subito.
+                if (on) RemoteAccessibilityService.instance?.showTapBlock(60)
+                else RemoteAccessibilityService.instance?.hideTapBlock()
                 Prefs.setTapBlockEnabled(this@MainActivity, on)
-                // Spegnere la funzione con un blocco in corso lo toglie subito.
-                if (!on) RemoteAccessibilityService.instance?.hideTapBlock()
                 refreshStatus()
             }
         }
         root.addView(tapBlockSwitch)
         root.addView(TextView(this).apply {
-            text = "Attivo: durante i collaudi Yoghi puo' coprire lo schermo e bloccare " +
-                "i tocchi involontari (uscita: pulsante a pressione lunga 3 s). " +
-                "Spento: il blocco non puo' essere attivato."
+            text = "Acceso: il blocco parte SUBITO e copre lo schermo, i tocchi " +
+                "non passano (uscita: pulsante a pressione lunga 3 s, oppure " +
+                "spegni questo interruttore; si toglie da solo dopo 60 min). " +
+                "Durante i collaudi Yoghi puo' attivarlo e toglierlo da remoto."
             textSize = 13f
             setPadding(0, 4, 0, 32)
         })
@@ -274,7 +278,13 @@ class MainActivity : Activity() {
         toggleButton.setBackgroundColor(if (alive) GREEN else RED)
         setSwitch(nightSwitch, Prefs.isNightMode(this))
         setSwitch(saverSwitch, Prefs.isBatterySaver(this))
-        setSwitch(tapBlockSwitch, Prefs.isTapBlockEnabled(this))
+        // Remote 3.10: l'interruttore mostra lo stato VERO del blocco
+        // (attivo o no in questo momento), non un permesso separato.
+        setSwitch(
+            tapBlockSwitch,
+            RemoteAccessibilityService.instance?.isTapBlockActive()
+                ?: Prefs.isTapBlockEnabled(this)
+        )
         saverDesc.text = "Attiva: a batteria il servizio si ferma dopo " +
             "${Prefs.batteryTimeoutMin(this)} min senza comandi (tempo in Impostazioni). " +
             "Col NOTTURNO attivo non si ferma mai. In carica non si ferma mai."
@@ -289,8 +299,9 @@ class MainActivity : Activity() {
             when (sw) {
                 nightSwitch -> Prefs.setNightMode(this, checked)
                 tapBlockSwitch -> {
+                    if (checked) RemoteAccessibilityService.instance?.showTapBlock(60)
+                    else RemoteAccessibilityService.instance?.hideTapBlock()
                     Prefs.setTapBlockEnabled(this, checked)
-                    if (!checked) RemoteAccessibilityService.instance?.hideTapBlock()
                 }
                 else -> Prefs.setBatterySaver(this, checked)
             }
