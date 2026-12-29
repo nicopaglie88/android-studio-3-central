@@ -346,9 +346,10 @@ object DashboardLogic {
 
     /**
      * Rotta di navigazione per blocco: BILANCIO -> Diario (assunte/macro),
-     * Peso -> Andamento (dettaglio/trend; lotto 789, E61/C.11: il tap su
-     * una tessera-dato porta al dettaglio, mai alla schermata di
-     * inserimento — Misura resta dal foglio rapido «+»), Passi e Distanza -> Oggi
+     * Peso -> DETTAGLIO MISURA (lotto 894, scheda n. 6/V4-01, decisione
+     * della principale 2026-12-29: supera la rotta «andamento» del
+     * lotto 789/E61 per questo tap; l'Andamento resta da Salute-Sonno),
+     * Passi e Distanza -> Oggi
      * (sezione ATTIVITA' della Home), allenamento e minuti -> Allenamento,
      * Salute-Sonno -> dettaglio andamento. Rotte gia' gestite dal
      * contenitore (barNavigate), nessuna rotta inventata.
@@ -356,7 +357,7 @@ object DashboardLogic {
     fun tapRouteFor(block: Block): String = when (block) {
         Block.ACTIVE_WORKOUT -> "allenamento"
         Block.BALANCE -> "diario"
-        Block.WEIGHT -> "andamento"
+        Block.WEIGHT -> "misura"
         Block.STEPS -> "oggi"
         Block.DISTANCE -> "oggi"
         Block.ACTIVE_MINUTES -> "allenamento"

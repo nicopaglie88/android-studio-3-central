@@ -3,7 +3,7 @@ import java.io.File
 
 /** Lotto 587: ogni blocco della Dashboard porta al suo dettaglio — mappa rotte pura (Peso->Misura, Passi/Distanza->Oggi, Bilancio->Diario, allenamento/minuti->Allenamento, Salute-Sonno->andamento) e celle Peso/Passi/Distanza toccabili nella schermata. */
 fun main() {
-    check(DashboardLogic.tapRouteFor(DashboardLogic.Block.WEIGHT) == "andamento") { "peso -> andamento (dettaglio, lotto 789 E61)" }
+    check(DashboardLogic.tapRouteFor(DashboardLogic.Block.WEIGHT) == "misura") { "peso -> misura (dettaglio misura, lotto 894 scheda n. 6)" }
     check(DashboardLogic.tapRouteFor(DashboardLogic.Block.STEPS) == "oggi") { "passi -> oggi" }
     check(DashboardLogic.tapRouteFor(DashboardLogic.Block.DISTANCE) == "oggi") { "distanza -> oggi" }
     check(DashboardLogic.tapRouteFor(DashboardLogic.Block.BALANCE) == "diario") { "bilancio -> diario" }
