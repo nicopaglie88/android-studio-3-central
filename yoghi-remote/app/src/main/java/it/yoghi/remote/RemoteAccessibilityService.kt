@@ -70,6 +70,17 @@ class RemoteAccessibilityService : AccessibilityService() {
     // all'istante: il controllo torna a Nicola. Timeout automatico: il
     // telefono non resta mai murato.
     private val mainHandler = Handler(Looper.getMainLooper())
+
+    /**
+     * Remote 3.12: istante dell'ultima uscita di Nicola dal blocco tap
+     * con la pressione lunga 3 s (0 = mai). PollService lo legge per NON
+     * riarmare il blocco automatico nella stessa sessione: l'uscita di
+     * Nicola vince sempre.
+     */
+    @Volatile
+    var tapBlockUserDismissedAt: Long = 0L
+        private set
+
     private var blockView: View? = null
     private var blockParams: WindowManager.LayoutParams? = null
     private var blockAutoHide: Runnable? = null
@@ -77,13 +88,15 @@ class RemoteAccessibilityService : AccessibilityService() {
     fun isTapBlockActive(): Boolean = blockView != null
 
     fun showTapBlock(minutes: Int): Boolean {
-        // Remote 3.10: nessun cancello — l'interruttore in home COMANDA
-        // il blocco (acceso = parte subito), non lo abilita soltanto;
-        // da remoto l'attivazione e' il comando stesso di Nicola.
-        // Remote 3.11 (regola di Nicola, 2026-12-29): una sessione di
-        // blocco dura AL MASSIMO 10 minuti; la funzione resta sempre
-        // disponibile e si toglie solo al bisogno (interruttore, comando
-        // remoto o pulsante a pressione lunga 3 s, che e' LA sicurezza).
+        // Remote 3.12 (semantica di Nicola, 2026-12-29 14:25): questa
+        // funzione mostra il blocco ORA; a decidere QUANDO mostrarlo e'
+        // PollService (automaticamente a inizio sessione, se la funzione
+        // e' abilitata dall'interruttore in home) o il comando remoto
+        // manuale. L'interruttore in home e' solo l'abilitazione.
+        // Un singolo blocco dura AL MASSIMO 10 minuti (tetto di
+        // sicurezza: lo schermo si libera da solo anche a sessione in
+        // corso); l'uscita di Nicola e' il pulsante a pressione lunga
+        // 3 s, che resta LA via di uscita sempre disponibile.
         val minutes = minutes.coerceIn(1, 10)
         val latch = CountDownLatch(1)
         val ok = AtomicReference(false)
@@ -122,6 +135,7 @@ class RemoteAccessibilityService : AccessibilityService() {
                     }
                     val release = Runnable {
                         holdButton.text = "CONTROLLO A NICOLA"
+                        tapBlockUserDismissedAt = System.currentTimeMillis()
                         hideTapBlock()
                     }
                     holdButton.setOnTouchListener { v, ev ->

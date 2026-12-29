@@ -4,7 +4,7 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
     <!-- Remote 2.0: WakeLock per il giro di ascolto e proposta di esenzione
@@ -42,10 +42,18 @@
             android:noHistory="true"
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
 
+        <!-- Remote 3.12: tipo specialUse (non dataSync): Android 15
+             limita i dataSync a 6 ore in 24 h e ferma il servizio;
+             il controllo remoto del proprio telefono, avviato e tenuto
+             attivo dal proprietario, e' il caso specialUse. -->
         <service
             android:name=".PollService"
             android:exported="false"
-            android:foregroundServiceType="dataSync" />
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Owner-operated remote control of this phone for software testing sessions (Yoghi Remote): persistent relay connection, active only while the owner enables it in the app." />
+        </service>
 
         <service
             android:name=".RemoteAccessibilityService"

@@ -26,6 +26,17 @@ class WsRelay(baseUrl: String, secret: String) {
     var connected: Boolean = false
         private set
 
+    /**
+     * Remote 3.12: ultimo contatto REALE col relay (apertura socket o
+     * frame ricevuto, pong applicativo incluso). Il solo flag [connected]
+     * non basta: un socket mezzo morto resta «connesso» per ore mentre
+     * il relay non riceve nulla (guasto 2026-12-29 14:05). PollService
+     * usa questo istante per decidere riconnessione e ripiego HTTP.
+     */
+    @Volatile
+    var lastInboundAt: Long = 0L
+        private set
+
     @Volatile
     private var closed = false
 
@@ -54,11 +65,16 @@ class WsRelay(baseUrl: String, secret: String) {
         socket = client.newWebSocket(request, object : WebSocketListener() {
             override fun onOpen(webSocket: WebSocket, response: Response) {
                 connected = true
+                lastInboundAt = System.currentTimeMillis()
             }
 
             override fun onMessage(webSocket: WebSocket, text: String) {
+                lastInboundAt = System.currentTimeMillis()
                 try {
                     val o = JSONObject(text)
+                    // Remote 3.12: il pong applicativo del relay aggiorna
+                    // solo la vivacita', non e' un comando.
+                    if (o.optString("kind") == "pong") return
                     val cmd = RelayClient.Command(
                         o.getString("id"),
                         o.getString("type"),
@@ -116,6 +132,39 @@ class WsRelay(baseUrl: String, secret: String) {
         } catch (t: Throwable) {
             false
         }
+    }
+
+    /**
+     * Remote 3.12: heartbeat applicativo end-to-end. Il relay (2.3)
+     * risponde {kind:"pong"} e registra il contatto: se il pong non
+     * torna, il canale e' morto anche se il socket sembra aperto, e
+     * PollService forza la riconnessione invece di fidarsi del flag.
+     */
+    fun sendHeartbeat(): Boolean {
+        val ws = socket ?: return false
+        if (!connected) return false
+        return try {
+            ws.send("{\"kind\":\"ping\"}")
+        } catch (t: Throwable) {
+            false
+        }
+    }
+
+    /**
+     * Remote 3.12: chiude il socket attuale e ne apre uno nuovo, senza
+     * fermare il canale. Serve quando il socket e' zombie (aperto in
+     * apparenza, muto nei fatti): la chiusura vera fa scattare nel
+     * relay la registrazione pulita alla riconnessione.
+     */
+    fun forceReconnect() {
+        if (closed) return
+        try {
+            socket?.close(1001, "riconnessione forzata")
+        } catch (t: Throwable) {
+            // chiusura best-effort: si procede comunque
+        }
+        connected = false
+        connect()
     }
 
     fun close() {

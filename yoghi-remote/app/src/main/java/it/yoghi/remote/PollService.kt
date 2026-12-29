@@ -32,6 +32,12 @@ class PollService : Service() {
         /** Letto dal watchdog: true mentre il servizio e' in esecuzione. */
         @Volatile
         var isRunning: Boolean = false
+
+        // Remote 3.12: costanti di sessione/vivacita' (vedi i campi sotto).
+        const val SESSION_GAP_MS = 90_000L
+        const val AUTO_BLOCK_MAX_MS = 600_000L
+        const val HEARTBEAT_EVERY_MS = 45_000L
+        const val CONTACT_STALE_MS = 150_000L
     }
 
     private val running = AtomicBoolean(false)
@@ -46,6 +52,30 @@ class PollService : Service() {
     /** Canale diretto WebSocket (Remote 3.8): creato quando c'e' un codice valido. */
     @Volatile
     private var wsRelay: WsRelay? = null
+
+    // --- Vivacita' del canale (Remote 3.12) ---
+    /** Ultimo heartbeat applicativo inviato sul WebSocket. */
+    private var lastHeartbeatAt: Long = 0L
+
+    // --- Sessione di lavoro e blocco tap automatico (Remote 3.12) ---
+    // Semantica di Nicola (2026-12-29 14:25): l'interruttore BLOCCO TAP
+    // in home e' solo l'ABILITAZIONE della funzione. Il blocco parte da
+    // solo quando Yoghi si collega (inizio sessione: un comando dopo
+    // >= SESSION_GAP_MS di silenzio) e vale per quella sessione; un
+    // singolo blocco dura al massimo 10 minuti e poi lo schermo si
+    // libera anche a sessione in corso, senza disabilitare la funzione
+    // (al collegamento successivo il blocco riparte). Se Nicola esce
+    // con la pressione lunga, il blocco NON viene riarmato nella stessa
+    // sessione. Se il telefono viene bloccato (keyguard), il blocco si
+    // toglie da solo: mai coprire la schermata di sblocco di Nicola.
+    private var sessionStartAt: Long = 0L
+
+    /** Ultimo comando «vero» (status2 escluso: e' sonda di presenza,
+     *  non deve aprire una sessione ne' far partire il blocco). */
+    private var lastRealCommandAt: Long = 0L
+    private var autoBlockOn: Boolean = false
+    private var autoBlockShownAt: Long = 0L
+    private var blockSuppressedThisSession: Boolean = false
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -118,10 +148,30 @@ class PollService : Service() {
             .setOngoing(true)
             .build()
         if (Build.VERSION.SDK_INT >= 34) {
-            startForeground(1, notif, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+            // Remote 3.12: tipo specialUse, NON dataSync — Android 15
+            // limita i dataSync a 6 ore totali in 24 h e poi ferma il
+            // servizio (onTimeout): e' la causa documentata del silenzio
+            // del 2026-12-29 14:05 col Notturno attivo. Il controllo
+            // remoto del proprio telefono e' il caso d'uso specialUse.
+            startForeground(1, notif, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
         } else {
             startForeground(1, notif)
         }
+    }
+
+    /**
+     * Remote 3.12: se il sistema impone comunque il timeout al servizio
+     * in foreground (Android 15+), ci si ferma in modo pulito e VERITIERO
+     * invece di restare «in ascolto» solo sulla carta: stato leggibile in
+     * home e stop automatico marcato, cosi' il watchdog non combatte il
+     * sistema e Nicola sa che serve riaprire l'app.
+     */
+    override fun onTimeout(startId: Int, fgsType: Int) {
+        Prefs.setAutoStopped(this, true)
+        Prefs.setStatus(this, "Fermato dal sistema (limite del servizio in foreground): riapri l'app per riattivare")
+        running.set(false)
+        isRunning = false
+        stopSelf()
     }
 
     private fun loop() {
@@ -156,10 +206,35 @@ class PollService : Service() {
                     wsRelay = WsRelay(url, secret).also { it.start() }
                 }
                 val ws = wsRelay
+                // Vivacita' end-to-end (Remote 3.12): heartbeat applicativo
+                // periodico; se il relay non da' segni di vita oltre la
+                // soglia, il socket e' zombie anche se il flag dice
+                // «connesso»: si forza la riconnessione e nel frattempo
+                // si ripiega sul long-poll (il guasto del 2026-12-29
+                // 14:05 nasceva dal fidarsi del solo flag).
+                val nowMs = System.currentTimeMillis()
+                if (ws != null && ws.connected) {
+                    if (nowMs - lastHeartbeatAt >= HEARTBEAT_EVERY_MS) {
+                        ws.sendHeartbeat()
+                        lastHeartbeatAt = nowMs
+                    }
+                    if (ws.lastInboundAt > 0 && nowMs - ws.lastInboundAt > CONTACT_STALE_MS) {
+                        ws.forceReconnect()
+                    }
+                }
+                val wsUsable = ws?.connected == true &&
+                    (ws.lastInboundAt == 0L || nowMs - ws.lastInboundAt <= CONTACT_STALE_MS)
                 val cmd = ws?.inbox?.poll(1, TimeUnit.SECONDS)
-                    ?: if (ws?.connected == true) null else client.poll()
+                    ?: if (wsUsable) null else client.poll()
+                // Blocco tap automatico di sessione (Remote 3.12): a ogni
+                // giro si riconcilia lo stato voluto con quello reale.
+                reconcileTapBlock(cmd?.type)
                 if (cmd == null) {
-                    Prefs.setStatus(this, "Collegato al relay — in ascolto (${timeNow()})")
+                    Prefs.setStatus(
+                        this,
+                        if (wsUsable) "Collegato al relay — in ascolto (${timeNow()})"
+                        else "Riconnessione al relay in corso… (${timeNow()})"
+                    )
                     sleep(300)
                 } else if (Prefs.wasExecuted(this, cmd.id)) {
                     Prefs.markCommandReceived(this)
@@ -238,6 +313,72 @@ class PollService : Service() {
         val reference = if (last > 0) last else loopStartedAt
         val timeoutMs = Prefs.batteryTimeoutMin(this) * 60_000L
         return System.currentTimeMillis() - reference > timeoutMs
+    }
+
+    /**
+     * Remote 3.12 — blocco tap automatico di sessione (semantica di
+     * Nicola, 2026-12-29 14:25; vedi i campi di sessione). Chiamata a
+     * ogni giro del loop (~1,3 s): riconcilia lo stato voluto con quello
+     * reale senza mai combattere le uscite di Nicola.
+     *
+     * - sessione attiva = ultimo comando entro SESSION_GAP_MS;
+     * - a sessione attiva e funzione abilitata: il blocco si attiva da
+     *   solo, salvo keyguard attivo (mai coprire lo sblocco di Nicola)
+     *   o uscita di Nicola in questa sessione;
+     * - un blocco automatico dura al massimo AUTO_BLOCK_MAX_MS: se la
+     *   finestra si e' chiusa da sola a tempo scaduto, NON si riattiva
+     *   nella stessa sessione (lo schermo si libera anche se Yoghi sta
+     *   ancora lavorando); si riattiva al collegamento successivo;
+     * - a sessione finita il blocco automatico si toglie;
+     * - i comandi manuali block_taps/unblock_taps restano padroni del
+     *   blocco che hanno messo (autoBlockOn=false: qui non si tocca).
+     */
+    private fun reconcileTapBlock(cmdType: String?) {
+        // Un comando vero (non la sonda status2) segna attivita' di
+        // sessione: e' il «collegamento» di cui parla Nicola.
+        if (cmdType != null && cmdType != "status2") {
+            lastRealCommandAt = System.currentTimeMillis()
+        }
+        val svc = RemoteAccessibilityService.instance ?: return
+        val now = System.currentTimeMillis()
+        val lastCmd = lastRealCommandAt
+        val inSession = lastCmd > 0 && now - lastCmd <= SESSION_GAP_MS
+        if (!inSession) {
+            if (autoBlockOn) {
+                svc.hideTapBlock()
+                autoBlockOn = false
+            }
+            sessionStartAt = 0L
+            blockSuppressedThisSession = false
+            return
+        }
+        if (sessionStartAt == 0L) sessionStartAt = lastCmd
+        // Uscita di Nicola con la pressione lunga: registrata dal
+        // servizio di accessibilita'; vale per tutta la sessione.
+        if (svc.tapBlockUserDismissedAt >= sessionStartAt && sessionStartAt > 0) {
+            blockSuppressedThisSession = true
+        }
+        val active = svc.isTapBlockActive()
+        if (autoBlockOn && !active) {
+            // Il blocco automatico e' caduto: se e' scaduto il tetto dei
+            // 10 minuti, in questa sessione non si riattiva piu'.
+            if (now - autoBlockShownAt >= AUTO_BLOCK_MAX_MS - 5_000) {
+                blockSuppressedThisSession = true
+            }
+            autoBlockOn = false
+        }
+        val want = Prefs.isTapBlockEnabled(this) &&
+            !blockSuppressedThisSession &&
+            !DeviceStatus.isKeyguardLocked(this)
+        if (want && !active) {
+            if (svc.showTapBlock(10)) {
+                autoBlockOn = true
+                autoBlockShownAt = now
+            }
+        } else if (!want && active && autoBlockOn) {
+            svc.hideTapBlock()
+            autoBlockOn = false
+        }
     }
 
     /**
@@ -388,8 +529,11 @@ class PollService : Service() {
                 }
                 "unlock_attempt" -> unlockAttempt(svc, p)
                 "block_taps" -> {
-                    // Remote 3.10: nessun cancello — l'interruttore in home
-                    // comanda il blocco stesso, non un permesso separato.
+                    // Remote 3.12: comando manuale dentro la sessione —
+                    // il blocco diventa «manuale» (autoBlockOn=false) e
+                    // la riconciliazione automatica non lo tocca; resta
+                    // il tetto di 10 minuti dentro showTapBlock.
+                    autoBlockOn = false
                     val minutes = p.optInt("minutes", 10)
                     val shown = svc.showTapBlock(minutes)
                     ExecResult(
@@ -400,6 +544,7 @@ class PollService : Service() {
                     )
                 }
                 "unblock_taps" -> {
+                    autoBlockOn = false
                     svc.hideTapBlock()
                     sleep(400)
                     ExecResult(true, "blocco tap rimosso", svc.screenshotBase64Reduced(), null)
@@ -489,6 +634,13 @@ class PollService : Service() {
         o.put("tap_block_enabled", Prefs.isTapBlockEnabled(this))
         o.put("last_key_event", Prefs.lastKeyEvent(this))
         o.put("direct_channel", wsRelay?.connected ?: false)
+        // Remote 3.12: secondi dall'ultimo contatto REALE col relay
+        // (-1 = mai): distingue «connesso» vero da socket zombie.
+        val lastIn = wsRelay?.lastInboundAt ?: 0L
+        o.put(
+            "ws_last_contact_s",
+            if (lastIn > 0) (System.currentTimeMillis() - lastIn) / 1000 else -1
+        )
         val stats = StatsStore.summary(this)
         o.put("yoghi_activations_24h", stats.yoghiActivations)
         o.put("nicola_activations_24h", stats.nicolaActivations)
