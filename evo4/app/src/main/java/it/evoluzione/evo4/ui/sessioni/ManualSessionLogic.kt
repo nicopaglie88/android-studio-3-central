@@ -40,6 +40,14 @@ data class MergedSession(
     val coverage: Double,
     val divergenceNote: String?,
     val effort: EffortAnalysis,
+    /**
+     * Lotto 903 (E90/T6-34): valori veri della sessione automatica
+     * COMBACIANTE (distanza e cadenza media rilevate alla fonte),
+     * popolati solo nel ramo COMBACIA del merge; null altrimenti —
+     * il riepilogo li mostra o dichiara la non-rilevazione, mai li inventa.
+     */
+    val autoDistanceMeters: Double? = null,
+    val autoAvgCadencePerMin: Int? = null,
 ) {
     val durationSec: Long get() = endSec - startSec
 }
@@ -96,6 +104,8 @@ fun mergeManualWithAuto(
             type = manual.type, startSec = manual.startSec, endSec = manual.endSec,
             sources = setOf("MANUALE", "AUTOMATICA"), verdict = MatchVerdict.COMBACIA,
             coverage = coverage, divergenceNote = null, effort = effort,
+            autoDistanceMeters = best.distanceMeters,
+            autoAvgCadencePerMin = best.avgCadencePerMin,
         )
         !typeOk -> MergedSession(
             type = manual.type, startSec = manual.startSec, endSec = manual.endSec,

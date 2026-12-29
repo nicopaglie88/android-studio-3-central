@@ -22,10 +22,9 @@ data class SessionsViewState(
     val emptyText: String?,
 )
 
-private fun hhmm(sec: Long): String {
-    val s = ((sec % 86400) + 86400) % 86400
-    return "%02d:%02d".format(s / 3600, (s % 3600) / 60)
-}
+// Lotto 903 (E90/T6-34): gli orari delle righe usano la sede unica
+// hhmmRome (ManualSquaresLogic, Europe/Rome) — rimossa la formattazione
+// locale da epoca in UTC (fratello dello stesso difetto del banner).
 
 private fun durText(sec: Long): String = "${sec / 60} min"
 
@@ -44,13 +43,13 @@ fun buildSessionsView(
             "monitoraggio mai avviato: qui vedi solo il registro manuale; le sessioni automatiche arrivano solo con il monitoraggio attivo"
     }
     val autoRows = detection?.sessions?.map { s ->
-        "${s.type} ${hhmm(s.startSec)}–${hhmm(s.endSec)} (${durText(s.durationSec)}) · segnali ${s.signals.joinToString("+")} · congruenza: ${s.congruenceNote} · ${effortSummaryText(s.effort)}"
+        "${s.type} ${hhmmRome(s.startSec)}–${hhmmRome(s.endSec)} (${durText(s.durationSec)}) · segnali ${s.signals.joinToString("+")} · congruenza: ${s.congruenceNote} · ${effortSummaryText(s.effort)}"
     } ?: emptyList()
     val discardedRows = detection?.discarded?.map { d ->
-        "candidato scartato ${hhmm(d.startSec)} (${durText(d.durationSec)}): ${d.reason}"
+        "candidato scartato ${hhmmRome(d.startSec)} (${durText(d.durationSec)}): ${d.reason}"
     } ?: emptyList()
     val manualRows = manual.map { m ->
-        "${m.type} ${hhmm(m.startSec)}–${hhmm(m.endSec)} (${durText(m.durationSec)}) · ${verdictText(m)} · ${effortSummaryText(m.effort)}"
+        "${m.type} ${hhmmRome(m.startSec)}–${hhmmRome(m.endSec)} (${durText(m.durationSec)}) · ${verdictText(m)} · ${effortSummaryText(m.effort)}"
     }
     val empty = if (autoRows.isEmpty() && manualRows.isEmpty())
         if (monitoringConnected && !monitoringRunning)

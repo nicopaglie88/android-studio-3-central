@@ -48,9 +48,17 @@ fun squareConfirmText(action: SquareTapAction, tapped: ManualSessionType, state:
     SquareTapAction.BLOCKED_OTHER_ACTIVE -> "Sessione ${state.activeType} in corso: terminala prima di avviare $tapped"
 }
 
-private fun hhmmss(sec: Long): String {
-    val s = ((sec % 86400) + 86400) % 86400
-    return "%02d:%02d".format(s / 3600, (s % 3600) / 60)
+/**
+ * Lotto 903 (E90/T6-34): sede UNICA della formattazione oraria da
+ * epoch-secondi nel pacchetto sessioni — HH:mm in Europe/Rome (DST
+ * gestito da java.time), come la linea Oggi (OggiLineaLogic). Prima
+ * del lotto due sedi formattavano l'epoca in UTC (modulo giorno): banner e
+ * riepilogo mostravano un'ora indietro rispetto all'ora vera.
+ */
+internal fun hhmmRome(sec: Long): String {
+    val local = java.time.Instant.ofEpochSecond(sec)
+        .atZone(java.time.ZoneId.of("Europe/Rome"))
+    return "%02d:%02d".format(local.hour, local.minute)
 }
 
 private fun durationText(sec: Long): String {
@@ -67,11 +75,39 @@ fun liveSessionLines(state: ManualControlState, nowSec: Long): List<String> {
     val start = state.activeStartSec ?: return emptyList()
     return listOf(
         "In corso: ${state.activeType}",
-        "Avviata alle ${hhmmss(start)} · durata finora ${durationText(nowSec - start)}",
+        "Avviata alle ${hhmmRome(start)} · durata finora ${durationText(nowSec - start)}",
         // Lotto 822 (E75, segnalazione di Nicola 2026-12-28 08:04 sullo
         // stato cardio poco chiaro): COME fermarla, detto in facciata.
         "Tocca il quadrato ${state.activeType} per terminarla",
     )
+}
+
+/**
+ * Lotto 903 (E90/T6-34): riga «Passi e velocità» del riepilogo finale,
+ * promessa in sessione dalla forma della scheda n. 12 (lotto 896:
+ * «a fine sessione, dai dati della fonte»). Solo CARDIO/CAMMINATA.
+ * Mostra SOLO i valori veri della sessione automatica combaciante
+ * (cadenza media e distanza rilevate; la velocità media è aritmetica
+ * su quei valori e sulla durata manuale); senza rilevazione, la riga
+ * dichiara onestamente che la fonte non li ha consegnati. Mai numeri
+ * inventati.
+ */
+private fun passiVelocitaLine(m: MergedSession): String? {
+    if (m.type == ManualSessionType.PESI) return null
+    val parts = mutableListOf<String>()
+    m.autoAvgCadencePerMin?.let { parts += "cadenza media $it passi/min" }
+    m.autoDistanceMeters?.let { d ->
+        parts += "distanza ${"%.2f".format(java.util.Locale.ITALIAN, d / 1000.0)} km"
+        if (m.durationSec > 0) {
+            val kmh = d / 1000.0 / (m.durationSec / 3600.0)
+            parts += "velocità media ${"%.1f".format(java.util.Locale.ITALIAN, kmh)} km/h"
+        }
+    }
+    return if (parts.isEmpty()) {
+        "Passi e velocità: non rilevati in questa sessione — la fonte li consegna con la sincronizzazione"
+    } else {
+        "Passi e velocità: " + parts.joinToString(" · ")
+    }
 }
 
 /**
@@ -84,7 +120,8 @@ fun liveSessionLines(state: ManualControlState, nowSec: Long): List<String> {
 fun summaryLines(m: MergedSession): List<String> {
     val lines = mutableListOf<String>()
     lines += "Sessione ${m.type} · durata ${durationText(m.durationSec)}"
-    lines += "Dalle ${hhmmss(m.startSec)} alle ${hhmmss(m.endSec)}"
+    lines += "Dalle ${hhmmRome(m.startSec)} alle ${hhmmRome(m.endSec)}"
+    passiVelocitaLine(m)?.let { lines += it }
     lines += verdictText(m)
     val e = m.effort
     if (e.samples > 0) {

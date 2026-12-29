@@ -40,5 +40,9 @@ fun main() {
     val legacy = buildSessionsView(det, emptyList(), monitoringConnected = true)
     ck382(!legacy.monitoringRunning && legacy.monitoringNote.contains("FERMO"), "default = fermo dichiarato")
 
+    // Lotto 903 (E90/T6-34): orari delle righe in Europe/Rome, non UTC
+    // (sessione 3600-5400 = 01:00-01:30 UTC = 02:00-02:30 Rome CET).
+    ck382(live.autoRows[0].contains("02:00–02:30"), "orario Rome nelle righe: ${live.autoRows[0]}")
+
     println("SessionsView382Check OK")
 }

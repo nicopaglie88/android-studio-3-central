@@ -46,5 +46,31 @@ fun main() {
         EffortAnalysis(0, null, null, listOf(0.0, 0.0, 0.0, 0.0), 0.0))
     check(summaryLines(noHr).any { it.contains("non registrato") }) { "senza campioni: battito dichiarato non registrato" }
 
+    // --- Lotto 903 (E90/T6-34): orari Europe/Rome + riga passi/velocita' ---
+    // Epoca 3600 = 01:00 UTC = 02:00 Europe/Rome (CET): il banner NON
+    // deve piu' mostrare l'ora UTC (difetto del ricollaudo 1104).
+    check(live[1].contains("Avviata alle 02:00")) { "banner in ora locale Rome: ${live[1]}" }
+    val sumNoHr = summaryLines(noHr)
+    check(sumNoHr.any { it.contains("Dalle 01:00 alle 01:30") }) { "finestra riepilogo in Rome: $sumNoHr" }
+    check(sumNoHr.any { it.contains("Passi e velocità: non rilevati in questa sessione") }) {
+        "senza rilevazione: riga passi/velocita' onesta: $sumNoHr" }
+    check(summaryLines(withHr).none { it.contains("Passi e velocità") }) {
+        "PESI: nessuna riga passi/velocita'" }
+    // Merge COMBACIA: i valori veri dell'automatica arrivano nel riepilogo
+    val merged903 = mergeManualWithAuto(
+        ManualSession(ManualSessionType.CARDIO, 3600, 5400),
+        listOf(DetectedSession(
+            type = DetectedSessionType.CORSA, startSec = 3600, endSec = 5400,
+            signals = setOf("CADENZA"), avgCadencePerMin = 110, distanceMeters = 3000.0,
+            effort = EffortAnalysis(0, null, null, listOf(0.0, 0.0, 0.0, 0.0), 0.0),
+            congruence = Congruence.CONGRUENTE, congruenceNote = "congruente")),
+    )!!
+    check(merged903.verdict == MatchVerdict.COMBACIA) { "merge combacia: ${merged903.verdict}" }
+    check(merged903.autoDistanceMeters == 3000.0 && merged903.autoAvgCadencePerMin == 110) {
+        "valori fonte portati nel merge: ${merged903.autoDistanceMeters}/${merged903.autoAvgCadencePerMin}" }
+    val sum903 = summaryLines(merged903)
+    check(sum903.any { it == "Passi e velocità: cadenza media 110 passi/min · distanza 3,00 km · velocità media 6,0 km/h" }) {
+        "riga passi/velocita' coi valori veri: $sum903" }
+
     println("ManualSquares494Check OK: tre quadrati con icone, conferme avvio/stop, blocco dichiarato su altro quadrato, dati in corso, riepilogo solo con dati registrati")
 }
