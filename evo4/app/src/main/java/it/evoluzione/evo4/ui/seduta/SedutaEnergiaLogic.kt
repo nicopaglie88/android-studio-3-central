@@ -232,6 +232,52 @@ fun presuntePesiRicalcolate(
     return session.copy(presunteKcal = result.kcal, presunteTesto = result.testo)
 }
 
+/** MET salvato nel testo presunte Pesi («MET 02054» ecc.); null se assente. */
+private fun storedMetValue(presunteTesto: String): Double? = when {
+    presunteTesto.contains("02055") -> 5.8
+    presunteTesto.contains("02052") -> 5.0
+    presunteTesto.contains("02054") -> 3.5
+    else -> null
+}
+
+/**
+ * Lotto 925 (A6/T6-37, dossier unico — FORNITORE UNICO delle presunte
+ * di seduta): hub Allenamento, Dashboard e dettaglio mostravano DUE
+ * istantanee diverse (salvato alla chiusura contro ricalcolo col peso
+ * corrente del lotto 889: 391 contro 385 kcal sulla stessa seduta).
+ * Qui l'unica sede di lettura: il valore è ancorato all'istantanea di
+ * CHIUSURA (principio lotto 845). Il ricalcolo 889 con la regola
+ * corrente dai set (classe di densità/MET) resta, ma il peso è quello
+ * DI CHIUSURA, ricavato invertendo la formula MET dal valore salvato
+ * (presunteKcal è il Double non arrotondato): classe invariata →
+ * valore salvato; classe cambiata → ricalcolo a peso di chiusura.
+ * Testo non-MET (Cardio Keytel/Fitbit, già congelato alla chiusura):
+ * restituito invariato. Nessun risultato salvato: null.
+ */
+fun presunteUnicaSessione(
+    session: it.evoluzione.evo4.data.model.WorkoutSessionRecord,
+): it.evoluzione.evo4.data.model.WorkoutSessionRecord? {
+    val testo = session.presunteTesto?.takeIf { it.isNotBlank() } ?: return null
+    if (!testo.startsWith("Calorie presunte (MET")) return session
+    val kcal = session.presunteKcal ?: return session
+    val durationMin = sessionDurationMinutes(session) ?: return session
+    val met = storedMetValue(testo) ?: return session
+    if (kcal <= 0 || durationMin <= 0) return session
+    val closureWeightKg = kcal * 200.0 / (met * 3.5 * durationMin)
+    if (closureWeightKg <= 0) return session
+    return presuntePesiRicalcolate(session, closureWeightKg)
+}
+
+/** Testo presunte UNICO della seduta (lotto 925): stessa riga su ogni superficie. */
+fun presunteUnicaTesto(
+    session: it.evoluzione.evo4.data.model.WorkoutSessionRecord,
+): String? = presunteUnicaSessione(session)?.presunteTesto
+
+/** Kcal presunte UNICHE della seduta (lotto 925): stesso numero su ogni superficie. */
+fun presunteUnicaKcal(
+    session: it.evoluzione.evo4.data.model.WorkoutSessionRecord,
+): Double? = presunteUnicaSessione(session)?.presunteKcal
+
 /**
  * Lotto 852 (E78 residuo — presunte CARDIO alla chiusura): con la
  * serie FC per-minuto del canale BLE in app (lotto 851,

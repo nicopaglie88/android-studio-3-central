@@ -5,6 +5,7 @@ import it.evoluzione.evo4.data.model.SessionStatus
 import it.evoluzione.evo4.data.model.WorkoutPlanRecord
 import it.evoluzione.evo4.data.model.WorkoutSessionRecord
 import it.evoluzione.evo4.ui.home.fmtDecIT
+import it.evoluzione.evo4.ui.seduta.presunteUnicaTesto
 import it.evoluzione.evo4.ui.home.fmtIntIT
 import it.evoluzione.evo4.ui.sessioni.ManualSessionType
 import it.evoluzione.evo4.ui.sessioni.MergedSession
@@ -234,7 +235,9 @@ fun pesiDoneRows(row: SessionRow): List<String> {
     rows += "${row.title} · ${s.exercises.size} esercizi · ${row.progressText}"
     row.volumeText?.let { rows += it.replaceFirstChar { c -> c.uppercase() } }
     sessionDurationMinutes(s.startedAt, s.endedAt)?.let { rows += "Durata $it′" }
-    s.presunteTesto?.takeIf { it.isNotBlank() }?.let { rows += it }
+    // Lotto 925 (A6/T6-37): fornitore unico delle presunte di seduta —
+    // stessa riga del dettaglio e della Dashboard (istantanea di chiusura).
+    presunteUnicaTesto(s)?.takeIf { testo -> testo.isNotBlank() }?.let { rows += it }
     return rows
 }
 

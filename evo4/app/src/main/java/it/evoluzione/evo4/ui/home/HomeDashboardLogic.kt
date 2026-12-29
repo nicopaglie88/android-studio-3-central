@@ -4,6 +4,7 @@ import it.evoluzione.evo4.data.model.DayDiary
 import it.evoluzione.evo4.data.model.DaySnapshot
 import it.evoluzione.evo4.data.model.SessionStatus
 import it.evoluzione.evo4.data.model.WorkoutSessionRecord
+import it.evoluzione.evo4.ui.seduta.presunteUnicaKcal
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
@@ -299,7 +300,9 @@ fun dashboardDaySessionRows(
             FreshKind.FRESH,
         ),
     )
-    val saved = done.mapNotNull { it.presunteKcal }
+    // Lotto 925 (A6/T6-37): fornitore unico delle presunte di seduta —
+    // stesso numero di hub e dettaglio (istantanea di chiusura).
+    val saved = done.mapNotNull { session -> presunteUnicaKcal(session) }
     if (saved.isNotEmpty()) {
         rows += DashMetric(
             "Calorie presunte sedute",

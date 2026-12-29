@@ -494,15 +494,11 @@ fun sessionAnalysisLines(
     val weightKg = bodyWeightKg
     val storedTesto = session.presunteTesto
     if (storedTesto != null) {
-        // Lotto 889 (scheda n. 9, decisione principale sullo storico):
-        // per il testo MET Pesi, con peso e durata disponibili, vince
-        // il RICALCOLO deterministico dai set salvati con la regola
-        // corrente (volume singolo-manubrio x2) — un solo numero su
-        // ogni superficie; il testo salvato resta il ripiego.
-        val derivedTesto = if (storedTesto.startsWith("Calorie presunte (MET") &&
-            bodyWeightKg != null && durationMin != null
-        ) presuntePesiRicalcolate(session, bodyWeightKg).presunteTesto else null
-        lines += derivedTesto ?: storedTesto
+        // Lotto 925 (A6/T6-37): il testo viene dal FORNITORE UNICO
+        // (istantanea di chiusura; il ricalcolo 889 con la regola
+        // corrente resta ma col peso di chiusura, non corrente) —
+        // stessa riga di hub e Dashboard, mai un secondo numero.
+        lines += presunteUnicaTesto(session) ?: storedTesto
         val completedRpes = session.exercises.flatMap { it.sets }
             .filter { it.completed }.mapNotNull { it.rpe }
         val sessionRpe = if (completedRpes.isNotEmpty() &&
