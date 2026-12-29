@@ -10,7 +10,11 @@ package it.evoluzione.evo4.ui.home
  *
  * Convenzioni (uniche, I-DAT-05):
  * - Delta = presunte − assunte (positivo = margine ancora disponibile);
- * - obiettivo kcal del Diario = presunte del motore, MAI totali
+ * - obiettivo kcal del Diario = somma Atwater degli obiettivi macro
+ *   di Nicola (P×4 + C×4 + G×9; lotto 904, scheda n. 13, decisione di
+ *   Nicola 2026-12-29 — SUPERAMENTO della vecchia clausola «obiettivo
+ *   = presunte»): le presunte restano la stima del consumo
+ *   (rendimento/confronto), MAI l'obiettivo del Diario e mai totali
  *   Health Connect o totali server (E44/E45);
  * - stati limite (condizione (c)): presunte assenti o ≤ 0 → % kcal
  *   null (N/D onesto, mai 0%); giornata vuota (assunte = 0) con
@@ -27,8 +31,16 @@ data class DayNutritionSummary(
     val proteinG: Double, val carbsG: Double, val fatG: Double,
     val proteinGoalG: Int, val carbsGoalG: Int, val fatGoalG: Int,
 ) {
-    /** % assunte/presunte sui valori non arrotondati; null = N/D. */
+    /** % assunte/presunte sui valori non arrotondati; null = N/D.
+     *  È il RENDIMENTO (consumo previsto), usato dalla Dashboard. */
     val kcalPct: Double? get() = pctOf(intakeKcal, projectedKcal)
+    /** Lotto 904 (scheda n. 13): obiettivo kcal del Diario = Atwater
+     *  degli obiettivi macro (P×4 + C×4 + G×9); coi macro attuali di
+     *  Nicola (200/150/40) vale 1.760 kcal. */
+    val goalKcal: Int get() = proteinGoalG * 4 + carbsGoalG * 4 + fatGoalG * 9
+    /** % assunte/obiettivo-macro sui valori non arrotondati;
+     *  obiettivo 0 (tutti i macro a 0) → null (N/D onesto, lotto 892). */
+    val goalPct: Double? get() = pctOf(intakeKcal, goalKcal.toDouble())
     /** Lotto 892 (E81): obiettivo macro 0 g → % null (N/D onesto),
      *  mai 0% — stessa convenzione delle presunte per kcalPct. */
     val proteinPct: Double? get() = pctOf(proteinG, proteinGoalG.toDouble())

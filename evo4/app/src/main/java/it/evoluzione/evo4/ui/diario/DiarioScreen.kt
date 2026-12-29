@@ -108,8 +108,11 @@ fun DiarioScreen(
                 color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
             state.residualText?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = EvoTokens.SilverDim) }
             // Lotto 886 (scheda n. 2, mockup 37): TESTA DINAMICA —
-            // avanzamento della giornata dal riepilogo unico (885);
-            // senza presunte (motore N/D) la scheda non compare.
+            // avanzamento della giornata dal riepilogo unico (885).
+            // Lotto 904 (scheda n. 13): la testa misura l'avanzamento
+            // verso l'obiettivo dai macro (Atwater); compare anche
+            // senza presunte (motore N/D), sparisce solo con
+            // obiettivo 0 (macro tutti a 0).
             val headSummary = state.daySummary
             val headText = headSummary?.let { diarioHeadText(it) }
             if (headSummary != null && headText != null) {
@@ -124,7 +127,7 @@ fun DiarioScreen(
                     Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp))
                         .background(EvoTokens.SurfaceAlt)) {
                         Box(Modifier.fillMaxWidth(
-                            barFraction(headSummary.kcalPct))
+                            barFraction(headSummary.goalPct))
                             .height(6.dp).clip(RoundedCornerShape(3.dp))
                             .background(EvoTokens.Primary))
                     }
@@ -244,16 +247,23 @@ fun DiarioScreen(
             ) {
                 Text("TOTALE · OBIETTIVI · RENDIMENTO", style = MaterialTheme.typography.labelMedium,
                     color = EvoTokens.Primary, fontWeight = FontWeight.Bold)
-                // Lotto 888: kcalPct ha un getter calcolato (niente
+                // Lotto 888: le % hanno getter calcolati (niente
                 // smart-cast): cattura in locali prima del ramo.
-                val finProj = fin?.projectedKcal
-                val finPct = fin?.kcalPct
-                if (fin != null && finProj != null && finPct != null) {
+                // Lotto 904 (scheda n. 13): la riga principale misura
+                // l'obiettivo dai macro (Atwater); le presunte stanno
+                // sotto, etichettate «consumo previsto» (rendimento).
+                val finGoal = fin?.goalKcal
+                val finPct = fin?.goalPct
+                if (fin != null && finGoal != null && finGoal > 0 && finPct != null) {
                     Text("${fmtIntIT(fin.intakeKcal)} kcal · " +
-                        "obiettivo ${fmtIntIT(finProj)} · " +
+                        "obiettivo ${fmtIntIT(finGoal.toDouble())} · " +
                         "${fmtIntIT(finPct)}%",
                         style = MaterialTheme.typography.titleMedium,
                         color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
+                    diarioPresunteLine(fin)?.let {
+                        Text(it, style = MaterialTheme.typography.bodyMedium,
+                            color = EvoTokens.SilverDim)
+                    }
                     listOf(
                         Triple("Proteine", macroSummaryLine("Proteine", fin.proteinG, fin.proteinGoalG, fin.proteinPct) to fin.proteinPct, fin.proteinAmber),
                         Triple("Carboidrati", macroSummaryLine("Carboidrati", fin.carbsG, fin.carbsGoalG, fin.carbsPct) to fin.carbsPct, fin.carbsAmber),

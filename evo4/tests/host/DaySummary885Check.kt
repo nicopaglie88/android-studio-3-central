@@ -9,14 +9,21 @@ fun main() {
     val s = buildDaySummary(2412.0, 4060.0, MacroValues(148.0, 260.0, 75.0), MacroGoals(200, 325, 80))
     check(s.deltaKcal == 1648.0) { "Delta deve essere presunte-assunte: ${s.deltaKcal}" }
     check(kotlin.math.abs((s.kcalPct ?: -1.0) - 2412.0 / 4060.0 * 100.0) < 1e-9) { "% kcal non arrotondata: ${s.kcalPct}" }
-    check(diarioHeadText(s) == "2.412 di 4.060 kcal · 59%") { "testa: ${diarioHeadText(s)}" }
+    // Lotto 904 (scheda n. 13): la testa Diario misura l'obiettivo dai
+    // macro (200/325/80 → 800+1300+720 = 2.820), non piu' le presunte.
+    check(s.goalKcal == 2820) { "goalKcal Atwater: ${s.goalKcal}" }
+    check(diarioHeadText(s) == "2.412 di 2.820 kcal · 86%") { "testa: ${diarioHeadText(s)}" }
     check(diarioDeltaLine(s) == "Delta (presunte − assunte) +1.648 kcal") { "delta line: ${diarioDeltaLine(s)}" }
     // Guardia Dashboard (e): la formula Dashboard storica coincide.
     check(s.deltaKcal == 4060.0 - 2412.0) { "guardia Dashboard" }
     // Stati limite (c): presunte assenti → % null (N/D), Delta null.
     val nd = buildDaySummary(500.0, null, MacroValues(10.0, 10.0, 10.0), MacroGoals(170, 275, 80))
     check(nd.kcalPct == null && nd.deltaKcal == null) { "N/D onesto" }
-    check(diarioHeadText(nd) == null && diarioDeltaLine(nd) == null) { "testa/delta null senza presunte" }
+    // Lotto 904: senza presunte il Delta resta null (rendimento N/D)
+    // ma la testa compare: l'obiettivo dai macro esiste (170/275/80
+    // → 2.780) anche col motore N/D.
+    check(diarioDeltaLine(nd) == null && diarioPresunteLine(nd) == null) { "delta/presunte null senza presunte" }
+    check(diarioHeadText(nd) == "500 di 2.500 kcal · 20%") { "testa senza presunte: ${diarioHeadText(nd)}" }
     // Giornata vuota: assunte 0 → % 0, Delta = intere presunte.
     val empty = buildDaySummary(0.0, 4060.0, MacroValues(0.0, 0.0, 0.0), MacroGoals(170, 275, 80))
     check(empty.kcalPct == 0.0 && empty.deltaKcal == 4060.0) { "giornata vuota" }

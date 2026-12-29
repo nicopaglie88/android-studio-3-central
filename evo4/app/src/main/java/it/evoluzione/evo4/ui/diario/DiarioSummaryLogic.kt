@@ -10,16 +10,24 @@ import it.evoluzione.evo4.ui.home.fmtIntIT
  * funzioni sono spostate qui a testo e comportamento invariati.
  */
 
-/** Testa: «2.412 di 4.060 kcal · 59%» — % sui valori non arrotondati,
- *  arrotondata solo qui in visualizzazione; null senza presunte. */
+/** Testa: «2.412 di 1.760 kcal · 59%» — obiettivo = somma Atwater
+ *  degli obiettivi macro (lotto 904, scheda n. 13); % sui valori non
+ *  arrotondati, arrotondata solo qui in visualizzazione; null solo se
+ *  l'obiettivo è 0 (tutti i macro a 0 = N/D onesto). */
 fun diarioHeadText(s: DayNutritionSummary): String? {
-    val pct = s.kcalPct ?: return null
-    val proj = s.projectedKcal ?: return null
-    return "${fmtIntIT(s.intakeKcal)} di ${fmtIntIT(proj)} kcal · ${fmtIntIT(pct)}%"
+    val pct = s.goalPct ?: return null
+    return "${fmtIntIT(s.intakeKcal)} di ${fmtIntIT(s.goalKcal.toDouble())} kcal · ${fmtIntIT(pct)}%"
 }
 
-/** Riga esplicativa della testa (mockup 37): l'obiettivo si muove. */
-fun diarioHeadNote(): String = "Obiettivo automatico: presunte di oggi (BMR + attività)"
+/** Riga esplicativa della testa: da dove viene l'obiettivo (904). */
+fun diarioHeadNote(): String =
+    "Obiettivo dai tuoi obiettivi macro (proteine ×4 · carboidrati ×4 · grassi ×9)"
+
+/** Riga rendimento del blocco finale (lotto 904): le presunte sono la
+ *  stima del consumo previsto, etichettata come tale — mai obiettivo.
+ *  Null senza presunte (motore N/D). */
+fun diarioPresunteLine(s: DayNutritionSummary): String? =
+    s.projectedKcal?.let { "Presunte (consumo previsto) ${fmtIntIT(it)} kcal" }
 
 /** Riga macro del blocco finale: «Proteine 148 di 200 g · 74%»;
  *  pct null (obiettivo 0 g, lotto 892/E81) → «· N/D», mai 0%. */

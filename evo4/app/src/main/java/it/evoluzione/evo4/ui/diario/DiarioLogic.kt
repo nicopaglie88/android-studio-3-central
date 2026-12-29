@@ -411,7 +411,8 @@ fun buildDiario(date: String, diary: DayDiary, requirementKcal: Double?,
                 "dall'app, dalla chat collegata: qui trovi i pasti " +
                 "registrati, appena arrivano.",
             buildMealSlots(diary), dayTotalsText(diary),
-            calorieGoalText = calorieGoalText(diary.totalCaloriesKcal, requirementKcal),
+            calorieGoalText = calorieGoalText(diary.totalCaloriesKcal,
+                daySummary885.goalKcal.toDouble()),
             daySummary = daySummary885)
     }
     val totals = "${meals.size} pasti · ${fmtIntIT(diary.totalCaloriesKcal)} kcal · " +
@@ -420,12 +421,17 @@ fun buildDiario(date: String, diary: DayDiary, requirementKcal: Double?,
     // l'intero obiettivo gia' in testata (consumate/obiettivo) — doppione
     // muto; compare solo col primo pasto registrato.
     // Lotto 863 (E77 voce 3): «Restano ~... kcal» — via il gergo
-    // tecnico precedente; valore e regola di comparsa invariati.
-    val residual = requirementKcal?.takeIf { diary.totalCaloriesKcal > 0.0 }?.let {
-        "Restano ~${fmtIntIT(diary.residualKcal(it))} kcal"
+    // tecnico precedente; regola di comparsa invariata.
+    // Lotto 904 (scheda n. 13): il residuo è verso l'OBIETTIVO del
+    // Diario, che ora è la somma Atwater dei macro (goalKcal del
+    // riepilogo unico), non più verso le presunte; obiettivo 0 →
+    // nessun residuo (N/D onesto).
+    val residual = daySummary885.goalKcal.takeIf { it > 0 && diary.totalCaloriesKcal > 0.0 }?.let {
+        "Restano ~${fmtIntIT(diary.residualKcal(it.toDouble()))} kcal"
     }
     return DiarioState(date, meals, "Oggi ${fmtIntIT(diary.totalCaloriesKcal)} kcal", totals, residual, null,
         buildMealSlots(diary), dayTotalsText(diary),
-        calorieGoalText = calorieGoalText(diary.totalCaloriesKcal, requirementKcal),
+        calorieGoalText = calorieGoalText(diary.totalCaloriesKcal,
+            daySummary885.goalKcal.toDouble()),
         daySummary = daySummary885)
 }
