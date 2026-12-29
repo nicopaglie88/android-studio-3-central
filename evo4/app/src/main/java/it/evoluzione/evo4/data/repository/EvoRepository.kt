@@ -497,7 +497,7 @@ class EvoRepository(
             .toSortedMap()
             .map { (date, records) -> DaySnapshot.from(records, date) }
 
-    /** Numero totale di pasti locali (conteggio reale per l'inventario Cancellazione). */
+    /** Numero totale di pasti locali (conteggio reale). */
     suspend fun mealCount(): Int = foodDao.mealCount()
 
     /** Storico pesate (date, kg) crescente per data, da TUTTI i record locali weight_kg. */

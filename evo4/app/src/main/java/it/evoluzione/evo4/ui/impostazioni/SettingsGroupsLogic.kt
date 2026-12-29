@@ -70,7 +70,6 @@ val SettingsGroupsSpec: List<SettingsGroupSpec> = listOf(
     )),
     SettingsGroupSpec("dati_storici", "Dati e storici", "P1-38", listOf(
         SettingsEntrySpec("storici", "Storici misure, pasti e allenamenti"),
-        SettingsEntrySpec("cancellazione", "Cancellazione guidata con annullamento"),
     )),
     SettingsGroupSpec("backup_export_offline", "Backup, export, offline", "P1-39", listOf(
         SettingsEntrySpec("backup", "Backup completo"),

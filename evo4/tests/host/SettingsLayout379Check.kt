@@ -6,12 +6,12 @@ fun main() {
     check(l.complete) { "partizione incompleta" }
     check(l.dailyGroups.map { it.id } == listOf("aspetto_accessibilita", "obiettivi_calcoli")) { "quotidiani: ${l.dailyGroups.map { it.id }}" }
     check(l.otherGroups.size == 5 && l.dailyGroups.size == 2) { "gruppi ${l.dailyGroups.size}/${l.otherGroups.size}" }
-    check(l.dailyEntries + l.otherEntries == l.totalEntries && l.totalEntries == 23) { "voci ${l.dailyEntries}+${l.otherEntries}!=${l.totalEntries}" }
-    check(l.otherHeaderText == "Altre impostazioni (17 voci)") { l.otherHeaderText }
+    check(l.dailyEntries + l.otherEntries == l.totalEntries && l.totalEntries == 22) { "voci ${l.dailyEntries}+${l.otherEntries}!=${l.totalEntries}" }
+    check(l.otherHeaderText == "Altre impostazioni (16 voci)") { l.otherHeaderText }
     val full = buildSettingsGroupsState(emptyList())
     check(dailyGroupResults(l, full.groups).size == 2)
     check(otherGroupResults(l, full.groups).size == 5)
-    check(dailyGroupResults(l, full.groups).flatMap { it.entries }.size + otherGroupResults(l, full.groups).flatMap { it.entries }.size == 23)
+    check(dailyGroupResults(l, full.groups).flatMap { it.entries }.size + otherGroupResults(l, full.groups).flatMap { it.entries }.size == 22)
     // leggibilita': testi accorciati
     val imp = buildImpostazioni(EvoSettings())
     check(imp.noteText.length <= 60) { imp.noteText }

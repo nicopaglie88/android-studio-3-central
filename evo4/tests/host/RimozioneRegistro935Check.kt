@@ -16,7 +16,7 @@ fun main() {
     check(s.entries.none { routeFor(it) == "registro" }) {
         "rotta registro ancora presente nel catalogo Altro"
     }
-    check(s.entries.size == 33) { "catalogo Altro atteso a 33 voci dopo le rimozioni fino al lotto 937: ${s.entries.size}" }
+    check(s.entries.size == 32) { "catalogo Altro atteso a 32 voci dopo le rimozioni fino al lotto 938: ${s.entries.size}" }
     check(s.entries.map { it.label }.take(3) == listOf("Evoluzione", "Storici", "Impostazioni")) {
         "testa del catalogo invariata: ${s.entries.map { it.label }.take(3)}"
     }
@@ -24,6 +24,6 @@ fun main() {
     check("registro" !in settingsIds) {
         "voce registro ancora nella struttura Impostazioni: $settingsIds"
     }
-    check(settingsIds.size == 23) { "struttura Impostazioni attesa a 23 voci dopo le rimozioni fino al lotto 937: ${settingsIds.size}" }
+    check(settingsIds.size == 22) { "struttura Impostazioni attesa a 22 voci dopo le rimozioni fino al lotto 938: ${settingsIds.size}" }
     println("RimozioneRegistro935Check OK")
 }

@@ -16,7 +16,7 @@ fun main() {
     check(s.entries.none { routeFor(it) == "notifiche" }) {
         "rotta notifiche ancora presente nel catalogo Altro"
     }
-    check(s.entries.size == 33) { "catalogo Altro atteso a 33 voci dopo la rimozione: ${s.entries.size}" }
+    check(s.entries.size == 32) { "catalogo Altro atteso a 32 voci dopo la rimozione: ${s.entries.size}" }
     check(s.entries.map { it.label }.take(3) == listOf("Evoluzione", "Storici", "Impostazioni")) {
         "testa del catalogo invariata: ${s.entries.map { it.label }.take(3)}"
     }
@@ -24,8 +24,8 @@ fun main() {
         "gruppo notifiche ancora nella struttura Impostazioni: ${SettingsGroupsSpec.map { it.id }}"
     }
     check(SettingsGroupsSpec.size == 7) { "gruppi Impostazioni attesi a 7 dopo la rimozione: ${SettingsGroupsSpec.size}" }
-    check(SettingsGroupsSpec.sumOf { it.entries.size } == 23) {
-        "voci struttura Impostazioni attese a 23 dopo la rimozione: ${SettingsGroupsSpec.sumOf { it.entries.size }}"
+    check(SettingsGroupsSpec.sumOf { it.entries.size } == 22) {
+        "voci struttura Impostazioni attese a 22 dopo le rimozioni fino al lotto 938: ${SettingsGroupsSpec.sumOf { it.entries.size }}"
     }
     check("notifiche" !in DailySettingsGroupIds) {
         "notifiche ancora tra i gruppi quotidiani: $DailySettingsGroupIds"

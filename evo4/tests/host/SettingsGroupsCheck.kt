@@ -22,17 +22,17 @@ fun main() {
     check(SettingsGroupsSpec.size == 7) { "sette gruppi dichiarati P1-35" }
     check(SettingsGroupsSpec.map { it.checklistId } == listOf("P1-36", "P1-37", "P1-38", "P1-39", "P1-40", "P1-41", "P1-43")) { "gruppi in sequenza P1-36..P1-43" }
     val allKeys = SettingsGroupsSpec.flatMap { g -> g.entries.map { "${g.id}/${it.id}" } }
-    check(allKeys.size == 23 && allKeys.toSet().size == 23) { "23 voci di struttura, id univoci: ${allKeys.size}" }
+    check(allKeys.size == 22 && allKeys.toSet().size == 22) { "22 voci di struttura, id univoci: ${allKeys.size}" }
 
     val fullDeclared = allKeys.map { it to SettingsEntryState.CONFIGURED }
     val full = buildSettingsGroupsState(fullDeclared)
-    check(full.complete && full.declaredEntries == 23 && full.undeclaredEntries.isEmpty() && full.unknownEntryIds == 0 && full.duplicateEntryIds == 0) { "scenario completo: ${full.statusText}" }
+    check(full.complete && full.declaredEntries == 22 && full.undeclaredEntries.isEmpty() && full.unknownEntryIds == 0 && full.duplicateEntryIds == 0) { "scenario completo: ${full.statusText}" }
 
     val partial = buildSettingsGroupsState(listOf(
         "obiettivi_calcoli/obiettivi" to SettingsEntryState.CONFIGURED,
         "account_sicurezza/blocco_app" to SettingsEntryState.DEFAULT,
     ))
-    check(!partial.complete && partial.declaredEntries == 2 && partial.undeclaredEntries.size == 21 && partial.statusText.contains("voci senza stato")) { "parziale onesto: ${partial.statusText}" }
+    check(!partial.complete && partial.declaredEntries == 2 && partial.undeclaredEntries.size == 20 && partial.statusText.contains("voci senza stato")) { "parziale onesto: ${partial.statusText}" }
     check(partial.groups.first { it.group.id == "app_aggiornamenti" }.entries.all { it.state == null && it.statusText.contains("stato non impostato") }) { "gruppo senza dichiarazioni: voci mai presunte" }
 
     val mixed = buildSettingsGroupsState(listOf(
@@ -45,10 +45,10 @@ fun main() {
     check(mixed.groups.first { it.group.id == "account_sicurezza" }.entries.first { it.entry.id == "accesso" }.state == SettingsEntryState.CONFIGURED) { "vale la prima dichiarazione" }
 
     val empty = buildSettingsGroupsState(emptyList())
-    check(!empty.complete && empty.declaredEntries == 0 && empty.undeclaredEntries.size == 23) { "vuoto onesto: nessuna voce presunta" }
+    check(!empty.complete && empty.declaredEntries == 0 && empty.undeclaredEntries.size == 22) { "vuoto onesto: nessuna voce presunta" }
 
     val searchAll = searchSettingsGroups("  ", fullDeclared)
-    check(searchAll.groups.size == 7 && searchAll.matchedEntries == 23) { "ricerca vuota = struttura intera" }
+    check(searchAll.groups.size == 7 && searchAll.matchedEntries == 22) { "ricerca vuota = struttura intera" }
     val searchGroup = searchSettingsGroups("ASPETTO", fullDeclared)
     check(searchGroup.groups.size == 1 && searchGroup.groups[0].group.id == "aspetto_accessibilita" && searchGroup.matchedEntries == 3) { "titolo gruppo corrispondente = gruppo intero: ${searchGroup.statusText}" }
     val searchEntry = searchSettingsGroups("delta", fullDeclared)
@@ -65,7 +65,7 @@ fun main() {
     check(parseEntryStates("fonti_autorizzazioni/fitbit|CONFIGURED") == listOf("fonti_autorizzazioni/google_health" to SettingsEntryState.CONFIGURED)) { "alias legacy: stato salvato come fitbit riletto come google_health, mai perso" }
     check(allKeys.contains("fonti_autorizzazioni/google_health") && !allKeys.contains("fonti_autorizzazioni/fitbit")) { "struttura: voce google_health presente, fitbit legacy fuori struttura" }
 
-    println("SettingsGroupsCheck OK: sette gruppi P1-35 in sequenza P1-36..P1-43 (senza P1-42 Notifiche, rimossa lotto 937) con 23 voci di struttura, stato per voce solo dichiarato e non dichiarato mai presunto, id sconosciuti e duplicati rifiutati conteggiati con prima dichiarazione che vale, ricerca su titolo gruppo intero o singole voci con risultato vuoto dichiarato e mai voci inventate, persistenza roundtrip/tollerante")
+    println("SettingsGroupsCheck OK: sette gruppi P1-35 in sequenza P1-36..P1-43 (senza P1-42 Notifiche, rimossa lotto 937) con 22 voci di struttura, stato per voce solo dichiarato e non dichiarato mai presunto, id sconosciuti e duplicati rifiutati conteggiati con prima dichiarazione che vale, ricerca su titolo gruppo intero o singole voci con risultato vuoto dichiarato e mai voci inventate, persistenza roundtrip/tollerante")
 
     // --- Passo 166: stato schermata Gruppi Impostazioni ---
     var declared = emptyList<Pair<String, SettingsEntryState>>()
@@ -84,7 +84,7 @@ fun main() {
     val ui = buildSettingsGroupsUiState("delta", declared)
     check(!ui.realSettingsConnected && ui.groups.declaredEntries == 1 && ui.search.matchedEntries == 1 && ui.search.groups[0].entries[0].entry.id == "delta") { "stato schermata derivato dai soli dati dichiarati, ricerca applicata, impostazioni reali dichiarate non collegate: ${ui.statusText}" }
     val uiEmpty = buildSettingsGroupsUiState("", emptyList())
-    check(uiEmpty.groups.declaredEntries == 0 && uiEmpty.search.matchedEntries == 23 && !uiEmpty.groups.complete) { "stato schermata vuoto onesto: nessuna voce presunta" }
+    check(uiEmpty.groups.declaredEntries == 0 && uiEmpty.search.matchedEntries == 22 && !uiEmpty.groups.complete) { "stato schermata vuoto onesto: nessuna voce presunta" }
 
     val store = MemGroupsStore()
     val persisted = persistSettingsGroupsData(store, "backup", declared)
