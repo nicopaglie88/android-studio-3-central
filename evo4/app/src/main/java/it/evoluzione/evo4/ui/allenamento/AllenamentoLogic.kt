@@ -78,6 +78,11 @@ data class AllenamentoState(
     /** Lotto 908 (E93, scheda n. 15): ultime sedute Cardio/Camminata dal
      *  canale sessioni (MergedSession), righe distinte dalle Pesi. */
     val recentActivity: List<RecentActivityRow> = emptyList(),
+    /** Lotto 909 (correzione CI del 908): apertura dell'analisi di una
+     *  seduta attività — NELLO STATO, non come parametro di
+     *  AllenamentoScreen: un parametro nuovo cambia la firma e invalida
+     *  la baseline detekt (stesso schema del lotto 896, CI 1099). */
+    val onOpenActivity: ((MergedSession) -> Unit)? = null,
 )
 
 /**
@@ -372,7 +377,10 @@ fun buildAllenamento(input: AllenamentoInput): AllenamentoState {
     // Lotto 908 (E93): sedute Cardio/Camminata dal canale sessioni.
     val recentActivity = recentActivityRows(input.closedMerged)
 
-    val emptyText = if (input.plans.isEmpty() && active == null && drafts.isEmpty() && recent.isEmpty() && recentActivity.isEmpty())
+    // Lotto 909: condizione in due passi sotto la soglia detekt
+    // ComplexCondition (la forma a 5 termini del 908 ha fallito la CI).
+    val noSessions = drafts.isEmpty() && recent.isEmpty() && recentActivity.isEmpty()
+    val emptyText = if (input.plans.isEmpty() && active == null && noSessions)
         "Nessuna scheda e nessuna seduta su questo telefono: le schede si creano qui, le sedute restano su questo telefono"
     else null
 

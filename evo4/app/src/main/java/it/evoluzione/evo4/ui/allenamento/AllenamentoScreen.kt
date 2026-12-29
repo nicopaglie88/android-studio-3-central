@@ -51,8 +51,6 @@ fun AllenamentoScreen(
     /** Lotto 823 (E75): TAP su seduta recente = dettaglio/analisi; pressione lunga = cancellazione (spec. Nicola 08:03 + 08:08). */
     onOpenSession: (sessionId: String) -> Unit = {},
     onDeleteSession: (sessionId: String) -> Unit = {},
-    /** Lotto 908 (E93): TAP su seduta Cardio/Camminata recente = sua analisi (riepilogo sessione esistente). */
-    onOpenMergedSession: (it.evoluzione.evo4.ui.sessioni.MergedSession) -> Unit = {},
     onEditPlans: () -> Unit = {},
     manualControl: it.evoluzione.evo4.ui.sessioni.ManualControlState? = null,
     sessionsView: it.evoluzione.evo4.ui.sessioni.SessionsViewState? = null,
@@ -536,7 +534,7 @@ fun AllenamentoScreen(
                 state.recentActivity.forEach { row ->
                     Column(
                         Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.Surface)
-                            .clickable { onOpenMergedSession(row.merged) }
+                            .clickable { state.onOpenActivity?.invoke(row.merged) }
                             .padding(AppDensity.CARD_PADDING_DP.dp),
                     ) {
                         Text(row.dateText, style = MaterialTheme.typography.labelLarge.copy(fontSize = AppDensity.BACK_LABEL_SP.sp), color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
