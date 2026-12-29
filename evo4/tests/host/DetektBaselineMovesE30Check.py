@@ -45,7 +45,6 @@ extracted = {
     "PersonalRecordsWiring.kt": ["createMisurePersViewModel", "createPianificazioneViewModel"],
     "AnalysisHealthWiring.kt": ["createWeightLossViewModel", "createChartsViewModel", "createHcGranularityViewModel", "createHcHistorySyncViewModel", "createFreshnessViewModel"],
     "SessionWiring.kt": ["createManualSessionViewModel", "createSessionMonitorViewModel"],
-    "FoodChatWiring.kt": ["createFoodChatViewModel"],
     "FoodToolsWiring.kt": ["createCardioViewModel", "createOcrViewModel", "createOcrLabelViewModel", "createBarcodeViewModel"],
     "AccountAuthWiring.kt": ["createAccountViewModel"],
     "SettingsWiring.kt": ["createImpostazioniViewModel", "createSettingsGroupsViewModel"],
@@ -65,14 +64,17 @@ for fname, symbols in extracted.items():
 # del fetcher Gemini estratti da MainActivity col lotto 765 erano coperti
 # dalle voci MainActivity.kt$MainActivity$e:; in FoodChatWiring.kt
 # (top-level) risultano NUOVI per detekt -> 3 voci ri-ancorate col 772.
+# Lotto 947: FoodChatWiring.kt RIMOSSO (guscio foodchat) — le sue voci
+# eccezione sono uscite dalla baseline col file; il controllo storico
+# del lotto 772 qui sotto e' sostituito dalla verifica di assenza.
 for exc_id in (
     "SwallowedException:FoodChatWiring.kt$e: Exception",
     "SwallowedException:FoodChatWiring.kt$e: SocketTimeoutException",
     "TooGenericExceptionCaught:FoodChatWiring.kt$e: Exception",
 ):
     check(
-        exc_id in baseline,
-        f"baseline detekt: voce eccezione {exc_id} assente (ri-ancoraggio lotto 772, lezione CI 1005)",
+        exc_id not in baseline,
+        f"baseline detekt: voce eccezione {exc_id} ancora presente dopo la rimozione di FoodChatWiring (lotto 947)",
     )
 # Regola generale: un file estratto E30 che contiene catch deve avere
 # almeno una voce-eccezione ancorata a se' in baseline; se un'estrazione
@@ -120,13 +122,7 @@ check(
 # (b) in TUTTI i file estratti E30 nessun catch con tipo qualificato.
 import re as _re775
 
-fcw_src = (main_dir / "FoodChatWiring.kt").read_text()
-check(
-    "import java.net.SocketTimeoutException" in fcw_src
-    and "catch (e: SocketTimeoutException)" in fcw_src
-    and "catch (e: java.net.SocketTimeoutException)" not in fcw_src,
-    "FoodChatWiring: catch SocketTimeoutException non in forma corta con import (ID baseline non corrispondente, lezione CI 1006/1007)",
-)
+# Lotto 947: FoodChatWiring.kt rimosso — resta solo la regola (b) sui file estratti.
 for fname in extracted:
     src = main_dir / fname
     if src.exists():
@@ -146,17 +142,8 @@ for fname in extracted:
 # ComplexCondition in baseline per la condizione Gemini; il sorgente
 # contiene l'estrazione e non la condizione a 4 clausole.
 check(
-    "onToggleGeminiConfirm: (Int) -&gt; Unit = {}" in baseline,
-    "baseline detekt: FoodChatCard non ancorata alla firma corrente (parametro onToggleGeminiConfirm del lotto 796 assente, lezione CI 1022/1023)",
-)
-check(
-    "onFoodChatToggleGeminiConfirm: (Int) -&gt; Unit = {}" in baseline,
-    "baseline detekt: DiarioScreen non ancorata alla firma corrente (parametro onFoodChatToggleGeminiConfirm del lotto 796 assente, lezione CI 1022/1023)",
-)
-check(
-    baseline.count("onToggleGeminiConfirm: (Int)") == 2
-    and baseline.count("onFoodChatToggleGeminiConfirm: (Int)") == 2,
-    "baseline detekt: attese esattamente 2 occorrenze per parametro spunta Gemini (LongMethod+LongParameterList per ciascuna schermata)",
+    "onToggleGeminiConfirm" not in baseline and "onFoodChat" not in baseline,
+    "baseline detekt: parametri foodchat ancora presenti dopo la rimozione del guscio (lotto 947)",
 )
 check(
     "ComplexCondition:FoodChatLogic.kt$line.saveToDb" not in baseline
@@ -186,113 +173,31 @@ check(
     "FoodChatLogic: condizione Gemini a 4 clausole tornata in buildChatMeal (ComplexCondition, lezione CI 1022/1023)",
 )
 
-# Lotto 813 (riparazione CI su 810/811, run 52233450232 e 52233784117):
-# il lotto 810 ha aggiunto onInsertLine a FoodChatCard e
-# onFoodChatInsertLine a DiarioScreen e ha aggiornato il commento di
-# onToggleGeminiConfirm, SENZA ri-ancorare i 4 ID baseline -> detekt
-# FAILURE con 4 weighted issues (stessa classe di 798/799). Regole:
-# gli ID correnti coi parametri 810 devono esserci (2 occorrenze per
-# parametro: LongMethod+LongParameterList), il commento corrente 810
-# deve essere in baseline, le forme stantie pre-810 assenti.
+# Lotto 813/819 (storico): le ancore sulle firme FoodChatCard/DiarioScreen
+# coi parametri foodchat sono SUPERATE dal lotto 947 (guscio rimosso):
+# resta la regola di assenza totale dei parametri foodchat in baseline.
 check(
-    baseline.count("onInsertLine: (Int)") == 2,
-    "baseline detekt: FoodChatCard non ancorata alla firma corrente (parametro onInsertLine del lotto 810 assente, lezione CI su 810/811)",
-)
-check(
-    baseline.count("onFoodChatInsertLine: (Int, String)") == 2,
-    "baseline detekt: DiarioScreen non ancorata alla firma corrente (parametro onFoodChatInsertLine del lotto 810 assente, lezione CI su 810/811)",
-)
-check(
-    "RIMOSSA dalla facciata nel lotto 810 (E71); parametro conservato" in baseline,
-    "baseline detekt: commento corrente del lotto 810 su onToggleGeminiConfirm assente (firma FoodChatCard stantia)",
-)
-check(
-    "onToggleGeminiConfirm: (Int) -&gt; Unit = {}, // Lotto 767" not in baseline,
-    "baseline detekt: forma stantia pre-810 di FoodChatCard ancora presente (onToggleGeminiConfirm seguito dal commento Lotto 767)",
-)
-check(
-    "onFoodChatToggleGeminiConfirm: (Int) -&gt; Unit = {}, onFoodChatRetryGemini" not in baseline,
-    "baseline detekt: forma stantia pre-810 di DiarioScreen ancora presente (onFoodChatInsertLine assente)",
+    "onInsertLine" not in baseline and "onRemovePersonalFood" not in baseline,
+    "baseline detekt: parametri del guscio foodchat ancora presenti (lotto 947)",
 )
 
-# Lotto 819 (riparazione CI 52244145021/52244216598 su 816/817):
-# il lotto 816 ha aggiunto onRemovePersonalFood/onUpdatePersonalFood a
-# FoodChatCard e onFoodChatRemovePersonalFood/onFoodChatUpdatePersonalFood
-# a DiarioScreen, e removePersonalFood/updatePersonalFood a
-# FoodChatViewModel, SENZA ri-ancorare la baseline -> detekt FAILURE con
-# 5 weighted issues (4 ID stantii + TooManyFunctions nuovo 25/25),
-# terza recidiva della classe (798/799, 812/813). Regole: gli ID
-# correnti coi parametri 816 devono esserci (2 occorrenze per parametro:
-# LongMethod+LongParameterList per ciascuna schermata), le forme
-# stantie pre-816 assenti, la voce TooManyFunctions del ViewModel
-# ancorata, conteggio totale ID = 277 (276 + TooManyFunctions nuova,
-# dichiarato nel manifesto 818-819).
+# Lotto 819 (storico): superato dal lotto 947 come il blocco 813.
+
 check(
-    baseline.count("onRemovePersonalFood: (String)") == 2,
-    "baseline detekt: FoodChatCard non ancorata alla firma corrente (parametro onRemovePersonalFood del lotto 816 assente, lezione CI su 816/817)",
-)
-check(
-    baseline.count("onUpdatePersonalFood: (String, Double?, Double?, Double?, Double?)") == 2,
-    "baseline detekt: FoodChatCard non ancorata alla firma corrente (parametro onUpdatePersonalFood del lotto 816 assente, lezione CI su 816/817)",
-)
-check(
-    baseline.count("onFoodChatRemovePersonalFood: (String)") == 2,
-    "baseline detekt: DiarioScreen non ancorata alla firma corrente (parametro onFoodChatRemovePersonalFood del lotto 816 assente, lezione CI su 816/817)",
-)
-check(
-    baseline.count("onFoodChatUpdatePersonalFood: (String, Double?, Double?, Double?, Double?)") == 2,
-    "baseline detekt: DiarioScreen non ancorata alla firma corrente (parametro onFoodChatUpdatePersonalFood del lotto 816 assente, lezione CI su 816/817)",
-)
-check(
-    "onFixedMealChange: (String) -&gt; Unit = {}, )" not in baseline,
-    "baseline detekt: forma stantia pre-816 di FoodChatCard ancora presente (onFixedMealChange come ultimo parametro)",
-)
-check(
-    "onFoodChatRemovePhoto: (Int) -&gt; Unit = {}, itemSearchState" not in baseline,
-    "baseline detekt: forma stantia pre-816 di DiarioScreen ancora presente (onFoodChatRemovePersonalFood assente)",
-)
-check(
-    "TooManyFunctions:FoodChatViewModel.kt$FoodChatViewModel" in baseline,
-    "baseline detekt: voce TooManyFunctions di FoodChatViewModel assente (25 funzioni dopo i lotti 816, lezione CI su 816/817)",
-)
-check(
-    baseline.count("<ID>") == 249,
-    "baseline detekt: conteggio ID atteso 249 (277 fino al lotto 929; -4 lotto 930 Personalizzazione, -5 lotto 931 StatoSync, -1 lotto 932 Sostituzioni, -1 lotto 935 Registro, -4 lotto 936 GuidaChat, -2 lotto 937 Notifiche, -1 lotto 938 Cancellazione, -2 lotto 939 SicurezzaScreen, -3 lotto 940 ScreenshotQa, -2 lotto 941 FlussiMaestro, -1 lotto 943 Accettazione, -1 lotto 944 BarcodeScreen, -1 lotto 946 FoodSearchScreen: voci dei file rimossi, conteggi verificati per commit nel lotto 933)",
+    baseline.count("<ID>") == 236,
+    "baseline detekt: conteggio ID atteso 236 (249 fino al lotto 946; -13 lotto 947 guscio foodchat: voci dei file rimossi FoodChatScreen/FoodChatViewModel/FoodChatWiring; 277 fino al lotto 929; -4 lotto 930 Personalizzazione, -5 lotto 931 StatoSync, -1 lotto 932 Sostituzioni, -1 lotto 935 Registro, -4 lotto 936 GuidaChat, -2 lotto 937 Notifiche, -1 lotto 938 Cancellazione, -2 lotto 939 SicurezzaScreen, -3 lotto 940 ScreenshotQa, -2 lotto 941 FlussiMaestro, -1 lotto 943 Accettazione, -1 lotto 944 BarcodeScreen, -1 lotto 946 FoodSearchScreen: voci dei file rimossi, conteggi verificati per commit nel lotto 933)",
 )
 
-# --- Lotto 821 (E28, riparazione CI su 818/819): conteggio reale
-# funzioni di FoodChatViewModel. La voce di baseline TooManyFunctions
-# ancorata dal lotto 818 NON ha soppresso il rilievo in CI (run
-# 52245951761 su HEAD 09d81ddb: 1 weighted issue residua, 25/25).
-# Contromisura attiva: la classe resta SOTTO la soglia di detekt.yml
-# (thresholdInClasses=25) per conteggio reale, qualunque sia il
-# comportamento della baseline; recordGemini vive fuori dalla classe
-# come recordGeminiDiagnostic in GeminiTextLogic.kt (lotto 820).
-import re as _re821
-
-_vm821 = (main_dir / "ui/foodchat/FoodChatViewModel.kt").read_text()
+# --- Lotto 821 (storico): FoodChatViewModel RIMOSSO col lotto 947.
+# Resta la forma estratta in GeminiTextLogic (file che resta nel repo).
 _gtl821 = (main_dir / "ui/foodchat/GeminiTextLogic.kt").read_text()
-_class_body821 = _vm821[_vm821.index("class FoodChatViewModel("):]
-_fun_count821 = len(_re821.findall(
-    r"^    (?:private\s+|internal\s+|protected\s+|override\s+|suspend\s+)*fun\s+\w+",
-    _class_body821, _re821.M))
-check(
-    _fun_count821 <= 24,
-    f"FoodChatViewModel: conteggio funzioni della classe {_fun_count821} > 24 "
-    "(soglia detekt TooManyFunctions=25; la baseline NON sopprime questa voce, "
-    "lezione CI 52245951761 — estrarre un helper, non ancorare)",
-)
-check(
-    "private fun recordGemini(" not in _vm821,
-    "FoodChatViewModel: recordGemini tornato privato nella classe (lotto 820 lo ha estratto in GeminiTextLogic)",
-)
 check(
     "fun recordGeminiDiagnostic(hook: ((String) -> Unit)?, d: GeminiDiagnostic)" in _gtl821,
     "GeminiTextLogic: recordGeminiDiagnostic assente (forma estratta del lotto 820)",
 )
 check(
-    _vm821.count("recordGeminiDiagnostic(geminiDiagnosticHook,") == 2,
-    "FoodChatViewModel: call site recordGeminiDiagnostic(geminiDiagnosticHook, attesi 2 (vision+text, lotto 820)",
+    "TooManyFunctions:FoodChatViewModel.kt$FoodChatViewModel" not in baseline,
+    "baseline detekt: voce TooManyFunctions di FoodChatViewModel ancora presente dopo la rimozione (lotto 947)",
 )
 
 # Lotto 829 (riparazione CI 1044 su 826/827): il lotto 826 ha riscritto
@@ -319,14 +224,12 @@ for _stale_comment829 in ("// Lotto 655", "// Lotto 657", "// Lotto 748", "// Lo
         f"baseline detekt: ID DiarioScreen stantio, contiene ancora il commento di firma pre-826 '{_stale_comment829}' (ri-ancorare, lezione CI 1044)",
     )
 check(
-    baseline.count(
-        "onFoodChatAnalyzePhotoBarcode: (List&lt;String&gt;, String?) -&gt; Unit = { b, _ -&gt; onFoodChatAnalyzePhoto(b) }, onFoodChatAnalyzePhotoBarcodeFixed"
-    ) == 2,
-    "baseline detekt: DiarioScreen non ancorata alla firma corrente post-826 (parametri barcode adiacenti senza commento, attese 2 occorrenze, lezione CI 1044)",
+    "onFoodChatAnalyzePhotoBarcode" not in baseline,
+    "baseline detekt: parametri foodchat ancora presenti dopo la rimozione del guscio (lotto 947)",
 )
 check(
-    baseline.count("<ID>") == 249,
-    "baseline detekt: conteggio ID atteso 249 anche dopo il ri-ancoraggio 828 (sostituzione, nessuna voce nuova; totale aggiornato nel lotto 933 dopo le rimozioni 930-932, nel lotto 935 dopo la rimozione Registro, nel lotto 936 dopo la rimozione GuidaChat, nel lotto 937 dopo la rimozione Notifiche, nel lotto 938 dopo la rimozione Cancellazione e nel lotto 939 dopo la rimozione SicurezzaScreen e nel lotto 940 dopo la rimozione ScreenshotQa e nel lotto 943 dopo la rimozione Accettazione e nel lotto 944 dopo la rimozione BarcodeScreen e nel lotto 946 dopo la rimozione FoodSearchScreen)",
+    baseline.count("<ID>") == 236,
+    "baseline detekt: conteggio ID atteso 236 anche dopo il ri-ancoraggio 828 (sostituzione, nessuna voce nuova; totale aggiornato nel lotto 933 dopo le rimozioni 930-932, nel lotto 935 dopo la rimozione Registro, nel lotto 936 dopo la rimozione GuidaChat, nel lotto 937 dopo la rimozione Notifiche, nel lotto 938 dopo la rimozione Cancellazione e nel lotto 939 dopo la rimozione SicurezzaScreen e nel lotto 940 dopo la rimozione ScreenshotQa e nel lotto 943 dopo la rimozione Accettazione e nel lotto 944 dopo la rimozione BarcodeScreen e nel lotto 946 dopo la rimozione FoodSearchScreen)",
 )
 
 if failures:

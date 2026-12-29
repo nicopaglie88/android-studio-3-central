@@ -39,37 +39,13 @@ import it.evoluzione.evo4.ui.home.fmtIntIT
  * - UNICA scrittura rimasta: l'eliminazione — «Elimina voce» dal tap
  *   sulla voce e «Rimuovi pasto» in fondo al dettaglio, quest'ultima
  *   con conferma a due tap (lotto 917, A1/T6-35).
- * I parametri di inserimento restano nella firma per il cablaggio
- * esistente (MainActivity) ma non sono piu' usati dalla resa.
+ * (Lotto 947: i parametri di inserimento foodchat, non piu' usati
+ * dalla resa, sono stati rimossi dalla firma.)
  */
 @Composable
 fun DiarioScreen(
     state: DiarioState,
     selectedMealId: String?,
-    foodChatState: it.evoluzione.evo4.ui.foodchat.FoodChatUiState? = null,
-    onFoodChatAnalyze: (String) -> Unit = {},
-    onFoodChatAnalyzeFixed: (String, String?) -> Unit = { t, _ -> onFoodChatAnalyze(t) },
-    onFoodChatAnalyzePhoto: (List<String>) -> Unit = {},
-    onFoodChatAnalyzePhotoFixed: (List<String>, String?) -> Unit = { b, _ -> onFoodChatAnalyzePhoto(b) },
-    onFoodChatAnalyzePhotoBarcode: (List<String>, String?) -> Unit = { b, _ -> onFoodChatAnalyzePhoto(b) },
-    onFoodChatAnalyzePhotoBarcodeFixed: (List<String>, String?, String?) -> Unit = { b, _, _ -> onFoodChatAnalyzePhoto(b) },
-    onFoodChatAnalyzePhotoFull: (List<String>, String?, String?, String?) -> Unit = { b, ean, _, _ -> onFoodChatAnalyzePhotoBarcode(b, ean) },
-    onFoodChatAnalyzePhotoFullFixed: (List<String>, String?, String?, String?, String?) -> Unit = { b, fixed, ean, _, _ -> onFoodChatAnalyzePhotoBarcodeFixed(b, fixed, ean) },
-    onFoodChatQuantity: (Int, Double?) -> Unit = { _, _ -> },
-    onFoodChatManual: (Int, Double?, Double?, Double?, Double?) -> Unit = { _, _, _, _, _ -> },
-    onFoodChatRemove: (Int) -> Unit = {},
-    onFoodChatConfirm: (String) -> Unit = {},
-    onFoodChatSearchWeb: (Int) -> Unit = {},
-    onFoodChatToggleSaveToDb: (Int) -> Unit = {},
-    onFoodChatToggleGeminiConfirm: (Int) -> Unit = {},
-    onFoodChatInsertLine: (Int, String) -> Unit = { _, _ -> },
-    onFoodChatRetryGemini: () -> Unit = {},
-    onFoodChatConfirmWeb: (Int) -> Unit = {},
-    onFoodChatRejectWeb: (Int) -> Unit = {},
-    onFoodChatSelectWeb: (Int, Int) -> Unit = { _, _ -> },
-    onFoodChatRemovePhoto: (Int) -> Unit = {},
-    onFoodChatRemovePersonalFood: (String) -> Unit = {},
-    onFoodChatUpdatePersonalFood: (String, Double?, Double?, Double?, Double?) -> Unit = { _, _, _, _, _ -> },
     itemSearchState: DiarioItemSearchState? = null,
     onItemSearch: (String) -> Unit = {},
     onItemSelectResult: (Int, Boolean, Double?) -> Unit = { _, _, _ -> },

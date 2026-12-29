@@ -115,8 +115,6 @@ import it.evoluzione.evo4.ui.backup.BackupViewModel
 import it.evoluzione.evo4.ui.storici.StoriciViewModel
 import it.evoluzione.evo4.ui.diario.DiarioScreen
 import it.evoluzione.evo4.ui.diario.DiarioViewModel
-import it.evoluzione.evo4.ui.foodchat.FoodChatStore
-import it.evoluzione.evo4.ui.foodchat.FoodChatViewModel
 import it.evoluzione.evo4.ui.misura.MisuraScreen
 import it.evoluzione.evo4.ui.misura.MisuraViewModel
 import it.evoluzione.evo4.ui.scheda.PlanEditScreen
@@ -502,7 +500,7 @@ class MainActivity : ComponentActivity() {
         val sharedOffFetcher = it.evoluzione.evo4.ui.foodchat.OpenFoodFactsFetcher { query ->
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                 // Lotto 776 (fratello E49, stessa classe del guasto
-                // CI 1008 in FoodChatWiring): conn dichiarata fuori
+                // CI 1008 nel wiring foodchat storico): conn dichiarata fuori
                 // dal blocco e disconnect in finally — prima non veniva mai
                 // disconnessa. Stessi URL/timeout/esito.
                 var conn: java.net.HttpURLConnection? = null
@@ -530,8 +528,6 @@ class MainActivity : ComponentActivity() {
                 it.evoluzione.evo4.ui.impostazioni.parseSettings(
                     settingsPrefsEarly.getString("settings", null))
             })
-        lateinit var foodChatViewModel: FoodChatViewModel
-        foodChatViewModel = createFoodChatViewModel(this, repository, sharedLocalCatalogProvider, sharedOffFetcher) { diarioViewModel.load() }
         val misuraViewModel = MisuraViewModel(repository)
         val altroViewModel = AltroViewModel(repository)
         val storiciViewModel = StoriciViewModel(repository)
@@ -716,7 +712,7 @@ class MainActivity : ComponentActivity() {
                         // Minuti attivi Dashboard — aprono Allenamento
                         // (preselezione del tipo col selettore K3/K4).
                         "allenamento-cardio", "allenamento-pesi" -> { allenamentoDayPicker = false; allenamentoTipo = if (route == "allenamento-cardio") it.evoluzione.evo4.ui.sessioni.ManualSessionType.CARDIO else it.evoluzione.evo4.ui.sessioni.ManualSessionType.PESI; allenamentoViewModel.load(); showAllenamento = true }
-                        "diario" -> { diarioViewModel.load(); foodChatViewModel.load(); showDiario = true }
+                        "diario" -> { diarioViewModel.load(); showDiario = true }
                         "altro" -> { altroViewModel.load(); showAltro = true }
                         "misura", "acqua" -> { misuraFocusWater = route == "acqua"; misuraViewModel.load(); showMisura = true }
                         "evoluzione" -> { evoluzioneViewModel.load(); showEvoluzione = true }
@@ -1290,7 +1286,6 @@ class MainActivity : ComponentActivity() {
                 } else if (showDiario) {
                     val diarioState by diarioViewModel.state.collectAsState()
                     val diarioItemSearch by diarioViewModel.itemSearch.collectAsState()
-                    val foodChatState by foodChatViewModel.state.collectAsState()
                     val currentDiario = diarioState
                     // Lotto 534 (recidiva 518 dal collaudo in palestra
                     // 2026-12-25): anche il Diario torna a OGGI alla
@@ -1318,30 +1313,6 @@ class MainActivity : ComponentActivity() {
                             // l'ultimo pasto usato — all'apertura
                             // decide la fascia oraria (DiarioLogic).
                             initialPanelMealType = null,
-                            foodChatState = foodChatState,
-                            onFoodChatAnalyze = { foodChatViewModel.analyze(it) },
-                            onFoodChatAnalyzeFixed = { t, fixed -> foodChatViewModel.analyze(t, fixed) },
-                            onFoodChatAnalyzePhoto = { foodChatViewModel.analyzePhoto(it) },
-                            onFoodChatAnalyzePhotoFixed = { b, fixed -> foodChatViewModel.analyzePhoto(b, fixed) },
-                            onFoodChatAnalyzePhotoBarcode = { b, ean -> foodChatViewModel.analyzePhoto(b, null, ean) },
-                            onFoodChatAnalyzePhotoBarcodeFixed = { b, fixed, ean -> foodChatViewModel.analyzePhoto(b, fixed, ean) },
-                            onFoodChatAnalyzePhotoFull = { b, ean, b64, mime -> foodChatViewModel.analyzePhoto(b, null, ean, b64, mime) },
-                            onFoodChatAnalyzePhotoFullFixed = { b, fixed, ean, b64, mime -> foodChatViewModel.analyzePhoto(b, fixed, ean, b64, mime) },
-                            onFoodChatQuantity = { idx, q -> foodChatViewModel.setQuantity(idx, q) },
-                            onFoodChatManual = { idx, k, pr, c, f -> foodChatViewModel.setManualValues(idx, k, pr, c, f) },
-                            onFoodChatRemove = { foodChatViewModel.removeLine(it) },
-                            onFoodChatRemovePhoto = { foodChatViewModel.removePhoto(it) },
-                            onFoodChatRemovePersonalFood = { foodChatViewModel.removePersonalFood(it) },
-                            onFoodChatUpdatePersonalFood = { name, k, p, c, f -> foodChatViewModel.updatePersonalFood(name, k, p, c, f) },
-                            onFoodChatConfirm = { foodChatViewModel.confirm(it) },
-                            onFoodChatSearchWeb = { foodChatViewModel.searchWeb(it) },
-                            onFoodChatToggleSaveToDb = { foodChatViewModel.toggleSaveToDb(it) },
-                            onFoodChatToggleGeminiConfirm = { foodChatViewModel.toggleGeminiConfirm(it) },
-                            onFoodChatInsertLine = { idx, meal -> foodChatViewModel.confirmLine(idx, meal) },
-                            onFoodChatRetryGemini = { foodChatViewModel.retryLastGeminiText() },
-                            onFoodChatConfirmWeb = { foodChatViewModel.confirmWeb(it) },
-                            onFoodChatRejectWeb = { foodChatViewModel.rejectWeb(it) },
-                            onFoodChatSelectWeb = { li, pi -> foodChatViewModel.selectWebProposal(li, pi) },
                             itemSearchState = diarioItemSearch,
                             onItemSearch = { diarioViewModel.searchItemFood(it) },
                             onItemSelectResult = { idx, web, qty -> diarioViewModel.selectItemResult(idx, web, qty) },
@@ -1675,7 +1646,6 @@ class MainActivity : ComponentActivity() {
                                 showAllenamento = true
                             } else if (route == "diario") {
                                 diarioViewModel.load()
-                                foodChatViewModel.load()
                                 showDiario = true
                             } else if (route == "misura" || route == "acqua") {
                                 misuraFocusWater = route == "acqua"

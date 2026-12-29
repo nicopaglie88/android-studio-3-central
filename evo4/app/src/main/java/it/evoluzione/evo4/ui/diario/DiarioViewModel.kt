@@ -171,8 +171,8 @@ class DiarioViewModel(
             } else null
             // Lotto 682 (E26): niente piu' caricamento dei pasti di ieri
             // per la chip «Come ieri» (rimossa su richiesta di Nicola);
-            // il percorso scritto «come ieri» legge ieri da se' nel
-            // FoodChatViewModel, invariato.
+            // (il percorso scritto «come ieri» viveva nel guscio
+            // foodchat, rimosso col lotto 947.)
             // Lotto 885: obiettivi macro dalle impostazioni (stessa
             // fonte della Dashboard) per il riepilogo unico.
             _state.value = if (settings != null) buildDiario(iso, repository.diary(iso), requirement,
