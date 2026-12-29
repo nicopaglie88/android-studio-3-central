@@ -161,7 +161,13 @@ class EvoRepository(
     suspend fun allLocalMeals(): List<FoodMealRecord> =
         foodDao.mealsAll().map { entity -> entity.toRecord(foodDao.itemsOf(entity.backendId)) }
 
-    private suspend fun applyRemoteMeals(incoming: List<FoodMealRecord>): ApplyResult {
+    private suspend fun applyRemoteMeals(incomingRaw: List<FoodMealRecord>): ApplyResult {
+        // Lotto 918 (E102): i pasti tombstone (cancellati in app) non
+        // rientrano mai dalla sync — filtro PRIMA di ogni applicazione.
+        val tombstones = foodDao.tombstones().map {
+            it.evoluzione.evo4.data.sync.MealTombstone(it.backendId, it.externalRequestId)
+        }
+        val incoming = it.evoluzione.evo4.data.sync.MealDeleteLogic.filterIncoming(incomingRaw, tombstones)
         var inserted = 0; var updated = 0; var skipped = 0
         for (meal in incoming) {
             val byId = foodDao.mealById(meal.backendId)
@@ -208,10 +214,89 @@ class EvoRepository(
         },
     )
 
-    /** Rimuove un pasto locale e le sue voci (FK CASCADE sulle voci). */
+    /**
+     * Rimuove un pasto locale e le sue voci (FK CASCADE sulle voci).
+     * Lotto 918 (E102): PRIMA registra la tombstone persistente — senza,
+     * la sync reimportava il pasto dal server in silenzio. La tombstone
+     * si chiude solo a propagazione Neon verificata dai conteggi
+     * ([propagateMealDeletions]).
+     */
     suspend fun deleteMeal(backendId: String) {
+        val existing = foodDao.mealById(backendId)
+        foodDao.upsertTombstone(
+            it.evoluzione.evo4.data.local.room.DeletedMealEntity(
+                backendId = backendId,
+                externalRequestId = existing?.externalRequestId,
+                deletedAt = java.time.Instant.now().toString(),
+            ),
+        )
+        deleteMealLocal(backendId)
+    }
+
+    /** Rimozione SOLO locale, senza tombstone: merge/import interni (mai una cancellazione di Nicola). */
+    private suspend fun deleteMealLocal(backendId: String) {
         foodDao.deleteItemsOf(backendId)
         foodDao.deleteMeal(backendId)
+    }
+
+    /**
+     * Propagazione cancellazioni pasti verso Neon (lotto 918, E102;
+     * gemella di quella sedute dei lotti 504/505, stessa verifica dei
+     * conteggi): istantanea server dalla lettura pasti esistente,
+     * DELETE via [client], poi RI-LETTURA: la tombstone si chiude solo
+     * per gli id verificati ASSENTI sul server; gli id ancora presenti
+     * (DELETE rifiutata o non ancora visibile) restano tombstone — il
+     * pasto non ricompare in app e l'esito resta onesto.
+     * Senza remoto collegato o con lettura in errore: FAILED dichiarato,
+     * tombstone intatte.
+     */
+    suspend fun propagateMealDeletions(
+        client: it.evoluzione.evo4.data.sync.MealDeleteHttpClient,
+    ): it.evoluzione.evo4.data.sync.MealDeleteResult {
+        val tombstones = foodDao.tombstones()
+        if (tombstones.isEmpty()) {
+            return it.evoluzione.evo4.data.sync.MealDeleteResult(
+                it.evoluzione.evo4.data.sync.MealDeleteOutcome.NONE,
+            )
+        }
+        if (!isRemoteConnected()) {
+            return it.evoluzione.evo4.data.sync.MealDeleteResult(
+                it.evoluzione.evo4.data.sync.MealDeleteOutcome.FAILED,
+                stillOnServer = tombstones.size,
+            )
+        }
+        val serverIds = runCatching { remote.fetchAllFoodMeals(500).map { it.backendId }.toSet() }
+            .getOrNull()
+            ?: return it.evoluzione.evo4.data.sync.MealDeleteResult(
+                it.evoluzione.evo4.data.sync.MealDeleteOutcome.FAILED,
+                stillOnServer = tombstones.size,
+            )
+        val ids = tombstones.map { it.backendId }
+        val result = client.delete(ids, serverIds)
+        if (result.outcome == it.evoluzione.evo4.data.sync.MealDeleteOutcome.NO_SESSION) return result
+        // Verifica dei conteggi: ri-lettura e chiusura tombstone solo
+        // per gli id assenti. Ri-lettura in errore = nessuna chiusura.
+        val afterIds = runCatching { remote.fetchAllFoodMeals(500).map { it.backendId }.toSet() }
+            .getOrNull() ?: return result.copy(stillOnServer = tombstones.size)
+        var verifiedAbsent = 0
+        var still = 0
+        for (tombstone in tombstones) {
+            if (tombstone.backendId in afterIds) {
+                still++
+            } else {
+                foodDao.deleteTombstone(tombstone.backendId)
+                verifiedAbsent++
+            }
+        }
+        val outcome = when {
+            still == 0 && result.outcome != it.evoluzione.evo4.data.sync.MealDeleteOutcome.FAILED ->
+                if (result.deletedRows > 0) it.evoluzione.evo4.data.sync.MealDeleteOutcome.DELETED
+                else it.evoluzione.evo4.data.sync.MealDeleteOutcome.NONE
+            result.outcome == it.evoluzione.evo4.data.sync.MealDeleteOutcome.DELETED ->
+                it.evoluzione.evo4.data.sync.MealDeleteOutcome.PARTIAL
+            else -> result.outcome
+        }
+        return result.copy(outcome = outcome, verifiedAbsent = verifiedAbsent, stillOnServer = still)
     }
 
     private suspend fun persistMeal(meal: FoodMealRecord) {
@@ -495,7 +580,7 @@ class EvoRepository(
         sessionsToWrite: List<it.evoluzione.evo4.data.model.WorkoutSessionRecord>,
     ) {
         if (dailyToWrite.isNotEmpty()) dailyDao.upsertAll(dailyToWrite.map { it.toEntity() })
-        for (oldId in mealIdsToDelete) deleteMeal(oldId)
+        for (oldId in mealIdsToDelete) deleteMealLocal(oldId)
         for (meal in mealsToWrite) persistMeal(meal)
         for (planRecord in plansToWrite) savePlan(planRecord)
         for (session in sessionsToWrite) saveSession(session)

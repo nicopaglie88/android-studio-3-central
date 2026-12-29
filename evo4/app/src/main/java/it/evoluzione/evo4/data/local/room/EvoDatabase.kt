@@ -13,6 +13,7 @@ import androidx.room.RoomDatabase
     entities = [
         DailyValueEntity::class,
         FoodMealEntity::class,
+        DeletedMealEntity::class,
         FoodItemEntity::class,
         SyncStateEntity::class,
         WorkoutPlanEntity::class,

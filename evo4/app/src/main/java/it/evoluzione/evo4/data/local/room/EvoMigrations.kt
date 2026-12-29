@@ -28,6 +28,19 @@ object EvoMigrations {
         }
     }
 
+    /**
+     * 4 → 5 (lotto 918, E102): tabella tombstone pasti. Solo CREATE
+     * TABLE nuova: nessun dato esistente toccato.
+     */
+    val MIGRATION_4_5: Migration = object : Migration(4, 5) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS ${EvoRoomSchema.TABLE_DELETED_MEALS} " +
+                    "(backendId TEXT NOT NULL PRIMARY KEY, externalRequestId TEXT, deletedAt TEXT NOT NULL)",
+            )
+        }
+    }
+
     val MIGRATION_3_4: Migration = object : Migration(3, 4) {
         override fun migrate(db: SupportSQLiteDatabase) {
             db.execSQL(

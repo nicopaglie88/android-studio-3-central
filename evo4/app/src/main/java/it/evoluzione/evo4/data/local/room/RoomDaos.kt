@@ -47,6 +47,17 @@ interface FoodDao {
     @Query("DELETE FROM food_meals_local WHERE backendId = :backendId")
     suspend fun deleteMeal(backendId: String)
 
+    // Tombstone pasti (lotto 918, E102): registrate alla cancellazione
+    // in app, chiuse solo a propagazione Neon verificata dai conteggi.
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertTombstone(tombstone: DeletedMealEntity)
+
+    @Query("SELECT * FROM deleted_meals_local")
+    suspend fun tombstones(): List<DeletedMealEntity>
+
+    @Query("DELETE FROM deleted_meals_local WHERE backendId = :backendId")
+    suspend fun deleteTombstone(backendId: String)
+
     @Query("SELECT * FROM food_meals_local WHERE backendId = :backendId")
     suspend fun mealById(backendId: String): FoodMealEntity?
 

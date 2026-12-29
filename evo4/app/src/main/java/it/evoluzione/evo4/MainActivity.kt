@@ -370,6 +370,14 @@ class MainActivity : ComponentActivity() {
                 })
                 client.delete(repository.allPlans(), repository.allSessions())
             },
+            // Lotto 918 (E102): propagazione cancellazioni pasti verso
+            // Neon nello stesso «Aggiorna», con verifica dei conteggi.
+            mealDeleter = {
+                val client = it.evoluzione.evo4.data.sync.MealDeleteHttpClient({
+                    neonHolder.configEnsured()
+                })
+                repository.propagateMealDeletions(client)
+            },
             refreshSignalStatusReader = { requestId ->
                 it.evoluzione.evo4.data.remote.RefreshRequestHttpClient({
                     neonHolder.configEnsured()

@@ -262,6 +262,13 @@ class EvoluzioneViewModel(
      */
     private val workoutDeleter: (suspend () -> it.evoluzione.evo4.data.sync.WorkoutDeleteResult)? = null,
     /**
+     * Propagazione cancellazioni pasti verso Neon (lotto 918, E102):
+     * gira in manualRefresh DOPO le cancellazioni sedute e PRIMA del
+     * ripristino/sync pasti, che altrimenti reimporterebbe i pasti
+     * cancellati in app. Esito onesto appeso al testo di stato.
+     */
+    private val mealDeleter: (suspend () -> it.evoluzione.evo4.data.sync.MealDeleteResult)? = null,
+    /**
      * Lotto 510 (correzione innesco storico corpo): callback di fine
      * giro «Aggiorna» — in app ricarica la Home, cosi' i valori dello
      * storico appena scaricati compaiono senza gesti di Nicola.
@@ -1098,6 +1105,18 @@ class EvoluzioneViewModel(
                     manualRefreshText = manualRefreshText + " " +
                         it.evoluzione.evo4.data.sync.WorkoutDeleteLogic.statusText(deleteResult)
                 }
+            }
+            // Lotto 918 (E102): propagazione cancellazioni pasti verso
+            // Neon, PRIMA del ripristino e della sync pasti qui sotto:
+            // se girasse dopo, il pull reimporterebbe i pasti cancellati.
+            val mealDeleteResult = mealDeleter?.let { deleter ->
+                runCatching {
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { deleter() }
+                }.getOrNull()
+            }
+            if (mealDeleteResult != null) {
+                manualRefreshText = manualRefreshText + " " +
+                    it.evoluzione.evo4.data.sync.MealDeleteLogic.statusText(mealDeleteResult)
             }
             val segInvioMs = it.evoluzione.evo4.data.remote.RefreshSegmentLogic
                 .elapsedMs(segInvioStart, System.nanoTime())

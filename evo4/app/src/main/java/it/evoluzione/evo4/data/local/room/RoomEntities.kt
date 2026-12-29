@@ -11,9 +11,10 @@ import it.evoluzione.evo4.data.sync.Watermark
 /** Nomi tabella Room: unica fonte di verita', specchio del contratto in LocalStore.kt. */
 object EvoRoomSchema {
     const val DATABASE_NAME = "evo4.db"
-    const val DATABASE_VERSION = 4
+    const val DATABASE_VERSION = 5
     const val TABLE_DAILY = "daily_values_local"
     const val TABLE_MEALS = "food_meals_local"
+    const val TABLE_DELETED_MEALS = "deleted_meals_local"
     const val TABLE_ITEMS = "food_items_local"
     const val TABLE_SYNC_STATE = "sync_state"
     const val TABLE_PLANS = "workout_plans_local"
@@ -125,6 +126,19 @@ data class SyncStateEntity(
     @androidx.room.PrimaryKey val id: Int = EvoRoomSchema.SYNC_STATE_SINGLE_ROW_ID,
     val lastId: Long,
     val lastChangedAt: String,
+)
+
+/**
+ * Tombstone pasto (lotto 918, E102): un pasto cancellato in app resta
+ * registrato qui finche' la cancellazione non e' propagata su Neon e
+ * verificata dai conteggi (ri-lettura: id assente sul server). Finche'
+ * la tombstone esiste, la sync NON reimporta il pasto.
+ */
+@androidx.room.Entity(tableName = EvoRoomSchema.TABLE_DELETED_MEALS)
+data class DeletedMealEntity(
+    @androidx.room.PrimaryKey val backendId: String,
+    val externalRequestId: String? = null,
+    val deletedAt: String = "",
 )
 
 fun Watermark.toEntity(): SyncStateEntity = SyncStateEntity(lastId = lastId, lastChangedAt = lastChangedAt)
