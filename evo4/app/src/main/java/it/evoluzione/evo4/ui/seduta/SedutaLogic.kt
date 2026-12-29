@@ -172,6 +172,22 @@ object GymSessionLogic {
             ?: open.firstOrNull { it.position != currentPos }?.position
     }
 
+    /**
+     * Lotto 895 (scheda n. 11, fuga dal campo 2026-12-29): selezione di
+     * vista EFFICACE. «Salta esercizio» e il tocco sulla lista fissano
+     * selectedPos; finche' l'esercizio selezionato ha serie aperte la
+     * selezione vale, ma quando diventa COMPLETATO la selezione scade
+     * (null) e la schermata ricade su currentExercisePosition:
+     * l'avanzamento automatico al prossimo esercizio riprende da solo,
+     * come prima del salto. Selezione inesistente (esercizio rimosso)
+     * = null. Classe «selezione fissata» (diagnosi chat 6, 2026-12-29).
+     */
+    fun effectiveSelectedPosition(session: WorkoutSessionRecord, selectedPos: Int?): Int? {
+        if (selectedPos == null) return null
+        val ex = session.exercises.firstOrNull { it.position == selectedPos } ?: return null
+        return if (ex.sets.any { !it.completed }) selectedPos else null
+    }
+
     /** Posizione dell'esercizio corrente: primo con serie aperte, altrimenti l'ultimo. */
     fun currentExercisePosition(session: WorkoutSessionRecord): Int? {
         val sorted = session.exercises.sortedBy { it.position }

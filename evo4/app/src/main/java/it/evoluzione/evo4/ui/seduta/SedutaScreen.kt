@@ -83,7 +83,15 @@ fun SedutaScreen(
         state.session.startedAt?.let { runCatching { java.time.Instant.parse(it).toEpochMilli() }.getOrNull() }
     }
     var selectedPos by remember(state.session.id) { mutableStateOf<Int?>(null) }
-    val currentPos = selectedPos ?: GymSessionLogic.currentExercisePosition(state.session)
+    // Lotto 895 (scheda n. 11): la selezione fissata da Salta/lista
+    // scade da sola quando l'esercizio selezionato viene completato —
+    // l'avanzamento automatico riprende (effectiveSelectedPosition).
+    androidx.compose.runtime.LaunchedEffect(state.session, selectedPos) {
+        if (selectedPos != null &&
+            GymSessionLogic.effectiveSelectedPosition(state.session, selectedPos) == null) selectedPos = null
+    }
+    val currentPos = GymSessionLogic.effectiveSelectedPosition(state.session, selectedPos)
+        ?: GymSessionLogic.currentExercisePosition(state.session)
     var editSet by remember { mutableStateOf<SetRow?>(null) }
     var editIsKg by remember { mutableStateOf(true) }
 
