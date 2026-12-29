@@ -80,6 +80,27 @@ fun addItem(
     return meal.copy(items = meal.items + item)
 }
 
+/**
+ * Lotto 917 (A1/T6-35, dossier unico 2026-12-29): «Rimuovi pasto» a
+ * CONFERMA IN DUE TAP — sul campo (build 1118) un tap solo eliminava
+ * subito il pasto vero. Modello gia' in app (SedutaScreen: «Confermi?
+ * Tocca ancora per cancellare»): il primo tap ARMA solo quel pasto,
+ * il secondo tap sullo STESSO pasto esegue; un tap su un altro pasto
+ * arma quello e non esegue nulla; un pasto non rimovibile non arma.
+ */
+enum class MealRemovalAction { IGNORE, ARM, EXECUTE }
+
+fun mealRemovalAction(armedMealType: String?, tappedMealType: String, canRemove: Boolean): MealRemovalAction =
+    when {
+        !canRemove -> MealRemovalAction.IGNORE
+        armedMealType == tappedMealType -> MealRemovalAction.EXECUTE
+        else -> MealRemovalAction.ARM
+    }
+
+/** Etichetta onesta del tasto rimozione: la conferma si dichiara. */
+fun mealRemovalLabel(armedMealType: String?, slotMealType: String): String =
+    if (armedMealType == slotMealType) "Confermi? Tocca ancora per rimuovere" else "Rimuovi pasto"
+
 fun removeItem(meal: FoodMealRecord, itemIndex: Int): FoodMealRecord {
     if (itemIndex !in meal.items.indices) return meal
     return meal.copy(items = meal.items.filterIndexed { i, _ -> i != itemIndex })
