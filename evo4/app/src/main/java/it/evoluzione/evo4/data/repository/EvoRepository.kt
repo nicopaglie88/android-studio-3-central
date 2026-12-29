@@ -164,8 +164,8 @@ class EvoRepository(
     private suspend fun applyRemoteMeals(incomingRaw: List<FoodMealRecord>): ApplyResult {
         // Lotto 918 (E102): i pasti tombstone (cancellati in app) non
         // rientrano mai dalla sync — filtro PRIMA di ogni applicazione.
-        val tombstones = foodDao.tombstones().map {
-            it.evoluzione.evo4.data.sync.MealTombstone(it.backendId, it.externalRequestId)
+        val tombstones = foodDao.tombstones().map { entity ->
+            it.evoluzione.evo4.data.sync.MealTombstone(entity.backendId, entity.externalRequestId)
         }
         val incoming = it.evoluzione.evo4.data.sync.MealDeleteLogic.filterIncoming(incomingRaw, tombstones)
         var inserted = 0; var updated = 0; var skipped = 0
