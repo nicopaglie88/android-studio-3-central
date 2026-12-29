@@ -1688,19 +1688,25 @@ class MainActivity : ComponentActivity() {
                             onRenamePlan = { planId, name -> planEditViewModel.renamePlanById(planId, name) })
                     }
                 } else if (showSeduta) {
+                    val sedutaState by sedutaViewModel.state.collectAsState()
+                    val sedutaNotFound by sedutaViewModel.notFound.collectAsState()
+                    val sedutaRestEndsAt by sedutaViewModel.restEndsAtMs.collectAsState()
                     // BLE: avvio/stop legati alla visibilita' della Seduta;
                     // permessi chiesti una volta se mancano, poi start diretto.
-                    LaunchedEffect(showSeduta) {
-                        if (bleClient.hasPermissions()) bleClient.start()
-                        else blePermissionLauncher.launch(
-                            it.evoluzione.evo4.data.ble.BleTransportLogic.RUNTIME_PERMISSIONS.toTypedArray())
+                    // Lotto 921 (A3/T6-36): a seduta CONCLUSa (dettaglio
+                    // dallo Storico, sola lettura) il BLE NON si arma.
+                    val sedutaLiveHrAllowed = sedutaState?.let {
+                        it.evoluzione.evo4.ui.seduta.liveHrAllowed(it.session) } ?: false
+                    LaunchedEffect(showSeduta, sedutaLiveHrAllowed) {
+                        if (sedutaLiveHrAllowed) {
+                            if (bleClient.hasPermissions()) bleClient.start()
+                            else blePermissionLauncher.launch(
+                                it.evoluzione.evo4.data.ble.BleTransportLogic.RUNTIME_PERMISSIONS.toTypedArray())
+                        }
                     }
                     androidx.compose.runtime.DisposableEffect(showSeduta) {
                         onDispose { bleClient.stop() }
                     }
-                    val sedutaState by sedutaViewModel.state.collectAsState()
-                    val sedutaNotFound by sedutaViewModel.notFound.collectAsState()
-                    val sedutaRestEndsAt by sedutaViewModel.restEndsAtMs.collectAsState()
                     val currentSeduta = sedutaState
                     if (currentSeduta == null && sedutaNotFound) {
                         // Lotto 597 (S3b): seduta inesistente dichiarata,
@@ -1739,6 +1745,7 @@ class MainActivity : ComponentActivity() {
                             onDeleteSession = { sedutaViewModel.deleteCurrent { showSeduta = false; allenamentoViewModel.load() } },
                             onClose = { sedutaViewModel.close() },
                             hrLiveText = when {
+                                currentSeduta.isClosed -> "Seduta conclusa · sola lettura"
                                 blePhase == it.evoluzione.evo4.data.ble.BlePhase.SCANNING ||
                                     blePhase == it.evoluzione.evo4.data.ble.BlePhase.CONNECTING ||
                                     blePhase == it.evoluzione.evo4.data.ble.BlePhase.DISCOVERING ->

@@ -58,6 +58,15 @@ data class ExerciseBlock(
 /** Lotto 905: il marcatore manubrio si mostra solo col flag attivo. */
 fun dumbbellMarkVisible(block: ExerciseBlock): Boolean = block.singleDumbbell
 
+/**
+ * Lotto 921 (A3/T6-36, dossier unico 2026-12-29): il dettaglio di una
+ * seduta CONCLUSa e' SOLA LETTURA — il monitoraggio live (BLE battito)
+ * si arma solo per una seduta non conclusa. Prima il chiamante avviava
+ * il BLE per qualsiasi seduta aperta, anche dallo Storico.
+ */
+fun liveHrAllowed(session: WorkoutSessionRecord): Boolean =
+    session.status != SessionStatus.COMPLETED
+
 /** Azione del pulsante principale a fondo seduta (lotto 597, S2). */
 enum class SedutaCloseAction { CLOSE, CANCEL, NONE }
 

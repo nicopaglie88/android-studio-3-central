@@ -422,6 +422,26 @@ private fun SetRowCompact(
     ) {
         Text("${row.setPosition + 1}", style = MaterialTheme.typography.bodyMedium.copy(fontSize = AppDensity.BODY_SP.sp),
             color = EvoTokens.SilverDim, fontWeight = FontWeight.Bold, modifier = Modifier.width(16.dp))
+        if (!enabled) {
+            // Lotto 921 (A3/T6-36): seduta conclusa = SOLA LETTURA —
+            // i valori della serie sono TESTO statico, nessuno stepper
+            // (prima gli stepper disabilitati sembravano attivi).
+            Text(
+                "${row.weightKg?.let { kg -> "${fmtDecIT(kg, if (kg % 1.0 == 0.0) 0 else 1)} kg" } ?: "— kg"}" +
+                    " × ${row.reps?.let { "$it reps" } ?: "— reps"}",
+                style = MaterialTheme.typography.bodyMedium.copy(fontSize = AppDensity.BODY_SP.sp),
+                color = EvoTokens.Silver, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+            Spacer(Modifier.weight(1f))
+            Box(
+                Modifier.size(GymSessionLogic.SET_OK_BUTTON_DP.dp).clip(CircleShape)
+                    .background(if (row.completed) EvoTokens.Primary else EvoTokens.SurfaceAlt),
+                contentAlignment = androidx.compose.ui.Alignment.Center,
+            ) {
+                Text("✓", style = MaterialTheme.typography.titleMedium,
+                    color = if (row.completed) EvoTokens.Bg else EvoTokens.SilverDim, fontWeight = FontWeight.Bold)
+            }
+            return
+        }
         Stepper(
             valueText = row.weightKg?.let { kg -> "${fmtDecIT(kg, if (kg % 1.0 == 0.0) 0 else 1)} kg" } ?: "— kg",
             enabled = enabled,
