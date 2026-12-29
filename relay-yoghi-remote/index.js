@@ -1,4 +1,4 @@
-// Yoghi Remote Relay 2.3 — coda comandi per il controllo remoto del telefono
+// Yoghi Remote Relay 2.4 — coda comandi per il controllo remoto del telefono
 // Novita' 2.3 (app 3.12, guasto 2026-12-29 14:05): vivacita' del telefono
 // tracciata e visibile in /status (phone_socket, last_phone_age_s);
 // heartbeat applicativo del telefono ({kind:"ping"} -> {kind:"pong"});
@@ -29,7 +29,7 @@
 // arriva entro la scadenza, il comando torna in testa alla coda (mai stallo
 // permanente). La riconsegna e' sicura: l'app 2.0 deduplica gli id eseguiti.
 
-const LEASE_MS = 120_000; // 2 minuti per eseguire e restituire l'esito
+const LEASE_MS = 60_000; // Relay 2.4: 1 minuto (era 2) — il recupero via ping/drain e' rapido, la lease lunga teneva i comandi persi in volo troppo a lungo
 const RESULT_TTL_MS = 86_400_000; // esiti conservati 1 giorno
 const MAX_RESULTS = 100; // tetto esiti conservati (si potano i piu' vecchi)
 const SHOT_CHUNK = 90_000; // caratteri per chunk dello screenshot in storage
@@ -62,6 +62,13 @@ export class RelayQueue {
     this.lastPhoneAt = 0; // Relay 2.3: ultimo contatto REALE del telefono (poll, esito, heartbeat)
     this.lastResult = null; // {id, ok, message, received_at}
     this.waiters = []; // long-poll in attesa: {resolve, timer}
+    // Relay 2.4: ultimo socket telefono che ha dato prova di vita (un
+    // frame in arrivo: ping o esito). Le spinte vanno SOLO a lui: il
+    // primo socket in lista puo' essere lo zombie di una connessione
+    // precedente mentre gli heartbeat arrivano su quello nuovo (guasto
+    // 2026-12-29 pomeriggio: comandi «in volo» mai eseguiti, heartbeat
+    // vivi). Solo in memoria: un socket non si persiste.
+    this.livePhoneSocket = null;
     this.ready = this.state.blockConcurrencyWhile(async () => {
       const saved = await this.state.storage.get("state");
       if (saved) {
@@ -122,10 +129,16 @@ export class RelayQueue {
     waiter.resolve(cmd ? json(cmd) : new Response(null, { status: 204 }));
   }
 
-  /** Socket del telefono, se connesso (canale diretto, Relay 2.1). */
+  /** Socket del telefono VIVO (Relay 2.4): quello che ha mandato un
+   *  frame per ultimo; ripiego sul primo in lista solo se mai visto. */
   phoneSocket() {
-    const sockets = this.state.getWebSockets("phone");
-    return sockets && sockets.length > 0 ? sockets[0] : null;
+    const sockets = this.state.getWebSockets("phone") || [];
+    if (this.livePhoneSocket && sockets.includes(this.livePhoneSocket)) {
+      return this.livePhoneSocket;
+    }
+    const ws = sockets.length > 0 ? sockets[0] : null;
+    this.livePhoneSocket = ws;
+    return ws;
   }
 
   /** Socket degli operatori collegati (Relay 2.2). */
@@ -234,6 +247,15 @@ export class RelayQueue {
     this.state.acceptWebSocket(server, [role]);
     if (role === "phone") {
       this.lastPhoneAt = Date.now();
+      // Relay 2.4: il nuovo socket diventa IL socket del telefono e i
+      // precedenti si chiudono: due socket «phone» insieme sono la
+      // radice delle spinte finite nel vuoto.
+      this.livePhoneSocket = server;
+      for (const other of this.state.getWebSockets("phone")) {
+        if (other !== server) {
+          try { other.close(1000, "sostituito da nuova connessione"); } catch (e) { /* ignora */ }
+        }
+      }
       // Relay 2.3: il telefono si e' (ri)collegato — i comandi rimasti
       // in coda/in volo appartengono alla sessione precedente (morta):
       // si chiudono con un esito sintetico visibile agli operatori,
@@ -272,8 +294,16 @@ export class RelayQueue {
     }
     // Relay 2.3: qualunque frame del telefono e' contatto reale.
     this.lastPhoneAt = Date.now();
+    // Relay 2.4: e il SUO socket e' quello vivo per le spinte.
+    this.livePhoneSocket = ws;
     if (body && body.kind === "ping") {
       try { ws.send(JSON.stringify({ kind: "pong" })); } catch (e) { /* ignora */ }
+      // Relay 2.4: il ping prova quale socket e' vivo ADESSO: se ci
+      // sono comandi in coda o lease scadute, la consegna riparte da
+      // qui, sul socket appena verificato (prima un comando perso
+      // aspettava la lease intera o la riconnessione del telefono).
+      this.sweepExpiredLeases();
+      if (this.queue.length > 0) this.deliverViaSocket();
       await this.persist();
       return;
     }
@@ -423,7 +453,7 @@ export default {
     const url = new URL(request.url);
     const path = url.pathname;
 
-    if (path === "/health") return json({ ok: true, service: "yoghi-remote-relay", version: 2.3 });
+    if (path === "/health") return json({ ok: true, service: "yoghi-remote-relay", version: 2.4 });
 
     const secret = request.headers.get("x-relay-secret") || "";
     if (!env.RELAY_SECRET || !timingSafeEqual(secret, env.RELAY_SECRET)) {

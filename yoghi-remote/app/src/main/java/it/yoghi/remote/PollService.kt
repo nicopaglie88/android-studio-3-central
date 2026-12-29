@@ -35,6 +35,8 @@ class PollService : Service() {
 
         // Remote 3.12: costanti di sessione/vivacita' (vedi i campi sotto).
         const val SESSION_SAFETY_MS = 1_800_000L
+        // Remote 3.15: cadenza del drain HTTP di controllo.
+        const val HTTP_DRAIN_EVERY_MS = 60_000L
         const val BLOCK_FULL_MS = 900_000L
         const val HEARTBEAT_EVERY_MS = 30_000L
         const val CONTACT_STALE_MS = 90_000L
@@ -56,6 +58,11 @@ class PollService : Service() {
     // --- Vivacita' del canale (Remote 3.12) ---
     /** Ultimo heartbeat applicativo inviato sul WebSocket. */
     private var lastHeartbeatAt: Long = 0L
+
+    // Remote 3.15 (drain HTTP): istanti dell'ultimo comando arrivato
+    // dal WebSocket e dell'ultimo ritiro HTTP di controllo.
+    private var lastWsCommandAt: Long = 0L
+    private var lastHttpDrainAt: Long = 0L
 
     // Stato della macchina a stati SESSIONE (Remote 3.13; specifica
     // di Nicola 2026-12-29 15:10-15:18): la sessione e' il tempo
@@ -225,8 +232,24 @@ class PollService : Service() {
                 }
                 val wsUsable = ws?.connected == true &&
                     (ws.lastInboundAt == 0L || nowMs - ws.lastInboundAt <= CONTACT_STALE_MS)
-                val cmd = ws?.inbox?.poll(1, TimeUnit.SECONDS)
-                    ?: if (wsUsable) null else client.poll()
+                var cmd = ws?.inbox?.poll(1, TimeUnit.SECONDS)
+                if (cmd != null) {
+                    lastWsCommandAt = nowMs
+                } else if (!wsUsable) {
+                    cmd = client.poll()
+                } else if (nowMs - lastHttpDrainAt >= HTTP_DRAIN_EVERY_MS && nowMs - lastWsCommandAt >= HTTP_DRAIN_EVERY_MS) {
+                    // Remote 3.15 (drain HTTP periodico): anche col
+                    // WebSocket «sano», una volta al minuto si ritira
+                    // dall'HTTP cio' che il socket potrebbe aver perso
+                    // (spinta finita su un socket zombie lato relay:
+                    // sintomi del 2026-12-29 pomeriggio — comandi
+                    // «consegnati» mai eseguiti con heartbeat vivi).
+                    lastHttpDrainAt = nowMs
+                    cmd = try { client.pollNow() } catch (t: Throwable) { null }
+                    if (cmd != null) {
+                        Prefs.logEvent(this, "drain HTTP: recuperato comando ${cmd.type} perso dal WebSocket")
+                    }
+                }
                 // Blocco tap automatico di sessione (Remote 3.12): a ogni
                 // giro si riconcilia lo stato voluto con quello reale.
                 reconcileSession(cmd?.type)

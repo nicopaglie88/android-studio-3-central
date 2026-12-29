@@ -26,6 +26,17 @@ class RelayClient(private val baseUrl: String, private val secret: String) {
      * Col vecchio relay il parametro wait viene ignorato e la risposta e'
      * immediata: il client resta compatibile.
      */
+    /** Remote 3.15: ritiro immediato (wait=0) per il drain HTTP periodico. */
+    fun pollNow(): Command? {
+        val conn = open("/poll?wait=0", "GET", 8_000)
+        val code = conn.responseCode
+        if (code == 204) return null
+        if (code != 200) throw IllegalStateException("pollNow HTTP $code")
+        val text = conn.inputStream.bufferedReader().readText()
+        val o = JSONObject(text)
+        return Command(o.getString("id"), o.getString("type"), o.optJSONObject("params") ?: JSONObject())
+    }
+
     fun poll(): Command? {
         val conn = open("/poll?wait=20", "GET", 35_000)
         val code = conn.responseCode
