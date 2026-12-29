@@ -68,6 +68,12 @@ fun StoriciScreen(state: StoriciUiState, onBack: () -> Unit = {},
             Text("Storici", style = MaterialTheme.typography.headlineSmall.copy(fontSize = AppDensity.SCREEN_TITLE_SP.sp),
                 color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
             Text(state.headerText, style = MaterialTheme.typography.bodyMedium.copy(fontSize = AppDensity.BODY_SP.sp), color = EvoTokens.SilverDim)
+            // Lotto 955 (C2, scheda n. 26): «Tutti gli allenamenti»
+            // per data — Pesi + Cardio/Camminata del giorno insieme,
+            // frecce tra le date CON allenamenti.
+            if (state.workoutDays.isNotEmpty()) {
+                TuttiAllenamentiSection(state, onOpenSession)
+            }
             // Lotto 835 (E77): Storici DIVISI PER DATA — gruppi per
             // giorno (intestazione = data, righe con etichetta breve);
             // a storico vuoto restano i testi vuoti delle sezioni.
@@ -80,6 +86,58 @@ fun StoriciScreen(state: StoriciUiState, onBack: () -> Unit = {},
                     Text(section.emptyText, style = MaterialTheme.typography.bodyMedium.copy(fontSize = AppDensity.BODY_SP.sp), color = EvoTokens.SilverDim)
                 }
             }
+        }
+    }
+}
+
+/**
+ * Lotto 955 (C2, scheda n. 26): sezione «Tutti gli allenamenti» —
+ * UN giorno per volta (apre sul piu' recente con allenamenti), frecce
+ * ‹ › verso le date precedente/successiva CON allenamenti (disabilitate
+ * agli estremi, mai date vuote). Tap riga Pesi = dettaglio esistente;
+ * tap riga Cardio/Camminata = analisi esistente via stato
+ * (onOpenActivity). Composable privato dedicato (schema lotto 824).
+ */
+@Composable
+private fun TuttiAllenamentiSection(state: StoriciUiState, onOpenSession: (String) -> Unit) {
+    val days = state.workoutDays
+    var selectedIso by remember { mutableStateOf<String?>(null) }
+    val current = workoutDayFor(days, selectedIso ?: "") ?: days.first()
+    val older = olderWorkoutDate(days, current.dateIso)
+    val newer = newerWorkoutDate(days, current.dateIso)
+    Text("TUTTI GLI ALLENAMENTI", style = MaterialTheme.typography.labelLarge.copy(fontSize = AppDensity.BACK_LABEL_SP.sp), color = EvoTokens.SilverDim)
+    Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+        Text("‹", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold,
+            color = if (older != null) EvoTokens.Primary else EvoTokens.SilverDim,
+            modifier = Modifier.then(if (older != null) Modifier.clickable { selectedIso = older } else Modifier)
+                .padding(horizontal = 12.dp, vertical = 6.dp))
+        Text(current.title, style = MaterialTheme.typography.bodyMedium.copy(fontSize = AppDensity.BODY_SP.sp),
+            color = EvoTokens.Silver, fontWeight = FontWeight.Bold,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.weight(1f))
+        Text("›", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold,
+            color = if (newer != null) EvoTokens.Primary else EvoTokens.SilverDim,
+            modifier = Modifier.then(if (newer != null) Modifier.clickable { selectedIso = newer } else Modifier)
+                .padding(horizontal = 12.dp, vertical = 6.dp))
+    }
+    current.rows.forEach { row ->
+        val sessionId = row.sessionId
+        val merged = row.merged
+        Column(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.Surface)
+                .then(when {
+                    sessionId != null -> Modifier.clickable { onOpenSession(sessionId) }
+                    merged != null -> Modifier.clickable { state.onOpenActivity?.invoke(merged) }
+                    else -> Modifier
+                })
+                .padding(AppDensity.CARD_PADDING_DP.dp),
+        ) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text(row.title, style = MaterialTheme.typography.bodyMedium.copy(fontSize = AppDensity.BODY_SP.sp), color = EvoTokens.Silver)
+                Text(row.kindLabel, style = MaterialTheme.typography.bodyMedium.copy(fontSize = AppDensity.BODY_SP.sp),
+                    color = EvoTokens.Primary, fontWeight = FontWeight.Bold)
+            }
+            Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
+            Text(row.detailText, style = MaterialTheme.typography.bodySmall.copy(fontSize = AppDensity.SMALL_SP.sp), color = EvoTokens.SilverDim)
         }
     }
 }

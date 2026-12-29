@@ -1142,7 +1142,20 @@ class MainActivity : ComponentActivity() {
                             Text("Caricamento dati locali…", color = EvoTokens.Silver)
                         }
                     } else {
-                        StoriciScreen(currentStorici, onBack = { showStorici = false; altroViewModel.load(); showAltro = true },
+                        // Lotto 955 (C2, scheda n. 26): la vista «Tutti
+                        // gli allenamenti» fonde nei giorni Pesi le
+                        // attivita' del registro sessioni; il tap su
+                        // Cardio/Camminata apre la sua analisi nella
+                        // sede esistente (riepilogo in Allenamento).
+                        val manualControl by manualSessionViewModel.control.collectAsState()
+                        val storiciFull = currentStorici.copy(
+                            workoutDays = it.evoluzione.evo4.ui.storici.withActivityWorkouts(currentStorici.workoutDays,
+                                manualControl?.closed ?: emptyList()),
+                            onOpenActivity = { m ->
+                                manualSessionViewModel.showSummary(m)
+                                showStorici = false; allenamentoViewModel.load(); showAllenamento = true
+                            })
+                        StoriciScreen(storiciFull, onBack = { showStorici = false; altroViewModel.load(); showAltro = true },
                             onDeleteSession = { storiciViewModel.deleteSession(it) },
                             onOpenSession = { sedutaViewModel.open(it); showStorici = false; showSeduta = true })
                     }

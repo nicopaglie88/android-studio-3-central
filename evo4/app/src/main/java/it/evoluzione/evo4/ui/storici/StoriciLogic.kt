@@ -6,6 +6,9 @@ import it.evoluzione.evo4.data.model.SessionStatus
 import it.evoluzione.evo4.data.model.WorkoutSessionRecord
 import it.evoluzione.evo4.ui.diario.mealTypeLabel
 import it.evoluzione.evo4.ui.home.fmtDecIT
+import it.evoluzione.evo4.ui.sessioni.ManualSessionType
+import it.evoluzione.evo4.ui.sessioni.MergedSession
+import it.evoluzione.evo4.ui.sessioni.hhmmRome
 import it.evoluzione.evo4.ui.home.fmtIntIT
 import it.evoluzione.evo4.ui.home.fmtSignedDecIT
 import java.time.LocalDate
@@ -72,8 +75,109 @@ data class StoriciUiState(
     val sections: List<StoriciSection>,
     /** Lotto 835 (E77): stessa informazione delle sezioni, divisa per data. */
     val dateGroups: List<StoriciDateGroup> = emptyList(),
+    /** Lotto 955 (C2, scheda n. 26): giorni con allenamenti (Pesi +
+     *  attivita' del registro) per la vista «Tutti gli allenamenti». */
+    val workoutDays: List<WorkoutDay> = emptyList(),
+    /** Lotto 955: apertura dell'analisi di una seduta attivita' —
+     *  NELLO STATO, non come parametro di StoriciScreen (schema lotti
+     *  909/954: la firma della schermata non cambia). */
+    val onOpenActivity: ((MergedSession) -> Unit)? = null,
 ) {
     val totalRows: Int get() = sections.sumOf { it.rows.size }
+}
+
+/**
+ * Lotto 955 (C2, scheda n. 26): riga della vista «Tutti gli
+ * allenamenti» — una seduta Pesi completata (sessionId: tap =
+ * dettaglio esistente) o una seduta Cardio/Camminata del registro
+ * sessioni (merged: tap = sua analisi esistente).
+ */
+data class WorkoutDayRow(
+    val kindLabel: String,
+    val title: String,
+    val detailText: String,
+    val sessionId: String? = null,
+    val merged: MergedSession? = null,
+    /** Inizio (epoch sec) per l'ordine dentro il giorno; null = in coda. */
+    val startSec: Long? = null,
+)
+
+/** Lotto 955: un giorno con almeno un allenamento registrato. */
+data class WorkoutDay(val dateIso: String, val title: String, val rows: List<WorkoutDayRow>)
+
+private fun workoutRomeDateOf(sec: Long): String =
+    java.time.Instant.ofEpochSecond(sec)
+        .atZone(java.time.ZoneId.of("Europe/Rome"))
+        .toLocalDate().toString()
+
+private fun pesiWorkoutRow(s: WorkoutSessionRecord): WorkoutDayRow {
+    val duration = sessionDurationText(s.startedAt, s.endedAt)
+    val detail = "${s.completedSets}/${s.totalSets} serie completate" +
+        (duration?.let { " · $it" } ?: "") + " · volume ${fmtIntIT(s.totalVolumeKg)} kg"
+    val startSec = s.startedAt?.let { runCatching { java.time.Instant.parse(it).epochSecond }.getOrNull() }
+    return WorkoutDayRow("Pesi", s.planDayLabel ?: "Seduta libera", detail,
+        sessionId = s.id, startSec = startSec)
+}
+
+private fun activityWorkoutRow(m: MergedSession): WorkoutDayRow {
+    val title = if (m.type == ManualSessionType.CARDIO) "Cardio" else "Camminata"
+    return WorkoutDayRow(title, title,
+        "${m.durationSec / 60}′ · ${hhmmRome(m.startSec)}–${hhmmRome(m.endSec)}",
+        merged = m, startSec = m.startSec)
+}
+
+private fun workoutDayOf(dateIso: String, rows: List<WorkoutDayRow>): WorkoutDay =
+    WorkoutDay(dateIso, storiciDateIT(dateIso),
+        rows.sortedWith(compareBy<WorkoutDayRow> { it.startSec ?: Long.MAX_VALUE }))
+
+/**
+ * Lotto 955: giorni con allenamenti da ENTRAMBE le fonti vere —
+ * sedute Pesi COMPLETED (Room) e sedute Cardio/Camminata del
+ * registro sessioni fuso (i MergedSession PESI restano fuori: le
+ * Pesi hanno la loro derivazione Room, niente doppioni — lotto 908).
+ * Date decrescenti; nessun giorno senza allenamenti viene inventato.
+ */
+fun buildWorkoutDays(
+    sessions: List<WorkoutSessionRecord>,
+    closed: List<MergedSession>,
+): List<WorkoutDay> {
+    val byDate = mutableMapOf<String, MutableList<WorkoutDayRow>>()
+    sessions.filter { it.status == SessionStatus.COMPLETED }
+        .forEach { byDate.getOrPut(it.sessionDate) { mutableListOf() } += pesiWorkoutRow(it) }
+    closed.filter { it.type == ManualSessionType.CARDIO || it.type == ManualSessionType.CAMMINATA }
+        .forEach { byDate.getOrPut(workoutRomeDateOf(it.startSec)) { mutableListOf() } += activityWorkoutRow(it) }
+    return byDate.entries.sortedByDescending { it.key }.map { (date, rows) -> workoutDayOf(date, rows) }
+}
+
+/**
+ * Lotto 955: fonde le attivita' del registro sessioni nei giorni
+ * Pesi gia' derivati (cablaggio MainActivity: StoriciViewModel non
+ * vede il registro, che vive nel ManualSessionViewModel).
+ */
+fun withActivityWorkouts(days: List<WorkoutDay>, closed: List<MergedSession>): List<WorkoutDay> {
+    val activities = closed.filter {
+        it.type == ManualSessionType.CARDIO || it.type == ManualSessionType.CAMMINATA }
+    if (activities.isEmpty()) return days
+    val byDate = days.associate { it.dateIso to it.rows.toMutableList() }.toMutableMap()
+    activities.forEach {
+        byDate.getOrPut(workoutRomeDateOf(it.startSec)) { mutableListOf() } += activityWorkoutRow(it) }
+    return byDate.entries.sortedByDescending { it.key }.map { (date, rows) -> workoutDayOf(date, rows) }
+}
+
+/** Lotto 955: giorno per data ISO, o null se quel giorno non ha allenamenti. */
+fun workoutDayFor(days: List<WorkoutDay>, dateIso: String): WorkoutDay? =
+    days.firstOrNull { it.dateIso == dateIso }
+
+/** Lotto 955: data CON allenamenti precedente (piu' vecchia) di [currentIso]; null all'estremo. */
+fun olderWorkoutDate(days: List<WorkoutDay>, currentIso: String): String? {
+    val i = days.indexOfFirst { it.dateIso == currentIso }
+    return if (i >= 0 && i < days.lastIndex) days[i + 1].dateIso else null
+}
+
+/** Lotto 955: data CON allenamenti successiva (piu' recente) di [currentIso]; null all'estremo. */
+fun newerWorkoutDate(days: List<WorkoutDay>, currentIso: String): String? {
+    val i = days.indexOfFirst { it.dateIso == currentIso }
+    return if (i > 0) days[i - 1].dateIso else null
 }
 
 /**
@@ -98,6 +202,10 @@ fun buildStorici(
     snapshots: List<DaySnapshot>,
     diariesByDate: Map<String, DayDiary>,
     sessions: List<WorkoutSessionRecord>,
+    /** Lotto 955: sedute chiuse del registro sessioni (default vuoto:
+     *  StoriciViewModel deriva i soli giorni Pesi; le attivita' le
+     *  fonde MainActivity con withActivityWorkouts). */
+    closedMerged: List<MergedSession> = emptyList(),
 ): StoriciUiState {
     // Misure: solo giorni con pesata reale, desc, variazione sulla pesata precedente.
     val weights = snapshots
@@ -159,5 +267,6 @@ fun buildStorici(
         StoriciSection("Pasti", mealRows, "Nessun pasto registrato"),
         StoriciSection("Allenamenti", workoutRows, "Nessun allenamento completato"),
     )
-    return StoriciUiState(headerText, sections, storiciDateGroups(sections))
+    return StoriciUiState(headerText, sections, storiciDateGroups(sections),
+        workoutDays = buildWorkoutDays(sessions, closedMerged))
 }
