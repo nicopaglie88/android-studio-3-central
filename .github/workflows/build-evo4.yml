@@ -9,6 +9,8 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    outputs:
+      causa_fine: ${{ steps.classifica_build.outputs.causa_fine }}
     defaults:
       run:
         working-directory: evo4
@@ -34,10 +36,13 @@ jobs:
           echo "$EVO4_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/evo4-keystore-v2.keystore"
           echo "EVO4_KEYSTORE_FILE=$RUNNER_TEMP/evo4-keystore-v2.keystore" >> "$GITHUB_ENV"
       - name: Build debug APK
+        id: build_apk
         env:
           EVO4_KEYSTORE_PASSWORD: ${{ secrets.EVO4_KEYSTORE_PASSWORD }}
           EVO4_KEY_PASSWORD: ${{ secrets.EVO4_KEY_PASSWORD }}
-        run: gradle :app:assembleDebug --console=plain
+        run: |
+          set -o pipefail
+          gradle :app:assembleDebug --console=plain 2>&1 | tee "$RUNNER_TEMP/build-log.txt"
       - name: Publish APK as release asset
         working-directory: ${{ github.workspace }}
         env:
