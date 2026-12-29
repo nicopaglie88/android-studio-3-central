@@ -203,3 +203,30 @@ jobs:
             evo4/app/build/roborazzi
           if-no-files-found: warn
           retention-days: 14
+
+
+  classificazione-ci:
+    name: Classificazione CI
+    needs: [build, screenshot-tests, static-analysis-baseline, roborazzi-record]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Sommario di classificazione della run
+        env:
+          NEEDS_JSON: ${{ toJSON(needs) }}
+          CAUSA_BUILD: ${{ needs.build.outputs.causa_fine }}
+        run: |
+          {
+            echo "## Classificazione CI — run ${{ github.run_number }}"
+            echo ""
+            echo "- Commit: ${GITHUB_SHA}"
+            echo "- Job build: ${{ needs.build.result }} · causa fine: **$CAUSA_BUILD**"
+            echo "- Job screenshot-tests: ${{ needs.screenshot-tests.result }}"
+            echo "- Job static-analysis-baseline: ${{ needs.static-analysis-baseline.result }}"
+            echo "- Job roborazzi-record: ${{ needs.roborazzi-record.result }}"
+            echo ""
+            echo '```json'
+            echo "$NEEDS_JSON"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "Classificazione registrata nel sommario della run."
