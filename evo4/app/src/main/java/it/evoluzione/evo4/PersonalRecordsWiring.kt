@@ -8,12 +8,10 @@ import it.evoluzione.evo4.ui.pianificazione.PianificazioneStore
 import it.evoluzione.evo4.ui.pianificazione.PianificazioneViewModel
 import it.evoluzione.evo4.ui.registro.RegistroStore
 import it.evoluzione.evo4.ui.registro.RegistroViewModel
-import it.evoluzione.evo4.ui.sostituzioni.SostituzioniStore
-import it.evoluzione.evo4.ui.sostituzioni.SostituzioniViewModel
 
 /**
  * Lotto 762 (E30-a): cablaggio dei ViewModel Registro, Misure
- * personali, Pianificazione e Sostituzioni, estratto da
+ * personali e Pianificazione, estratto da
  * MainActivity a comportamento invariato: stesse
  * SharedPreferences e chiavi, stesso provider dei giorni
  * pianificati dal repository.
@@ -53,12 +51,3 @@ fun createPianificazioneViewModel(context: Context, repository: EvoRepository): 
     }, plannedDaysProvider = { repository.plannedDays() })
 }
 
-fun createSostituzioniViewModel(context: Context): SostituzioniViewModel {
-    val sostituzioniPrefs = context.getSharedPreferences("evo4_sostituzioni", Context.MODE_PRIVATE)
-    return SostituzioniViewModel(object : SostituzioniStore {
-        override fun readRaw(): String? = sostituzioniPrefs.getString("entries", null)
-        override fun writeRaw(raw: String) {
-            sostituzioniPrefs.edit().putString("entries", raw).apply()
-        }
-    })
-}

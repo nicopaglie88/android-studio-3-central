@@ -149,9 +149,6 @@ import it.evoluzione.evo4.ui.prove.RemoteNoveltiesViewModel
 import it.evoluzione.evo4.ui.screenshotqa.ScreenshotQaScreen
 import it.evoluzione.evo4.ui.screenshotqa.ScreenshotQaStore
 import it.evoluzione.evo4.ui.screenshotqa.ScreenshotQaViewModel
-import it.evoluzione.evo4.ui.sostituzioni.SostituzioniScreen
-import it.evoluzione.evo4.ui.sostituzioni.SostituzioniStore
-import it.evoluzione.evo4.ui.sostituzioni.SostituzioniViewModel
 import it.evoluzione.evo4.ui.impostazioni.ImpostazioniScreen
 import it.evoluzione.evo4.ui.impostazioni.ImpostazioniViewModel
 import it.evoluzione.evo4.ui.impostazioni.SettingsGroupsViewModel
@@ -661,7 +658,6 @@ class MainActivity : ComponentActivity() {
         val registroViewModel = createRegistroViewModel(this)
         val misurePersViewModel = createMisurePersViewModel(this)
         val pianificazioneViewModel = createPianificazioneViewModel(this, repository)
-        val sostituzioniViewModel = createSostituzioniViewModel(this)
         val cardioViewModel = createCardioViewModel(this)
         val ocrViewModel = createOcrViewModel(this)
         val ocrLabelViewModel = createOcrLabelViewModel(this)
@@ -735,7 +731,6 @@ class MainActivity : ComponentActivity() {
                 var showRegistro by remember { mutableStateOf(false) }
                 var showMisurePers by remember { mutableStateOf(false) }
                 var showPianificazione by remember { mutableStateOf(false) }
-                var showSostituzioni by remember { mutableStateOf(false) }
                 var showCardio by remember { mutableStateOf(false) }
                 var showOcr by remember { mutableStateOf(false) }
                 var showOcrLabel by remember { mutableStateOf(false) }
@@ -771,7 +766,7 @@ class MainActivity : ComponentActivity() {
                 // Barra FISSA mockup 27 (scelta di Nicola 2026-12-27
                 // 17:18): sempre visibile, nessun stato di visibilita'.
                 // Passo 473: barra fluttuante a livello di contenitore app.
-                val closeAllScreens: () -> Unit = { showDashboard = false; showEvoluzione = false; showAllenamento = false; showSeduta = false; showSchede = false; showDiario = false; showAltro = false; showStorici = false; showBackup = false; showAggiornamenti = false; showAccount = false; showAllegati = false; showNotifiche = false; showSicurezza = false; showCancellazione = false; showDiagnostica = false; showRegistro = false; showMisurePers = false; showPianificazione = false; showSostituzioni = false; showCardio = false; showOcr = false; showOcrLabel = false; showBarcode = false; showMealCopy = false; showFoodSearch = false; showDimagrimento = false; showGrafici = false; showHcGranularita = false; showHcSync = false; showFreschezza = false; showAccessibilita = false; showCarico = false; showFormule = false; showGuidaChat = false; showScreenshotQa = false; showFlussiMaestro = false; showAccettazione = false; showWidget = false; showProve = false; showPianoCollaudo = false; showChecklistRemota = false; showImpostazioni = false; showMisura = false; detailKind = null }
+                val closeAllScreens: () -> Unit = { showDashboard = false; showEvoluzione = false; showAllenamento = false; showSeduta = false; showSchede = false; showDiario = false; showAltro = false; showStorici = false; showBackup = false; showAggiornamenti = false; showAccount = false; showAllegati = false; showNotifiche = false; showSicurezza = false; showCancellazione = false; showDiagnostica = false; showRegistro = false; showMisurePers = false; showPianificazione = false; showCardio = false; showOcr = false; showOcrLabel = false; showBarcode = false; showMealCopy = false; showFoodSearch = false; showDimagrimento = false; showGrafici = false; showHcGranularita = false; showHcSync = false; showFreschezza = false; showAccessibilita = false; showCarico = false; showFormule = false; showGuidaChat = false; showScreenshotQa = false; showFlussiMaestro = false; showAccettazione = false; showWidget = false; showProve = false; showPianoCollaudo = false; showChecklistRemota = false; showImpostazioni = false; showMisura = false; detailKind = null }
                 val barSelectedRoute = when {
                     showAllenamento || showSeduta || showSchede -> "allenamento"
                     showDashboard -> "dashboard"
@@ -817,12 +812,12 @@ class MainActivity : ComponentActivity() {
                 // queste superfici e' aperta per volta (catena else-if).
                 androidx.activity.compose.BackHandler(enabled = showAllegati || showNotifiche ||
                     showSicurezza || showCancellazione || showDiagnostica || showRegistro ||
-                    showMisurePers || showPianificazione || showSostituzioni || showCardio ||
+                    showMisurePers || showPianificazione || showCardio ||
                     showOcr || showOcrLabel || showBarcode || showMealCopy || showFoodSearch ||
                     showDimagrimento || showGrafici || showAggiornamenti || showBackup) {
                     showAllegati = false; showNotifiche = false; showSicurezza = false
                     showCancellazione = false; showDiagnostica = false; showRegistro = false
-                    showMisurePers = false; showPianificazione = false; showSostituzioni = false
+                    showMisurePers = false; showPianificazione = false
                     showCardio = false; showOcr = false; showOcrLabel = false; showBarcode = false
                     showMealCopy = false; showFoodSearch = false; showDimagrimento = false
                     showGrafici = false; showAggiornamenti = false; showBackup = false
@@ -1098,20 +1093,6 @@ class MainActivity : ComponentActivity() {
                             onSetCycleWeeks = { pianificazioneViewModel.setCycleWeeks(it) },
                             onAddLoad = { pianificazioneViewModel.addLoad(it) },
                             onRemoveLoad = { pianificazioneViewModel.removeLoad(it) })
-                    }
-                } else if (showSostituzioni) {
-                    val sostituzioniState by sostituzioniViewModel.state.collectAsState()
-                    val currentSostituzioni = sostituzioniState
-                    if (currentSostituzioni == null) {
-                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            Text("Caricamento dati locali…", color = EvoTokens.Silver)
-                        }
-                    } else {
-                        SostituzioniScreen(currentSostituzioni,
-                            onBack = { showSostituzioni = false; altroViewModel.load(); showAltro = true },
-                            onSelectExercise = { sostituzioniViewModel.selectExercise(it) },
-                            onAddEntry = { sostituzioniViewModel.addEntry(it) },
-                            onRemoveEntry = { sostituzioniViewModel.removeEntry(it) })
                     }
                 } else if (showCardio) {
                     val cardioState by cardioViewModel.state.collectAsState()
@@ -1431,10 +1412,6 @@ class MainActivity : ComponentActivity() {
                                     showAltro = false
                                     pianificazioneViewModel.load()
                                     showPianificazione = true
-                                } else if (route == "sostituzioni") {
-                                    showAltro = false
-                                    sostituzioniViewModel.load()
-                                    showSostituzioni = true
                                 } else if (route == "cardio") {
                                     showAltro = false
                                     cardioViewModel.load()

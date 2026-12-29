@@ -4,7 +4,7 @@ package it.evoluzione.evo4.ui.altro
  * Logica pura della sezione «Altro» (SPEC-HOME §2.8 + voci checklist
  * aggiunte nel tempo: Account, Allegati, Notifiche, Sicurezza,
  * Cancellazione, Diagnostica, Registro, Misure personalizzate,
- * Pianificazione, Sostituzioni, Cardio, OCR schede/etichette, Barcode,
+ * Pianificazione, Cardio, OCR schede/etichette, Barcode,
  * Copia pasti, Ricerca alimenti, Dimagrimento, Grafici, Health Connect,
  * Freschezza, Accessibilita', Carico, Formule,
  * Guida diario, Prove, Flussi, Accettazione, Widget,
@@ -61,7 +61,6 @@ val AltroCatalog: List<AltroEntry> = listOf(
     AltroEntry("Registro modifiche", "Modifiche e correzioni registrate", "registro"),
     AltroEntry("Misure personalizzate", "Misure create da te", "misurepers"),
     AltroEntry("Pianificazione settimanale", "Settimane di allenamento e scarico", "pianificazione"),
-    AltroEntry("Sostituzioni e storico", "Esercizi alternativi e storico dei carichi", "sostituzioni"),
     AltroEntry("Cardio", "Sedute cardio con battito e calorie", "cardio"),
     AltroEntry("OCR schede", "Leggi una scheda da foto e rivedila", "ocr"),
     AltroEntry("OCR etichette", "Leggi un'etichetta da foto e rivedila", "ocrlabel"),

@@ -6,9 +6,9 @@ fails=[]
 for vm, fn in [("registroViewModel","createRegistroViewModel(this)"),
                ("misurePersViewModel","createMisurePersViewModel(this)"),
                ("pianificazioneViewModel","createPianificazioneViewModel(this, repository)"),
-               ("sostituzioniViewModel","createSostituzioniViewModel(this)")]:
+               ]:
     if f"val {vm} = {fn}" not in main: fails.append(f"chiamata fabbrica assente: {vm}")
-for prefs in ['"evo4_registro"','"evo4_misurepers"','"evo4_pianificazione"','"evo4_sostituzioni"']:
+for prefs in ['"evo4_registro"','"evo4_misurepers"','"evo4_pianificazione"']:
     if prefs in main: fails.append(f"prefs inline residue in MainActivity: {prefs}")
     if prefs not in w: fails.append(f"prefs assenti nel wiring: {prefs}")
 for key in ['"entries"','"defs"','"values"','"loads"']:

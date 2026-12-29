@@ -42,7 +42,7 @@ extracted = {
     "SecondaryScreensSection.kt": ["SecondaryScreensSection"],
     "BackupExportWiring.kt": ["createExcelExportViewModel", "createJsonSchemaViewModel", "createImportPreflightViewModel"],
     "SystemToolsWiring.kt": ["createAggiornamentiViewModel", "createNotificheViewModel", "createSicurezzaViewModel", "createCancellazioneViewModel"],
-    "PersonalRecordsWiring.kt": ["createRegistroViewModel", "createMisurePersViewModel", "createPianificazioneViewModel", "createSostituzioniViewModel"],
+    "PersonalRecordsWiring.kt": ["createRegistroViewModel", "createMisurePersViewModel", "createPianificazioneViewModel"],
     "AnalysisHealthWiring.kt": ["createWeightLossViewModel", "createChartsViewModel", "createHcGranularityViewModel", "createHcHistorySyncViewModel", "createFreshnessViewModel"],
     "SessionWiring.kt": ["createManualSessionViewModel", "createSessionMonitorViewModel"],
     "FoodChatWiring.kt": ["createFoodChatViewModel"],
