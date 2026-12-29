@@ -49,7 +49,7 @@ extracted = {
     "FoodToolsWiring.kt": ["createCardioViewModel", "createOcrViewModel", "createOcrLabelViewModel", "createBarcodeViewModel", "createFoodSearchViewModel"],
     "AccountAuthWiring.kt": ["createAccountViewModel"],
     "SettingsWiring.kt": ["createImpostazioniViewModel", "createSettingsGroupsViewModel"],
-    "TechnicalToolsWiring.kt": ["createAccessibilityViewModel", "createPerceivedLoadViewModel", "createFormulasViewModel", "createChatGuideViewModel", "createScreenshotQaViewModel", "createMasterFlowsViewModel", "createAcceptanceGatesViewModel", "createWidgetShortcutsViewModel", "createChecklistEvidenceViewModel", "createDeviceTestReadinessViewModel", "createRemoteNoveltiesViewModel", "createMealCopyViewModel"],
+    "TechnicalToolsWiring.kt": ["createAccessibilityViewModel", "createPerceivedLoadViewModel", "createFormulasViewModel", "createScreenshotQaViewModel", "createMasterFlowsViewModel", "createAcceptanceGatesViewModel", "createWidgetShortcutsViewModel", "createChecklistEvidenceViewModel", "createDeviceTestReadinessViewModel", "createRemoteNoveltiesViewModel", "createMealCopyViewModel"],
 }
 for fname, symbols in extracted.items():
     check((main_dir / fname).exists(), f"E30: file estratto {fname} assente")
@@ -256,8 +256,8 @@ check(
     "baseline detekt: voce TooManyFunctions di FoodChatViewModel assente (25 funzioni dopo i lotti 816, lezione CI su 816/817)",
 )
 check(
-    baseline.count("<ID>") == 266,
-    "baseline detekt: conteggio ID atteso 266 (277 fino al lotto 929; -4 lotto 930 Personalizzazione, -5 lotto 931 StatoSync, -1 lotto 932 Sostituzioni, -1 lotto 935 Registro: voci dei file rimossi, conteggi verificati per commit nel lotto 933)",
+    baseline.count("<ID>") == 262,
+    "baseline detekt: conteggio ID atteso 262 (277 fino al lotto 929; -4 lotto 930 Personalizzazione, -5 lotto 931 StatoSync, -1 lotto 932 Sostituzioni, -1 lotto 935 Registro, -4 lotto 936 GuidaChat: voci dei file rimossi, conteggi verificati per commit nel lotto 933)",
 )
 
 # --- Lotto 821 (E28, riparazione CI su 818/819): conteggio reale
@@ -325,8 +325,8 @@ check(
     "baseline detekt: DiarioScreen non ancorata alla firma corrente post-826 (parametri barcode adiacenti senza commento, attese 2 occorrenze, lezione CI 1044)",
 )
 check(
-    baseline.count("<ID>") == 266,
-    "baseline detekt: conteggio ID atteso 266 anche dopo il ri-ancoraggio 828 (sostituzione, nessuna voce nuova; totale aggiornato nel lotto 933 dopo le rimozioni 930-932 e nel lotto 935 dopo la rimozione Registro)",
+    baseline.count("<ID>") == 262,
+    "baseline detekt: conteggio ID atteso 262 anche dopo il ri-ancoraggio 828 (sostituzione, nessuna voce nuova; totale aggiornato nel lotto 933 dopo le rimozioni 930-932, nel lotto 935 dopo la rimozione Registro e nel lotto 936 dopo la rimozione GuidaChat)",
 )
 
 if failures:

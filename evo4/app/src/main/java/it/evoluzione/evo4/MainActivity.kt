@@ -122,9 +122,6 @@ import it.evoluzione.evo4.ui.carico.PerceivedLoadViewModel
 import it.evoluzione.evo4.ui.formule.FormulasScreen
 import it.evoluzione.evo4.ui.formule.FormulasStore
 import it.evoluzione.evo4.ui.formule.FormulasViewModel
-import it.evoluzione.evo4.ui.guidachat.ChatGuideScreen
-import it.evoluzione.evo4.ui.guidachat.ChatGuideStore
-import it.evoluzione.evo4.ui.guidachat.ChatGuideViewModel
 import it.evoluzione.evo4.ui.flussimaestro.MasterFlowsScreen
 import it.evoluzione.evo4.ui.flussimaestro.MasterFlowsStore
 import it.evoluzione.evo4.ui.flussimaestro.MasterFlowsViewModel
@@ -667,7 +664,6 @@ class MainActivity : ComponentActivity() {
         val accessibilityViewModel = createAccessibilityViewModel(this)
         val perceivedLoadViewModel = createPerceivedLoadViewModel(this)
         val formulasViewModel = createFormulasViewModel(this)
-        val chatGuideViewModel = createChatGuideViewModel(this)
         val screenshotQaViewModel = createScreenshotQaViewModel(this)
         val masterFlowsViewModel = createMasterFlowsViewModel(this)
         val acceptanceGatesViewModel = createAcceptanceGatesViewModel(this)
@@ -740,7 +736,6 @@ class MainActivity : ComponentActivity() {
                 var showAccessibilita by remember { mutableStateOf(false) }
                 var showCarico by remember { mutableStateOf(false) }
                 var showFormule by remember { mutableStateOf(false) }
-                var showGuidaChat by remember { mutableStateOf(false) }
                 var showScreenshotQa by remember { mutableStateOf(false) }
                 var showFlussiMaestro by remember { mutableStateOf(false) }
                 var showAccettazione by remember { mutableStateOf(false) }
@@ -761,7 +756,7 @@ class MainActivity : ComponentActivity() {
                 // Barra FISSA mockup 27 (scelta di Nicola 2026-12-27
                 // 17:18): sempre visibile, nessun stato di visibilita'.
                 // Passo 473: barra fluttuante a livello di contenitore app.
-                val closeAllScreens: () -> Unit = { showDashboard = false; showEvoluzione = false; showAllenamento = false; showSeduta = false; showSchede = false; showDiario = false; showAltro = false; showStorici = false; showBackup = false; showAggiornamenti = false; showAccount = false; showAllegati = false; showNotifiche = false; showSicurezza = false; showCancellazione = false; showDiagnostica = false; showMisurePers = false; showPianificazione = false; showCardio = false; showOcr = false; showOcrLabel = false; showBarcode = false; showMealCopy = false; showFoodSearch = false; showDimagrimento = false; showGrafici = false; showHcGranularita = false; showHcSync = false; showFreschezza = false; showAccessibilita = false; showCarico = false; showFormule = false; showGuidaChat = false; showScreenshotQa = false; showFlussiMaestro = false; showAccettazione = false; showWidget = false; showProve = false; showPianoCollaudo = false; showChecklistRemota = false; showImpostazioni = false; showMisura = false; detailKind = null }
+                val closeAllScreens: () -> Unit = { showDashboard = false; showEvoluzione = false; showAllenamento = false; showSeduta = false; showSchede = false; showDiario = false; showAltro = false; showStorici = false; showBackup = false; showAggiornamenti = false; showAccount = false; showAllegati = false; showNotifiche = false; showSicurezza = false; showCancellazione = false; showDiagnostica = false; showMisurePers = false; showPianificazione = false; showCardio = false; showOcr = false; showOcrLabel = false; showBarcode = false; showMealCopy = false; showFoodSearch = false; showDimagrimento = false; showGrafici = false; showHcGranularita = false; showHcSync = false; showFreschezza = false; showAccessibilita = false; showCarico = false; showFormule = false; showScreenshotQa = false; showFlussiMaestro = false; showAccettazione = false; showWidget = false; showProve = false; showPianoCollaudo = false; showChecklistRemota = false; showImpostazioni = false; showMisura = false; detailKind = null }
                 val barSelectedRoute = when {
                     showAllenamento || showSeduta || showSchede -> "allenamento"
                     showDashboard -> "dashboard"
@@ -845,7 +840,6 @@ class MainActivity : ComponentActivity() {
                     showPianoCollaudo -> "pianoCollaudo"
                     showChecklistRemota -> "checklistRemota"
                     showScreenshotQa -> "screenshotQa"
-                    showGuidaChat -> "guidaChat"
                     showAccount -> "account"
                     else -> null
                 }
@@ -868,7 +862,6 @@ class MainActivity : ComponentActivity() {
                         "pianoCollaudo" -> showPianoCollaudo = false
                         "checklistRemota" -> showChecklistRemota = false
                         "screenshotQa" -> showScreenshotQa = false
-                        "guidaChat" -> showGuidaChat = false
                         "account" -> showAccount = false
                     }
                     altroViewModel.load(); showAltro = true
@@ -1226,7 +1219,7 @@ class MainActivity : ComponentActivity() {
                     }
                 } else if (secondaryId != null) {
                     SecondaryScreensSection(secondaryId,
-                        hcGranularityViewModel, hcHistorySyncViewModel, freshnessViewModel, accessibilityViewModel, perceivedLoadViewModel, formulasViewModel, masterFlowsViewModel, acceptanceGatesViewModel, widgetShortcutsViewModel, checklistEvidenceViewModel, deviceTestReadinessViewModel, remoteNoveltiesViewModel, screenshotQaViewModel, chatGuideViewModel, accountViewModel,
+                        hcGranularityViewModel, hcHistorySyncViewModel, freshnessViewModel, accessibilityViewModel, perceivedLoadViewModel, formulasViewModel, masterFlowsViewModel, acceptanceGatesViewModel, widgetShortcutsViewModel, checklistEvidenceViewModel, deviceTestReadinessViewModel, remoteNoveltiesViewModel, screenshotQaViewModel, accountViewModel,
                         onBackToAltro = { id ->
                             when (id) {
                                 "hcGranularita" -> showHcGranularita = false
@@ -1242,8 +1235,7 @@ class MainActivity : ComponentActivity() {
                                 "pianoCollaudo" -> showPianoCollaudo = false
                                 "checklistRemota" -> showChecklistRemota = false
                                 "screenshotQa" -> showScreenshotQa = false
-                                "guidaChat" -> showGuidaChat = false
-                                "account" -> showAccount = false
+                                        "account" -> showAccount = false
                             }
                             altroViewModel.load(); showAltro = true
                         })
@@ -1455,10 +1447,6 @@ class MainActivity : ComponentActivity() {
                                     showAltro = false
                                     formulasViewModel.load()
                                     showFormule = true
-                                } else if (route == "guidachat") {
-                                    showAltro = false
-                                    chatGuideViewModel.load()
-                                    showGuidaChat = true
                                 } else if (route == "screenshotqa") {
                                     showAltro = false
                                     screenshotQaViewModel.load()

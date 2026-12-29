@@ -2,7 +2,7 @@ import java.io.File
 
 /**
  * Lotto 576 — audit A11 residuo, strato Screen (altre schermate
- * secondarie): Prove screenshot, Guida chat, Formule,
+ * secondarie): Prove screenshot, Formule,
  * Flussi maestro, Widget e scorciatoie, Storico Health Connect.
  * Stessa classe del lotto 575: formule interne «mai presunto /
  * NON dichiarato» e riferimenti tecnici (passo 343, EvoWidgetProvider,
@@ -14,7 +14,6 @@ fun main() {
     val base = "app/src/main/java/it/evoluzione/evo4/ui"
     val files = listOf(
         "screenshotqa/ScreenshotQaScreen.kt", "screenshotqa/ScreenshotQaViewModel.kt",
-        "guidachat/ChatGuideScreen.kt", "guidachat/ChatGuideViewModel.kt",
         "formule/FormulasScreen.kt", "formule/FormulasViewModel.kt",
         "flussimaestro/MasterFlowsScreen.kt",
         "widget/WidgetShortcutsScreen.kt",
@@ -37,5 +36,5 @@ fun main() {
     check(hc.contains("non sono ancora collegati a questa schermata")) { "HC storico: limite detto in chiaro assente" }
     val widget = File("$base/widget/WidgetShortcutsScreen.kt").readText()
     check(widget.contains("Un valore mancante resta vuoto.")) { "Widget: dicitura utente assente" }
-    println("ScreenTexts576Check OK: testi visibili di Prove screenshot, Guida chat, Formule, Flussi maestro, Widget e Storico HC senza formule interne ne' riferimenti tecnici, logica invariata")
+    println("ScreenTexts576Check OK: testi visibili di Prove screenshot, Formule, Flussi maestro, Widget e Storico HC senza formule interne ne' riferimenti tecnici, logica invariata")
 }

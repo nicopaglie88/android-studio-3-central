@@ -74,7 +74,6 @@ val AltroCatalog: List<AltroEntry> = listOf(
     AltroEntry("Accessibilita'", "Testi grandi, contrasto e tocchi ampi", "accessibilita"),
     AltroEntry("Carico percepito", "Come l'app mostra i caricamenti", "carico"),
     AltroEntry("Formule", "Coefficienti dei calcoli", "formule"),
-    AltroEntry("Guida diario da chat", "Inserisci pasti dalla chat, passo per passo", "guidachat"),
     AltroEntry("Prove screenshot", "Prove visive delle schermate", "screenshotqa"),
     AltroEntry("Flussi maestro", "Percorsi principali dell'app", "flussimaestro"),
     AltroEntry("Porte di accettazione", "Controlli finali prima della consegna", "accettazione"),

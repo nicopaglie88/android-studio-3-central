@@ -13,8 +13,6 @@ import it.evoluzione.evo4.ui.flussimaestro.MasterFlowsStore
 import it.evoluzione.evo4.ui.flussimaestro.MasterFlowsViewModel
 import it.evoluzione.evo4.ui.formule.FormulasStore
 import it.evoluzione.evo4.ui.formule.FormulasViewModel
-import it.evoluzione.evo4.ui.guidachat.ChatGuideStore
-import it.evoluzione.evo4.ui.guidachat.ChatGuideViewModel
 import it.evoluzione.evo4.ui.prove.ChecklistEvidenceStore
 import it.evoluzione.evo4.ui.prove.ChecklistEvidenceViewModel
 import it.evoluzione.evo4.ui.prove.DeviceTestReadinessStore
@@ -29,7 +27,7 @@ import it.evoluzione.evo4.ui.widget.WidgetShortcutsViewModel
 /**
  * Lotto 793 (E30-a): cablaggio dei ViewModel dell'area tecnica
  * (accessibilita', carico, formule, stato
- * sync, guida chat, screenshot QA, flussi maestro, accettazione,
+ * sync, screenshot QA, flussi maestro, accettazione,
  * widget, prove) e della copia pasti, estratto da MainActivity
  * a comportamento invariato: stesse SharedPreferences e chiavi.
  */
@@ -75,16 +73,6 @@ fun createFormulasViewModel(context: Context): FormulasViewModel {
         override fun writeModifiedRaw(raw: String) { formulePrefs.edit().putString("modified", raw).apply() }
         override fun readInputsRaw(): String? = formulePrefs.getString("inputs", null)
         override fun writeInputsRaw(raw: String) { formulePrefs.edit().putString("inputs", raw).apply() }
-    })
-}
-
-fun createChatGuideViewModel(context: Context): ChatGuideViewModel {
-    val guidaChatPrefs = context.getSharedPreferences("evo4_guidachat", Context.MODE_PRIVATE)
-    return ChatGuideViewModel(object : ChatGuideStore {
-        override fun readProposalRaw(): String? = guidaChatPrefs.getString("proposal", null)
-        override fun writeProposalRaw(raw: String) { guidaChatPrefs.edit().putString("proposal", raw).apply() }
-        override fun readA11yRaw(): String? = guidaChatPrefs.getString("a11y", null)
-        override fun writeA11yRaw(raw: String) { guidaChatPrefs.edit().putString("a11y", raw).apply() }
     })
 }
 

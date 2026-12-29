@@ -22,8 +22,6 @@ import it.evoluzione.evo4.ui.flussimaestro.MasterFlowsScreen
 import it.evoluzione.evo4.ui.flussimaestro.MasterFlowsViewModel
 import it.evoluzione.evo4.ui.formule.FormulasScreen
 import it.evoluzione.evo4.ui.formule.FormulasViewModel
-import it.evoluzione.evo4.ui.guidachat.ChatGuideScreen
-import it.evoluzione.evo4.ui.guidachat.ChatGuideViewModel
 import it.evoluzione.evo4.ui.healthconnect.HcGranularityScreen
 import it.evoluzione.evo4.ui.healthconnect.HcGranularityViewModel
 import it.evoluzione.evo4.ui.healthconnect.HcHistorySyncScreen
@@ -59,7 +57,7 @@ import it.evoluzione.evo4.ui.widget.WidgetShortcutsViewModel
 // commento del 525) e rimossa l'annotazione orfana rimasta sopra
 // secondaryId dalla funzione locale del 522 (CI 834).
 @Composable
-fun SecondaryScreensSection(id: String, hcGranularityViewModel: HcGranularityViewModel, hcHistorySyncViewModel: HcHistorySyncViewModel, freshnessViewModel: FreshnessViewModel, accessibilityViewModel: AccessibilityViewModel, perceivedLoadViewModel: PerceivedLoadViewModel, formulasViewModel: FormulasViewModel, masterFlowsViewModel: MasterFlowsViewModel, acceptanceGatesViewModel: AcceptanceGatesViewModel, widgetShortcutsViewModel: WidgetShortcutsViewModel, checklistEvidenceViewModel: ChecklistEvidenceViewModel, deviceTestReadinessViewModel: DeviceTestReadinessViewModel, remoteNoveltiesViewModel: RemoteNoveltiesViewModel, screenshotQaViewModel: ScreenshotQaViewModel, chatGuideViewModel: ChatGuideViewModel, accountViewModel: AccountViewModel, onBackToAltro: (String) -> Unit) {
+fun SecondaryScreensSection(id: String, hcGranularityViewModel: HcGranularityViewModel, hcHistorySyncViewModel: HcHistorySyncViewModel, freshnessViewModel: FreshnessViewModel, accessibilityViewModel: AccessibilityViewModel, perceivedLoadViewModel: PerceivedLoadViewModel, formulasViewModel: FormulasViewModel, masterFlowsViewModel: MasterFlowsViewModel, acceptanceGatesViewModel: AcceptanceGatesViewModel, widgetShortcutsViewModel: WidgetShortcutsViewModel, checklistEvidenceViewModel: ChecklistEvidenceViewModel, deviceTestReadinessViewModel: DeviceTestReadinessViewModel, remoteNoveltiesViewModel: RemoteNoveltiesViewModel, screenshotQaViewModel: ScreenshotQaViewModel, accountViewModel: AccountViewModel, onBackToAltro: (String) -> Unit) {
     if (id == "hcGranularita") {
                         val hcGranularityState by hcGranularityViewModel.state.collectAsState()
                         val currentHcGranularity = hcGranularityState
@@ -254,21 +252,6 @@ fun SecondaryScreensSection(id: String, hcGranularityViewModel: HcGranularityVie
                                 onClearTool = { screenshotQaViewModel.clearTool() },
                                 onAddResult = { c, f, t, o -> screenshotQaViewModel.addResult(c, f, t, o) },
                                 onRemoveResult = { c, f, t -> screenshotQaViewModel.removeResult(c, f, t) })
-                        }
-    } else if (id == "guidaChat") {
-                        val guidaChatState by chatGuideViewModel.state.collectAsState()
-                        val currentGuidaChat = guidaChatState
-                        if (currentGuidaChat == null) {
-                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                Text("Caricamento dati locali…", color = EvoTokens.Silver)
-                            }
-                        } else {
-                            ChatGuideScreen(currentGuidaChat,
-                                onBack = { onBackToAltro("guidaChat") },
-                                onSetProposal = { meal, food, qty, unit, kcal, p, c, f, rev -> chatGuideViewModel.setProposal(meal, food, qty, unit, kcal, p, c, f, rev) },
-                                onClearProposal = { chatGuideViewModel.clearProposal() },
-                                onAddA11y = { chatGuideViewModel.addA11y(it) },
-                                onRemoveA11y = { chatGuideViewModel.removeA11y(it) })
                         }
     } else if (id == "account") {
                         val accountState by accountViewModel.state.collectAsState()
