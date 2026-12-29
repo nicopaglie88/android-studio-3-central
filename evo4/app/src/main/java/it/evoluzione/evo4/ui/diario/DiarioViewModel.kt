@@ -176,7 +176,8 @@ class DiarioViewModel(
             // Lotto 885: obiettivi macro dalle impostazioni (stessa
             // fonte della Dashboard) per il riepilogo unico.
             _state.value = if (settings != null) buildDiario(iso, repository.diary(iso), requirement,
-                settings.proteinGoalG, settings.carbsGoalG, settings.fatGoalG)
+                it.evoluzione.evo4.ui.home.MacroGoals(
+                    settings.proteinGoalG, settings.carbsGoalG, settings.fatGoalG))
             else buildDiario(iso, repository.diary(iso), requirement)
         }
     }

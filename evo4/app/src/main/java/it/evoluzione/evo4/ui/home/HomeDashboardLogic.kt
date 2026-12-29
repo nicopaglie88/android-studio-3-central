@@ -648,9 +648,8 @@ fun buildDashboard(
     // parita' di giorno/istantanea i numeri Dashboard non cambiano.
     val daySummary885 = buildDaySummary(
         intakeKcal = intake, projectedKcal = energyBalance?.projectedKcal,
-        proteinG = diary.totalProteinG, carbsG = diary.totalCarbohydrateG,
-        fatG = diary.totalFatG, proteinGoalG = proteinGoalG,
-        carbsGoalG = carbsGoalG, fatGoalG = fatGoalG)
+        macros = MacroValues(diary.totalProteinG, diary.totalCarbohydrateG, diary.totalFatG),
+        goals = MacroGoals(proteinGoalG, carbsGoalG, fatGoalG))
     return HomeDashboard(
         sections, selectedIso, todayIso,
         zeppFresh = HomeRefreshBarLogic.channelFresh(listOf(corpo)),

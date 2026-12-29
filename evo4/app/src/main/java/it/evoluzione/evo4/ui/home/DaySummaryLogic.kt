@@ -48,16 +48,22 @@ fun pctOf(part: Double, total: Double?): Double? =
 fun barFraction(pct: Double?): Float =
     if (pct == null) 0f else (pct / 100.0).coerceIn(0.0, 1.0).toFloat()
 
+/** Macro assunti del giorno (g). */
+data class MacroValues(val proteinG: Double, val carbsG: Double, val fatG: Double)
+
+/** Obiettivi macro del giorno (g); default = obiettivi standard di Nicola. */
+data class MacroGoals(val proteinG: Int = 170, val carbsG: Int = 275, val fatG: Int = 80)
+
 /** Builder unico: Dashboard e Diario passano di qui. */
 fun buildDaySummary(
     intakeKcal: Double,
     projectedKcal: Double?,
-    proteinG: Double, carbsG: Double, fatG: Double,
-    proteinGoalG: Int, carbsGoalG: Int, fatGoalG: Int,
+    macros: MacroValues,
+    goals: MacroGoals,
 ): DayNutritionSummary = DayNutritionSummary(
     intakeKcal = intakeKcal,
     projectedKcal = projectedKcal,
     deltaKcal = projectedKcal?.let { it - intakeKcal },
-    proteinG = proteinG, carbsG = carbsG, fatG = fatG,
-    proteinGoalG = proteinGoalG, carbsGoalG = carbsGoalG, fatGoalG = fatGoalG,
+    proteinG = macros.proteinG, carbsG = macros.carbsG, fatG = macros.fatG,
+    proteinGoalG = goals.proteinG, carbsGoalG = goals.carbsG, fatGoalG = goals.fatG,
 )

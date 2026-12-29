@@ -148,37 +148,6 @@ data class DiarioState(
     val daySummary: it.evoluzione.evo4.ui.home.DayNutritionSummary? = null,
 )
 
-// ---- Lotto 885+886 (scheda n. 2, layout Diario 37/38): testi puri
-// della testa dinamica e del blocco finale ----
-
-/** Testa: «2.412 di 4.060 kcal · 59%» — % sui valori non arrotondati,
- *  arrotondata solo qui in visualizzazione; null senza presunte. */
-fun diarioHeadText(s: it.evoluzione.evo4.ui.home.DayNutritionSummary): String? {
-    val pct = s.kcalPct ?: return null
-    val proj = s.projectedKcal ?: return null
-    return "${fmtIntIT(s.intakeKcal)} di ${fmtIntIT(proj)} kcal · ${fmtIntIT(pct)}%"
-}
-
-/** Riga esplicativa della testa (mockup 37): l'obiettivo si muove. */
-fun diarioHeadNote(): String = "Obiettivo automatico: presunte di oggi (BMR + attività)"
-
-/** Riga macro del blocco finale: «Proteine 148 di 200 g · 74%». */
-fun macroSummaryLine(label: String, valueG: Double, goalG: Int, pct: Double): String =
-    "$label ${fmtIntIT(valueG)} di $goalG g · ${fmtIntIT(pct)}%"
-
-/** Delta con formula scritta (mockup 37, segno unico I-DAT-05):
- *  «Delta (presunte − assunte) +1.648 kcal»; null senza presunte. */
-fun diarioDeltaLine(s: it.evoluzione.evo4.ui.home.DayNutritionSummary): String? =
-    s.deltaKcal?.let { d ->
-        "Delta (presunte − assunte) ${if (d >= 0) "+" else "−"}${fmtIntIT(kotlin.math.abs(d))} kcal"
-    }
-
-/** Quota del pasto sul totale giornata [0,1] per la barretta quota
- *  (mockup 37); totale 0 o pasto vuoto → 0 (nessuna barretta). */
-fun mealShareFraction(mealKcal: Double, dayKcal: Double): Float =
-    if (dayKcal <= 0.0 || mealKcal <= 0.0) 0f
-    else (mealKcal / dayKcal).coerceIn(0.0, 1.0).toFloat()
-
 /** kcal di uno slot pasto (somma delle voci reali). */
 fun mealSlotKcal(slot: MealSlotSummary): Double =
     slot.items.sumOf { it.caloriesKcal ?: 0.0 }
@@ -423,13 +392,14 @@ val DIARIO_TAP_FLOWS: List<TapFlow> = listOf(
 )
 
 fun buildDiario(date: String, diary: DayDiary, requirementKcal: Double?,
-                proteinGoalG: Int = 170, carbsGoalG: Int = 275, fatGoalG: Int = 80): DiarioState {
+                goals: it.evoluzione.evo4.ui.home.MacroGoals =
+                    it.evoluzione.evo4.ui.home.MacroGoals()): DiarioState {
     // Lotto 885: riepilogo unico condiviso con la Dashboard.
     val daySummary885 = it.evoluzione.evo4.ui.home.buildDaySummary(
         intakeKcal = diary.totalCaloriesKcal, projectedKcal = requirementKcal,
-        proteinG = diary.totalProteinG, carbsG = diary.totalCarbohydrateG,
-        fatG = diary.totalFatG, proteinGoalG = proteinGoalG,
-        carbsGoalG = carbsGoalG, fatGoalG = fatGoalG)
+        macros = it.evoluzione.evo4.ui.home.MacroValues(
+            diary.totalProteinG, diary.totalCarbohydrateG, diary.totalFatG),
+        goals = goals)
     val meals = diary.meals.sortedBy { meal ->
         MEAL_TYPES.indexOfFirst { it.first == meal.mealType }.let { if (it < 0) MEAL_TYPES.size else it }
     }
