@@ -261,10 +261,38 @@ fun lastManualRowFor(rows: List<String>, type: it.evoluzione.evo4.ui.sessioni.Ma
 fun cardioDoneToday(todayCardioMin: Double?): Boolean =
     todayCardioMin != null && todayCardioMin > 0.0
 
-/** Righe giornata Cardio dai dati Health; vuote senza cardio oggi. */
+/**
+ * Riga del TOTALE giornaliero Cardio dai dati Health (movimento
+ * complessivo del giorno, NON la durata di una seduta): dal lotto 954
+ * (scheda n. 25) l'etichetta lo dichiara «totale», per non confonderlo
+ * con la durata vera della seduta registrata (cardioSessionLine).
+ * Vuote senza cardio oggi.
+ */
 fun cardioDayRows(todayCardioMin: Double?): List<String> =
-    if (cardioDoneToday(todayCardioMin)) listOf("Durata ${fmtIntIT(todayCardioMin!!)}′ · dati Health di oggi")
+    if (cardioDoneToday(todayCardioMin)) listOf("Cardio totale oggi: ${fmtIntIT(todayCardioMin!!)}′ · movimento giornaliero dai dati Health")
     else emptyList()
+
+/**
+ * Lotto 954 (C1, scheda n. 25): seduta Cardio di OGGI dal registro
+ * sessioni (la riga più recente di recentActivity con data Rome =
+ * oggi), o null: senza una seduta registrata vera la scheda NON ha
+ * un tap-analisi da offrire (mai una seduta inventata, I-ALL-01).
+ */
+fun todayCardioActivity(state: AllenamentoState, todayIso: String): RecentActivityRow? =
+    state.recentActivity.firstOrNull { it.title == "Cardio" && it.dateText == todayIso }
+
+/** Lotto 954: riga della seduta Cardio registrata — durata VERA della
+ *  seduta e suoi orari (detailText), distinta dal totale giornaliero. */
+fun cardioSessionLine(row: RecentActivityRow): String =
+    "Seduta registrata: ${row.detailText} · tocca la scheda per l'analisi"
+
+/**
+ * Lotto 954: righe della scheda giornata Cardio in ordine di lettura:
+ * prima la seduta registrata di oggi (se c'è), poi il totale
+ * giornaliero Health (se c'è). Vuote senza entrambi.
+ */
+fun cardioDayLines(todayCardioMin: Double?, todaySession: RecentActivityRow?): List<String> =
+    (todaySession?.let { listOf(cardioSessionLine(it)) } ?: emptyList()) + cardioDayRows(todayCardioMin)
 
 /**
  * Lotto 883 — Camminata: daily_values non ha un contatore minuti

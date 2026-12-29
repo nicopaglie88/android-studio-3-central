@@ -13,7 +13,7 @@ chk("cardio_training_min" in logic or "dati Health" in logic, "fonte Health non 
 vm = read("ui/allenamento/AllenamentoViewModel.kt")
 chk("repository.snapshot" in vm and "todayCardioMin = snap.cardioTrainingMin" in vm and "todaySteps = snap.steps" in vm, "ViewModel non cabla lo snapshot Health")
 scr = read("ui/allenamento/AllenamentoScreen.kt")
-chk("cardioDayRows(state.todayCardioMin)" in scr and "camminataDayRows(state.todaySteps)" in scr, "Screen non usa le righe Health")
+chk("cardioDayLines(state.todayCardioMin, todayCardioRow)" in scr and "camminataDayRows(state.todaySteps)" in scr, "Screen non usa le righe Health")
 chk("fatto oggi" in scr, "Screen senza fatto-oggi Health")
 chk("Avvia una nuova sessione" in scr, "avvio secondario assente")
 dia = read("ui/diario/DiarioLogic.kt")

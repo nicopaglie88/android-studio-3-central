@@ -219,12 +219,20 @@ fun AllenamentoScreen(
                         // oggi — Cardio fatto se cardio_training_min>0;
                         // Camminata coi passi di oggi (nessun contatore
                         // minuti distinto alla fonte, I-DAT-04).
-                        val healthRows = if (isCardio) cardioDayRows(state.todayCardioMin) else camminataDayRows(state.todaySteps)
-                        val doneHealth = isCardio && cardioDoneToday(state.todayCardioMin)
+                        // Lotto 954 (C1, scheda n. 25): seduta Cardio di
+                        // oggi dal registro sessioni — la scheda ha un tap
+                        // PROPRIO (staccato da Avvia) che apre la sua
+                        // analisi (stessa sede del lotto 908: onOpenActivity).
+                        val todayCardioRow = if (isCardio) todayCardioActivity(state, todayIso) else null
+                        val healthRows = if (isCardio) cardioDayLines(state.todayCardioMin, todayCardioRow) else camminataDayRows(state.todaySteps)
+                        val doneHealth = isCardio && (cardioDoneToday(state.todayCardioMin) || todayCardioRow != null)
                         val lastRow = lastManualRowFor(
                             (sessionsView?.manualRows ?: emptyList()) + (sessionsView?.autoRows ?: emptyList()), selectedTipo)
                         Column(
                             Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.Surface)
+                                .then(if (todayCardioRow != null && !activeThis) Modifier.clickable {
+                                    todayCardioRow?.let { r -> state.onOpenActivity?.invoke(r.merged) }
+                                } else Modifier)
                                 .padding(AppDensity.CARD_PADDING_DP.dp),
                         ) {
                             Text(when {
