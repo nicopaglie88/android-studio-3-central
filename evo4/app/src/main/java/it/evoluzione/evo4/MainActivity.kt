@@ -53,9 +53,6 @@ import it.evoluzione.evo4.ui.account.AccountScreen
 import it.evoluzione.evo4.ui.allegati.AllegatiScreen
 import it.evoluzione.evo4.ui.allegati.AllegatiViewModel
 import it.evoluzione.evo4.ui.allegati.UploadState
-import it.evoluzione.evo4.ui.sicurezza.SicurezzaScreen
-import it.evoluzione.evo4.ui.sicurezza.SicurezzaStore
-import it.evoluzione.evo4.ui.sicurezza.SicurezzaViewModel
 import it.evoluzione.evo4.ui.diagnostica.DiagnosticFacts
 import it.evoluzione.evo4.ui.diagnostica.DiagnosticaScreen
 import it.evoluzione.evo4.ui.diagnostica.DiagnosticaStore
@@ -582,7 +579,6 @@ class MainActivity : ComponentActivity() {
         }
         val allegatiViewModel = AllegatiViewModel()
         allegatiVmRef = allegatiViewModel
-        val sicurezzaViewModel = createSicurezzaViewModel(this)
         val diagnosticaPrefs = getSharedPreferences("evo4_diagnostica", MODE_PRIVATE)
         val diagnosticaViewModel = DiagnosticaViewModel(object : DiagnosticaStore {
             override fun readRaw(): String? = diagnosticaPrefs.getString("prefs", null)
@@ -707,7 +703,6 @@ class MainActivity : ComponentActivity() {
                 var showAggiornamenti by remember { mutableStateOf(false) }
                 var showAccount by remember { mutableStateOf(false) }
                 var showAllegati by remember { mutableStateOf(false) }
-                var showSicurezza by remember { mutableStateOf(false) }
                 var showDiagnostica by remember { mutableStateOf(false) }
                 var showMisurePers by remember { mutableStateOf(false) }
                 var showPianificazione by remember { mutableStateOf(false) }
@@ -745,7 +740,7 @@ class MainActivity : ComponentActivity() {
                 // Barra FISSA mockup 27 (scelta di Nicola 2026-12-27
                 // 17:18): sempre visibile, nessun stato di visibilita'.
                 // Passo 473: barra fluttuante a livello di contenitore app.
-                val closeAllScreens: () -> Unit = { showDashboard = false; showEvoluzione = false; showAllenamento = false; showSeduta = false; showSchede = false; showDiario = false; showAltro = false; showStorici = false; showBackup = false; showAggiornamenti = false; showAccount = false; showAllegati = false; showSicurezza = false; showDiagnostica = false; showMisurePers = false; showPianificazione = false; showCardio = false; showOcr = false; showOcrLabel = false; showBarcode = false; showMealCopy = false; showFoodSearch = false; showDimagrimento = false; showGrafici = false; showHcGranularita = false; showHcSync = false; showFreschezza = false; showAccessibilita = false; showCarico = false; showFormule = false; showScreenshotQa = false; showFlussiMaestro = false; showAccettazione = false; showWidget = false; showProve = false; showPianoCollaudo = false; showChecklistRemota = false; showImpostazioni = false; showMisura = false; detailKind = null }
+                val closeAllScreens: () -> Unit = { showDashboard = false; showEvoluzione = false; showAllenamento = false; showSeduta = false; showSchede = false; showDiario = false; showAltro = false; showStorici = false; showBackup = false; showAggiornamenti = false; showAccount = false; showAllegati = false; showDiagnostica = false; showMisurePers = false; showPianificazione = false; showCardio = false; showOcr = false; showOcrLabel = false; showBarcode = false; showMealCopy = false; showFoodSearch = false; showDimagrimento = false; showGrafici = false; showHcGranularita = false; showHcSync = false; showFreschezza = false; showAccessibilita = false; showCarico = false; showFormule = false; showScreenshotQa = false; showFlussiMaestro = false; showAccettazione = false; showWidget = false; showProve = false; showPianoCollaudo = false; showChecklistRemota = false; showImpostazioni = false; showMisura = false; detailKind = null }
                 val barSelectedRoute = when {
                     showAllenamento || showSeduta || showSchede -> "allenamento"
                     showDashboard -> "dashboard"
@@ -790,11 +785,11 @@ class MainActivity : ComponentActivity() {
                 // Censimento metodo K nel manifesto 800-801: una sola di
                 // queste superfici e' aperta per volta (catena else-if).
                 androidx.activity.compose.BackHandler(enabled = showAllegati ||
-                    showSicurezza || showDiagnostica ||
+                    showDiagnostica ||
                     showMisurePers || showPianificazione || showCardio ||
                     showOcr || showOcrLabel || showBarcode || showMealCopy || showFoodSearch ||
                     showDimagrimento || showGrafici || showAggiornamenti || showBackup) {
-                    showAllegati = false; showSicurezza = false
+                    showAllegati = false
                     showDiagnostica = false
                     showMisurePers = false; showPianificazione = false
                     showCardio = false; showOcr = false; showOcrLabel = false; showBarcode = false
@@ -966,21 +961,6 @@ class MainActivity : ComponentActivity() {
                     } else {
                         AllegatiScreen(currentAllegati,
                             onBack = { showAllegati = false; altroViewModel.load(); showAltro = true })
-                    }
-                } else if (showSicurezza) {
-                    val sicurezzaState by sicurezzaViewModel.state.collectAsState()
-                    val currentSicurezza = sicurezzaState
-                    if (currentSicurezza == null) {
-                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            Text("Caricamento dati locali…", color = EvoTokens.Silver)
-                        }
-                    } else {
-                        SicurezzaScreen(currentSicurezza,
-                            onBack = { showSicurezza = false; altroViewModel.load(); showAltro = true },
-                            onSetupPin = { pin, confirm -> sicurezzaViewModel.setupPin(pin, confirm) },
-                            onDisableLock = { sicurezzaViewModel.disableLock(it) },
-                            onSelectBiometria = { sicurezzaViewModel.selectBiometria() },
-                            onSetAutoLock = { sicurezzaViewModel.setAutoLock(it) })
                     }
                 } else if (showDiagnostica) {
                     val diagnosticaState by diagnosticaViewModel.state.collectAsState()
@@ -1320,10 +1300,6 @@ class MainActivity : ComponentActivity() {
                                     showAltro = false
                                     allegatiViewModel.load()
                                     showAllegati = true
-                                } else if (route == "sicurezza") {
-                                    showAltro = false
-                                    sicurezzaViewModel.load()
-                                    showSicurezza = true
                                 } else if (route == "diagnostica") {
                                     showAltro = false
                                     diagnosticaViewModel.load()
