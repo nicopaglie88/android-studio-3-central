@@ -77,6 +77,9 @@ class RemoteAccessibilityService : AccessibilityService() {
     fun isTapBlockActive(): Boolean = blockView != null
 
     fun showTapBlock(minutes: Int): Boolean {
+        // Interruttore di Nicola in home (Remote 3.7): funzione spenta =
+        // il blocco non si attiva, qualunque comando arrivi.
+        if (!Prefs.isTapBlockEnabled(this)) return false
         val latch = CountDownLatch(1)
         val ok = AtomicReference(false)
         mainHandler.post {

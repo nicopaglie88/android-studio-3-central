@@ -24,6 +24,9 @@ object Prefs {
     // Remote 3.6: ultimo evento tasto hardware visto dal servizio di
     // accessibilita' (diagnostica Volume Su: "keycode/azione/epoch").
     private const val KEY_LAST_KEY_EVENT = "last_key_event"
+    // Remote 3.7: interruttore BLOCCO TAP in home (come Notturno e
+    // Salvaguardia): se spento, il blocco tap non puo' essere attivato.
+    private const val KEY_TAP_BLOCK_ENABLED = "tap_block_enabled"
     const val DEFAULT_BATTERY_TIMEOUT_MIN = 30
     private const val KEY_EXECUTED_IDS = "executed_ids" // ordine di esecuzione, uno per riga
     private const val KEY_EXECUTED_RESULTS = "executed_results" // JSON: id -> [ok, message]
@@ -142,6 +145,16 @@ object Prefs {
         if (!isEnabled(ctx)) return false
         val hb = heartbeatAt(ctx)
         return hb > 0 && System.currentTimeMillis() - hb < 90_000L
+    }
+
+    /** Blocco tap abilitato da Nicola (default: si'). */
+    fun isTapBlockEnabled(ctx: Context): Boolean =
+        ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+            .getBoolean(KEY_TAP_BLOCK_ENABLED, true)
+
+    fun setTapBlockEnabled(ctx: Context, on: Boolean) {
+        ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
+            .putBoolean(KEY_TAP_BLOCK_ENABLED, on).apply()
     }
 
     fun setLastKeyEvent(ctx: Context, value: String) {

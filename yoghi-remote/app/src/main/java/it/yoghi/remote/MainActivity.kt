@@ -47,6 +47,7 @@ class MainActivity : Activity() {
     private lateinit var nightSwitch: Switch
     private lateinit var saverSwitch: Switch
     private lateinit var saverDesc: TextView
+    private lateinit var tapBlockSwitch: Switch
     private val handler = Handler(Looper.getMainLooper())
     private val ticker = object : Runnable {
         override fun run() {
@@ -137,6 +138,25 @@ class MainActivity : Activity() {
             setPadding(0, 4, 0, 32)
         }
         root.addView(saverDesc)
+
+        tapBlockSwitch = Switch(this).apply {
+            text = "BLOCCO TAP (ANTI-TAP)"
+            textSize = 15f
+            setOnCheckedChangeListener { _, on ->
+                Prefs.setTapBlockEnabled(this@MainActivity, on)
+                // Spegnere la funzione con un blocco in corso lo toglie subito.
+                if (!on) RemoteAccessibilityService.instance?.hideTapBlock()
+                refreshStatus()
+            }
+        }
+        root.addView(tapBlockSwitch)
+        root.addView(TextView(this).apply {
+            text = "Attivo: durante i collaudi Yoghi puo' coprire lo schermo e bloccare " +
+                "i tocchi involontari (uscita: pulsante a pressione lunga 3 s). " +
+                "Spento: il blocco non puo' essere attivato."
+            textSize = 13f
+            setPadding(0, 4, 0, 32)
+        })
 
         root.addView(Button(this).apply {
             text = "IMPOSTAZIONI"
@@ -254,6 +274,7 @@ class MainActivity : Activity() {
         toggleButton.setBackgroundColor(if (alive) GREEN else RED)
         setSwitch(nightSwitch, Prefs.isNightMode(this))
         setSwitch(saverSwitch, Prefs.isBatterySaver(this))
+        setSwitch(tapBlockSwitch, Prefs.isTapBlockEnabled(this))
         saverDesc.text = "Attiva: a batteria il servizio si ferma dopo " +
             "${Prefs.batteryTimeoutMin(this)} min senza comandi (tempo in Impostazioni). " +
             "Col NOTTURNO attivo non si ferma mai. In carica non si ferma mai."
@@ -265,8 +286,14 @@ class MainActivity : Activity() {
         sw.setOnCheckedChangeListener(null)
         sw.isChecked = on
         sw.setOnCheckedChangeListener { _, checked ->
-            if (sw === nightSwitch) Prefs.setNightMode(this, checked)
-            else Prefs.setBatterySaver(this, checked)
+            when (sw) {
+                nightSwitch -> Prefs.setNightMode(this, checked)
+                tapBlockSwitch -> {
+                    Prefs.setTapBlockEnabled(this, checked)
+                    if (!checked) RemoteAccessibilityService.instance?.hideTapBlock()
+                }
+                else -> Prefs.setBatterySaver(this, checked)
+            }
             refreshStatus()
         }
     }

@@ -326,13 +326,21 @@ class PollService : Service() {
                 "unlock_attempt" -> unlockAttempt(svc, p)
                 "block_taps" -> {
                     val minutes = p.optInt("minutes", 10)
-                    val shown = svc.showTapBlock(minutes)
-                    ExecResult(
-                        shown,
-                        if (shown) "blocco tap ATTIVO per $minutes min (uscita Nicola: pulsante a pressione lunga 3 s)"
-                        else "blocco tap NON riuscito",
-                        svc.screenshotBase64Reduced(), null
-                    )
+                    if (!Prefs.isTapBlockEnabled(this)) {
+                        ExecResult(
+                            false,
+                            "blocco tap NON attivato: funzione disattivata da Nicola in home (interruttore BLOCCO TAP)",
+                            null, null
+                        )
+                    } else {
+                        val shown = svc.showTapBlock(minutes)
+                        ExecResult(
+                            shown,
+                            if (shown) "blocco tap ATTIVO per $minutes min (uscita Nicola: pulsante a pressione lunga 3 s)"
+                            else "blocco tap NON riuscito",
+                            svc.screenshotBase64Reduced(), null
+                        )
+                    }
                 }
                 "unblock_taps" -> {
                     svc.hideTapBlock()
@@ -413,6 +421,7 @@ class PollService : Service() {
         o.put("auto_stopped", Prefs.isAutoStopped(this))
         // Remote 3.5: blocco tap e dashboard 24 ore (visibile anche in app, in Impostazioni)
         o.put("tap_block_active", RemoteAccessibilityService.instance?.isTapBlockActive() ?: false)
+        o.put("tap_block_enabled", Prefs.isTapBlockEnabled(this))
         o.put("last_key_event", Prefs.lastKeyEvent(this))
         val stats = StatsStore.summary(this)
         o.put("yoghi_activations_24h", stats.yoghiActivations)
