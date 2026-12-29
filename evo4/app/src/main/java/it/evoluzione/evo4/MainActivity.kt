@@ -79,10 +79,6 @@ import it.evoluzione.evo4.ui.copiapasti.MealCopyScreen
 import it.evoluzione.evo4.ui.copiapasti.MealCopyViewModel
 import it.evoluzione.evo4.ui.copiapasti.MealTemplateStore
 import it.evoluzione.evo4.ui.barcode.parseBarcodeCatalog
-import it.evoluzione.evo4.ui.foodsearch.FoodSearchRecentsStore
-import it.evoluzione.evo4.ui.foodsearch.FoodSearchScreen
-import it.evoluzione.evo4.ui.foodsearch.FoodSearchStore
-import it.evoluzione.evo4.ui.foodsearch.FoodSearchViewModel
 import it.evoluzione.evo4.ui.dimagrimento.WeightLossExtrasStore
 import it.evoluzione.evo4.ui.dimagrimento.WeightLossScreen
 import it.evoluzione.evo4.ui.dimagrimento.WeightLossStore
@@ -619,7 +615,6 @@ class MainActivity : ComponentActivity() {
         val cardioViewModel = createCardioViewModel(this)
         val ocrViewModel = createOcrViewModel(this)
         val ocrLabelViewModel = createOcrLabelViewModel(this)
-        val foodSearchViewModel = createFoodSearchViewModel(this)
         val weightLossViewModel = createWeightLossViewModel(this)
         val chartsViewModel = createChartsViewModel(this)
         val hcGranularityViewModel = createHcGranularityViewModel(this)
@@ -681,7 +676,6 @@ class MainActivity : ComponentActivity() {
                 var showOcr by remember { mutableStateOf(false) }
                 var showOcrLabel by remember { mutableStateOf(false) }
                 var showMealCopy by remember { mutableStateOf(false) }
-                var showFoodSearch by remember { mutableStateOf(false) }
                 var showDimagrimento by remember { mutableStateOf(false) }
                 var showGrafici by remember { mutableStateOf(false) }
                 var showHcGranularita by remember { mutableStateOf(false) }
@@ -704,7 +698,7 @@ class MainActivity : ComponentActivity() {
                 // Barra FISSA mockup 27 (scelta di Nicola 2026-12-27
                 // 17:18): sempre visibile, nessun stato di visibilita'.
                 // Passo 473: barra fluttuante a livello di contenitore app.
-                val closeAllScreens: () -> Unit = { showDashboard = false; showEvoluzione = false; showAllenamento = false; showSeduta = false; showSchede = false; showDiario = false; showAltro = false; showStorici = false; showBackup = false; showAggiornamenti = false; showAccount = false; showAllegati = false; showDiagnostica = false; showMisurePers = false; showPianificazione = false; showCardio = false; showOcr = false; showOcrLabel = false; showMealCopy = false; showFoodSearch = false; showDimagrimento = false; showGrafici = false; showHcGranularita = false; showHcSync = false; showFreschezza = false; showAccessibilita = false; showCarico = false; showFormule = false; showWidget = false; showImpostazioni = false; showMisura = false; detailKind = null }
+                val closeAllScreens: () -> Unit = { showDashboard = false; showEvoluzione = false; showAllenamento = false; showSeduta = false; showSchede = false; showDiario = false; showAltro = false; showStorici = false; showBackup = false; showAggiornamenti = false; showAccount = false; showAllegati = false; showDiagnostica = false; showMisurePers = false; showPianificazione = false; showCardio = false; showOcr = false; showOcrLabel = false; showMealCopy = false; showDimagrimento = false; showGrafici = false; showHcGranularita = false; showHcSync = false; showFreschezza = false; showAccessibilita = false; showCarico = false; showFormule = false; showWidget = false; showImpostazioni = false; showMisura = false; detailKind = null }
                 val barSelectedRoute = when {
                     showAllenamento || showSeduta || showSchede -> "allenamento"
                     showDashboard -> "dashboard"
@@ -751,13 +745,13 @@ class MainActivity : ComponentActivity() {
                 androidx.activity.compose.BackHandler(enabled = showAllegati ||
                     showDiagnostica ||
                     showMisurePers || showPianificazione || showCardio ||
-                    showOcr || showOcrLabel || showMealCopy || showFoodSearch ||
+                    showOcr || showOcrLabel || showMealCopy ||
                     showDimagrimento || showGrafici || showAggiornamenti || showBackup) {
                     showAllegati = false
                     showDiagnostica = false
                     showMisurePers = false; showPianificazione = false
                     showCardio = false; showOcr = false; showOcrLabel = false
-                    showMealCopy = false; showFoodSearch = false; showDimagrimento = false
+                    showMealCopy = false; showDimagrimento = false
                     showGrafici = false; showAggiornamenti = false; showBackup = false
                     altroViewModel.load(); showAltro = true
                 }
@@ -1050,20 +1044,6 @@ class MainActivity : ComponentActivity() {
                             onApplyTemplate = { name, date, useType -> mealCopyViewModel.applyTemplate(name, date, useType) },
                             onRemoveTemplate = { mealCopyViewModel.removeTemplate(it) })
                     }
-                } else if (showFoodSearch) {
-                    val foodSearchState by foodSearchViewModel.state.collectAsState()
-                    val currentFoodSearch = foodSearchState
-                    if (currentFoodSearch == null) {
-                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            Text("Caricamento dati locali…", color = EvoTokens.Silver)
-                        }
-                    } else {
-                        FoodSearchScreen(currentFoodSearch,
-                            onBack = { showFoodSearch = false; altroViewModel.load(); showAltro = true },
-                            onSearch = { foodSearchViewModel.search(it) },
-                            onUseFood = { foodSearchViewModel.useFood(it) },
-                            onToggleFavorite = { foodSearchViewModel.toggleFavorite(it) })
-                    }
                 } else if (showDimagrimento) {
                     val weightLossState by weightLossViewModel.state.collectAsState()
                     val currentWeightLoss = weightLossState
@@ -1260,10 +1240,6 @@ class MainActivity : ComponentActivity() {
                                     showAltro = false
                                     mealCopyViewModel.load()
                                     showMealCopy = true
-                                } else if (route == "foodsearch") {
-                                    showAltro = false
-                                    foodSearchViewModel.load()
-                                    showFoodSearch = true
                                 } else if (route == "dimagrimento") {
                                     showAltro = false
                                     weightLossViewModel.load()

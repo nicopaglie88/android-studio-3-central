@@ -5,7 +5,7 @@ package it.evoluzione.evo4.ui.altro
  * aggiunte nel tempo: Account, Allegati,
  * Diagnostica, Misure personalizzate,
  * Pianificazione, Cardio, OCR schede/etichette,
- * Copia pasti, Ricerca alimenti, Dimagrimento, Grafici, Health Connect,
+ * Copia pasti, Dimagrimento, Grafici, Health Connect,
  * Freschezza, Accessibilita', Carico, Formule,
  * Widget). Tutte le voci hanno una schermata
  * reale (route non nulla). Il riepilogo in testata usa solo fatti
@@ -60,7 +60,6 @@ val AltroCatalog: List<AltroEntry> = listOf(
     AltroEntry("OCR schede", "Leggi una scheda da foto e rivedila", "ocr"),
     AltroEntry("OCR etichette", "Leggi un'etichetta da foto e rivedila", "ocrlabel"),
     AltroEntry("Copia pasti e template", "Copia pasti e salva modelli", "copiapasti"),
-    AltroEntry("Ricerca alimenti", "Cerca nel catalogo, recenti e preferiti", "foodsearch"),
     AltroEntry("Dimagrimento", "Andamento del peso e traguardo", "dimagrimento"),
     AltroEntry("Grafici", "Andamenti nel tempo", "grafici"),
     AltroEntry("Granularita' Health Connect", "Permessi per ogni tipo di dato", "hcgranularita"),

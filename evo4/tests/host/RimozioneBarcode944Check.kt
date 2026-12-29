@@ -17,7 +17,7 @@ fun main() {
     check(s.entries.none { routeFor(it) == "barcode" }) {
         "rotta barcode ancora presente nel catalogo Altro"
     }
-    check(s.entries.size == 24) { "catalogo Altro atteso a 24 voci dopo la rimozione: ${s.entries.size}" }
+    check(s.entries.size == 23) { "catalogo Altro atteso a 24 voci dopo la rimozione: ${s.entries.size}" }
     val root = File("app/src/main/java/it/evoluzione/evo4")
     check(!File(root, "ui/barcode/BarcodeScreen.kt").exists()) { "BarcodeScreen.kt ancora presente" }
     check(!File(root, "ui/barcode/BarcodeViewModel.kt").exists()) { "BarcodeViewModel.kt ancora presente" }
@@ -28,6 +28,6 @@ fun main() {
     check(main.contains("parseBarcodeCatalog")) { "MainActivity deve restare col catalogo condiviso parseBarcodeCatalog" }
     val wiring = File(root, "FoodToolsWiring.kt").readText()
     check(!wiring.contains("createBarcodeViewModel")) { "FoodToolsWiring cita ancora createBarcodeViewModel" }
-    check(wiring.contains("parseBarcodeCatalog")) { "FoodToolsWiring deve restare col catalogo condiviso" }
+    check(!wiring.contains("parseBarcodeCatalog")) { "FoodToolsWiring: parseBarcodeCatalog uscito col lotto 946 (era solo di createFoodSearchViewModel); resta in MainActivity" }
     println("RimozioneBarcode944Check OK")
 }

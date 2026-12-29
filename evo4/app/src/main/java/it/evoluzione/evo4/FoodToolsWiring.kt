@@ -1,13 +1,9 @@
 package it.evoluzione.evo4
 
 import android.content.Context
-import it.evoluzione.evo4.ui.barcode.parseBarcodeCatalog
 import it.evoluzione.evo4.ui.cardio.CardioRefStore
 import it.evoluzione.evo4.ui.cardio.CardioStore
 import it.evoluzione.evo4.ui.cardio.CardioViewModel
-import it.evoluzione.evo4.ui.foodsearch.FoodSearchRecentsStore
-import it.evoluzione.evo4.ui.foodsearch.FoodSearchStore
-import it.evoluzione.evo4.ui.foodsearch.FoodSearchViewModel
 import it.evoluzione.evo4.ui.ocr.OcrLinesStore
 import it.evoluzione.evo4.ui.ocr.OcrStore
 import it.evoluzione.evo4.ui.ocr.OcrViewModel
@@ -16,8 +12,8 @@ import it.evoluzione.evo4.ui.ocrlabel.OcrLabelStore
 import it.evoluzione.evo4.ui.ocrlabel.OcrLabelViewModel
 
 /**
- * Lotto 792 (E30-a): cablaggio dei ViewModel Cardio, OCR,
- * OCR etichetta e Ricerca alimenti, estratto da
+ * Lotto 792 (E30-a): cablaggio dei ViewModel Cardio, OCR e
+ * OCR etichetta, estratto da
  * MainActivity a comportamento invariato: stesse
  * SharedPreferences e chiavi.
  */
@@ -67,33 +63,3 @@ fun createOcrLabelViewModel(context: Context): OcrLabelViewModel {
     })
 }
 
-fun createFoodSearchViewModel(context: Context): FoodSearchViewModel {
-    val foodSearchPrefs = context.getSharedPreferences("evo4_foodsearch", Context.MODE_PRIVATE)
-    val barcodePrefs = context.getSharedPreferences("evo4_barcode", Context.MODE_PRIVATE)
-    return FoodSearchViewModel(object : FoodSearchStore {
-        override fun readRaw(): String? = foodSearchPrefs.getString("favorites", null)
-        override fun writeRaw(raw: String) {
-            foodSearchPrefs.edit().putString("favorites", raw).apply()
-        }
-    }, object : FoodSearchRecentsStore {
-        override fun readRecentsRaw(): String? = foodSearchPrefs.getString("recents", null)
-        override fun writeRecentsRaw(raw: String) {
-            foodSearchPrefs.edit().putString("recents", raw).apply()
-        }
-    }, catalogProvider = {
-        // Catalogo locale dichiarato: alimenti associati ai codici barcode
-        // su questo dispositivo, valori per 100 g come dichiarati in etichetta.
-        parseBarcodeCatalog(barcodePrefs.getString("catalog", null)).map { f ->
-            it.evoluzione.evo4.data.model.FoodItemRecord(
-                foodName = f.name,
-                quantity = 100.0,
-                quantityUnit = "g",
-                caloriesKcal = f.nutrients.kcalPer100,
-                proteinG = f.nutrients.proteinG,
-                carbohydrateG = f.nutrients.carbsG,
-                fatG = f.nutrients.fatG,
-                fiberG = f.nutrients.fiberG,
-                brand = null)
-        }
-    })
-}
