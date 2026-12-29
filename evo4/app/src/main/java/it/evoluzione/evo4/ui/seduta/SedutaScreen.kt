@@ -286,14 +286,19 @@ fun SedutaScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
                         ) {
-                            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                            // Lotto 926 (A7/T6-41): il nome CEDE spazio
+                            // (weight + ellissi), il target si misura
+                            // SEMPRE per intero — sul campo veniva
+                            // troncato a destra («pausa 1!»).
+                            Row(Modifier.weight(1f), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Text(if (block.done) "✓ ${block.name}" else block.name,
                                     style = MaterialTheme.typography.bodyMedium.copy(fontSize = AppDensity.BODY_SP.sp),
-                                    color = if (block.done) EvoTokens.Primary else EvoTokens.Silver, fontWeight = FontWeight.Bold)
+                                    color = if (block.done) EvoTokens.Primary else EvoTokens.Silver, fontWeight = FontWeight.Bold,
+                                    maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                                 if (dumbbellMarkVisible(block)) DumbbellMark()
                             }
-                            Text((block.targetText?.removePrefix("Target ") ?: block.progressText),
+                            Text(GymSessionLogic.upcomingTargetText(block),
                                 style = MaterialTheme.typography.bodySmall.copy(fontSize = AppDensity.SMALL_SP.sp), color = EvoTokens.SilverDim,
                                 maxLines = 1, softWrap = false)
                         }

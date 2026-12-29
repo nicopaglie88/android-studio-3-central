@@ -219,6 +219,18 @@ object GymSessionLogic {
     }
 
     /**
+     * Lotto 926 (A7/T6-41): testo della riga «A SEGUIRE» — il target
+     * SENZA il prefisso «Target » (la riga corrente lo ha gia' nella sua
+     * riga dedicata), ripiego sul progresso se il target manca. Il testo
+     * e' SEMPRE completo: sul campo (1118) veniva troncato a destra
+     * («pausa 1!» per «pausa 150s») perche' la schermata lo misurava
+     * dopo il nome libero; ora la sede e' unica e verificabile e nella
+     * schermata e' il nome a cedere spazio (weight + ellissi).
+     */
+    fun upcomingTargetText(block: ExerciseBlock): String =
+        block.targetText?.removePrefix("Target ") ?: block.progressText
+
+    /**
      * Riga «Ultima volta» dall'ultima seduta completata con questo
      * esercizio: prima serie completata con peso e reps reali.
      * Nessun precedente = «prima volta in EVO» (mockup 15), mai valori
