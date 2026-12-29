@@ -54,7 +54,7 @@ fun main() {
     // I file e i simboli vivi restano.
     val fcl = File(root, "FoodChatLogic.kt").readText()
     check(fcl.contains("fun buildIntegratedCatalog")) { "FoodChatLogic deve restare con buildIntegratedCatalog (viva)" }
-    check(fcl.contains("fun chatTotalKcal")) { "FoodChatLogic deve restare con chatTotalKcal (intra=3, non morta)" }
+    check(!fcl.contains("fun chatTotalKcal")) { "chatTotalKcal rimossa nel lotto 951 (ondata 3)" }
     val label = File(root, "ChatLabelLogic.kt").readText()
     check(label.contains("fun classifyPhotoBlocks")) { "ChatLabelLogic deve restare con classifyPhotoBlocks (viva)" }
     check(label.contains("fun ocrBlocksToChatText")) { "ChatLabelLogic deve restare con ocrBlocksToChatText (viva)" }

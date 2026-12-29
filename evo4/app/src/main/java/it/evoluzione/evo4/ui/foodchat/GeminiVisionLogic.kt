@@ -74,5 +74,3 @@ fun geminiKeyStatusText(hasKey: Boolean): String =
     if (hasKey) "Chiave Gemini salvata: la chat foto puo' chiedere a Gemini di leggere le foto che il codice a barre non risolve."
     else "Nessuna chiave Gemini: la chat foto usa codice a barre e lettura sul telefono. La chiave gratuita si crea in Google AI Studio col tuo account Google."
 
-enum class GeminiVisionStatus { FOUND, NETWORK_ERROR, API_ERROR, UNREADABLE, NO_VALUES }
-

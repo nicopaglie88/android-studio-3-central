@@ -49,20 +49,8 @@ import it.evoluzione.evo4.ui.home.fmtIntIT
  * Nessuna rete, nessun Android API in questo file.
  */
 
-const val DEFAULT_PROPOSAL_GRAMS: Double = 100.0
-
 /** Parole che non sono mai un alimento (lotto 612, E4). */
-val NON_FOOD_WORDS: Set<String> = setOf(
-    "foto", "etichetta", "questo", "questa", "quello", "quella",
-    "photo", "label", "immagine", "tabella",
-)
-
 /** Preposizioni/articoli che possono precedere un riferimento, mai un alimento da soli. */
-val PHRASE_FILLER_WORDS: Set<String> = setOf(
-    "di", "de", "da", "del", "della", "dello", "delle", "degli", "dei",
-    "il", "lo", "la", "le", "gli", "un", "una", "uno",
-)
-
 /**
  * Lotto 618 (E4-ter, terza prova reale fallita sulla 891 il 2026-12-26
  * 11:35): una FRASE di soli riferimenti («di questo», «della foto 1»,
@@ -72,15 +60,6 @@ val PHRASE_FILLER_WORDS: Set<String> = setOf(
  * ricerca in rete per un cibo inesistente. True se ogni parola e'
  * un mai-nome, una preposizione/articolo o un numero (numero foto).
  */
-fun isNonFoodPhrase(name: String): Boolean {
-    val tokens = normalizeFoodText(name).split(Regex("""\s+""")).filter { it.isNotEmpty() }
-    if (tokens.isEmpty()) return false
-    if (tokens.none { it in NON_FOOD_WORDS }) return false
-    return tokens.all {
-        it in NON_FOOD_WORDS || it in PHRASE_FILLER_WORDS || it.all { c -> c.isDigit() }
-    }
-}
-
 private fun per100(value: Double?, quantity: Double): Double? =
     value?.let { it * 100.0 / quantity }
 
@@ -233,16 +212,6 @@ data class FoodChatLine(
     }
 }
 
-data class FoodChatParse(
-    val lines: List<FoodChatLine>,
-    /** Segmenti vuoti o senza nome, contati e dichiarati. */
-    val rejectedSegments: Int,
-    val statusText: String,
-)
-
-private val QTY_TOKEN = Regex("""\d+(?:[.,]\d+)?(kg|g|gr|ml)?""", RegexOption.IGNORE_CASE)
-private val UNIT_TOKEN = Regex("""kg|g|gr|ml""", RegexOption.IGNORE_CASE)
-
 /**
  * Correzione 362 (Nicola, collaudo reale 2026-12-23 15:11): piu' cibi di
  * seguito separati SOLO da uno spazio, segmentati sui blocchi
@@ -251,38 +220,6 @@ private val UNIT_TOKEN = Regex("""kg|g|gr|ml""", RegexOption.IGNORE_CASE)
  * chiude il blocco); «200 g riso 150 g pollo» = unita' staccata gestita.
  * Un blocco senza quantita' resta un blocco solo (proposta 100 g).
  */
-fun splitQuantityBlocks(segment: String): List<String> {
-    val tokens = segment.trim().split(Regex("""\s+""")).filter { it.isNotEmpty() }
-    if (tokens.isEmpty()) return emptyList()
-    val blocks = mutableListOf<MutableList<String>>()
-    var current = mutableListOf<String>()
-    var hasQty = false
-    var hasName = false
-    fun flush() {
-        if (current.isNotEmpty()) blocks += current
-        current = mutableListOf(); hasQty = false; hasName = false
-    }
-    for (token in tokens) {
-        when {
-            QTY_TOKEN.matches(token) -> {
-                if (hasQty && hasName) { flush(); current += token; hasQty = true }
-                else if (!hasQty && hasName) { current += token; hasQty = true; flush() }
-                else if (hasQty) { flush(); current += token; hasQty = true }
-                else { current += token; hasQty = true }
-            }
-            UNIT_TOKEN.matches(token) && hasQty -> current += token
-            UNIT_TOKEN.matches(token) && current.isEmpty() && blocks.isNotEmpty() &&
-                blocks.last().lastOrNull()?.let { QTY_TOKEN.matches(it) } == true ->
-                blocks.last() += token
-            else -> { current += token; hasName = true }
-        }
-    }
-    flush()
-    return blocks.map { it.joinToString(" ") }
-}
-
-private val NUTRIENT_WORDS =
-    "proteine|proteina|carboidrati|carboidrato|grassi|grasso|zuccheri|zucchero|fibre|fibra"
 
 /**
  * Lotto 686 (E27, rilievo di Nicola sulla 938): i DESCRITTORI
@@ -298,35 +235,6 @@ private val NUTRIENT_WORDS =
  * alimenti; «proteine in polvere 25g» (prodotto vero) non viene
  * toccato perche' dopo il nutriente non c'e' subito un numero.
  */
-fun stripNutrientDescriptors(text: String): String {
-    // Nutriente TRA due quantita' («skyr 25g proteine 200g» e
-    // «skyr 200g proteine 25g»): le due forme sono speculari e
-    // localmente ambigue — decide la semantica: il contenuto di
-    // un nutriente non supera il peso del prodotto, quindi la
-    // quantita' MINORE e' il descrittore e la MAGGIORE resta la
-    // quantita' del prodotto.
-    val bothSides = Regex(
-        """(\d+(?:[.,]\d+)?)\s*(kg|grammi|gr|g|mg)?\s+(?:$NUTRIENT_WORDS)\s+(\d+(?:[.,]\d+)?)\s*(kg|grammi|gr|g|mg)?\b""",
-        RegexOption.IGNORE_CASE)
-    val step1 = text.replace(bothSides) { m ->
-        val v1 = m.groupValues[1].replace(',', '.').toDoubleOrNull() ?: 0.0
-        val v2 = m.groupValues[3].replace(',', '.').toDoubleOrNull() ?: 0.0
-        val g1 = if (m.groupValues[2].equals("kg", true)) v1 * 1000.0 else v1
-        val g2 = if (m.groupValues[4].equals("kg", true)) v2 * 1000.0 else v2
-        if (g1 >= g2) m.groupValues[1] + (m.groupValues[2].takeIf { it.isNotEmpty() }?.let { " $it" } ?: "")
-        else m.groupValues[3] + (m.groupValues[4].takeIf { it.isNotEmpty() }?.let { " $it" } ?: "")
-    }
-    val qtyFirst = Regex(
-        """\d+(?:[.,]\d+)?\s*(?:kg|grammi|gr|g|mg)?\s+(?:di\s+)?(?:$NUTRIENT_WORDS)\b""",
-        RegexOption.IGNORE_CASE)
-    val nutrientFirst = Regex(
-        """\b(?:$NUTRIENT_WORDS)\s+(?:di\s+)?\d+(?:[.,]\d+)?\s*(?:kg|grammi|gr|g|mg)?\b""",
-        RegexOption.IGNORE_CASE)
-    return step1.replace(qtyFirst, " ").replace(nutrientFirst, " ")
-        .replace(Regex("""\s+"""), " ").trim()
-}
-
-fun chatTotalKcal(lines: List<FoodChatLine>): Double = lines.sumOf { it.caloriesKcal ?: 0.0 }
 fun withWebProposal(line: FoodChatLine, proposal: FoodItemRecord?): FoodChatLine {
     if (proposal == null || line.found || line.webPer100 != null) return line
     val per = toPer100(proposal) ?: return line

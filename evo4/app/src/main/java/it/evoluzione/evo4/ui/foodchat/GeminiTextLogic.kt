@@ -69,8 +69,6 @@ fun geminiDiagnosticLines(diag: GeminiDiagnostic?): List<String> =
             ", ${diag.elapsedMs} ms, modello ${diag.model}, tentativi ${diag.attempts}.",
     )
 
-enum class GeminiTextStatus { FOUND, NETWORK_ERROR, API_ERROR, UNREADABLE, NO_ITEMS, TIMEOUT, RATE_LIMITED, KEY_REJECTED }
-
 /**
  * Una voce interpretata da Gemini: nome, quantita' e — dal lotto
  * 796 (E64, decisione di Nicola 2026-12-27 22:27 che SOSTITUISCE la
@@ -80,12 +78,3 @@ enum class GeminiTextStatus { FOUND, NETWORK_ERROR, API_ERROR, UNREADABLE, NO_IT
  * senza spunta di conferma: l'inserimento e' il tap di Nicola.
  * kcal assente/invalida = voce senza valori (tutti i campi null).
  */
-data class GeminiTextItem(
-    val name: String,
-    val grams: Double?,
-    val kcal100: Double? = null,
-    val protein100: Double? = null,
-    val carbs100: Double? = null,
-    val fat100: Double? = null,
-)
-
