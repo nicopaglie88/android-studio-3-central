@@ -388,8 +388,28 @@ fun weightVariationText(spark: WeekSparkline?): String? {
     return "$sign$absText kg in 7 giorni"
 }
 
-/** Riga di contesto della tessera Peso: variazione scritta o «—». */
-fun weightContextText(spark: WeekSparkline?): String = weightVariationText(spark) ?: "—"
+/**
+ * Lotto 907 (E92, scheda n. 14): forma BREVE della variazione per la
+ * riga di contesto della tessera (1/3 di schermo, riga singola): gli
+ * stessi numeri di weightVariationText (segno, cifra, soglia ±0,05),
+ * dicitura abbreviata dichiarata in manifesto — «+0,9 kg · 7 gg»,
+ * «−0,4 kg · 7 gg», «0 kg · 7 gg». La forma lunga tagliata a metà
+ * parola dall'ellissi era il difetto della foto di Nicola.
+ */
+fun weightVariationShortText(spark: WeekSparkline?): String? {
+    val d = spark?.takeIf { it.available }?.deltaKg?.let { kotlin.math.round(it * 10) / 10 } ?: return null
+    val sign = when { d > 0.05 -> "+"; d < -0.05 -> "−"; else -> "" }
+    val absText = kotlin.math.abs(d).toString().replace('.', ',')
+        .let { if (it.contains(',')) it.trimEnd('0').trimEnd(',') else it }
+    return "$sign$absText kg · 7 gg"
+}
+
+/** Riga di contesto della tessera Peso: variazione BREVE scritta o «—» (lotto 907). */
+fun weightContextText(spark: WeekSparkline?): String = weightVariationShortText(spark) ?: "—"
+
+/** Lotto 907: tetto di lunghezza dei testi di contesto delle tessere
+ *  (forma breve per costruzione; i casi reali stanno a ≤14). */
+const val TILE_CONTEXT_MAX_CHARS: Int = 16
 
 /**
  * K6: scrittura uniforme delle tre tessere — il valore sta su
@@ -410,8 +430,8 @@ fun statValueParts(valueText: String): Pair<String, String?> {
  */
 fun stepsContextText(stepsToday: Double?, goal: Int): String = when {
     stepsToday == null -> "—"
-    stepsToday >= goal -> "obiettivo ${fmtIntIT(goal.toDouble())} ✓"
-    else -> "obiettivo ${fmtIntIT(goal.toDouble())}"
+    stepsToday >= goal -> "ob. ${fmtIntIT(goal.toDouble())} ✓"
+    else -> "ob. ${fmtIntIT(goal.toDouble())}"
 }
 
 /** K6: riga di contesto Distanza (mockup 35). */
