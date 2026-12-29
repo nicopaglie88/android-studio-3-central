@@ -887,10 +887,10 @@ class MainActivity : ComponentActivity() {
                         }
                     } else {
                         val dashEvoState by evoluzioneViewModel.state.collectAsState()
-                        it.evoluzione.evo4.ui.home.DashboardScreen(currentDash,
+                        it.evoluzione.evo4.ui.home.DashboardScreen(
+                            currentDash.copy(refreshLastUpdateText = dashEvoState?.lastSourceUpdateText),
                             refreshStatusText = it.evoluzione.evo4.ui.home.HomeRefreshBarLogic.rowStatusText(
                                 dashEvoState?.manualRefreshRunning ?: false, dashEvoState?.manualRefreshText),
-                            refreshLastUpdateText = dashEvoState?.lastSourceUpdateText,
                             onRefresh = { evoluzioneViewModel.manualRefresh() },
                             onNavigate = { route ->
                                 // Lotto 804 (E68/V4-01): le rotte di
@@ -1864,9 +1864,9 @@ class MainActivity : ComponentActivity() {
                         }
                     } else {
                         val homeEvoState by evoluzioneViewModel.state.collectAsState()
-                        HomeScreen(current, refreshStatusText = it.evoluzione.evo4.ui.home.HomeRefreshBarLogic.rowStatusText(
-                            homeEvoState?.manualRefreshRunning ?: false, homeEvoState?.manualRefreshText),
-                            refreshLastUpdateText = homeEvoState?.lastSourceUpdateText, onRefresh = {
+                        HomeScreen(current.copy(refreshLastUpdateText = homeEvoState?.lastSourceUpdateText),
+                            refreshStatusText = it.evoluzione.evo4.ui.home.HomeRefreshBarLogic.rowStatusText(
+                            homeEvoState?.manualRefreshRunning ?: false, homeEvoState?.manualRefreshText), onRefresh = {
                             // Riga «Aggiorna» in Home (passo 480): stesso
                             // comando manuale per entrambi i canali del
                             // tasto in Evoluzione (passo 479).

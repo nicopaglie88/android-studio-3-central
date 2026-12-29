@@ -39,7 +39,7 @@ import it.evoluzione.evo4.ui.pageEntryMotion
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun HomeScreen(state: HomeState, onCardClick: (String) -> Unit = {}, onDateChange: (String) -> Unit = {}, onRefresh: () -> Unit = {}, refreshStatusText: String? = null, refreshLastUpdateText: String? = null) {
+fun HomeScreen(state: HomeState, onCardClick: (String) -> Unit = {}, onDateChange: (String) -> Unit = {}, onRefresh: () -> Unit = {}, refreshStatusText: String? = null) {
     Scaffold(
         containerColor = EvoTokens.Bg,
     ) { padding ->
@@ -53,7 +53,7 @@ fun HomeScreen(state: HomeState, onCardClick: (String) -> Unit = {}, onDateChang
             // striscia sync, nella stessa posizione in alto. Tutta la
             // riga e' il tasto di aggiornamento manuale di entrambi i
             // canali; il contorno dice lo stato complessivo.
-            HomeRefreshBar(state.dashboard, refreshStatusText, refreshLastUpdateText) { onRefresh() }
+            HomeRefreshBar(state.dashboard, refreshStatusText, state.refreshLastUpdateText) { onRefresh() }
             // Navigazione per data (passo 468): frecce ‹ › e scelta del
             // giorno al tocco sulla data; la dashboard sotto mostra
             // valori e LED del giorno scelto.

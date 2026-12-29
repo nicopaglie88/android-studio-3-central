@@ -22,8 +22,12 @@ fun main() {
     check(vm.contains("copy(lastSourceUpdateText = t)")) { "ViewModel non pubblica l'orario nello stato" }
     check(home.contains("HomeRefreshBarLogic.lastUpdateLabel(lastUpdateText)")) { "striscia non rende l'etichetta" }
     check(home.contains("Arrangement.SpaceBetween")) { "disposizione sinistra/destra assente" }
-    check(dash.contains("refreshLastUpdateText")) { "Dashboard non propaga l'orario" }
-    check(main.contains("refreshLastUpdateText = dashEvoState?.lastSourceUpdateText")) { "MainActivity non passa l'orario alla Dashboard" }
-    check(main.contains("refreshLastUpdateText = homeEvoState?.lastSourceUpdateText")) { "MainActivity non passa l'orario alla Home" }
+    // Lotto 912: l'orario viaggia NELLO STATO Home (firme Screen intatte).
+    val homeLogic = File("$base/ui/home/HomeLogic.kt").readText()
+    check(homeLogic.contains("val refreshLastUpdateText: String? = null")) { "campo HomeState assente" }
+    check(dash.contains("state.refreshLastUpdateText")) { "Dashboard non legge l'orario dallo stato" }
+    check(home.contains("state.refreshLastUpdateText")) { "Home non legge l'orario dallo stato" }
+    check(main.contains("currentDash.copy(refreshLastUpdateText = dashEvoState?.lastSourceUpdateText)")) { "MainActivity non inietta l'orario per la Dashboard" }
+    check(main.contains("current.copy(refreshLastUpdateText = homeEvoState?.lastSourceUpdateText)")) { "MainActivity non inietta l'orario per la Home" }
     println("Guardia911 OK: canale -> stato -> MainActivity -> striscia (Dashboard e Home), altezza 44 invariata")
 }

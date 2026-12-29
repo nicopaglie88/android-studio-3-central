@@ -106,6 +106,14 @@ data class HomeState(
      * fuori da [assembleHome] (la vista ricade sulle sezioni).
      */
     val oggiLinea: OggiLineaState? = null,
+    /**
+     * Orario «HH:mm» dell'ultimo aggiornamento dati esposto dal
+     * canale (lotto 911, E99; portato nello stato dal lotto 912 per
+     * la classe detekt-firma): MainActivity lo inietta con copy dallo
+     * stato Evoluzione; le schermate lo leggono da qui e lo passano
+     * alla striscia Aggiorna. Null = nessun orario noto.
+     */
+    val refreshLastUpdateText: String? = null,
 )
 
 /** Input per la prossima azione (precedenza SPEC §2.2). */
