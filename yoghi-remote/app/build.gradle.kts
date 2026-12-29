@@ -9,7 +9,7 @@ android {
         minSdk = 30
         targetSdk = 36
         versionCode = 6
-        versionName = "3.3"
+        versionName = "3.4"
     }
     signingConfigs {
         create("yoghi") {

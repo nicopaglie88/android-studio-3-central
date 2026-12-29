@@ -53,6 +53,7 @@ class PollService : Service() {
             return START_NOT_STICKY
         }
         Prefs.setAutoStopped(this, false)
+        Prefs.markHeartbeat(this)
         startForegroundWithNotification()
         acquireWakeLock()
         if (running.compareAndSet(false, true)) {
@@ -119,6 +120,8 @@ class PollService : Service() {
 
     private fun loop() {
         while (running.get()) {
+            // Segnale di vita per i LED veritieri in home (Remote 3.4).
+            Prefs.markHeartbeat(this)
             try {
                 val url = Prefs.relayUrl(this)
                 val secret = Prefs.secret(this)
@@ -193,6 +196,11 @@ class PollService : Service() {
      * l'avvio del giro di ascolto.
      */
     private fun shouldAutoStopForInactivity(): Boolean {
+        // Remote 3.4: lo stop automatico scatta SOLO con salvaguardia
+        // batteria attiva E Notturno spento. Col Notturno attivo il
+        // servizio non si addormenta mai (garanzia anti-sonno di Nicola).
+        if (!Prefs.isBatterySaver(this)) return false
+        if (Prefs.isNightMode(this)) return false
         if (DeviceStatus.isCharging(this)) return false
         val last = Prefs.lastCommandAt(this)
         val reference = if (last > 0) last else loopStartedAt
@@ -334,6 +342,9 @@ class PollService : Service() {
         o.put("remote_enabled", Prefs.isEnabled(this))
         o.put("service_running", isRunning)
         o.put("battery_timeout_min", Prefs.batteryTimeoutMin(this))
+        o.put("night_mode", Prefs.isNightMode(this))
+        o.put("battery_saver", Prefs.isBatterySaver(this))
+        o.put("auto_stopped", Prefs.isAutoStopped(this))
         o.put("pin_configured", PinStore.hasPin(this))
         o.put("pattern_configured", PinStore.hasPattern(this))
         o.put("accessibility_active", RemoteAccessibilityService.instance != null)

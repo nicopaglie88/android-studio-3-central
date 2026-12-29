@@ -2,7 +2,11 @@ package it.yoghi.remote
 
 import android.app.Activity
 import android.app.AlertDialog
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
+import android.os.PowerManager
+import android.provider.Settings
 import android.text.InputType
 import android.widget.Button
 import android.widget.EditText
@@ -35,6 +39,7 @@ class SettingsActivity : Activity() {
     private lateinit var pinStateView: TextView
     private lateinit var patternStateView: TextView
     private lateinit var patternGrid: PatternGridView
+    private lateinit var timeoutStateView: TextView
 
     /** Primo disegno del segno, in attesa del secondo di conferma. */
     private var pendingPattern: IntArray? = null
@@ -102,6 +107,21 @@ class SettingsActivity : Activity() {
         }
         root.addView(patternGrid)
 
+        timeoutStateView = TextView(this).apply { textSize = 14f; setPadding(0, 32, 0, 8) }
+        root.addView(timeoutStateView)
+        root.addView(Button(this).apply {
+            text = "Cambia tempo di stop a batteria"
+            setOnClickListener { cycleBatteryTimeout() }
+        })
+        root.addView(Button(this).apply {
+            text = "Accessibilita': apri le impostazioni di sistema"
+            setOnClickListener { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+        })
+        root.addView(Button(this).apply {
+            text = "Esenzione batteria: chiedi o verifica"
+            setOnClickListener { requestBatteryExemption() }
+        })
+
         root.addView(Button(this).apply {
             text = "Salva impostazioni"
             setOnClickListener { onSave() }
@@ -133,7 +153,36 @@ class SettingsActivity : Activity() {
         refreshStates()
     }
 
+    /** Tempo di stop a batteria: il tap ruota 15 -> 30 -> 60 minuti. */
+    private fun cycleBatteryTimeout() {
+        val next = when (Prefs.batteryTimeoutMin(this)) {
+            15 -> 30
+            30 -> 60
+            else -> 15
+        }
+        Prefs.setBatteryTimeoutMin(this, next)
+        refreshStates()
+    }
+
+    /** Esenzione dall'ottimizzazione batteria (spostata qui dalla home 3.4). */
+    private fun requestBatteryExemption() {
+        try {
+            val pm = getSystemService(PowerManager::class.java)
+            if (pm.isIgnoringBatteryOptimizations(packageName)) {
+                Toast.makeText(this, "Esenzione gia' concessa", Toast.LENGTH_SHORT).show()
+            } else {
+                val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS)
+                    .setData(Uri.parse("package:$packageName"))
+                startActivity(intent)
+            }
+        } catch (t: Throwable) {
+            Toast.makeText(this, "Schermata non disponibile su questo dispositivo", Toast.LENGTH_LONG).show()
+        }
+    }
+
     private fun refreshStates() {
+        timeoutStateView.text = "Tempo di stop a batteria: ${Prefs.batteryTimeoutMin(this)} min " +
+            "senza comandi (vale solo con Salvaguardia attiva e Notturno spento)"
         codeStateView.text = "Codice attuale: " +
             if (Prefs.secret(this).isNotEmpty()) "configurato •••• (non mostrato)" else "non configurato"
         pinStateView.text = "PIN attuale: " +

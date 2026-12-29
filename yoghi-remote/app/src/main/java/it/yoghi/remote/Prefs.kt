@@ -15,6 +15,12 @@ object Prefs {
     private const val KEY_AUTO_STOPPED = "auto_stopped_inactivity"
     private const val KEY_BATTERY_TIMEOUT_MIN = "battery_timeout_min"
     private const val KEY_LAST_COMMAND_AT = "last_command_at"
+    // Remote 3.4: interruttori home — Notturno (garanzia anti-sonno) e
+    // Salvaguardia batteria (lo stop automatico a batteria), piu' il
+    // segnale di vita del servizio per i LED veritieri in home.
+    private const val KEY_NIGHT_MODE = "night_mode"
+    private const val KEY_BATTERY_SAVER = "battery_saver"
+    private const val KEY_HEARTBEAT_AT = "heartbeat_at"
     const val DEFAULT_BATTERY_TIMEOUT_MIN = 30
     private const val KEY_EXECUTED_IDS = "executed_ids" // ordine di esecuzione, uno per riga
     private const val KEY_EXECUTED_RESULTS = "executed_results" // JSON: id -> [ok, message]
@@ -81,6 +87,58 @@ object Prefs {
     fun markCommandReceived(ctx: Context) {
         ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
             .putLong(KEY_LAST_COMMAND_AT, System.currentTimeMillis()).apply()
+    }
+
+    // --- Remote 3.4: Notturno, salvaguardia batteria, segnale di vita ---
+
+    /**
+     * Notturno: se attivo, il servizio NON si ferma mai da solo per
+     * inattivita' a batteria e il watchdog lo risveglia se il sistema lo
+     * uccide — Yoghi puo' svegliare e sbloccare il telefono di notte per
+     * le prove mentre Nicola dorme (richiesta di Nicola, 2026-12-29).
+     */
+    fun isNightMode(ctx: Context): Boolean =
+        ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+            .getBoolean(KEY_NIGHT_MODE, false)
+
+    fun setNightMode(ctx: Context, on: Boolean) {
+        ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
+            .putBoolean(KEY_NIGHT_MODE, on).apply()
+    }
+
+    /**
+     * Salvaguardia batteria: se attiva (default), a batteria il servizio
+     * si ferma dopo il timeout senza comandi — salvo Notturno attivo.
+     * Se spenta, il servizio resta attivo anche a batteria.
+     */
+    fun isBatterySaver(ctx: Context): Boolean =
+        ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+            .getBoolean(KEY_BATTERY_SAVER, true)
+
+    fun setBatterySaver(ctx: Context, on: Boolean) {
+        ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
+            .putBoolean(KEY_BATTERY_SAVER, on).apply()
+    }
+
+    /** Segnale di vita: aggiornato dal PollService a ogni giro di ascolto. */
+    fun markHeartbeat(ctx: Context) {
+        ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
+            .putLong(KEY_HEARTBEAT_AT, System.currentTimeMillis()).apply()
+    }
+
+    fun heartbeatAt(ctx: Context): Long =
+        ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+            .getLong(KEY_HEARTBEAT_AT, 0L)
+
+    /**
+     * Stato VERO del servizio per home e LED: abilitato da Nicola E
+     * segnale di vita recente (il long-poll dura ~20 s: sotto i 90 s il
+     * servizio e' da considerarsi in ascolto).
+     */
+    fun isServiceAlive(ctx: Context): Boolean {
+        if (!isEnabled(ctx)) return false
+        val hb = heartbeatAt(ctx)
+        return hb > 0 && System.currentTimeMillis() - hb < 90_000L
     }
 
     fun setStatus(ctx: Context, status: String) {

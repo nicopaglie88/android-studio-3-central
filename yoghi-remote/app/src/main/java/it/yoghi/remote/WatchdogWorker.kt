@@ -26,7 +26,12 @@ class WatchdogWorker(ctx: Context, params: WorkerParameters) : Worker(ctx, param
         // remoto disabilitato (stop manuale) = mai riavviare;
         // stop automatico per inattivita' = riavvia solo se il telefono
         // e' tornato in carica (la politica carica lo consente di nuovo).
-        if (Prefs.isAutoStopped(app) && DeviceStatus.isCharging(app)) {
+        if (Prefs.isAutoStopped(app) &&
+            (DeviceStatus.isCharging(app) || Prefs.isNightMode(app))
+        ) {
+            // In carica la politica lo consente di nuovo; col Notturno
+            // attivo lo stop automatico non deve valere mai (Remote 3.4:
+            // garanzia anti-sonno — il servizio va risvegliato).
             Prefs.setAutoStopped(app, false)
         }
         if (!PollService.isRunning && Prefs.isEnabled(app) &&

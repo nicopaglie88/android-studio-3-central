@@ -3,6 +3,7 @@ package it.yoghi.remote
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Color
 import android.graphics.Typeface
 import android.net.Uri
 import android.os.Build
@@ -16,31 +17,49 @@ import android.view.Gravity
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import android.widget.Switch
 import android.widget.TextView
 
 /**
- * Home Remote 3.0: stato e interruttore grande ACCENDI/SPEGNI.
- * Il codice di collegamento NON compare piu' qui (ne' in chiaro ne'
- * modificabile): la home mostra solo «configurato ••••» e la modifica
- * vive in SettingsActivity. Sotto, righe-tap per Accessibilita',
- * esenzione batteria, politica carica, PIN e Impostazioni.
+ * Home Remote 3.4 (richiesta di Nicola, 2026-12-29): schermata pulita e
+ * VERITIERA. Solo:
+ * - tasto grande ACCENDI/SPEGNI guidato dal segnale di vita VERO del
+ *   servizio (heartbeat a ogni giro di ascolto): verde «SPEGNI» se il
+ *   servizio e' davvero in ascolto, rosso «ACCENDI» se e' fermo per
+ *   qualsiasi motivo — mai piu' un tasto che dice SPEGNI col servizio
+ *   gia' fermato da solo;
+ * - tre LED di stato veri: Servizio, Accessibilita', Telefono;
+ * - interruttore NOTTURNO (garanzia anti-sonno: col Notturno attivo il
+ *   servizio non si ferma mai da solo e Yoghi puo' svegliare/sbloccare
+ *   il telefono di notte per le prove);
+ * - interruttore SALVAGUARDIA BATTERIA (stop automatico a batteria dopo
+ *   il timeout scelto in Impostazioni; non vale col Notturno attivo);
+ * - un solo tasto IMPOSTAZIONI: codice, relay, PIN, segno, timeout,
+ *   accessibilita' ed esenzione batteria vivono li' dentro.
  */
 class MainActivity : Activity() {
 
     private lateinit var statusView: TextView
+    private lateinit var ledService: TextView
+    private lateinit var ledA11y: TextView
+    private lateinit var ledPhone: TextView
     private lateinit var toggleButton: Button
-    private lateinit var a11yRow: Button
-    private lateinit var batteryRow: Button
-    private lateinit var codeRow: Button
-    private lateinit var policyRow: Button
-    private lateinit var pinRow: Button
-    private lateinit var patternRow: Button
+    private lateinit var nightSwitch: Switch
+    private lateinit var saverSwitch: Switch
+    private lateinit var saverDesc: TextView
     private val handler = Handler(Looper.getMainLooper())
     private val ticker = object : Runnable {
         override fun run() {
             refreshStatus()
             handler.postDelayed(this, 2000)
         }
+    }
+
+    companion object {
+        private val GREEN = Color.rgb(46, 125, 50)
+        private val RED = Color.rgb(198, 40, 40)
+        private val LED_ON = Color.rgb(67, 160, 71)
+        private val LED_OFF = Color.rgb(198, 40, 40)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -66,44 +85,69 @@ class MainActivity : Activity() {
             textSize = 14f
         })
 
-        statusView = TextView(this).apply { textSize = 15f; setPadding(0, 32, 0, 16) }
+        statusView = TextView(this).apply { textSize = 15f; setPadding(0, 32, 0, 8) }
         root.addView(statusView)
 
+        val ledRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(0, 8, 0, 24)
+        }
+        ledService = ledView()
+        ledA11y = ledView()
+        ledPhone = ledView()
+        ledRow.addView(ledService)
+        ledRow.addView(ledA11y)
+        ledRow.addView(ledPhone)
+        root.addView(ledRow)
+
         toggleButton = Button(this).apply {
-            textSize = 20f
+            textSize = 22f
             typeface = Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
             layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, 220
-            ).apply { setMargins(0, 16, 0, 32) }
+                LinearLayout.LayoutParams.MATCH_PARENT, 240
+            ).apply { setMargins(0, 8, 0, 40) }
             setOnClickListener { onToggle() }
         }
         root.addView(toggleButton)
 
-        a11yRow = rowButton {
-            startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+        nightSwitch = Switch(this).apply {
+            text = "NOTTURNO"
+            textSize = 17f
+            setPadding(0, 16, 0, 0)
+            setOnCheckedChangeListener { _, on -> Prefs.setNightMode(this@MainActivity, on); refreshStatus() }
         }
-        root.addView(a11yRow)
-        batteryRow = rowButton { maybeRequestBatteryExemption() }
-        root.addView(batteryRow)
-        codeRow = rowButton { openSettings() }
-        root.addView(codeRow)
-        policyRow = rowButton { cycleBatteryTimeout() }
-        root.addView(policyRow)
-        pinRow = rowButton { openSettings() }
-        root.addView(pinRow)
-        patternRow = rowButton { openSettings() }
-        root.addView(patternRow)
+        root.addView(nightSwitch)
+        root.addView(TextView(this).apply {
+            text = "Attivo: il servizio non si addormenta mai (nemmeno a batteria) " +
+                "e Yoghi puo' svegliare e sbloccare il telefono di notte per le prove, mentre dormi."
+            textSize = 13f
+            setPadding(0, 4, 0, 24)
+        })
+
+        saverSwitch = Switch(this).apply {
+            text = "SALVAGUARDIA BATTERIA"
+            textSize = 17f
+            setOnCheckedChangeListener { _, on -> Prefs.setBatterySaver(this@MainActivity, on); refreshStatus() }
+        }
+        root.addView(saverSwitch)
+        saverDesc = TextView(this).apply {
+            textSize = 13f
+            setPadding(0, 4, 0, 32)
+        }
+        root.addView(saverDesc)
 
         root.addView(Button(this).apply {
-            text = "Impostazioni (codice, relay, PIN, segno)"
-            setOnClickListener { openSettings() }
+            text = "IMPOSTAZIONI"
+            textSize = 16f
+            setOnClickListener { startActivity(Intent(this@MainActivity, SettingsActivity::class.java)) }
         })
         root.addView(TextView(this).apply {
-            text = "Politica carica: in carica il servizio resta sempre attivo; " +
-                "a batteria si ferma da solo dopo il tempo senza comandi scelto qui sopra. " +
-                "Lo spegnimento da questo tasto e' definitivo: nemmeno il controllo " +
-                "periodico lo riaccende, finche' non tocchi di nuovo ACCENDI."
+            text = "In Impostazioni: codice di collegamento, relay, PIN, segno, " +
+                "tempo di stop a batteria, accessibilita', esenzione batteria. " +
+                "Lo spegnimento col tasto grande e' definitivo: nemmeno il controllo " +
+                "periodico riaccende il servizio, finche' non tocchi di nuovo ACCENDI."
             textSize = 13f
             setPadding(0, 32, 0, 0)
         })
@@ -125,19 +169,23 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun rowButton(onClick: () -> Unit): Button = Button(this).apply {
-        gravity = Gravity.START or Gravity.CENTER_VERTICAL
-        isAllCaps = false
-        textSize = 15f
-        setOnClickListener { onClick() }
+    private fun ledView(): TextView = TextView(this).apply {
+        textSize = 14f
+        layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
     }
 
-    private fun openSettings() {
-        startActivity(Intent(this, SettingsActivity::class.java))
+    private fun setLed(view: TextView, label: String, on: Boolean) {
+        view.text = "● $label"
+        view.setTextColor(if (on) LED_ON else LED_OFF)
     }
 
+    /**
+     * Il tasto segue lo stato VERO: se il servizio e' in ascolto (segnale
+     * di vita fresco) il tap lo spegne; in ogni altro caso il tap lo
+     * accende — anche se era «abilitato» ma fermo da solo.
+     */
     private fun onToggle() {
-        if (Prefs.isEnabled(this)) {
+        if (Prefs.isServiceAlive(this)) {
             Prefs.setEnabled(this, false)
             stopService(Intent(this, PollService::class.java))
             Prefs.setStatus(this, "Servizio fermato da Nicola (remoto disabilitato)")
@@ -151,17 +199,6 @@ class MainActivity : Activity() {
             // addormenta il servizio e i comandi restano in coda.
             maybeRequestBatteryExemption()
         }
-        refreshStatus()
-    }
-
-    /** Politica carica: il tap ruota il timeout a batteria 15 -> 30 -> 60. */
-    private fun cycleBatteryTimeout() {
-        val next = when (Prefs.batteryTimeoutMin(this)) {
-            15 -> 30
-            30 -> 60
-            else -> 15
-        }
-        Prefs.setBatteryTimeoutMin(this, next)
         refreshStatus()
     }
 
@@ -200,34 +237,35 @@ class MainActivity : Activity() {
 
     private fun refreshStatus() {
         if (!::statusView.isInitialized) return
-        val enabled = Prefs.isEnabled(this)
+        val alive = Prefs.isServiceAlive(this)
         val a11y = RemoteAccessibilityService.instance != null
-        val pm = getSystemService(PowerManager::class.java)
-        val exempt = try {
-            pm.isIgnoringBatteryOptimizations(packageName)
-        } catch (t: Throwable) {
-            false
-        }
+        val locked = DeviceStatus.isKeyguardLocked(this)
         val charging = DeviceStatus.isCharging(this)
         val pct = DeviceStatus.batteryPercent(this)
         statusView.text = "Stato: ${Prefs.status(this)}\n" +
-            "Remoto: ${if (enabled) "ABILITATO" else "DISABILITATO"}" +
-            (if (Prefs.isAutoStopped(this)) " (fermo per inattivita' a batteria)" else "") + "\n" +
-            "Telefono: ${if (DeviceStatus.isKeyguardLocked(this)) "bloccato" else "sbloccato"}, " +
+            "Telefono: ${if (locked) "bloccato" else "sbloccato"}, " +
             (if (charging) "in carica" else "a batteria") + (if (pct >= 0) " $pct%" else "")
-        toggleButton.text = if (enabled) "SPEGNI" else "ACCENDI"
-        a11yRow.text = "Accessibilita': ${if (a11y) "ATTIVA" else "non attiva"} — tocca per aprire"
-        batteryRow.text = "Esenzione batteria: ${if (exempt) "concessa" else "NON concessa"} — tocca per chiedere"
-        codeRow.text = "Codice di collegamento: " +
-            (if (Prefs.secret(this).isNotEmpty()) "configurato ••••" else "NON configurato") +
-            " — tocca per modificare"
-        policyRow.text = "Politica carica: in carica sempre attivo · a batteria stop dopo " +
-            "${Prefs.batteryTimeoutMin(this)} min senza comandi — tocca per cambiare"
-        pinRow.text = "PIN di sblocco (solo sul telefono): " +
-            (if (PinStore.hasPin(this)) "configurato ••••" else "non configurato") +
-            " — tocca per gestire"
-        patternRow.text = "Segno di sblocco (solo sul telefono): " +
-            (if (PinStore.hasPattern(this)) "configurato ••••" else "non configurato") +
-            " — tocca per gestire"
+        setLed(ledService, "Servizio", alive)
+        setLed(ledA11y, "Accessibilita'", a11y)
+        setLed(ledPhone, if (locked) "Bloccato" else "Sbloccato", !locked)
+        toggleButton.text = if (alive) "SPEGNI" else "ACCENDI"
+        toggleButton.setBackgroundColor(if (alive) GREEN else RED)
+        setSwitch(nightSwitch, Prefs.isNightMode(this))
+        setSwitch(saverSwitch, Prefs.isBatterySaver(this))
+        saverDesc.text = "Attiva: a batteria il servizio si ferma dopo " +
+            "${Prefs.batteryTimeoutMin(this)} min senza comandi (tempo in Impostazioni). " +
+            "Col NOTTURNO attivo non si ferma mai. In carica non si ferma mai."
+    }
+
+    /** Aggiorna un interruttore senza far scattare il suo listener. */
+    private fun setSwitch(sw: Switch, on: Boolean) {
+        if (sw.isChecked == on) return
+        sw.setOnCheckedChangeListener(null)
+        sw.isChecked = on
+        sw.setOnCheckedChangeListener { _, checked ->
+            if (sw === nightSwitch) Prefs.setNightMode(this, checked)
+            else Prefs.setBatterySaver(this, checked)
+            refreshStatus()
+        }
     }
 }
