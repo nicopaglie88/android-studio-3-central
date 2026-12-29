@@ -19,6 +19,8 @@ import androidx.compose.ui.unit.dp
 import it.evoluzione.evo4.ui.theme.AppDensity
 import it.evoluzione.evo4.ui.theme.EvoTokens
 import it.evoluzione.evo4.ui.pageEntryMotion
+import it.evoluzione.evo4.ui.home.barFraction
+import it.evoluzione.evo4.ui.home.fmtIntIT
 
 /**
  * Diario — SOLA LETTURA (lotto 826, E76, cambio programma di Nicola
@@ -87,22 +89,13 @@ fun DiarioScreen(
     // La voce aperta con l'azione di eliminazione ("mealType:index").
     var correctionKey by remember { mutableStateOf<String?>(null) }
 
+    // Lotto 886 (scheda n. 2, layout 37/38): RIMOZIONE DICHIARATA
+    // (R19) — la barra inferiore fissa «TOTALE GIORNATA» non c'e'
+    // piu': e' sostituita dal blocco finale in pagina «TOTALE ·
+    // OBIETTIVI · RENDIMENTO», che mostra le stesse informazioni in
+    // forma completa (totale + obiettivo + macro + Delta).
     Scaffold(
         containerColor = EvoTokens.Bg,
-        bottomBar = {
-            Box(
-                Modifier.fillMaxWidth().background(EvoTokens.Surface)
-                    .navigationBarsPadding()
-                    .padding(horizontal = AppDensity.SCREEN_H_PADDING_DP.dp, vertical = 12.dp),
-            ) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("TOTALE GIORNATA", style = MaterialTheme.typography.titleSmall,
-                        color = EvoTokens.Primary, fontWeight = FontWeight.Bold)
-                    Text(state.dayTotalText, style = MaterialTheme.typography.titleSmall,
-                        color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
-                }
-            }
-        },
     ) { padding ->
         Column(
             Modifier.padding(padding).pageEntryMotion().verticalScroll(rememberScrollState())
@@ -114,6 +107,31 @@ fun DiarioScreen(
             Text("Oggi · ${state.calorieGoalText}", style = MaterialTheme.typography.headlineSmall,
                 color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
             state.residualText?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = EvoTokens.SilverDim) }
+            // Lotto 886 (scheda n. 2, mockup 37): TESTA DINAMICA —
+            // avanzamento della giornata dal riepilogo unico (885);
+            // senza presunte (motore N/D) la scheda non compare.
+            val headSummary = state.daySummary
+            val headText = headSummary?.let { diarioHeadText(it) }
+            if (headSummary != null && headText != null) {
+                Column(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
+                        .background(EvoTokens.Surface)
+                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Text(headText, style = MaterialTheme.typography.bodyLarge,
+                        color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
+                    Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp))
+                        .background(EvoTokens.SurfaceAlt)) {
+                        Box(Modifier.fillMaxWidth(
+                            barFraction(headSummary.kcalPct))
+                            .height(6.dp).clip(RoundedCornerShape(3.dp))
+                            .background(EvoTokens.Primary))
+                    }
+                    Text(diarioHeadNote(), style = MaterialTheme.typography.bodySmall,
+                        color = EvoTokens.SilverDim)
+                }
+            }
             // Lotto 873 (pacchetto K, K8; mockup 36): riga-scheda
             // sottile subito sotto l'obiettivo e sopra i pasti —
             // un tocco apre la chat di inserimento alimenti.
@@ -157,6 +175,21 @@ fun DiarioScreen(
                             color = EvoTokens.Silver,
                             fontWeight = if (slot.isEmpty) FontWeight.Normal else FontWeight.Bold)
                     }
+                    // Lotto 886 (mockup 37): barretta quota del pasto
+                    // sul totale giornata — solo pasti non vuoti; il
+                    // pasto vuoto resta una riga muta senza barretta.
+                    if (!slot.isEmpty) {
+                        val share = mealShareFraction(mealSlotKcal(slot),
+                            state.daySummary?.intakeKcal ?: 0.0)
+                        if (share > 0f) {
+                            Box(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 2.dp)
+                                .height(3.dp).clip(RoundedCornerShape(2.dp))
+                                .background(EvoTokens.SurfaceAlt)) {
+                                Box(Modifier.fillMaxWidth(share).height(3.dp)
+                                    .clip(RoundedCornerShape(2.dp)).background(EvoTokens.Primary))
+                            }
+                        }
+                    }
                     // DETTAGLIO del pasto: alimenti con kcal e macro per voce.
                     if (detailMealCode == slot.mealType) {
                         slot.items.forEachIndexed { index, item ->
@@ -196,6 +229,48 @@ fun DiarioScreen(
                                 })
                         }
                     }
+                }
+            }
+            // Lotto 886 (mockup 37/38): BLOCCO FINALE «TOTALE ·
+            // OBIETTIVI · RENDIMENTO» — sostituisce la vecchia barra
+            // inferiore TOTALE GIORNATA (rimozione dichiarata R19).
+            // Senza riepilogo (motore N/D) mostra almeno il totale.
+            val fin = state.daySummary
+            Column(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
+                    .background(EvoTokens.Surface)
+                    .padding(horizontal = 10.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Text("TOTALE · OBIETTIVI · RENDIMENTO", style = MaterialTheme.typography.labelMedium,
+                    color = EvoTokens.Primary, fontWeight = FontWeight.Bold)
+                if (fin != null && fin.projectedKcal != null && fin.kcalPct != null) {
+                    Text("${fmtIntIT(fin.intakeKcal)} kcal · " +
+                        "obiettivo ${fmtIntIT(fin.projectedKcal)} · " +
+                        "${fmtIntIT(fin.kcalPct)}%",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
+                    listOf(
+                        Triple("Proteine", macroSummaryLine("Proteine", fin.proteinG, fin.proteinGoalG, fin.proteinPct) to fin.proteinPct, fin.proteinAmber),
+                        Triple("Carboidrati", macroSummaryLine("Carboidrati", fin.carbsG, fin.carbsGoalG, fin.carbsPct) to fin.carbsPct, fin.carbsAmber),
+                        Triple("Grassi", macroSummaryLine("Grassi", fin.fatG, fin.fatGoalG, fin.fatPct) to fin.fatPct, fin.fatAmber),
+                    ).forEach { (_, lineAndPct, amber) ->
+                        val (line, pct) = lineAndPct
+                        Text(line, style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver)
+                        Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp))
+                            .background(EvoTokens.SurfaceAlt)) {
+                            Box(Modifier.fillMaxWidth(barFraction(pct))
+                                .height(4.dp).clip(RoundedCornerShape(2.dp))
+                                .background(if (amber) EvoTokens.Gold else EvoTokens.Primary))
+                        }
+                    }
+                    diarioDeltaLine(fin)?.let {
+                        Text(it, style = MaterialTheme.typography.bodyLarge,
+                            color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
+                    }
+                } else {
+                    Text(state.dayTotalText, style = MaterialTheme.typography.titleMedium,
+                        color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
                 }
             }
         }
