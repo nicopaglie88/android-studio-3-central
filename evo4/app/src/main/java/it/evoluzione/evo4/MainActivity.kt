@@ -1304,10 +1304,11 @@ class MainActivity : ComponentActivity() {
                                     showAltro = false
                                     formulasViewModel.load()
                                     showFormule = true
-                                }                                } else if (route == "widget") {
+                                } else if (route == "widget") {
                                     showAltro = false
                                     widgetShortcutsViewModel.load()
                                     showWidget = true
+                                }
                             })
                     }
                 } else if (showDiario) {
