@@ -404,6 +404,37 @@ class MainActivity : ComponentActivity() {
         val allenamentoViewModel = AllenamentoViewModel(repository)
         val manualSessionViewModel = createManualSessionViewModel(this)
         manualSessionViewModel.load()
+        // Lotto 963 (E107): persistenza server delle sessioni manuali
+        // chiuse, gemella della sync sedute Pesi (stesso canale Neon e
+        // stesso JWT via neonHolder). (1) Alla chiusura: riga server
+        // inviata in best-effort su IO — un fallimento non blocca la
+        // chiusura locale e non viene dichiarato come invio riuscito.
+        manualSessionViewModel.onSessionClosed = { session ->
+            lifecycleScope.launch {
+                runCatching {
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        it.evoluzione.evo4.data.sync.ManualSessionSyncHttpClient({
+                            neonHolder.configEnsured()
+                        }).push(session)
+                    }
+                }
+            }
+        }
+        // (2) All'avvio del registro: pull di riconciliazione — le
+        // sessioni presenti su Neon e assenti in locale (telefono nuovo
+        // dopo l'accesso) rientrano nel registro, senza duplicati.
+        lifecycleScope.launch {
+            runCatching {
+                val fetched = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    it.evoluzione.evo4.data.sync.ManualSessionSyncHttpClient({
+                        neonHolder.configEnsured()
+                    }).fetch()
+                }
+                if (fetched.outcome == it.evoluzione.evo4.data.sync.ManualPullOutcome.FETCHED) {
+                    manualSessionViewModel.applyPulled(fetched.sessions)
+                }
+            }
+        }
         // Passi 358/359/360 (fronte 7): monitoraggio in Allenamento.
         // Stato vero, tick persistiti in «evo4_monitor», risultato del
         // motore inoltrato al ManualSessionViewModel (vista

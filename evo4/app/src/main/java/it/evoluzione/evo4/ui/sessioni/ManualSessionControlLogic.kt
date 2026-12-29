@@ -11,7 +11,9 @@ package it.evoluzione.evo4.ui.sessioni
  *   una sola sessione registrata, divergenze dichiarate;
  * - persistenza tollerante riga per riga: attiva «A|TIPO|start»,
  *   chiuse «M|TIPO|start|end|VERDETTO|copertura%|fonti» (fonti separate
- *   da '+'); righe corrotte ignorate e conteggiate, mai eccezioni.
+ *   da '+'); dal lotto 963 la riga chiusa porta in coda anche l'analisi
+ *   di chiusura completa (16 campi; la forma storica a 7 resta leggibile);
+ *   righe corrotte ignorate e conteggiate, mai eccezioni.
  */
 
 data class ManualControlState(
@@ -76,7 +78,16 @@ fun serializeManualControl(state: ManualControlState): String {
     }
     state.closed.forEach { m ->
         val cov = (m.coverage * 1000).toInt()
-        lines += "M|${m.type.name}|${m.startSec}|${m.endSec}|${m.verdict.name}|$cov|${m.sources.joinToString("+")}"
+        // Lotto 963 (E107): coda analisi di chiusura (campi 8-16):
+        // campioni, FC media/max, minuti di zona, carico Edwards, respiro
+        // medio, base FC a riposo, distanza/cadenza dell'automatica
+        // combaciante. Prima la riga si fermava alle fonti e l'analisi
+        // veniva ricostruita vuota alla rilettura: dopo un riavvio era
+        // persa. Le righe storiche a 7 campi restano leggibili (parse).
+        val e = m.effort
+        lines += "M|${m.type.name}|${m.startSec}|${m.endSec}|${m.verdict.name}|$cov|${m.sources.joinToString("+")}" +
+            "|${e.samples}|${e.avgHr ?: "-"}|${e.maxHr ?: "-"}|${e.zoneMinutes.joinToString(",")}|${e.edwardsLoad}" +
+            "|${e.avgBreathPerMin ?: "-"}|${e.restingHrBaseBpm ?: "-"}|${m.autoDistanceMeters ?: "-"}|${m.autoAvgCadencePerMin ?: "-"}"
     }
     return lines.joinToString("\n")
 }
@@ -100,17 +111,35 @@ fun parseManualControl(raw: String?): ManualControlState {
                     if (p.size == 5) activeCardio = parseCardioChoice("${p[3]}|${p[4]}")
                 }
                 "M" -> {
-                    if (p.size != 7) { rejected++; return@forEach }
+                    // Forma storica a 7 campi (analisi vuota, comportamento
+                    // storico) e forma lotto 963 a 16 campi (analisi di
+                    // chiusura completa): entrambe valide, mai mescolate.
+                    if (p.size != 7 && p.size != 16) { rejected++; return@forEach }
                     val type = ManualSessionType.valueOf(p[1])
                     val start = p[2].toLong(); val end = p[3].toLong()
                     if (end <= start) { rejected++; return@forEach }
+                    val effort = if (p.size == 7) {
+                        EffortAnalysis(0, null, null, listOf(0.0, 0.0, 0.0, 0.0), 0.0)
+                    } else {
+                        val zones = p[10].split(",").map { it.toDouble() }
+                        if (zones.size != 4) { rejected++; return@forEach }
+                        EffortAnalysis(
+                            samples = p[7].toInt(),
+                            avgHr = p[8].toIntOrNull(), maxHr = p[9].toIntOrNull(),
+                            zoneMinutes = zones, edwardsLoad = p[11].toDouble(),
+                            avgBreathPerMin = p[12].toDoubleOrNull(),
+                            restingHrBaseBpm = p[13].toIntOrNull(),
+                        )
+                    }
                     closed += MergedSession(
                         type = type, startSec = start, endSec = end,
                         sources = p[6].split("+").filter { it.isNotBlank() }.toSet().ifEmpty { setOf("MANUALE") },
                         verdict = MatchVerdict.valueOf(p[4]),
                         coverage = p[5].toInt() / 1000.0,
                         divergenceNote = null,
-                        effort = EffortAnalysis(0, null, null, listOf(0.0, 0.0, 0.0, 0.0), 0.0),
+                        effort = effort,
+                        autoDistanceMeters = if (p.size == 16) p[14].toDoubleOrNull() else null,
+                        autoAvgCadencePerMin = if (p.size == 16) p[15].toIntOrNull() else null,
                     )
                 }
                 else -> rejected++

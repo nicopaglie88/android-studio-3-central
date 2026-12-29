@@ -55,6 +55,31 @@ class ManualSessionViewModel(private val store: ManualSessionStore) : ViewModel(
 
     fun setRestingBase(baseBpm: Int?) { restingHrBaseBpm = baseBpm }
 
+    /**
+     * Lotto 963 (E107): hook di persistenza server invocato a ogni
+     * chiusura riuscita, DOPO la persistenza locale. Il cablaggio
+     * (MainActivity) invia la riga su Neon in best-effort: un suo
+     * fallimento non blocca mai la chiusura locale (runCatching qui e
+     * nel chiamante), e nessun successo viene dichiarato senza invio.
+     */
+    var onSessionClosed: ((MergedSession) -> Unit)? = null
+
+    /**
+     * Lotto 963 (E107): applica il pull di riconciliazione da Neon —
+     * importa nel registro SOLO le sessioni assenti (mai duplicati,
+     * mai sovrascritture del locale), persiste e aggiorna la vista.
+     * Ritorna quante sessioni sono state davvero importate.
+     */
+    fun applyPulled(pulled: List<MergedSession>): Int {
+        val merged = it.evoluzione.evo4.data.sync.ManualSessionSyncLogic.applyReconciled(_control.value.closed, pulled)
+        val added = merged.size - _control.value.closed.size
+        if (added <= 0) return 0
+        _control.value = _control.value.copy(closed = merged)
+        store.writeRaw(serializeManualControl(_control.value))
+        refreshView()
+        return added
+    }
+
     fun load() {
         _control.value = parseManualControl(store.readRaw())
         refreshView()
@@ -78,7 +103,13 @@ class ManualSessionViewModel(private val store: ManualSessionStore) : ViewModel(
         _control.value = result.state
         store.writeRaw(serializeManualControl(result.state))
         _message.value = result.closedNow?.let { "sessione ${it.type} chiusa: ${verdictText(it)}" }
-        if (result.closedNow != null) _summary.value = result.closedNow
+        if (result.closedNow != null) {
+            _summary.value = result.closedNow
+            // Lotto 963 (E107): riga server alla chiusura, best-effort —
+            // l'hook gira fuori dal percorso di chiusura locale e un suo
+            // errore non la invalida mai.
+            runCatching { onSessionClosed?.invoke(result.closedNow) }
+        }
         refreshView()
     }
 
