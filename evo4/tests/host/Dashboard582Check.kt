@@ -11,15 +11,17 @@ import it.evoluzione.evo4.ui.impostazioni.parseSettings
 import it.evoluzione.evo4.ui.impostazioni.serializeSettings
 
 fun main() {
-    // Barra: centro = Dashboard, ultima voce = Inserisci, nessun QuickAdd.
+    // Barra (lotto 915, scheda n. 19 — supera l'ordine 582): Oggi ·
+    // Allenamento · Diario · Dashboard, Altro separato in fondo.
     val labels = EvoBottomBar.map { item ->
         when (item) {
             is BottomBarItem.Dest -> item.destination.label
+            BottomBarItem.Other -> "Altro"
             BottomBarItem.Insert -> DashboardLogic.INSERT_LABEL
         }
     }
-    check(labels == listOf("Oggi", "Allenamento", "Dashboard", "Diario", "Altro", "+ Inserisci")) { "ordine barra 582: $labels" }
-    check(EvoBottomBar[2].let { it is BottomBarItem.Dest && it.destination == EvoDestination.DASHBOARD }) { "centro = Dashboard" }
+    check(labels == listOf("Oggi", "Allenamento", "Diario", "Dashboard", "Altro")) { "ordine barra scheda 19: $labels" }
+    check(EvoBottomBar[3].let { it is BottomBarItem.Dest && it.destination == EvoDestination.DASHBOARD }) { "quarta voce = Dashboard" }
     // Delta: positivo = deficit atteso (convenzione mockup 07 SUPERATA
     // dal lotto 786/E58: segno unico I-DAT-05, presunto − assunte).
     check(DashboardLogic.deltaTag(1864.0) == "DEFICIT ATTESO") { "tag deficit" }

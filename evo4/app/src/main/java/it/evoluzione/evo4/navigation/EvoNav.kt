@@ -2,9 +2,13 @@ package it.evoluzione.evo4.navigation
 
 /**
  * Navigazione da SPEC-HOME §2.8 — solo struttura/rotte.
- * Ordine (lotto 582): Oggi · Allenamento · Dashboard (centro) ·
- * Diario · Altro · + Inserisci (apre il foglio di inserimento
- * rapido, non naviga).
+ * Ordine (lotto 915, E97/scheda n. 19, decisione di Nicola
+ * 2026-12-29): Oggi · Allenamento · Diario · Dashboard, poi
+ * «Altro» nel posto SEPARATO ex-Inserisci (oltre la linea).
+ * Il «+» NON e' piu' una voce della barra: e' un cerchietto
+ * verde SOPRA la barra (area Altro) che apre il foglio di
+ * inserimento rapido esistente. SUPERA l'ordine del lotto 582
+ * e la forma del mockup 27 per la barra.
  * Home (Oggi) implementata da SPEC-HOME (disegno approvato il 2026-12-19);
  * la barra naviga verso Allenamento/Diario/Altro tramite le stesse rotte.
  */
@@ -28,20 +32,26 @@ enum class QuickAddAction(val label: String) {
     PASTO("Pasto"), MISURA("Misura"), ALLENAMENTO("Allenamento"), ACQUA_NOTA("Acqua/nota"),
 }
 
-/** Voci della barra, nell'ordine di visualizzazione (lotto 582):
- * il centro e' la DASHBOARD; in fondo, dopo «Altro», la voce
- * «+ Inserisci» che apre gli inserimenti manuali (scelta finale
- * di Nicola 2026-12-25 15:33: solo barra scorrevole). */
+/** Voci della barra, nell'ordine di visualizzazione (lotto 915,
+ * scheda n. 19): Oggi · Allenamento · Diario · Dashboard a pari
+ * peso, poi «Altro» come voce SEPARATA nel posto ex-Inserisci.
+ * [Insert] resta come tipo per i check storici ma NON e' piu'
+ * una voce della barra: il «+» vive sopra la barra. */
 sealed interface BottomBarItem {
     data class Dest(val destination: EvoDestination) : BottomBarItem
     data object Insert : BottomBarItem
+
+    /** «Altro» separato dalle destinazioni principali (scheda 19). */
+    data object Other : BottomBarItem
 }
 
 val EvoBottomBar: List<BottomBarItem> = listOf(
     BottomBarItem.Dest(EvoDestination.OGGI),
     BottomBarItem.Dest(EvoDestination.ALLENAMENTO),
-    BottomBarItem.Dest(EvoDestination.DASHBOARD),
     BottomBarItem.Dest(EvoDestination.DIARIO),
-    BottomBarItem.Dest(EvoDestination.ALTRO),
-    BottomBarItem.Insert,
+    BottomBarItem.Dest(EvoDestination.DASHBOARD),
+    BottomBarItem.Other,
 )
+
+/** Destinazione della voce separata «Altro» (scheda n. 19). */
+val EvoOtherDestination: EvoDestination = EvoDestination.ALTRO

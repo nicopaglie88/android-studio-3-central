@@ -60,16 +60,46 @@ const val FLOATING_BAR_CENTER_SIZE_DP: Int = 62
 const val FLOATING_BAR_CENTER_ICON_SIZE_DP: Int = 30
 const val FLOATING_BAR_VERTICAL_PADDING_DP: Int = 4
 
-/** Nome icona per rotta: mappa pura, la schermata la traduce in Icons. */
+/** Nome icona per rotta: mappa pura, la schermata la traduce in Icons.
+ * Icone piu' curate (lotto 915, scheda n. 19): Diario = ristorante
+ * (diario alimentare), Dashboard = griglia. */
 fun floatingBarIconName(route: String): String = when (route) {
     "oggi" -> "home"
     "allenamento" -> "fitness"
-    "dashboard" -> "dashboard"
-    "diario" -> "book"
+    "dashboard" -> "grid"
+    "diario" -> "restaurant"
     "altro" -> "more"
     "insert" -> "add"
     else -> "dot"
 }
+
+// ---- «+» SOPRA LA BARRA (lotto 915, E97/scheda n. 19): cerchietto
+// verde fluttuante sopra la barra, a destra (area Altro); apre il
+// menu' di inserimento esistente. Non e' una voce della barra. ----
+
+/** Diametro del cerchietto «+» sopra la barra. */
+const val BAR_PLUS_DIAMETER_DP: Int = 56
+
+/** Icona «+» dentro il cerchietto. */
+const val BAR_PLUS_ICON_SIZE_DP: Int = 28
+
+/** Margine destro del cerchietto. */
+const val BAR_PLUS_END_MARGIN_DP: Int = 16
+
+/** Distacco del cerchietto dal fondo schermo: altezza barra fissa
+ * (BAR_FIXED_HEIGHT_DP = 60) + respiro (14) = 74 — sta SOPRA la
+ * barra, mai sopra le voci. */
+const val BAR_PLUS_BOTTOM_OFFSET_DP: Int = 74
+
+/** Specifica pura del cerchietto «+» (verificata su host). */
+data class BarPlusSpec(val diameterDp: Int, val iconSizeDp: Int, val endMarginDp: Int, val bottomOffsetDp: Int)
+
+fun barPlusSpec(): BarPlusSpec = BarPlusSpec(
+    diameterDp = BAR_PLUS_DIAMETER_DP,
+    iconSizeDp = BAR_PLUS_ICON_SIZE_DP,
+    endMarginDp = BAR_PLUS_END_MARGIN_DP,
+    bottomOffsetDp = BAR_PLUS_BOTTOM_OFFSET_DP,
+)
 
 /** Larghezza minima di una voce: sotto questa le etichette si stringono. */
 const val FLOATING_BAR_ITEM_MIN_WIDTH_DP: Int = 52

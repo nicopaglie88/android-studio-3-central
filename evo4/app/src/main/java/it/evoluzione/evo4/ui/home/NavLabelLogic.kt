@@ -28,9 +28,10 @@ data class NavLabelSpec(
     val fontSizeSp: Int,
 )
 
-/** Etichette visibili della barra (lotto 582): 5 destinazioni con
- * Dashboard al centro + «+ Inserisci» finale. */
-val NAV_BAR_LABELS: List<String> = listOf("Oggi", "Allenamento", "Dashboard", "Diario", "Altro", "+ Inserisci")
+/** Etichette visibili della barra (lotto 915, scheda n. 19):
+ * Oggi · Allenamento · Diario · Dashboard · Altro (separato).
+ * Il «+» non ha etichetta in barra: e' il cerchietto sopra. */
+val NAV_BAR_LABELS: List<String> = listOf("Oggi", "Allenamento", "Diario", "Dashboard", "Altro")
 
 /** Larghezza utile minima per voce della barra, in dp (voce stretta, margine incluso). */
 const val NAV_LABEL_SLOT_MIN_DP: Int = 56

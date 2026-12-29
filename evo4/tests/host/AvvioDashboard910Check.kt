@@ -9,11 +9,12 @@ private fun check(cond: Boolean, msg: String) { if (!cond) throw AssertionError(
 
 fun main() {
     check(EvoStartDestination == EvoDestination.DASHBOARD) { "avvio su ${EvoStartDestination}, atteso DASHBOARD" }
-    // La barra non cambia: 5 destinazioni nell'ordine vigente + Insert.
+    // Barra aggiornata dal lotto 915 (scheda n. 19): ordine nuovo,
+    // Altro separato in fondo; l'avvio su Dashboard non cambia.
     val dests = EvoBottomBar.filterIsInstance<BottomBarItem.Dest>().map { it.destination }
-    check(dests == listOf(EvoDestination.OGGI, EvoDestination.ALLENAMENTO, EvoDestination.DASHBOARD,
-        EvoDestination.DIARIO, EvoDestination.ALTRO)) { "ordine barra cambiato: $dests" }
-    check(EvoBottomBar.last() is BottomBarItem.Insert) { "Insert non e' piu' in fondo alla barra" }
+    check(dests == listOf(EvoDestination.OGGI, EvoDestination.ALLENAMENTO, EvoDestination.DIARIO,
+        EvoDestination.DASHBOARD)) { "ordine barra cambiato: $dests" }
+    check(EvoBottomBar.last() is BottomBarItem.Other) { "Altro separato non e' piu' in fondo alla barra" }
     // Cablaggio: MainActivity nasce con la Dashboard attiva.
     val main = File("app/src/main/java/it/evoluzione/evo4/MainActivity.kt").readText()
     check(main.contains("var showDashboard by remember { mutableStateOf(true) }")) {
