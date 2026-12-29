@@ -48,6 +48,36 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release create evo4-${{ github.run_number }} evo4/app/build/outputs/apk/debug/app-debug.apk --title EVO4-${{ github.run_number }} --notes Build-automatica-EVO4-4.0-APK-debug
+      - name: Classifica esito build
+        id: classifica_build
+        if: always()
+        working-directory: ${{ github.workspace }}
+        env:
+          ESITO_BUILD: ${{ steps.build_apk.outcome }}
+        run: |
+          if [ "$ESITO_BUILD" = "success" ]; then
+            CAUSA="ok"
+          elif [ "$ESITO_BUILD" = "skipped" ]; then
+            CAUSA="setup (step Build debug APK mai eseguito)"
+          else
+            TASK=$(grep -o "Execution failed for task '[^']*'" "$RUNNER_TEMP/build-log.txt" 2>/dev/null | head -1 | sed "s/Execution failed for task '//; s/'//")
+            case "$TASK" in
+              *detekt*) CAUSA="detekt" ;;
+              *lint*) CAUSA="lint" ;;
+              *UnitTest*|*testDebug*) CAUSA="test" ;;
+              *compile*|*Compile*) CAUSA="compilazione" ;;
+              "") CAUSA="altro (nessun task nel log)" ;;
+              *) CAUSA="altro (task $TASK)" ;;
+            esac
+          fi
+          echo "causa_fine=$CAUSA" >> "$GITHUB_OUTPUT"
+          {
+            echo "## Classificazione CI — job build"
+            echo ""
+            echo "- Run: ${{ github.run_number }} · commit ${GITHUB_SHA::7}"
+            echo "- Esito step Build debug APK: $ESITO_BUILD"
+            echo "- Causa fine: **$CAUSA**"
+          } >> "$GITHUB_STEP_SUMMARY"
        
   screenshot-tests:
     needs: build
