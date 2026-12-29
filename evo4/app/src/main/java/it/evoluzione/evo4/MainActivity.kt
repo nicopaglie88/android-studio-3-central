@@ -386,6 +386,15 @@ class MainActivity : ComponentActivity() {
             // Lotto 510: a giro «Aggiorna» finito (storico daily
             // scaricato) la Home si ricarica da sola dai dati locali.
             onManualRefreshCompleted = { viewModel.load() },
+            // Lotto 927 (A8/T6-42): marca dell'ultimo giro completato,
+            // persistita nelle prefs Diagnostica e letta da lei come
+            // «ultimo aggiornamento» (mai piu' la data del watermark).
+            onSyncApplied = { millis ->
+                getSharedPreferences("evo4_diagnostica", MODE_PRIVATE).edit()
+                    .putString("last_sync_applied_at",
+                        it.evoluzione.evo4.ui.diagnostica.serializeLastSyncAppliedAt(millis))
+                    .apply()
+            },
             otaChecklistProvider = {
                 val s = aggiornamentiVmRef?.state?.value
                 if (s == null) null else deriveOtaChecklistEvidence(
@@ -625,6 +634,8 @@ class MainActivity : ComponentActivity() {
                 localDays = allSnapshots.size,
                 localPlans = repository.allPlans().size,
                 syncStatusText = it.evoluzione.evo4.ui.diagnostica.diagnosticSyncStatusText(
+                    it.evoluzione.evo4.ui.diagnostica.parseLastSyncAppliedAt(
+                        diagnosticaPrefs.getString("last_sync_applied_at", null)),
                     diagWatermark.lastId, diagWatermark.lastChangedAt),
                 sourceStatusTexts = it.evoluzione.evo4.ui.diagnostica.diagnosticSourceStatusTexts(
                     allSnapshots.flatMap { snap -> snap.values.values.map { rec -> rec.source } }),

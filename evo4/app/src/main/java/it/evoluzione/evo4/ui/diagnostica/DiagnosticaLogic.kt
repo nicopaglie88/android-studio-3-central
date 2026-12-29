@@ -53,11 +53,49 @@ data class DiagnosticFacts(
  * applicata dichiara solo la data del watermark: l'id change_log non e'
  * un fatto per l'utente e non viene esposto.
  */
-fun diagnosticSyncStatusText(watermarkLastId: Long, watermarkChangedAt: String?): String? {
+fun diagnosticSyncStatusText(watermarkLastId: Long, watermarkChangedAt: String?): String? =
+    diagnosticSyncStatusText(0L, watermarkLastId, watermarkChangedAt)
+
+/**
+ * Lotto 927 (A8/T6-42): sede unica del testo sync in Diagnostica.
+ * La marca VERA dell'ultimo aggiornamento e' l'istante dell'ultimo giro
+ * completato su questo dispositivo ([lastSyncAppliedAtMillis],
+ * persistito da EvoluzioneViewModel a giro chiuso): data e ora locali
+ * Europe/Rome. La data del watermark change_log e' la data dell'ultima
+ * MODIFICA ricevuta dal server, non del giro: senza marca locale (app
+ * aggiornata da una versione precedente al lotto) il ripiego la dichiara
+ * per quello che e', mai come «ultimo aggiornamento». Nessuna marca e
+ * nessun watermark = nessuna sync applicata: null onesto.
+ */
+fun diagnosticSyncStatusText(
+    lastSyncAppliedAtMillis: Long,
+    watermarkLastId: Long,
+    watermarkChangedAt: String?,
+): String? {
+    if (lastSyncAppliedAtMillis > 0L) {
+        val whenText = java.time.LocalDateTime.ofInstant(
+            java.time.Instant.ofEpochMilli(lastSyncAppliedAtMillis),
+            java.time.ZoneId.of("Europe/Rome"),
+        ).format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm"))
+        return "eseguita su questo dispositivo (ultimo aggiornamento $whenText)"
+    }
     if (watermarkLastId <= 0L) return null
     val date = watermarkChangedAt?.trim()?.take(10)?.takeIf { it.matches(Regex("\\d{4}-\\d{2}-\\d{2}")) }
-    return if (date != null) "eseguita su questo dispositivo (ultimo aggiornamento $date)"
+    return if (date != null) "eseguita su questo dispositivo (ultima modifica ricevuta $date)"
     else "eseguita su questo dispositivo"
+}
+
+/** Lotto 927: serializzazione della marca locale dell'ultimo giro (millis; <= 0 = assente). */
+fun serializeLastSyncAppliedAt(millis: Long): String =
+    if (millis > 0L) "lastSyncAppliedAt=$millis" else ""
+
+/** Lotto 927: parse tollerante della marca: contenuto ignoto = marca assente (0). */
+fun parseLastSyncAppliedAt(raw: String?): Long {
+    if (raw.isNullOrBlank()) return 0L
+    val value = raw.split(";").map { it.trim() }
+        .firstOrNull { it.startsWith("lastSyncAppliedAt=") }
+        ?.removePrefix("lastSyncAppliedAt=")?.toLongOrNull() ?: return 0L
+    return if (value > 0L) value else 0L
 }
 
 /**

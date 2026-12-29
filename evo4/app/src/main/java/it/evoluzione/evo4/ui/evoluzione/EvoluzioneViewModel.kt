@@ -275,6 +275,16 @@ class EvoluzioneViewModel(
      * Null = nessun ascoltatore (test host e default).
      */
     private val onManualRefreshCompleted: (() -> Unit)? = null,
+    /**
+     * Lotto 927 (A8/T6-42): marca dell'ultimo giro di aggiornamento
+     * completato su questo dispositivo (millis), persistita dal
+     * chiamante (in app: prefs Diagnostica) e letta dalla Diagnostica
+     * come «ultimo aggiornamento» — sostituisce la data del watermark
+     * change_log, che e' la data dell'ultima modifica lato server e
+     * restava ferma al 2026-12-21 con giri quotidiani riusciti.
+     * Null = nessuna persistenza cablata (test host e default).
+     */
+    private val onSyncApplied: ((Long) -> Unit)? = null,
 ) : ViewModel() {
 
     /**
@@ -967,6 +977,8 @@ class EvoluzioneViewModel(
             lastSyncSummary = SyncCoordinator.summarize(totals, repository.isRemoteConnected()) +
                 (dailyHistoryText?.let { " · $it" } ?: "") +
                 (historyText?.let { " · $it" } ?: "")
+            // Lotto 927: giro completato con remoto collegato = marca vera.
+            if (repository.isRemoteConnected()) onSyncApplied?.invoke(System.currentTimeMillis())
             syncRunning = false
             refresh(today)
         }
@@ -1176,6 +1188,7 @@ class EvoluzioneViewModel(
             manualRefreshRunning = false
             refresh(today)
             // Lotto 510: a giro finito la Home si ricarica da sola.
+            onSyncApplied?.invoke(System.currentTimeMillis()) // Lotto 927: giro Aggiorna completato = marca vera
             onManualRefreshCompleted?.invoke()
             // Lotto 598: attesa ATTIVA della richiesta on-demand — il
             // giro si chiude in app, senza riapertura (prima i valori
@@ -1305,6 +1318,7 @@ class EvoluzioneViewModel(
                         } ?: manualRefreshText
                         manualRefreshRequestId = null
                         refresh(today)
+                        onSyncApplied?.invoke(System.currentTimeMillis()) // Lotto 927: giro Aggiorna completato = marca vera
                         onManualRefreshCompleted?.invoke()
                         return
                     }
@@ -1347,6 +1361,7 @@ class EvoluzioneViewModel(
                         refresh(today)
                         // Lotto 601: anche a tetto scaduto la Home si
                         // ricarica sul posto con gli ultimi dati letti.
+                        onSyncApplied?.invoke(System.currentTimeMillis()) // Lotto 927: giro Aggiorna completato = marca vera
                         onManualRefreshCompleted?.invoke()
                         return
                     }
@@ -1357,6 +1372,7 @@ class EvoluzioneViewModel(
                         // aggiornano senza attendere questa richiesta.
                         if (RefreshWaitLogic.shouldInterimReload(pollCount)) {
                             refresh(today)
+                            onSyncApplied?.invoke(System.currentTimeMillis()) // Lotto 927: giro Aggiorna completato = marca vera
                             onManualRefreshCompleted?.invoke()
                         }
                         manualRefreshText = RefreshWaitLogic.waitingText(elapsed)
@@ -1396,6 +1412,7 @@ class EvoluzioneViewModel(
                 }
             }
             refresh(today)
+            onSyncApplied?.invoke(System.currentTimeMillis()) // Lotto 927: giro Aggiorna completato = marca vera
             onManualRefreshCompleted?.invoke()
             val latestSnapshotDate = runCatching {
                 repository.snapshotsBetween(
