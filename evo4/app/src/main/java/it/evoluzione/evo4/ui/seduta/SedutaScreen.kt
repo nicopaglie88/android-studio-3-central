@@ -387,6 +387,8 @@ private fun SetRowCompact(
             onMinus = { onQuickWeight(-1) },
             onPlus = { onQuickWeight(+1) },
             onValue = onEditKg,
+            // Lotto 890 (scheda n. 10): peso riproposto in ROSSO finche' non confermato.
+            valueColor = if (row.weightProposed) EvoTokens.Danger else EvoTokens.Silver,
         )
         Text("×", style = MaterialTheme.typography.bodyMedium, color = EvoTokens.SilverDim)
         Stepper(
@@ -417,6 +419,7 @@ private fun Stepper(
     onMinus: () -> Unit,
     onPlus: () -> Unit,
     onValue: () -> Unit,
+    valueColor: androidx.compose.ui.graphics.Color = EvoTokens.Silver,
 ) {
     Row(
         Modifier.clip(RoundedCornerShape(11.dp)).background(EvoTokens.SurfaceAlt),
@@ -426,7 +429,7 @@ private fun Stepper(
             modifier = Modifier.clickable(enabled = enabled) { onMinus() }
                 .padding(horizontal = 10.dp, vertical = 8.dp))
         Text(valueText, style = MaterialTheme.typography.bodyMedium.copy(fontSize = AppDensity.BODY_SP.sp),
-            color = EvoTokens.Silver, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false,
+            color = valueColor, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false,
             modifier = Modifier.clickable(enabled = enabled) { onValue() })
         Text("+", style = MaterialTheme.typography.titleMedium, color = EvoTokens.Primary, fontWeight = FontWeight.Bold,
             modifier = Modifier.clickable(enabled = enabled) { onPlus() }
