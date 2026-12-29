@@ -143,7 +143,7 @@ private fun andamentoDetail(input: DetailInput): DetailState {
         val req = if (snap != null) {
             it.evoluzione.evo4.ui.home.presunteDelGiorno(
                 snap, input.weightHistory,
-                input.profileHeightCm, input.profileBirthYear, input.profileSex,
+                it.evoluzione.evo4.ui.home.ProfiloPresunte(input.profileHeightCm, input.profileBirthYear, input.profileSex),
                 1440,
             )?.projectedKcal
         } else null

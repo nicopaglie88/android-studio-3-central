@@ -214,7 +214,7 @@ fun buildMorningAnalysis(
     val energyDeltas = last7.mapNotNull { snap ->
         val req = presunteDelGiorno(
             snap, weightByDate,
-            profileHeightCm, profileBirthYear, profileSex,
+            ProfiloPresunte(profileHeightCm, profileBirthYear, profileSex),
             1440,
         )?.projectedKcal ?: return@mapNotNull null
         val diary = diaries[snap.recordDate] ?: return@mapNotNull null

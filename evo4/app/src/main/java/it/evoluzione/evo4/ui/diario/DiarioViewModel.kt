@@ -164,7 +164,7 @@ class DiarioViewModel(
             val requirement = if (settings != null) {
                 it.evoluzione.evo4.ui.home.presunteDelGiorno(
                     snap, weightHistory,
-                    settings.heightCm, settings.birthYear, settings.sex,
+                    it.evoluzione.evo4.ui.home.ProfiloPresunte(settings.heightCm, settings.birthYear, settings.sex),
                     minutes,
                 )?.projectedKcal
             } else null

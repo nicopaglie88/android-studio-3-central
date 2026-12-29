@@ -265,25 +265,36 @@ fun computeEnergyBalanceWithTotalFallback(
  * dello snapshot; data di riferimento = data dello snapshot.
  * Snapshot null = null (nessun giorno, nessun presunto inventato).
  */
+/**
+ * Lotto 959 — profilo per il calcolo delle presunte (altezza, anno di
+ * nascita, sesso, grasso % BIA opzionale): oggetto unico invece di
+ * quattro parametri sciolti, cosi' la firma del fornitore resta sotto
+ * la soglia detekt LongParameterList senza voci di baseline nuove.
+ * Valori invariati: sono gli stessi che i chiamanti passavano sciolti.
+ */
+data class ProfiloPresunte(
+    val heightCm: Int?,
+    val birthYear: Int?,
+    val sex: String?,
+    val fatPercent: Double? = null,
+)
+
 fun presunteDelGiorno(
     snapshot: DaySnapshot?,
     weightHistory: List<Pair<String, Double>>,
-    heightCm: Int?,
-    birthYear: Int?,
-    sex: String?,
+    profilo: ProfiloPresunte,
     nowMinutesOfDay: Int,
-    fatPercent: Double? = null,
 ): EnergyBalance? {
     val snap = snapshot ?: return null
     return presunteDaIngredienti(
         weightKg = weightHistory.lastOrNull { it.first <= snap.recordDate }?.second,
-        heightCm = heightCm, birthYear = birthYear, sex = sex,
+        heightCm = profilo.heightCm, birthYear = profilo.birthYear, sex = profilo.sex,
         referenceIso = snap.recordDate,
         nowMinutesOfDay = nowMinutesOfDay,
         activeKcal = snap.value("active_calories_kcal"),
         exerciseKcal = snap.value("exercise_calories_kcal"),
         totalKcal = snap.value("total_calories_kcal"),
-        fatPercent = fatPercent,
+        fatPercent = profilo.fatPercent,
     )
 }
 

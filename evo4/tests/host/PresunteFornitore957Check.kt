@@ -2,6 +2,7 @@ import it.evoluzione.evo4.data.model.DailyValueRecord
 import it.evoluzione.evo4.data.model.DaySnapshot
 import it.evoluzione.evo4.ui.home.computeEnergyBalanceWithExercise
 import it.evoluzione.evo4.ui.home.presunteDaIngredienti
+import it.evoluzione.evo4.ui.home.ProfiloPresunte
 import it.evoluzione.evo4.ui.home.presunteDelGiorno
 import java.io.File
 import kotlin.math.abs
@@ -28,7 +29,7 @@ fun main() {
 
     // (a)+(b) fornitore da snapshot == motore diretto == valori fissati.
     // Peso scelto: ultima pesata <= 2026-12-27 = 88,85 (quella del 28 NON entra).
-    val viaFornitore = presunteDelGiorno(day, history, 169, 1988, "M", 720)
+    val viaFornitore = presunteDelGiorno(day, history, ProfiloPresunte(169, 1988, "M"), 720)
     check(viaFornitore != null) { "fornitore: bilancio atteso" }
     check(abs(viaFornitore!!.bmrKcal - 1759.75) < 1e-9) { "BMR fissato: ${viaFornitore.bmrKcal}" }
     check(abs(viaFornitore.projectedKcal - 3232.75) < 1e-9) { "presunte fissate: ${viaFornitore.projectedKcal}" }
@@ -43,18 +44,18 @@ fun main() {
     check(viaIngredienti == diretto) { "presunteDaIngredienti == motore diretto" }
 
     // (c) giorno intero (1440): soFar == presunte.
-    val full = presunteDelGiorno(day, history, 169, 1988, "M", 1440)!!
+    val full = presunteDelGiorno(day, history, ProfiloPresunte(169, 1988, "M"), 1440)!!
     check(abs(full.soFarKcal - full.projectedKcal) < 1e-9) { "1440 min: soFar == presunte" }
 
     // (d) null onesti.
-    check(presunteDelGiorno(null, history, 169, 1988, "M", 720) == null) { "snapshot null = null" }
-    check(presunteDelGiorno(day, history, null, 1988, "M", 720) == null) { "profilo incompleto = null" }
-    check(presunteDelGiorno(snap("2026-12-27"), history, 169, 1988, "M", 720) == null) { "nessuna fonte = null" }
-    check(presunteDelGiorno(day, emptyList(), 169, 1988, "M", 720) == null) { "nessuna pesata = null" }
+    check(presunteDelGiorno(null, history, ProfiloPresunte(169, 1988, "M"), 720) == null) { "snapshot null = null" }
+    check(presunteDelGiorno(day, history, ProfiloPresunte(null, 1988, "M"), 720) == null) { "profilo incompleto = null" }
+    check(presunteDelGiorno(snap("2026-12-27"), history, ProfiloPresunte(169, 1988, "M"), 720) == null) { "nessuna fonte = null" }
+    check(presunteDelGiorno(day, emptyList(), ProfiloPresunte(169, 1988, "M"), 720) == null) { "nessuna pesata = null" }
 
     // (e) ripiego da totali via fornitore == motore diretto, flag dichiarato.
     val noActive = snap("2026-12-27", "total_calories_kcal" to 3000.0)
-    val fb = presunteDelGiorno(noActive, history, 169, 1988, "M", 720)
+    val fb = presunteDelGiorno(noActive, history, ProfiloPresunte(169, 1988, "M"), 720)
     val fbDiretto = computeEnergyBalanceWithExercise(88.85, 169, 1988, "M", "2026-12-27", 720,
         null, null, 3000.0)
     check(fb != null && fb == fbDiretto && fb.activeFromTotalFallback) { "riplego totali via fornitore: $fb" }

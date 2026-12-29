@@ -101,7 +101,7 @@ fun assembleHome(input: HomeWeekInput): HomeState {
     // intero se assenti; totale solo ripiego coerente interno.
     val requirement = presunteDelGiorno(
         input.today, input.weightHistory,
-        input.settings.heightCm, input.settings.birthYear, input.settings.sex,
+        ProfiloPresunte(input.settings.heightCm, input.settings.birthYear, input.settings.sex),
         input.nowMinutesOfDay ?: 1440,
     )?.projectedKcal
 
@@ -113,7 +113,7 @@ fun assembleHome(input: HomeWeekInput): HomeState {
         // Motore non calcolabile = giorno fuori dai delta (onesto).
         val req = presunteDelGiorno(
             snap, input.weightHistory,
-            input.settings.heightCm, input.settings.birthYear, input.settings.sex,
+            ProfiloPresunte(input.settings.heightCm, input.settings.birthYear, input.settings.sex),
             1440,
         )?.projectedKcal ?: return@mapNotNull null
         val dayDiary = input.weekDiaries[snap.recordDate] ?: return@mapNotNull null
@@ -264,7 +264,7 @@ fun assembleHome(input: HomeWeekInput): HomeState {
             requirementKcal = selSnap?.let { sel ->
                 presunteDelGiorno(
                     sel, input.weightHistory,
-                    input.settings.heightCm, input.settings.birthYear, input.settings.sex,
+                    ProfiloPresunte(input.settings.heightCm, input.settings.birthYear, input.settings.sex),
                     1440,
                 )?.projectedKcal
             },
@@ -287,7 +287,7 @@ fun assembleHome(input: HomeWeekInput): HomeState {
     val lineaProjected = if (selectedIso == null) requirement else lineaSnapshot?.let { sel ->
         presunteDelGiorno(
             sel, input.weightHistory,
-            input.settings.heightCm, input.settings.birthYear, input.settings.sex,
+            ProfiloPresunte(input.settings.heightCm, input.settings.birthYear, input.settings.sex),
             1440,
         )?.projectedKcal
     }
