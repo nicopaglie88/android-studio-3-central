@@ -224,14 +224,21 @@ object GymSessionLogic {
      * Nessun precedente = «prima volta in EVO» (mockup 15), mai valori
      * inventati.
      */
-    fun lastTimeText(exerciseName: String, previous: WorkoutSessionRecord?): String {
+    fun lastTimeText(
+        exerciseName: String, previous: WorkoutSessionRecord?,
+        currentSingleDumbbell: Boolean = false,
+    ): String {
         val ex = previous?.exercises?.firstOrNull {
             it.exerciseName.lowercase() == exerciseName.lowercase()
         }
         val set = ex?.sets?.firstOrNull { it.completed && it.weightKg != null && it.reps != null }
             ?: ex?.sets?.firstOrNull { it.weightKg != null && it.reps != null }
         if (set == null) return "Ultima volta: — (prima volta in EVO)"
-        val w = fmtDecIT(set.weightKg!!, if (set.weightKg % 1.0 == 0.0) 0 else 1)
+        // Lotto 924 (A5/T6-40): il peso precedente si legge nella
+        // convenzione della seduta corrente (vedi la funzione pura).
+        val kg = previousWeightInCurrentConvention(
+            set.weightKg!!, ex?.singleDumbbell ?: false, currentSingleDumbbell)
+        val w = fmtDecIT(kg, if (kg % 1.0 == 0.0) 0 else 1)
         return "Ultima volta: $w kg × ${set.reps}"
     }
 
@@ -254,11 +261,34 @@ object GymSessionLogic {
 }
 
 /**
+ * Lotto 924 (A5/T6-40, rilievo chat 6 sulla 1118): conversione di un
+ * peso letto dalla seduta PRECEDENTE nella convenzione della seduta
+ * corrente, rispetto al flag «peso del singolo manubrio» (lotto 889).
+ * Il peso salvato in una seduta senza flag e' il TOTALE (es. due
+ * manubri insieme); in una seduta con flag e' il SINGOLO manubrio.
+ * Convenzioni diverse = il numero grezzo cambierebbe significato (e
+ * il volume raddoppierebbe o si dimezzerebbe): totale->singolo si
+ * dimezza, singolo->totale si raddoppia, convenzioni uguali invariato.
+ * Invariante: il volume rappresentato dal peso convertito, contato
+ * con la convenzione corrente, e' quello reale della seduta precedente.
+ */
+fun previousWeightInCurrentConvention(
+    weightKg: Double, previousSingleDumbbell: Boolean, currentSingleDumbbell: Boolean,
+): Double = when {
+    currentSingleDumbbell && !previousSingleDumbbell -> weightKg / 2.0
+    !currentSingleDumbbell && previousSingleDumbbell -> weightKg * 2.0
+    else -> weightKg
+}
+
+/**
  * Precarico kg/reps (mockup 15): le serie NON completate e senza valori
  * ereditano, nell'ordine: (1) la stessa serie dell'ultima seduta con
  * quell'esercizio; (2) la serie precedente dello stesso esercizio in
  * questa seduta (valori gia' scritti o appena completati). Seduta
  * chiusa o valori gia' presenti = invariati, mai sovrascritti.
+ * Lotto 924: il peso ereditato dalla seduta precedente passa dalla
+ * conversione di convenzione singolo-manubrio (mai quello grezzo se
+ * i flag differiscono); le reps non hanno convenzione, invariate.
  */
 fun prefillFromPrevious(
     session: WorkoutSessionRecord,
@@ -272,9 +302,13 @@ fun prefillFromPrevious(
         var lastReps: Int? = null
         ex.copy(sets = ex.sets.sortedBy { it.position }.map { s ->
             val prevSet = prevEx?.sets?.firstOrNull { it.position == s.position }
+            val prevKg = prevSet?.weightKg?.let {
+                previousWeightInCurrentConvention(
+                    it, prevEx?.singleDumbbell ?: false, ex.singleDumbbell)
+            }
             val filled = if (!s.completed && (s.weightKg == null || s.reps == null)) {
                 s.copy(
-                    weightKg = s.weightKg ?: prevSet?.weightKg ?: lastKg,
+                    weightKg = s.weightKg ?: prevKg ?: lastKg,
                     reps = s.reps ?: prevSet?.reps ?: lastReps,
                 )
             } else s
@@ -334,7 +368,7 @@ fun buildSeduta(
         ExerciseBlock(
             position = ex.position,
             name = ex.exerciseName,
-            previousText = previousLine(ex.exerciseName, previous),
+            previousText = previousLine(ex.exerciseName, previous, session),
             restText = ex.restSeconds?.let { "recupero ${it}s" },
             progressText = "${ex.completedSets}/${ex.sets.size} serie",
             volumeText = if (ex.volumeKg > 0.0)
@@ -349,7 +383,7 @@ fun buildSeduta(
             },
             targetText = GymSessionLogic.targetText(
                 ex.sets.size, targetRepsByExercise[ex.exerciseName.lowercase()], ex.restSeconds),
-            lastTimeText = GymSessionLogic.lastTimeText(ex.exerciseName, previous),
+            lastTimeText = GymSessionLogic.lastTimeText(ex.exerciseName, previous, ex.singleDumbbell),
             done = ex.sets.isNotEmpty() && ex.sets.all { it.completed },
             singleDumbbell = ex.singleDumbbell,
         )

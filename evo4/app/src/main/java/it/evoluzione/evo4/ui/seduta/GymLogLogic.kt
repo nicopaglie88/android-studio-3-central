@@ -40,21 +40,37 @@ fun previousSessionFor(
     }.maxByOrNull { key(it) }
 }
 
-/** Pesi reali della seduta precedente, per nome esercizio: una lista per esercizio. */
-fun previousWeightsByExercise(prev: WorkoutSessionRecord?): Map<String, List<Double>> {
+/**
+ * Pesi reali della seduta precedente, per nome esercizio: una lista per esercizio.
+ * Lotto 924 (A5/T6-40): se viene passata la seduta CORRENTE, ogni peso
+ * e' convertito nella sua convenzione singolo-manubrio (funzione pura
+ * in SedutaLogic); senza seduta corrente, lettura grezza storica.
+ */
+fun previousWeightsByExercise(
+    prev: WorkoutSessionRecord?, current: WorkoutSessionRecord? = null,
+): Map<String, List<Double>> {
     if (prev == null) return emptyMap()
+    val currentFlags = current?.exercises
+        ?.associate { it.exerciseName.lowercase() to it.singleDumbbell } ?: emptyMap()
     return prev.exercises.mapNotNull { ex ->
         val completed = ex.sets.filter { it.completed && it.weightKg != null }
         val source = if (completed.isNotEmpty()) completed else ex.sets.filter { it.weightKg != null }
-        val weights = source.mapNotNull { it.weightKg }
+        val currentSingle = currentFlags[ex.exerciseName.lowercase()]
+        val weights = source.mapNotNull { it.weightKg }.map { kg ->
+            if (currentSingle == null) kg else previousWeightInCurrentConvention(
+                kg, ex.singleDumbbell, currentSingle)
+        }
         if (weights.isEmpty()) null else ex.exerciseName.lowercase() to weights
     }.toMap()
 }
 
 /** Riga «a fianco» per un esercizio: «Prec. 15/12: 40 · 40 · 37,5 kg». Null = niente da mostrare. */
-fun previousLine(exerciseName: String, prev: WorkoutSessionRecord?): String? {
+fun previousLine(
+    exerciseName: String, prev: WorkoutSessionRecord?,
+    current: WorkoutSessionRecord? = null,
+): String? {
     if (prev == null) return null
-    val weights = previousWeightsByExercise(prev)[exerciseName.lowercase()] ?: return null
+    val weights = previousWeightsByExercise(prev, current)[exerciseName.lowercase()] ?: return null
     val date = prev.sessionDate
     val short = if (date.length >= 10) "${date.substring(8, 10)}/${date.substring(5, 7)}" else date
     val joined = weights.joinToString(" · ") { fmtDecIT(it, if (it % 1.0 == 0.0) 0 else 1) }
@@ -74,4 +90,5 @@ fun quickAdjustWeight(currentKg: Double?, previousKg: Double?, targetKg: Double?
 /** Peso precedente della serie in posizione [setPosition] per [exerciseName], se esiste. */
 fun previousWeightFor(
     exerciseName: String, setPosition: Int, prev: WorkoutSessionRecord?,
-): Double? = previousWeightsByExercise(prev)[exerciseName.lowercase()]?.getOrNull(setPosition)
+    current: WorkoutSessionRecord? = null,
+): Double? = previousWeightsByExercise(prev, current)[exerciseName.lowercase()]?.getOrNull(setPosition)

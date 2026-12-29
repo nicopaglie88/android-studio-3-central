@@ -100,7 +100,7 @@ class SedutaViewModel(private val repository: EvoRepository) : ViewModel() {
         val set = ex.sets.firstOrNull { it.position == setPosition } ?: return
         val newWeight = quickAdjustWeight(
             currentKg = set.weightKg,
-            previousKg = previousWeightFor(ex.exerciseName, setPosition, previous),
+            previousKg = previousWeightFor(ex.exerciseName, setPosition, previous, current),
             targetKg = null, steps = steps,
         )
         update(exercisePosition, setPosition, set.reps, newWeight)
