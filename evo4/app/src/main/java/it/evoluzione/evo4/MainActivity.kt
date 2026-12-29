@@ -1742,7 +1742,7 @@ class MainActivity : ComponentActivity() {
                         }
                         val cardioLiveLine = if (cardioSessionActive) {
                             it.evoluzione.evo4.ui.cardio.CardioLiveLogic.liveLine(
-                                bleStats, cardioHrState.maxHr, System.currentTimeMillis()) ?: when {
+                                bleStats, cardioHrState?.maxHr, System.currentTimeMillis()) ?: when {
                                 blePhase == it.evoluzione.evo4.data.ble.BlePhase.SCANNING ||
                                     blePhase == it.evoluzione.evo4.data.ble.BlePhase.CONNECTING ||
                                     blePhase == it.evoluzione.evo4.data.ble.BlePhase.DISCOVERING ->
