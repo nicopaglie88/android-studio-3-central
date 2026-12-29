@@ -19,15 +19,13 @@ import it.evoluzione.evo4.ui.prove.DeviceTestReadinessStore
 import it.evoluzione.evo4.ui.prove.DeviceTestReadinessViewModel
 import it.evoluzione.evo4.ui.prove.RemoteNoveltiesStore
 import it.evoluzione.evo4.ui.prove.RemoteNoveltiesViewModel
-import it.evoluzione.evo4.ui.screenshotqa.ScreenshotQaStore
-import it.evoluzione.evo4.ui.screenshotqa.ScreenshotQaViewModel
 import it.evoluzione.evo4.ui.widget.WidgetShortcutsStore
 import it.evoluzione.evo4.ui.widget.WidgetShortcutsViewModel
 
 /**
  * Lotto 793 (E30-a): cablaggio dei ViewModel dell'area tecnica
  * (accessibilita', carico, formule, stato
- * sync, screenshot QA, flussi maestro, accettazione,
+ * sync, flussi maestro, accettazione,
  * widget, prove) e della copia pasti, estratto da MainActivity
  * a comportamento invariato: stesse SharedPreferences e chiavi.
  */
@@ -73,16 +71,6 @@ fun createFormulasViewModel(context: Context): FormulasViewModel {
         override fun writeModifiedRaw(raw: String) { formulePrefs.edit().putString("modified", raw).apply() }
         override fun readInputsRaw(): String? = formulePrefs.getString("inputs", null)
         override fun writeInputsRaw(raw: String) { formulePrefs.edit().putString("inputs", raw).apply() }
-    })
-}
-
-fun createScreenshotQaViewModel(context: Context): ScreenshotQaViewModel {
-    val screenshotQaPrefs = context.getSharedPreferences("evo4_screenshotqa", Context.MODE_PRIVATE)
-    return ScreenshotQaViewModel(object : ScreenshotQaStore {
-        override fun readToolRaw(): String? = screenshotQaPrefs.getString("tool", null)
-        override fun writeToolRaw(raw: String) { screenshotQaPrefs.edit().putString("tool", raw).apply() }
-        override fun readResultsRaw(): String? = screenshotQaPrefs.getString("results", null)
-        override fun writeResultsRaw(raw: String) { screenshotQaPrefs.edit().putString("results", raw).apply() }
     })
 }
 

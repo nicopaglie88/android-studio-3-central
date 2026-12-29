@@ -32,8 +32,6 @@ import it.evoluzione.evo4.ui.prove.DeviceTestPlanScreen
 import it.evoluzione.evo4.ui.prove.DeviceTestReadinessViewModel
 import it.evoluzione.evo4.ui.prove.RemoteNoveltiesScreen
 import it.evoluzione.evo4.ui.prove.RemoteNoveltiesViewModel
-import it.evoluzione.evo4.ui.screenshotqa.ScreenshotQaScreen
-import it.evoluzione.evo4.ui.screenshotqa.ScreenshotQaViewModel
 import it.evoluzione.evo4.ui.theme.EvoTokens
 import it.evoluzione.evo4.ui.widget.WidgetShortcutsScreen
 import it.evoluzione.evo4.ui.widget.WidgetShortcutsViewModel
@@ -57,7 +55,7 @@ import it.evoluzione.evo4.ui.widget.WidgetShortcutsViewModel
 // commento del 525) e rimossa l'annotazione orfana rimasta sopra
 // secondaryId dalla funzione locale del 522 (CI 834).
 @Composable
-fun SecondaryScreensSection(id: String, hcGranularityViewModel: HcGranularityViewModel, hcHistorySyncViewModel: HcHistorySyncViewModel, freshnessViewModel: FreshnessViewModel, accessibilityViewModel: AccessibilityViewModel, perceivedLoadViewModel: PerceivedLoadViewModel, formulasViewModel: FormulasViewModel, masterFlowsViewModel: MasterFlowsViewModel, acceptanceGatesViewModel: AcceptanceGatesViewModel, widgetShortcutsViewModel: WidgetShortcutsViewModel, checklistEvidenceViewModel: ChecklistEvidenceViewModel, deviceTestReadinessViewModel: DeviceTestReadinessViewModel, remoteNoveltiesViewModel: RemoteNoveltiesViewModel, screenshotQaViewModel: ScreenshotQaViewModel, accountViewModel: AccountViewModel, onBackToAltro: (String) -> Unit) {
+fun SecondaryScreensSection(id: String, hcGranularityViewModel: HcGranularityViewModel, hcHistorySyncViewModel: HcHistorySyncViewModel, freshnessViewModel: FreshnessViewModel, accessibilityViewModel: AccessibilityViewModel, perceivedLoadViewModel: PerceivedLoadViewModel, formulasViewModel: FormulasViewModel, masterFlowsViewModel: MasterFlowsViewModel, acceptanceGatesViewModel: AcceptanceGatesViewModel, widgetShortcutsViewModel: WidgetShortcutsViewModel, checklistEvidenceViewModel: ChecklistEvidenceViewModel, deviceTestReadinessViewModel: DeviceTestReadinessViewModel, remoteNoveltiesViewModel: RemoteNoveltiesViewModel, accountViewModel: AccountViewModel, onBackToAltro: (String) -> Unit) {
     if (id == "hcGranularita") {
                         val hcGranularityState by hcGranularityViewModel.state.collectAsState()
                         val currentHcGranularity = hcGranularityState
@@ -237,21 +235,6 @@ fun SecondaryScreensSection(id: String, hcGranularityViewModel: HcGranularityVie
                                 onBack = { onBackToAltro("checklistRemota") },
                                 onDeclareVerified = { remoteNoveltiesViewModel.declareVerified(it) },
                                 onRemoveVerified = { remoteNoveltiesViewModel.removeVerified(it) })
-                        }
-    } else if (id == "screenshotQa") {
-                        val screenshotQaState by screenshotQaViewModel.state.collectAsState()
-                        val currentScreenshotQa = screenshotQaState
-                        if (currentScreenshotQa == null) {
-                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                Text("Caricamento dati locali\u2026", color = EvoTokens.Silver)
-                            }
-                        } else {
-                            ScreenshotQaScreen(currentScreenshotQa,
-                                onBack = { onBackToAltro("screenshotQa") },
-                                onSetTool = { screenshotQaViewModel.setTool(it) },
-                                onClearTool = { screenshotQaViewModel.clearTool() },
-                                onAddResult = { c, f, t, o -> screenshotQaViewModel.addResult(c, f, t, o) },
-                                onRemoveResult = { c, f, t -> screenshotQaViewModel.removeResult(c, f, t) })
                         }
     } else if (id == "account") {
                         val accountState by accountViewModel.state.collectAsState()

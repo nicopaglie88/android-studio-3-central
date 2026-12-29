@@ -16,7 +16,7 @@ fun main() {
     check(s.entries.none { routeFor(it) == "notifiche" }) {
         "rotta notifiche ancora presente nel catalogo Altro"
     }
-    check(s.entries.size == 31) { "catalogo Altro atteso a 31 voci dopo le rimozioni fino al lotto 939: ${s.entries.size}" }
+    check(s.entries.size == 30) { "catalogo Altro atteso a 30 voci dopo le rimozioni fino al lotto 940: ${s.entries.size}" }
     check(s.entries.map { it.label }.take(3) == listOf("Evoluzione", "Storici", "Impostazioni")) {
         "testa del catalogo invariata: ${s.entries.map { it.label }.take(3)}"
     }

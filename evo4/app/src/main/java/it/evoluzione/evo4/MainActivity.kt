@@ -130,9 +130,6 @@ import it.evoluzione.evo4.ui.prove.DeviceTestReadinessViewModel
 import it.evoluzione.evo4.ui.prove.RemoteNoveltiesScreen
 import it.evoluzione.evo4.ui.prove.RemoteNoveltiesStore
 import it.evoluzione.evo4.ui.prove.RemoteNoveltiesViewModel
-import it.evoluzione.evo4.ui.screenshotqa.ScreenshotQaScreen
-import it.evoluzione.evo4.ui.screenshotqa.ScreenshotQaStore
-import it.evoluzione.evo4.ui.screenshotqa.ScreenshotQaViewModel
 import it.evoluzione.evo4.ui.impostazioni.ImpostazioniScreen
 import it.evoluzione.evo4.ui.impostazioni.ImpostazioniViewModel
 import it.evoluzione.evo4.ui.impostazioni.SettingsGroupsViewModel
@@ -651,7 +648,6 @@ class MainActivity : ComponentActivity() {
         val accessibilityViewModel = createAccessibilityViewModel(this)
         val perceivedLoadViewModel = createPerceivedLoadViewModel(this)
         val formulasViewModel = createFormulasViewModel(this)
-        val screenshotQaViewModel = createScreenshotQaViewModel(this)
         val masterFlowsViewModel = createMasterFlowsViewModel(this)
         val acceptanceGatesViewModel = createAcceptanceGatesViewModel(this)
         val widgetShortcutsViewModel = createWidgetShortcutsViewModel(this)
@@ -720,7 +716,6 @@ class MainActivity : ComponentActivity() {
                 var showAccessibilita by remember { mutableStateOf(false) }
                 var showCarico by remember { mutableStateOf(false) }
                 var showFormule by remember { mutableStateOf(false) }
-                var showScreenshotQa by remember { mutableStateOf(false) }
                 var showFlussiMaestro by remember { mutableStateOf(false) }
                 var showAccettazione by remember { mutableStateOf(false) }
                 var showWidget by remember { mutableStateOf(false) }
@@ -740,7 +735,7 @@ class MainActivity : ComponentActivity() {
                 // Barra FISSA mockup 27 (scelta di Nicola 2026-12-27
                 // 17:18): sempre visibile, nessun stato di visibilita'.
                 // Passo 473: barra fluttuante a livello di contenitore app.
-                val closeAllScreens: () -> Unit = { showDashboard = false; showEvoluzione = false; showAllenamento = false; showSeduta = false; showSchede = false; showDiario = false; showAltro = false; showStorici = false; showBackup = false; showAggiornamenti = false; showAccount = false; showAllegati = false; showDiagnostica = false; showMisurePers = false; showPianificazione = false; showCardio = false; showOcr = false; showOcrLabel = false; showBarcode = false; showMealCopy = false; showFoodSearch = false; showDimagrimento = false; showGrafici = false; showHcGranularita = false; showHcSync = false; showFreschezza = false; showAccessibilita = false; showCarico = false; showFormule = false; showScreenshotQa = false; showFlussiMaestro = false; showAccettazione = false; showWidget = false; showProve = false; showPianoCollaudo = false; showChecklistRemota = false; showImpostazioni = false; showMisura = false; detailKind = null }
+                val closeAllScreens: () -> Unit = { showDashboard = false; showEvoluzione = false; showAllenamento = false; showSeduta = false; showSchede = false; showDiario = false; showAltro = false; showStorici = false; showBackup = false; showAggiornamenti = false; showAccount = false; showAllegati = false; showDiagnostica = false; showMisurePers = false; showPianificazione = false; showCardio = false; showOcr = false; showOcrLabel = false; showBarcode = false; showMealCopy = false; showFoodSearch = false; showDimagrimento = false; showGrafici = false; showHcGranularita = false; showHcSync = false; showFreschezza = false; showAccessibilita = false; showCarico = false; showFormule = false; showFlussiMaestro = false; showAccettazione = false; showWidget = false; showProve = false; showPianoCollaudo = false; showChecklistRemota = false; showImpostazioni = false; showMisura = false; detailKind = null }
                 val barSelectedRoute = when {
                     showAllenamento || showSeduta || showSchede -> "allenamento"
                     showDashboard -> "dashboard"
@@ -823,7 +818,6 @@ class MainActivity : ComponentActivity() {
                     showProve -> "prove"
                     showPianoCollaudo -> "pianoCollaudo"
                     showChecklistRemota -> "checklistRemota"
-                    showScreenshotQa -> "screenshotQa"
                     showAccount -> "account"
                     else -> null
                 }
@@ -845,7 +839,6 @@ class MainActivity : ComponentActivity() {
                         "prove" -> showProve = false
                         "pianoCollaudo" -> showPianoCollaudo = false
                         "checklistRemota" -> showChecklistRemota = false
-                        "screenshotQa" -> showScreenshotQa = false
                         "account" -> showAccount = false
                     }
                     altroViewModel.load(); showAltro = true
@@ -1160,7 +1153,7 @@ class MainActivity : ComponentActivity() {
                     }
                 } else if (secondaryId != null) {
                     SecondaryScreensSection(secondaryId,
-                        hcGranularityViewModel, hcHistorySyncViewModel, freshnessViewModel, accessibilityViewModel, perceivedLoadViewModel, formulasViewModel, masterFlowsViewModel, acceptanceGatesViewModel, widgetShortcutsViewModel, checklistEvidenceViewModel, deviceTestReadinessViewModel, remoteNoveltiesViewModel, screenshotQaViewModel, accountViewModel,
+                        hcGranularityViewModel, hcHistorySyncViewModel, freshnessViewModel, accessibilityViewModel, perceivedLoadViewModel, formulasViewModel, masterFlowsViewModel, acceptanceGatesViewModel, widgetShortcutsViewModel, checklistEvidenceViewModel, deviceTestReadinessViewModel, remoteNoveltiesViewModel, accountViewModel,
                         onBackToAltro = { id ->
                             when (id) {
                                 "hcGranularita" -> showHcGranularita = false
@@ -1175,8 +1168,7 @@ class MainActivity : ComponentActivity() {
                                 "prove" -> showProve = false
                                 "pianoCollaudo" -> showPianoCollaudo = false
                                 "checklistRemota" -> showChecklistRemota = false
-                                "screenshotQa" -> showScreenshotQa = false
-                                        "account" -> showAccount = false
+                                                "account" -> showAccount = false
                             }
                             altroViewModel.load(); showAltro = true
                         })
@@ -1376,10 +1368,6 @@ class MainActivity : ComponentActivity() {
                                     showAltro = false
                                     formulasViewModel.load()
                                     showFormule = true
-                                } else if (route == "screenshotqa") {
-                                    showAltro = false
-                                    screenshotQaViewModel.load()
-                                    showScreenshotQa = true
                                 } else if (route == "flussimaestro") {
                                     showAltro = false
                                     masterFlowsViewModel.load()
