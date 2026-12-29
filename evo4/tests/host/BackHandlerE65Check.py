@@ -13,7 +13,7 @@ src = (ROOT/"app/src/main/java/it/evoluzione/evo4/MainActivity.kt").read_text()
 
 # Figlie di Altro renderizzate in MainActivity: handler dedicato verso l'hub.
 altro_children = ["showAllegati","showNotifiche","showSicurezza","showCancellazione",
-    "showDiagnostica","showRegistro","showMisurePers","showPianificazione",    "showCardio","showOcr","showOcrLabel","showBarcode","showMealCopy","showFoodSearch",
+    "showDiagnostica","showMisurePers","showPianificazione",    "showCardio","showOcr","showOcrLabel","showBarcode","showMealCopy","showFoodSearch",
     "showDimagrimento","showGrafici","showAggiornamenti","showBackup"]
 import re
 enabled_exprs = re.findall(r"BackHandler\(enabled = ([^)]*)\)", src)

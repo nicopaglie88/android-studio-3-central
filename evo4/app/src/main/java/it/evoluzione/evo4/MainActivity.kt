@@ -67,9 +67,6 @@ import it.evoluzione.evo4.ui.diagnostica.DiagnosticFacts
 import it.evoluzione.evo4.ui.diagnostica.DiagnosticaScreen
 import it.evoluzione.evo4.ui.diagnostica.DiagnosticaStore
 import it.evoluzione.evo4.ui.diagnostica.DiagnosticaViewModel
-import it.evoluzione.evo4.ui.registro.RegistroScreen
-import it.evoluzione.evo4.ui.registro.RegistroStore
-import it.evoluzione.evo4.ui.registro.RegistroViewModel
 import it.evoluzione.evo4.ui.misurepers.MisurePersScreen
 import it.evoluzione.evo4.ui.misurepers.MisurePersStore
 import it.evoluzione.evo4.ui.misurepers.MisurePersViewModel
@@ -655,7 +652,6 @@ class MainActivity : ComponentActivity() {
             // Lotto 767 (E49-b): ultimo esito Gemini (solo metadati).
             diagnosticaPrefs.getString("last_gemini", null)
         })
-        val registroViewModel = createRegistroViewModel(this)
         val misurePersViewModel = createMisurePersViewModel(this)
         val pianificazioneViewModel = createPianificazioneViewModel(this, repository)
         val cardioViewModel = createCardioViewModel(this)
@@ -728,7 +724,6 @@ class MainActivity : ComponentActivity() {
                 var showSicurezza by remember { mutableStateOf(false) }
                 var showCancellazione by remember { mutableStateOf(false) }
                 var showDiagnostica by remember { mutableStateOf(false) }
-                var showRegistro by remember { mutableStateOf(false) }
                 var showMisurePers by remember { mutableStateOf(false) }
                 var showPianificazione by remember { mutableStateOf(false) }
                 var showCardio by remember { mutableStateOf(false) }
@@ -766,7 +761,7 @@ class MainActivity : ComponentActivity() {
                 // Barra FISSA mockup 27 (scelta di Nicola 2026-12-27
                 // 17:18): sempre visibile, nessun stato di visibilita'.
                 // Passo 473: barra fluttuante a livello di contenitore app.
-                val closeAllScreens: () -> Unit = { showDashboard = false; showEvoluzione = false; showAllenamento = false; showSeduta = false; showSchede = false; showDiario = false; showAltro = false; showStorici = false; showBackup = false; showAggiornamenti = false; showAccount = false; showAllegati = false; showNotifiche = false; showSicurezza = false; showCancellazione = false; showDiagnostica = false; showRegistro = false; showMisurePers = false; showPianificazione = false; showCardio = false; showOcr = false; showOcrLabel = false; showBarcode = false; showMealCopy = false; showFoodSearch = false; showDimagrimento = false; showGrafici = false; showHcGranularita = false; showHcSync = false; showFreschezza = false; showAccessibilita = false; showCarico = false; showFormule = false; showGuidaChat = false; showScreenshotQa = false; showFlussiMaestro = false; showAccettazione = false; showWidget = false; showProve = false; showPianoCollaudo = false; showChecklistRemota = false; showImpostazioni = false; showMisura = false; detailKind = null }
+                val closeAllScreens: () -> Unit = { showDashboard = false; showEvoluzione = false; showAllenamento = false; showSeduta = false; showSchede = false; showDiario = false; showAltro = false; showStorici = false; showBackup = false; showAggiornamenti = false; showAccount = false; showAllegati = false; showNotifiche = false; showSicurezza = false; showCancellazione = false; showDiagnostica = false; showMisurePers = false; showPianificazione = false; showCardio = false; showOcr = false; showOcrLabel = false; showBarcode = false; showMealCopy = false; showFoodSearch = false; showDimagrimento = false; showGrafici = false; showHcGranularita = false; showHcSync = false; showFreschezza = false; showAccessibilita = false; showCarico = false; showFormule = false; showGuidaChat = false; showScreenshotQa = false; showFlussiMaestro = false; showAccettazione = false; showWidget = false; showProve = false; showPianoCollaudo = false; showChecklistRemota = false; showImpostazioni = false; showMisura = false; detailKind = null }
                 val barSelectedRoute = when {
                     showAllenamento || showSeduta || showSchede -> "allenamento"
                     showDashboard -> "dashboard"
@@ -811,12 +806,12 @@ class MainActivity : ComponentActivity() {
                 // Censimento metodo K nel manifesto 800-801: una sola di
                 // queste superfici e' aperta per volta (catena else-if).
                 androidx.activity.compose.BackHandler(enabled = showAllegati || showNotifiche ||
-                    showSicurezza || showCancellazione || showDiagnostica || showRegistro ||
+                    showSicurezza || showCancellazione || showDiagnostica ||
                     showMisurePers || showPianificazione || showCardio ||
                     showOcr || showOcrLabel || showBarcode || showMealCopy || showFoodSearch ||
                     showDimagrimento || showGrafici || showAggiornamenti || showBackup) {
                     showAllegati = false; showNotifiche = false; showSicurezza = false
-                    showCancellazione = false; showDiagnostica = false; showRegistro = false
+                    showCancellazione = false; showDiagnostica = false
                     showMisurePers = false; showPianificazione = false
                     showCardio = false; showOcr = false; showOcrLabel = false; showBarcode = false
                     showMealCopy = false; showFoodSearch = false; showDimagrimento = false
@@ -1047,19 +1042,6 @@ class MainActivity : ComponentActivity() {
                             onClearEvents = { diagnosticaViewModel.clearEvents() },
                             onCopyPreview = { diagnosticaViewModel.copyPreview() },
                             onCopyOcrExport = { diagnosticaViewModel.copyOcrExport() })
-                    }
-                } else if (showRegistro) {
-                    val registroState by registroViewModel.state.collectAsState()
-                    val currentRegistro = registroState
-                    if (currentRegistro == null) {
-                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            Text("Caricamento dati locali…", color = EvoTokens.Silver)
-                        }
-                    } else {
-                        RegistroScreen(currentRegistro,
-                            onBack = { showRegistro = false; altroViewModel.load(); showAltro = true },
-                            onSetFilterEntity = { registroViewModel.setFilterEntity(it) },
-                            onSetFilterQuery = { registroViewModel.setFilterQuery(it) })
                     }
                 } else if (showMisurePers) {
                     val misurePersState by misurePersViewModel.state.collectAsState()
@@ -1401,10 +1383,6 @@ class MainActivity : ComponentActivity() {
                                     showAltro = false
                                     diagnosticaViewModel.load()
                                     showDiagnostica = true
-                                } else if (route == "registro") {
-                                    showAltro = false
-                                    registroViewModel.load()
-                                    showRegistro = true
                                 } else if (route == "misurepers") {
                                     showAltro = false
                                     misurePersViewModel.load()

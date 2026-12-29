@@ -42,7 +42,7 @@ extracted = {
     "SecondaryScreensSection.kt": ["SecondaryScreensSection"],
     "BackupExportWiring.kt": ["createExcelExportViewModel", "createJsonSchemaViewModel", "createImportPreflightViewModel"],
     "SystemToolsWiring.kt": ["createAggiornamentiViewModel", "createNotificheViewModel", "createSicurezzaViewModel", "createCancellazioneViewModel"],
-    "PersonalRecordsWiring.kt": ["createRegistroViewModel", "createMisurePersViewModel", "createPianificazioneViewModel"],
+    "PersonalRecordsWiring.kt": ["createMisurePersViewModel", "createPianificazioneViewModel"],
     "AnalysisHealthWiring.kt": ["createWeightLossViewModel", "createChartsViewModel", "createHcGranularityViewModel", "createHcHistorySyncViewModel", "createFreshnessViewModel"],
     "SessionWiring.kt": ["createManualSessionViewModel", "createSessionMonitorViewModel"],
     "FoodChatWiring.kt": ["createFoodChatViewModel"],
@@ -256,8 +256,8 @@ check(
     "baseline detekt: voce TooManyFunctions di FoodChatViewModel assente (25 funzioni dopo i lotti 816, lezione CI su 816/817)",
 )
 check(
-    baseline.count("<ID>") == 267,
-    "baseline detekt: conteggio ID atteso 267 (277 fino al lotto 929; -4 lotto 930 Personalizzazione, -5 lotto 931 StatoSync, -1 lotto 932 Sostituzioni: voci dei file rimossi, conteggi verificati per commit nel lotto 933)",
+    baseline.count("<ID>") == 266,
+    "baseline detekt: conteggio ID atteso 266 (277 fino al lotto 929; -4 lotto 930 Personalizzazione, -5 lotto 931 StatoSync, -1 lotto 932 Sostituzioni, -1 lotto 935 Registro: voci dei file rimossi, conteggi verificati per commit nel lotto 933)",
 )
 
 # --- Lotto 821 (E28, riparazione CI su 818/819): conteggio reale
@@ -325,8 +325,8 @@ check(
     "baseline detekt: DiarioScreen non ancorata alla firma corrente post-826 (parametri barcode adiacenti senza commento, attese 2 occorrenze, lezione CI 1044)",
 )
 check(
-    baseline.count("<ID>") == 267,
-    "baseline detekt: conteggio ID atteso 267 anche dopo il ri-ancoraggio 828 (sostituzione, nessuna voce nuova; totale aggiornato nel lotto 933 dopo le rimozioni 930-932)",
+    baseline.count("<ID>") == 266,
+    "baseline detekt: conteggio ID atteso 266 anche dopo il ri-ancoraggio 828 (sostituzione, nessuna voce nuova; totale aggiornato nel lotto 933 dopo le rimozioni 930-932 e nel lotto 935 dopo la rimozione Registro)",
 )
 
 if failures:

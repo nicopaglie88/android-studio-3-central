@@ -6,26 +6,14 @@ import it.evoluzione.evo4.ui.misurepers.MisurePersStore
 import it.evoluzione.evo4.ui.misurepers.MisurePersViewModel
 import it.evoluzione.evo4.ui.pianificazione.PianificazioneStore
 import it.evoluzione.evo4.ui.pianificazione.PianificazioneViewModel
-import it.evoluzione.evo4.ui.registro.RegistroStore
-import it.evoluzione.evo4.ui.registro.RegistroViewModel
 
 /**
- * Lotto 762 (E30-a): cablaggio dei ViewModel Registro, Misure
+ * Lotto 762 (E30-a): cablaggio dei ViewModel Misure
  * personali e Pianificazione, estratto da
  * MainActivity a comportamento invariato: stesse
  * SharedPreferences e chiavi, stesso provider dei giorni
  * pianificati dal repository.
  */
-fun createRegistroViewModel(context: Context): RegistroViewModel {
-    val registroPrefs = context.getSharedPreferences("evo4_registro", Context.MODE_PRIVATE)
-    return RegistroViewModel(object : RegistroStore {
-        override fun readRaw(): String? = registroPrefs.getString("entries", null)
-        override fun writeRaw(raw: String) {
-            registroPrefs.edit().putString("entries", raw).apply()
-        }
-    })
-}
-
 fun createMisurePersViewModel(context: Context): MisurePersViewModel {
     val misurePersPrefs = context.getSharedPreferences("evo4_misurepers", Context.MODE_PRIVATE)
     return MisurePersViewModel(object : MisurePersStore {
