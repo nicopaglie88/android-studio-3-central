@@ -8,8 +8,8 @@ android {
         applicationId = "it.yoghi.remote"
         minSdk = 30
         targetSdk = 36
-        versionCode = 9
-        versionName = "3.7"
+        versionCode = 10
+        versionName = "3.8"
     }
     signingConfigs {
         create("yoghi") {
@@ -28,4 +28,6 @@ android {
 dependencies {
     // Remote 2.0: watchdog periodico che riavvia il PollService se ucciso.
     implementation("androidx.work:work-runtime:2.10.0")
+    // Remote 3.8: client WebSocket del canale diretto col relay.
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")
 }

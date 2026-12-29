@@ -1,0 +1,129 @@
+package it.yoghi.remote
+
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.Response
+import okhttp3.WebSocket
+import okhttp3.WebSocketListener
+import org.json.JSONObject
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.TimeUnit
+
+/**
+ * Canale diretto col relay (Remote 3.8): WebSocket persistente verso
+ * GET /ws del Worker. I comandi arrivano SPINTI dal relay appena sono
+ * accodati e finiscono in [inbox]; gli esiti tornano sullo stesso socket
+ * con [sendResult]. Se il socket cade, si riconnette da solo con attesa
+ * breve; nel frattempo PollService usa il long-poll HTTP di riserva
+ * (contratto invariato). Ping periodico per tenere viva la connessione
+ * attraverso NAT e proxy.
+ */
+class WsRelay(baseUrl: String, secret: String) {
+
+    val inbox = LinkedBlockingQueue<RelayClient.Command>()
+
+    @Volatile
+    var connected: Boolean = false
+        private set
+
+    @Volatile
+    private var closed = false
+
+    private var socket: WebSocket? = null
+
+    private val client = OkHttpClient.Builder()
+        .pingInterval(20, TimeUnit.SECONDS)
+        .readTimeout(0, TimeUnit.MILLISECONDS)
+        .build()
+
+    private val request: Request = Request.Builder()
+        .url(
+            baseUrl.trimEnd('/')
+                .replace("https://", "wss://")
+                .replace("http://", "ws://") + "/ws"
+        )
+        .header("x-relay-secret", secret)
+        .build()
+
+    fun start() {
+        connect()
+    }
+
+    private fun connect() {
+        if (closed) return
+        socket = client.newWebSocket(request, object : WebSocketListener() {
+            override fun onOpen(webSocket: WebSocket, response: Response) {
+                connected = true
+            }
+
+            override fun onMessage(webSocket: WebSocket, text: String) {
+                try {
+                    val o = JSONObject(text)
+                    val cmd = RelayClient.Command(
+                        o.getString("id"),
+                        o.getString("type"),
+                        o.optJSONObject("params") ?: JSONObject()
+                    )
+                    inbox.offer(cmd)
+                } catch (t: Throwable) {
+                    // messaggio non riconosciuto: ignorato
+                }
+            }
+
+            override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
+                connected = false
+                scheduleReconnect()
+            }
+
+            override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
+                connected = false
+                scheduleReconnect()
+            }
+        })
+    }
+
+    private fun scheduleReconnect() {
+        if (closed) return
+        Thread {
+            try {
+                Thread.sleep(3000)
+            } catch (e: InterruptedException) {
+                return@Thread
+            }
+            connect()
+        }.start()
+    }
+
+    /** Invia un esito sul socket. False se non connesso: il chiamante usa HTTP. */
+    fun sendResult(
+        id: String,
+        ok: Boolean,
+        message: String,
+        screenshotB64: String?,
+        uiTree: JSONObject?
+    ): Boolean {
+        val ws = socket ?: return false
+        if (!connected) return false
+        val body = JSONObject()
+        body.put("kind", "result")
+        body.put("id", id)
+        body.put("ok", ok)
+        body.put("message", message)
+        if (screenshotB64 != null) body.put("screenshot_b64", screenshotB64)
+        if (uiTree != null) body.put("ui_tree", uiTree)
+        return try {
+            ws.send(body.toString())
+        } catch (t: Throwable) {
+            false
+        }
+    }
+
+    fun close() {
+        closed = true
+        try {
+            socket?.close(1000, "servizio fermato")
+        } catch (t: Throwable) {
+            // chiusura best-effort
+        }
+    }
+}

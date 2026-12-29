@@ -43,6 +43,10 @@ class PollService : Service() {
     @Volatile
     private var loopStartedAt: Long = System.currentTimeMillis()
 
+    /** Canale diretto WebSocket (Remote 3.8): creato quando c'e' un codice valido. */
+    @Volatile
+    private var wsRelay: WsRelay? = null
+
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -66,6 +70,8 @@ class PollService : Service() {
     override fun onDestroy() {
         running.set(false)
         isRunning = false
+        wsRelay?.close()
+        wsRelay = null
         releaseWakeLock()
         try {
             if (screenWakeLock?.isHeld == true) screenWakeLock?.release()
@@ -143,7 +149,15 @@ class PollService : Service() {
                     break
                 }
                 val client = RelayClient(url, secret)
-                val cmd = client.poll() // long-poll: attende lato server fino a ~20 s
+                // Canale diretto (Remote 3.8): il WebSocket vive accanto
+                // al long-poll; se e' connesso, i comandi arrivano dalla
+                // sua inbox, altrimenti si interroga il relay come prima.
+                if (wsRelay == null) {
+                    wsRelay = WsRelay(url, secret).also { it.start() }
+                }
+                val ws = wsRelay
+                val cmd = ws?.inbox?.poll(1, TimeUnit.SECONDS)
+                    ?: if (ws?.connected == true) null else client.poll()
                 if (cmd == null) {
                     Prefs.setStatus(this, "Collegato al relay — in ascolto (${timeNow()})")
                     sleep(300)
@@ -151,16 +165,14 @@ class PollService : Service() {
                     Prefs.markCommandReceived(this)
                     // Riconsegna di un comando gia' eseguito (l'esito precedente
                     // non e' arrivato al relay entro la lease): confermo l'esito
-                    // memorizzato con uno screenshot fresco, SENZA rieseguire.
+                    // memorizzato, SENZA rieseguire.
                     val cached = Prefs.executedResult(this, cmd.id)
-                    val shot = RemoteAccessibilityService.instance?.screenshotBase64Reduced()
-                    client.postResult(
-                        cmd.id,
+                    deliverResult(
+                        client, cmd.id,
                         cached?.first ?: true,
                         (cached?.second ?: "comando gia' eseguito") +
                             " (conferma dedup: non rieseguito)",
-                        shot,
-                        null
+                        null, null
                     )
                     Prefs.setStatus(this, "Comando ${cmd.type} gia' eseguito: conferma inviata")
                     sleep(200)
@@ -175,7 +187,7 @@ class PollService : Service() {
                     // segno eseguito PRIMA di inviare l'esito: se l'invio fallisce
                     // e il relay riconsegna, il dedup evita la doppia esecuzione
                     Prefs.markExecuted(this, cmd.id, result.ok, result.message)
-                    client.postResult(cmd.id, result.ok, result.message, result.screenshot, result.tree)
+                    deliverResult(client, cmd.id, result.ok, result.message, result.screenshot, result.tree)
                     Prefs.setStatus(this, "Ultimo comando ${cmd.type}: ${result.message}")
                     sleep(200)
                 }
@@ -192,6 +204,22 @@ class PollService : Service() {
         val screenshot: String?,
         val tree: JSONObject?
     )
+
+    /**
+     * Consegna un esito: prima il canale diretto (Remote 3.8), se il
+     * socket non e' disponibile si ripiega sul POST HTTP di sempre.
+     */
+    private fun deliverResult(
+        client: RelayClient,
+        id: String,
+        ok: Boolean,
+        message: String,
+        screenshot: String?,
+        tree: JSONObject?
+    ) {
+        val sent = wsRelay?.sendResult(id, ok, message, screenshot, tree) ?: false
+        if (!sent) client.postResult(id, ok, message, screenshot, tree)
+    }
 
     /**
      * Politica carica: true se il servizio deve fermarsi da solo — telefono
@@ -244,13 +272,13 @@ class PollService : Service() {
     }
 
     /**
-     * Screenshot di esito, salvo richiesta esplicita di saltarlo
-     * (Remote 3.6, velocita': parametro "shot": false — nelle sequenze
-     * lo screenshot serve solo all'ultimo passo, gli altri costano
-     * 1-3 s ciascuno tra cattura, codifica e invio).
+     * Screenshot di esito (Remote 3.8, velocita'): SOLO se richiesto
+     * esplicitamente ("shot": true) o se il comando e' FALLITO (serve
+     * alla diagnosi). Cattura, codifica e invio costano 1-3 s: negli
+     * esiti positivi lo stato si legge dal messaggio e da status2.
      */
-    private fun shot(svc: RemoteAccessibilityService, p: JSONObject): String? =
-        if (p.optBoolean("shot", true)) svc.screenshotBase64Reduced() else null
+    private fun shot(svc: RemoteAccessibilityService, p: JSONObject, ok: Boolean = true): String? =
+        if (p.optBoolean("shot", false) || !ok) svc.screenshotBase64Reduced() else null
 
     private fun execute(cmd: RelayClient.Command): ExecResult {
         val p = cmd.params
@@ -304,7 +332,8 @@ class PollService : Service() {
                 return ExecResult(
                     allOk,
                     "batch (${messages.size}/${actions.length()} azioni): " + messages.joinToString(" · "),
-                    svcB?.screenshotBase64Reduced(), null
+                    if (p.optBoolean("shot", false) || !allOk) svcB?.screenshotBase64Reduced() else null,
+                    null
                 )
             }
         }
@@ -360,7 +389,7 @@ class PollService : Service() {
                 "tap" -> {
                     val ok = svc.tap(p.getDouble("x").toFloat(), p.getDouble("y").toFloat())
                     sleep(350)
-                    ExecResult(ok, if (ok) "tap eseguito" else "tap non riuscito", shot(svc, p), null)
+                    ExecResult(ok, if (ok) "tap eseguito" else "tap non riuscito", shot(svc, p, ok), null)
                 }
                 "swipe" -> {
                     val ok = svc.swipe(
@@ -369,18 +398,18 @@ class PollService : Service() {
                         p.optLong("duration_ms", 300)
                     )
                     sleep(350)
-                    ExecResult(ok, if (ok) "swipe eseguito" else "swipe non riuscito", shot(svc, p), null)
+                    ExecResult(ok, if (ok) "swipe eseguito" else "swipe non riuscito", shot(svc, p, ok), null)
                 }
                 "input_text" -> {
                     val ok = svc.setFocusedText(p.getString("text"))
                     sleep(300)
-                    ExecResult(ok, if (ok) "testo inserito" else "nessun campo focalizzato trovato", shot(svc, p), null)
+                    ExecResult(ok, if (ok) "testo inserito" else "nessun campo focalizzato trovato", shot(svc, p, ok), null)
                 }
                 "key" -> {
                     val name = p.getString("name")
                     val ok = if (name.equals("enter", true)) svc.imeEnter() else svc.globalKey(name)
                     sleep(350)
-                    ExecResult(ok, if (ok) "tasto $name eseguito" else "tasto $name non riuscito", shot(svc, p), null)
+                    ExecResult(ok, if (ok) "tasto $name eseguito" else "tasto $name non riuscito", shot(svc, p, ok), null)
                 }
                 "open_app" -> {
                     val pkg = p.getString("package")
@@ -391,7 +420,7 @@ class PollService : Service() {
                         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                         startActivity(intent)
                         sleep(1500)
-                        ExecResult(true, "aperta $pkg", svc.screenshotBase64Reduced(), null)
+                        ExecResult(true, "aperta $pkg", shot(svc, p), null)
                     }
                 }
                 "ui_tree" -> {
@@ -423,6 +452,7 @@ class PollService : Service() {
         o.put("tap_block_active", RemoteAccessibilityService.instance?.isTapBlockActive() ?: false)
         o.put("tap_block_enabled", Prefs.isTapBlockEnabled(this))
         o.put("last_key_event", Prefs.lastKeyEvent(this))
+        o.put("direct_channel", wsRelay?.connected ?: false)
         val stats = StatsStore.summary(this)
         o.put("yoghi_activations_24h", stats.yoghiActivations)
         o.put("nicola_activations_24h", stats.nicolaActivations)
@@ -481,11 +511,17 @@ class PollService : Service() {
         }
         try {
             wakeScreen(dismissKeyguard = true)
-            sleep(600)
+            // Attesa guidata dallo stato (Remote 3.8): si procede appena
+            // lo schermo e' acceso, senza dormire un tempo fisso.
+            var waited = 0
+            while (!DeviceStatus.isScreenOn(this) && waited < 1500) {
+                sleep(100)
+                waited += 100
+            }
             if (!DeviceStatus.isKeyguardLocked(this)) {
                 return ExecResult(
                     true, "sbloccato senza segno/PIN (stato fidato/blocco non sicuro), verificato",
-                    svc.screenshotBase64Reduced(), null
+                    shot(svc, p), null
                 )
             }
             val cols = floatArrayParam(p, "cols")
@@ -503,16 +539,25 @@ class PollService : Service() {
                 sent = svc.enterPin(pin!!, cols, rows)
                 via = "PIN"
             }
-            sleep(1400)
-            val stillLocked = DeviceStatus.isKeyguardLocked(this)
-            val shot = svc.screenshotBase64Reduced()
+            // Verifica guidata dallo stato (Remote 3.8): appena il
+            // keyguard cade si esce, invece di dormire un tempo fisso.
+            var verifyWaited = 0
+            var stillLocked = DeviceStatus.isKeyguardLocked(this)
+            while (stillLocked && verifyWaited < 2500) {
+                sleep(150)
+                verifyWaited += 150
+                stillLocked = DeviceStatus.isKeyguardLocked(this)
+            }
             return if (!stillLocked) {
-                ExecResult(true, "sblocco con $via verificato: keyguard non piu' attivo", shot, null)
+                ExecResult(
+                    true, "sblocco con $via verificato: keyguard non piu' attivo",
+                    shot(svc, p), null
+                )
             } else {
                 ExecResult(
                     false,
                     "sblocco con $via NON riuscito: telefono ancora bloccato (gesto inoltrato=$sent)",
-                    shot, null
+                    svc.screenshotBase64Reduced(), null
                 )
             }
         } finally {
