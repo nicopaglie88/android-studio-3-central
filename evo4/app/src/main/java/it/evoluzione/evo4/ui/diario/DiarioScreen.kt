@@ -244,10 +244,14 @@ fun DiarioScreen(
             ) {
                 Text("TOTALE · OBIETTIVI · RENDIMENTO", style = MaterialTheme.typography.labelMedium,
                     color = EvoTokens.Primary, fontWeight = FontWeight.Bold)
-                if (fin != null && fin.projectedKcal != null && fin.kcalPct != null) {
+                // Lotto 888: kcalPct ha un getter calcolato (niente
+                // smart-cast): cattura in locali prima del ramo.
+                val finProj = fin?.projectedKcal
+                val finPct = fin?.kcalPct
+                if (fin != null && finProj != null && finPct != null) {
                     Text("${fmtIntIT(fin.intakeKcal)} kcal · " +
-                        "obiettivo ${fmtIntIT(fin.projectedKcal)} · " +
-                        "${fmtIntIT(fin.kcalPct)}%",
+                        "obiettivo ${fmtIntIT(finProj)} · " +
+                        "${fmtIntIT(finPct)}%",
                         style = MaterialTheme.typography.titleMedium,
                         color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
                     listOf(
