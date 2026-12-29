@@ -168,6 +168,10 @@ class PollService : Service() {
                     Prefs.markCommandReceived(this)
                     Prefs.setStatus(this, "Eseguo comando: ${cmd.type}")
                     val result = execute(cmd)
+                    // Dashboard 24 ore (Remote 3.5): ogni comando eseguito
+                    // viene registrato (status2 escluso dal conteggio
+                    // minuti in StatsStore: e' sonda di presenza).
+                    StatsStore.logCommand(this, cmd.type)
                     // segno eseguito PRIMA di inviare l'esito: se l'invio fallisce
                     // e il relay riconsegna, il dedup evita la doppia esecuzione
                     Prefs.markExecuted(this, cmd.id, result.ok, result.message)
@@ -273,6 +277,21 @@ class PollService : Service() {
                     )
                 }
                 "unlock_attempt" -> unlockAttempt(svc, p)
+                "block_taps" -> {
+                    val minutes = p.optInt("minutes", 10)
+                    val shown = svc.showTapBlock(minutes)
+                    ExecResult(
+                        shown,
+                        if (shown) "blocco tap ATTIVO per $minutes min (Volume Su = controllo a Nicola)"
+                        else "blocco tap NON riuscito",
+                        svc.screenshotBase64Reduced(), null
+                    )
+                }
+                "unblock_taps" -> {
+                    svc.hideTapBlock()
+                    sleep(400)
+                    ExecResult(true, "blocco tap rimosso", svc.screenshotBase64Reduced(), null)
+                }
                 "screenshot" -> {
                     val shot = svc.screenshotBase64Reduced()
                     if (shot != null) ExecResult(true, "screenshot acquisito (ridotto)", shot, null)
@@ -345,6 +364,12 @@ class PollService : Service() {
         o.put("night_mode", Prefs.isNightMode(this))
         o.put("battery_saver", Prefs.isBatterySaver(this))
         o.put("auto_stopped", Prefs.isAutoStopped(this))
+        // Remote 3.5: blocco tap e dashboard 24 ore (visibile anche in app, in Impostazioni)
+        o.put("tap_block_active", RemoteAccessibilityService.instance?.isTapBlockActive() ?: false)
+        val stats = StatsStore.summary(this)
+        o.put("yoghi_activations_24h", stats.yoghiActivations)
+        o.put("nicola_activations_24h", stats.nicolaActivations)
+        o.put("remote_minutes_24h", stats.remoteMinutes)
         o.put("pin_configured", PinStore.hasPin(this))
         o.put("pattern_configured", PinStore.hasPattern(this))
         o.put("accessibility_active", RemoteAccessibilityService.instance != null)

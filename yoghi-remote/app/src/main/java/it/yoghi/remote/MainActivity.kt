@@ -78,14 +78,14 @@ class MainActivity : Activity() {
 
         root.addView(TextView(this).apply {
             text = "Yoghi Remote"
-            textSize = 24f
+            textSize = 20f
         })
         root.addView(TextView(this).apply {
             text = "Controllo remoto del telefono da parte di Yoghi, solo quando lo attivi tu."
-            textSize = 14f
+            textSize = 12f
         })
 
-        statusView = TextView(this).apply { textSize = 15f; setPadding(0, 32, 0, 8) }
+        statusView = TextView(this).apply { textSize = 13f; setPadding(0, 24, 0, 4) }
         root.addView(statusView)
 
         val ledRow = LinearLayout(this).apply {
@@ -114,7 +114,7 @@ class MainActivity : Activity() {
 
         nightSwitch = Switch(this).apply {
             text = "NOTTURNO"
-            textSize = 17f
+            textSize = 15f
             setPadding(0, 16, 0, 0)
             setOnCheckedChangeListener { _, on -> Prefs.setNightMode(this@MainActivity, on); refreshStatus() }
         }
@@ -128,7 +128,7 @@ class MainActivity : Activity() {
 
         saverSwitch = Switch(this).apply {
             text = "SALVAGUARDIA BATTERIA"
-            textSize = 17f
+            textSize = 15f
             setOnCheckedChangeListener { _, on -> Prefs.setBatterySaver(this@MainActivity, on); refreshStatus() }
         }
         root.addView(saverSwitch)
@@ -144,7 +144,7 @@ class MainActivity : Activity() {
             setOnClickListener { startActivity(Intent(this@MainActivity, SettingsActivity::class.java)) }
         })
         root.addView(TextView(this).apply {
-            text = "In Impostazioni: codice di collegamento, relay, PIN, segno, " +
+            text = "In Impostazioni: dashboard delle ultime 24 ore, codice di collegamento, relay, PIN, segno, " +
                 "tempo di stop a batteria, accessibilita', esenzione batteria. " +
                 "Lo spegnimento col tasto grande e' definitivo: nemmeno il controllo " +
                 "periodico riaccende il servizio, finche' non tocchi di nuovo ACCENDI."
@@ -170,7 +170,7 @@ class MainActivity : Activity() {
     }
 
     private fun ledView(): TextView = TextView(this).apply {
-        textSize = 14f
+        textSize = 12.5f
         layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
     }
 
@@ -193,6 +193,8 @@ class MainActivity : Activity() {
             Prefs.setEnabled(this, true)
             Prefs.setAutoStopped(this, false)
             Prefs.markCommandReceived(this)
+            // Dashboard 24 ore (Remote 3.5): attivazione di Nicola.
+            StatsStore.logNicolaActivation(this)
             startPollService()
             WatchdogScheduler.enqueue(this)
             // Senza esenzione dall'ottimizzazione batteria, Samsung

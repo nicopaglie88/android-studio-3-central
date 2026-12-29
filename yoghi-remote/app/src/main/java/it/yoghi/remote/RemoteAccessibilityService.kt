@@ -3,13 +3,23 @@ package it.yoghi.remote
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
 import android.graphics.Bitmap
+import android.graphics.Color
 import android.graphics.Path
+import android.graphics.PixelFormat
 import android.graphics.Rect
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.util.Base64
 import android.view.Display
+import android.view.Gravity
+import android.view.KeyEvent
+import android.view.View
+import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
+import android.widget.LinearLayout
+import android.widget.TextView
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
@@ -50,6 +60,127 @@ class RemoteAccessibilityService : AccessibilityService() {
     }
 
     private val screenshotExecutor = Executors.newSingleThreadExecutor()
+
+    // --- Blocco tap «Yoghi sta lavorando» (Remote 3.5) ---
+    // Finestra a tutto schermo sopra ogni app: cattura tutti i tocchi di
+    // Nicola (non arrivano alle app sotto) mentre Yoghi collauda. I gesti
+    // iniettati dal servizio la attraversano: prima di ogni gesto la
+    // finestra diventa non-toccabile per la durata del gesto stesso.
+    // Volume Su (intercettato con flagRequestFilterKeyEvents) la toglie
+    // all'istante: il controllo torna a Nicola. Timeout automatico: il
+    // telefono non resta mai murato.
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private var blockView: View? = null
+    private var blockParams: WindowManager.LayoutParams? = null
+    private var blockAutoHide: Runnable? = null
+
+    fun isTapBlockActive(): Boolean = blockView != null
+
+    fun showTapBlock(minutes: Int): Boolean {
+        val latch = CountDownLatch(1)
+        val ok = AtomicReference(false)
+        mainHandler.post {
+            try {
+                if (blockView == null) {
+                    val wm = getSystemService(WindowManager::class.java)
+                    val layout = LinearLayout(this).apply {
+                        orientation = LinearLayout.VERTICAL
+                        gravity = Gravity.CENTER
+                        setBackgroundColor(Color.argb(215, 8, 10, 24))
+                    }
+                    layout.addView(TextView(this).apply {
+                        text = "Yoghi sta lavorando"
+                        textSize = 26f
+                        setTextColor(Color.WHITE)
+                        gravity = Gravity.CENTER
+                    })
+                    layout.addView(TextView(this).apply {
+                        text = "\nCollaudo in corso: i tocchi sono bloccati.\n" +
+                            "Per riprendere il controllo premi VOLUME SU."
+                        textSize = 16f
+                        setTextColor(Color.LTGRAY)
+                        gravity = Gravity.CENTER
+                    })
+                    val params = WindowManager.LayoutParams(
+                        WindowManager.LayoutParams.MATCH_PARENT,
+                        WindowManager.LayoutParams.MATCH_PARENT,
+                        WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+                        WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON or
+                            WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                        PixelFormat.TRANSLUCENT
+                    )
+                    wm.addView(layout, params)
+                    blockView = layout
+                    blockParams = params
+                }
+                blockAutoHide?.let { mainHandler.removeCallbacks(it) }
+                val hide = Runnable { hideTapBlock() }
+                blockAutoHide = hide
+                mainHandler.postDelayed(hide, minutes.coerceIn(1, 120) * 60_000L)
+                ok.set(true)
+            } catch (t: Throwable) {
+                // finestra non creabile: il chiamante dichiara il fallimento
+            } finally {
+                latch.countDown()
+            }
+        }
+        latch.await(5, TimeUnit.SECONDS)
+        return ok.get()
+    }
+
+    fun hideTapBlock() {
+        mainHandler.post {
+            try {
+                blockView?.let { getSystemService(WindowManager::class.java).removeView(it) }
+            } catch (t: Throwable) {
+                // gia' rimossa
+            }
+            blockView = null
+            blockParams = null
+            blockAutoHide?.let { mainHandler.removeCallbacks(it) }
+            blockAutoHide = null
+        }
+    }
+
+    /** Rende la finestra del blocco trasparente ai tocchi (o di nuovo catturante). */
+    private fun setBlockPassthrough(passthrough: Boolean) {
+        val view = blockView ?: return
+        val params = blockParams ?: return
+        val apply = {
+            try {
+                val flag = WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+                val newFlags = if (passthrough) params.flags or flag else params.flags and flag.inv()
+                if (newFlags != params.flags) {
+                    params.flags = newFlags
+                    getSystemService(WindowManager::class.java).updateViewLayout(view, params)
+                }
+            } catch (t: Throwable) {
+                // best-effort
+            }
+        }
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            apply()
+        } else {
+            val latch = CountDownLatch(1)
+            mainHandler.post { apply(); latch.countDown() }
+            latch.await(2, TimeUnit.SECONDS)
+        }
+    }
+
+    /**
+     * Volume Su col blocco attivo = Nicola riprende il controllo: il
+     * blocco cade e il tasto viene consumato (il volume non cambia).
+     */
+    override fun onKeyEvent(event: KeyEvent?): Boolean {
+        if (event != null && blockView != null &&
+            event.keyCode == KeyEvent.KEYCODE_VOLUME_UP &&
+            event.action == KeyEvent.ACTION_DOWN
+        ) {
+            hideTapBlock()
+            return true
+        }
+        return super.onKeyEvent(event)
+    }
 
     override fun onServiceConnected() {
         super.onServiceConnected()
@@ -121,20 +252,29 @@ class RemoteAccessibilityService : AccessibilityService() {
     private fun gesture(path: Path, durationMs: Long): Boolean {
         val latch = CountDownLatch(1)
         val ok = AtomicReference(false)
+        // Col blocco tap attivo, il gesto di Yoghi deve attraversare la
+        // finestra del blocco: trasparente ai tocchi solo per questo gesto.
+        val passthrough = isTapBlockActive()
+        if (passthrough) setBlockPassthrough(true)
         val stroke = GestureDescription.StrokeDescription(path, 0, durationMs.coerceAtLeast(1))
         val dispatched = dispatchGesture(
             GestureDescription.Builder().addStroke(stroke).build(),
             object : GestureResultCallback() {
                 override fun onCompleted(gestureDescription: GestureDescription?) {
+                    if (passthrough) setBlockPassthrough(false)
                     ok.set(true); latch.countDown()
                 }
 
                 override fun onCancelled(gestureDescription: GestureDescription?) {
+                    if (passthrough) setBlockPassthrough(false)
                     latch.countDown()
                 }
             }, null
         )
-        if (!dispatched) return false
+        if (!dispatched) {
+            if (passthrough) setBlockPassthrough(false)
+            return false
+        }
         latch.await(5, TimeUnit.SECONDS)
         return ok.get()
     }
@@ -213,20 +353,27 @@ class RemoteAccessibilityService : AccessibilityService() {
     private fun continuousGesture(path: Path, durationMs: Long): Boolean {
         val latch = CountDownLatch(1)
         val ok = AtomicReference(false)
+        val passthrough = isTapBlockActive()
+        if (passthrough) setBlockPassthrough(true)
         val stroke = GestureDescription.StrokeDescription(path, 0, durationMs.coerceAtLeast(1))
         val dispatched = dispatchGesture(
             GestureDescription.Builder().addStroke(stroke).build(),
             object : GestureResultCallback() {
                 override fun onCompleted(gestureDescription: GestureDescription?) {
+                    if (passthrough) setBlockPassthrough(false)
                     ok.set(true); latch.countDown()
                 }
 
                 override fun onCancelled(gestureDescription: GestureDescription?) {
+                    if (passthrough) setBlockPassthrough(false)
                     latch.countDown()
                 }
             }, null
         )
-        if (!dispatched) return false
+        if (!dispatched) {
+            if (passthrough) setBlockPassthrough(false)
+            return false
+        }
         latch.await(durationMs + 4000, TimeUnit.MILLISECONDS)
         return ok.get()
     }

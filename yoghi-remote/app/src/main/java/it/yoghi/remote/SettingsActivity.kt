@@ -40,6 +40,7 @@ class SettingsActivity : Activity() {
     private lateinit var patternStateView: TextView
     private lateinit var patternGrid: PatternGridView
     private lateinit var timeoutStateView: TextView
+    private lateinit var statsView: TextView
 
     /** Primo disegno del segno, in attesa del secondo di conferma. */
     private var pendingPattern: IntArray? = null
@@ -62,6 +63,9 @@ class SettingsActivity : Activity() {
             text = "Impostazioni"
             textSize = 22f
         })
+
+        statsView = TextView(this).apply { textSize = 14f; setPadding(0, 24, 0, 8) }
+        root.addView(statsView)
 
         codeStateView = TextView(this).apply { textSize = 14f; setPadding(0, 24, 0, 8) }
         root.addView(codeStateView)
@@ -180,7 +184,21 @@ class SettingsActivity : Activity() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        if (::statsView.isInitialized) refreshStates()
+    }
+
     private fun refreshStates() {
+        // Dashboard ultime 24 ore (Remote 3.5, richiesta di Nicola):
+        // attivazioni automatiche di Yoghi, attivazioni di Nicola,
+        // minuti di attivita' remota. I conteggi partono dall'installazione
+        // della 3.5: prima l'app non registrava nulla.
+        val s = StatsStore.summary(this)
+        statsView.text = "Dashboard — ultime 24 ore\n" +
+            "Attivazioni di Yoghi (sveglia/sblocco da remoto): ${s.yoghiActivations}\n" +
+            "Attivazioni di Nicola (tasto ACCENDI): ${s.nicolaActivations}\n" +
+            "Attivita' remota di Yoghi: ${s.remoteMinutes} min"
         timeoutStateView.text = "Tempo di stop a batteria: ${Prefs.batteryTimeoutMin(this)} min " +
             "senza comandi (vale solo con Salvaguardia attiva e Notturno spento)"
         codeStateView.text = "Codice attuale: " +
