@@ -75,7 +75,7 @@ fun main() {
     // Vuoto totale: sezioni presenti, tutto N/D «mai arrivato», diario senza barra.
     val empty = buildDashboard(emptyList(), todayIso, DayDiary(todayIso, emptyList()), null)
     check(empty.sections.size == 5 && empty.sections.all { s ->
-        (s.big + s.rows).all { it.valueText == "N/D" || it.label == "Assunte / Obiettivo" || it.label == "Proteine · Carbo · Grassi" }
+        (s.big + s.rows).all { it.valueText == "N/D" || it.label == "Assunte / Consumo presunto" || it.label == "Proteine · Carbo · Grassi" }
     }) { "vuoto onesto: ${empty.sections}" }
     check(empty.sections[0].progress == null && empty.sections[0].note == null) { "diario vuoto senza barra ne' residuo inventati" }
     check(empty.sections[2].big.all { it.fresh == FreshKind.MISSING }) { "vuoto: freschezza MISSING ovunque nel corpo" }

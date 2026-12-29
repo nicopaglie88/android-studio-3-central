@@ -583,10 +583,11 @@ fun buildDashboard(
     // Senza profilo completo o senza attive reali: riga breve «N/D».
     val intake = diary.totalCaloriesKcal
     val diaryKind = if (diary.meals.isNotEmpty()) FreshKind.FRESH else FreshKind.MISSING
-    // Obiettivo AUTOMATICO (lotto 547, dettatura 2026-12-25 09:08):
-    // col motore attivo l'obiettivo del Diario e' il dispendio
-    // PRESUNTO fine giornata; senza motore resta il fabbisogno
-    // passato dal chiamante (totale server), mai un valore inventato.
+    // Valore PRESUNTO fine giornata (lotto 547, dettatura 2026-12-25
+    // 09:08): col motore attivo e' il dispendio PRESUNTO; senza motore
+    // resta il fabbisogno passato dal chiamante, mai un valore
+    // inventato. Lotto 960 (D2): in facciata si chiama «Consumo
+    // presunto» — l'obiettivo del Diario e' quello macro (scheda 13).
     // Lotto 892 (E81): la sezione Diario legge dal riepilogo unico
     // DayNutritionSummary (lotto 885) come il Diario — niente formule
     // in linea. Il ripiego requirementKcal entra SOLO qui come
@@ -597,12 +598,12 @@ fun buildDashboard(
         projectedKcal = energyBalance?.projectedKcal ?: requirementKcal,
         macros = MacroValues(diary.totalProteinG, diary.totalCarbohydrateG, diary.totalFatG),
         goals = MacroGoals(proteinGoalG, carbsGoalG, fatGoalG))
-    val effectiveGoalKcal = daySummary892.projectedKcal
+    val presunteKcal = daySummary892.projectedKcal
     val diarioRows = mutableListOf<DashMetric>()
-    diarioRows += DashMetric("Assunte / Obiettivo",
-        if (effectiveGoalKcal != null) "${fmtIntIT(intake)} / ${fmtIntIT(effectiveGoalKcal)} kcal"
-        else "${fmtIntIT(intake)} kcal · obiettivo N/D",
-        diaryGoalRowKind(diary.meals.isNotEmpty(), effectiveGoalKcal))
+    diarioRows += DashMetric("Assunte / Consumo presunto",
+        if (presunteKcal != null) "${fmtIntIT(intake)} / ${fmtIntIT(presunteKcal)} kcal"
+        else "${fmtIntIT(intake)} kcal · consumo presunto N/D",
+        diaryGoalRowKind(diary.meals.isNotEmpty(), presunteKcal))
     if (exactDate == null) {
         diarioRows += DashMetric("Dispendio fino a ora",
             energyBalance?.let { "${fmtIntIT(it.soFarKcal)} kcal" } ?: "N/D",

@@ -64,7 +64,7 @@ fun main() {
         selectedIso = "2026-12-16", selectedSnapshot = selAct,
         selectedDiary = diaries.getValue("2026-12-16")))
     val selGoalRow = stSel.dashboard!!.sections.first { it.title.startsWith("DIARIO") }
-        .rows.first { it.label == "Assunte / Obiettivo" }
+        .rows.first { it.label == "Assunte / Consumo presunto" }
     check(selGoalRow.valueText.contains("1.800")) { "obiettivo giorno selezionato = presunto motore 1.800, non totale 2100: ${selGoalRow.valueText}" }
     val steps = st.steps as StepsState.Ready
     check(steps.total == 24110.0 && steps.sourceLabel == "Health Connect" && steps.sourceTime == null) { "fonte passi onesta: $steps" }

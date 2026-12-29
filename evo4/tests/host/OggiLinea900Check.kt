@@ -72,7 +72,7 @@ fun main() {
     val rip = past.events.last()
     check(!rip.future, "riepilogo passato non e' futuro")
     check(rip.detail.contains("Assunte 1.410 kcal"), "riepilogo assunte: ${rip.detail}")
-    check(rip.detail.contains("Obiettivo 4.060 kcal"), "riepilogo obiettivo: ${rip.detail}")
+    check(rip.detail.contains("Consumo presunto 4.060 kcal"), "riepilogo consumo presunto: ${rip.detail}")
     check(rip.detail.contains("Delta +2.650 kcal"), "riepilogo Delta presunte-assunte: ${rip.detail}")
     check(rip.detail.contains("Proteine 120/170 g"), "riepilogo proteine: ${rip.detail}")
 

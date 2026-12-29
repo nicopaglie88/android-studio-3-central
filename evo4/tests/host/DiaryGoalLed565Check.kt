@@ -2,7 +2,7 @@ import it.evoluzione.evo4.data.model.*
 import it.evoluzione.evo4.ui.home.*
 
 /**
- * Lotto 565 (audit A8): LED della riga «Assunte / Obiettivo» con
+ * Lotto 565 (audit A8): LED della riga «Assunte / Consumo presunto» con
  * semantica UNICA tra vista di oggi e viste passate — verde se
  * almeno uno dei due dati (pasti del giorno in vista, obiettivo
  * del giorno in vista) e' reale, rosso solo se mancano entrambi.
@@ -16,7 +16,7 @@ fun main() {
     val pastDiary = DayDiary("2026-12-24", listOf(meal))
 
     fun goalRow(dash: HomeDashboard) =
-        dash.sections.first { it.title.startsWith("DIARIO") }.rows.first { it.label == "Assunte / Obiettivo" }
+        dash.sections.first { it.title.startsWith("DIARIO") }.rows.first { it.label == "Assunte / Consumo presunto" }
     fun macroRow(dash: HomeDashboard) =
         dash.sections.first { it.title.startsWith("DIARIO") }.rows.first { it.label == "Proteine · Carbo · Grassi" }
 

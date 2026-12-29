@@ -234,10 +234,10 @@ private fun riepilogoEvento(input: OggiLineaInput): OggiEvento {
     } else {
         val parts = mutableListOf("Assunte ${fmtIntIT(summary.intakeKcal)} kcal")
         if (summary.projectedKcal != null) {
-            parts += "Obiettivo ${fmtIntIT(summary.projectedKcal)} kcal"
+            parts += "Consumo presunto ${fmtIntIT(summary.projectedKcal)} kcal"
             parts += "Delta ${fmtSignedKcal(summary.deltaKcal ?: 0.0)}"
         } else {
-            parts += "Obiettivo N/D"
+            parts += "Consumo presunto N/D"
         }
         parts += "Proteine ${fmtIntIT(summary.proteinG)}/${summary.proteinGoalG} g"
         parts.joinToString(" · ")

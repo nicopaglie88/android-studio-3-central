@@ -243,9 +243,12 @@ object DashboardLogic {
     // su 2 righe ciascuna (~130-160 dp di sforamento). Ora: una
     // riga sola per sottotitolo, una riga sola Assunte/Obiettivo,
     // etichette corte a riga singola. ----
-    /** Riga unica sotto la barra: «Assunte 0 · Obiettivo 2.203 kcal». */
+    /** Riga unica sotto la barra: «Assunte 0 · Consumo presunto 2.203 kcal».
+     *  Lotto 960 (D2, decisione di Nicola 2026-12-29): il valore e' il
+     *  consumo PRESUNTO (projectedKcal), non l'obiettivo del Diario
+     *  (che e' quello macro, scheda n. 13): l'etichetta lo dice. */
     fun intakeObjectiveText(intakeKcal: Double, projectedKcal: Double?): String =
-        "Assunte ${fmtIntIT(intakeKcal)} · Obiettivo ${projectedKcal?.let { fmtIntIT(it) } ?: "N/D"} kcal"
+        "Assunte ${fmtIntIT(intakeKcal)} · Consumo presunto ${projectedKcal?.let { fmtIntIT(it) } ?: "N/D"} kcal"
 
     /**
      * Etichette corte delle celle statistiche del Bilancio, a riga
