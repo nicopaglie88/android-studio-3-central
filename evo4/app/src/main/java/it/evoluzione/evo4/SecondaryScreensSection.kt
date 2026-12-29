@@ -28,8 +28,6 @@ import it.evoluzione.evo4.ui.healthconnect.HcGranularityScreen
 import it.evoluzione.evo4.ui.healthconnect.HcGranularityViewModel
 import it.evoluzione.evo4.ui.healthconnect.HcHistorySyncScreen
 import it.evoluzione.evo4.ui.healthconnect.HcHistorySyncViewModel
-import it.evoluzione.evo4.ui.personalizzazione.PersonalizationScreen
-import it.evoluzione.evo4.ui.personalizzazione.PersonalizationViewModel
 import it.evoluzione.evo4.ui.prove.ChecklistEvidenceScreen
 import it.evoluzione.evo4.ui.prove.ChecklistEvidenceViewModel
 import it.evoluzione.evo4.ui.prove.DeviceTestPlanScreen
@@ -63,7 +61,7 @@ import it.evoluzione.evo4.ui.widget.WidgetShortcutsViewModel
 // commento del 525) e rimossa l'annotazione orfana rimasta sopra
 // secondaryId dalla funzione locale del 522 (CI 834).
 @Composable
-fun SecondaryScreensSection(id: String, hcGranularityViewModel: HcGranularityViewModel, hcHistorySyncViewModel: HcHistorySyncViewModel, freshnessViewModel: FreshnessViewModel, accessibilityViewModel: AccessibilityViewModel, personalizationViewModel: PersonalizationViewModel, perceivedLoadViewModel: PerceivedLoadViewModel, formulasViewModel: FormulasViewModel, syncStatusViewModel: SyncStatusViewModel, masterFlowsViewModel: MasterFlowsViewModel, acceptanceGatesViewModel: AcceptanceGatesViewModel, widgetShortcutsViewModel: WidgetShortcutsViewModel, checklistEvidenceViewModel: ChecklistEvidenceViewModel, deviceTestReadinessViewModel: DeviceTestReadinessViewModel, remoteNoveltiesViewModel: RemoteNoveltiesViewModel, screenshotQaViewModel: ScreenshotQaViewModel, chatGuideViewModel: ChatGuideViewModel, accountViewModel: AccountViewModel, onBackToAltro: (String) -> Unit) {
+fun SecondaryScreensSection(id: String, hcGranularityViewModel: HcGranularityViewModel, hcHistorySyncViewModel: HcHistorySyncViewModel, freshnessViewModel: FreshnessViewModel, accessibilityViewModel: AccessibilityViewModel, perceivedLoadViewModel: PerceivedLoadViewModel, formulasViewModel: FormulasViewModel, syncStatusViewModel: SyncStatusViewModel, masterFlowsViewModel: MasterFlowsViewModel, acceptanceGatesViewModel: AcceptanceGatesViewModel, widgetShortcutsViewModel: WidgetShortcutsViewModel, checklistEvidenceViewModel: ChecklistEvidenceViewModel, deviceTestReadinessViewModel: DeviceTestReadinessViewModel, remoteNoveltiesViewModel: RemoteNoveltiesViewModel, screenshotQaViewModel: ScreenshotQaViewModel, chatGuideViewModel: ChatGuideViewModel, accountViewModel: AccountViewModel, onBackToAltro: (String) -> Unit) {
     if (id == "hcGranularita") {
                         val hcGranularityState by hcGranularityViewModel.state.collectAsState()
                         val currentHcGranularity = hcGranularityState
@@ -129,28 +127,6 @@ fun SecondaryScreensSection(id: String, hcGranularityViewModel: HcGranularityVie
                                 onRemoveTarget = { accessibilityViewModel.removeTarget(it) },
                                 onAddSample = { n, b -> accessibilityViewModel.addSample(n, b) },
                                 onRemoveSample = { accessibilityViewModel.removeSample(it) })
-                        }
-    } else if (id == "personalizzazione") {
-                        val persState by personalizationViewModel.state.collectAsState()
-                        val currentPers = persState
-                        if (currentPers == null) {
-                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                Text("Caricamento dati locali…", color = EvoTokens.Silver)
-                            }
-                        } else {
-                            PersonalizationScreen(currentPers,
-                                onBack = { onBackToAltro("personalizzazione") },
-                                onSetTheme = { personalizationViewModel.setTheme(it) },
-                                onClearTheme = { personalizationViewModel.clearTheme() },
-                                onSetDensity = { personalizationViewModel.setDensity(it) },
-                                onClearDensity = { personalizationViewModel.clearDensity() },
-                                onSetHaptic = { c, e -> personalizationViewModel.setHaptic(c, e) },
-                                onRemoveHaptic = { personalizationViewModel.removeHaptic(it) },
-                                onAddSample = { n, b -> personalizationViewModel.addSample(n, b) },
-                                onRemoveSample = { personalizationViewModel.removeSample(it) },
-                                onDeclareSpecOrder = { personalizationViewModel.declareSpecOrder() },
-                                onMoveSection = { id, up -> personalizationViewModel.moveSection(id, up) },
-                                onClearOrder = { personalizationViewModel.clearOrder() })
                         }
     } else if (id == "carico") {
                         val caricoState by perceivedLoadViewModel.state.collectAsState()

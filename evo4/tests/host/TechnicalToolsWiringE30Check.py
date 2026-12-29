@@ -5,7 +5,6 @@ wpath = root/"app/src/main/java/it/evoluzione/evo4/TechnicalToolsWiring.kt"
 w = wpath.read_text() if wpath.exists() else ""
 fails=[]
 for vm, fn in [("accessibilityViewModel","createAccessibilityViewModel(this)"),
-               ("personalizationViewModel","createPersonalizationViewModel(this)"),
                ("perceivedLoadViewModel","createPerceivedLoadViewModel(this)"),
                ("formulasViewModel","createFormulasViewModel(this)"),
                ("syncStatusViewModel","createSyncStatusViewModel(this)"),

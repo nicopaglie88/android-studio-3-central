@@ -6,7 +6,7 @@ package it.evoluzione.evo4.ui.altro
  * Cancellazione, Diagnostica, Registro, Misure personalizzate,
  * Pianificazione, Sostituzioni, Cardio, OCR schede/etichette, Barcode,
  * Copia pasti, Ricerca alimenti, Dimagrimento, Grafici, Health Connect,
- * Freschezza, Accessibilita', Personalizzazione, Carico, Formule,
+ * Freschezza, Accessibilita', Carico, Formule,
  * Stato sync, Guida diario, Prove, Flussi, Accettazione, Widget,
  * Tracciabilita', Piano di collaudo). Tutte le voci hanno una schermata
  * reale (route non nulla). Il riepilogo in testata usa solo fatti
@@ -74,7 +74,6 @@ val AltroCatalog: List<AltroEntry> = listOf(
     AltroEntry("Storico e sync Health Connect", "Dati Health Connect degli ultimi 7 giorni", "hcsync"),
     AltroEntry("Freschezza globale", "Quanto sono recenti i dati di ogni fonte", "freschezza"),
     AltroEntry("Accessibilita'", "Testi grandi, contrasto e tocchi ampi", "accessibilita"),
-    AltroEntry("Personalizzazione", "Tema, densita' e ordine della Home", "personalizzazione"),
     AltroEntry("Carico percepito", "Come l'app mostra i caricamenti", "carico"),
     AltroEntry("Formule", "Coefficienti dei calcoli", "formule"),
     AltroEntry("Stato sync unico", "Ultima sincronizzazione riuscita e errori", "statosync"),

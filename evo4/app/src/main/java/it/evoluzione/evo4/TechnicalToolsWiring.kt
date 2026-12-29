@@ -15,8 +15,6 @@ import it.evoluzione.evo4.ui.formule.FormulasStore
 import it.evoluzione.evo4.ui.formule.FormulasViewModel
 import it.evoluzione.evo4.ui.guidachat.ChatGuideStore
 import it.evoluzione.evo4.ui.guidachat.ChatGuideViewModel
-import it.evoluzione.evo4.ui.personalizzazione.PersonalizationStore
-import it.evoluzione.evo4.ui.personalizzazione.PersonalizationViewModel
 import it.evoluzione.evo4.ui.prove.ChecklistEvidenceStore
 import it.evoluzione.evo4.ui.prove.ChecklistEvidenceViewModel
 import it.evoluzione.evo4.ui.prove.DeviceTestReadinessStore
@@ -32,7 +30,7 @@ import it.evoluzione.evo4.ui.widget.WidgetShortcutsViewModel
 
 /**
  * Lotto 793 (E30-a): cablaggio dei ViewModel dell'area tecnica
- * (accessibilita', personalizzazione, carico, formule, stato
+ * (accessibilita', carico, formule, stato
  * sync, guida chat, screenshot QA, flussi maestro, accettazione,
  * widget, prove) e della copia pasti, estratto da MainActivity
  * a comportamento invariato: stesse SharedPreferences e chiavi.
@@ -53,22 +51,6 @@ fun createAccessibilityViewModel(context: Context): AccessibilityViewModel {
         override fun writeSamplesRaw(raw: String) { a11yPrefs.edit().putString("samples", raw).apply() }
         override fun readScaleRaw(): String? = a11yPrefs.getString("scale", null)
         override fun writeScaleRaw(raw: String) { a11yPrefs.edit().putString("scale", raw).apply() }
-    })
-}
-
-fun createPersonalizationViewModel(context: Context): PersonalizationViewModel {
-    val persPrefs = context.getSharedPreferences("evo4_personalizzazione", Context.MODE_PRIVATE)
-    return PersonalizationViewModel(object : PersonalizationStore {
-        override fun readThemeRaw(): String? = persPrefs.getString("theme", null)
-        override fun writeThemeRaw(raw: String) { persPrefs.edit().putString("theme", raw).apply() }
-        override fun readDensityRaw(): String? = persPrefs.getString("density", null)
-        override fun writeDensityRaw(raw: String) { persPrefs.edit().putString("density", raw).apply() }
-        override fun readHapticsRaw(): String? = persPrefs.getString("haptics", null)
-        override fun writeHapticsRaw(raw: String) { persPrefs.edit().putString("haptics", raw).apply() }
-        override fun readSamplesRaw(): String? = persPrefs.getString("samples", null)
-        override fun writeSamplesRaw(raw: String) { persPrefs.edit().putString("samples", raw).apply() }
-        override fun readOrderRaw(): String? = persPrefs.getString("order", null)
-        override fun writeOrderRaw(raw: String) { persPrefs.edit().putString("order", raw).apply() }
     })
 }
 
