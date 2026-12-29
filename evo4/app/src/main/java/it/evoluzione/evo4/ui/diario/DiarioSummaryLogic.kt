@@ -21,9 +21,11 @@ fun diarioHeadText(s: DayNutritionSummary): String? {
 /** Riga esplicativa della testa (mockup 37): l'obiettivo si muove. */
 fun diarioHeadNote(): String = "Obiettivo automatico: presunte di oggi (BMR + attività)"
 
-/** Riga macro del blocco finale: «Proteine 148 di 200 g · 74%». */
-fun macroSummaryLine(label: String, valueG: Double, goalG: Int, pct: Double): String =
-    "$label ${fmtIntIT(valueG)} di $goalG g · ${fmtIntIT(pct)}%"
+/** Riga macro del blocco finale: «Proteine 148 di 200 g · 74%»;
+ *  pct null (obiettivo 0 g, lotto 892/E81) → «· N/D», mai 0%. */
+fun macroSummaryLine(label: String, valueG: Double, goalG: Int, pct: Double?): String =
+    if (pct == null) "$label ${fmtIntIT(valueG)} di $goalG g · N/D"
+    else "$label ${fmtIntIT(valueG)} di $goalG g · ${fmtIntIT(pct)}%"
 
 /** Delta con formula scritta (mockup 37, segno unico I-DAT-05):
  *  «Delta (presunte − assunte) +1.648 kcal»; null senza presunte. */

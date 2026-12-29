@@ -584,7 +584,17 @@ fun buildDashboard(
     // col motore attivo l'obiettivo del Diario e' il dispendio
     // PRESUNTO fine giornata; senza motore resta il fabbisogno
     // passato dal chiamante (totale server), mai un valore inventato.
-    val effectiveGoalKcal = energyBalance?.projectedKcal ?: requirementKcal
+    // Lotto 892 (E81): la sezione Diario legge dal riepilogo unico
+    // DayNutritionSummary (lotto 885) come il Diario — niente formule
+    // in linea. Il ripiego requirementKcal entra SOLO qui come
+    // projectedKcal: dai lotti 699/885 i chiamanti lo passano gia'
+    // come presunto del motore, mai come totale server.
+    val daySummary892 = buildDaySummary(
+        intakeKcal = intake,
+        projectedKcal = energyBalance?.projectedKcal ?: requirementKcal,
+        macros = MacroValues(diary.totalProteinG, diary.totalCarbohydrateG, diary.totalFatG),
+        goals = MacroGoals(proteinGoalG, carbsGoalG, fatGoalG))
+    val effectiveGoalKcal = daySummary892.projectedKcal
     val diarioRows = mutableListOf<DashMetric>()
     diarioRows += DashMetric("Assunte / Obiettivo",
         if (effectiveGoalKcal != null) "${fmtIntIT(intake)} / ${fmtIntIT(effectiveGoalKcal)} kcal"
@@ -604,16 +614,16 @@ fun buildDashboard(
     val diario = DashSection(
         title = if (exactDate == null) "DIARIO DI OGGI" else "DIARIO", sourceLabel = "Bilancio",
         rows = diarioRows,
-        progress = effectiveGoalKcal?.takeIf { it > 0 }?.let {
-            (intake / it).toFloat().coerceIn(0f, 1f)
-        },
-        // Delta (lotto 547): col motore = presunto − assunte; col solo
-        // fabbisogno server resta l'etichetta storica «Residuo».
-        note = effectiveGoalKcal?.let {
+        // Lotto 892 (E81): progress e Delta dal riepilogo unico
+        // (barFraction satura la % reale; deltaKcal = presunte −
+        // assunte, segno unico). L'etichetta storica «Residuo» del
+        // ramo senza energyBalance diventa «Delta»: stesso valore,
+        // allineamento di coerenza dichiarato nel manifesto 892.
+        progress = daySummary892.kcalPct?.let { barFraction(it) },
+        note = daySummary892.deltaKcal?.let { delta ->
             if (energyBalance != null && energyBalance.activeFromTotalFallback)
-                "Delta: ${fmtSignedKcal(it - intake)} · attive stimate dalle kcal totali"
-            else if (energyBalance != null) "Delta: ${fmtSignedKcal(it - intake)}"
-            else "Residuo: ${fmtIntIT(it - intake)} kcal"
+                "Delta: ${fmtSignedKcal(delta)} · attive stimate dalle kcal totali"
+            else "Delta: ${fmtSignedKcal(delta)}"
         },
     )
 
@@ -646,10 +656,12 @@ fun buildDashboard(
     // giorno dal builder condiviso col Diario (DaySummaryLogic) —
     // stessa formula (Delta = presunte − assunte); guardia (e): a
     // parita' di giorno/istantanea i numeri Dashboard non cambiano.
-    val daySummary885 = buildDaySummary(
-        intakeKcal = intake, projectedKcal = energyBalance?.projectedKcal,
-        macros = MacroValues(diary.totalProteinG, diary.totalCarbohydrateG, diary.totalFatG),
-        goals = MacroGoals(proteinGoalG, carbsGoalG, fatGoalG))
+    // Lotto 892 (E81): riusato l'oggetto daySummary892 costruito
+    // prima della sezione Diario (projected = presunte del motore
+    // in buildDashboard, con ripiego requirementKcal gia' presunto
+    // del motore dai chiamanti): summary e sezione leggono lo
+    // stesso oggetto, per costruzione.
+    val daySummary885 = daySummary892
     return HomeDashboard(
         sections, selectedIso, todayIso,
         zeppFresh = HomeRefreshBarLogic.channelFresh(listOf(corpo)),
@@ -657,7 +669,7 @@ fun buildDashboard(
         summary = DashboardSummary(
             intakeKcal = daySummary885.intakeKcal,
             soFarKcal = energyBalance?.soFarKcal,
-            projectedKcal = energyBalance?.projectedKcal,
+            projectedKcal = daySummary885.projectedKcal,
             deltaKcal = daySummary885.deltaKcal,
             proteinG = diary.totalProteinG, carbsG = diary.totalCarbohydrateG, fatG = diary.totalFatG,
             proteinGoalG = proteinGoalG, carbsGoalG = carbsGoalG, fatGoalG = fatGoalG,

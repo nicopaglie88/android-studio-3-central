@@ -64,7 +64,7 @@ fun main() {
     val diarioSec = dash.sections[0]
     check(diarioSec.rows[0].valueText == "1.240 / 2.700 kcal") { "diario assunte/obiettivo: ${diarioSec.rows[0]}" }
     check(diarioSec.progress != null && kotlin.math.abs(diarioSec.progress!! - 1240f / 2700f) < 0.001f) { "barra diario: ${diarioSec.progress}" }
-    check(diarioSec.note == "Residuo: 1.460 kcal") { "residuo diario: ${diarioSec.note}" }
+    check(diarioSec.note == "Delta: +1.460 kcal") { "delta diario (lotto 892/E81: etichetta unica Delta, era Residuo): ${diarioSec.note}" }
 
     // Nessun testo tecnico da analisi/trend deve poter comparire in Home.
     val allTexts = dash.sections.flatMap { s -> s.big + s.rows }.flatMap { listOf(it.label, it.valueText) } +

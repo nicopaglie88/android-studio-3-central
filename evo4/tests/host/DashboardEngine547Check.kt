@@ -59,7 +59,7 @@ fun main() {
         "senza motore: kcal totali server come prima: ${att2.big}" }
     check(att2.rows.none { it.label == "Kcal presunte fine giornata" }) { "senza motore: niente presunte inventate" }
     val diario2 = dashNoEngine.sections.first { it.title == "DIARIO DI OGGI" }
-    check(diario2.rows[0].valueText == "1.240 / 2.700 kcal" && diario2.note == "Residuo: 1.460 kcal") {
+    check(diario2.rows[0].valueText == "1.240 / 2.700 kcal" && diario2.note == "Delta: +1.460 kcal") {
         "senza motore: obiettivo/residuo dal fabbisogno passato: ${diario2.rows[0]} ${diario2.note}" }
     check(dashNoEngine.sections.first { it.title == "CORPO" }.rows.none { it.label.contains("Katch") }) {
         "senza motore: niente riga Katch" }

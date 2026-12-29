@@ -29,13 +29,15 @@ data class DayNutritionSummary(
 ) {
     /** % assunte/presunte sui valori non arrotondati; null = N/D. */
     val kcalPct: Double? get() = pctOf(intakeKcal, projectedKcal)
-    val proteinPct: Double get() = pctOf(proteinG, proteinGoalG.toDouble()) ?: 0.0
-    val carbsPct: Double get() = pctOf(carbsG, carbsGoalG.toDouble()) ?: 0.0
-    val fatPct: Double get() = pctOf(fatG, fatGoalG.toDouble()) ?: 0.0
+    /** Lotto 892 (E81): obiettivo macro 0 g → % null (N/D onesto),
+     *  mai 0% — stessa convenzione delle presunte per kcalPct. */
+    val proteinPct: Double? get() = pctOf(proteinG, proteinGoalG.toDouble())
+    val carbsPct: Double? get() = pctOf(carbsG, carbsGoalG.toDouble())
+    val fatPct: Double? get() = pctOf(fatG, fatGoalG.toDouble())
     /** Ambra > 90% (mockup 37/38): segnale unico, nessun allarme. */
-    val fatAmber: Boolean get() = fatPct > AMBER_THRESHOLD_PCT
-    val proteinAmber: Boolean get() = proteinPct > AMBER_THRESHOLD_PCT
-    val carbsAmber: Boolean get() = carbsPct > AMBER_THRESHOLD_PCT
+    val fatAmber: Boolean get() = (fatPct ?: 0.0) > AMBER_THRESHOLD_PCT
+    val proteinAmber: Boolean get() = (proteinPct ?: 0.0) > AMBER_THRESHOLD_PCT
+    val carbsAmber: Boolean get() = (carbsPct ?: 0.0) > AMBER_THRESHOLD_PCT
 }
 
 const val AMBER_THRESHOLD_PCT = 90.0
