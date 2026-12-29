@@ -115,13 +115,17 @@ object MealDeleteLogic {
             "Cancellazioni pasti NON riuscite su Neon (HTTP ${result.httpStatus ?: "rete"}): il server conserva i pasti, in app restano nascosti (tombstone attiva), nessun allineamento dichiarato."
     }
 
+    /** Caratteri non riservati RFC 3986: passano in chiaro nell'URL. */
+    private fun isUnreserved(c: Char): Boolean =
+        c in 'A'..'Z' || c in 'a'..'z' || c in '0'..'9' ||
+            c == '-' || c == '_' || c == '.' || c == '~'
+
     private fun urlEncode(value: String): String {
         val sb = StringBuilder()
         for (b in value.toByteArray(Charsets.UTF_8)) {
             val c = b.toInt().toChar()
-            if (c in 'A'..'Z' || c in 'a'..'z' || c in '0'..'9' ||
-                c == '-' || c == '_' || c == '.' || c == '~'
-            ) sb.append(c) else sb.append(String.format("%%%02X", b.toInt() and 0xFF))
+            if (isUnreserved(c)) sb.append(c)
+            else sb.append(String.format("%%%02X", b.toInt() and 0xFF))
         }
         return sb.toString()
     }
