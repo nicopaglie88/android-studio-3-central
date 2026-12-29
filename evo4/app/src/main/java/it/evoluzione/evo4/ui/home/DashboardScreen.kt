@@ -75,6 +75,7 @@ fun DashboardScreen(
     onRefresh: () -> Unit = {},
     onNavigate: (String) -> Unit = {},
     refreshStatusText: String? = null,
+    refreshLastUpdateText: String? = null,
 ) {
     val dash = state.dashboard
     val sum = dash?.summary
@@ -87,7 +88,7 @@ fun DashboardScreen(
     ) {
         Text(DashboardLogic.LABEL, style = MaterialTheme.typography.titleLarge,
             color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
-        HomeRefreshBar(dash, refreshStatusText) { onRefresh() }
+        HomeRefreshBar(dash, refreshStatusText, refreshLastUpdateText) { onRefresh() }
         // ---- BILANCIO senza anello (disegno 22) ----
         Column(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))

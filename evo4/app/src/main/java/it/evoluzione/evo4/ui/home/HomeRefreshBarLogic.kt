@@ -117,6 +117,15 @@ object HomeRefreshBarLogic {
      * RefreshWaitLogic) o richiesta appena registrata in attesa dei
      * fetcher. Tetto scaduto: «in arrivo», mai «aggiornato».
      */
+    /**
+     * Etichetta dell'orario dell'ultimo aggiornamento dati, a destra
+     * nella striscia (lotto 911, E99/scheda n. 21): «agg. HH:mm» con
+     * l'orario vero esposto dal canale (E82); senza orario noto la
+     * striscia resta com'era (null, mai un'ora inventata).
+     */
+    fun lastUpdateLabel(timeText: String?): String? =
+        timeText?.takeIf { it.isNotBlank() }?.let { "agg. $it" }
+
     fun rowStatusText(running: Boolean, statusText: String?): String? = when {
         running -> WAITING_TEXT
         statusText == null -> null

@@ -157,6 +157,26 @@ object DirectRefreshLogic {
             ". Se l'ora è indietro, la fonte non aveva ancora sincronizzato: non è l'app ferma."
     }
 
+    private val SOURCE_TIME_FORMAT: java.time.format.DateTimeFormatter =
+        java.time.format.DateTimeFormatter.ofPattern("HH:mm")
+
+    /**
+     * Orario breve «HH:mm» (Europe/Rome) dell'ultimo aggiornamento
+     * dati esposto dal canale (lotto 911, E99/scheda n. 21): l'istante
+     * piu' recente tra ultimo punto Google per tipo, freschezza
+     * dell'elaborazione e ultima pesata Zepp. Nessun istante leggibile
+     * -> null: mai un'ora inventata.
+     */
+    fun lastSourceTimeText(status: DirectRefreshStatus): String? {
+        val candidates = listOfNotNull(
+            latestSourceInstant(status.ultimiPunti),
+            status.freschezzaElaborazione?.let { runCatching { java.time.Instant.parse(it) }.getOrNull() },
+            status.zeppUltimaPesata?.let { runCatching { java.time.Instant.parse(it) }.getOrNull() },
+        )
+        val latest = candidates.maxOrNull() ?: return null
+        return SOURCE_TIME_FORMAT.format(latest.atZone(java.time.ZoneId.of("Europe/Rome")))
+    }
+
     /** Testo di stato in app per l'esito REALE del giro diretto. */
     fun statusText(status: DirectRefreshStatus): String = when (status.state) {
         DirectRefreshState.IN_CORSO -> {

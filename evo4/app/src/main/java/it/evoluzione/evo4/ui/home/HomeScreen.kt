@@ -39,7 +39,7 @@ import it.evoluzione.evo4.ui.pageEntryMotion
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun HomeScreen(state: HomeState, onCardClick: (String) -> Unit = {}, onDateChange: (String) -> Unit = {}, onRefresh: () -> Unit = {}, refreshStatusText: String? = null) {
+fun HomeScreen(state: HomeState, onCardClick: (String) -> Unit = {}, onDateChange: (String) -> Unit = {}, onRefresh: () -> Unit = {}, refreshStatusText: String? = null, refreshLastUpdateText: String? = null) {
     Scaffold(
         containerColor = EvoTokens.Bg,
     ) { padding ->
@@ -53,7 +53,7 @@ fun HomeScreen(state: HomeState, onCardClick: (String) -> Unit = {}, onDateChang
             // striscia sync, nella stessa posizione in alto. Tutta la
             // riga e' il tasto di aggiornamento manuale di entrambi i
             // canali; il contorno dice lo stato complessivo.
-            HomeRefreshBar(state.dashboard, refreshStatusText) { onRefresh() }
+            HomeRefreshBar(state.dashboard, refreshStatusText, refreshLastUpdateText) { onRefresh() }
             // Navigazione per data (passo 468): frecce ‹ › e scelta del
             // giorno al tocco sulla data; la dashboard sotto mostra
             // valori e LED del giorno scelto.
@@ -158,7 +158,7 @@ private fun CardLabel(text: String, color: androidx.compose.ui.graphics.Color = 
 }
 
 @Composable
-fun HomeRefreshBar(dashboard: HomeDashboard?, statusText: String? = null, onClick: () -> Unit) {
+fun HomeRefreshBar(dashboard: HomeDashboard?, statusText: String? = null, lastUpdateText: String? = null, onClick: () -> Unit) {
     // Forma (passo 480, Nicola 2026-12-24 08:07): riga a tutta
     // larghezza, altezza ridotta, tutta cliccabile; «Zepp» da una
     // parte e «Health» dall'altra, separate da una barra verticale
@@ -179,7 +179,12 @@ fun HomeRefreshBar(dashboard: HomeDashboard?, statusText: String? = null, onClic
             .border(2.dp, borderColor, RoundedCornerShape(HomeDensity.CARD_RADIUS_DP.dp))
             .clickable { onClick() }.padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.Center,
+        // Lotto 911 (E99, scheda n. 21): canali spostati a sinistra e
+        // orario dell'ultimo aggiornamento a destra; senza orario
+        // noto resta la disposizione centrata di prima. Altezza e
+        // forma della striscia invariate.
+        horizontalArrangement = if (statusText == null &&
+            HomeRefreshBarLogic.lastUpdateLabel(lastUpdateText) != null) Arrangement.SpaceBetween else Arrangement.Center,
     ) {
         if (statusText != null) {
             // Lotto 601: stato di attesa VISIBILE nella riga (prima
@@ -192,15 +197,23 @@ fun HomeRefreshBar(dashboard: HomeDashboard?, statusText: String? = null, onClic
             Text(statusText, style = MaterialTheme.typography.bodyMedium.copy(fontSize = HomeDensity.BODY_SP.sp),
                 color = EvoTokens.Silver, fontWeight = FontWeight.SemiBold, maxLines = 1)
         } else {
-            ChannelChannel(ChannelIconLogic.ZEPP_SPEC)
-            Spacer(Modifier.width(18.dp))
-            Box(
-                Modifier.width(2.dp)
-                    .height((HomeRefreshBarLogic.ROW_HEIGHT_DP * HomeRefreshBarLogic.DIVIDER_HEIGHT_FRACTION).dp)
-                    .background(EvoTokens.SilverDim),
-            )
-            Spacer(Modifier.width(18.dp))
-            ChannelChannel(ChannelIconLogic.HEALTH_SPEC)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                ChannelChannel(ChannelIconLogic.ZEPP_SPEC)
+                Spacer(Modifier.width(18.dp))
+                Box(
+                    Modifier.width(2.dp)
+                        .height((HomeRefreshBarLogic.ROW_HEIGHT_DP * HomeRefreshBarLogic.DIVIDER_HEIGHT_FRACTION).dp)
+                        .background(EvoTokens.SilverDim),
+                )
+                Spacer(Modifier.width(18.dp))
+                ChannelChannel(ChannelIconLogic.HEALTH_SPEC)
+            }
+            // Lotto 911 (E99): orario vero dell'ultimo aggiornamento
+            // dati, a destra; assente finche' il canale non lo espone.
+            HomeRefreshBarLogic.lastUpdateLabel(lastUpdateText)?.let { label ->
+                Text(label, style = MaterialTheme.typography.bodyMedium.copy(fontSize = HomeDensity.BODY_SP.sp),
+                    color = EvoTokens.SilverDim, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            }
         }
     }
 }

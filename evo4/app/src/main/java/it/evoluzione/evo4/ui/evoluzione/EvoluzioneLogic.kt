@@ -86,6 +86,8 @@ data class EvoluzioneUiState(
     val manualRefreshText: String? = null,
     /** True mentre il tasto «Aggiorna» sta eseguendo la rilettura locale: niente doppie richieste. */
     val manualRefreshRunning: Boolean = false,
+    /** Orario «HH:mm» dell'ultimo aggiornamento dati esposto dal canale (lotto 911, E99/E82); null = nessun giro diretto con dati di freschezza in questa sessione. */
+    val lastSourceUpdateText: String? = null,
     /** Stato onesto «Collega chat pasti» (lotto 839, E79); null = mai premuto in questa sessione. */
     val mealDelegateText: String? = null,
     /** True mentre la delega chat pasti è in corso: niente doppie deleghe. */

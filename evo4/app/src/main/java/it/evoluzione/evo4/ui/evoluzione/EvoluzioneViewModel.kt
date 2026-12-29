@@ -1229,6 +1229,14 @@ class EvoluzioneViewModel(
                     val status = call.status
                         ?: return it.evoluzione.evo4.data.remote.DirectRefreshLogic.NETWORK_ERROR_TEXT
                     if (!it.evoluzione.evo4.data.remote.DirectRefreshLogic.shouldPollAgain(status.state)) {
+                        // Lotto 911 (E99): l'orario dell'ultimo
+                        // aggiornamento esposto dal canale resta
+                        // nello stato per la striscia Aggiorna; un
+                        // giro senza dati di freschezza non cancella
+                        // l'ultimo orario noto della sessione.
+                        it.evoluzione.evo4.data.remote.DirectRefreshLogic.lastSourceTimeText(status)?.let { t ->
+                            _state.value = _state.value?.copy(lastSourceUpdateText = t)
+                        }
                         return it.evoluzione.evo4.data.remote.DirectRefreshLogic.statusText(status)
                     }
                     polls++
