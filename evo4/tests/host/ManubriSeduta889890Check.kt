@@ -45,8 +45,11 @@ fun main() {
     check(defaultSingleDumbbell("Alzate laterali con manubri")) { "seme alzate laterali" }
     check(defaultSingleDumbbell("Panca inclinata manubri")) { "seme nome catalogo senza 'con'" }
     check(!defaultSingleDumbbell("Rematore manubrio")) { "rematore singolo escluso" }
-    check(!defaultSingleDumbbell("Curl su panca inclinata")) { "curl da classificare: escluso" }
-    check(!defaultSingleDumbbell("Squat bulgaro")) { "bulgaro da classificare: escluso" }
+    // Lotto 905 (E83): Nicola ha classificato (2026-12-29 11:40) —
+    // Curl su panca inclinata = due manubri (flag attivo, anche senza
+    // «manubr» nel nome); Squat bulgaro = multipower (nessun flag).
+    check(defaultSingleDumbbell("Curl su panca inclinata")) { "curl inclinata = due manubri" }
+    check(!defaultSingleDumbbell("Squat bulgaro")) { "bulgaro multipower: escluso" }
     check(!defaultSingleDumbbell("Hack squat")) { "bilanciere/macchina escluso" }
 
     // --- 889: volume seduta x2 col flag, peso salvato intatto ---

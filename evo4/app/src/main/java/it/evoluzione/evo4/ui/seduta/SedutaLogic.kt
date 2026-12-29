@@ -49,7 +49,14 @@ data class ExerciseBlock(
     /** Lotto 822 (E75, spec. Nicola 2026-12-28 07:59): esercizio ESEGUITO
      *  (serie presenti e TUTTE completate) — la schermata lo rende VERDE. */
     val done: Boolean = false,
+    /** Lotto 905 (E83, disposizione 2026-12-29 11:36): flag «peso del
+     *  singolo manubrio» — la schermata mostra il marcatore manubrio
+     *  accanto al nome, dentro lo spazio esistente. */
+    val singleDumbbell: Boolean = false,
 )
+
+/** Lotto 905: il marcatore manubrio si mostra solo col flag attivo. */
+fun dumbbellMarkVisible(block: ExerciseBlock): Boolean = block.singleDumbbell
 
 /** Azione del pulsante principale a fondo seduta (lotto 597, S2). */
 enum class SedutaCloseAction { CLOSE, CANCEL, NONE }
@@ -335,6 +342,7 @@ fun buildSeduta(
                 ex.sets.size, targetRepsByExercise[ex.exerciseName.lowercase()], ex.restSeconds),
             lastTimeText = GymSessionLogic.lastTimeText(ex.exerciseName, previous),
             done = ex.sets.isNotEmpty() && ex.sets.all { it.completed },
+            singleDumbbell = ex.singleDumbbell,
         )
     }
     val closed = session.status == SessionStatus.COMPLETED

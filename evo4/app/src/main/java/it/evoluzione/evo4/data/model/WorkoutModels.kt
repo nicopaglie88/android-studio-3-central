@@ -43,6 +43,11 @@ data class PlanExerciseRecord(
  */
 fun defaultSingleDumbbell(exerciseName: String): Boolean {
     val n = exerciseName.lowercase()
+    // Lotto 905 (E83, classificazione di Nicola 2026-12-29 11:40):
+    // «Curl su panca inclinata» = DUE manubri — il nome non contiene
+    // «manubr», quindi la regola si valuta PRIMA del requisito sotto.
+    // Squat bulgaro = multipower: nessuna regola (decisione di Nicola).
+    if (n.contains("curl") && n.contains("panca inclinata")) return true
     if (!n.contains("manubr")) return false
     return n.contains("panca inclinata") || n.contains("panca piana") ||
         n.contains("alzate laterali")

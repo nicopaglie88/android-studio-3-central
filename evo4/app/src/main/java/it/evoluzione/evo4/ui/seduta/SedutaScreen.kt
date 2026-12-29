@@ -1,5 +1,6 @@
 package it.evoluzione.evo4.ui.seduta
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -16,6 +17,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -35,6 +38,26 @@ import it.evoluzione.evo4.ui.theme.EvoTokens
  * G5: il fondo pagina (conferme incluse) ha il margine sicuro
  * dichiarato in GymSessionLogic, mai a ridosso della barra.
  */
+/**
+ * Lotto 905 (E83, disposizione 2026-12-29 11:36): marcatore manubrio
+ * discreto (16×10 dp, disegnato: piastre + barra) accanto al nome degli
+ * esercizi col flag «peso del singolo manubrio». Sta DENTRO la riga del
+ * nome esistente: nessuna riga/colonna nuova, nessun ridimensionamento
+ * (vincolo esplicito di Nicola: il layout della scheda non cambia).
+ */
+@Composable
+private fun DumbbellMark() {
+    Canvas(Modifier.size(16.dp, 10.dp)) {
+        val c = EvoTokens.SilverDim
+        val w = size.width; val h = size.height
+        drawRect(c, Offset(w * 0.30f, h * 0.40f), Size(w * 0.40f, h * 0.20f))
+        drawRect(c, Offset(w * 0.20f, h * 0.20f), Size(w * 0.10f, h * 0.60f))
+        drawRect(c, Offset(w * 0.70f, h * 0.20f), Size(w * 0.10f, h * 0.60f))
+        drawRect(c, Offset(w * 0.05f, h * 0.32f), Size(w * 0.10f, h * 0.36f))
+        drawRect(c, Offset(w * 0.85f, h * 0.32f), Size(w * 0.10f, h * 0.36f))
+    }
+}
+
 @Composable
 fun SedutaScreen(
     state: SedutaState,
@@ -184,8 +207,14 @@ fun SedutaScreen(
                 ) {
                     // G4: nome su riga propria, contatore serie SOTTO.
                     // Lotto 822 (E75): esercizio ESEGUITO = nome VERDE.
-                    Text(current.name, style = MaterialTheme.typography.titleLarge.copy(fontSize = AppDensity.SCREEN_TITLE_SP.sp),
-                        color = if (current.done) EvoTokens.Primary else EvoTokens.Silver, fontWeight = FontWeight.Bold)
+                    // Lotto 905: marcatore manubrio sulla STESSA riga
+                    // del nome, solo col flag attivo (layout invariato).
+                    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(current.name, style = MaterialTheme.typography.titleLarge.copy(fontSize = AppDensity.SCREEN_TITLE_SP.sp),
+                            color = if (current.done) EvoTokens.Primary else EvoTokens.Silver, fontWeight = FontWeight.Bold)
+                        if (dumbbellMarkVisible(current)) DumbbellMark()
+                    }
                     Text(if (current.done) "${current.progressText} · ✓ completato" else current.progressText,
                         style = MaterialTheme.typography.bodySmall.copy(fontSize = AppDensity.SMALL_SP.sp),
                         color = if (current.done) EvoTokens.Primary else EvoTokens.SilverDim)
@@ -257,9 +286,13 @@ fun SedutaScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
                         ) {
-                            Text(if (block.done) "✓ ${block.name}" else block.name,
-                                style = MaterialTheme.typography.bodyMedium.copy(fontSize = AppDensity.BODY_SP.sp),
-                                color = if (block.done) EvoTokens.Primary else EvoTokens.Silver, fontWeight = FontWeight.Bold)
+                            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text(if (block.done) "✓ ${block.name}" else block.name,
+                                    style = MaterialTheme.typography.bodyMedium.copy(fontSize = AppDensity.BODY_SP.sp),
+                                    color = if (block.done) EvoTokens.Primary else EvoTokens.Silver, fontWeight = FontWeight.Bold)
+                                if (dumbbellMarkVisible(block)) DumbbellMark()
+                            }
                             Text((block.targetText?.removePrefix("Target ") ?: block.progressText),
                                 style = MaterialTheme.typography.bodySmall.copy(fontSize = AppDensity.SMALL_SP.sp), color = EvoTokens.SilverDim,
                                 maxLines = 1, softWrap = false)
