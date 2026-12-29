@@ -282,13 +282,16 @@ class MainActivity : Activity() {
         // questo momento si legge nella riga sotto, non dall'interruttore.
         setSwitch(tapBlockSwitch, Prefs.isTapBlockEnabled(this))
         val blockNow = RemoteAccessibilityService.instance?.isTapBlockActive() == true
-        tapBlockDesc.text = "Acceso: quando Yoghi si collega, lo schermo si blocca " +
-            "da solo e i tuoi tocchi non passano, cosi' il collaudo non viene " +
-            "disturbato. Per riprendere il controllo tieni premuto 3 secondi " +
-            "il pulsante sullo schermo. Un blocco dura al massimo 10 minuti, " +
-            "poi lo schermo si libera da solo anche se Yoghi sta lavorando; " +
-            "la funzione resta accesa e si riattiva al collegamento successivo. " +
-            "Spento: lo schermo resta sempre utilizzabile.\n" +
+        tapBlockDesc.text = "Acceso: quando Yoghi si collega (inizio sessione), " +
+            "lo schermo si blocca da solo e i tuoi tocchi non passano, cosi' " +
+            "il collaudo non viene disturbato. Per riprendere il controllo " +
+            "tieni premuto 3 secondi il pulsante sullo schermo, oppure " +
+            "scorri da sinistra a destra sulla fascia sotto il pulsante. " +
+            "Dopo 15 minuti il blocco si alleggerisce: resta solo la " +
+            "scritta di Yoghi attivo e i tocchi tornano liberi fino a " +
+            "fine sessione. A fine sessione il telefono si blocca da " +
+            "solo, se non hai preso tu il controllo. Spento: lo schermo " +
+            "resta sempre utilizzabile.\n" +
             "Blocco attivo adesso: ${if (blockNow) "SI'" else "no"}"
         saverDesc.text = "Attiva: a batteria il servizio si ferma dopo " +
             "${Prefs.batteryTimeoutMin(this)} min senza comandi (tempo in Impostazioni). " +
