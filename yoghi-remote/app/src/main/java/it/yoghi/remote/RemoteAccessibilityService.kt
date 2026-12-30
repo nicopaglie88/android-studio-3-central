@@ -540,6 +540,32 @@ class RemoteAccessibilityService : AccessibilityService() {
         }
     }
 
+    /**
+     * Remote 3.25 — MODO SCHEDA INSTALLAZIONE: mentre una sessione
+     * PackageInstaller attende l'azione di Nicola (PENDING), la
+     * scheda di sistema deve essere visibile e premibile: velo nero
+     * sollevato e finestra antitocco trasparente ai tocchi. Cornice
+     * e pillola restano disegnate (segnale «Yoghi attivo»). Alla
+     * registrazione dell'esito la trasparenza si richiude e il velo
+     * torna alle regole normali della riconciliazione.
+     */
+    @Volatile
+    var installSheetMode: Boolean = false
+
+    fun applyInstallSheetMode(on: Boolean) {
+        installSheetMode = on
+        val run = {
+            if (on) {
+                if (darkMode) applyDarkModeOnMain(false)
+                setBlockPassthrough(true)
+            } else {
+                setBlockPassthrough(false)
+            }
+        }
+        if (Looper.myLooper() == Looper.getMainLooper()) run()
+        else mainHandler.post(run)
+    }
+
     // Compatibilita' coi comandi manuali: durata e fasi le governa
     // la macchina a stati di PollService; qui solo mostra/nascondi.
     fun showTapBlock(minutes: Int): Boolean = applyTapBlockState("FULL")
@@ -729,18 +755,18 @@ class RemoteAccessibilityService : AccessibilityService() {
             GestureDescription.Builder().addStroke(stroke).build(),
             object : GestureResultCallback() {
                 override fun onCompleted(gestureDescription: GestureDescription?) {
-                    if (passthrough) setBlockPassthrough(false)
+                    if (passthrough) setBlockPassthrough(installSheetMode)
                     ok.set(true); latch.countDown()
                 }
 
                 override fun onCancelled(gestureDescription: GestureDescription?) {
-                    if (passthrough) setBlockPassthrough(false)
+                    if (passthrough) setBlockPassthrough(installSheetMode)
                     latch.countDown()
                 }
             }, null
         )
         if (!dispatched) {
-            if (passthrough) setBlockPassthrough(false)
+            if (passthrough) setBlockPassthrough(installSheetMode)
             return false
         }
         latch.await(5, TimeUnit.SECONDS)
@@ -897,18 +923,18 @@ class RemoteAccessibilityService : AccessibilityService() {
             GestureDescription.Builder().addStroke(stroke).build(),
             object : GestureResultCallback() {
                 override fun onCompleted(gestureDescription: GestureDescription?) {
-                    if (passthrough) setBlockPassthrough(false)
+                    if (passthrough) setBlockPassthrough(installSheetMode)
                     ok.set(true); latch.countDown()
                 }
 
                 override fun onCancelled(gestureDescription: GestureDescription?) {
-                    if (passthrough) setBlockPassthrough(false)
+                    if (passthrough) setBlockPassthrough(installSheetMode)
                     latch.countDown()
                 }
             }, null
         )
         if (!dispatched) {
-            if (passthrough) setBlockPassthrough(false)
+            if (passthrough) setBlockPassthrough(installSheetMode)
             return false
         }
         latch.await(durationMs + 4000, TimeUnit.MILLISECONDS)

@@ -22,11 +22,23 @@ object InstallBridge {
     @Volatile
     var lastResult: String = ""
 
+    /**
+     * Remote 3.25: true mentre una sessione di installazione e' in
+     * attesa dell'azione di Nicola sulla scheda di sistema. In
+     * questo stato il velo «Display spento» non deve coprire la
+     * scheda e i tocchi devono raggiungerla (correzione del difetto
+     * visto al collaudo YOGHI-1, 2026-12-30: scheda invisibile e
+     * impalpabile sotto velo e maschera).
+     */
+    @Volatile
+    var pendingUserAction: Boolean = false
+
     @Volatile
     private var latch: CountDownLatch? = null
 
     fun reset() {
         lastResult = ""
+        pendingUserAction = false
         latch = CountDownLatch(1)
     }
 
@@ -74,6 +86,7 @@ class InstallResultReceiver : BroadcastReceiver() {
         val pkg = intent.getStringExtra(PackageInstaller.EXTRA_PACKAGE_NAME) ?: ""
         when (status) {
             PackageInstaller.STATUS_PENDING_USER_ACTION -> {
+                InstallBridge.pendingUserAction = true
                 @Suppress("DEPRECATION")
                 val confirm = intent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
                 if (confirm != null) {
@@ -85,16 +98,29 @@ class InstallResultReceiver : BroadcastReceiver() {
                         // registrato e l'operatore lo riferisce
                     }
                 }
+                // Remote 3.25: la scheda deve essere VISIBILE e
+                // PREMIBILE da Nicola — velo nero sollevato subito e
+                // finestra antitocco trasparente ai tocchi finche'
+                // l'esito non si registra (la cornice e la pillola
+                // restano disegnate: il segnale «Yoghi attivo» non
+                // cade). Senza questo, velo e maschera coprono la
+                // scheda (difetto YOGHI-1, 2026-12-30).
+                RemoteAccessibilityService.instance?.applyInstallSheetMode(true)
+                Prefs.logEvent(context, "scheda installazione: velo sollevato e tocchi liberati per Nicola")
                 val text = "PENDING_USER_ACTION pkg=$pkg (scheda di conferma aperta per Nicola)"
                 if (InstallBridge.shouldRecord(text)) Prefs.logEvent(context, "installazione: $text")
                 InstallBridge.complete(text)
             }
             PackageInstaller.STATUS_SUCCESS -> {
+                InstallBridge.pendingUserAction = false
+                RemoteAccessibilityService.instance?.applyInstallSheetMode(false)
                 val text = "SUCCESS pkg=$pkg"
                 if (InstallBridge.shouldRecord(text)) Prefs.logEvent(context, "installazione: $text")
                 InstallBridge.complete(text)
             }
             else -> {
+                InstallBridge.pendingUserAction = false
+                RemoteAccessibilityService.instance?.applyInstallSheetMode(false)
                 val text = "FAILURE status=$status pkg=$pkg msg=$msg"
                 if (InstallBridge.shouldRecord(text)) Prefs.logEvent(context, "installazione: $text")
                 InstallBridge.complete(text)

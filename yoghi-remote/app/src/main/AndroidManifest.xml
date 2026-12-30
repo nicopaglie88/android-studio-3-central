@@ -73,6 +73,19 @@
                 android:resource="@xml/accessibility_config" />
         </service>
 
+        <!-- Remote 3.25 (L-EXT4): canale locale per l'app YOGHI.
+             Esportato per il bind dall'altra app; ogni chiamata
+             verifica in codice il certificato di firma del
+             chiamante contro la allowlist (YOGHI + Remote stessa):
+             l'esportazione da sola non concede nulla. -->
+        <service
+            android:name=".LocalBridgeService"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="it.yoghi.remote.action.BIND_BRIDGE" />
+            </intent-filter>
+        </service>
+
         <receiver
             android:name=".WatchdogAlarmReceiver"
             android:exported="false" />
