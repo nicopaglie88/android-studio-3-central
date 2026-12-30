@@ -122,7 +122,17 @@ object WorkoutPullLogic {
         val sessionExercisesBySession = tables.getValue("workout_session_exercises")
             .groupBy { (it["session_id"] as? String).orEmpty() }
         val sessions = ArrayList<WorkoutSessionRecord>()
+        var manualRows = 0
         for (row in tables.getValue("workout_sessions")) {
+            // Righe del canale manuale E107 (lotto 967, fratello della
+            // fuga T6-45): le possiede il pull manuale, NON sono sedute
+            // Pesi — saltate senza contarle come corrotte, con conteggio
+            // separato dichiarato (manualRows).
+            val notes = row["notes"] as? String
+            if (notes != null && notes.startsWith("${ManualSessionSyncLogic.NOTES_PREFIX}|")) {
+                manualRows++
+                continue
+            }
             val id = row["id"] as? String
             val date = row["session_date"] as? String
             val status = (row["status"] as? String)?.let {
@@ -163,7 +173,7 @@ object WorkoutPullLogic {
                 exercises = exercises,
             )
         }
-        return WorkoutPullData(plans, sessions, skipped)
+        return WorkoutPullData(plans, sessions, skipped, manualRows)
     }
 
     /** Il pull parte solo dopo un invio completo o con locale vuoto: mai sopra un invio parziale/fallito. */
@@ -201,11 +211,17 @@ object WorkoutPullLogic {
     private fun numOf(value: Any?): Double? = (value as? Number)?.toDouble()
 }
 
-/** Record ricostruiti dal pull + conteggio righe saltate dichiarate. */
+/**
+ * Record ricostruiti dal pull + conteggio righe saltate dichiarate.
+ * `manualRows` (lotto 967): righe workout_sessions del canale manuale
+ * E107 saltate dal pull Pesi perche' di un altro canale — conteggio
+ * separato, NON sono righe corrotte (skippedRows).
+ */
 data class WorkoutPullData(
     val plans: List<WorkoutPlanRecord>,
     val sessions: List<WorkoutSessionRecord>,
     val skippedRows: Int,
+    val manualRows: Int = 0,
 )
 
 enum class WorkoutPullOutcome { NO_SESSION, FAILED, FETCHED }

@@ -423,14 +423,30 @@ class MainActivity : ComponentActivity() {
         // (2) All'avvio del registro: pull di riconciliazione — le
         // sessioni presenti su Neon e assenti in locale (telefono nuovo
         // dopo l'accesso) rientrano nel registro, senza duplicati.
+        // (3) Guarigione (lotto 967, fuga T6-45): PRIMA del pull, le
+        // chiuse locali assenti sul server vengono reinviate (upsert su
+        // id deterministico, nessun duplicato) — una riga cancellata
+        // per errore sul server (o un invio alla chiusura mai arrivato)
+        // si auto-ripara alla prima apertura. Best-effort runCatching
+        // come il resto del giro: un fallimento non blocca il pull.
         lifecycleScope.launch {
             runCatching {
+                val manualClient = it.evoluzione.evo4.data.sync.ManualSessionSyncHttpClient({
+                    neonHolder.configEnsured()
+                })
                 val fetched = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                    it.evoluzione.evo4.data.sync.ManualSessionSyncHttpClient({
-                        neonHolder.configEnsured()
-                    }).fetch()
+                    manualClient.fetch()
                 }
                 if (fetched.outcome == it.evoluzione.evo4.data.sync.ManualPullOutcome.FETCHED) {
+                    val missing = it.evoluzione.evo4.data.sync.ManualSessionSyncLogic.missingOnServer(
+                        manualSessionViewModel.control.value.closed, fetched.sessions)
+                    if (missing.isNotEmpty()) {
+                        runCatching {
+                            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                manualClient.pushAll(missing)
+                            }
+                        }
+                    }
                     manualSessionViewModel.applyPulled(fetched.sessions)
                 }
             }

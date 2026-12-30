@@ -135,6 +135,19 @@ object ManualSessionSyncLogic {
         )
     }
 
+    /**
+     * Guarigione (lotto 967, fuga T6-45): sessioni chiuse locali il cui
+     * id server deterministico e' ASSENTE tra le pulled — sono da
+     * reinviare (upsert idempotente su serverId: nessun duplicato).
+     * Copre sia le righe cancellate per errore sul server (es. dal
+     * piano specchio prima della protezione 967) sia gli invii alla
+     * chiusura mai arrivati: all'avvio il registro si auto-ripara.
+     */
+    fun missingOnServer(local: List<MergedSession>, pulled: List<MergedSession>): List<MergedSession> {
+        val pulledIds = pulled.map { serverId(it) }.toSet()
+        return local.filter { serverId(it) !in pulledIds }
+    }
+
     /** Sessioni server assenti in locale: sono le sole che il pull importa. */
     fun reconcile(local: List<MergedSession>, pulled: List<MergedSession>): List<MergedSession> {
         val localKeys = local.map { manualKey(it) }.toSet()

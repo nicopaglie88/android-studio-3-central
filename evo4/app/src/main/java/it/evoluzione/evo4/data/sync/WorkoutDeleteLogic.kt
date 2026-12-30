@@ -88,11 +88,13 @@ object WorkoutDeleteLogic {
      */
     fun serverKeys(bodiesByTable: Map<String, String>): WorkoutServerKeys? {
         val out = LinkedHashMap<String, MutableSet<String>>()
+        val protectedOut = LinkedHashMap<String, MutableSet<String>>()
         var skipped = 0
         for (table in WorkoutSyncLogic.TABLES_IN_ORDER) {
             val rows = WorkoutPullLogic.parseTable(bodiesByTable[table]) ?: return null
             val columns = KEY_COLUMNS.getValue(table)
             val set = mutableSetOf<String>()
+            val protectedSet = mutableSetOf<String>()
             for (row in rows) {
                 val values = ArrayList<String>(columns.size)
                 var complete = true
@@ -101,14 +103,38 @@ object WorkoutDeleteLogic {
                     if (v == null) { complete = false; break }
                     values += v
                 }
-                if (complete) set += keyOf(values) else skipped++
+                if (!complete) { skipped++; continue }
+                // Protezione E107 (lotto 967, fuga T6-45, classe dati):
+                // le righe workout_sessions del canale manuale (notes
+                // «E107v1|», lotto 963) NON sono orfane del piano
+                // specchio: vivono nel registro manuale, non in Room,
+                // quindi localKeys non le puo' contenere. Qui NON
+                // entrano nelle chiavi cancellabili e i loro id sono
+                // raccolti in protectedKeys (conteggio/audit): la
+                // protezione e' nel punto di raccolta, fail-safe —
+                // plan() non puo' emetterle qualunque sia il chiamante.
+                // Il loro ciclo di vita e' del canale manuale (nessuna
+                // tombstone manuale esiste: debito dichiarato del 963).
+                val notes = row["notes"] as? String
+                if (table == ManualSessionSyncLogic.TABLE &&
+                    notes != null && notes.startsWith("${ManualSessionSyncLogic.NOTES_PREFIX}|")
+                ) {
+                    protectedSet += keyOf(values)
+                } else {
+                    set += keyOf(values)
+                }
             }
             out[table] = set
+            if (protectedSet.isNotEmpty()) protectedOut[table] = protectedSet
         }
-        return WorkoutServerKeys(out, skipped)
+        return WorkoutServerKeys(out, skipped, protectedOut)
     }
 
-    /** Piano di cancellazione: chiavi server assenti in locale, figli prima dei padri. */
+    /**
+     * Piano di cancellazione: chiavi server assenti in locale, figli
+     * prima dei padri. Le righe protette E107 (lotto 967) non sono in
+     * `serverKeys` per costruzione (vedi serverKeys): mai candidate.
+     */
     fun plan(
         serverKeys: Map<String, Set<String>>,
         localKeys: Map<String, Set<String>>,
@@ -212,8 +238,18 @@ object WorkoutDeleteLogic {
 /** Una riga server da cancellare: tabella + valori PK nell'ordine di KEY_COLUMNS. */
 data class WorkoutDeleteOp(val table: String, val keyValues: List<String>)
 
-/** Chiavi server lette dai corpi GET + righe con chiave incompleta saltate e contate. */
-data class WorkoutServerKeys(val keys: Map<String, Set<String>>, val skippedRows: Int)
+/**
+ * Chiavi server lette dai corpi GET + righe con chiave incompleta
+ * saltate e contate. `protectedKeys` (lotto 967): chiavi per tabella
+ * ESCLUSE dalle chiavi cancellabili perche' protette (righe
+ * workout_sessions del canale manuale E107) — dichiarate, mai
+ * candidate di cancellazione dal piano specchio.
+ */
+data class WorkoutServerKeys(
+    val keys: Map<String, Set<String>>,
+    val skippedRows: Int,
+    val protectedKeys: Map<String, Set<String>> = emptyMap(),
+)
 
 enum class WorkoutDeleteOutcome { NO_SESSION, BLOCKED_EMPTY_LOCAL, NONE, DELETED, PARTIAL, FAILED }
 
