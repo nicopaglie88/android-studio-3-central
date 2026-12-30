@@ -65,13 +65,44 @@ class ManualSessionViewModel(private val store: ManualSessionStore) : ViewModel(
     var onSessionClosed: ((MergedSession) -> Unit)? = null
 
     /**
+     * Lotto 976 (scheda n. 30, E113): hook di cancellazione server
+     * invocato a ogni cancellazione riuscita nel registro, DOPO la
+     * persistenza locale (tombstone gia' registrata). Il cablaggio
+     * (MainActivity) invia la DELETE sulla riga E107 in best-effort:
+     * un suo fallimento non ripristina mai la sessione in app — la
+     * tombstone la tiene nascosta e il pull non la reimporta.
+     */
+    var onSessionDeleted: ((MergedSession) -> Unit)? = null
+
+    /**
+     * Lotto 976: cancella una sessione chiusa dal registro (gesto di
+     * pressione lunga con conferma in Allenamento e Storici). Ritorna
+     * true se la cancellazione e' avvenuta; a rifiuto (sessione
+     * assente) il messaggio dichiara il motivo e nulla cambia.
+     */
+    fun deleteClosed(session: MergedSession): Boolean {
+        val result = deleteClosedManual(_control.value, session)
+        if (result.reason != null) { _message.value = result.reason; return false }
+        _control.value = result.state
+        store.writeRaw(serializeManualControl(result.state))
+        _message.value = "sessione ${session.type} cancellata dal registro"
+        if (_summary.value == session) _summary.value = null
+        runCatching { onSessionDeleted?.invoke(session) }
+        refreshView()
+        return true
+    }
+
+    /**
      * Lotto 963 (E107): applica il pull di riconciliazione da Neon —
      * importa nel registro SOLO le sessioni assenti (mai duplicati,
      * mai sovrascritture del locale), persiste e aggiorna la vista.
      * Ritorna quante sessioni sono state davvero importate.
      */
     fun applyPulled(pulled: List<MergedSession>): Int {
-        val merged = it.evoluzione.evo4.data.sync.ManualSessionSyncLogic.applyReconciled(_control.value.closed, pulled)
+        // Lotto 976: le tombstone del registro filtrano il pull — una
+        // sessione cancellata da Nicola non viene mai reimportata.
+        val merged = it.evoluzione.evo4.data.sync.ManualSessionSyncLogic.applyReconciled(
+            _control.value.closed, pulled, _control.value.deletedKeys)
         val added = merged.size - _control.value.closed.size
         if (added <= 0) return 0
         _control.value = _control.value.copy(closed = merged)

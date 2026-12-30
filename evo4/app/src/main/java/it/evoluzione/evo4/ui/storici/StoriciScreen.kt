@@ -98,10 +98,21 @@ fun StoriciScreen(state: StoriciUiState, onBack: () -> Unit = {},
  * tap riga Cardio/Camminata = analisi esistente via stato
  * (onOpenActivity). Composable privato dedicato (schema lotto 824).
  */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 private fun TuttiAllenamentiSection(state: StoriciUiState, onOpenSession: (String) -> Unit) {
     val days = state.workoutDays
     var selectedIso by remember { mutableStateOf<String?>(null) }
+    // Lotto 976 (scheda n. 30, E113): conferma di cancellazione di una
+    // seduta ATTIVITA' registrata (pressione lunga sulle righe merged,
+    // stesso schema del lotto 811 per le sedute Pesi; dialogo nel
+    // composable dedicato DeleteMergedDialog, la sezione non cresce).
+    var pendingDeleteMerged by remember { mutableStateOf<it.evoluzione.evo4.ui.sessioni.MergedSession?>(null) }
+    pendingDeleteMerged?.let { merged ->
+        DeleteMergedDialog(
+            onConfirm = { pendingDeleteMerged = null; state.onDeleteActivity?.invoke(merged) },
+            onDismiss = { pendingDeleteMerged = null })
+    }
     val current = workoutDayFor(days, selectedIso ?: "") ?: days.first()
     val older = olderWorkoutDate(days, current.dateIso)
     val newer = newerWorkoutDate(days, current.dateIso)
@@ -122,11 +133,19 @@ private fun TuttiAllenamentiSection(state: StoriciUiState, onOpenSession: (Strin
     current.rows.forEach { row ->
         val sessionId = row.sessionId
         val merged = row.merged
+        val mergedInteraction = remember(row.startSec, row.title) {
+            androidx.compose.foundation.interaction.MutableInteractionSource() }
         Column(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.Surface)
                 .then(when {
                     sessionId != null -> Modifier.clickable { onOpenSession(sessionId) }
-                    merged != null -> Modifier.clickable { state.onOpenActivity?.invoke(merged) }
+                    // Lotto 976 (scheda n. 30): tap = analisi (invariato);
+                    // pressione lunga con feedback = chiedi cancellazione.
+                    merged != null -> Modifier.combinedClickable(
+                        interactionSource = mergedInteraction,
+                        indication = androidx.compose.foundation.LocalIndication.current,
+                        onClick = { state.onOpenActivity?.invoke(merged) },
+                        onLongClick = { pendingDeleteMerged = merged })
                     else -> Modifier
                 })
                 .padding(AppDensity.CARD_PADDING_DP.dp),
@@ -198,4 +217,20 @@ private fun StoriciRowCard(row: StoriciRow, onOpenSession: (String) -> Unit,
             Text(it, style = MaterialTheme.typography.bodySmall.copy(fontSize = AppDensity.SMALL_SP.sp), color = EvoTokens.SilverDim)
         }
     }
+}
+
+/**
+ * Lotto 976 (scheda n. 30, E113): dialogo di conferma della
+ * cancellazione di una seduta attività registrata — composable
+ * privato dedicato (schema lotto 824), testi come il dialogo sedute
+ * Pesi del lotto 811.
+ */
+@Composable
+private fun DeleteMergedDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Cancellare questa seduta?") },
+        text = { Text("La cancellazione è definitiva.") },
+        confirmButton = { TextButton(onClick = onConfirm) { Text("Cancella") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Annulla") } })
 }

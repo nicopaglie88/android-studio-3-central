@@ -48,6 +48,28 @@ class ManualSessionSyncHttpClient(
         return ManualPushResult(ManualPushOutcome.SENT, sentRows = sent, totalRows = sessions.size, httpStatus = 200)
     }
 
+    /**
+     * Lotto 976 (scheda n. 30, E113): DELETE della riga server di una
+     * sessione manuale CANCELLATA da Nicola (id deterministico E107).
+     * Best-effort per disegno del chiamante: a fallimento la tombstone
+     * locale tiene la sessione nascosta e l'esito lo dichiara, mai un
+     * allineamento inventato (ManualDeleteLogic.statusText).
+     */
+    fun delete(session: MergedSession): ManualDeleteResult {
+        val config = configProvider()
+        if (config.bearerToken.isBlank() || config.baseUrl.isBlank()) {
+            return ManualDeleteResult(ManualDeleteOutcome.NO_SESSION, totalRows = 1)
+        }
+        val request = ManualDeleteLogic.buildDeleteRequest(config, session)
+            ?: return ManualDeleteResult(ManualDeleteOutcome.NO_SESSION, totalRows = 1)
+        val (status, _, _) = poster.execute(request)
+        return if (status != null && status in 200..299) {
+            ManualDeleteLogic.summarize(1, 1, status)
+        } else {
+            ManualDeleteLogic.summarize(0, 1, status)
+        }
+    }
+
     /** Lettura delle righe workout_sessions e selezione delle sole sessioni manuali E107. */
     fun fetch(): ManualPullResult {
         val config = configProvider()

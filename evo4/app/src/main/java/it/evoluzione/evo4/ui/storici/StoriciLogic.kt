@@ -82,6 +82,11 @@ data class StoriciUiState(
      *  NELLO STATO, non come parametro di StoriciScreen (schema lotti
      *  909/954: la firma della schermata non cambia). */
     val onOpenActivity: ((MergedSession) -> Unit)? = null,
+    /** Lotto 976 (scheda n. 30, E113): cancellazione di una seduta
+     *  attività registrata (pressione lunga + conferma sulle righe
+     *  merged di «Tutti gli allenamenti») — NELLO STATO, stesso
+     *  schema di onOpenActivity (la firma di StoriciScreen non cambia). */
+    val onDeleteActivity: ((MergedSession) -> Unit)? = null,
 ) {
     val totalRows: Int get() = sections.sumOf { it.rows.size }
 }

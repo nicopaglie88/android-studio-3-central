@@ -143,9 +143,15 @@ object ManualSessionSyncLogic {
      * piano specchio prima della protezione 967) sia gli invii alla
      * chiusura mai arrivati: all'avvio il registro si auto-ripara.
      */
-    fun missingOnServer(local: List<MergedSession>, pulled: List<MergedSession>): List<MergedSession> {
+    fun missingOnServer(
+        local: List<MergedSession>,
+        pulled: List<MergedSession>,
+        tombstones: Set<String> = emptySet(),
+    ): List<MergedSession> {
         val pulledIds = pulled.map { serverId(it) }.toSet()
-        return local.filter { serverId(it) !in pulledIds }
+        // Lotto 976 (scheda n. 30): le chiuse tombstone (cancellate da
+        // Nicola) non vengono MAI riproposte dalla guarigione.
+        return local.filter { serverId(it) !in pulledIds && manualKey(it) !in tombstones }
     }
 
     /**
@@ -160,16 +166,32 @@ object ManualSessionSyncLogic {
     fun healingDecision(outcome: ManualPullOutcome?, attemptsDone: Int): Boolean =
         outcome != ManualPullOutcome.FETCHED && attemptsDone < 5
 
-    /** Sessioni server assenti in locale: sono le sole che il pull importa. */
-    fun reconcile(local: List<MergedSession>, pulled: List<MergedSession>): List<MergedSession> {
+    /**
+     * Sessioni server assenti in locale: sono le sole che il pull
+     * importa. Lotto 976 (scheda n. 30): le sessioni tombstone
+     * (cancellate da Nicola, chiavi in `tombstones`) non vengono MAI
+     * reimportate — la cancellazione e' durevole anche se la DELETE
+     * server non e' ancora arrivata (pattern pasti, lotto 918).
+     */
+    fun reconcile(
+        local: List<MergedSession>,
+        pulled: List<MergedSession>,
+        tombstones: Set<String> = emptySet(),
+    ): List<MergedSession> {
         val localKeys = local.map { manualKey(it) }.toSet()
         val seen = HashSet<String>()
-        return pulled.filter { manualKey(it) !in localKeys && seen.add(manualKey(it)) }
+        return pulled.filter {
+            manualKey(it) !in localKeys && manualKey(it) !in tombstones && seen.add(manualKey(it))
+        }
     }
 
     /** Registro dopo la riconciliazione: locale intatto + aggiunte in ordine di inizio. */
-    fun applyReconciled(local: List<MergedSession>, pulled: List<MergedSession>): List<MergedSession> =
-        (local + reconcile(local, pulled)).sortedBy { it.startSec }
+    fun applyReconciled(
+        local: List<MergedSession>,
+        pulled: List<MergedSession>,
+        tombstones: Set<String> = emptySet(),
+    ): List<MergedSession> =
+        (local + reconcile(local, pulled, tombstones)).sortedBy { it.startSec }
 
     /** Testo onesto dell'invio alla chiusura: «inviata» solo a 2xx completo. */
     fun pushStatusText(result: ManualPushResult): String = when (result.outcome) {

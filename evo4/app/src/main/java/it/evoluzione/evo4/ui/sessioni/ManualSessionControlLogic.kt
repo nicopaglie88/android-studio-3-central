@@ -24,6 +24,15 @@ data class ManualControlState(
     /** Lotto 914 (E96): modalita'/obiettivo della sessione Cardio attiva
      *  (CardioModeLogic); null per gli altri tipi e per avvii senza scelta. */
     val activeCardio: CardioModeChoice? = null,
+    /**
+     * Lotto 976 (scheda n. 30, E113): tombstone delle sessioni chiuse
+     * CANCELLATE da Nicola — chiavi manualKey (tipo|inizio|fine),
+     * persistite come righe «D|TIPO|start|end». Pull e guarigione le
+     * filtrano: una sessione cancellata non ricompare mai (pattern
+     * pasti, lotto 918). Nascono SOLO da deleteClosedManual, insieme
+     * alla rimozione dalla lista chiuse.
+     */
+    val deletedKeys: Set<String> = emptySet(),
 ) {
     val isActive: Boolean get() = activeType != null && activeStartSec != null
 }
@@ -76,6 +85,12 @@ fun serializeManualControl(state: ManualControlState): String {
         lines += if (choice == null) "A|${state.activeType!!.name}|${state.activeStartSec}"
             else "A|${state.activeType!!.name}|${state.activeStartSec}|${serializeCardioChoice(choice)}"
     }
+    // Lotto 976: righe tombstone «D|TIPO|start|end», una per chiave
+    // cancellata, in ordine stabile (la chiave e' tipo|inizio|fine).
+    state.deletedKeys.sorted().forEach { key ->
+        val p = key.split("|")
+        if (p.size == 3) lines += "D|${p[0]}|${p[1]}|${p[2]}"
+    }
     state.closed.forEach { m ->
         val cov = (m.coverage * 1000).toInt()
         // Lotto 963 (E107): coda analisi di chiusura (campi 8-16):
@@ -98,6 +113,7 @@ fun parseManualControl(raw: String?): ManualControlState {
     var activeStart: Long? = null
     var activeCardio: CardioModeChoice? = null
     val closed = mutableListOf<MergedSession>()
+    val deletedKeys = mutableSetOf<String>()
     var rejected = 0
     raw.lines().filter { it.isNotBlank() }.forEach { line ->
         val p = line.split("|")
@@ -142,12 +158,45 @@ fun parseManualControl(raw: String?): ManualControlState {
                         autoAvgCadencePerMin = if (p.size == 16) p[15].toIntOrNull() else null,
                     )
                 }
+                "D" -> {
+                    // Lotto 976: riga tombstone «D|TIPO|start|end».
+                    val key = parseTombstoneLine(p)
+                    if (key == null) rejected++ else deletedKeys += key
+                }
                 else -> rejected++
             }
         } catch (e: Exception) { rejected++ }
     }
     return ManualControlState(activeType, activeStart, closed, rejected,
-        activeCardio = if (activeType == ManualSessionType.CARDIO) activeCardio else null)
+        activeCardio = if (activeType == ManualSessionType.CARDIO) activeCardio else null,
+        deletedKeys = deletedKeys)
+}
+
+/**
+ * Lotto 976 (scheda n. 30, E113): cancellazione di una sessione
+ * manuale CHIUSA dal registro — rimozione dalla lista chiuse E
+ * tombstone persistente nello STESSO passo (mai l'una senza l'altra:
+ * senza tombstone il pull la reimporterebbe dal server, senza
+ * rimozione resterebbe visibile). Sessione assente dal registro:
+ * rifiuto dichiarato, stato invariato, nessuna tombstone inventata.
+ * La DELETE della riga server e' del canale sync (hook del ViewModel),
+ * best-effort e dichiarata: la tombstone copre ogni suo fallimento.
+ */
+fun deleteClosedManual(
+    state: ManualControlState,
+    session: MergedSession,
+): ManualControlResult {
+    val key = "${session.type.name}|${session.startSec}|${session.endSec}"
+    if (state.closed.none {
+            it.type == session.type && it.startSec == session.startSec && it.endSec == session.endSec
+        }
+    ) return ManualControlResult(state, "sessione non presente nel registro: nessuna cancellazione")
+    return ManualControlResult(state.copy(
+        closed = state.closed.filterNot {
+            it.type == session.type && it.startSec == session.startSec && it.endSec == session.endSec
+        },
+        deletedKeys = state.deletedKeys + key,
+    ))
 }
 
 /** Testo onesto del verdetto di combacio per la vista sessioni. */
@@ -156,4 +205,18 @@ fun verdictText(m: MergedSession): String = when (m.verdict) {
     MatchVerdict.DIVERGE_TIPO -> "DIVERGE per tipo: ${m.divergenceNote ?: "vale il controllo di Nicola"}"
     MatchVerdict.DIVERGE_FINESTRA -> "DIVERGE per finestra: ${m.divergenceNote ?: "vale il controllo di Nicola"}"
     MatchVerdict.NON_RILEVATA -> "non rilevata dall'automatico: registrata solo dal controllo manuale"
+}
+
+/**
+ * Lotto 976: chiave tombstone da una riga «D|TIPO|start|end» del
+ * registro — null se la riga non e' valida (campi, tipo, fine <=
+ * inizio): il chiamante la conta tra le rifiutate, mai eccezioni.
+ */
+private fun parseTombstoneLine(p: List<String>): String? {
+    if (p.size != 4) return null
+    val type = runCatching { ManualSessionType.valueOf(p[1]) }.getOrNull() ?: return null
+    val start = p[2].toLongOrNull() ?: return null
+    val end = p[3].toLongOrNull() ?: return null
+    if (end <= start) return null
+    return "${type.name}|$start|$end"
 }

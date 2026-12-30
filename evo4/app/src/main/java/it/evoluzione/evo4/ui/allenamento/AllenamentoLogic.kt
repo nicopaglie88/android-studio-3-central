@@ -84,6 +84,11 @@ data class AllenamentoState(
      *  AllenamentoScreen: un parametro nuovo cambia la firma e invalida
      *  la baseline detekt (stesso schema del lotto 896, CI 1099). */
     val onOpenActivity: ((MergedSession) -> Unit)? = null,
+    /** Lotto 976 (scheda n. 30, E113): cancellazione di una seduta
+     *  attività registrata (pressione lunga + conferma sulle righe
+     *  recentActivity) — NELLO STATO, stesso schema di onOpenActivity
+     *  (la firma di AllenamentoScreen non cambia). */
+    val onDeleteActivity: ((MergedSession) -> Unit)? = null,
 )
 
 /**

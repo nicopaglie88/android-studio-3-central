@@ -102,6 +102,25 @@ fun AllenamentoScreen(
                     }
                 }
             }
+            // Lotto 976 (scheda n. 30, E113): dialogo di conferma
+            // cancellazione di una seduta ATTIVITA' registrata
+            // (pressione lunga sulle righe recentActivity, stesso
+            // schema del lotto 823 per le sedute Pesi).
+            var pendingDeleteActivity by remember { mutableStateOf<RecentActivityRow?>(null) }
+            pendingDeleteActivity?.let { row ->
+                AlertDialog(
+                    onDismissRequest = { pendingDeleteActivity = null },
+                    title = { Text("Cancellare questa seduta?") },
+                    text = { Text("${row.title} · ${row.detailText} del ${row.dateText}. La cancellazione è definitiva.") },
+                    confirmButton = {
+                        TextButton(onClick = {
+                            pendingDeleteActivity = null
+                            state.onDeleteActivity?.invoke(row.merged)
+                        }) { Text("Cancella") }
+                    },
+                    dismissButton = { TextButton(onClick = { pendingDeleteActivity = null }) { Text("Annulla") } },
+                )
+            }
             // Lotto 823: dialogo di conferma cancellazione seduta
             // (pressione lunga sulle card recenti/bozze, come Storici).
             var pendingDeleteRow by remember { mutableStateOf<SessionRow?>(null) }
@@ -629,19 +648,9 @@ fun AllenamentoScreen(
                         onLongClick = { pendingDeleteRow = row })
                 }
                 recentActivityTipo.forEach { row ->
-                    Column(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.Surface)
-                            .clickable { state.onOpenActivity?.invoke(row.merged) }
-                            .padding(AppDensity.CARD_PADDING_DP.dp),
-                    ) {
-                        Text(row.dateText, style = MaterialTheme.typography.labelLarge.copy(fontSize = AppDensity.BACK_LABEL_SP.sp), color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
-                        Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text(row.title, style = MaterialTheme.typography.bodyMedium.copy(fontSize = AppDensity.BODY_SP.sp), color = EvoTokens.Silver)
-                            Text(row.detailText, style = MaterialTheme.typography.bodyMedium.copy(fontSize = AppDensity.BODY_SP.sp),
-                                color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
-                        }
-                    }
+                    RecentActivityCard(row,
+                        onClick = { state.onOpenActivity?.invoke(row.merged) },
+                        onLongClick = { pendingDeleteActivity = row })
                 }
             }
             // Lotto 729 (E40-b): UNA voce «Altro ›» in fondo apre le
@@ -687,6 +696,36 @@ private fun SessionCard(row: SessionRow, label: String, accent: androidx.compose
         row.volumeText?.let {
             Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
             Text(it, style = MaterialTheme.typography.bodySmall.copy(fontSize = AppDensity.SMALL_SP.sp), color = EvoTokens.SilverDim)
+        }
+    }
+}
+
+/**
+ * Lotto 976 (scheda n. 30, E113): riga di una seduta ATTIVITA'
+ * registrata in «Ultime sedute» — composable privato dedicato
+ * (schema lotto 824: la schermata non cresce). Tap = analisi della
+ * seduta (invariato); pressione lunga con feedback (indication) =
+ * chiedi cancellazione, come le card Pesi del lotto 823.
+ */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+private fun RecentActivityCard(row: RecentActivityRow, onClick: () -> Unit, onLongClick: () -> Unit) {
+    val interaction = remember(row.merged.startSec, row.merged.endSec) {
+        androidx.compose.foundation.interaction.MutableInteractionSource() }
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.Surface)
+            .combinedClickable(
+                interactionSource = interaction,
+                indication = androidx.compose.foundation.LocalIndication.current,
+                onClick = onClick, onLongClick = onLongClick)
+            .padding(AppDensity.CARD_PADDING_DP.dp),
+    ) {
+        Text(row.dateText, style = MaterialTheme.typography.labelLarge.copy(fontSize = AppDensity.BACK_LABEL_SP.sp), color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(row.title, style = MaterialTheme.typography.bodyMedium.copy(fontSize = AppDensity.BODY_SP.sp), color = EvoTokens.Silver)
+            Text(row.detailText, style = MaterialTheme.typography.bodyMedium.copy(fontSize = AppDensity.BODY_SP.sp),
+                color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
         }
     }
 }

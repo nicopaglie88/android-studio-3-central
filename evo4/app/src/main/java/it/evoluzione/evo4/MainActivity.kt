@@ -420,6 +420,23 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+        // Lotto 976 (scheda n. 30, E113): alla cancellazione di una
+        // sessione manuale dal registro, DELETE della sua riga server
+        // in best-effort su IO — stesso schema dell'invio alla
+        // chiusura. Un fallimento non ripristina la sessione: la
+        // tombstone persistita nel registro la tiene nascosta e il
+        // pull non la reimporta (ManualDeleteLogic).
+        manualSessionViewModel.onSessionDeleted = { session ->
+            lifecycleScope.launch {
+                runCatching {
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        it.evoluzione.evo4.data.sync.ManualSessionSyncHttpClient({
+                            neonHolder.configEnsured()
+                        }).delete(session)
+                    }
+                }
+            }
+        }
         // (2) All'avvio del registro: pull di riconciliazione — le
         // sessioni presenti su Neon e assenti in locale (telefono nuovo
         // dopo l'accesso) rientrano nel registro, senza duplicati.
@@ -453,8 +470,11 @@ class MainActivity : ComponentActivity() {
                 val ok = fetched
                 if (ok != null && ok.outcome == it.evoluzione.evo4.data.sync.ManualPullOutcome.FETCHED) {
                     runCatching {
+                        // Lotto 976: la guarigione non ripropone le
+                        // sessioni cancellate da Nicola (tombstone).
                         val missing = it.evoluzione.evo4.data.sync.ManualSessionSyncLogic.missingOnServer(
-                            manualSessionViewModel.control.value.closed, ok.sessions)
+                            manualSessionViewModel.control.value.closed, ok.sessions,
+                            manualSessionViewModel.control.value.deletedKeys)
                         if (missing.isNotEmpty()) {
                             runCatching {
                                 kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
@@ -1218,7 +1238,12 @@ class MainActivity : ComponentActivity() {
                             onOpenActivity = { m ->
                                 manualSessionViewModel.showSummary(m)
                                 showStorici = false; allenamentoViewModel.load(); showAllenamento = true
-                            })
+                            },
+                            // Lotto 976 (scheda n. 30): cancellazione
+                            // durevole di una seduta attività registrata
+                            // (registro + tombstone + DELETE server via
+                            // hook onSessionDeleted qui sotto).
+                            onDeleteActivity = { m -> manualSessionViewModel.deleteClosed(m) })
                         StoriciScreen(storiciFull, onBack = { showStorici = false; altroViewModel.load(); showAltro = true },
                             onDeleteSession = { storiciViewModel.deleteSession(it) },
                             onOpenSession = { sedutaViewModel.open(it); showStorici = false; showSeduta = true })
@@ -1592,7 +1617,10 @@ class MainActivity : ComponentActivity() {
                             // Lotto 908 (E93): «Ultime sedute» riceve anche le
                             // sedute Cardio/Camminata del registro sessioni.
                             recentActivity = it.evoluzione.evo4.ui.allenamento.recentActivityRows(manualControl?.closed ?: emptyList()),
-                            onOpenActivity = { manualSessionViewModel.showSummary(it) }),
+                            onOpenActivity = { manualSessionViewModel.showSummary(it) },
+                            // Lotto 976 (scheda n. 30): cancellazione
+                            // durevole di una seduta attività registrata.
+                            onDeleteActivity = { manualSessionViewModel.deleteClosed(it) }),
                             startWithDayPicker = allenamentoDayPicker,
                             initialTipo = allenamentoTipo,
                             manualControl = manualControl,
