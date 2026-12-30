@@ -125,6 +125,12 @@ class RemoteAccessibilityService : AccessibilityService() {
     @Volatile
     var darkHoldUntilMs: Long = 0L
 
+    // Istante dell'ultima transizione del Display spento (Remote
+    // 3.22): serve alla cattura per attendere che il fotogramma
+    // riacceso sia davvero presentato prima dello scatto.
+    @Volatile
+    var darkChangedAtMs: Long = 0L
+
     private var blockRoot: FrameLayout? = null
     private var blockFrameView: View? = null
     private var blockPill: FrameLayout? = null
@@ -524,6 +530,7 @@ class RemoteAccessibilityService : AccessibilityService() {
                 blockFrameView?.visibility = View.VISIBLE
             }
             darkMode = on
+            darkChangedAtMs = System.currentTimeMillis()
             if (on) darkShiftTicks = 0
             true
         } catch (t: Throwable) {
@@ -639,7 +646,18 @@ class RemoteAccessibilityService : AccessibilityService() {
         if (liftedDark) {
             darkHoldUntilMs = System.currentTimeMillis() + 4000
             applyDarkMode(false)
-            Thread.sleep(150)
+            Thread.sleep(250)
+        } else if (darkChangedAtMs > 0 &&
+            System.currentTimeMillis() - darkChangedAtMs < 600
+        ) {
+            // Remote 3.22 — gara trovata sul campo (collaudo 3.21,
+            // 2026-12-30 10:14): se il nero e' stato sollevato un
+            // attimo prima (dalla riconciliazione all'arrivo del
+            // comando), il fotogramma riacceso puo' non essere ancora
+            // PRESENTATO quando lo scatto parte, e la foto esce nera
+            // pur col sollevamento riuscito. Breve attesa di
+            // assestamento anche in questo caso.
+            Thread.sleep(250)
         }
         val latch = CountDownLatch(1)
         val out = AtomicReference<String?>(null)
