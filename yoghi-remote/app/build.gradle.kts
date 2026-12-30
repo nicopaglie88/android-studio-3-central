@@ -8,8 +8,8 @@ android {
         applicationId = "it.yoghi.remote"
         minSdk = 30
         targetSdk = 36
-        versionCode = 27
-        versionName = "3.25"
+        versionCode = 28
+        versionName = "3.26"
     }
     buildFeatures {
         aidl = true
@@ -24,7 +24,9 @@ android {
         create("yoghi") {
             storeFile = System.getenv("REMOTE_KEYSTORE_FILE")?.let { file(it) }
             storePassword = System.getenv("REMOTE_KEYSTORE_PASSWORD")
-            keyAlias = "yoghi"
+            // Alias da ambiente (rotazione chiave 2026-12-30: la chiave
+            // nuova ha un alias suo); default = alias storico.
+            keyAlias = System.getenv("REMOTE_KEY_ALIAS") ?: "yoghi"
             keyPassword = System.getenv("REMOTE_KEYSTORE_PASSWORD")
         }
     }

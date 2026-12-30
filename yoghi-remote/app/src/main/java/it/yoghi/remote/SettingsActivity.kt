@@ -32,6 +32,10 @@ import android.widget.Toast
  */
 class SettingsActivity : Activity() {
 
+    companion object {
+        private const val REQ_PICK_HANDOVER = 4711
+    }
+
     private lateinit var urlField: EditText
     private lateinit var codeField: EditText
     private lateinit var pinField: EditText
@@ -44,6 +48,67 @@ class SettingsActivity : Activity() {
 
     /** Primo disegno del segno, in attesa del secondo di conferma. */
     private var pendingPattern: IntArray? = null
+
+    /** Selettore del pacchetto di passaggio (rotazione chiave). */
+    @Deprecated("API classica: questa Activity non e' una ComponentActivity")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == REQ_PICK_HANDOVER && resultCode == RESULT_OK) {
+            data?.data?.let { askHandoverCode(it) }
+        }
+    }
+
+    private fun confirmExportHandover() {
+        AlertDialog.Builder(this)
+            .setTitle("Preparare il cambio chiave?")
+            .setMessage(
+                "Viene scritto in Download un pacchetto cifrato con codice di " +
+                    "collegamento e impostazioni, protetto da un codice a 6 cifre " +
+                    "mostrato qui a video. Serve solo nella sessione di rotazione: " +
+                    "la nuova app lo importa con lo stesso codice. PIN e segno NON " +
+                    "sono nel pacchetto: si reimpostano dopo."
+            )
+            .setPositiveButton("Esporta") { _, _ ->
+                try {
+                    val code = HandoverKit.exportPackage(this)
+                    AlertDialog.Builder(this)
+                        .setTitle("Codice di passaggio")
+                        .setMessage(
+                            "Codice: $code\n\nTienilo a video: va digitato nella nuova " +
+                                "app all'importazione. Non chiudere questa schermata " +
+                                "finche' non hai completato il passaggio."
+                        )
+                        .setPositiveButton("Ho il codice", null)
+                        .show()
+                } catch (t: Throwable) {
+                    Toast.makeText(this, "Esportazione non riuscita: ${t.message}", Toast.LENGTH_LONG).show()
+                }
+            }
+            .setNegativeButton("Annulla", null)
+            .show()
+    }
+
+    private fun askHandoverCode(uri: android.net.Uri) {
+        val input = EditText(this).apply {
+            setSingleLine(true)
+            hint = "codice a 6 cifre"
+            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Importa pacchetto di passaggio")
+            .setView(input)
+            .setPositiveButton("Importa") { _, _ ->
+                val ok = HandoverKit.importPackage(this, uri, input.text.toString())
+                if (ok) {
+                    refreshStates()
+                    Toast.makeText(this, "Pacchetto importato: codice e impostazioni ripristinati", Toast.LENGTH_LONG).show()
+                } else {
+                    Toast.makeText(this, "Importazione non riuscita: codice errato o pacchetto non valido", Toast.LENGTH_LONG).show()
+                }
+            }
+            .setNegativeButton("Annulla", null)
+            .show()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -124,6 +189,30 @@ class SettingsActivity : Activity() {
         root.addView(Button(this).apply {
             text = "Esenzione batteria: chiedi o verifica"
             setOnClickListener { requestBatteryExemption() }
+        })
+
+        // Rotazione chiave di firma (Remote 3.26): passaggio di consegne
+        // cifrato verso la nuova installazione (HandoverKit). Il codice a
+        // 6 cifre resta solo a video su questo telefono.
+        root.addView(TextView(this).apply {
+            text = "Cambio chiave (solo nella sessione di rotazione)"
+            textSize = 14f
+            setPadding(0, 32, 0, 8)
+        })
+        root.addView(Button(this).apply {
+            text = "Prepara cambio chiave (esporta)"
+            setOnClickListener { confirmExportHandover() }
+        })
+        root.addView(Button(this).apply {
+            text = "Importa pacchetto di passaggio"
+            setOnClickListener {
+                val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                    addCategory(Intent.CATEGORY_OPENABLE)
+                    type = "application/json"
+                }
+                @Suppress("DEPRECATION")
+                startActivityForResult(intent, REQ_PICK_HANDOVER)
+            }
         })
 
         root.addView(Button(this).apply {
