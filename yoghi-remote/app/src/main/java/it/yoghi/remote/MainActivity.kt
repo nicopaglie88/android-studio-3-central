@@ -171,13 +171,13 @@ class MainActivity : Activity() {
         }
         root.addView(darkSwitch)
         root.addView(TextView(this).apply {
-            text = "Acceso: durante una sessione, quando Yoghi e' fermo " +
-                "per un po', lo schermo diventa nero e resta accesa solo " +
-                "la pillola «Yoghi attivo» in alto: il telefono sembra " +
-                "spento, ma sai che sta lavorando. Dalla pillola esci " +
-                "come sempre (pressione di 3 secondi o scorrimento). " +
-                "Spento: durante le sessioni lo schermo resta acceso " +
-                "com'e' ora."
+            text = "Acceso: durante una sessione, pochi secondi dopo " +
+                "lo sblocco e dopo ogni comando di Yoghi, lo schermo " +
+                "diventa nero e resta accesa solo la pillola «Yoghi " +
+                "attivo» in alto: il telefono sembra spento, ma sai che " +
+                "sta lavorando. Dalla pillola esci come sempre " +
+                "(pressione di 3 secondi o scorrimento). Spento: " +
+                "durante le sessioni lo schermo resta acceso com'e' ora."
             textSize = 13f
             setPadding(0, 4, 0, 32)
         })

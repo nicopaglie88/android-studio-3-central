@@ -46,7 +46,10 @@ class PollService : Service() {
         const val HTTP_DRAIN_EVERY_MS = 60_000L
         // Remote 3.21: pausa operatore oltre la quale, in sessione,
         // entra il Display spento (velo nero, sola pillola accesa).
-        const val DARK_IDLE_MS = 45_000L
+        // Remote 3.23 (Nicola 2026-12-30 10:27): soglia breve — il
+        // buio entra subito dopo lo sblocco e dopo ogni comando,
+        // lo schermo resta acceso solo mentre Yoghi agisce/guarda.
+        const val DARK_IDLE_MS = 5_000L
         const val HEARTBEAT_EVERY_MS = 30_000L
         const val CONTACT_STALE_MS = 90_000L
     }
