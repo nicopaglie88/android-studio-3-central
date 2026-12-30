@@ -18,6 +18,8 @@ object PresidiLogic {
         val fascia: Fascia,
         /** Scadenza in parole («scade tra 3 giorni» / «scaduta da 1 giorno»); null se la voce non ha scadenza. */
         val testoScadenza: String?,
+        /** Scadenza BREVE per la colonna destra (disegni 62/68: «domani», «tra 27 giorni»); null se la voce non ha scadenza. */
+        val testoScadenzaBreve: String? = null,
     )
 
     /** Sintesi in parole in testa alla sezione (R1). */
@@ -39,6 +41,7 @@ object PresidiLogic {
                 dettaglio = p.dettaglio,
                 fascia = p.fascia,
                 testoScadenza = p.scadenzaAtEpochMs?.let { testoScadenza(it, nowEpochMs) },
+                testoScadenzaBreve = p.scadenzaAtEpochMs?.let { testoScadenzaBreve(it, nowEpochMs) },
             )
         }
 
@@ -90,6 +93,37 @@ object PresidiLogic {
         righe.isNotEmpty() && righe.all { it.fascia == Fascia.GRIGIO } -> Fascia.GRIGIO
         righe.isEmpty() -> Fascia.GRIGIO
         else -> Fascia.VERDE
+    }
+
+    /**
+     * Scadenza BREVE per la colonna destra delle righe Presidi (giudizio
+     * aspetto chat 4 su YOGHI-7, 19:33 — disegni 62/68): la scadenza si
+     * legge a colpo d'occhio a destra («domani», «tra 27 giorni»), mentre
+     * la descrizione resta intera a sinistra. Il conto è per GIORNI DI
+     * CALENDARIO (fuso del dispositivo): domani = il giorno dopo oggi,
+     * qualunque sia l'ora; ieri = il giorno prima.
+     */
+    fun testoScadenzaBreve(scadenzaAtEpochMs: Long, nowEpochMs: Long): String {
+        fun inizioGiorno(epochMs: Long): Long {
+            val c = java.util.Calendar.getInstance().apply { timeInMillis = epochMs }
+            c.set(java.util.Calendar.HOUR_OF_DAY, 0)
+            c.set(java.util.Calendar.MINUTE, 0)
+            c.set(java.util.Calendar.SECOND, 0)
+            c.set(java.util.Calendar.MILLISECOND, 0)
+            return c.timeInMillis
+        }
+        // I giorni di calendario non sono sempre 24 h (ora legale): si
+        // arrotonda al giorno intero più vicino invece di troncare.
+        val giorni = Math.round(
+            (inizioGiorno(scadenzaAtEpochMs) - inizioGiorno(nowEpochMs)).toDouble() / CoreLogic.GIORNO_MS
+        )
+        return when {
+            giorni == 0L -> "oggi"
+            giorni == 1L -> "domani"
+            giorni > 1L -> "tra $giorni giorni"
+            giorni == -1L -> "ieri"
+            else -> "da ${-giorni} giorni"
+        }
     }
 
     /** Scadenza in parole, mai una data grezza da sola (R1). */

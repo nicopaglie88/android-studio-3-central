@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -237,8 +238,19 @@ private fun YoghiApp(
     }
     // L7: sondaggio ogni 30 s SOLO con la sezione Sedi aperta in primo piano
     // (SPECIFICHE §10) — l'effetto muore quando si lascia la schermata.
-    LaunchedEffect(schermata) {
-        if (schermata == Schermata.SEDI || schermata == Schermata.SEDI_ELENCO) {
+    // L-PRESIDI-RETRY (collaudo YOGHI-7, chat 6, 19:06): stessa ri-prova
+    // anche per Presidi — prima esisteva SOLO la lettura all'avvio e una
+    // prima lettura fallita/vuota (rete in transizione) lasciava la
+    // schermata vuota fino al riavvio dell'app. In più, finché i presidi
+    // non sono MAI stati letti (e non serve un nuovo accesso) la riprova
+    // parte da qualunque schermata: il recupero non dipende da dove si è.
+    // Gli errori di rete non entrano nella cache del repository, quindi
+    // la riprova può riuscire; le risposte HTTP restano riusabili ~30 s.
+    LaunchedEffect(schermata, dati?.presidi, dati?.serveAccesso) {
+        val presidiMaiLetti = dati != null && dati?.presidi == null && dati?.serveAccesso != true
+        if (schermata == Schermata.SEDI || schermata == Schermata.SEDI_ELENCO ||
+            schermata == Schermata.PRESIDI || presidiMaiLetti
+        ) {
             while (true) {
                 delay(30_000)
                 ricarica()
@@ -583,7 +595,7 @@ private fun HomeCruscotto(
         if (infoAperta) {
             PannelloInfo(listOf(
                 "Fonti" to "LED e stati letti da GET /aggiornamenti e GET /presidi alla fonte, mai dipinti a memoria.",
-                "Tempi" to "Lettura all'apertura dell'app; la sezione Sedi si aggiorna ogni 30 s solo mentre è aperta.",
+                "Tempi" to "Lettura all'apertura dell'app; Sedi e Presidi si aggiornano ogni 30 s mentre sono aperti, e se la prima lettura dei Presidi fallisce l'app riprova da sola ogni 30 s.",
                 "Cosa non vedi qui" to "Il dettaglio di fonte, allarmi e tempi di ogni componente sta dietro il suo ℹ, nella sua schermata."
             ))
         }
@@ -729,16 +741,74 @@ private fun SchermataPresidi(
                 // L-NOTIF passo (f): dichiarazione composta (§11).
                 "Allarmi" to ("Allarme Remote: rilevato dalla guardia sul suo ciclo e segnalato " +
                     "dall'app al controllo successivo (circa ogni 15 minuti)."),
-                "Tempi" to "La latenza è dominata dalla rilevazione della guardia a monte; il giro dell'app aggiunge al massimo un intervallo (~15 minuti).",
+                "Tempi" to "La latenza è dominata dalla rilevazione della guardia a monte; il giro dell'app aggiunge al massimo un intervallo (~15 minuti). A schermata aperta l'app rilegge ogni 30 s; se la prima lettura fallisce, riprova da sola ogni 30 s senza riavviare l'app.",
                 "Cosa non vedi qui" to "I presidi non si toccano da qui: le azioni sui presidi le fa Yoghi, non l'app."
             ))
         }
         righe.forEach { riga ->
-            Quadrone(
-                riga.titolo,
-                listOfNotNull(riga.dettaglio, riga.testoScadenza).joinToString(" · "),
-                riga.fascia
-            ) {}
+            // L-INFO-FIX (2) (giudizio aspetto chat 4 su YOGHI-7, 19:33 —
+            // disegni 62/68): riga Presidi DEDICATA, non il Quadrone generico:
+            // colonna destra con la scadenza BREVE («domani», «tra 27
+            // giorni»), descrizione INTERA senza ellissi (niente altezza
+            // fissa né maxLines sul dettaglio) e NIENTE chevron «›» (le righe
+            // Presidi non sono toccabili, R1: il chevron prometteva un tap
+            // che non esiste).
+            RigaPresidio(riga)
+        }
+    }
+}
+
+/**
+ * Riga Presidi (disegni 62/68): LED + titolo + descrizione intera a
+ * sinistra, scadenza breve in colonna destra. Altezza a contenuto
+ * (minimo 58 dp della scala compatta), padding verticale 9 dp.
+ */
+@Composable
+private fun RigaPresidio(riga: PresidiLogic.RigaPresidio) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .defaultMinSize(minHeight = 58.dp)
+            .clip(RoundedCornerShape(13.dp))
+            .background(Scheda)
+            .border(1.dp, Bordo, RoundedCornerShape(13.dp))
+            .padding(horizontal = 14.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier
+                .size(13.dp)
+                .clip(CircleShape)
+                .background(
+                    when (riga.fascia) {
+                        Fascia.VERDE -> Verde
+                        Fascia.AMBRA -> Ambra
+                        Fascia.ROSSO -> Rosso
+                        Fascia.GRIGIO -> GrigioLed
+                    }
+                )
+        )
+        Spacer(Modifier.size(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(riga.titolo, style = MaterialTheme.typography.titleMedium, fontSize = 16.sp, color = Color.White, maxLines = 1)
+            // Descrizione INTERA: nessun maxLines/ellissi (scostamento (2)
+            // del giudizio chat 4: la descrizione si troncava a una riga).
+            Text(
+                riga.dettaglio, style = MaterialTheme.typography.bodyMedium, fontSize = 13.sp, color = TestoMuto,
+            )
+        }
+        if (riga.testoScadenzaBreve != null) {
+            Spacer(Modifier.size(10.dp))
+            Text(
+                riga.testoScadenzaBreve,
+                style = MaterialTheme.typography.bodyMedium, fontSize = 13.sp,
+                color = when (riga.fascia) {
+                    Fascia.ROSSO -> Rosso
+                    Fascia.AMBRA -> Ambra
+                    else -> TestoMuto
+                },
+                maxLines = 1,
+            )
         }
     }
 }
@@ -787,11 +857,10 @@ private fun SchermataSedi(
                 "Cosa non vedi qui" to "Per le chat vale solo l'ultimo ritorno registrato (fonte: dossier, lotto L-EVID); nessun LED di attività."
             ))
         }
-        Text(
-            "Fonte: sezione sedi di GET /presidi (editore ogni 60 s, canale ~30 s). " +
-                "Aggiornamento tipico 1–2 minuti, non tempo reale. $testoLettura.",
-            color = TestoMuto
-        )
+        // L-INFO-FIX (confermato sul campo da Nicola, foto 18:51 YOGHI-7):
+        // il paragrafo Fonte/latenza NON sta più libero in schermata — le
+        // stesse informazioni sono nel pannello ℹ qui sopra (Fonti/Tempi).
+        // Resta libero solo l'allarme operativo «canale stato fermo».
         if (righe.any { it.canaleFermo }) {
             Text(
                 "Canale stato fermo: le evidenze non si aggiornano — tutti i LED in grigio.",

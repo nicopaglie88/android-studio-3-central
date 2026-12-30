@@ -113,7 +113,10 @@ object SediLogic {
      * mockup 58: sintesi più corta senza il nome, altezza 66 dp invariata).
      */
     fun testoSintesiGruppo(righeGruppo: List<RigaSede>): String {
-        if (righeGruppo.isEmpty()) return "0 sedi · tocca per l'elenco"
+        // L-INFO-FIX (foto campo 18:51): il suffisso «· tocca per l'elenco»
+        // veniva ellissato («tocca per l'elen…») — rimosso: il bottone ha
+        // già la freccia «›» che dichiara il tap; la sintesi resta corta.
+        if (righeGruppo.isEmpty()) return "0 sedi"
         val rossi = righeGruppo.count { it.fascia == Fascia.ROSSO }
         val ambra = righeGruppo.count { it.fascia == Fascia.AMBRA }
         val dettaglio = when {
@@ -124,6 +127,6 @@ object SediLogic {
             else -> ""
         }
         val sedi = if (righeGruppo.size == 1) "1 sede" else "${righeGruppo.size} sedi"
-        return "$sedi$dettaglio · tocca per l'elenco"
+        return "$sedi$dettaglio"
     }
 }
