@@ -33,7 +33,7 @@ class LocalBridgeService : Service() {
             // YOGHI — it.yoghi.control (chiave dedicata, consegna D2 di Yoghi Control)
             "4d3b7b27783f4158a61156ef3dc1a90cb1c6fa8fa6b12c2296edbe06a321a180",
             // Yoghi Remote stessa (autoprova bridge_selftest)
-            "50f75b9fdab3d32a3626d4ff05df804641a3302a3b8f08d77d3f5c9be1663f11"
+            "5993b0d2fb04f6beec90e7015df2e28e6d9c491b094be1848072a760114fa76b"
         )
     }
 
