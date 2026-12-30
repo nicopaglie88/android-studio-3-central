@@ -44,6 +44,27 @@ object InstallBridge {
         lastResult = text
         latch?.countDown()
     }
+
+    @Volatile
+    private var lastRecordedText: String = ""
+
+    @Volatile
+    private var lastRecordedAt: Long = 0L
+
+    /**
+     * Remote 3.18: deduplica degli eventi di esito. Il sistema puo'
+     * consegnare lo stesso esito due volte a pochi ms di distanza
+     * (visto sul campo 2026-12-30 02:52: FAILURE registrato due
+     * volte): la scatola nera registra solo la prima consegna.
+     */
+    @Synchronized
+    fun shouldRecord(text: String): Boolean {
+        val now = System.currentTimeMillis()
+        if (text == lastRecordedText && now - lastRecordedAt < 3000) return false
+        lastRecordedText = text
+        lastRecordedAt = now
+        return true
+    }
 }
 
 class InstallResultReceiver : BroadcastReceiver() {
@@ -65,17 +86,17 @@ class InstallResultReceiver : BroadcastReceiver() {
                     }
                 }
                 val text = "PENDING_USER_ACTION pkg=$pkg (scheda di conferma aperta per Nicola)"
-                Prefs.logEvent(context, "installazione: $text")
+                if (InstallBridge.shouldRecord(text)) Prefs.logEvent(context, "installazione: $text")
                 InstallBridge.complete(text)
             }
             PackageInstaller.STATUS_SUCCESS -> {
                 val text = "SUCCESS pkg=$pkg"
-                Prefs.logEvent(context, "installazione: $text")
+                if (InstallBridge.shouldRecord(text)) Prefs.logEvent(context, "installazione: $text")
                 InstallBridge.complete(text)
             }
             else -> {
                 val text = "FAILURE status=$status pkg=$pkg msg=$msg"
-                Prefs.logEvent(context, "installazione: $text")
+                if (InstallBridge.shouldRecord(text)) Prefs.logEvent(context, "installazione: $text")
                 InstallBridge.complete(text)
             }
         }

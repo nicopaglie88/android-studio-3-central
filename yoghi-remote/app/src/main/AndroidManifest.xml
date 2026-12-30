@@ -76,5 +76,15 @@
         <receiver
             android:name=".WatchdogAlarmReceiver"
             android:exported="false" />
+
+        <!-- Remote 3.18: dopo l'auto-aggiornamento il servizio si
+             riavvia da solo, senza riapertura manuale dell'app. -->
+        <receiver
+            android:name=".UpdateRestartReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
     </application>
 </manifest>

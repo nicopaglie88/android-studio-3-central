@@ -17,6 +17,7 @@ import okhttp3.Request
 import org.json.JSONObject
 import java.io.File
 import java.util.concurrent.Executors
+import java.util.zip.ZipFile
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -364,6 +365,33 @@ class PollService : Service() {
             if (file.length() < 100_000) {
                 return ExecResult(false, "download APK sospetto: solo " + file.length() + " byte", null, null)
             }
+            // Remote 3.18: validazione PRIMA della sessione. Il file
+            // deve essere un vero APK (zip con AndroidManifest.xml):
+            // un link che serve una pagina web (es. i link Drive
+            // senza login, 2026-12-30) fallisce qui con un messaggio
+            // chiaro, non a valle con un errore di parsing criptico.
+            // Se il comando dichiara pacchetto/versione attesi, si
+            // confrontano con l'archivio scaricato: mai installare
+            // in silenzio un file diverso da quello voluto.
+            val isApk = try {
+                ZipFile(file).use { it.getEntry("AndroidManifest.xml") != null }
+            } catch (t: Throwable) { false }
+            if (!isApk) {
+                return ExecResult(false, "il file scaricato NON e' un APK (manca AndroidManifest.xml): probabilmente una pagina web", null, null)
+            }
+            val archiveInfo = try {
+                @Suppress("DEPRECATION")
+                packageManager.getPackageArchiveInfo(file.absolutePath, 0)
+            } catch (t: Throwable) { null }
+                ?: return ExecResult(false, "archivio APK non leggibile dal PackageManager", null, null)
+            val expectPkg = p.optString("expect_package", "")
+            if (expectPkg.isNotEmpty() && archiveInfo.packageName != expectPkg) {
+                return ExecResult(false, "pacchetto diverso dall'atteso: " + archiveInfo.packageName + " != " + expectPkg, null, null)
+            }
+            val expectVc = p.optLong("expect_version_code", 0)
+            if (expectVc > 0 && archiveInfo.longVersionCode != expectVc) {
+                return ExecResult(false, "versione diversa dall'attesa: " + archiveInfo.longVersionCode + " != " + expectVc, null, null)
+            }
             val bytes = file.length()
             val installer = packageManager.packageInstaller
             val params = PackageInstaller.SessionParams(
@@ -397,7 +425,7 @@ class PollService : Service() {
             val result = InstallBridge.awaitResult(90)
             return when {
                 result.startsWith("SUCCESS") ->
-                    ExecResult(true, "installazione riuscita ($result), $bytes byte", null, null)
+                    ExecResult(true, "installazione riuscita ($result), " + archiveInfo.packageName + " v" + archiveInfo.longVersionCode + ", $bytes byte", null, null)
                 result.startsWith("PENDING") ->
                     ExecResult(true, "installazione avviata: conferma di Nicola richiesta sulla scheda aperta ($result)", null, null)
                 result.isEmpty() ->
@@ -755,6 +783,20 @@ class PollService : Service() {
                     ExecResult(ok, if (ok) "tap eseguito" else "tap non riuscito", shot(svc, p, ok), null)
                 }
                 "install_apk" -> installApk(p)
+                "click_node" -> {
+                    // Remote 3.18: click sul nodo sotto il punto via
+                    // ACTION_CLICK — passa sotto la maschera antitocco
+                    // (canale di accessibilita', non gesti iniettati).
+                    val before = svc.windowSignature()
+                    val hit = svc.clickNodeAt(p.getInt("x"), p.getInt("y"))
+                    if (hit != null) svc.waitForWindowChange(before, 600)
+                    ExecResult(
+                        hit != null,
+                        if (hit != null) "click su nodo: $hit"
+                        else "nessun nodo cliccabile in (" + p.getInt("x") + "," + p.getInt("y") + ")",
+                        shot(svc, p, hit != null), null
+                    )
+                }
                 "click_text" -> {
                     // Remote 3.16: click sul nodo via azione di
                     // accessibilita' (canale diverso dal tap simulato:

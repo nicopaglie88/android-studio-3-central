@@ -2,11 +2,15 @@ package it.yoghi.remote
 
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
+import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PixelFormat
 import android.graphics.Rect
+import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -18,6 +22,7 @@ import android.view.View
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 import org.json.JSONArray
@@ -155,32 +160,165 @@ class RemoteAccessibilityService : AccessibilityService() {
         tapBlockState = "OFF"
     }
 
+    private fun dpF(v: Float): Float = v * resources.displayMetrics.density
+    private fun dpI(v: Int): Int = (v * resources.displayMetrics.density).toInt()
+
+    /**
+     * Pillola della maschera (Remote 3.18, layout di Nicola
+     * 2026-12-30): sta in alto all'altezza dell'orologio e contiene
+     * tutte le voci — punto verde, «Yoghi attivo», durata della
+     * sessione (blockDurationView, aggiornata dal ticker) e, nello
+     * stato FULL, l'invito allo scorrimento. Il riempimento verde
+     * sotto il contenuto mostra l'avanzamento della pressione lunga
+     * di uscita. Struttura: FrameLayout [fill, riga contenuti].
+     */
+    private fun buildPill(full: Boolean): FrameLayout {
+        val pill = FrameLayout(this)
+        pill.background = GradientDrawable().apply {
+            setColor(Color.argb(222, 14, 16, 22))
+            cornerRadius = dpF(24f)
+        }
+        val fill = View(this).apply {
+            background = GradientDrawable().apply {
+                setColor(Color.argb(90, 123, 216, 143))
+                cornerRadius = dpF(24f)
+            }
+            visibility = View.INVISIBLE
+        }
+        pill.addView(fill, FrameLayout.LayoutParams(0, FrameLayout.LayoutParams.MATCH_PARENT))
+        pill.tag = fill
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dpI(14), dpI(7), dpI(14), dpI(7))
+        }
+        row.addView(View(this).apply {
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(Color.rgb(123, 216, 143))
+            }
+        }, LinearLayout.LayoutParams(dpI(9), dpI(9)).apply { marginEnd = dpI(8) })
+        row.addView(TextView(this).apply {
+            text = "Yoghi attivo \u00b7"
+            textSize = 13.5f
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
+            setTextColor(Color.WHITE)
+        })
+        val dur = TextView(this).apply {
+            text = "00:00"
+            textSize = 13f
+            setTextColor(Color.LTGRAY)
+            setPadding(dpI(5), 0, 0, 0)
+        }
+        row.addView(dur)
+        blockDurationView = dur
+        if (full) {
+            row.addView(TextView(this).apply {
+                text = "scorri \u2192"
+                textSize = 12f
+                setTextColor(Color.rgb(123, 216, 143))
+                setPadding(dpI(10), 0, 0, 0)
+            })
+        }
+        pill.addView(row, FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT))
+        return pill
+    }
+
+    /**
+     * Uscita di Nicola DALLA PILLOLA (Remote 3.18): pressione lunga
+     * 3 s sulla pillola (il riempimento verde avanza) oppure
+     * scorrimento sinistra -> destra rapido sulla pillola. Stesse
+     * azioni della 3.13 (pulsante + fascia), trasferite nella
+     * pillola in alto come da layout approvato.
+     */
+    private fun attachPillExit(pill: FrameLayout) {
+        val fill = pill.tag as? View
+        var downX = 0f
+        var downAt = 0L
+        var holding = false
+        val release = Runnable { userExitOnMain() }
+        val fillStep = object : Runnable {
+            override fun run() {
+                if (!holding) return
+                val frac = ((System.currentTimeMillis() - downAt) / 3000f).coerceIn(0f, 1f)
+                fill?.let {
+                    it.visibility = View.VISIBLE
+                    val lp = it.layoutParams
+                    lp.width = (pill.width * frac).toInt()
+                    it.layoutParams = lp
+                }
+                if (frac < 1f) mainHandler.postDelayed(this, 50)
+            }
+        }
+        fun resetFill() {
+            fill?.let {
+                it.visibility = View.INVISIBLE
+                val lp = it.layoutParams
+                lp.width = 0
+                it.layoutParams = lp
+            }
+        }
+        pill.setOnTouchListener { _, ev ->
+            when (ev.action) {
+                android.view.MotionEvent.ACTION_DOWN -> {
+                    downX = ev.rawX
+                    downAt = System.currentTimeMillis()
+                    holding = true
+                    mainHandler.postDelayed(release, 3000)
+                    mainHandler.post(fillStep)
+                    true
+                }
+                android.view.MotionEvent.ACTION_UP -> {
+                    val dx = ev.rawX - downX
+                    val dt = System.currentTimeMillis() - downAt
+                    mainHandler.removeCallbacks(release)
+                    holding = false
+                    resetFill()
+                    if (dx >= pill.width * 0.4f && dt <= 800) userExitOnMain()
+                    true
+                }
+                android.view.MotionEvent.ACTION_CANCEL -> {
+                    mainHandler.removeCallbacks(release)
+                    holding = false
+                    resetFill()
+                    true
+                }
+                else -> true
+            }
+        }
+    }
+
+    /** Cornice sui bordi dello schermo (Remote 3.18): doppio tratto verde. */
+    private class EdgeFrameView(ctx: Context) : View(ctx) {
+        private val outer = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            color = Color.rgb(123, 216, 143)
+            alpha = 235
+            strokeWidth = 7f
+        }
+        private val inner = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            color = Color.rgb(123, 216, 143)
+            alpha = 100
+            strokeWidth = 3f
+        }
+        override fun onDraw(canvas: Canvas) {
+            val r = 26f
+            canvas.drawRoundRect(4f, 4f, width - 4f, height - 4f, r, r, outer)
+            canvas.drawRoundRect(14f, 14f, width - 14f, height - 14f, r, r, inner)
+        }
+    }
+
     // Da chiamare SOLO sul filo principale.
     private fun buildBlockWindowOnMain(state: String) {
         val wm = getSystemService(WindowManager::class.java)
         if (state == "LIGHT") {
-            val row = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER
-                setBackgroundColor(Color.argb(200, 8, 10, 24))
-            }
-            row.addView(TextView(this).apply {
-                text = "Yoghi \u00e8 attivo"
-                textSize = 15f
-                setTextColor(Color.WHITE)
-                gravity = Gravity.CENTER
-                setPadding(24, 18, 12, 18)
-            })
-            val dur = TextView(this).apply {
-                textSize = 13f
-                setTextColor(Color.LTGRAY)
-                gravity = Gravity.CENTER
-                setPadding(0, 18, 24, 18)
-            }
-            row.addView(dur)
-            blockDurationView = dur
+            // Remote 3.18: dopo 15 min resta solo la mini-pillola
+            // «Yoghi attivo» con la durata; tocchi liberi.
+            val pill = buildPill(full = false)
             val params = WindowManager.LayoutParams(
-                WindowManager.LayoutParams.MATCH_PARENT,
+                WindowManager.LayoutParams.WRAP_CONTENT,
                 WindowManager.LayoutParams.WRAP_CONTENT,
                 WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
                 WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
@@ -188,127 +326,37 @@ class RemoteAccessibilityService : AccessibilityService() {
                     WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
                 PixelFormat.TRANSLUCENT
             )
-            params.gravity = Gravity.TOP
-            wm.addView(row, params)
-            blockView = row
+            params.gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
+            params.y = dpI(6)
+            wm.addView(pill, params)
+            blockView = pill
             blockParams = params
             startBlockTicker()
             return
         }
-        // FULL — Remote 3.16: radice TRASPARENTE e NON focalizzabile.
-        // Prima (3.13-3.15) la radice era un pannello quasi opaco a
-        // schermo intero e focalizzabile: screenshot e albero di
-        // accessibilita' leggevano solo la maschera (operatore cieco
-        // in sessione, rilievo del ricollaudo 2026-12-30). Ora gli
-        // elementi visivi stanno su una scheda centrale con fondo
-        // proprio; intorno lo schermo sotto resta visibile e la
-        // finestra non cattura il fuoco di accessibilita', cosi'
-        // l'albero resta quello dell'app sotto. I tocchi restano
-        // bloccati: finestra a schermo intero e toccabile, la radice
-        // consuma ogni tocco non gestito dai figli.
-        val layout = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            isClickable = true
+        // FULL — Remote 3.18: maschera a bordi + pillola (layout di
+        // Nicola 2026-12-30). La radice resta a schermo intero,
+        // trasparente e toccabile: consuma i tocchi veri (la
+        // protezione non cambia) ma non disegna nulla. Disegnati
+        // solo la cornice verde sui bordi e la pillola in alto
+        // all'altezza dell'orologio, che contiene tutte le voci e
+        // le due uscite di Nicola (pressione lunga 3 s con
+        // riempimento, scorrimento sulla pillola). Schermo sotto
+        // visibile al 100%: screenshot e albero leggono l'app, e
+        // l'operatore naviga con le azioni sui nodi (click_text /
+        // click_node), che passano sotto lo strato per costruzione.
+        val root = FrameLayout(this).apply { isClickable = true }
+        root.addView(EdgeFrameView(this), FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+        val pill = buildPill(full = true)
+        attachPillExit(pill)
+        val pillParams = FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT
+        ).apply {
+            gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
+            topMargin = dpI(6)
         }
-        val card = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            setBackgroundColor(Color.argb(225, 8, 10, 24))
-            setPadding(56, 48, 56, 48)
-        }
-        card.addView(TextView(this).apply {
-            text = "Yoghi sta lavorando"
-            textSize = 26f
-            setTextColor(Color.WHITE)
-            gravity = Gravity.CENTER
-        })
-        val dur = TextView(this).apply {
-            textSize = 17f
-            setTextColor(Color.LTGRAY)
-            gravity = Gravity.CENTER
-        }
-        card.addView(dur)
-        blockDurationView = dur
-        card.addView(TextView(this).apply {
-            text = "\nSessione in corso: i tocchi sono bloccati.\n" +
-                "Per riprendere il controllo: tieni premuto il pulsante\n" +
-                "qui sotto per 3 secondi, oppure scorri da sinistra\n" +
-                "a destra sulla fascia sotto il pulsante."
-            textSize = 16f
-            setTextColor(Color.LTGRAY)
-            gravity = Gravity.CENTER
-        })
-        val holdButton = android.widget.Button(this).apply {
-            text = "TIENI PREMUTO 3 SECONDI\nPER RIPRENDERE IL CONTROLLO"
-            textSize = 15f
-        }
-        val release = Runnable {
-            holdButton.text = "CONTROLLO A NICOLA"
-            userExitOnMain()
-        }
-        holdButton.setOnTouchListener { v, ev ->
-            when (ev.action) {
-                android.view.MotionEvent.ACTION_DOWN -> {
-                    holdButton.text = "TIENI PREMUTO\u2026"
-                    mainHandler.postDelayed(release, 3000)
-                    true
-                }
-                android.view.MotionEvent.ACTION_UP,
-                android.view.MotionEvent.ACTION_CANCEL -> {
-                    mainHandler.removeCallbacks(release)
-                    if (blockView != null) {
-                        holdButton.text = "TIENI PREMUTO 3 SECONDI\nPER RIPRENDERE IL CONTROLLO"
-                    }
-                    v.performClick()
-                    true
-                }
-                else -> true
-            }
-        }
-        val holdParams = LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.WRAP_CONTENT,
-            LinearLayout.LayoutParams.WRAP_CONTENT
-        ).apply { setMargins(0, 64, 0, 0) }
-        card.addView(holdButton, holdParams)
-        // Fascia swipe di uscita (Remote 3.13, richiesta di Nicola
-        // 2026-12-29 15:18): scorrimento sinistra -> destra ampio e
-        // rapido sulla fascia dedicata sotto il pulsante = uscita,
-        // stessa azione del pulsante. Soglia larga: i tocchi
-        // involontari non la imitano.
-        val swipeZone = TextView(this).apply {
-            text = "\u27f6  scorri qui da sinistra a destra per riprendere il controllo  \u27f6"
-            textSize = 14f
-            setTextColor(Color.LTGRAY)
-            gravity = Gravity.CENTER
-            setBackgroundColor(Color.argb(60, 255, 255, 255))
-            setPadding(32, 40, 32, 40)
-        }
-        var downX = 0f
-        var downAt = 0L
-        swipeZone.setOnTouchListener { _, ev ->
-            when (ev.action) {
-                android.view.MotionEvent.ACTION_DOWN -> {
-                    downX = ev.x
-                    downAt = System.currentTimeMillis()
-                    true
-                }
-                android.view.MotionEvent.ACTION_UP -> {
-                    val dx = ev.x - downX
-                    val dt = System.currentTimeMillis() - downAt
-                    val minDx = resources.displayMetrics.widthPixels * 0.35f
-                    if (dx >= minDx && dt <= 700) userExitOnMain()
-                    true
-                }
-                else -> true
-            }
-        }
-        val swipeParams = LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT,
-            LinearLayout.LayoutParams.WRAP_CONTENT
-        ).apply { setMargins(48, 56, 48, 0) }
-        card.addView(swipeZone, swipeParams)
-        layout.addView(card)
+        root.addView(pill, pillParams)
         val params = WindowManager.LayoutParams(
             WindowManager.LayoutParams.MATCH_PARENT,
             WindowManager.LayoutParams.MATCH_PARENT,
@@ -318,8 +366,8 @@ class RemoteAccessibilityService : AccessibilityService() {
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT
         )
-        wm.addView(layout, params)
-        blockView = layout
+        wm.addView(root, params)
+        blockView = root
         blockParams = params
         startBlockTicker()
     }
@@ -868,6 +916,85 @@ class RemoteAccessibilityService : AccessibilityService() {
                 val root = win.root ?: continue
                 if (root === active) continue
                 val r = dfs(root, 0)
+                if (r != null) return r
+            }
+        } catch (t: Throwable) { /* albero non leggibile */ }
+        return null
+    }
+
+    /**
+     * Click di accessibilita' sul nodo sotto un punto (Remote 3.18).
+     * Trova il nodo piu' piccolo i cui confini contengono (x, y) e
+     * preme lui o il primo antenato cliccabile con ACTION_CLICK:
+     * l'azione viaggia nel canale di accessibilita', non nella
+     * pipeline dei tocchi, quindi passa sotto la maschera
+     * antitocco senza sollevarla. Ritorna la descrizione del nodo
+     * premuto, o null se in quel punto non c'e' nulla di cliccabile.
+     */
+    fun clickNodeAt(x: Int, y: Int): String? {
+        fun smallestBounds(node: AccessibilityNodeInfo, depth: Int, acc: Rect?): Rect? {
+            if (depth > 25) return acc
+            var best = acc
+            val b = Rect()
+            node.getBoundsInScreen(b)
+            if (b.contains(x, y)) {
+                val area = b.width().toLong() * b.height()
+                val bestArea = best?.let { it.width().toLong() * it.height() } ?: Long.MAX_VALUE
+                if (area >= 1 && area < bestArea) best = Rect(b)
+            }
+            for (i in 0 until node.childCount) {
+                val child = node.getChild(i) ?: continue
+                best = smallestBounds(child, depth + 1, best)
+                child.recycle()
+            }
+            return best
+        }
+        fun clickFrom(node: AccessibilityNodeInfo): String? {
+            var cur: AccessibilityNodeInfo? = node
+            var hops = 0
+            while (cur != null && hops <= 6) {
+                if (cur.isClickable) {
+                    val b = Rect()
+                    cur.getBoundsInScreen(b)
+                    val desc = (cur.text?.toString()
+                        ?: cur.contentDescription?.toString() ?: "") +
+                        " @ [" + b.left + "," + b.top + "," + b.right + "," +
+                        b.bottom + "] (" + (cur.className?.toString() ?: "") + ")"
+                    val ok = try {
+                        cur.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+                    } catch (t: Throwable) { false }
+                    return if (ok) desc else null
+                }
+                cur = cur.parent
+                hops++
+            }
+            return null
+        }
+        fun dfsClick(node: AccessibilityNodeInfo, depth: Int, target: Rect): String? {
+            if (depth > 25) return null
+            val b = Rect()
+            node.getBoundsInScreen(b)
+            if (b == target) return clickFrom(node)
+            for (i in 0 until node.childCount) {
+                val child = node.getChild(i) ?: continue
+                val r = dfsClick(child, depth + 1, target)
+                child.recycle()
+                if (r != null) return r
+            }
+            return null
+        }
+        try {
+            val active = rootInActiveWindow
+            val roots = mutableListOf<AccessibilityNodeInfo>()
+            if (active != null) roots.add(active)
+            for (win in windows) {
+                val r = win.root ?: continue
+                if (r === active) continue
+                roots.add(r)
+            }
+            for (root in roots) {
+                val target = smallestBounds(root, 0, null) ?: continue
+                val r = dfsClick(root, 0, target)
                 if (r != null) return r
             }
         } catch (t: Throwable) { /* albero non leggibile */ }
