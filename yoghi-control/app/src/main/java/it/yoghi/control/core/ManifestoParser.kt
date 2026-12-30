@@ -35,8 +35,13 @@ object ManifestoParser {
                 latest = latest,
             )
         }
+        // L-FIXP3.2: il Worker serve generated_at in ISO 8601, non solo epoch —
+        // epoch assente/0 -> ripiego ISO (SediParser.parseIso), mai 0 silenzioso.
+        val epoch = root.optLong("generated_at_epoch_ms", 0L)
+        val generatedMs = if (epoch > 0L) epoch
+            else SediParser.parseIso(root.optString("generated_at")) ?: 0L
         return Manifesto(
-            generatedAtEpochMs = root.optLong("generated_at_epoch_ms", 0L),
+            generatedAtEpochMs = generatedMs,
             apps = apps,
         )
     }
@@ -44,12 +49,13 @@ object ManifestoParser {
     /**
      * Lista di ripiego di fabbrica (SPECIFICHE §2): usata SOLO finché il canale
      * non ha mai risposto, e dichiarata in UI «elenco non ancora verificato dal
-     * canale». Contiene solo pacchetti noti e verificati in questa sede:
-     * YOGHI stessa e Yoghi Remote. EVO e le app future arrivano dal registro
-     * Worker (nuova app = nuova voce di registro, nessuna modifica strutturale).
+     * canale». Contiene solo pacchetti noti e verificati in questa sede.
+     * L-FIXP3.4 (chat 5, 13:32): EVO mancava perfino dal ripiego — completato:
+     * EVO, Yoghi Remote, YOGHI stessa (requisito «tutte le app»).
      */
     fun registroRipiego(): List<AppEntry> = listOf(
-        AppEntry("it.yoghi.control", "YOGHI", "", null),
+        AppEntry("it.evoluzione.evo4", "EVO", "", null),
         AppEntry("it.yoghi.remote", "Yoghi Remote", "", null),
+        AppEntry("it.yoghi.control", "YOGHI", "", null),
     )
 }

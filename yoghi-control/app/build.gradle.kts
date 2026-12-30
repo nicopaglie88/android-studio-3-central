@@ -9,8 +9,8 @@ android {
         applicationId = "it.yoghi.control"
         minSdk = 30
         targetSdk = 36
-        versionCode = 3
-        versionName = "0.3"
+        versionCode = 4
+        versionName = "0.4"
     }
     signingConfigs {
         create("yoghi") {
@@ -34,4 +34,5 @@ dependencies {
     implementation("androidx.activity:activity-compose:1.10.1")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
     implementation("androidx.core:core-ktx:1.16.0")
+    implementation("androidx.work:work-runtime-ktx:2.9.1")
 }

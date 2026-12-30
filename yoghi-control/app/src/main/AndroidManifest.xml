@@ -1,6 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- L-FIXP3.1: visibilita pacchetti Android 11+ — senza <queries> il PackageManager
+         non vede le altre app e versionCode installato risulta nullo (chat 5, 13:32). -->
+    <queries>
+        <package android:name="it.evoluzione.evo4" />
+        <package android:name="it.yoghi.remote" />
+        <package android:name="it.yoghi.control" />
+    </queries>
     <application
         android:label="YOGHI"
         android:theme="@style/Theme.YoghiControl"

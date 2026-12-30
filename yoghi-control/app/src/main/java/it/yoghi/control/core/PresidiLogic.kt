@@ -42,6 +42,12 @@ object PresidiLogic {
             )
         }
 
+    /** L-FIX5.3: array registro assente dal canale -> NonVerificabile, mai InRegola. */
+    fun sintesi(righe: List<RigaPresidio>, registroPresente: Boolean): Sintesi {
+        if (!registroPresente) return Sintesi.NonVerificabile
+        return sintesi(righe)
+    }
+
     fun sintesi(righe: List<RigaPresidio>): Sintesi {
         if (righe.isEmpty()) return Sintesi.NonVerificabile
         val rossi = righe.count { it.fascia == Fascia.ROSSO }

@@ -80,6 +80,28 @@ object CaricamentoLogic {
             }
         }
 
+    /**
+     * L7 · Interpreta la sezione `sedi` della STESSA risposta di GET /presidi
+     * (sorgente condivisa, nessuna seconda chiamata: SPECIFICHE §10/§11).
+     * Sezione assente nel payload = lista vuota onesta, non un errore.
+     */
+    fun interpretaSedi(esito: EsitoHttp): EsitoLettura<List<SedeStato>> =
+        when (esito) {
+            is EsitoHttp.ErroreRete -> EsitoLettura.ErroreRete(esito.motivo)
+            is EsitoHttp.Risposta -> {
+                val r = esito.risposta
+                when {
+                    r.httpStatus == 401 || r.httpStatus == 403 -> EsitoLettura.SessioneDaRifare
+                    r.httpStatus !in 200..299 -> EsitoLettura.ErroreHttp(r.httpStatus)
+                    else -> {
+                        val sedi = r.body?.let { SediParser.parse(it) }
+                        if (sedi != null) EsitoLettura.Ok(sedi)
+                        else EsitoLettura.DatiIlleggibili
+                    }
+                }
+            }
+        }
+
     /** Testo breve e onesto per la UI; mai valori di sessione. */
     fun testoEsito(esito: EsitoLettura<*>): String = when (esito) {
         is EsitoLettura.Ok -> "Letto dalla fonte"

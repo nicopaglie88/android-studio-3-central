@@ -12,12 +12,25 @@ package it.yoghi.control.core
 data class DatiLetti(
     val manifesto: Manifesto?,
     val presidi: List<Presidio>?,
+    /** L7: righe della sezione `sedi` della stessa risposta /presidi. */
+    val sedi: List<SedeStato>? = null,
+    /** L-NOTIF: timestamp di cambio stato guardia da /presidi (null = campo assente). */
+    val guardiaCambiatoAtMs: Long? = null,
+    /** L-NOTIF: guardia in allarme (rosso/fonte non raggiungibile); null = non leggibile. */
+    val guardiaInAllarme: Boolean? = null,
+    /** L-FIX5.3: array registro `presidi` presente nel payload; false = sintesi non verificabile. */
+    val presidiRegistroPresente: Boolean = false,
     val testoAggiornamenti: String,
     val testoPresidi: String,
+    val testoSedi: String = "Lettura non ancora eseguita",
     val serveAccesso: Boolean,
 )
 
-class CaricamentoController(private val store: SessioneStore) {
+class CaricamentoController(
+    private val store: SessioneStore,
+    /** L-NOTIF (a): letture GET condivise (cache ~30 s + dedup in volo, §11). */
+    val repository: RepositoryFonti = RepositoryFonti(),
+) {
 
     /** Carica (con eventuale rinnovo JWT da cookie) e legge le due fonti. */
     fun carica(nowEpochMs: Long): DatiLetti {
@@ -68,7 +81,10 @@ class CaricamentoController(private val store: SessioneStore) {
                     cookieSessione = passo1.cookieSessione,
                     nowEpochMs = nowEpochMs,
                 )
-                if (passo2 is EsitoPassoSessione.SessionePronta) store.salva(passo2.sessione)
+                if (passo2 is EsitoPassoSessione.SessionePronta) {
+                    store.salva(passo2.sessione)
+                    repository.invalida()
+                }
                 passo2
             }
             else -> passo1
@@ -90,9 +106,16 @@ class CaricamentoController(private val store: SessioneStore) {
 
     /** Le due letture autenticate; 401/403 su una delle due = accesso da rifare. */
     private fun leggi(sessione: SessioneSalvata, nowEpochMs: Long): DatiLetti {
-        val richiestaAgg = WorkerClient.richiestaAggiornamenti(sessione.jwt)
-        val richiestaPre = WorkerClient.richiestaPresidi(sessione.jwt)
-        if (richiestaAgg == null || richiestaPre == null) {
+        // L-NOTIF (a): le due GET passano dal repository condiviso —
+        // dentro la finestra ~30 s UI, sondaggio Sedi e giro notifiche
+        // condividono la stessa risposta (una chiamata per endpoint).
+        val rispostaAgg = repository.leggi("aggiornamenti", nowEpochMs) {
+            WorkerClient.richiestaAggiornamenti(sessione.jwt)
+        }
+        val rispostaPre = repository.leggi("presidi", nowEpochMs) {
+            WorkerClient.richiestaPresidi(sessione.jwt)
+        }
+        if (rispostaAgg == null || rispostaPre == null) {
             return DatiLetti(
                 manifesto = null,
                 presidi = null,
@@ -101,11 +124,13 @@ class CaricamentoController(private val store: SessioneStore) {
                 serveAccesso = true,
             )
         }
-        val esitoAgg = CaricamentoLogic.interpretaAggiornamenti(WorkerHttp.esegui(richiestaAgg))
+        val esitoAgg = CaricamentoLogic.interpretaAggiornamenti(rispostaAgg)
+        // Una sola risposta /presidi, due interpretazioni (presidi + sedi L7).
         val esitoPre = CaricamentoLogic.interpretaPresidi(
-            WorkerHttp.esegui(richiestaPre),
+            rispostaPre,
             lettoAtEpochMs = nowEpochMs,
         )
+        val esitoSedi = CaricamentoLogic.interpretaSedi(rispostaPre)
         val serveAccesso = esitoAgg is EsitoLettura.SessioneDaRifare ||
             esitoPre is EsitoLettura.SessioneDaRifare
         val manifestoLetto = when (esitoAgg) {
@@ -116,11 +141,22 @@ class CaricamentoController(private val store: SessioneStore) {
             is EsitoLettura.Ok -> esitoPre.dati
             else -> null
         }
+        val sediLette = when (esitoSedi) {
+            is EsitoLettura.Ok -> esitoSedi.dati
+            else -> null
+        }
+        // L-NOTIF: cambio stato guardia dalla STESSA risposta /presidi.
+        val corpoPre = (rispostaPre as? EsitoHttp.Risposta)?.risposta?.body
         return DatiLetti(
             manifesto = manifestoLetto,
             presidi = presidiLetti,
+            sedi = sediLette,
+            guardiaCambiatoAtMs = corpoPre?.let { PresidiParser.guardiaCambiatoAtMs(it) },
+            guardiaInAllarme = corpoPre?.let { PresidiParser.guardiaInAllarme(it, nowEpochMs) },
+            presidiRegistroPresente = corpoPre?.let { PresidiParser.registroPresente(it) } ?: false,
             testoAggiornamenti = CaricamentoLogic.testoEsito(esitoAgg),
             testoPresidi = CaricamentoLogic.testoEsito(esitoPre),
+            testoSedi = CaricamentoLogic.testoEsito(esitoSedi),
             serveAccesso = serveAccesso,
         )
     }

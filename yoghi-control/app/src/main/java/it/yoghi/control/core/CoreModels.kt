@@ -47,6 +47,26 @@ data class Presidio(
     val lettoAtEpochMs: Long,
 )
 
+/**
+ * L7 · Riga di stato sede come esposta dalla sezione `sedi` di GET /presidi
+ * (SPECIFICHE §10): evidenze GREZZE dall'editore — soglie e colori li calcola
+ * l'app (SediLogic), mai il canale. kind: job | guardia | editore | chat.
+ */
+data class SedeStato(
+    val sede: String,
+    val kind: String,
+    /** Interruttore della sede; null = non applicabile/non leggibile (chat). */
+    val enabled: Boolean?,
+    /** Cadenza dichiarata dall'editore ("8m", "60s"); null = nessuna cadenza. */
+    val cadence: String?,
+    val lastEvidenceAtEpochMs: Long?,
+    val lastEvidenceSource: String,
+    val lastOutcome: String,
+    /** Payload grezzo come stringa JSON: serve alla vista sviluppatore (L5). */
+    val payloadGrezzo: String,
+    val updatedAtEpochMs: Long?,
+)
+
 /** Esito di installazione registrato da Remote (specchio POST /installazioni/esito). */
 data class EsitoInstallazione(
     val requestId: String,

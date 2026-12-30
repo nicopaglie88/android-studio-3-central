@@ -14,6 +14,16 @@ import org.json.JSONObject
 
 object PresidiParser {
 
+    /**
+     * L-FIX5.3 · L'array di registro `presidi` e presente nel payload?
+     * Assente -> la sintesi NON puo dichiarare «Tutto in regola» (precedente
+     * YOGHI-1: verde con la sola Guardia mentre Sessione Neon era rossa).
+     */
+    fun registroPresente(json: String): Boolean {
+        val root = runCatching { JSONObject(json) }.getOrNull() ?: return false
+        return !root.isNull("presidi") && root.optJSONArray("presidi") != null
+    }
+
     fun parse(json: String, lettoAtEpochMs: Long): List<Presidio>? {
         val root = runCatching { JSONObject(json) }.getOrNull() ?: return null
         val out = mutableListOf<Presidio>()
@@ -60,6 +70,32 @@ object PresidiParser {
         }
 
         return out
+    }
+
+    /**
+     * L-NOTIF · Timestamp di cambio stato della guardia (dipendenza risolta
+     * da chat 2 il 2026-12-30 13:14): `canali.remote_guardia.cambiato_at`
+     * (ISO 8601 UTC, Worker ab46eb66) = prima lettura che ha osservato la
+     * coppia (stato, fascia) corrente; persistito lato Worker, NON
+     * ricalcolato a ogni lettura. Assente o illeggibile → null, e la parte
+     * allarme di L-NOTIF resta muta (nessuna notifica inventata, §11).
+     */
+    fun guardiaCambiatoAtMs(json: String): Long? {
+        val root = runCatching { JSONObject(json) }.getOrNull() ?: return null
+        val g = root.optJSONObject("canali")?.optJSONObject("remote_guardia") ?: return null
+        if (!g.has("cambiato_at") || g.isNull("cambiato_at")) return null
+        return SediParser.parseIso(g.optString("cambiato_at"))
+    }
+
+    /**
+     * L-NOTIF · La guardia è in allarme? Vero se la voce viva remote_guardia
+     * è ROSSO o fonte non raggiungibile (SPECIFICHE §11, tipo 2).
+     * Payload illeggibile → null (il chiamante non notifica nulla).
+     */
+    fun guardiaInAllarme(json: String, lettoAtEpochMs: Long): Boolean? {
+        val voci = parse(json, lettoAtEpochMs) ?: return null
+        val g = voci.firstOrNull { it.chiave == "remote_guardia" } ?: return null
+        return g.fascia == Fascia.ROSSO || g.fonteNonRaggiungibile
     }
 
     fun parseFascia(s: String): Fascia = when (s.lowercase()) {

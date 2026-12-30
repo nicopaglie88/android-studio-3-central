@@ -1,0 +1,105 @@
+package it.yoghi.control.core
+
+// L7 · Sedi — logica PURA di presentazione (SPECIFICHE §10, verdetto chat 7):
+// semantica a DUE FAMIGLIE, LED mai dipinto:
+// (a) CON cadenza (job/guardie/editore): VERDE se interruttore attivo ed
+//     evidenza entro 2 cadenze; AMBRA se in ritardo entro 3 cadenze (attesa
+//     regolare/ritardo); ROSSO solo per FATTI — interruttore spento, oppure
+//     evidenza oltre 3 cadenze (>2 cadenze mancate), oppure esito di anomalia
+//     dichiarato dalla fonte; GRIGIO se l'evidenza manca o la cadenza non è
+//     dichiarata (nessuna aspettativa = nessun colore).
+// (b) SENZA cadenza (chat): SEMPRE GRIGIO — «attività non leggibile» è un
+//     fatto onesto, mai verde (nessuna aspettativa) e mai rosso (il silenzio
+//     senza incarichi non è un guasto).
+// Editore fermo: se il più recente updated_at ha più di 5 minuti, TUTTE le
+// righe diventano GRIGIO «canale stato fermo» (prova di accettazione §10).
+
+object SediLogic {
+
+    const val EDITORE_FERMO_MS: Long = 5 * 60_000L
+
+    data class RigaSede(
+        val sede: String,
+        val kind: String,
+        val fascia: Fascia,
+        val lastEvidenceAtEpochMs: Long?,
+        val fonte: String,
+        val esito: String,
+        val canaleFermo: Boolean,
+    )
+
+    /** Cadenza dichiarata ("60s" / "8m" / "1h") in ms; formato ignoto = null. */
+    fun cadenzaMs(cadence: String?): Long? {
+        val t = cadence?.trim()?.lowercase()?.takeIf { it.isNotEmpty() } ?: return null
+        val numero = t.dropLast(1).toLongOrNull() ?: return null
+        if (numero <= 0) return null
+        return when (t.last()) {
+            's' -> numero * 1_000L
+            'm' -> numero * 60_000L
+            'h' -> numero * 3_600_000L
+            else -> null
+        }
+    }
+
+    /** Il canale è fermo se NESSUNA riga è stata aggiornata entro 5 minuti. */
+    fun canaleFermo(sedi: List<SedeStato>, nowEpochMs: Long): Boolean {
+        if (sedi.isEmpty()) return false
+        val ultimo = sedi.mapNotNull { it.updatedAtEpochMs }.maxOrNull() ?: return true
+        return nowEpochMs - ultimo > EDITORE_FERMO_MS
+    }
+
+    fun fascia(sede: SedeStato, nowEpochMs: Long, canaleFermo: Boolean): Fascia {
+        if (canaleFermo) return Fascia.GRIGIO
+        // Famiglia (b): le chat non hanno cadenza — mai un colore.
+        if (sede.kind == "chat") return Fascia.GRIGIO
+        // Fatto: interruttore spento senza dichiarazione = rosso (SPECIFICHE §10).
+        if (sede.enabled == false) return Fascia.ROSSO
+        // Fatto: anomalia dichiarata dalla fonte stessa.
+        val esito = sede.lastOutcome.lowercase()
+        if (esito.contains("anomal") || esito.contains("errore") || esito.contains("failed")) {
+            return Fascia.ROSSO
+        }
+        val cad = cadenzaMs(sede.cadence) ?: return Fascia.GRIGIO // nessuna aspettativa dichiarata
+        val evidenza = sede.lastEvidenceAtEpochMs ?: return Fascia.GRIGIO
+        val eta = nowEpochMs - evidenza
+        return when {
+            eta <= 2 * cad -> Fascia.VERDE
+            eta <= 3 * cad -> Fascia.AMBRA
+            else -> Fascia.ROSSO // >2 cadenze mancate
+        }
+    }
+
+    fun righe(sedi: List<SedeStato>, nowEpochMs: Long): List<RigaSede> {
+        val fermo = canaleFermo(sedi, nowEpochMs)
+        return sedi.map { s ->
+            RigaSede(
+                sede = s.sede,
+                kind = s.kind,
+                fascia = fascia(s, nowEpochMs, fermo),
+                lastEvidenceAtEpochMs = s.lastEvidenceAtEpochMs,
+                fonte = s.lastEvidenceSource,
+                esito = s.lastOutcome,
+                canaleFermo = fermo,
+            )
+        }
+    }
+
+    /** LED del quadrone Sedi in home: peggiore stato delle sole sedi con cadenza. */
+    fun fasciaHome(righe: List<RigaSede>): Fascia = when {
+        righe.any { it.fascia == Fascia.ROSSO } -> Fascia.ROSSO
+        righe.any { it.fascia == Fascia.AMBRA } -> Fascia.AMBRA
+        righe.any { it.fascia == Fascia.VERDE } -> Fascia.VERDE
+        else -> Fascia.GRIGIO
+    }
+
+    fun testoSintesi(righe: List<RigaSede>): String {
+        if (righe.isEmpty()) return "Stato non ancora letto"
+        if (righe.first().canaleFermo) return "Canale stato fermo"
+        val conCadenza = righe.count { it.kind != "chat" }
+        val rossi = righe.count { it.fascia == Fascia.ROSSO }
+        return when {
+            rossi > 0 -> "$rossi sedi in rosso su $conCadenza con cadenza"
+            else -> "${righe.size} sedi lette dal canale"
+        }
+    }
+}

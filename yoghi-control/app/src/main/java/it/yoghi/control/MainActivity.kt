@@ -1,7 +1,13 @@
 package it.yoghi.control
 
+import android.Manifest
 import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -21,6 +27,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
@@ -50,10 +58,13 @@ import it.yoghi.control.core.CoreLogic
 import it.yoghi.control.core.DatiLetti
 import it.yoghi.control.core.EsitoPassoSessione
 import it.yoghi.control.core.Fascia
+import it.yoghi.control.core.ManifestoParser
 import it.yoghi.control.core.PresidiLogic
+import it.yoghi.control.core.SediLogic
 import it.yoghi.control.core.SessioneFlow
 import it.yoghi.control.core.SessioneStore
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -99,8 +110,39 @@ private fun versioniInstallate(context: Context, packages: List<String>): Map<St
     }.toMap()
 
 class MainActivity : ComponentActivity() {
+
+    companion object {
+        // L-NOTIF passo (d): extra del tap sulla notifica, consumato
+        // da YoghiApp (atterraggio sulla sezione giusta, §11).
+        const val EXTRA_SEZIONE = "it.yoghi.control.SEZIONE"
+        const val EXTRA_SEZIONE_AGGIORNAMENTI = "aggiornamenti"
+        const val EXTRA_SEZIONE_PRESIDI = "presidi"
+    }
+
+    // L-NOTIF passo (d): sezione chiesta dal tap su una notifica.
+    // Stato osservabile di Compose: onNewIntent lo aggiorna e YoghiApp
+    // atterra sulla sezione, poi lo consuma (niente ri-atterraggi).
+    private var sezioneRichiesta by mutableStateOf<String?>(null)
+
+    // L-NOTIF passo (d): permesso runtime POST_NOTIFICATIONS (Android 13+).
+    // Senza, il giro gira ma le notifiche non si vedono: si chiede una
+    // volta all'avvio; un rifiuto non viene ri-sollecitato a ogni apertura.
+    private val richiediPermessoNotifiche = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { /* esito non bloccante: senza permesso semplicemente non si notifica */ }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        sezioneRichiesta = intent?.getStringExtra(EXTRA_SEZIONE)
+        // L-NOTIF passo (b): arma il giro notifiche periodico (~15 min,
+        // KEEP — le riaperture non lo spostano né lo duplicano, §11).
+        it.yoghi.control.notif.NotifWorker.arma(this)
+        if (Build.VERSION.SDK_INT >= 33 &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            richiediPermessoNotifiche.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
         enableEdgeToEdge()
         setContent {
             MaterialTheme(colorScheme = SchemaScuro) {
@@ -109,16 +151,43 @@ class MainActivity : ComponentActivity() {
                         modifier = Modifier
                             .fillMaxSize()
                             .windowInsetsPadding(WindowInsets.safeDrawing)
-                    ) { YoghiApp() }
+                    ) {
+                        YoghiApp(
+                            sezioneRichiesta = sezioneRichiesta,
+                            onSezioneConsumata = { sezioneRichiesta = null },
+                        )
+                    }
                 }
             }
         }
     }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        sezioneRichiesta = intent.getStringExtra(EXTRA_SEZIONE)
+    }
 }
 
 @Composable
-private fun YoghiApp() {
+private fun YoghiApp(
+    sezioneRichiesta: String? = null,
+    onSezioneConsumata: () -> Unit = {},
+) {
     var schermata by remember { mutableStateOf(Schermata.HOME) }
+    // L-NOTIF passo (d): consumo del deep link da notifica — tap su
+    // «Aggiornamenti disponibili» → Aggiornamenti; tap su allarme/rientro
+    // → Presidi (§11). Consumato subito: rotazioni/ricomposizioni non
+    // devono ri-forzare la sezione.
+    LaunchedEffect(sezioneRichiesta) {
+        when (sezioneRichiesta) {
+            MainActivity.EXTRA_SEZIONE_AGGIORNAMENTI -> schermata = Schermata.AGGIORNAMENTI
+            MainActivity.EXTRA_SEZIONE_PRESIDI -> schermata = Schermata.PRESIDI
+            null -> Unit
+            else -> Unit
+        }
+        if (sezioneRichiesta != null) onSezioneConsumata()
+    }
     // L1 collegato (giro 11:11): sessione propria YOGHI → trasporto → parser → UI.
     val context = LocalContext.current
     val controller = remember { CaricamentoController(SessioneStore(context)) }
@@ -139,19 +208,36 @@ private fun YoghiApp() {
 
     val nowMs = System.currentTimeMillis()
     val righeAggiornamenti = remember(dati) {
+        // L-FIX5.2: senza manifesto le righe di ripiego di fabbrica compaiono
+        // comunque, dichiarate non verificate dal canale — mai sezione vuota.
         dati?.manifesto?.let { mf ->
             AggiornamentiLogic.righeDaManifesto(
                 mf,
                 versioniInstallate(context, mf.apps.map { it.packageName }),
                 nowMs,
             )
-        } ?: emptyList()
+        } ?: AggiornamentiLogic.righeRipiego(
+            versioniInstallate(context, ManifestoParser.registroRipiego().map { it.packageName })
+        )
     }
     val manifestoFresco = dati?.manifesto?.let {
         CoreLogic.cachePuoDichiarareAggiornato(it.generatedAtEpochMs, nowMs)
     } ?: false
     val righePresidi = remember(dati) {
         dati?.presidi?.let { PresidiLogic.righe(it, nowMs) } ?: emptyList()
+    }
+    val righeSedi = remember(dati) {
+        dati?.sedi?.let { SediLogic.righe(it, nowMs) } ?: emptyList()
+    }
+    // L7: sondaggio ogni 30 s SOLO con la sezione Sedi aperta in primo piano
+    // (SPECIFICHE §10) — l'effetto muore quando si lascia la schermata.
+    LaunchedEffect(schermata) {
+        if (schermata == Schermata.SEDI) {
+            while (true) {
+                delay(30_000)
+                ricarica()
+            }
+        }
     }
     Scaffold(
         containerColor = Sfondo,
@@ -168,7 +254,10 @@ private fun YoghiApp() {
                 VoceBarra("⬆", "Aggiorn.", schermata == Schermata.AGGIORNAMENTI, Modifier.weight(1f)) { schermata = Schermata.AGGIORNAMENTI }
                 VoceBarra("🛡", "Presidi", schermata == Schermata.PRESIDI, Modifier.weight(1f)) { schermata = Schermata.PRESIDI }
                 VoceBarra("💬", "Sedi", schermata == Schermata.SEDI, Modifier.weight(1f)) { schermata = Schermata.SEDI }
-                VoceBarra("⚙", "Impostaz.", schermata == Schermata.IMPOSTAZIONI, Modifier.weight(1f)) { schermata = Schermata.IMPOSTAZIONI }
+                // L-RIF.1 (chat 4, YOGHI-4): «Impostaz.» era troncata al bordo
+                // destro — etichetta accorciata a «Impost.» (titolo pieno resta
+                // nella schermata) e label su una riga sola in VoceBarra.
+                VoceBarra("⚙", "Impost.", schermata == Schermata.IMPOSTAZIONI, Modifier.weight(1f)) { schermata = Schermata.IMPOSTAZIONI }
             }
         }
     ) { padding ->
@@ -199,7 +288,14 @@ private fun YoghiApp() {
                     fasciaPresidi = PresidiLogic.fasciaHome(righePresidi),
                     testoPresidi = when {
                         dati?.presidi == null -> dati?.testoPresidi ?: "Stato non ancora letto"
-                        else -> PresidiLogic.testoSintesi(PresidiLogic.sintesi(righePresidi))
+                        else -> PresidiLogic.testoSintesi(
+                            PresidiLogic.sintesi(righePresidi, dati?.presidiRegistroPresente ?: false)
+                        )
+                    },
+                    fasciaSedi = SediLogic.fasciaHome(righeSedi),
+                    testoSedi = when {
+                        dati?.sedi == null -> dati?.testoSedi ?: "Stato non ancora letto"
+                        else -> SediLogic.testoSintesi(righeSedi)
                     },
                     serveAccesso = dati?.serveAccesso == true,
                     onAccesso = { schermata = Schermata.ACCESSO },
@@ -212,14 +308,16 @@ private fun YoghiApp() {
                     righe = righeAggiornamenti,
                     manifestoFresco = manifestoFresco,
                     testoLettura = dati?.testoAggiornamenti ?: "Lettura non ancora eseguita",
+                    ultimoControlloMs = dati?.manifesto?.generatedAtEpochMs?.takeIf { it > 0L },
                 )
                 Schermata.PRESIDI -> SchermataPresidi(
                     righe = righePresidi,
                     testoLettura = dati?.testoPresidi ?: "Lettura non ancora eseguita",
+                    registroPresente = dati?.presidiRegistroPresente ?: false,
                 )
-                Schermata.SEDI -> TestoFonteNonCollegata(
-                    "Sedi di lavoro",
-                    "Schermata presente come da mockup 56; i dati veri arrivano col lotto L7, dopo L-EXT5 della chat 2 (tabella stato_sedi + canale). Finché la fonte non c'è: nessun LED dipinto, stato non leggibile dichiarato."
+                Schermata.SEDI -> SchermataSedi(
+                    righe = righeSedi,
+                    testoLettura = dati?.testoSedi ?: "Lettura non ancora eseguita",
                 )
                 Schermata.IMPOSTAZIONI -> SchermataImpostazioni(
                     onSviluppatore = { schermata = Schermata.SVILUPPATORE },
@@ -251,13 +349,21 @@ private fun YoghiApp() {
     }
 }
 
-/** Quadrone home (mockup 53): scheda #1B2331, bordo #2A3549, raggio 16, altezza 74, LED 16. */
+/** Quadrone home (mockup 53): scheda #1B2331, bordo #2A3549, raggio 16, altezza 74, LED 16.
+ *  L-RIF.3: `altezza` maggiorabile dove la descrizione va su due righe
+ *  (Impostazioni) — a 74 dp la seconda riga veniva clippata a metà. */
 @Composable
-private fun Quadrone(nome: String, statoTesto: String, fascia: Fascia, onClick: () -> Unit) {
+private fun Quadrone(
+    nome: String,
+    statoTesto: String,
+    fascia: Fascia,
+    altezza: androidx.compose.ui.unit.Dp = 74.dp,
+    onClick: () -> Unit,
+) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(74.dp)
+            .height(altezza)
             .clip(RoundedCornerShape(16.dp))
             .background(Scheda)
             .border(1.dp, Bordo, RoundedCornerShape(16.dp))
@@ -280,8 +386,11 @@ private fun Quadrone(nome: String, statoTesto: String, fascia: Fascia, onClick: 
         )
         Spacer(Modifier.size(14.dp))
         Column(Modifier.weight(1f)) {
-            Text(nome, style = MaterialTheme.typography.titleMedium, color = Color.White)
-            Text(statoTesto, style = MaterialTheme.typography.bodyMedium, color = TestoMuto)
+            Text(nome, style = MaterialTheme.typography.titleMedium, color = Color.White, maxLines = 1)
+            Text(
+                statoTesto, style = MaterialTheme.typography.bodyMedium, color = TestoMuto,
+                maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            )
         }
         Text("›", color = TestoMuto, style = MaterialTheme.typography.headlineSmall)
     }
@@ -295,18 +404,33 @@ private fun VoceBarra(icona: String, etichetta: String, attiva: Boolean, modifie
         verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
         Text(icona, color = if (attiva) Verde else TestoMuto)
-        Text(etichetta, color = if (attiva) Verde else TestoMuto, style = MaterialTheme.typography.labelSmall)
+        Text(
+            etichetta, color = if (attiva) Verde else TestoMuto,
+            style = MaterialTheme.typography.labelSmall,
+            maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+        )
     }
 }
 
 /** Impostazioni (mockup 57): account, riga discreta sviluppatore (PIN/impronta = L5), informazioni. */
 @Composable
 private fun SchermataImpostazioni(onSviluppatore: () -> Unit) {
+    // L-RIF.4: versione VERA dell'app installata (PackageManager), mai un
+    // numero scritto a mano — il 57 dichiara la versione in Informazioni.
+    val context = LocalContext.current
+    val infoApp = remember(context) {
+        runCatching { context.packageManager.getPackageInfo(context.packageName, 0) }.getOrNull()
+    }
+    val testoVersione = infoApp?.let { info ->
+        "Versione ${info.versionName ?: "?"} (${info.longVersionCode}) · costruita da Yoghi"
+    } ?: "YOGHI · costruita da Yoghi"
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Impostazioni", style = MaterialTheme.typography.headlineSmall, color = Color.White)
-        Quadrone("Account", "Stesso account di EVO · esci dalla schermata di accesso", Fascia.GRIGIO) {}
-        Quadrone("🔧 Vista sviluppatore", "Diagnostica e dati grezzi, per Yoghi — chiede PIN o impronta (lotto L5)", Fascia.GRIGIO) { onSviluppatore() }
-        Quadrone("Informazioni", "YOGHI · costruita da Yoghi", Fascia.GRIGIO) {}
+        // L-RIF.3: schede alte 96 dp — le descrizioni su due righe ci stanno
+        // intere (a 74 dp la seconda riga era tagliata a metà).
+        Quadrone("Account", "Stesso account di EVO · esci dalla schermata di accesso", Fascia.GRIGIO, altezza = 96.dp) {}
+        Quadrone("🔧 Vista sviluppatore", "Diagnostica e dati grezzi, per Yoghi — chiede PIN o impronta (lotto L5)", Fascia.GRIGIO, altezza = 96.dp) { onSviluppatore() }
+        Quadrone("Informazioni", testoVersione, Fascia.GRIGIO, altezza = 96.dp) {}
     }
 }
 
@@ -317,19 +441,31 @@ private fun HomeCruscotto(
     testoAggiornamenti: String,
     fasciaPresidi: Fascia,
     testoPresidi: String,
+    fasciaSedi: Fascia,
+    testoSedi: String,
     serveAccesso: Boolean,
     onAccesso: () -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        // L-RIF.2 (chat 4, YOGHI-4): testata home del mockup 53 — orso +
+        // «YOGHI» + sottotitolo; in app c'era solo l'orso nella barra.
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("🐻", style = MaterialTheme.typography.headlineLarge)
+            Spacer(Modifier.size(12.dp))
+            Column {
+                Text("YOGHI", style = MaterialTheme.typography.headlineSmall, color = Color.White)
+                Text("Pannello del sistema", style = MaterialTheme.typography.bodyMedium, color = TestoMuto)
+            }
+        }
         // Componenti v1 (SPECIFICHE §8): elenco estendibile come il registro app.
         // Remote resta GRIGIO dichiarato: la sua fascia vera (Guardia) è nelle
         // righe Presidi finché L-EXT4 non è consegnato — mai un LED dipinto.
         Quadrone("Yoghi Remote", "Stato non ancora letto", Fascia.GRIGIO) { onOpen(Schermata.REMOTE) }
         Quadrone("Aggiornamenti", testoAggiornamenti, fasciaAggiornamenti) { onOpen(Schermata.AGGIORNAMENTI) }
         Quadrone("Presidi", testoPresidi, fasciaPresidi) { onOpen(Schermata.PRESIDI) }
-        // Sedi (mockup 53/56): presente in home; LED GRIGIO onesto finché L7/L-EXT5
-        // non consegnano la fonte vera — mai un colore dipinto.
-        Quadrone("Sedi di lavoro", "Stato non ancora letto", Fascia.GRIGIO) { onOpen(Schermata.SEDI) }
+        // Sedi (mockup 53/56, lotto L7): LED = peggiore stato delle sedi con
+        // cadenza, dalla sezione `sedi` di /presidi — mai un colore dipinto.
+        Quadrone("Sedi di lavoro", testoSedi, fasciaSedi) { onOpen(Schermata.SEDI) }
         if (serveAccesso) {
             Button(onClick = onAccesso, modifier = Modifier.fillMaxWidth()) {
                 Text("Accedi per leggere i dati")
@@ -394,6 +530,7 @@ private fun SchermataAggiornamenti(
     righe: List<AggiornamentiLogic.RigaAggiornamento>,
     manifestoFresco: Boolean,
     testoLettura: String,
+    ultimoControlloMs: Long? = null,
 ) {
     val sintesi = AggiornamentiLogic.sintesi(righe, manifestoFresco)
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -403,9 +540,22 @@ private fun SchermataAggiornamenti(
             "Fonte: manifesto GET /aggiornamenti (L-EXT1 attivo lato canale). $testoLettura.",
             color = TestoMuto
         )
+        // L-NOTIF passo (f): dichiarazione di cadenza onesta (§11) —
+        // mai «in tempo reale».
+        Text(
+            "Notifiche: controllo periodico, circa ogni 15 minuti a telefono attivo; " +
+                "può slittare con telefono inattivo (risparmio energetico).",
+            color = TestoMuto
+        )
         righe.forEach { riga ->
             Quadrone(riga.displayName, riga.testoVersioni ?: "Versione non leggibile", riga.fascia) {}
         }
+        // L-FIXP3.3 / L-FIX5.1: footer «ultimo controllo» a fondo pagina (R1) —
+        // il timestamp generated_at esisteva ma non era mai reso.
+        Text(
+            "Ultimo controllo: ${ultimoControlloMs?.let { oraEvidenza(it) } ?: "mai"}",
+            color = TestoMuto
+        )
     }
 }
 
@@ -418,8 +568,10 @@ private fun SchermataAggiornamenti(
 private fun SchermataPresidi(
     righe: List<PresidiLogic.RigaPresidio>,
     testoLettura: String,
+    registroPresente: Boolean = true,
 ) {
-    val sintesi = PresidiLogic.sintesi(righe)
+    // L-FIX5.3: senza array registro dal canale la sintesi e NonVerificabile.
+    val sintesi = PresidiLogic.sintesi(righe, registroPresente)
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Presidi", style = MaterialTheme.typography.headlineSmall)
         Text(PresidiLogic.testoSintesi(sintesi))
@@ -427,10 +579,65 @@ private fun SchermataPresidi(
             "Fonte: GET /presidi (L-EXT2 attivo lato canale). $testoLettura.",
             color = TestoMuto
         )
+        // L-NOTIF passo (f): dichiarazione composta (§11) — la latenza
+        // è dominata dalla rilevazione della guardia a monte, il giro
+        // dell'app aggiunge al massimo un intervallo (~15 minuti).
+        Text(
+            "Allarme Remote: rilevato dalla guardia sul suo ciclo e segnalato " +
+                "dall'app al controllo successivo (circa ogni 15 minuti).",
+            color = TestoMuto
+        )
         righe.forEach { riga ->
             Quadrone(
                 riga.titolo,
                 listOfNotNull(riga.dettaglio, riga.testoScadenza).joinToString(" · "),
+                riga.fascia
+            ) {}
+        }
+    }
+}
+
+/** Ora HH:mm di un'evidenza (fuso del telefono); assente = «mai». */
+private fun oraEvidenza(epochMs: Long?): String =
+    epochMs?.let {
+        java.text.SimpleDateFormat("HH:mm", java.util.Locale.ITALY)
+            .format(java.util.Date(it))
+    } ?: "mai"
+
+/**
+ * L7 · Sedi (mockup 56) — righe dalla sezione `sedi` di GET /presidi:
+ * LED + nome + «ultima evidenza: {ora} · fonte: {fonte}» (SPECIFICHE §10:
+ * LED senza evidenza vietato). Dichiarazione di latenza onesta in testa:
+ * aggiornamento tipico 1–2 minuti, mai «tempo reale». Le chat restano
+ * GRIGIO per disegno (attività non leggibile da script, §10 famiglia b).
+ */
+@Composable
+private fun SchermataSedi(
+    righe: List<SediLogic.RigaSede>,
+    testoLettura: String,
+) {
+    Column(
+        modifier = Modifier.verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Text("Sedi di lavoro", style = MaterialTheme.typography.headlineSmall)
+        Text(SediLogic.testoSintesi(righe))
+        Text(
+            "Fonte: sezione sedi di GET /presidi (editore ogni 60 s, canale ~30 s). " +
+                "Aggiornamento tipico 1–2 minuti, non tempo reale. $testoLettura.",
+            color = TestoMuto
+        )
+        if (righe.any { it.canaleFermo }) {
+            Text(
+                "Canale stato fermo: le evidenze non si aggiornano — tutti i LED in grigio.",
+                color = Ambra
+            )
+        }
+        righe.forEach { riga ->
+            Quadrone(
+                riga.sede,
+                "ultima evidenza: ${oraEvidenza(riga.lastEvidenceAtEpochMs)} · ${riga.esito}" +
+                    if (riga.fonte.isNotBlank()) " · fonte: ${riga.fonte}" else "",
                 riga.fascia
             ) {}
         }
