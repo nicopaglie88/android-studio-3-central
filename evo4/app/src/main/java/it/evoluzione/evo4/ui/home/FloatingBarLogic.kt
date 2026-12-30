@@ -86,10 +86,24 @@ const val BAR_PLUS_ICON_SIZE_DP: Int = 28
 /** Margine destro del cerchietto. */
 const val BAR_PLUS_END_MARGIN_DP: Int = 16
 
-/** Distacco del cerchietto dal fondo schermo: altezza barra fissa
- * (BAR_FIXED_HEIGHT_DP = 60) + respiro (14) = 74 — sta SOPRA la
- * barra, mai sopra le voci. */
-const val BAR_PLUS_BOTTOM_OFFSET_DP: Int = 74
+/**
+ * Stacco del cerchietto dal bordo SUPERIORE della barra (lotto
+ * 968, scheda n. 27 punto POSIZIONE): il «+» fluttua nell'area
+ * della pagina, sopra la barra e staccato di questo margine —
+ * mai sovrapposto alla quinta voce «Altro». Lo stacco e' relativo
+ * alla barra (insets di sistema inclusi per costruzione del
+ * layout in flusso), non un offset assoluto dal fondo schermo:
+ * la forma a offset fisso (74dp, lotto 915) cadeva dentro la
+ * barra reale appena l'inset di navigazione superava i 14dp.
+ */
+const val BAR_PLUS_GAP_ABOVE_BAR_DP: Int = 16
+
+/** Offset nominale del cerchietto dal fondo schermo a inset zero:
+ * altezza barra dichiarata (BAR_FIXED_HEIGHT_DP = 60) + stacco
+ * sopra la barra (16) = 76. Valore di specifica/coerenza per i
+ * check storici: la posizione reale NON dipende da questo numero
+ * (nasce dal flusso, vedi barPlusGeometry). */
+const val BAR_PLUS_BOTTOM_OFFSET_DP: Int = 76
 
 /** Rotta della scheda «Altro» (sede del «+», lotto 964). */
 const val BAR_PLUS_ROUTE: String = "altro"
@@ -107,14 +121,56 @@ const val BAR_PLUS_ROUTE: String = "altro"
 fun barPlusVisible(selectedRoute: String): Boolean = selectedRoute == BAR_PLUS_ROUTE
 
 /** Specifica pura del cerchietto «+» (verificata su host). */
-data class BarPlusSpec(val diameterDp: Int, val iconSizeDp: Int, val endMarginDp: Int, val bottomOffsetDp: Int)
+data class BarPlusSpec(
+    val diameterDp: Int,
+    val iconSizeDp: Int,
+    val endMarginDp: Int,
+    val bottomOffsetDp: Int,
+    /** Stacco sopra il bordo superiore della barra (lotto 968). */
+    val gapAboveBarDp: Int = BAR_PLUS_GAP_ABOVE_BAR_DP,
+)
 
 fun barPlusSpec(): BarPlusSpec = BarPlusSpec(
     diameterDp = BAR_PLUS_DIAMETER_DP,
     iconSizeDp = BAR_PLUS_ICON_SIZE_DP,
     endMarginDp = BAR_PLUS_END_MARGIN_DP,
     bottomOffsetDp = BAR_PLUS_BOTTOM_OFFSET_DP,
+    gapAboveBarDp = BAR_PLUS_GAP_ABOVE_BAR_DP,
 )
+
+/**
+ * Geometria verticale del «+» rispetto alla barra (lotto 968),
+ * in dp dal fondo schermo: la barra occupa
+ * [0, barContentHeightDp + systemNavInsetDp] (il suo
+ * navigationBarsPadding e' DENTRO la barra), il «+» occupa
+ * [barTop + gap, barTop + gap + diametro]. Le due regioni sono
+ * disgiunte per costruzione per OGNI inset: e' la proprieta' che
+ * il render in flusso di FloatingBottomBar realizza (riga del
+ * «+» sopra la colonna della barra, padding inferiore = gap).
+ */
+data class BarPlusGeometry(
+    val barTopFromBottomDp: Int,
+    val plusBottomFromBottomDp: Int,
+    val plusTopFromBottomDp: Int,
+    val gapAboveBarDp: Int,
+    val overlapsBar: Boolean,
+)
+
+fun barPlusGeometry(
+    barContentHeightDp: Int,
+    systemNavInsetDp: Int,
+    spec: BarPlusSpec = barPlusSpec(),
+): BarPlusGeometry {
+    val barTop = barContentHeightDp + systemNavInsetDp.coerceAtLeast(0)
+    val plusBottom = barTop + spec.gapAboveBarDp
+    return BarPlusGeometry(
+        barTopFromBottomDp = barTop,
+        plusBottomFromBottomDp = plusBottom,
+        plusTopFromBottomDp = plusBottom + spec.diameterDp,
+        gapAboveBarDp = spec.gapAboveBarDp,
+        overlapsBar = plusBottom < barTop,
+    )
+}
 
 /** Larghezza minima di una voce: sotto questa le etichette si stringono. */
 const val FLOATING_BAR_ITEM_MIN_WIDTH_DP: Int = 52

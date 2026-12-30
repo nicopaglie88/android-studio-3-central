@@ -36,6 +36,10 @@ import it.evoluzione.evo4.ui.theme.EvoTokens
  * e' un cerchietto verde SOPRA la barra, a destra (area Altro),
  * e apre il menu' di inserimento esistente (onQuickAdd) — dal
  * lotto 964 (T6-44) visibile SOLO nella scheda Altro.
+ * POSIZIONE (lotto 968, scheda n. 27): il «+» sta in FLUSSO sopra
+ * la barra (riga propria nella Column, stacco gapAboveBarDp),
+ * nell'area della pagina: mai un overlay ancorato al fondo, mai
+ * sovrapposto alla voce «Altro» della barra.
  * Icone piu' curate: Diario = ristorante, Dashboard = griglia.
  */
 @Composable
@@ -45,9 +49,39 @@ fun FloatingBottomBar(
     onNavigate: (String) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
-    Box(modifier.fillMaxWidth()) {
+    Column(modifier.fillMaxWidth()) {
+        // «+» SOPRA la barra (scheda n. 19 + posizione scheda
+        // n. 27, lotto 968): riga propria in flusso, lato destro,
+        // staccata dalla barra di gapAboveBarDp — fluttua
+        // nell'area della pagina, la voce «Altro» resta intera.
+        // Lotto 964 (E108/T6-44): reso SOLO nella scheda Altro —
+        // assente da Dashboard/Allenamento/Diario/Oggi (barPlusVisible).
+        if (barPlusVisible(selectedRoute)) {
+        val plus = barPlusSpec()
+        Box(
+            Modifier.fillMaxWidth()
+                .padding(end = plus.endMarginDp.dp, bottom = plus.gapAboveBarDp.dp),
+            contentAlignment = Alignment.CenterEnd,
+        ) {
+            Box(
+                Modifier.size(plus.diameterDp.dp)
+                    .shadow(6.dp, CircleShape)
+                    .clip(CircleShape)
+                    .background(EvoTokens.Primary)
+                    .clickable { onQuickAdd() },
+                contentAlignment = Alignment.Center,
+            ) {
+                androidx.compose.material3.Icon(
+                    Icons.Filled.Add,
+                    contentDescription = DashboardLogic.INSERT_LABEL,
+                    tint = EvoTokens.OnPrimary,
+                    modifier = Modifier.size(plus.iconSizeDp.dp),
+                )
+            }
+        }
+        }
         Column(
-            Modifier.fillMaxWidth().align(Alignment.BottomCenter)
+            Modifier.fillMaxWidth()
                 .background(EvoTokens.Surface)
                 .navigationBarsPadding(),
         ) {
@@ -123,30 +157,6 @@ fun FloatingBottomBar(
                     }
                 }
             }
-        }
-        // «+» SOPRA la barra (scheda n. 19): cerchietto verde a
-        // destra, area Altro; apre il menu' di inserimento esistente.
-        // Lotto 964 (E108/T6-44): reso SOLO nella scheda Altro —
-        // assente da Dashboard/Allenamento/Diario/Oggi (barPlusVisible).
-        if (barPlusVisible(selectedRoute)) {
-        val plus = barPlusSpec()
-        Box(
-            Modifier.align(Alignment.BottomEnd)
-                .padding(end = plus.endMarginDp.dp, bottom = plus.bottomOffsetDp.dp)
-                .size(plus.diameterDp.dp)
-                .shadow(6.dp, CircleShape)
-                .clip(CircleShape)
-                .background(EvoTokens.Primary)
-                .clickable { onQuickAdd() },
-            contentAlignment = Alignment.Center,
-        ) {
-            androidx.compose.material3.Icon(
-                Icons.Filled.Add,
-                contentDescription = DashboardLogic.INSERT_LABEL,
-                tint = EvoTokens.OnPrimary,
-                modifier = Modifier.size(plus.iconSizeDp.dp),
-            )
-        }
         }
     }
 }
