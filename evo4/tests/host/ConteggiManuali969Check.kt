@@ -7,6 +7,7 @@ import it.evoluzione.evo4.data.sync.ManualSessionSyncLogic
 import it.evoluzione.evo4.data.sync.WorkoutPullLogic
 import it.evoluzione.evo4.data.sync.WorkoutPullOutcome
 import it.evoluzione.evo4.data.sync.WorkoutPullResult
+import it.evoluzione.evo4.data.sync.WorkoutManualCountLogic
 import it.evoluzione.evo4.data.sync.WorkoutSyncLogic
 import it.evoluzione.evo4.ui.sessioni.EffortAnalysis
 import it.evoluzione.evo4.ui.sessioni.ManualSessionType
@@ -53,23 +54,23 @@ fun main() {
         "FUGA T6-45/2: countsMatch Room-only deve fallire con la riga manuale sul server")
 
     // (1b) VERDE: atteso corretto del conteggio manuale contate sul server.
-    val expected = WorkoutSyncLogic.expectedCounts(plans, sessions, 1)
+    val expected = WorkoutManualCountLogic.expectedCounts(plans, sessions, 1)
     ck(expected["workout_sessions"] == 3, "expectedCounts somma la riga manuale: $expected")
     ck(WorkoutSyncLogic.countsMatch(expected, actual), "verifica corretta: conteggi coincidenti")
-    ck(WorkoutSyncLogic.expectedCounts(plans, sessions, 0) == roomCounts, "zero manuali = atteso Room invariato")
-    ck(WorkoutSyncLogic.expectedCounts(plans, sessions, -3)["workout_sessions"] == 2, "conteggio manuale negativo clampato a 0")
-    ck(WorkoutSyncLogic.expectedCounts(roomCounts, 1) == expected, "overload mappa coerente con overload plans/sessions")
+    ck(WorkoutManualCountLogic.expectedCounts(plans, sessions, 0) == roomCounts, "zero manuali = atteso Room invariato")
+    ck(WorkoutManualCountLogic.expectedCounts(plans, sessions, -3)["workout_sessions"] == 2, "conteggio manuale negativo clampato a 0")
+    ck(WorkoutManualCountLogic.expectedCounts(roomCounts, 1) == expected, "overload mappa coerente con overload plans/sessions")
 
     // (1c) Richiesta di conteggio delle sole righe manuali: filtro sul
     // prefisso E107 preso da ManualSessionSyncLogic.NOTES_PREFIX.
     val cfg = NeonRestConfig(baseUrl = "https://example.test/rest", schema = "evoluzione", bearerToken = "jwt")
-    val manualReq = WorkoutSyncLogic.buildManualCountRequest(cfg)
+    val manualReq = WorkoutManualCountLogic.buildManualCountRequest(cfg)
     ck(manualReq != null && manualReq.method == "GET", "richiesta conteggio manuale GET")
     ck(manualReq!!.url == "https://example.test/rest/workout_sessions?select=*&notes=like.${ManualSessionSyncLogic.NOTES_PREFIX}%7C*",
         "URL filtro prefisso E107: ${manualReq.url}")
     ck(manualReq.headers["Prefer"] == "count=exact" && manualReq.headers["Range"] == "0-0",
         "header count=exact/Range come buildCountRequest: ${manualReq.headers}")
-    ck(WorkoutSyncLogic.buildManualCountRequest(NeonRestConfig(baseUrl = "https://example.test/rest", bearerToken = "")) == null,
+    ck(WorkoutManualCountLogic.buildManualCountRequest(NeonRestConfig(baseUrl = "https://example.test/rest", bearerToken = "")) == null,
         "senza JWT nessuna richiesta di conteggio manuale")
     ck(WorkoutSyncLogic.parseContentRangeTotal("0-0/1") == 1, "parse Content-Range del conteggio manuale")
 

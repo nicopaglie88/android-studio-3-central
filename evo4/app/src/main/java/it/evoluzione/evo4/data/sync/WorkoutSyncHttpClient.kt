@@ -61,12 +61,12 @@ class WorkoutSyncHttpClient(
     fun verifyCounts(expected: Map<String, Int>): Boolean {
         val config = configProvider()
         if (config.bearerToken.isBlank() || config.baseUrl.isBlank()) return false
-        val manualRequest = WorkoutSyncLogic.buildManualCountRequest(config) ?: return false
+        val manualRequest = WorkoutManualCountLogic.buildManualCountRequest(config) ?: return false
         val (manualStatus, _, manualHeaders) = poster.execute(manualRequest)
         if (manualStatus == null || manualStatus !in 200..299) return false
         val manualRows = WorkoutSyncLogic.parseContentRangeTotal(manualHeaders["content-range"])
             ?: return false
-        val adjusted = WorkoutSyncLogic.expectedCounts(expected, manualRows)
+        val adjusted = WorkoutManualCountLogic.expectedCounts(expected, manualRows)
         val actual = LinkedHashMap<String, Int?>()
         for (table in WorkoutSyncLogic.TABLES_IN_ORDER) {
             val request = WorkoutSyncLogic.buildCountRequest(config, table) ?: return false
