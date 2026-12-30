@@ -218,6 +218,12 @@ object Prefs {
             .putString(KEY_OPERATOR_LABEL, label.trim().take(40)).apply()
     }
 
+    /** Remote 3.32: la targhetta operatore e' di sessione (vedi PollService.closeSession). */
+    fun clearOperatorLabel(ctx: Context) {
+        ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
+            .remove(KEY_OPERATOR_LABEL).apply()
+    }
+
     /**
      * Cosa si sta facendo (Remote 3.29, Nicola 2026-12-30: es.
      * «Installazione EVO», «Collaudo YOGHI»): scorre sulla pillola

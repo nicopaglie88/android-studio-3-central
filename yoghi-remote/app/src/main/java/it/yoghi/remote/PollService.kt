@@ -662,6 +662,13 @@ class PollService : Service() {
         Prefs.clearAction(this)
         // Remote 3.29: nemmeno l'attivita' dichiarata.
         Prefs.clearActivity(this)
+        // Remote 3.32 (Nicola 2026-12-30 16:12): nemmeno il nome
+        // della chat operatrice — nel giro YOGHI-6 la pillola ha
+        // mostrato «Chat Remote» per tutto il collaudo della chat 6
+        // perche' la targhetta era rimasta dalla mia installazione.
+        // Un nome sbagliato e' peggio di nessun nome: ogni giro
+        // dichiara il suo, o la pillola non ne mostra nessuno.
+        Prefs.clearOperatorLabel(this)
         val svc = RemoteAccessibilityService.instance
         svc?.applyTapBlockState("OFF")
         val lockIt = sessionActive && !userTookControl
