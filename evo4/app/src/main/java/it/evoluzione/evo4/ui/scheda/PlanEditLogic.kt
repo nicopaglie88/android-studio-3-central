@@ -96,6 +96,36 @@ fun removeExercise(
  */
 fun planTapShouldActivate(plan: WorkoutPlanRecord): Boolean = !plan.isActive
 
+/**
+ * Lotto 983 (E122, scheda n. 38): bersaglio dello swipe orizzontale
+ * nella vista Schede — la scheda ADIACENTE a quella selezionata
+ * nell'ordine della lista (goNext = successiva, altrimenti
+ * precedente). Ai bordi STOP: nessun giro completo, ritorna null.
+ * Null anche con selezione assente/sconosciuta o meno di due schede.
+ * Lo swipe cambia SOLA la selezione (vista/modifica): l'attivazione
+ * resta il tap in lista (lotto 973) o «Rendi attiva» — semantica
+ * dichiarata nel manifesto 983.
+ */
+fun swipePlanTargetId(plans: List<WorkoutPlanRecord>, selectedId: String?, goNext: Boolean): String? {
+    if (plans.size < 2 || selectedId == null) return null
+    val index = plans.indexOfFirst { it.id == selectedId }
+    if (index < 0) return null
+    val target = if (goNext) index + 1 else index - 1
+    return plans.getOrNull(target)?.id
+}
+
+/**
+ * Lotto 983: mappa del trascinamento orizzontale alla direzione —
+ * dx negativo (swipe verso sinistra) = scheda successiva (true),
+ * dx positivo = precedente (false); sotto la soglia nessun cambio
+ * (null), a protezione dei tocchi incerti.
+ */
+fun swipeGoNextForDrag(totalDxPx: Float, thresholdPx: Float): Boolean? = when {
+    totalDxPx <= -thresholdPx -> true
+    totalDxPx >= thresholdPx -> false
+    else -> null
+}
+
 fun activateOnly(plans: List<WorkoutPlanRecord>, planId: String, nowIso: String): List<WorkoutPlanRecord> =
     plans.mapNotNull { plan ->
         val shouldBeActive = plan.id == planId

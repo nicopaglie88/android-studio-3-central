@@ -2,6 +2,7 @@ package it.evoluzione.evo4.ui.scheda
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -14,6 +15,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import it.evoluzione.evo4.ui.theme.AppDensity
@@ -192,8 +195,41 @@ fun PlanEditScreen(
                 // Lotto 913 (E95): intestazione esplicita della sezione di
                 // modifica — giornate ed esercizi qui sotto sono quelli di
                 // QUESTA scheda (scelta con «Modifica» in lista o col tocco).
+                // Lotto 983 (E122, scheda n. 38): SWIPE orizzontale sulla
+                // sezione di dettaglio (intestazione + giornate) per
+                // passare alla scheda adiacente senza tornare all'elenco.
+                // Semantica nel manifesto 983: sinistra = successiva,
+                // destra = precedente, STOP ai bordi, sola SELEZIONE
+                // (mai attivazione), soglia 48 dp. Il rilevatore sta
+                // solo qui: niente campi di testo ne' tap prolungati in
+                // questa sezione (eliminazioni a due tap), lo scroll
+                // verticale resta alla colonna esterna.
+                val swipeThresholdPx = with(LocalDensity.current) { 48.dp.toPx() }
+                Column(
+                    Modifier.fillMaxWidth().pointerInput(selected.id, state.plans.map { it.id }) {
+                        var totalDx = 0f
+                        detectHorizontalDragGestures(
+                            onDragStart = { totalDx = 0f },
+                            onDragEnd = {
+                                val goNext = swipeGoNextForDrag(totalDx, swipeThresholdPx)
+                                if (goNext != null) {
+                                    val target = swipePlanTargetId(state.plans, selected.id, goNext)
+                                    if (target != null) onSelect(target)
+                                }
+                                totalDx = 0f
+                            },
+                            onDragCancel = { totalDx = 0f },
+                            onHorizontalDrag = { _, dragAmount -> totalDx += dragAmount },
+                        )
+                    },
+                    verticalArrangement = Arrangement.spacedBy(AppDensity.CARD_SPACING_DP.dp),
+                ) {
                 Text("Modifica «${selected.name}»", style = MaterialTheme.typography.titleMedium,
                     color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
+                if (state.plans.size > 1) {
+                    Text("Scorri a sinistra o destra per passare a un'altra scheda",
+                        style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
+                }
                 if (!selected.isActive) {
                     Text("Rendi attiva «${selected.name}»", style = MaterialTheme.typography.bodyMedium,
                         color = EvoTokens.Primary, fontWeight = FontWeight.Bold,
@@ -246,6 +282,7 @@ fun PlanEditScreen(
                         }
                     }
                 }
+                } // fine sezione dettaglio con swipe (lotto 983)
                 Column(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.Surface).padding(AppDensity.CARD_PADDING_DP.dp),
                 ) {
