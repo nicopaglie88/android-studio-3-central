@@ -38,6 +38,8 @@ fun PlanEditScreen(
         { _, _, _, _, _, _ -> },
     onRemoveExercise: (dayPosition: Int, exercisePosition: Int) -> Unit = { _, _ -> },
     onSetActive: () -> Unit = {},
+    /** Lotto 973 (scheda n. 31): tap sulla card di una scheda non attiva = attivala. */
+    onActivatePlan: (String) -> Unit = {},
     /** Import da PDF (lotto 495): byte del file scelto + nome suggerito. */
     onImportPdf: (ByteArray, String) -> Unit = { _, _ -> },
     /** Eliminazione scheda selezionata (lotto 533). */
@@ -120,7 +122,14 @@ fun PlanEditScreen(
                 Column(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp))
                         .background(if (isSelected) EvoTokens.SurfaceAlt else EvoTokens.Surface)
-                        .clickable { onSelect(plan.id) }.padding(AppDensity.CARD_PADDING_DP.dp),
+                        // Lotto 973 (scheda n. 31): il tap sulla card
+                        // SELEZIONA e, se la scheda non e' l'attiva,
+                        // la ATTIVA (unica attiva: activateOnly) —
+                        // decisione pura in planTapShouldActivate.
+                        .clickable {
+                            onSelect(plan.id)
+                            if (planTapShouldActivate(plan)) onActivatePlan(plan.id)
+                        }.padding(AppDensity.CARD_PADDING_DP.dp),
                 ) {
                     Text(plan.name + if (plan.isActive) " · attiva" else "",
                         style = MaterialTheme.typography.titleMedium, color = EvoTokens.Silver, fontWeight = FontWeight.Bold)

@@ -1455,6 +1455,7 @@ class MainActivity : ComponentActivity() {
                             },
                             onRemoveExercise = { dayPos, exPos -> planEditViewModel.removeExercise(dayPos, exPos) },
                             onSetActive = { planEditViewModel.setActive() },
+                            onActivatePlan = { planEditViewModel.setActiveById(it) },
                             onImportPdf = { bytes, name -> planEditViewModel.importPdf(bytes, name) },
                             onDeletePlan = { planEditViewModel.deleteSelected() },
                             onDeletePlanById = { planId -> planEditViewModel.deletePlanById(planId) },

@@ -81,7 +81,8 @@ fun AllenamentoScreen(
             Text("Allenamento", style = MaterialTheme.typography.headlineSmall.copy(fontSize = AppDensity.SCREEN_TITLE_SP.sp),
                 color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
             // Lotto 729 (E40-b): le sezioni secondarie (altre giornate,
-            // ultime sedute, gestione) stanno dietro «Altro ›» in fondo:
+            // ultime sedute) stanno dietro «Altro ›» in fondo (la
+            // gestione schede e' diretta sotto i quadrati, lotto 973):
             // in facciata restano solo ripresa, quadrati e proposta.
             var showMore by remember { mutableStateOf(false) }
             // Lotto 822 (E75, segnalazione Nicola 08:04): orologio da
@@ -175,6 +176,17 @@ fun AllenamentoScreen(
                     }
                 }
             }
+            // Lotto 973 (scheda n. 34): accesso DIRETTO alla gestione
+            // schede — piccolo, subito sotto i tre quadrati, sempre
+            // visibile (richiesta originaria di Nicola 2026-12-29
+            // 11:39). Prima stava SOLO dentro «Tutti gli allenamenti»
+            // espanso, in fondo alla pagina (lotto 729): SPOSTATO
+            // qui, non duplicato (dichiarato nel manifesto, R19).
+            Text("Gestione schede esercizi ›",
+                style = MaterialTheme.typography.bodyMedium.copy(fontSize = AppDensity.BODY_SP.sp), color = EvoTokens.Primary,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.fillMaxWidth().clickable { onEditPlans() }.padding(vertical = 6.dp),
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center)
             if (manualControl != null) {
                 val liveLines = it.evoluzione.evo4.ui.sessioni.liveSessionLines(
                     manualControl, liveNowSec)
@@ -627,21 +639,16 @@ fun AllenamentoScreen(
             }
             // Lotto 729 (E40-b): UNA voce «Altro ›» in fondo apre le
             // sezioni secondarie (altre giornate, ultime sedute,
-            // gestione); «Nascondi ‹» le richiude. Nulla è rimosso:
-            // la gestione resta a un tocco in più dal fondo pagina.
+            // gestione schede, che dal lotto 973 sta in accesso
+            // diretto sotto i quadrati); «Nascondi ‹» le richiude.
             Text(if (showMore) "Nascondi ‹" else "Tutti gli allenamenti ›",
                 style = MaterialTheme.typography.bodyMedium.copy(fontSize = AppDensity.BODY_SP.sp), color = EvoTokens.Primary,
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.fillMaxWidth().clickable { showMore = !showMore }.padding(vertical = 10.dp),
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-            if (showMore) {
-                // In fondo, piccola: la gestione esce dal percorso palestra.
-                Text("Gestione: Schede e esercizi ›",
-                    style = MaterialTheme.typography.bodyMedium.copy(fontSize = AppDensity.BODY_SP.sp), color = EvoTokens.SilverDim,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.fillMaxWidth().clickable { onEditPlans() }.padding(vertical = 10.dp),
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-            }
+            // Lotto 973 (scheda n. 34): la voce «Gestione schede»
+            // NON sta piu' qui dentro l'espanso — e' SPOSTATA in
+            // accesso diretto sotto i tre quadrati (v. sopra).
         }
     }
 }

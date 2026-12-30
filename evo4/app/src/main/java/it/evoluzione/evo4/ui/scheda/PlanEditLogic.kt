@@ -87,6 +87,15 @@ fun removeExercise(
  * cambiate (da persistere), cosi' non esistono mai due attive insieme.
  * Id sconosciuto o gia' unica attiva = lista vuota (nessuna scrittura).
  */
+/**
+ * Lotto 973 (scheda n. 31): il TAP sulla card di una scheda in lista
+ * la ATTIVA se non e' gia' l'attiva (e disattiva l'attuale, via
+ * [activateOnly]); sulla scheda gia' attiva il tap resta la sola
+ * selezione per la modifica. Decisione pura del gesto, qui, cosi'
+ * la schermata non la reimplementa.
+ */
+fun planTapShouldActivate(plan: WorkoutPlanRecord): Boolean = !plan.isActive
+
 fun activateOnly(plans: List<WorkoutPlanRecord>, planId: String, nowIso: String): List<WorkoutPlanRecord> =
     plans.mapNotNull { plan ->
         val shouldBeActive = plan.id == planId

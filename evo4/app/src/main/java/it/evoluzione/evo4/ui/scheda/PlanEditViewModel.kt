@@ -141,4 +141,16 @@ class PlanEditViewModel(private val repository: EvoRepository) : ViewModel() {
             load(selected.id)
         }
     }
+
+    /** Lotto 973 (scheda n. 31): attivazione col TAP sulla card della
+     *  scheda in lista — attiva [planId] (unica attiva) e la seleziona. */
+    fun setActiveById(planId: String) {
+        val current = _state.value ?: return
+        if (current.plans.none { it.id == planId }) return
+        viewModelScope.launch {
+            activateOnly(current.plans, planId, Instant.now().toString())
+                .forEach { repository.savePlan(it) }
+            load(planId)
+        }
+    }
 }
