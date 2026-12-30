@@ -1,5 +1,6 @@
 package it.yoghi.control
 
+import android.content.Context
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -20,24 +21,41 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Button
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import it.yoghi.control.core.AggiornamentiLogic
+import it.yoghi.control.core.CaricamentoController
+import it.yoghi.control.core.CoreLogic
+import it.yoghi.control.core.DatiLetti
+import it.yoghi.control.core.EsitoPassoSessione
 import it.yoghi.control.core.Fascia
+import it.yoghi.control.core.PresidiLogic
+import it.yoghi.control.core.SessioneFlow
+import it.yoghi.control.core.SessioneStore
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 // YOGHI — struttura di navigazione (lotti L2b/L2/L4, costruzione in corso).
 // Regole applicate:
@@ -47,9 +65,17 @@ import it.yoghi.control.core.Fascia
 // - Insets di sistema SEMPRE al contenitore radice (targetSdk 35+ edge-to-edge).
 // - LED onesti: finché una fonte vera non è collegata, il LED è GRIGIO
 //   («stato non ancora letto») — mai verde/rosso dipinti (SPECIFICHE §8, semantica R1).
-// Codice scritto, NON compilato: la compilazione è affidata alla prima build CI (L0).
+// Base compilata in CI verde run #1 (L0, 10:22); le aggiunte successive
+// (presentazione L2/L4) sono codice scritto, compilazione alla prossima build CI.
 
-private enum class Schermata { HOME, REMOTE, AGGIORNAMENTI, PRESIDI, SVILUPPATORE }
+private enum class Schermata { HOME, REMOTE, AGGIORNAMENTI, PRESIDI, SVILUPPATORE, ACCESSO }
+
+/** Versioni installate lette da PackageManager: packageName → versionCode (assente = non installata). */
+private fun versioniInstallate(context: Context, packages: List<String>): Map<String, Long> =
+    packages.mapNotNull { pkg ->
+        runCatching { context.packageManager.getPackageInfo(pkg, 0).longVersionCode }
+            .getOrNull()?.let { pkg to it }
+    }.toMap()
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -72,6 +98,40 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun YoghiApp() {
     var schermata by remember { mutableStateOf(Schermata.HOME) }
+    // L1 collegato (giro 11:11): sessione propria YOGHI → trasporto → parser → UI.
+    val context = LocalContext.current
+    val controller = remember { CaricamentoController(SessioneStore(context)) }
+    val scope = rememberCoroutineScope()
+    var dati by remember { mutableStateOf<DatiLetti?>(null) }
+    var caricamento by remember { mutableStateOf(false) }
+    var testoAccesso by remember { mutableStateOf<String?>(null) }
+
+    fun ricarica() {
+        if (caricamento) return
+        caricamento = true
+        scope.launch {
+            dati = withContext(Dispatchers.IO) { controller.carica(System.currentTimeMillis()) }
+            caricamento = false
+        }
+    }
+    LaunchedEffect(Unit) { ricarica() }
+
+    val nowMs = System.currentTimeMillis()
+    val righeAggiornamenti = remember(dati) {
+        dati?.manifesto?.let { mf ->
+            AggiornamentiLogic.righeDaManifesto(
+                mf,
+                versioniInstallate(context, mf.apps.map { it.packageName }),
+                nowMs,
+            )
+        } ?: emptyList()
+    }
+    val manifestoFresco = dati?.manifesto?.let {
+        CoreLogic.cachePuoDichiarareAggiornato(it.generatedAtEpochMs, nowMs)
+    } ?: false
+    val righePresidi = remember(dati) {
+        dati?.presidi?.let { PresidiLogic.righe(it, nowMs) } ?: emptyList()
+    }
     Scaffold(
         bottomBar = {
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -109,22 +169,65 @@ private fun YoghiApp() {
                 .padding(16.dp)
         ) {
             when (schermata) {
-                Schermata.HOME -> HomeCruscotto(onOpen = { schermata = it })
+                Schermata.HOME -> HomeCruscotto(
+                    onOpen = { schermata = it },
+                    fasciaAggiornamenti = when {
+                        dati?.manifesto == null -> Fascia.GRIGIO
+                        righeAggiornamenti.any {
+                            it.stato == CoreLogic.StatoAggiornamento.DISPONIBILE
+                        } -> Fascia.AMBRA
+                        manifestoFresco -> Fascia.VERDE
+                        else -> Fascia.GRIGIO
+                    },
+                    testoAggiornamenti = when {
+                        caricamento && dati == null -> "Lettura in corso…"
+                        dati?.manifesto == null -> dati?.testoAggiornamenti ?: "Stato non ancora letto"
+                        else -> AggiornamentiLogic.testoSintesi(
+                            AggiornamentiLogic.sintesi(righeAggiornamenti, manifestoFresco)
+                        )
+                    },
+                    fasciaPresidi = PresidiLogic.fasciaHome(righePresidi),
+                    testoPresidi = when {
+                        dati?.presidi == null -> dati?.testoPresidi ?: "Stato non ancora letto"
+                        else -> PresidiLogic.testoSintesi(PresidiLogic.sintesi(righePresidi))
+                    },
+                    serveAccesso = dati?.serveAccesso == true,
+                    onAccesso = { schermata = Schermata.ACCESSO },
+                )
                 Schermata.REMOTE -> TestoFonteNonCollegata(
                     "Yoghi Remote",
                     "Stato da /presidi (Guardia: ultimo contatto e fascia) finché il canale locale L-EXT4 non è consegnato; schermata completa a canale presente (SPECIFICHE §8)."
                 )
-                Schermata.AGGIORNAMENTI -> TestoFonteNonCollegata(
-                    "Aggiornamenti",
-                    "Elenco dal manifesto GET /aggiornamenti (L-EXT1 attivo); collegamento lettura in costruzione (L2). Nessun dato mostrato finché non è letto dalla fonte."
+                Schermata.AGGIORNAMENTI -> SchermataAggiornamenti(
+                    righe = righeAggiornamenti,
+                    manifestoFresco = manifestoFresco,
+                    testoLettura = dati?.testoAggiornamenti ?: "Lettura non ancora eseguita",
                 )
-                Schermata.PRESIDI -> TestoFonteNonCollegata(
-                    "Presidi",
-                    "Voci da GET /presidi (L-EXT2 attivo); collegamento lettura in costruzione (L4). Nessun dato mostrato finché non è letto dalla fonte."
+                Schermata.PRESIDI -> SchermataPresidi(
+                    righe = righePresidi,
+                    testoLettura = dati?.testoPresidi ?: "Lettura non ancora eseguita",
                 )
                 Schermata.SVILUPPATORE -> TestoFonteNonCollegata(
                     "Sviluppatore",
                     "Accesso PIN/biometria e tab per sistema: lotto L5. Nessuna funzione attiva in questa build di costruzione."
+                )
+                Schermata.ACCESSO -> SchermataAccesso(
+                    testoEsito = testoAccesso,
+                    inCorso = caricamento,
+                    onAccedi = { email, password ->
+                        caricamento = true
+                        scope.launch {
+                            val esito = withContext(Dispatchers.IO) {
+                                controller.accedi(email, password, System.currentTimeMillis())
+                            }
+                            testoAccesso = SessioneFlow.testoEsito(esito)
+                            caricamento = false
+                            if (esito is EsitoPassoSessione.SessionePronta) {
+                                schermata = Schermata.AGGIORNAMENTI
+                                ricarica()
+                            }
+                        }
+                    },
                 )
             }
         }
@@ -168,12 +271,126 @@ private fun Quadrone(nome: String, statoTesto: String, fascia: Fascia, onClick: 
 }
 
 @Composable
-private fun HomeCruscotto(onOpen: (Schermata) -> Unit) {
+private fun HomeCruscotto(
+    onOpen: (Schermata) -> Unit,
+    fasciaAggiornamenti: Fascia,
+    testoAggiornamenti: String,
+    fasciaPresidi: Fascia,
+    testoPresidi: String,
+    serveAccesso: Boolean,
+    onAccesso: () -> Unit,
+) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         // Componenti v1 (SPECIFICHE §8): elenco estendibile come il registro app.
+        // Remote resta GRIGIO dichiarato: la sua fascia vera (Guardia) è nelle
+        // righe Presidi finché L-EXT4 non è consegnato — mai un LED dipinto.
         Quadrone("Yoghi Remote", "Stato non ancora letto", Fascia.GRIGIO) { onOpen(Schermata.REMOTE) }
-        Quadrone("Aggiornamenti", "Stato non ancora letto", Fascia.GRIGIO) { onOpen(Schermata.AGGIORNAMENTI) }
-        Quadrone("Presidi", "Stato non ancora letto", Fascia.GRIGIO) { onOpen(Schermata.PRESIDI) }
+        Quadrone("Aggiornamenti", testoAggiornamenti, fasciaAggiornamenti) { onOpen(Schermata.AGGIORNAMENTI) }
+        Quadrone("Presidi", testoPresidi, fasciaPresidi) { onOpen(Schermata.PRESIDI) }
+        if (serveAccesso) {
+            Button(onClick = onAccesso, modifier = Modifier.fillMaxWidth()) {
+                Text("Accedi per leggere i dati")
+            }
+        }
+    }
+}
+
+/**
+ * L1 · Schermata di accesso YOGHI — sessione PROPRIA dell'app (sandbox
+ * per-app: non legge quella di EVO), stesso account e stesso pattern EVO.
+ * La password vive solo nel campo e nella richiesta: mai salvata, mai in log.
+ */
+@Composable
+private fun SchermataAccesso(
+    testoEsito: String?,
+    inCorso: Boolean,
+    onAccedi: (String, String) -> Unit,
+) {
+    var email by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("Accesso", style = MaterialTheme.typography.headlineSmall)
+        Text(
+            "Account di Nicola (stesso di EVO). La sessione resta solo in questa app.",
+            color = Color.Gray,
+        )
+        OutlinedTextField(
+            value = email,
+            onValueChange = { email = it },
+            label = { Text("Email") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        OutlinedTextField(
+            value = password,
+            onValueChange = { password = it },
+            label = { Text("Password") },
+            singleLine = true,
+            visualTransformation = PasswordVisualTransformation(),
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Button(
+            onClick = { onAccedi(email, password) },
+            enabled = !inCorso && email.contains("@") && password.isNotEmpty(),
+            modifier = Modifier.fillMaxWidth(),
+        ) { Text(if (inCorso) "Accesso in corso…" else "Accedi") }
+        if (testoEsito != null) Text(testoEsito)
+    }
+}
+
+/**
+ * L2 · Aggiornamenti — presentazione collegata ad AggiornamentiLogic, con
+ * righe dal client L1 (manifesto + versioni installate da PackageManager).
+ * Senza manifesto letto la sintesi resta «Stato non verificabile» (mai
+ * «Tutto aggiornato» a vuoto); il testo di lettura dichiara l'esito vero.
+ * Il pulsante «Aggiorna» NON è ancora disegnato: la sua azione resta
+ * inattiva finché L-EXT4 (canale locale Remote) non è consegnato (D3).
+ */
+@Composable
+private fun SchermataAggiornamenti(
+    righe: List<AggiornamentiLogic.RigaAggiornamento>,
+    manifestoFresco: Boolean,
+    testoLettura: String,
+) {
+    val sintesi = AggiornamentiLogic.sintesi(righe, manifestoFresco)
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("Aggiornamenti", style = MaterialTheme.typography.headlineSmall)
+        Text(AggiornamentiLogic.testoSintesi(sintesi))
+        Text(
+            "Fonte: manifesto GET /aggiornamenti (L-EXT1 attivo lato canale). $testoLettura.",
+            color = Color.Gray
+        )
+        righe.forEach { riga ->
+            Quadrone(riga.displayName, riga.testoVersioni ?: "Versione non leggibile", riga.fascia) {}
+        }
+    }
+}
+
+/**
+ * L4 · Presidi — presentazione collegata a PresidiLogic, con righe dal
+ * client L1 (PresidiParser + PresidiLogic.righe). Senza lettura la sintesi
+ * resta «Stato non verificabile», mai «Tutto in regola» a vuoto.
+ */
+@Composable
+private fun SchermataPresidi(
+    righe: List<PresidiLogic.RigaPresidio>,
+    testoLettura: String,
+) {
+    val sintesi = PresidiLogic.sintesi(righe)
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("Presidi", style = MaterialTheme.typography.headlineSmall)
+        Text(PresidiLogic.testoSintesi(sintesi))
+        Text(
+            "Fonte: GET /presidi (L-EXT2 attivo lato canale). $testoLettura.",
+            color = Color.Gray
+        )
+        righe.forEach { riga ->
+            Quadrone(
+                riga.titolo,
+                listOfNotNull(riga.dettaglio, riga.testoScadenza).joinToString(" · "),
+                riga.fascia
+            ) {}
+        }
     }
 }
 

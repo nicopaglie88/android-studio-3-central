@@ -1,0 +1,105 @@
+package it.yoghi.control.core
+
+// L4 · Presidi — logica PURA di presentazione (niente Android, niente rete):
+// trasforma le voci di GET /presidi (già parsate da PresidiParser) nelle righe,
+// nella sintesi in parole e nel badge fissati da R1 (chat 4) e SPECIFICHE §3/§8.
+// Presentazione R1: sintesi in parole in testa; pallino MAI da solo
+// (nome+dettaglio+scadenza in parole); righe NON toccabili; grigio = non
+// leggibile, distinto da rosso. Onestà: con voci non leggibili la sintesi NON
+// dichiara «tutto in regola»; senza voci non dichiara nulla.
+
+object PresidiLogic {
+
+    /** Riga pronta per la UI: la UI disegna, non decide. */
+    data class RigaPresidio(
+        val chiave: String,
+        val titolo: String,
+        val dettaglio: String,
+        val fascia: Fascia,
+        /** Scadenza in parole («scade tra 3 giorni» / «scaduta da 1 giorno»); null se la voce non ha scadenza. */
+        val testoScadenza: String?,
+    )
+
+    /** Sintesi in parole in testa alla sezione (R1). */
+    sealed interface Sintesi {
+        data object InRegola : Sintesi
+        /** Almeno un rosso o un ambra: i conteggi vanno detti, non nascosti. */
+        data class Attenzione(val rossi: Int, val ambra: Int) : Sintesi
+        /** Tutte le voci lette sono in regola ma alcune non sono leggibili. */
+        data class Parziale(val nonLeggibili: Int) : Sintesi
+        /** Nessuna voce, o tutte non leggibili: mai «in regola» a vuoto. */
+        data object NonVerificabile : Sintesi
+    }
+
+    fun righe(presidi: List<Presidio>, nowEpochMs: Long): List<RigaPresidio> =
+        presidi.map { p ->
+            RigaPresidio(
+                chiave = p.chiave,
+                titolo = p.titolo,
+                dettaglio = p.dettaglio,
+                fascia = p.fascia,
+                testoScadenza = p.scadenzaAtEpochMs?.let { testoScadenza(it, nowEpochMs) },
+            )
+        }
+
+    fun sintesi(righe: List<RigaPresidio>): Sintesi {
+        if (righe.isEmpty()) return Sintesi.NonVerificabile
+        val rossi = righe.count { it.fascia == Fascia.ROSSO }
+        val ambra = righe.count { it.fascia == Fascia.AMBRA }
+        val grigi = righe.count { it.fascia == Fascia.GRIGIO }
+        return when {
+            rossi > 0 || ambra > 0 -> Sintesi.Attenzione(rossi, ambra)
+            grigi == righe.size -> Sintesi.NonVerificabile
+            grigi > 0 -> Sintesi.Parziale(grigi)
+            else -> Sintesi.InRegola
+        }
+    }
+
+    fun testoSintesi(s: Sintesi): String = when (s) {
+        Sintesi.InRegola -> "Tutto in regola"
+        is Sintesi.Attenzione -> buildString {
+            append("Da controllare: ")
+            val parti = mutableListOf<String>()
+            if (s.rossi > 0) parti += "${s.rossi} in rosso"
+            if (s.ambra > 0) parti += "${s.ambra} in ambra"
+            append(parti.joinToString(", "))
+        }
+        is Sintesi.Parziale -> "In regola, ma ${s.nonLeggibili} non leggibili"
+        Sintesi.NonVerificabile -> "Stato non verificabile"
+    }
+
+    /**
+     * Badge numerico su Presidi (home e barra): solo rossi e ambra IN SCADENZA
+     * (SPECIFICHE §0/§8: «Badge su Presidi solo per rossi/ambra in scadenza»).
+     * Un rosso di stato vivo senza scadenza non gonfia il badge: resta visibile
+     * nella sintesi e nel LED, non nel conteggio scadenze.
+     */
+    fun conteggioBadge(righe: List<RigaPresidio>): Int =
+        righe.count { it.testoScadenza != null && (it.fascia == Fascia.ROSSO || it.fascia == Fascia.AMBRA) }
+
+    /** LED del quadrone Presidi in home: il peggiore stato leggibile; tutto grigio/vuoto = GRIGIO. */
+    fun fasciaHome(righe: List<RigaPresidio>): Fascia = when {
+        righe.any { it.fascia == Fascia.ROSSO } -> Fascia.ROSSO
+        righe.any { it.fascia == Fascia.AMBRA } -> Fascia.AMBRA
+        righe.isNotEmpty() && righe.all { it.fascia == Fascia.GRIGIO } -> Fascia.GRIGIO
+        righe.isEmpty() -> Fascia.GRIGIO
+        else -> Fascia.VERDE
+    }
+
+    /** Scadenza in parole, mai una data grezza da sola (R1). */
+    fun testoScadenza(scadenzaAtEpochMs: Long, nowEpochMs: Long): String {
+        val deltaMs = scadenzaAtEpochMs - nowEpochMs
+        val giorni = deltaMs / CoreLogic.GIORNO_MS
+        val ore = deltaMs / 3_600_000L
+        return when {
+            deltaMs < 0 -> {
+                val g = -giorni
+                if (g >= 1) "scaduta da $g ${if (g == 1L) "giorno" else "giorni"}"
+                else "scaduta da ${-ore} ${if (-ore == 1L) "ora" else "ore"}"
+            }
+            giorni >= 1 -> "scade tra $giorni ${if (giorni == 1L) "giorno" else "giorni"}"
+            ore >= 1 -> "scade tra $ore ${if (ore == 1L) "ora" else "ore"}"
+            else -> "scade tra meno di un'ora"
+        }
+    }
+}
