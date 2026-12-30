@@ -616,17 +616,26 @@ class PollService : Service() {
         // maschera diventa NERA con la sola pillola «Yoghi attivo»
         // accesa — il telefono sembra spento, ma Nicola sa che Yoghi
         // sta lavorando; le uscite dalla pillola restano le stesse.
-        // Qualsiasi comando vero riaccende subito lo schermo normale;
-        // per gli screenshot il servizio solleva il nero solo per la
+        // Per gli screenshot il servizio solleva il nero solo per la
         // cattura e si tiene una grazia (darkHoldUntilMs) cosi' la
         // riconciliazione non ribuia a meta' scatto.
+        // Remote 3.28 — NERO FISSO (Nicola 2026-12-30 15:05): una
+        // volta entrato (darkLatched) il nero NON si solleva piu' ai
+        // comandi — la soglia di 5 s e' piu' corta della pausa
+        // naturale tra un comando e il successivo e il va-e-vieni
+        // sembrava casuale (misurato: 12 accensioni in ~2 min). Sotto
+        // il nero il lavoro continua identico; il nero si solleva
+        // solo per: catture (grazia), consensi/azione richiesta
+        // (gate qui sopra), presa di controllo di Nicola, e la sua
+        // SBIRCIATA (tocco breve sulla pillola: peekUntilMs, 10 s).
         val darkWant = want == "FULL" && sessionActive && !userTookControl &&
             !InstallBridge.pendingUserAction &&
             Prefs.actionText(this).isEmpty() &&
             Prefs.isDarkScreenEnabled(this) &&
             DeviceStatus.isScreenOn(this) &&
-            now - lastRealCommandAt > DARK_IDLE_MS &&
-            now > svc.darkHoldUntilMs
+            (svc.darkLatched || now - lastRealCommandAt > DARK_IDLE_MS) &&
+            now > svc.darkHoldUntilMs &&
+            now > svc.peekUntilMs
         if (darkWant != svc.darkMode) {
             val ok = svc.applyDarkMode(darkWant)
             Prefs.logEvent(

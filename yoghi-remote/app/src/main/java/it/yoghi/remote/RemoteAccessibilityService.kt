@@ -43,6 +43,9 @@ class RemoteAccessibilityService : AccessibilityService() {
         @Volatile
         var instance: RemoteAccessibilityService? = null
 
+        // Durata della sbirciata di Nicola sulla pillola (Remote 3.28).
+        const val PEEK_MS = 10_000L
+
         // Pacchetti di sistema le cui finestre possono contenere un
         // consenso per Nicola (euristica consensi, Remote 3.27).
         private val CONSENT_WATCH_PACKAGES = setOf(
@@ -143,6 +146,21 @@ class RemoteAccessibilityService : AccessibilityService() {
     @Volatile
     var darkChangedAtMs: Long = 0L
 
+    // --- Remote 3.28: NERO FISSO + SBIRCIATA (Nicola 2026-12-30
+    // 15:05) --- Una volta entrato, il nero resta agganciato fino a
+    // fine sessione (darkLatched): i comandi dell'operatore NON lo
+    // sollevano piu' — sotto il nero il lavoro continua identico
+    // (canale accessibilita'), si solleva solo per le catture
+    // (grazia), per i consensi e per la sbirciata. La SBIRCIATA:
+    // tocco breve di Nicola sulla pillola -> peekUntilMs = ora +
+    // PEEK_MS, il nero si solleva per 10 s e poi torna da solo;
+    // NON e' un'uscita (le uscite restano pressione 3 s e swipe).
+    @Volatile
+    var darkLatched: Boolean = false
+
+    @Volatile
+    var peekUntilMs: Long = 0L
+
     private var blockRoot: FrameLayout? = null
     private var blockFrameView: View? = null
     private var blockPill: FrameLayout? = null
@@ -235,6 +253,8 @@ class RemoteAccessibilityService : AccessibilityService() {
         pillShownText = ""
         consentPassthrough = false
         darkMode = false
+        darkLatched = false
+        peekUntilMs = 0L
         darkShiftTicks = 0
     }
 
@@ -262,6 +282,13 @@ class RemoteAccessibilityService : AccessibilityService() {
      */
     private fun buildPill(full: Boolean): FrameLayout {
         val pill = FrameLayout(this)
+        // Remote 3.28: pillola cliccabile via accessibilita' — un
+        // ACTION_CLICK sulla pillola vale come il tocco breve fisico
+        // (sbirciata), cosi' la via e' provabile anche da remoto.
+        // I tocchi fisici passano dal listener di attachPillExit,
+        // che li consuma: niente doppia attivazione.
+        pill.isClickable = true
+        pill.setOnClickListener { requestPeek() }
         pill.background = GradientDrawable().apply {
             setColor(Color.argb(222, 14, 16, 22))
             cornerRadius = dpF(24f)
@@ -383,7 +410,14 @@ class RemoteAccessibilityService : AccessibilityService() {
                     // Remote 3.21: soglie allargate (Nicola 2026-12-30
                     // 08:18: «lo swipe non funziona» — 40% in 800 ms
                     // era troppo fiscale): 25% della pillola in 1200 ms.
-                    if (dx >= pill.width * 0.25f && dt <= 1200) userExitOnMain()
+                    if (dx >= pill.width * 0.25f && dt <= 1200) {
+                        userExitOnMain()
+                    } else if (dt < 350 && kotlin.math.abs(dx) < dpI(24)) {
+                        // Remote 3.28: tocco breve e quasi fermo =
+                        // sbirciata (solo a Display spento; fuori
+                        // dal nero requestPeek non fa nulla).
+                        requestPeek()
+                    }
                     true
                 }
                 android.view.MotionEvent.ACTION_CANCEL -> {
@@ -536,6 +570,19 @@ class RemoteAccessibilityService : AccessibilityService() {
     }
 
     /**
+     * Sbirciata di Nicola (Remote 3.28): a Display spento, un tocco
+     * breve sulla pillola solleva il nero per PEEK_MS (10 s) e poi
+     * il nero torna da solo — Nicola vede cosa succede e se Yoghi
+     * sta lavorando, senza uscire dalla sessione. Fuori dal nero
+     * non fa nulla. Registrata in scatola nera.
+     */
+    fun requestPeek() {
+        if (!darkMode) return
+        peekUntilMs = System.currentTimeMillis() + PEEK_MS
+        Prefs.logEvent(this, "sbirciata di Nicola: nero sollevato per 10 s")
+    }
+
+    /**
      * Display spento ON/OFF sulla maschera FULL esistente (Remote
      * 3.21): ON = radice NERA opaca e cornice spenta, resta accesa
      * solo la pillola con le sue uscite; OFF = velo e cornice normali.
@@ -576,7 +623,12 @@ class RemoteAccessibilityService : AccessibilityService() {
             }
             darkMode = on
             darkChangedAtMs = System.currentTimeMillis()
-            if (on) darkShiftTicks = 0
+            if (on) {
+                darkShiftTicks = 0
+                // Remote 3.28: il nero, una volta entrato, resta
+                // agganciato fino a fine sessione (vedi darkLatched).
+                darkLatched = true
+            }
             true
         } catch (t: Throwable) {
             lastTapBlockError =
