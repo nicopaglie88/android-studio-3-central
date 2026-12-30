@@ -38,10 +38,14 @@ object PresidiParser {
                     titolo = v.optString("titolo").ifBlank { chiave },
                     dettaglio = v.optString("dettaglio"),
                     fascia = parseFascia(v.optString("fascia")),
+                    // L-PRESIDI-NULL: JSON null NON e una scadenza: optLong su
+                    // null vale 0 (epoca 1970) e has() resta vero -> le righe
+                    // senza scadenza mostravano «da 20817 giorni» (collaudo
+                    // YOGHI-8, chat 6). Guardia isNull come per la Guardia.
                     scadenzaAtEpochMs = v.optLong("scadenza_at_epoch_ms")
-                        .takeIf { v.has("scadenza_at_epoch_ms") },
+                        .takeIf { v.has("scadenza_at_epoch_ms") && !v.isNull("scadenza_at_epoch_ms") },
                     etaFonteSecondi = v.optLong("eta_secondi")
-                        .takeIf { v.has("eta_secondi") },
+                        .takeIf { v.has("eta_secondi") && !v.isNull("eta_secondi") },
                     fonteNonRaggiungibile = v.optString("stato") == "fonte_non_raggiungibile",
                     lettoAtEpochMs = lettoAtEpochMs,
                 )
