@@ -59,6 +59,11 @@ class PollService : Service() {
         // buio entra subito dopo lo sblocco e dopo ogni comando,
         // lo schermo resta acceso solo mentre Yoghi agisce/guarda.
         const val DARK_IDLE_MS = 5_000L
+        // Remote 3.33 (Nicola 2026-12-30 16:13): grazia dopo la
+        // PRIMA uscita di Nicola — maschera giu' per guardare, poi
+        // il sistema riarma e il collaudo continua. La SECONDA
+        // uscita consecutiva cede il telefono (sessione sua).
+        const val EXIT_YIELD_MS = 15_000L
         const val HEARTBEAT_EVERY_MS = 30_000L
         const val CONTACT_STALE_MS = 90_000L
 
@@ -201,6 +206,12 @@ class PollService : Service() {
     private var sessionActive: Boolean = false
     private var sessionStartAt: Long = 0L
     private var userTookControl: Boolean = false
+    // Remote 3.33: conteggio uscite di Nicola nella sessione,
+    // istante dell'ultima uscita gia' gestita, fine della grazia
+    // di riarmo dopo la prima uscita.
+    private var nicolaExits: Int = 0
+    private var lastExitHandledAt: Long = 0L
+    private var yieldUntilMs: Long = 0L
     private var manualOff: Boolean = false
     private var manualBlockUntil: Long = 0L
     private var lastRealCommandAt: Long = 0L
@@ -571,11 +582,28 @@ class PollService : Service() {
             if (!sessionActive) openSession(now, "comando $cmdType")
         }
         val svc = RemoteAccessibilityService.instance ?: return
+        // Remote 3.33 (Nicola 2026-12-30 16:13) — semantica uscite:
+        // la PRIMA uscita in una sessione NON cede: maschera giu'
+        // per la grazia (EXIT_YIELD_MS), poi riarmo e il collaudo
+        // continua (la pillola dichiara l'attivita' in corso). La
+        // SECONDA uscita consecutiva CEDE la sessione a Nicola:
+        // maschera giu' definitiva e niente blocco finale.
         if (sessionActive && sessionStartAt > 0 &&
-            svc.tapBlockUserDismissedAt >= sessionStartAt && !userTookControl
+            svc.tapBlockUserDismissedAt >= sessionStartAt &&
+            svc.tapBlockUserDismissedAt > lastExitHandledAt && !userTookControl
         ) {
-            userTookControl = true
-            Prefs.logEvent(this, "uscita di Nicola dall'antitocco (pulsante/swipe)")
+            lastExitHandledAt = svc.tapBlockUserDismissedAt
+            nicolaExits++
+            lastWantedBlockState = "OFF"
+            if (nicolaExits >= 2) {
+                userTookControl = true
+                Prefs.clearAction(this)
+                Prefs.clearActivity(this)
+                Prefs.logEvent(this, "seconda uscita di Nicola: sessione CEDUTA a lui (doppio sblocco)")
+            } else {
+                yieldUntilMs = now + EXIT_YIELD_MS
+                Prefs.logEvent(this, "prima uscita di Nicola: maschera giu' per ${EXIT_YIELD_MS / 1000} s, poi riarmo (collaudo non finito)")
+            }
         }
         if (sessionActive && now - lastRealCommandAt > SESSION_SAFETY_MS) {
             closeSession("sicurezza: 30 min senza comandi")
@@ -585,6 +613,10 @@ class PollService : Service() {
             !Prefs.isTapBlockEnabled(this) -> "OFF"
             manualOff -> "OFF"
             userTookControl -> "OFF"
+            // Remote 3.33: chiamata in corso -> maschera giu', sempre.
+            svc.incallWindowActive -> "OFF"
+            // Remote 3.33: grazia dopo la prima uscita di Nicola.
+            now < yieldUntilMs -> "OFF"
             DeviceStatus.isKeyguardLocked(this) -> "OFF"
             manualBlockUntil > now -> "FULL"
             !sessionActive -> "OFF"
@@ -650,6 +682,9 @@ class PollService : Service() {
         sessionActive = true
         sessionStartAt = now
         userTookControl = false
+        nicolaExits = 0
+        lastExitHandledAt = 0L
+        yieldUntilMs = 0L
         manualOff = false
         manualBlockUntil = 0L
         lastWantedBlockState = "OFF"
@@ -1081,6 +1116,9 @@ class PollService : Service() {
         o.put("action_source", Prefs.actionSource(this))
         o.put("operator_label", Prefs.operatorLabel(this))
         o.put("activity_text", Prefs.activityText(this))
+        o.put("nicola_exits", nicolaExits)
+        o.put("session_ceded", userTookControl)
+        o.put("incall_active", RemoteAccessibilityService.instance?.incallWindowActive ?: false)
         o.put(
             "tap_block_last_error",
             RemoteAccessibilityService.instance?.lastTapBlockError ?: ""

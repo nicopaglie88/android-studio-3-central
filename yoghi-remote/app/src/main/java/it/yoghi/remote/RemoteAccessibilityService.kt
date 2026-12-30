@@ -46,6 +46,16 @@ class RemoteAccessibilityService : AccessibilityService() {
         // Durata della sbirciata di Nicola sulla pillola (Remote 3.28).
         const val PEEK_MS = 10_000L
 
+        // Pacchetti della schermata di chiamata in corso (Remote
+        // 3.33, specifica di Nicola 2026-12-30 16:13): se uno di
+        // questi e' in primo piano, c'e' una chiamata — la maschera
+        // deve stare giu', sempre.
+        private val INCALL_PACKAGES = setOf(
+            "com.samsung.android.incallui",
+            "com.android.incallui",
+            "com.google.android.dialer"
+        )
+
         // Pacchetti di sistema le cui finestre possono contenere un
         // consenso per Nicola (euristica consensi, Remote 3.27).
         private val CONSENT_WATCH_PACKAGES = setOf(
@@ -100,6 +110,18 @@ class RemoteAccessibilityService : AccessibilityService() {
     @Volatile
     var tapBlockUserDismissedAt: Long = 0L
         private set
+
+    /**
+     * Remote 3.33: true mentre la schermata di una chiamata e' in
+     * primo piano. Aggiornato a ogni evento finestra (anche a
+     * maschera giu', altrimenti non vedremmo la fine della
+     * chiamata). PollService lo legge: maschera giu' finche' dura.
+     */
+    @Volatile
+    var incallWindowActive: Boolean = false
+        private set
+
+    private var lastIncallEvalAt: Long = 0L
 
     private var blockView: View? = null
     private var blockParams: WindowManager.LayoutParams? = null
@@ -260,11 +282,11 @@ class RemoteAccessibilityService : AccessibilityService() {
 
     // Uscita di Nicola (pulsante 3 s o swipe): registra e toglie subito.
     private fun userExitOnMain() {
-        // Remote 3.27: se Nicola prende il controllo, l'eventuale
-        // «azione richiesta» decade (ci pensa lui da qui in poi).
-        Prefs.clearAction(this)
-        // Remote 3.29: decade anche l'attivita' dichiarata.
-        Prefs.clearActivity(this)
+        // Remote 3.33: azione e attivita' NON decadono piu' qui —
+        // la prima uscita non e' piu' una cessione (PollService la
+        // conta e riarma; la pillola deve continuare a dichiarare
+        // il collaudo non finito). Decadono alla cessione vera
+        // (seconda uscita) o alla chiusura sessione, lato PollService.
         tapBlockUserDismissedAt = System.currentTimeMillis()
         removeBlockWindowOnMain()
         tapBlockState = "OFF"
@@ -831,11 +853,45 @@ class RemoteAccessibilityService : AccessibilityService() {
         if (t != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED &&
             t != AccessibilityEvent.TYPE_WINDOWS_CHANGED
         ) return
+        // Remote 3.33: il rilevatore chiamata vive anche a maschera
+        // giu' (e' cosi' che vediamo la chiamata finire).
+        val nowI = System.currentTimeMillis()
+        if (nowI - lastIncallEvalAt >= 400) {
+            lastIncallEvalAt = nowI
+            mainHandler.post { updateIncallFlag() }
+        }
         if (blockView == null) return // maschera giu': non e' un momento da collaudo
         val now = System.currentTimeMillis()
         if (now - lastWindowEvalAt < 400) return
         lastWindowEvalAt = now
         mainHandler.post { evaluateTopWindowForConsents() }
+    }
+
+    /** Remote 3.33: aggiorna incallWindowActive dal pacchetto in primo piano. */
+    private fun updateIncallFlag() {
+        val root = try {
+            rootInActiveWindow
+        } catch (t: Throwable) {
+            null
+        } ?: return
+        try {
+            val pkg = root.packageName?.toString() ?: return
+            if (pkg == packageName) return // le nostre finestre non contano
+            val incall = pkg in INCALL_PACKAGES
+            if (incall != incallWindowActive) {
+                incallWindowActive = incall
+                Prefs.logEvent(
+                    this,
+                    if (incall) "chiamata in primo piano: maschera giu' (sblocco automatico)"
+                    else "chiamata finita: la maschera puo' risalire se la sessione e' viva"
+                )
+            }
+        } catch (t: Throwable) {
+            // best-effort
+        } finally {
+            @Suppress("DEPRECATION")
+            try { root.recycle() } catch (t: Throwable) { /* gia' riciclato */ }
+        }
     }
 
     private fun evaluateTopWindowForConsents() {
