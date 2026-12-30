@@ -444,7 +444,7 @@ class PollService : Service() {
         }
     }
 
-    private data class ExecResult(
+    data class ExecResult(
         val ok: Boolean,
         val message: String,
         val screenshot: String?,
