@@ -1,4 +1,5 @@
 import it.evoluzione.evo4.ui.altro.ALTRO_PLUS_CLEARANCE_DP
+import it.evoluzione.evo4.ui.altro.AltroBottomGeometry
 import it.evoluzione.evo4.ui.altro.altroBottomPaddingDp
 import it.evoluzione.evo4.ui.altro.altroLastCardRestsAbovePlus
 import it.evoluzione.evo4.ui.home.BAR_PLUS_DIAMETER_DP
@@ -38,12 +39,13 @@ fun main() {
     val clearance = FLOATING_BAR_CONTENT_CLEARANCE_DP
     val newPadding = altroBottomPaddingDp(8)
     for (inset in listOf(0, 16, 24, 36)) {
-        check(altroLastCardRestsAbovePlus(clearance, newPadding, 60, inset, BAR_PLUS_DIAMETER_DP, BAR_PLUS_GAP_ABOVE_BAR_DP)) {
+        // Lotto 972: stessa geometria, valori raccolti in AltroBottomGeometry.
+        check(altroLastCardRestsAbovePlus(AltroBottomGeometry(clearance, newPadding, 60, inset, BAR_PLUS_DIAMETER_DP, BAR_PLUS_GAP_ABOVE_BAR_DP))) {
             "con il padding 971 l'ultima card deve posarsi SOPRA la zona «+» (inset $inset)"
         }
         // Controprova: col padding pre-correzione (sola base 8) la
         // stessa geometria resta SOTTO la zona «+» — e' il difetto.
-        check(!altroLastCardRestsAbovePlus(clearance, 8, 60, inset, BAR_PLUS_DIAMETER_DP, BAR_PLUS_GAP_ABOVE_BAR_DP)) {
+        check(!altroLastCardRestsAbovePlus(AltroBottomGeometry(clearance, 8, 60, inset, BAR_PLUS_DIAMETER_DP, BAR_PLUS_GAP_ABOVE_BAR_DP))) {
             "controprova: col padding pre-971 l'ultima card deve risultare coperta (inset $inset)"
         }
     }

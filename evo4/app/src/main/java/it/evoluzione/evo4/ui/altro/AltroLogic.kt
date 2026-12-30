@@ -120,7 +120,26 @@ fun altroBottomPaddingDp(baseBottomPaddingDp: Int): Int =
     baseBottomPaddingDp.coerceAtLeast(0) + ALTRO_PLUS_CLEARANCE_DP
 
 /**
- * Geometria pura del fondo pagina Altro (lotto 971), in dp dal
+ * Geometria del fondo pagina Altro (lotto 972): i 6 valori della
+ * geometria pura del lotto 971 raccolti in un'unica data class —
+ * correzione strutturale detekt LongParameterList (CI 971 rossa,
+ * classe E28/analisi statica), comportamento INVARIATO: la
+ * funzione sotto riceve questa sola geometria invece di 6
+ * parametri scalari (soglia detekt 6), senza alzare soglie e
+ * senza voci di baseline.
+ */
+data class AltroBottomGeometry(
+    val containerClearanceDp: Int,
+    val pageBottomPaddingDp: Int,
+    val barContentHeightDp: Int,
+    val systemNavInsetDp: Int,
+    val plusDiameterDp: Int,
+    val plusGapAboveBarDp: Int,
+)
+
+/**
+ * Geometria pura del fondo pagina Altro (lotto 971, firma
+ * raccolta in [AltroBottomGeometry] dal lotto 972), in dp dal
  * fondo schermo: a fine scorrimento il bordo inferiore dell'ultima
  * card si posa a (distanza contenitore + padding inferiore pagina)
  * dal fondo; la zona del «+» arriva a (altezza barra + inset di
@@ -129,17 +148,10 @@ fun altroBottomPaddingDp(baseBottomPaddingDp: Int): Int =
  * visibile e toccabile). Col padding pre-971 (sola base 8dp) la
  * stessa geometria e' falsa: 96+8 = 104 < 60+0+16+56 = 132.
  */
-fun altroLastCardRestsAbovePlus(
-    containerClearanceDp: Int,
-    pageBottomPaddingDp: Int,
-    barContentHeightDp: Int,
-    systemNavInsetDp: Int,
-    plusDiameterDp: Int,
-    plusGapAboveBarDp: Int,
-): Boolean {
-    val lastCardBottomFromBottomDp = containerClearanceDp + pageBottomPaddingDp
-    val plusTopFromBottomDp = barContentHeightDp + systemNavInsetDp.coerceAtLeast(0) +
-        plusGapAboveBarDp + plusDiameterDp
+fun altroLastCardRestsAbovePlus(geometry: AltroBottomGeometry): Boolean {
+    val lastCardBottomFromBottomDp = geometry.containerClearanceDp + geometry.pageBottomPaddingDp
+    val plusTopFromBottomDp = geometry.barContentHeightDp + geometry.systemNavInsetDp.coerceAtLeast(0) +
+        geometry.plusGapAboveBarDp + geometry.plusDiameterDp
     return lastCardBottomFromBottomDp >= plusTopFromBottomDp
 }
 
