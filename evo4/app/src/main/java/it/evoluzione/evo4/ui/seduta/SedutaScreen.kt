@@ -93,17 +93,17 @@ fun SedutaScreen(
     initialNowMs: Long? = null,
 ) {
     // Orologio locale (1 s): tempo seduta e conto alla rovescia pausa.
+    // Lotto 965 (E109/T6-43): il ticker gira SOLO a seduta non conclusa —
+    // a seduta conclusa la vista e' sola lettura e il «⏱» mostra la
+    // durata finale ferma (sessionElapsedSec), niente orologio vivo.
     var nowMs by remember { mutableStateOf(initialNowMs ?: System.currentTimeMillis()) }
-    androidx.compose.runtime.LaunchedEffect(state.session.id) {
-        if (initialNowMs == null) {
+    androidx.compose.runtime.LaunchedEffect(state.session.id, state.isClosed) {
+        if (initialNowMs == null && !state.isClosed) {
             while (true) {
                 nowMs = System.currentTimeMillis()
                 kotlinx.coroutines.delay(1000)
             }
         }
-    }
-    val startedMs = remember(state.session.startedAt) {
-        state.session.startedAt?.let { runCatching { java.time.Instant.parse(it).toEpochMilli() }.getOrNull() }
     }
     var selectedPos by remember(state.session.id) { mutableStateOf<Int?>(null) }
     // Lotto 895 (scheda n. 11): la selezione fissata da Salta/lista
@@ -167,8 +167,8 @@ fun SedutaScreen(
                 ) {
                     Text(hrLiveText ?: "♥ — bpm", style = MaterialTheme.typography.bodyMedium.copy(fontSize = AppDensity.BODY_SP.sp),
                         color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
-                    startedMs?.let {
-                        Text("⏱ ${GymSessionLogic.elapsedText((nowMs - it) / 1000)}",
+                    GymSessionLogic.sessionElapsedSec(state.session, nowMs)?.let {
+                        Text("⏱ ${GymSessionLogic.elapsedText(it)}",
                             style = MaterialTheme.typography.bodyMedium.copy(fontSize = AppDensity.BODY_SP.sp), color = EvoTokens.SilverDim)
                     }
                     Spacer(Modifier.weight(1f))

@@ -260,6 +260,29 @@ object GymSessionLogic {
         return "Pausa ${t / 60}:${(t % 60).toString().padStart(2, '0')}"
     }
 
+    /**
+     * Lotto 965 (E109/T6-43, ricollaudo chat 6 sulla 1167): secondi da
+     * mostrare nel «⏱» di testata. Il timer vive SOLO a seduta attiva:
+     * seduta COMPLETED -> durata finale FERMA (endedAt - startedAt),
+     * mai il tempo trascorso dall'inizio (sul campo: «18:31:49» che
+     * scorreva su una seduta chiusa il giorno prima); COMPLETED senza
+     * endedAt -> null (riga omessa, nessun conteggio vivo inventato);
+     * seduta non conclusa -> nowMs - startedAt (conteggio vivo).
+     * startedAt assente/non parsabile -> null.
+     */
+    fun sessionElapsedSec(session: WorkoutSessionRecord, nowMs: Long): Long? {
+        val startMs = session.startedAt?.let {
+            runCatching { java.time.Instant.parse(it).toEpochMilli() }.getOrNull()
+        } ?: return null
+        if (session.status == SessionStatus.COMPLETED) {
+            val endMs = session.endedAt?.let {
+                runCatching { java.time.Instant.parse(it).toEpochMilli() }.getOrNull()
+            } ?: return null
+            return ((endMs - startMs) / 1000).coerceAtLeast(0)
+        }
+        return ((nowMs - startMs) / 1000).coerceAtLeast(0)
+    }
+
     /** Testo del tempo seduta trascorso: «12:40» (ore solo se servono: «1:12:40»). */
     fun elapsedText(elapsedSec: Long): String {
         val t = elapsedSec.coerceAtLeast(0)
