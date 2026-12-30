@@ -564,7 +564,8 @@ class PollService : Service() {
     private fun reconcileSession(cmdType: String?) {
         val now = System.currentTimeMillis()
         if (cmdType != null && cmdType != "status2" && cmdType != "lock" &&
-            cmdType != "operator_label"
+            cmdType != "operator_label" && cmdType != "activity" &&
+            cmdType != "activity_clear"
         ) {
             lastRealCommandAt = now
             if (!sessionActive) openSession(now, "comando $cmdType")
@@ -659,6 +660,8 @@ class PollService : Service() {
         // Remote 3.27: lo stato «azione richiesta» e' di sessione —
         // non sopravvive alla chiusura.
         Prefs.clearAction(this)
+        // Remote 3.29: nemmeno l'attivita' dichiarata.
+        Prefs.clearActivity(this)
         val svc = RemoteAccessibilityService.instance
         svc?.applyTapBlockState("OFF")
         val lockIt = sessionActive && !userTookControl
@@ -919,6 +922,19 @@ class PollService : Service() {
                     Prefs.setOperatorLabel(this, p.optString("text", ""))
                     ExecResult(true, "operatore: «${Prefs.operatorLabel(this)}»", null, null)
                 }
+                "activity" -> {
+                    // Remote 3.29 (Nicola 2026-12-30): cosa si sta
+                    // facendo — «Installazione EVO», «Collaudo
+                    // YOGHI», «Prova generale», «Controllo» — scorre
+                    // sulla pillola accanto a LED e durata fissi.
+                    // Targhetta come operator_label: non apre sessione.
+                    Prefs.setActivityText(this, p.optString("text", ""))
+                    ExecResult(true, "attivita': «${Prefs.activityText(this)}»", null, null)
+                }
+                "activity_clear" -> {
+                    Prefs.clearActivity(this)
+                    ExecResult(true, "attivita' azzerata", null, null)
+                }
                 "click_node" -> {
                     // Remote 3.18: click sul nodo sotto il punto via
                     // ACTION_CLICK — passa sotto la maschera antitocco
@@ -990,7 +1006,17 @@ class PollService : Service() {
                 }
                 "ui_tree" -> {
                     val tree = svc.uiTree()
-                    ExecResult(true, "albero UI letto", svc.screenshotBase64Reduced(), tree)
+                    // Remote 3.29 — CAMBIO DICHIARATO: l'albero NON
+                    // allega piu' la foto di serie. Ogni foto solleva
+                    // il velo nero per la cattura e durante i collaudi
+                    // le letture sono frequenti: il nero sembrava
+                    // lampeggiare. Foto solo su richiesta ("shot":true)
+                    // o col comando screenshot.
+                    ExecResult(
+                        true, "albero UI letto",
+                        if (p.optBoolean("shot", false)) svc.screenshotBase64Reduced() else null,
+                        tree
+                    )
                 }
                 else -> ExecResult(false, "comando sconosciuto: ${cmd.type}", null, null)
             }
@@ -1047,6 +1073,7 @@ class PollService : Service() {
         o.put("action_text", Prefs.actionText(this))
         o.put("action_source", Prefs.actionSource(this))
         o.put("operator_label", Prefs.operatorLabel(this))
+        o.put("activity_text", Prefs.activityText(this))
         o.put(
             "tap_block_last_error",
             RemoteAccessibilityService.instance?.lastTapBlockError ?: ""

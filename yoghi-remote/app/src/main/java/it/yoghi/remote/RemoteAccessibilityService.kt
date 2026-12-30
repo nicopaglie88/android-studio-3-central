@@ -263,6 +263,8 @@ class RemoteAccessibilityService : AccessibilityService() {
         // Remote 3.27: se Nicola prende il controllo, l'eventuale
         // «azione richiesta» decade (ci pensa lui da qui in poi).
         Prefs.clearAction(this)
+        // Remote 3.29: decade anche l'attivita' dichiarata.
+        Prefs.clearActivity(this)
         tapBlockUserDismissedAt = System.currentTimeMillis()
         removeBlockWindowOnMain()
         tapBlockState = "OFF"
@@ -325,31 +327,33 @@ class RemoteAccessibilityService : AccessibilityService() {
         }
         row.addView(dot, LinearLayout.LayoutParams(dpI(9), dpI(9)).apply { marginEnd = dpI(8) })
         blockDotView = dot
+        // Remote 3.29 (Nicola 2026-12-30 15:29): LED e durata
+        // restano FISSI in testa alla pillola; il resto (attivita'
+        // o istruzione) sta nel titolo e SCORRE se supera la
+        // larghezza utile. Via la scritta «scorri →»: il gesto
+        // ormai e' imparato, e la pillola guadagna spazio.
+        val dur = TextView(this).apply {
+            text = "00:00"
+            textSize = 13f
+            setTextColor(Color.LTGRAY)
+            setPadding(0, 0, dpI(8), 0)
+        }
+        row.addView(dur)
+        blockDurationView = dur
         val title = TextView(this).apply {
             text = "Yoghi attivo \u00b7"
             textSize = 13.5f
             typeface = android.graphics.Typeface.DEFAULT_BOLD
             setTextColor(Color.WHITE)
+            isSingleLine = true
+            ellipsize = android.text.TextUtils.TruncateAt.MARQUEE
+            marqueeRepeatLimit = -1
+            setSelected(true)
+            maxWidth = (resources.displayMetrics.widthPixels * 0.52f).toInt()
         }
         row.addView(title)
         blockTitleView = title
         pillShownText = "Yoghi attivo \u00b7"
-        val dur = TextView(this).apply {
-            text = "00:00"
-            textSize = 13f
-            setTextColor(Color.LTGRAY)
-            setPadding(dpI(5), 0, 0, 0)
-        }
-        row.addView(dur)
-        blockDurationView = dur
-        if (full) {
-            row.addView(TextView(this).apply {
-                text = "scorri \u2192"
-                textSize = 12f
-                setTextColor(Color.rgb(123, 216, 143))
-                setPadding(dpI(10), 0, 0, 0)
-            })
-        }
         pill.addView(row, FrameLayout.LayoutParams(
             FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT))
         return pill
@@ -689,6 +693,21 @@ class RemoteAccessibilityService : AccessibilityService() {
                     setColor(Color.rgb(245, 176, 65))
                 }
                 pillShownText = action
+            }
+            return
+        }
+        // Remote 3.29: se l'operatore ha dichiarato cosa sta
+        // facendo, la pillola mostra quello (scorre se lungo);
+        // il punto resta verde — l'ambra e' solo per le azioni.
+        val activity = Prefs.activityText(this)
+        if (activity.isNotEmpty()) {
+            if (pillShownText != activity) {
+                title.text = activity
+                blockDotView?.background = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(Color.rgb(123, 216, 143))
+                }
+                pillShownText = activity
             }
             return
         }

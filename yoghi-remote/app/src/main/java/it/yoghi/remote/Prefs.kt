@@ -186,6 +186,7 @@ object Prefs {
     private const val KEY_ACTION_TEXT = "action_text"
     private const val KEY_ACTION_SOURCE = "action_source"
     private const val KEY_OPERATOR_LABEL = "operator_label"
+    private const val KEY_ACTIVITY_TEXT = "activity_text"
 
     fun actionText(ctx: Context): String =
         ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE)
@@ -215,6 +216,26 @@ object Prefs {
     fun setOperatorLabel(ctx: Context, label: String) {
         ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
             .putString(KEY_OPERATOR_LABEL, label.trim().take(40)).apply()
+    }
+
+    /**
+     * Cosa si sta facendo (Remote 3.29, Nicola 2026-12-30: es.
+     * «Installazione EVO», «Collaudo YOGHI»): scorre sulla pillola
+     * accanto a LED e durata, che restano fissi. Stato di sessione:
+     * si azzera alla chiusura e alla presa di controllo di Nicola.
+     */
+    fun activityText(ctx: Context): String =
+        ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+            .getString(KEY_ACTIVITY_TEXT, "") ?: ""
+
+    fun setActivityText(ctx: Context, text: String) {
+        ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
+            .putString(KEY_ACTIVITY_TEXT, text.trim().take(80)).apply()
+    }
+
+    fun clearActivity(ctx: Context) {
+        ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
+            .remove(KEY_ACTIVITY_TEXT).apply()
     }
 
     fun setLastKeyEvent(ctx: Context, value: String) {
