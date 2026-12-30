@@ -613,15 +613,22 @@ fun AllenamentoScreen(
             // Lotto 908 (E93): la sezione compare anche con sole sedute
             // Cardio/Camminata del canale sessioni; le loro righe sono
             // distinte e il tap apre la LORO analisi (riepilogo esistente).
-            if (showMore && (state.recentCompleted.isNotEmpty() || state.recentActivity.isNotEmpty())) {
+            // Lotto 974 (scheda n. 33): il riepilogo «Ultime sedute»
+            // segue il tipo selezionato — in Pesi solo le sedute
+            // Pesi, in Cardio solo le Cardio, in Camminata solo le
+            // Camminata (funzioni pure recentPesiForTipo /
+            // recentActivityForTipo in AllenamentoLogic).
+            val recentPesiTipo = recentPesiForTipo(state.recentCompleted, selectedTipo)
+            val recentActivityTipo = recentActivityForTipo(state.recentActivity, selectedTipo)
+            if (showMore && (recentPesiTipo.isNotEmpty() || recentActivityTipo.isNotEmpty())) {
                 Text("Ultime sedute", style = MaterialTheme.typography.titleMedium.copy(fontSize = AppDensity.ENTRY_TITLE_SP.sp),
                     color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
-                state.recentCompleted.forEach { row ->
+                recentPesiTipo.forEach { row ->
                     SessionCard(row, row.session.sessionDate, EvoTokens.Silver,
                         onClick = { onOpenSession(row.session.id) },
                         onLongClick = { pendingDeleteRow = row })
                 }
-                state.recentActivity.forEach { row ->
+                recentActivityTipo.forEach { row ->
                     Column(
                         Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.Surface)
                             .clickable { state.onOpenActivity?.invoke(row.merged) }

@@ -328,7 +328,23 @@ data class RecentActivityRow(
     val title: String,
     val detailText: String,
     val dateText: String,
+    /** Lotto 974 (scheda n. 33): tipo della riga, per il riepilogo separato per tipo. */
+    val type: ManualSessionType = merged.type,
 )
+
+/**
+ * Lotto 974 (scheda n. 33): il riepilogo «Ultime sedute» in
+ * Allenamento segue il tipo selezionato — in Pesi solo Pesi, in
+ * Cardio solo Cardio, in Camminata solo Camminata. Righe Pesi
+ * (Room): visibili SOLO col tipo Pesi. Righe attivita' (registro
+ * sessioni): solo quelle del tipo chiesto (per PESI = nessuna,
+ * le Pesi hanno la loro derivazione Room).
+ */
+fun recentPesiForTipo(rows: List<SessionRow>, tipo: ManualSessionType): List<SessionRow> =
+    if (tipo == ManualSessionType.PESI) rows else emptyList()
+
+fun recentActivityForTipo(rows: List<RecentActivityRow>, tipo: ManualSessionType): List<RecentActivityRow> =
+    if (tipo == ManualSessionType.PESI) emptyList() else rows.filter { it.type == tipo }
 
 private fun hhmmRomeOf(sec: Long): String =
     java.time.Instant.ofEpochSecond(sec)
