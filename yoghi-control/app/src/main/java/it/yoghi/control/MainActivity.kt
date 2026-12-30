@@ -52,6 +52,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import it.yoghi.control.core.AggiornamentiLogic
 import it.yoghi.control.core.CaricamentoController
 import it.yoghi.control.core.CoreLogic
@@ -99,7 +100,7 @@ private val SchemaScuro = darkColorScheme(
     surfaceVariant = Barra, outline = Bordo,
 )
 
-private enum class Schermata { HOME, REMOTE, AGGIORNAMENTI, PRESIDI, SEDI, IMPOSTAZIONI, SVILUPPATORE, ACCESSO }
+private enum class Schermata { HOME, REMOTE, AGGIORNAMENTI, PRESIDI, SEDI, SEDI_ELENCO, IMPOSTAZIONI, SVILUPPATORE, ACCESSO }
 
 
 /** Versioni installate lette da PackageManager: packageName → versionCode (assente = non installata). */
@@ -175,6 +176,8 @@ private fun YoghiApp(
     onSezioneConsumata: () -> Unit = {},
 ) {
     var schermata by remember { mutableStateOf(Schermata.HOME) }
+    // Sedi a gruppi (mockup 58-59): gruppo aperto nella sua schermata dedicata.
+    var gruppoSedi by remember { mutableStateOf<String?>(null) }
     // L-NOTIF passo (d): consumo del deep link da notifica — tap su
     // «Aggiornamenti disponibili» → Aggiornamenti; tap su allarme/rientro
     // → Presidi (§11). Consumato subito: rotazioni/ricomposizioni non
@@ -232,7 +235,7 @@ private fun YoghiApp(
     // L7: sondaggio ogni 30 s SOLO con la sezione Sedi aperta in primo piano
     // (SPECIFICHE §10) — l'effetto muore quando si lascia la schermata.
     LaunchedEffect(schermata) {
-        if (schermata == Schermata.SEDI) {
+        if (schermata == Schermata.SEDI || schermata == Schermata.SEDI_ELENCO) {
             while (true) {
                 delay(30_000)
                 ricarica()
@@ -318,6 +321,17 @@ private fun YoghiApp(
                 Schermata.SEDI -> SchermataSedi(
                     righe = righeSedi,
                     testoLettura = dati?.testoSedi ?: "Lettura non ancora eseguita",
+                    onApriGruppo = { gruppo ->
+                        gruppoSedi = gruppo
+                        schermata = Schermata.SEDI_ELENCO
+                    },
+                )
+                Schermata.SEDI_ELENCO -> SchermataSediElenco(
+                    nomeGruppo = gruppoSedi ?: "Chat",
+                    righe = righeSedi.filter {
+                        if (gruppoSedi == "Chat") it.kind == "chat" else it.kind != "chat"
+                    },
+                    onIndietro = { schermata = Schermata.SEDI },
                 )
                 Schermata.IMPOSTAZIONI -> SchermataImpostazioni(
                     onSviluppatore = { schermata = Schermata.SVILUPPATORE },
@@ -349,31 +363,34 @@ private fun YoghiApp(
     }
 }
 
-/** Quadrone home (mockup 53): scheda #1B2331, bordo #2A3549, raggio 16, altezza 74, LED 16.
- *  L-RIF.3: `altezza` maggiorabile dove la descrizione va su due righe
- *  (Impostazioni) — a 74 dp la seconda riga veniva clippata a metà. */
+/** Quadrone (mockup COMPATTI 60–64, approvati da Nicola 14:53 — specifica
+ *  vincolante corrente): scheda #1B2331, bordo #2A3549, raggio 13, altezza
+ *  58, LED 13, nome 16sp, stato 13sp. L-RIF.3: `altezza` maggiorabile dove
+ *  il testo lungo va su piu' righe (Aggiornamenti/Impostazioni) — li' la
+ *  misura resta quella funzionale anti-ellissi, ridotta in proporzione. */
 @Composable
 private fun Quadrone(
     nome: String,
     statoTesto: String,
     fascia: Fascia,
-    altezza: androidx.compose.ui.unit.Dp = 74.dp,
+    altezza: androidx.compose.ui.unit.Dp = 58.dp,
+    maxRigheStato: Int = 2,
     onClick: () -> Unit,
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .height(altezza)
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(13.dp))
             .background(Scheda)
-            .border(1.dp, Bordo, RoundedCornerShape(16.dp))
+            .border(1.dp, Bordo, RoundedCornerShape(13.dp))
             .clickable(onClick = onClick)
-            .padding(horizontal = 18.dp),
+            .padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
             modifier = Modifier
-                .size(16.dp)
+                .size(13.dp)
                 .clip(CircleShape)
                 .background(
                     when (fascia) {
@@ -384,12 +401,12 @@ private fun Quadrone(
                     }
                 )
         )
-        Spacer(Modifier.size(14.dp))
+        Spacer(Modifier.size(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(nome, style = MaterialTheme.typography.titleMedium, color = Color.White, maxLines = 1)
+            Text(nome, style = MaterialTheme.typography.titleMedium, fontSize = 16.sp, color = Color.White, maxLines = 1)
             Text(
-                statoTesto, style = MaterialTheme.typography.bodyMedium, color = TestoMuto,
-                maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                statoTesto, style = MaterialTheme.typography.bodyMedium, fontSize = 13.sp, color = TestoMuto,
+                maxLines = maxRigheStato, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
             )
         }
         Text("›", color = TestoMuto, style = MaterialTheme.typography.headlineSmall)
@@ -399,14 +416,14 @@ private fun Quadrone(
 @Composable
 private fun VoceBarra(icona: String, etichetta: String, attiva: Boolean, modifier: Modifier, onClick: () -> Unit) {
     Column(
-        modifier = modifier.clickable(onClick = onClick).padding(vertical = 8.dp),
+        modifier = modifier.clickable(onClick = onClick).padding(vertical = 7.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(2.dp)
+        verticalArrangement = Arrangement.spacedBy(1.dp)
     ) {
-        Text(icona, color = if (attiva) Verde else TestoMuto)
+        Text(icona, fontSize = 16.sp, color = if (attiva) Verde else TestoMuto)
         Text(
             etichetta, color = if (attiva) Verde else TestoMuto,
-            style = MaterialTheme.typography.labelSmall,
+            style = MaterialTheme.typography.labelSmall, fontSize = 9.5.sp,
             maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
         )
     }
@@ -424,13 +441,19 @@ private fun SchermataImpostazioni(onSviluppatore: () -> Unit) {
     val testoVersione = infoApp?.let { info ->
         "Versione ${info.versionName ?: "?"} (${info.longVersionCode}) · costruita da Yoghi"
     } ?: "YOGHI · costruita da Yoghi"
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("Impostazioni", style = MaterialTheme.typography.headlineSmall, color = Color.White)
+    // L-FIX6.5 (chiusura per classe): anche Impostazioni scorre.
+    Column(
+        modifier = Modifier.verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(9.dp)
+    ) {
+        Text("Impostazioni", style = MaterialTheme.typography.headlineSmall, fontSize = 20.sp, color = Color.White)
         // L-RIF.3: schede alte 96 dp — le descrizioni su due righe ci stanno
         // intere (a 74 dp la seconda riga era tagliata a metà).
-        Quadrone("Account", "Stesso account di EVO · esci dalla schermata di accesso", Fascia.GRIGIO, altezza = 96.dp) {}
-        Quadrone("🔧 Vista sviluppatore", "Diagnostica e dati grezzi, per Yoghi — chiede PIN o impronta (lotto L5)", Fascia.GRIGIO, altezza = 96.dp) { onSviluppatore() }
-        Quadrone("Informazioni", testoVersione, Fascia.GRIGIO, altezza = 96.dp) {}
+        Quadrone("Account", "Stesso account di EVO · esci dalla schermata di accesso", Fascia.GRIGIO, altezza = 84.dp) {}
+        // L-FIX6.2: a 96 dp/2 righe «(lotto L5)» restava ellissato (collaudo
+        // YOGHI-5) — riga a 118 dp con stato su 3 righe, testo invariato.
+        Quadrone("🔧 Vista sviluppatore", "Diagnostica e dati grezzi, per Yoghi — chiede PIN o impronta (lotto L5)", Fascia.GRIGIO, altezza = 100.dp, maxRigheStato = 3) { onSviluppatore() }
+        Quadrone("Informazioni", testoVersione, Fascia.GRIGIO, altezza = 84.dp) {}
     }
 }
 
@@ -446,14 +469,18 @@ private fun HomeCruscotto(
     serveAccesso: Boolean,
     onAccesso: () -> Unit,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    // L-FIX6.5 (chiusura per classe): anche la home scorre.
+    Column(
+        modifier = Modifier.verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(9.dp)
+    ) {
         // L-RIF.2 (chat 4, YOGHI-4): testata home del mockup 53 — orso +
         // «YOGHI» + sottotitolo; in app c'era solo l'orso nella barra.
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("🐻", style = MaterialTheme.typography.headlineLarge)
             Spacer(Modifier.size(12.dp))
             Column {
-                Text("YOGHI", style = MaterialTheme.typography.headlineSmall, color = Color.White)
+                Text("YOGHI", style = MaterialTheme.typography.headlineSmall, fontSize = 20.sp, color = Color.White)
                 Text("Pannello del sistema", style = MaterialTheme.typography.bodyMedium, color = TestoMuto)
             }
         }
@@ -487,7 +514,7 @@ private fun SchermataAccesso(
 ) {
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
         Text("Accesso", style = MaterialTheme.typography.headlineSmall)
         Text(
             "Account di Nicola (stesso di EVO). La sessione resta solo in questa app.",
@@ -533,22 +560,40 @@ private fun SchermataAggiornamenti(
     ultimoControlloMs: Long? = null,
 ) {
     val sintesi = AggiornamentiLogic.sintesi(righe, manifestoFresco)
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("Aggiornamenti", style = MaterialTheme.typography.headlineSmall)
+    // L-FIX6.4 (Nicola 14:35, SPECIFICHE §12): i testi tecnici (fonte,
+    // meccanismo, cadenza notifiche) NON stanno scritti liberi sulla
+    // schermata — vivono solo dietro il tap su «Dettagli»; la schermata
+    // resta: titolo, stato, schede app, «Ultimo controllo».
+    var dettagliAperti by remember { mutableStateOf(false) }
+    Column(
+        modifier = Modifier.verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(9.dp)
+    ) {
+        Text("Aggiornamenti", style = MaterialTheme.typography.headlineSmall, fontSize = 20.sp)
         Text(AggiornamentiLogic.testoSintesi(sintesi))
         Text(
-            "Fonte: manifesto GET /aggiornamenti (L-EXT1 attivo lato canale). $testoLettura.",
-            color = TestoMuto
+            if (dettagliAperti) "Dettagli ▾" else "Dettagli ›",
+            color = Verde,
+            modifier = Modifier.clickable { dettagliAperti = !dettagliAperti }
         )
-        // L-NOTIF passo (f): dichiarazione di cadenza onesta (§11) —
-        // mai «in tempo reale».
-        Text(
-            "Notifiche: controllo periodico, circa ogni 15 minuti a telefono attivo; " +
-                "può slittare con telefono inattivo (risparmio energetico).",
-            color = TestoMuto
-        )
+        if (dettagliAperti) {
+            Text(
+                "Fonte: manifesto GET /aggiornamenti (L-EXT1 attivo lato canale). $testoLettura.",
+                color = TestoMuto
+            )
+            // L-NOTIF passo (f): dichiarazione di cadenza onesta (§11) —
+            // mai «in tempo reale».
+            Text(
+                "Notifiche: controllo periodico, circa ogni 15 minuti a telefono attivo; " +
+                    "può slittare con telefono inattivo (risparmio energetico).",
+                color = TestoMuto
+            )
+        }
         righe.forEach { riga ->
-            Quadrone(riga.displayName, riga.testoVersioni ?: "Versione non leggibile", riga.fascia) {}
+            // L-FIX6.1: «Installata … · ultima 0.1.0+1118» veniva ellissata a
+            // bordo card a 74 dp/2 righe (collaudo YOGHI-5) — card a 96 dp e
+            // testo versioni su fino a 3 righe, stringa invariata.
+            Quadrone(riga.displayName, riga.testoVersioni ?: "Versione non leggibile", riga.fascia, altezza = 84.dp, maxRigheStato = 3) {}
         }
         // L-FIXP3.3 / L-FIX5.1: footer «ultimo controllo» a fondo pagina (R1) —
         // il timestamp generated_at esisteva ma non era mai reso.
@@ -572,8 +617,15 @@ private fun SchermataPresidi(
 ) {
     // L-FIX5.3: senza array registro dal canale la sintesi e NonVerificabile.
     val sintesi = PresidiLogic.sintesi(righe, registroPresente)
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("Presidi", style = MaterialTheme.typography.headlineSmall)
+    // L-FIX6.5 (Nicola 14:35, SPECIFICHE §12): Presidi NON scrollava — le
+    // voci sotto la piega erano irraggiungibili. Contenitore scorrevole
+    // per l'intero registro; chiusura PER CLASSE: lo stesso scroll è su
+    // Aggiornamenti, Sedi (già presente), Home e Impostazioni.
+    Column(
+        modifier = Modifier.verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(9.dp)
+    ) {
+        Text("Presidi", style = MaterialTheme.typography.headlineSmall, fontSize = 20.sp)
         Text(PresidiLogic.testoSintesi(sintesi))
         Text(
             "Fonte: GET /presidi (L-EXT2 attivo lato canale). $testoLettura.",
@@ -615,12 +667,13 @@ private fun oraEvidenza(epochMs: Long?): String =
 private fun SchermataSedi(
     righe: List<SediLogic.RigaSede>,
     testoLettura: String,
+    onApriGruppo: (String) -> Unit = {},
 ) {
     Column(
         modifier = Modifier.verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        verticalArrangement = Arrangement.spacedBy(9.dp)
     ) {
-        Text("Sedi di lavoro", style = MaterialTheme.typography.headlineSmall)
+        Text("Sedi di lavoro", style = MaterialTheme.typography.headlineSmall, fontSize = 20.sp)
         Text(SediLogic.testoSintesi(righe))
         Text(
             "Fonte: sezione sedi di GET /presidi (editore ogni 60 s, canale ~30 s). " +
@@ -632,6 +685,59 @@ private fun SchermataSedi(
                 "Canale stato fermo: le evidenze non si aggiornano — tutti i LED in grigio.",
                 color = Ambra
             )
+        }
+        // Mockup 58-59 (approvati 14:53, vincolanti): NIENTE elenco unico
+        // libero - due bottoni-gruppo grandi (66 dp, scala compatta 63):
+        // «Guardie e automatismi» (guardie, job, editore, linee) e «Chat»
+        // (kind=chat), ciascuno con LED = peggiore fascia del gruppo e
+        // riga di sintesi (conteggio + peggior caso). Il tap apre l'elenco
+        // del gruppo nella SUA schermata dedicata (mockup 59), non inline.
+        val gruppi = listOf(
+            "Guardie e automatismi" to righe.filter { it.kind != "chat" },
+            "Chat" to righe.filter { it.kind == "chat" },
+        )
+        gruppi.forEach { (nomeGruppo, righeGruppo) ->
+            val fasciaGruppo = when {
+                righeGruppo.any { it.fascia == Fascia.ROSSO } -> Fascia.ROSSO
+                righeGruppo.any { it.fascia == Fascia.AMBRA } -> Fascia.AMBRA
+                righeGruppo.any { it.fascia == Fascia.VERDE } -> Fascia.VERDE
+                else -> Fascia.GRIGIO
+            }
+            val peggiore = righeGruppo.firstOrNull { it.fascia == fasciaGruppo }
+            Quadrone(
+                nomeGruppo,
+                "${righeGruppo.size} sedi" +
+                    (peggiore?.let { " · ${it.sede}: ${it.esito}" } ?: "") +
+                    " · tocca per l'elenco",
+                fasciaGruppo,
+                altezza = 66.dp
+            ) { onApriGruppo(nomeGruppo) }
+        }
+    }
+}
+
+/**
+ * Elenco di un gruppo Sedi (mockup 59): schermata dedicata del gruppo,
+ * righe con LED + «ultima evidenza: {ora} - fonte» (mai LED solo).
+ * «‹ Sedi» torna alla schermata gruppi; la barra resta sotto come sempre.
+ */
+@Composable
+private fun SchermataSediElenco(
+    nomeGruppo: String,
+    righe: List<SediLogic.RigaSede>,
+    onIndietro: () -> Unit,
+) {
+    Column(
+        modifier = Modifier.verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(9.dp)
+    ) {
+        Text(
+            "‹ Sedi", color = Verde,
+            modifier = Modifier.clickable { onIndietro() }
+        )
+        Text(nomeGruppo, style = MaterialTheme.typography.headlineSmall, fontSize = 20.sp)
+        if (righe.isEmpty()) {
+            Text("Nessuna sede in questo gruppo.", color = TestoMuto)
         }
         righe.forEach { riga ->
             Quadrone(

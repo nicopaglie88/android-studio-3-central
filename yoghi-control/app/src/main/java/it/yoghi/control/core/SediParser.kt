@@ -39,9 +39,21 @@ object SediParser {
     /** ISO-8601 → epoch ms; vuoto/illeegibile = null (mai un valore di ripiego). */
     fun parseIso(s: String?): Long? {
         val t = s?.trim()?.takeIf { it.isNotEmpty() } ?: return null
-        return runCatching { Instant.parse(t).toEpochMilli() }.getOrNull()
+        runCatching { Instant.parse(t).toEpochMilli() }.getOrNull()?.let { return it }
+        runCatching {
+            java.time.OffsetDateTime.parse(t).toInstant().toEpochMilli()
+        }.getOrNull()?.let { return it }
+        // Tolleranza doppia sicurezza (diagnosi chat 5, 2026-12-30): formato
+        // grezzo Postgres «2026-12-30 12:26:39.898637+00» (spazio invece della
+        // T, offset senza due punti, frazioni fino a 6 cifre). Normalizza in
+        // ISO e riprova; un formato ignoto resta null («mai»), mai un crash.
+        val norm = t.replace(' ', 'T')
+            .replace(Regex("""(\.\d{3})\d+"""), "$1")
+            .replace(Regex("""([+-]\d{2})(\d{2})$"""), "$1:$2")
+            .let { if (it.endsWith("+00:00") || it.endsWith("-00:00")) it.dropLast(6) + "Z" else it }
+        return runCatching { Instant.parse(norm).toEpochMilli() }.getOrNull()
             ?: runCatching {
-                java.time.OffsetDateTime.parse(t).toInstant().toEpochMilli()
+                java.time.OffsetDateTime.parse(norm).toInstant().toEpochMilli()
             }.getOrNull()
     }
 }
