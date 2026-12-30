@@ -8,8 +8,8 @@ android {
         applicationId = "it.yoghi.remote"
         minSdk = 30
         targetSdk = 36
-        versionCode = 25
-        versionName = "3.23"
+        versionCode = 26
+        versionName = "3.24"
     }
     signingConfigs {
         create("yoghi") {

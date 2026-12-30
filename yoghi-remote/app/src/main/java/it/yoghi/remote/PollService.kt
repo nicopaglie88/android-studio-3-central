@@ -1024,6 +1024,26 @@ class PollService : Service() {
                     shot(svc, p), null
                 )
             }
+            // Remote 3.24: assestamento del keyguard prima del primo
+            // gesto — si procede quando «bloccato e schermo acceso»
+            // risulta stabile in due letture a 150 ms di distanza
+            // (tetto 1200 ms). Subito dopo un blocco remoto o un
+            // riavvio del servizio la schermata di blocco puo' essere
+            // ancora in transizione: lo swipe di presentazione
+            // arrivava a vuoto e il primo tentativo si sprecava.
+            var stableReads = 0
+            var settleWaited = 0
+            while (stableReads < 2 && settleWaited < 1200) {
+                if (DeviceStatus.isKeyguardLocked(this) && DeviceStatus.isScreenOn(this)) {
+                    stableReads++
+                } else {
+                    stableReads = 0
+                }
+                if (stableReads < 2) {
+                    sleep(150)
+                    settleWaited += 150
+                }
+            }
             val cols = floatArrayParam(p, "cols")
             val rows = floatArrayParam(p, "rows")
             val via: String = if (pattern != null) "segno" else "PIN"

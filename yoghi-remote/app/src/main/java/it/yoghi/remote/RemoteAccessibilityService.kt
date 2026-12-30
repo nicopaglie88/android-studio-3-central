@@ -828,14 +828,30 @@ class RemoteAccessibilityService : AccessibilityService() {
      * sblocco fallito; riuscito al secondo tentativo dopo 5 s).
      */
     private fun waitForUnlockSurface() {
+        // Remote 3.24 (miglioramento sblocco al primo tentativo,
+        // Nicola 2026-12-30 10:35): la prontezza deve essere STABILE,
+        // non istantanea — la vista deve risultare pronta in due
+        // rilevazioni consecutive a 150 ms di distanza (la prima
+        // comparsa puo' precedere la fine dell'animazione della
+        // griglia: il gesto partiva su una superficie ancora in
+        // movimento e il primo punto si perdeva — tentativi doppi
+        // osservati il 2026-12-29 13:32 e il 2026-12-30 10:20).
+        // Poi 400 ms di assestamento (erano 250). Se la vista non
+        // compare mai (superficie protetta), resta il tetto di
+        // 2500 ms e si procede comunque, come prima.
         val start = System.currentTimeMillis()
+        var consecutive = 0
         while (System.currentTimeMillis() - start < 2500) {
             if (isUnlockViewReady()) {
-                // piccolo margine: vista presente ma animazione in corso
-                Thread.sleep(250)
-                return
+                consecutive++
+                if (consecutive >= 2) {
+                    Thread.sleep(400)
+                    return
+                }
+            } else {
+                consecutive = 0
             }
-            Thread.sleep(100)
+            Thread.sleep(150)
         }
     }
 
