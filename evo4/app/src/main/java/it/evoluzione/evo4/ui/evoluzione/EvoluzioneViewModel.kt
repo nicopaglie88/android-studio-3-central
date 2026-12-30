@@ -700,6 +700,9 @@ class EvoluzioneViewModel(
     private var mealDelegateRunning: Boolean = false
     /** Lotto 923 (A4/T6-39): orario dell'ultimo aggiornamento tenuto in sessione, come manualRefreshText: senza il campo VM la ricostruzione di stato in refresh() lo azzerava appena impostato dal giro diretto. */
     private var lastSourceUpdateText: String? = null
+    /** Lotto 977 (scheda n. 32): marche per canale dell'ultimo giro diretto, tenute in sessione come lastSourceUpdateText (schema 923); un giro senza marca per un canale non cancella l'ultima nota di quel canale. */
+    private var googleLastUpdateText: String? = null
+    private var zeppLastUpdateText: String? = null
     private var manualRefreshRequestedAtIso: String? = null
     /** Lotto 497: id dell'ultima richiesta on-demand registrata in questa sessione (per la rilettura di stato). */
     private var manualRefreshRequestId: Long? = null
@@ -1272,6 +1275,20 @@ class EvoluzioneViewModel(
                             lastSourceUpdateText = t
                             _state.value = _state.value?.copy(lastSourceUpdateText = t)
                         }
+                        // Lotto 977: marche per canale dallo stesso
+                        // giro — Google Health (ultimi_punti/
+                        // freschezza) e Zepp (ultima pesata) sulle
+                        // rispettive card, via i campi di sessione.
+                        it.evoluzione.evo4.data.remote.DirectRefreshLogic.googleSourceTimeText(status)?.let { t ->
+                            googleLastUpdateText = t
+                        }
+                        it.evoluzione.evo4.data.remote.DirectRefreshLogic.zeppSourceTimeText(status)?.let { t ->
+                            zeppLastUpdateText = t
+                        }
+                        _state.value = _state.value?.copy(
+                            googleLastUpdateText = googleLastUpdateText,
+                            zeppLastUpdateText = zeppLastUpdateText,
+                        )
                         return it.evoluzione.evo4.data.remote.DirectRefreshLogic.statusText(status)
                     }
                     polls++
@@ -1870,6 +1887,10 @@ class EvoluzioneViewModel(
             morningText = morningText471,
             manualRefreshText = manualRefreshText,
             manualRefreshRunning = manualRefreshRunning,
+            // Lotto 977: marche per canale dai campi di sessione,
+            // cosi' le righe card le portano a ogni ricostruzione.
+            googleUpdateText = googleLastUpdateText,
+            zeppUpdateText = zeppLastUpdateText,
             hcCanRequestPermissions = availability != null &&
                 HealthConnectPermissionRequest.canRequest(availability, hcMissing),
             hcRequestText = availability?.let {
@@ -1884,6 +1905,10 @@ class EvoluzioneViewModel(
             // Lotto 923 (A4/T6-39): stessa riapplicazione per
             // l'orario dell'ultimo aggiornamento (campo VM gemello).
             lastSourceUpdateText = lastSourceUpdateText,
+            // Lotto 977: stessa riapplicazione per le marche per
+            // canale (campi VM gemelli, schema 923).
+            googleLastUpdateText = googleLastUpdateText,
+            zeppLastUpdateText = zeppLastUpdateText,
         )
     }
 }

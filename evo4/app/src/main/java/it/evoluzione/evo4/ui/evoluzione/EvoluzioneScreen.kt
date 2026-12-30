@@ -53,6 +53,11 @@ fun EvoluzioneScreen(state: EvoluzioneUiState, onBack: () -> Unit = {}, onSyncNo
             // Tasto «Aggiorna» entrambi i canali (passo 479): rilegge subito
             // Health Connect e dichiara onestamente lo stato del segnalino
             // server (ManualRefreshLogic); mai «aggiornato» senza dati nuovi letti.
+            // Lotto 977 (scheda n. 32, E115): contenitore e padding
+            // invariati (dimensioni del tasto identiche); dentro, Row
+            // a tutta larghezza: scritta a SINISTRA e orario
+            // dell'ultimo aggiornamento a DESTRA, solo se la marca
+            // reale della sessione esiste (mai un'ora inventata).
             Box(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp))
                     .background(if (state.manualRefreshRunning) EvoTokens.Surface else EvoTokens.Primary)
@@ -60,11 +65,23 @@ fun EvoluzioneScreen(state: EvoluzioneUiState, onBack: () -> Unit = {}, onSyncNo
                     .padding(vertical = AppDensity.CARD_PADDING_DP.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(
-                    if (state.manualRefreshRunning) ManualRefreshLogic.RUNNING_LABEL else ManualRefreshLogic.BUTTON_LABEL,
-                    style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold,
-                    color = if (state.manualRefreshRunning) EvoTokens.SilverDim else EvoTokens.Bg,
-                )
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = AppDensity.CARD_PADDING_DP.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        if (state.manualRefreshRunning) ManualRefreshLogic.RUNNING_LABEL else ManualRefreshLogic.BUTTON_LABEL,
+                        style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold,
+                        color = if (state.manualRefreshRunning) EvoTokens.SilverDim else EvoTokens.Bg,
+                        modifier = Modifier.weight(1f),
+                    )
+                    if (!state.manualRefreshRunning) {
+                        state.lastSourceUpdateText?.let {
+                            Text(it, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold,
+                                color = EvoTokens.Bg)
+                        }
+                    }
+                }
             }
             state.manualRefreshText?.let {
                 Text(it, style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
@@ -269,6 +286,12 @@ private fun SourceCard(row: SourceRow) {
         // compresso accanto al titolo (terza fonte sovrapposta sulla 986).
         Text(row.statusText, style = MaterialTheme.typography.bodySmall,
             color = if (row.connected) EvoTokens.Primary else EvoTokens.SilverDim)
+        // Lotto 977: orario dell'ultimo aggiornamento del canale,
+        // solo se la marca reale esiste per quel canale (Google
+        // Health e Zepp dal giro diretto; Health Connect: nessuna).
+        sourceUpdateLine(row.lastUpdateText)?.let {
+            Text(it, style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
+        }
         Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
         Text(row.providesText, style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver)
         Text(row.howItConnects, style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)

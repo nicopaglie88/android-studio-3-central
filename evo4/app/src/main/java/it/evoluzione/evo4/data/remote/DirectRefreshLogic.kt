@@ -177,6 +177,35 @@ object DirectRefreshLogic {
         return SOURCE_TIME_FORMAT.format(latest.atZone(java.time.ZoneId.of("Europe/Rome")))
     }
 
+    /**
+     * Orario «HH:mm» del SOLO canale Google Health (lotto 977, scheda
+     * n. 32/E115): istante piu' recente tra ultimo punto per tipo
+     * (`ultimi_punti`) e freschezza dell'elaborazione Worker
+     * (`freschezza_elaborazione`). Nessun istante leggibile -> null:
+     * la card Google Health non mostra orario, mai inventato.
+     */
+    fun googleSourceTimeText(status: DirectRefreshStatus): String? {
+        val candidates = listOfNotNull(
+            latestSourceInstant(status.ultimiPunti),
+            status.freschezzaElaborazione?.let { runCatching { java.time.Instant.parse(it) }.getOrNull() },
+        )
+        val latest = candidates.maxOrNull() ?: return null
+        return SOURCE_TIME_FORMAT.format(latest.atZone(java.time.ZoneId.of("Europe/Rome")))
+    }
+
+    /**
+     * Orario «HH:mm» del SOLO canale Zepp (lotto 977, scheda n. 32):
+     * istante della pesata piu' recente nella nuvola Zepp
+     * (`zepp.ultima_pesata`) dell'ultimo giro. Assente/illeggibile ->
+     * null: la card Zepp non mostra orario, mai inventato.
+     */
+    fun zeppSourceTimeText(status: DirectRefreshStatus): String? {
+        val instant = status.zeppUltimaPesata?.let {
+            runCatching { java.time.Instant.parse(it) }.getOrNull()
+        } ?: return null
+        return SOURCE_TIME_FORMAT.format(instant.atZone(java.time.ZoneId.of("Europe/Rome")))
+    }
+
     /** Testo di stato in app per l'esito REALE del giro diretto. */
     fun statusText(status: DirectRefreshStatus): String = when (status.state) {
         DirectRefreshState.IN_CORSO -> {

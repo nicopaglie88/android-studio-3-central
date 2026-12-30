@@ -43,7 +43,13 @@ data class SourceRow(
     val providesText: String,
     val howItConnects: String,
     val note: String?,
+    /** Orario «HH:mm» dell'ultimo aggiornamento del canale (lotto 977, scheda n. 32); null = nessuna marca reale in app per quel canale in questa sessione, nessun orario mostrato. */
+    val lastUpdateText: String? = null,
 )
+
+/** Riga orario sulla card canale (lotto 977): presente SOLO con una marca reale; null = riga assente, mai un'ora inventata. */
+fun sourceUpdateLine(lastUpdateText: String?): String? =
+    lastUpdateText?.let { "Ultimo aggiornamento: $it" }
 
 data class EvoluzioneUiState(
     val headerText: String,
@@ -88,6 +94,10 @@ data class EvoluzioneUiState(
     val manualRefreshRunning: Boolean = false,
     /** Orario «HH:mm» dell'ultimo aggiornamento dati esposto dal canale (lotto 911, E99/E82); null = nessun giro diretto con dati di freschezza in questa sessione. */
     val lastSourceUpdateText: String? = null,
+    /** Orario «HH:mm» del solo canale Google Health (lotto 977, scheda n. 32): ultimi_punti/freschezza_elaborazione dell'ultimo giro diretto; null = marca assente. */
+    val googleLastUpdateText: String? = null,
+    /** Orario «HH:mm» del solo canale Zepp (lotto 977): zepp.ultima_pesata dell'ultimo giro diretto; null = marca assente. */
+    val zeppLastUpdateText: String? = null,
     /** Stato onesto «Collega chat pasti» (lotto 839, E79); null = mai premuto in questa sessione. */
     val mealDelegateText: String? = null,
     /** True mentre la delega chat pasti è in corso: niente doppie deleghe. */
@@ -125,6 +135,8 @@ fun buildEvoluzioneState(
     morningText: String? = null,
     manualRefreshText: String? = null,
     manualRefreshRunning: Boolean = false,
+    googleUpdateText: String? = null,
+    zeppUpdateText: String? = null,
 ): EvoluzioneUiState {
     val bySource = statuses.associateBy { it.source }
     val rows = EvoluzioneCatalog.map { entry ->
@@ -138,6 +150,14 @@ fun buildEvoluzioneState(
             providesText = entry.provides.joinToString(" · "),
             howItConnects = entry.howItConnects,
             note = entry.note,
+            // Lotto 977: orario per canale SOLO dove la marca reale
+            // esiste (Google Health e Zepp dal giro diretto); Health
+            // Connect non ha marca strutturata in app: resta null.
+            lastUpdateText = when (entry.source) {
+                DataSource.GOOGLE_HEALTH -> googleUpdateText
+                DataSource.ZEPP_BILANCIA -> zeppUpdateText
+                else -> null
+            },
         )
     }
     val connectedCount = rows.count { it.connected }
@@ -162,7 +182,8 @@ fun buildEvoluzioneState(
         ghStatusText = ghStatusText, ghSummary = ghSummary, ghRunning = ghRunning,
         ghRawText = ghRawText, ghRawRunning = ghRawRunning, ghRawImportLabel = ghRawImportLabel,
         checklistText = checklistText, morningText = morningText,
-        manualRefreshText = manualRefreshText, manualRefreshRunning = manualRefreshRunning)
+        manualRefreshText = manualRefreshText, manualRefreshRunning = manualRefreshRunning,
+        googleLastUpdateText = googleUpdateText, zeppLastUpdateText = zeppUpdateText)
 }
 
 /** Stato attuale reale dell'app: nessuna fonte collegata finché un collegamento reale non esiste. */
@@ -187,8 +208,10 @@ fun currentEvoluzioneState(
     morningText: String? = null,
     manualRefreshText: String? = null,
     manualRefreshRunning: Boolean = false,
+    googleUpdateText: String? = null,
+    zeppUpdateText: String? = null,
 ): EvoluzioneUiState =
     buildEvoluzioneState(statuses, syncWatermarkId, localDays, lastSyncSummary, syncRunning,
         hcStatusText, hcSummary, hcRunning, hcCanRequestPermissions, hcRequestText,
         ghStatusText, ghSummary, ghRunning, ghRawText, ghRawRunning, ghRawImportLabel, checklistText,
-        morningText, manualRefreshText, manualRefreshRunning)
+        morningText, manualRefreshText, manualRefreshRunning, googleUpdateText, zeppUpdateText)
