@@ -14,6 +14,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -49,6 +50,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
@@ -60,6 +62,7 @@ import it.yoghi.control.core.DatiLetti
 import it.yoghi.control.core.EsitoPassoSessione
 import it.yoghi.control.core.Fascia
 import it.yoghi.control.core.ManifestoParser
+import it.yoghi.control.core.NavigazioneSwipeLogic
 import it.yoghi.control.core.PresidiLogic
 import it.yoghi.control.core.SediLogic
 import it.yoghi.control.core.SessioneFlow
@@ -242,6 +245,22 @@ private fun YoghiApp(
             }
         }
     }
+    // L-SWIPE (Nicola 16:36, semantica scheda 38 EVO): le sezioni della
+    // barra, in ordine — lo swipe cambia SOLO tra queste cinque; le
+    // schermate interne (Remote, elenco Sedi, Sviluppatore, Accesso)
+    // non sono sezioni e il gesto lì non è attivo.
+    val sezioniBarra = listOf(
+        Schermata.HOME,
+        Schermata.AGGIORNAMENTI,
+        Schermata.PRESIDI,
+        Schermata.SEDI,
+        Schermata.IMPOSTAZIONI,
+    )
+    fun vaiSwipe(versoSinistra: Boolean) {
+        val indice = sezioniBarra.indexOf(schermata)
+        NavigazioneSwipeLogic.destinazione(indice, sezioniBarra.size, versoSinistra)
+            ?.let { schermata = sezioniBarra[it] }
+    }
     Scaffold(
         containerColor = Sfondo,
         bottomBar = {
@@ -269,6 +288,33 @@ private fun YoghiApp(
                 .fillMaxSize()
                 .padding(padding)
                 .padding(16.dp)
+                // L-SWIPE: rilevatore di SOLO trascinamento orizzontale
+                // (detectHorizontalDragGestures entra dopo lo slop
+                // orizzontale: gli scroll verticali degli elenchi non
+                // vengono rubati). Gesto attivo solo sulle 5 sezioni
+                // della barra; destinazione a fine gesto, con soglia —
+                // ai bordi NavigazioneSwipeLogic restituisce null e
+                // non succede nulla (niente wraparound). La barra sotto
+                // resta allineata perché legge la stessa `schermata`.
+                .pointerInput(schermata) {
+                    if (schermata !in sezioniBarra) return@pointerInput
+                    val sogliaPx = NavigazioneSwipeLogic.SOGLIA_DP.dp.toPx()
+                    var totalePx = 0f
+                    detectHorizontalDragGestures(
+                        onDragStart = { totalePx = 0f },
+                        onDragCancel = { totalePx = 0f },
+                        onDragEnd = {
+                            if (NavigazioneSwipeLogic.superaSoglia(totalePx, sogliaPx)) {
+                                vaiSwipe(versoSinistra = totalePx < 0f)
+                            }
+                            totalePx = 0f
+                        },
+                        onHorizontalDrag = { change, dragAmount ->
+                            totalePx += dragAmount
+                            change.consume()
+                        },
+                    )
+                }
         ) {
             when (schermata) {
                 Schermata.HOME -> HomeCruscotto(
@@ -363,6 +409,47 @@ private fun YoghiApp(
     }
 }
 
+/** L-INFO (mockup approvati 66–71, Nicola 17:13 — specifica vincolante):
+ *  simbolo ℹ in alto a destra in TUTTE le schede (cerchio discreto 30 dp);
+ *  dietro il tap, il pannello con Fonti · Allarmi · Tempi · Cosa non
+ *  vedi qui di QUELLA schermata. Sulle schermate principali restano solo
+ *  titolo, stati e contenuti operativi. */
+@Composable
+private fun BottoneInfo(infoAperta: Boolean, onToggle: () -> Unit) {
+    Box(
+        modifier = Modifier.size(30.dp).clip(CircleShape)
+            .border(1.dp, Bordo, CircleShape)
+            .clickable(onClick = onToggle),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(if (infoAperta) "×" else "ℹ", color = TestoMuto, fontSize = 15.sp)
+    }
+}
+
+@Composable
+private fun TestataInfo(titolo: String, infoAperta: Boolean, onToggle: () -> Unit) {
+    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(titolo, style = MaterialTheme.typography.headlineSmall, fontSize = 20.sp,
+            color = Color.White, modifier = Modifier.weight(1f))
+        BottoneInfo(infoAperta, onToggle)
+    }
+}
+
+@Composable
+private fun PannelloInfo(sezioni: List<Pair<String, String>>) {
+    Column(
+        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp))
+            .background(Scheda).border(1.dp, Bordo, RoundedCornerShape(13.dp))
+            .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        sezioni.forEach { (titoloSezione, testoSezione) ->
+            Text(titoloSezione, color = Verde, fontSize = 13.sp)
+            Text(testoSezione, color = TestoMuto, fontSize = 13.sp)
+        }
+    }
+}
+
 /** Quadrone (mockup COMPATTI 60–64, approvati da Nicola 14:53 — specifica
  *  vincolante corrente): scheda #1B2331, bordo #2A3549, raggio 13, altezza
  *  58, LED 13, nome 16sp, stato 13sp. L-RIF.3: `altezza` maggiorabile dove
@@ -446,7 +533,14 @@ private fun SchermataImpostazioni(onSviluppatore: () -> Unit) {
         modifier = Modifier.verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(9.dp)
     ) {
-        Text("Impostazioni", style = MaterialTheme.typography.headlineSmall, fontSize = 20.sp, color = Color.White)
+        var infoAperta by remember { mutableStateOf(false) }
+        TestataInfo("Impostazioni", infoAperta) { infoAperta = !infoAperta }
+        if (infoAperta) {
+            PannelloInfo(listOf(
+                "Fonti" to "Versione letta dal PackageManager del telefono (riga Informazioni), mai un numero scritto a mano.",
+                "Cosa non vedi qui" to "La vista sviluppatore (diagnostica e dati grezzi) sta dietro la sua riga, con PIN o impronta (lotto L5)."
+            ))
+        }
         // L-RIF.3: schede alte 96 dp — le descrizioni su due righe ci stanno
         // intere (a 74 dp la seconda riga era tagliata a metà).
         Quadrone("Account", "Stesso account di EVO · esci dalla schermata di accesso", Fascia.GRIGIO, altezza = 84.dp) {}
@@ -476,13 +570,22 @@ private fun HomeCruscotto(
     ) {
         // L-RIF.2 (chat 4, YOGHI-4): testata home del mockup 53 — orso +
         // «YOGHI» + sottotitolo; in app c'era solo l'orso nella barra.
+        var infoAperta by remember { mutableStateOf(false) }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("🐻", style = MaterialTheme.typography.headlineLarge)
             Spacer(Modifier.size(12.dp))
-            Column {
+            Column(Modifier.weight(1f)) {
                 Text("YOGHI", style = MaterialTheme.typography.headlineSmall, fontSize = 20.sp, color = Color.White)
                 Text("Pannello del sistema", style = MaterialTheme.typography.bodyMedium, color = TestoMuto)
             }
+            BottoneInfo(infoAperta) { infoAperta = !infoAperta }
+        }
+        if (infoAperta) {
+            PannelloInfo(listOf(
+                "Fonti" to "LED e stati letti da GET /aggiornamenti e GET /presidi alla fonte, mai dipinti a memoria.",
+                "Tempi" to "Lettura all'apertura dell'app; la sezione Sedi si aggiorna ogni 30 s solo mentre è aperta.",
+                "Cosa non vedi qui" to "Il dettaglio di fonte, allarmi e tempi di ogni componente sta dietro il suo ℹ, nella sua schermata."
+            ))
         }
         // Componenti v1 (SPECIFICHE §8): elenco estendibile come il registro app.
         // Remote resta GRIGIO dichiarato: la sua fascia vera (Guardia) è nelle
@@ -564,30 +667,25 @@ private fun SchermataAggiornamenti(
     // meccanismo, cadenza notifiche) NON stanno scritti liberi sulla
     // schermata — vivono solo dietro il tap su «Dettagli»; la schermata
     // resta: titolo, stato, schede app, «Ultimo controllo».
-    var dettagliAperti by remember { mutableStateOf(false) }
+    // L-INFO: l'ex «Dettagli» confluisce nel simbolo ℹ (pattern unico,
+    // mockup 67) — fonte, cadenza notifiche e ultimo controllo stanno
+    // SOLO nel pannello, non più scritti liberi sulla schermata.
+    var infoAperta by remember { mutableStateOf(false) }
     Column(
         modifier = Modifier.verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(9.dp)
     ) {
-        Text("Aggiornamenti", style = MaterialTheme.typography.headlineSmall, fontSize = 20.sp)
+        TestataInfo("Aggiornamenti", infoAperta) { infoAperta = !infoAperta }
         Text(AggiornamentiLogic.testoSintesi(sintesi))
-        Text(
-            if (dettagliAperti) "Dettagli ▾" else "Dettagli ›",
-            color = Verde,
-            modifier = Modifier.clickable { dettagliAperti = !dettagliAperti }
-        )
-        if (dettagliAperti) {
-            Text(
-                "Fonte: manifesto GET /aggiornamenti (L-EXT1 attivo lato canale). $testoLettura.",
-                color = TestoMuto
-            )
-            // L-NOTIF passo (f): dichiarazione di cadenza onesta (§11) —
-            // mai «in tempo reale».
-            Text(
-                "Notifiche: controllo periodico, circa ogni 15 minuti a telefono attivo; " +
-                    "può slittare con telefono inattivo (risparmio energetico).",
-                color = TestoMuto
-            )
+        if (infoAperta) {
+            PannelloInfo(listOf(
+                "Fonti" to "Manifesto GET /aggiornamenti (L-EXT1 attivo lato canale). $testoLettura.",
+                // L-NOTIF passo (f): cadenza onesta (§11), mai «in tempo reale».
+                "Tempi" to ("Ultimo controllo: ${ultimoControlloMs?.let { oraEvidenza(it) } ?: "mai"}. " +
+                    "Notifiche: controllo periodico, circa ogni 15 minuti a telefono attivo; " +
+                    "può slittare con telefono inattivo (risparmio energetico)."),
+                "Cosa non vedi qui" to "Il pulsante di installazione arriva col canale locale Remote (lotto L3): finché manca, nessun pulsante morto viene mostrato."
+            ))
         }
         righe.forEach { riga ->
             // L-FIX6.1: «Installata … · ultima 0.1.0+1118» veniva ellissata a
@@ -595,12 +693,8 @@ private fun SchermataAggiornamenti(
             // testo versioni su fino a 3 righe, stringa invariata.
             Quadrone(riga.displayName, riga.testoVersioni ?: "Versione non leggibile", riga.fascia, altezza = 84.dp, maxRigheStato = 3) {}
         }
-        // L-FIXP3.3 / L-FIX5.1: footer «ultimo controllo» a fondo pagina (R1) —
-        // il timestamp generated_at esisteva ma non era mai reso.
-        Text(
-            "Ultimo controllo: ${ultimoControlloMs?.let { oraEvidenza(it) } ?: "mai"}",
-            color = TestoMuto
-        )
+        // L-INFO (mockup 67): il footer «Ultimo controllo» è uscito dalla
+        // schermata principale — vive nel pannello ℹ, sezione Tempi.
     }
 }
 
@@ -621,24 +715,24 @@ private fun SchermataPresidi(
     // voci sotto la piega erano irraggiungibili. Contenitore scorrevole
     // per l'intero registro; chiusura PER CLASSE: lo stesso scroll è su
     // Aggiornamenti, Sedi (già presente), Home e Impostazioni.
+    var infoAperta by remember { mutableStateOf(false) }
     Column(
         modifier = Modifier.verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(9.dp)
     ) {
-        Text("Presidi", style = MaterialTheme.typography.headlineSmall, fontSize = 20.sp)
+        TestataInfo("Presidi", infoAperta) { infoAperta = !infoAperta }
         Text(PresidiLogic.testoSintesi(sintesi))
-        Text(
-            "Fonte: GET /presidi (L-EXT2 attivo lato canale). $testoLettura.",
-            color = TestoMuto
-        )
-        // L-NOTIF passo (f): dichiarazione composta (§11) — la latenza
-        // è dominata dalla rilevazione della guardia a monte, il giro
-        // dell'app aggiunge al massimo un intervallo (~15 minuti).
-        Text(
-            "Allarme Remote: rilevato dalla guardia sul suo ciclo e segnalato " +
-                "dall'app al controllo successivo (circa ogni 15 minuti).",
-            color = TestoMuto
-        )
+        if (infoAperta) {
+            // Pannello tipo del mockup 71: Fonti / Allarmi / Tempi / Cosa non vedi qui.
+            PannelloInfo(listOf(
+                "Fonti" to "GET /presidi (L-EXT2 attivo lato canale). $testoLettura.",
+                // L-NOTIF passo (f): dichiarazione composta (§11).
+                "Allarmi" to ("Allarme Remote: rilevato dalla guardia sul suo ciclo e segnalato " +
+                    "dall'app al controllo successivo (circa ogni 15 minuti)."),
+                "Tempi" to "La latenza è dominata dalla rilevazione della guardia a monte; il giro dell'app aggiunge al massimo un intervallo (~15 minuti).",
+                "Cosa non vedi qui" to "I presidi non si toccano da qui: le azioni sui presidi le fa Yoghi, non l'app."
+            ))
+        }
         righe.forEach { riga ->
             Quadrone(
                 riga.titolo,
@@ -649,11 +743,21 @@ private fun SchermataPresidi(
     }
 }
 
-/** Ora HH:mm di un'evidenza (fuso del telefono); assente = «mai». */
+/**
+ * Ora di un'evidenza (fuso del telefono); assente = «mai».
+ * L-MICRO (3) (riscontro dati chat 5 su YOGHI-6, 17:07): se l'evidenza
+ * NON è di oggi, la data è visibile («29/12 19:01») — la sola «HH:mm»
+ * faceva leggere un'evidenza di ieri come un orario futuro di oggi.
+ */
 private fun oraEvidenza(epochMs: Long?): String =
     epochMs?.let {
-        java.text.SimpleDateFormat("HH:mm", java.util.Locale.ITALY)
-            .format(java.util.Date(it))
+        val data = java.util.Date(it)
+        val oggi = java.util.Calendar.getInstance()
+        val allora = java.util.Calendar.getInstance().apply { time = data }
+        val stessoGiorno = oggi.get(java.util.Calendar.YEAR) == allora.get(java.util.Calendar.YEAR) &&
+            oggi.get(java.util.Calendar.DAY_OF_YEAR) == allora.get(java.util.Calendar.DAY_OF_YEAR)
+        val formato = if (stessoGiorno) "HH:mm" else "dd/MM HH:mm"
+        java.text.SimpleDateFormat(formato, java.util.Locale.ITALY).format(data)
     } ?: "mai"
 
 /**
@@ -673,8 +777,16 @@ private fun SchermataSedi(
         modifier = Modifier.verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(9.dp)
     ) {
-        Text("Sedi di lavoro", style = MaterialTheme.typography.headlineSmall, fontSize = 20.sp)
+        var infoAperta by remember { mutableStateOf(false) }
+        TestataInfo("Sedi di lavoro", infoAperta) { infoAperta = !infoAperta }
         Text(SediLogic.testoSintesi(righe))
+        if (infoAperta) {
+            PannelloInfo(listOf(
+                "Fonti" to ("Sezione sedi di GET /presidi: editore stato-sedi ogni 60 s, canale ~30 s. $testoLettura."),
+                "Tempi" to "Aggiornamento tipico 1–2 minuti, non tempo reale; a sezione aperta l'app rilegge ogni 30 s.",
+                "Cosa non vedi qui" to "Per le chat vale solo l'ultimo ritorno registrato (fonte: dossier, lotto L-EVID); nessun LED di attività."
+            ))
+        }
         Text(
             "Fonte: sezione sedi di GET /presidi (editore ogni 60 s, canale ~30 s). " +
                 "Aggiornamento tipico 1–2 minuti, non tempo reale. $testoLettura.",
@@ -703,12 +815,12 @@ private fun SchermataSedi(
                 righeGruppo.any { it.fascia == Fascia.VERDE } -> Fascia.VERDE
                 else -> Fascia.GRIGIO
             }
-            val peggiore = righeGruppo.firstOrNull { it.fascia == fasciaGruppo }
+            // L-MICRO (2): sintesi breve senza il nome della sede peggiore
+            // (SediLogic.testoSintesiGruppo) — la forma lunga veniva
+            // ellissata a una riga tagliando il nome a metà.
             Quadrone(
                 nomeGruppo,
-                "${righeGruppo.size} sedi" +
-                    (peggiore?.let { " · ${it.sede}: ${it.esito}" } ?: "") +
-                    " · tocca per l'elenco",
+                SediLogic.testoSintesiGruppo(righeGruppo),
                 fasciaGruppo,
                 altezza = 66.dp
             ) { onApriGruppo(nomeGruppo) }
@@ -735,7 +847,15 @@ private fun SchermataSediElenco(
             "‹ Sedi", color = Verde,
             modifier = Modifier.clickable { onIndietro() }
         )
-        Text(nomeGruppo, style = MaterialTheme.typography.headlineSmall, fontSize = 20.sp)
+        var infoElencoAperta by remember { mutableStateOf(false) }
+        TestataInfo(nomeGruppo, infoElencoAperta) { infoElencoAperta = !infoElencoAperta }
+        if (infoElencoAperta) {
+            PannelloInfo(listOf(
+                "Fonti" to "Sezione sedi di GET /presidi (editore ogni 60 s, canale ~30 s).",
+                "Tempi" to "Aggiornamento tipico 1–2 minuti, non tempo reale.",
+                "Cosa non vedi qui" to "Solo ultima evidenza e fonte per riga: niente storico, niente grafici."
+            ))
+        }
         if (righe.isEmpty()) {
             Text("Nessuna sede in questo gruppo.", color = TestoMuto)
         }

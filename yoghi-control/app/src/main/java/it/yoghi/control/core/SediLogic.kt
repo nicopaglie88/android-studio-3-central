@@ -98,8 +98,32 @@ object SediLogic {
         val conCadenza = righe.count { it.kind != "chat" }
         val rossi = righe.count { it.fascia == Fascia.ROSSO }
         return when {
+            // L-MICRO (1) (giudizio chat 4 su YOGHI-6, 17:06): singolare/plurale.
+            rossi == 1 -> "1 sede in rosso su $conCadenza con cadenza"
             rossi > 0 -> "$rossi sedi in rosso su $conCadenza con cadenza"
             else -> "${righe.size} sedi lette dal canale"
         }
+    }
+
+    /**
+     * L-MICRO (2): sintesi BREVE del bottone-gruppo Sedi — conteggio +
+     * conteggio per fascia peggiore, SENZA il nome della sede peggiore
+     * (il nome lungo su una riga veniva ellissato tagliando l'informazione;
+     * alternativa ammessa dal giudizio chat 4 alla riga su due righe del
+     * mockup 58: sintesi più corta senza il nome, altezza 66 dp invariata).
+     */
+    fun testoSintesiGruppo(righeGruppo: List<RigaSede>): String {
+        if (righeGruppo.isEmpty()) return "0 sedi · tocca per l'elenco"
+        val rossi = righeGruppo.count { it.fascia == Fascia.ROSSO }
+        val ambra = righeGruppo.count { it.fascia == Fascia.AMBRA }
+        val dettaglio = when {
+            rossi == 1 -> " · 1 in rosso"
+            rossi > 0 -> " · $rossi in rosso"
+            ambra == 1 -> " · 1 in ambra"
+            ambra > 0 -> " · $ambra in ambra"
+            else -> ""
+        }
+        val sedi = if (righeGruppo.size == 1) "1 sede" else "${righeGruppo.size} sedi"
+        return "$sedi$dettaglio · tocca per l'elenco"
     }
 }
