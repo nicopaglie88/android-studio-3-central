@@ -250,6 +250,19 @@ private fun YoghiApp(
         testiInstallazione = testiInstallazione + (packageName to testo)
     }
 
+    // Definita PRIMA degli usi L3: il polling esito (sotto) la chiama —
+    // una funzione locale Kotlin deve essere dichiarata prima dell'uso
+    // (CI run 52843011242: Unresolved reference 'ricarica' alla riga del polling).
+    fun ricarica() {
+        if (caricamento) return
+        caricamento = true
+        scope.launch {
+            dati = withContext(Dispatchers.IO) { controller.carica(System.currentTimeMillis()) }
+            caricamento = false
+        }
+    }
+    LaunchedEffect(Unit) { ricarica() }
+
     // L3 · Tap «Aggiorna»: bind -> INSTALL (solo da offerta valida, gia
     // filtrata da PonteLogic.richiesta). Ponte assente = stato distinto.
     fun avviaInstallazione(riga: AggiornamentiLogic.RigaAggiornamento) {
@@ -367,15 +380,6 @@ private fun YoghiApp(
         }
     }
 
-    fun ricarica() {
-        if (caricamento) return
-        caricamento = true
-        scope.launch {
-            dati = withContext(Dispatchers.IO) { controller.carica(System.currentTimeMillis()) }
-            caricamento = false
-        }
-    }
-    LaunchedEffect(Unit) { ricarica() }
 
     val nowMs = System.currentTimeMillis()
     val righeAggiornamenti = remember(dati) {
