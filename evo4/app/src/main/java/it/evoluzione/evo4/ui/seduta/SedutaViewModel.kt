@@ -125,7 +125,7 @@ class SedutaViewModel(private val repository: EvoRepository) : ViewModel() {
                 if (toggled?.completed == true) {
                     // Serie completata: la successiva eredita kg/reps e
                     // parte il conto alla rovescia della pausa.
-                    updated = fillNextFromCompleted(updated, exercisePosition, setPosition)
+                    updated = fillNextFromCompleted(updated, exercisePosition, setPosition, previous)
                     val rest = updated.exercises.firstOrNull { it.position == exercisePosition }?.restSeconds
                     _restEndsAtMs.value = rest?.let { System.currentTimeMillis() + it * 1000L }
                 } else {

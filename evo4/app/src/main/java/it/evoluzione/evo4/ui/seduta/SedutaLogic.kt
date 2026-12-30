@@ -383,9 +383,17 @@ fun prefillFromPrevious(
  * scheda): e' la riproposizione che Nicola conferma o modifica; le
  * reps si ereditano solo se vuote, come prima, e le serie oltre la
  * prima aperta non si toccano.
+ * Lotto 982 (E120/T6-47): ECCEZIONE dichiarata nel manifesto — se la
+ * serie successiva porta il PRE-RIEMPIMENTO STORICO della seduta
+ * precedente alla stessa posizione (prefillFromPrevious, conversione
+ * di convenzione 924), quel peso VINCE sulla riproposizione e non
+ * viene sovrascritto: lo storico per-serie e' un dato della volta
+ * precedente, non un target da riproporre. [previous] null (chiamanti
+ * senza storico) = comportamento 890 invariato.
  */
 fun fillNextFromCompleted(
     session: WorkoutSessionRecord, exercisePosition: Int, setPosition: Int,
+    previous: WorkoutSessionRecord? = null,
 ): WorkoutSessionRecord {
     if (session.status == SessionStatus.COMPLETED) return session
     return session.copy(exercises = session.exercises.map { ex ->
@@ -394,8 +402,22 @@ fun fillNextFromCompleted(
             if (!done.completed) return@map ex
             val nextOpen = ex.sets.filter { it.position > setPosition && !it.completed }
                 .minByOrNull { it.position }
+            // Lotto 982: peso storico atteso alla posizione della serie
+            // successiva (stesso esercizio per nome, stessa posizione,
+            // conversione 924) — sede unica della protezione.
+            val prevEx = previous?.exercises?.firstOrNull {
+                it.exerciseName.lowercase() == ex.exerciseName.lowercase()
+            }
+            val historicKg = nextOpen?.let { open ->
+                prevEx?.sets?.firstOrNull { it.position == open.position }?.weightKg?.let {
+                    previousWeightInCurrentConvention(it, prevEx?.singleDumbbell ?: false, ex.singleDumbbell)
+                }
+            }
+            val historicProtected = nextOpen != null && historicKg != null &&
+                nextOpen.weightKg == historicKg && historicKg != done.weightKg
             ex.copy(sets = ex.sets.map { s ->
                 when {
+                    historicProtected && s.position == nextOpen?.position -> s
                     s.position == nextOpen?.position -> s.copy(
                         weightKg = done.weightKg ?: s.weightKg,
                         reps = s.reps ?: done.reps,
