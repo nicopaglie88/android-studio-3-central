@@ -349,7 +349,11 @@ class RemoteAccessibilityService : AccessibilityService() {
             ellipsize = android.text.TextUtils.TruncateAt.MARQUEE
             marqueeRepeatLimit = -1
             setSelected(true)
-            maxWidth = (resources.displayMetrics.widthPixels * 0.52f).toInt()
+            // Remote 3.31 (Nicola 2026-12-30 15:55): pillola LUNGA
+            // come prima, non piu' corta — la fascia scorrevole usa
+            // quasi tutta la larghezza (tolto il tetto stretto della
+            // 3.30 che accorciava la pillola).
+            maxWidth = (resources.displayMetrics.widthPixels * 0.80f).toInt()
         }
         row.addView(title)
         blockTitleView = title
