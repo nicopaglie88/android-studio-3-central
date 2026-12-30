@@ -195,13 +195,29 @@ class RemoteAccessibilityService : AccessibilityService() {
             startBlockTicker()
             return
         }
-        // FULL
+        // FULL — Remote 3.16: radice TRASPARENTE e NON focalizzabile.
+        // Prima (3.13-3.15) la radice era un pannello quasi opaco a
+        // schermo intero e focalizzabile: screenshot e albero di
+        // accessibilita' leggevano solo la maschera (operatore cieco
+        // in sessione, rilievo del ricollaudo 2026-12-30). Ora gli
+        // elementi visivi stanno su una scheda centrale con fondo
+        // proprio; intorno lo schermo sotto resta visibile e la
+        // finestra non cattura il fuoco di accessibilita', cosi'
+        // l'albero resta quello dell'app sotto. I tocchi restano
+        // bloccati: finestra a schermo intero e toccabile, la radice
+        // consuma ogni tocco non gestito dai figli.
         val layout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            setBackgroundColor(Color.argb(215, 8, 10, 24))
+            isClickable = true
         }
-        layout.addView(TextView(this).apply {
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setBackgroundColor(Color.argb(225, 8, 10, 24))
+            setPadding(56, 48, 56, 48)
+        }
+        card.addView(TextView(this).apply {
             text = "Yoghi sta lavorando"
             textSize = 26f
             setTextColor(Color.WHITE)
@@ -212,9 +228,9 @@ class RemoteAccessibilityService : AccessibilityService() {
             setTextColor(Color.LTGRAY)
             gravity = Gravity.CENTER
         }
-        layout.addView(dur)
+        card.addView(dur)
         blockDurationView = dur
-        layout.addView(TextView(this).apply {
+        card.addView(TextView(this).apply {
             text = "\nSessione in corso: i tocchi sono bloccati.\n" +
                 "Per riprendere il controllo: tieni premuto il pulsante\n" +
                 "qui sotto per 3 secondi, oppure scorri da sinistra\n" +
@@ -254,7 +270,7 @@ class RemoteAccessibilityService : AccessibilityService() {
             LinearLayout.LayoutParams.WRAP_CONTENT,
             LinearLayout.LayoutParams.WRAP_CONTENT
         ).apply { setMargins(0, 64, 0, 0) }
-        layout.addView(holdButton, holdParams)
+        card.addView(holdButton, holdParams)
         // Fascia swipe di uscita (Remote 3.13, richiesta di Nicola
         // 2026-12-29 15:18): scorrimento sinistra -> destra ampio e
         // rapido sulla fascia dedicata sotto il pulsante = uscita,
@@ -291,12 +307,14 @@ class RemoteAccessibilityService : AccessibilityService() {
             LinearLayout.LayoutParams.MATCH_PARENT,
             LinearLayout.LayoutParams.WRAP_CONTENT
         ).apply { setMargins(48, 56, 48, 0) }
-        layout.addView(swipeZone, swipeParams)
+        card.addView(swipeZone, swipeParams)
+        layout.addView(card)
         val params = WindowManager.LayoutParams(
             WindowManager.LayoutParams.MATCH_PARENT,
             WindowManager.LayoutParams.MATCH_PARENT,
             WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
             WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON or
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT
         )
@@ -790,6 +808,72 @@ class RemoteAccessibilityService : AccessibilityService() {
     }
 
     /** Albero UI della finestra attiva: nodi visibili con testo e coordinate. */
+    /**
+     * Click di accessibilita' su un nodo per testo (Remote 3.16).
+     * Canale diverso dal tap simulato: performAction(ACTION_CLICK)
+     * sul nodo trovato (o sul primo antenato cliccabile). Nato per
+     * il pulsante «Aggiorna» dell'installatore Samsung, che il
+     * 2026-12-30 ha ignorato i gesti iniettati (2 tap + pressione
+     * lunga, mentre «Annulla» sulla stessa scheda rispondeva):
+     * la protezione guarda i tocchi, questa e' un'azione sul nodo.
+     * Ritorna la descrizione del nodo premuto, o null.
+     */
+    fun clickByText(query: String, contains: Boolean = false): String? {
+        val q = query.trim()
+        if (q.isEmpty()) return null
+        fun matches(node: AccessibilityNodeInfo): Boolean {
+            val t = node.text?.toString() ?: return false
+            return if (contains) t.contains(q, ignoreCase = true)
+            else t.equals(q, ignoreCase = true)
+        }
+        fun clickFrom(node: AccessibilityNodeInfo): String? {
+            var cur: AccessibilityNodeInfo? = node
+            var hops = 0
+            while (cur != null && hops <= 6) {
+                if (cur.isClickable) {
+                    val b = Rect()
+                    cur.getBoundsInScreen(b)
+                    val desc = (cur.text?.toString()
+                        ?: cur.contentDescription?.toString() ?: "") +
+                        " @ [" + b.left + "," + b.top + "," + b.right + "," +
+                        b.bottom + "] (" + (cur.className?.toString() ?: "") + ")"
+                    val ok = try {
+                        cur.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+                    } catch (t: Throwable) { false }
+                    return if (ok) desc else null
+                }
+                cur = cur.parent
+                hops++
+            }
+            return null
+        }
+        fun dfs(node: AccessibilityNodeInfo, depth: Int): String? {
+            if (depth > 25) return null
+            if (matches(node)) return clickFrom(node)
+            for (i in 0 until node.childCount) {
+                val child = node.getChild(i) ?: continue
+                val r = dfs(child, depth + 1)
+                child.recycle()
+                if (r != null) return r
+            }
+            return null
+        }
+        try {
+            val active = rootInActiveWindow
+            if (active != null) {
+                val r = dfs(active, 0)
+                if (r != null) return r
+            }
+            for (win in windows) {
+                val root = win.root ?: continue
+                if (root === active) continue
+                val r = dfs(root, 0)
+                if (r != null) return r
+            }
+        } catch (t: Throwable) { /* albero non leggibile */ }
+        return null
+    }
+
     fun uiTree(): JSONObject {
         val root = rootInActiveWindow
         val result = JSONObject()

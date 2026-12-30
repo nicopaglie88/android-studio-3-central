@@ -650,6 +650,24 @@ class PollService : Service() {
                     if (ok) svc.waitForWindowChange(before, 400)
                     ExecResult(ok, if (ok) "tap eseguito" else "tap non riuscito", shot(svc, p, ok), null)
                 }
+                "click_text" -> {
+                    // Remote 3.16: click sul nodo via azione di
+                    // accessibilita' (canale diverso dal tap simulato:
+                    // per i pulsanti che ignorano i gesti iniettati,
+                    // es. «Aggiorna» dell'installatore Samsung).
+                    val before = svc.windowSignature()
+                    val hit = svc.clickByText(
+                        p.getString("text"),
+                        p.optBoolean("contains", false)
+                    )
+                    if (hit != null) svc.waitForWindowChange(before, 600)
+                    ExecResult(
+                        hit != null,
+                        if (hit != null) "click su nodo: $hit"
+                        else "nessun nodo con testo '" + p.optString("text") + "'",
+                        shot(svc, p, hit != null), null
+                    )
+                }
                 "swipe" -> {
                     val before = svc.windowSignature()
                     val ok = svc.swipe(
