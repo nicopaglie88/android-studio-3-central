@@ -232,19 +232,31 @@ object GymSessionLogic {
 
     /**
      * Riga «Ultima volta» dall'ultima seduta completata con questo
-     * esercizio: prima serie completata con peso e reps reali.
-     * Nessun precedente = «prima volta in EVO» (mockup 15), mai valori
-     * inventati.
+     * esercizio: serie precedente in posizione [setIndex] (0-based)
+     * tra quelle completate con peso e reps reali (ripiego: serie con
+     * peso e reps). Lotto 978 (scheda n. 36, difetto dal campo):
+     * prima l'indice era FERMO sulla prima serie e Nicola vedeva
+     * sempre peso/reps della prima serie della volta prima; ora
+     * buildSeduta passa il numero di serie gia' spuntate in questa
+     * seduta, cosi' alla spunta il riferimento passa alla serie
+     * SUCCESSIVA della volta precedente. Se la serie successiva non
+     * esiste (indice oltre la lista) resta l'ULTIMA serie precedente
+     * disponibile: il riferimento piu' vicino, mai valori inventati.
+     * Nessun precedente = «prima volta in EVO» (mockup 15).
      */
     fun lastTimeText(
         exerciseName: String, previous: WorkoutSessionRecord?,
         currentSingleDumbbell: Boolean = false,
+        setIndex: Int = 0,
     ): String {
         val ex = previous?.exercises?.firstOrNull {
             it.exerciseName.lowercase() == exerciseName.lowercase()
         }
-        val set = ex?.sets?.firstOrNull { it.completed && it.weightKg != null && it.reps != null }
-            ?: ex?.sets?.firstOrNull { it.weightKg != null && it.reps != null }
+        val ordered = ex?.sets?.sortedBy { it.position }.orEmpty()
+        val completed = ordered.filter { it.completed && it.weightKg != null && it.reps != null }
+        val source = if (completed.isNotEmpty()) completed
+            else ordered.filter { it.weightKg != null && it.reps != null }
+        val set = source.getOrNull(setIndex.coerceAtLeast(0)) ?: source.lastOrNull()
         if (set == null) return "Ultima volta: — (prima volta in EVO)"
         // Lotto 924 (A5/T6-40): il peso precedente si legge nella
         // convenzione della seduta corrente (vedi la funzione pura).
@@ -418,7 +430,11 @@ fun buildSeduta(
             },
             targetText = GymSessionLogic.targetText(
                 ex.sets.size, targetRepsByExercise[ex.exerciseName.lowercase()], ex.restSeconds),
-            lastTimeText = GymSessionLogic.lastTimeText(ex.exerciseName, previous, ex.singleDumbbell),
+            // Lotto 978: l'indice segue le spunte di QUESTA seduta
+            // (serie completate dell'esercizio), cosi' «Ultima volta»
+            // avanza alla serie successiva della volta precedente.
+            lastTimeText = GymSessionLogic.lastTimeText(ex.exerciseName, previous, ex.singleDumbbell,
+                setIndex = ex.completedSets),
             done = ex.sets.isNotEmpty() && ex.sets.all { it.completed },
             singleDumbbell = ex.singleDumbbell,
         )
