@@ -483,6 +483,21 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                         manualSessionViewModel.applyPulled(ok.sessions)
+                        // Lotto 981 (E121, scheda n. 37): lettura degli
+                        // esiti di abbinamento da session_matches
+                        // (riconciliazione Worker) — best-effort su IO
+                        // come il resto del giro: solo a FETCHED la
+                        // vista mostra l'esito server; un fallimento
+                        // lascia il verdetto locale, mai un esito
+                        // inventato.
+                        runCatching {
+                            val matches = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                manualClient.fetchMatches()
+                            }
+                            if (matches.outcome == it.evoluzione.evo4.data.sync.SessionMatchPullOutcome.FETCHED) {
+                                manualSessionViewModel.applyServerMatches(matches.matches)
+                            }
+                        }
                     }
                 }
             }

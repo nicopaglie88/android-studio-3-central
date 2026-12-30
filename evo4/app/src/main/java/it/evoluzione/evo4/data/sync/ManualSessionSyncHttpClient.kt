@@ -70,6 +70,33 @@ class ManualSessionSyncHttpClient(
         }
     }
 
+    /**
+     * Lotto 981 (E121, scheda n. 37): lettura degli esiti di
+     * abbinamento dalla tabella server `session_matches`
+     * (riconciliazione Worker). Best-effort come il resto del canale:
+     * senza sessione nessuna richiesta parte (NO_SESSION); a lettura
+     * fallita l'esito e' FAILED e la vista conserva il verdetto locale,
+     * mai un esito server inventato.
+     */
+    fun fetchMatches(): SessionMatchPullResult {
+        val config = configProvider()
+        if (config.bearerToken.isBlank() || config.baseUrl.isBlank()) {
+            return SessionMatchPullResult(SessionMatchPullOutcome.NO_SESSION)
+        }
+        val request = SessionMatchLogic.buildFetchRequest(config)
+            ?: return SessionMatchPullResult(SessionMatchPullOutcome.NO_SESSION)
+        val (status, body, _) = poster.execute(request)
+        if (status == null || status !in 200..299 || body == null) {
+            return SessionMatchPullResult(SessionMatchPullOutcome.FAILED, httpStatus = status)
+        }
+        val parsed = SessionMatchLogic.parseMatches(body)
+            ?: return SessionMatchPullResult(SessionMatchPullOutcome.FAILED, httpStatus = status)
+        return SessionMatchPullResult(
+            SessionMatchPullOutcome.FETCHED,
+            matches = parsed.matches, skippedRows = parsed.skippedRows, httpStatus = status,
+        )
+    }
+
     /** Lettura delle righe workout_sessions e selezione delle sole sessioni manuali E107. */
     fun fetch(): ManualPullResult {
         val config = configProvider()

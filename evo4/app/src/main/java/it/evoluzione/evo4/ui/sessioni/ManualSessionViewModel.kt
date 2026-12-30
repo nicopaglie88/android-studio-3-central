@@ -40,6 +40,19 @@ class ManualSessionViewModel(private val store: ManualSessionStore) : ViewModel(
     private val _view = MutableStateFlow(buildSessionsView(null, emptyList(), monitoringConnected = false))
     val view: StateFlow<SessionsViewState> = _view
 
+    // Lotto 981 (E121, scheda n. 37): righe della riconciliazione
+    // server (session_matches) lette dal giro di avvio in MainActivity.
+    // Solo memoria: la sede e' il server, si rileggono a ogni giro;
+    // nessuna persistenza locale e nessun esito dichiarato senza
+    // lettura riuscita (applyServerMatches si chiama solo a FETCHED).
+    private var serverMatches: List<it.evoluzione.evo4.data.sync.SessionMatch> = emptyList()
+
+    /** Lotto 981: applica le righe session_matches lette dal server e aggiorna la vista. */
+    fun applyServerMatches(matches: List<it.evoluzione.evo4.data.sync.SessionMatch>) {
+        serverMatches = matches
+        refreshView()
+    }
+
     // Passo 358: risultato REALE del monitoraggio (motore 355 sui tick
     // del controller 357), inoltrato dal SessionMonitorViewModel.
     private var monitorResult: DetectionResult? = null
@@ -126,7 +139,7 @@ class ManualSessionViewModel(private val store: ManualSessionStore) : ViewModel(
     }
 
     private fun refreshView() {
-        _view.value = buildSessionsView(monitorResult, _control.value.closed, monitoringConnected = monitorConnected, monitoringRunning = monitorRunning)
+        _view.value = buildSessionsView(monitorResult, _control.value.closed, monitoringConnected = monitorConnected, monitoringRunning = monitorRunning, serverMatches = serverMatches)
     }
 
     private fun apply(result: ManualControlResult) {

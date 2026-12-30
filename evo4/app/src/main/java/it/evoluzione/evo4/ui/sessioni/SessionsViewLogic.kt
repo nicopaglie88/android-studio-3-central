@@ -33,6 +33,10 @@ fun buildSessionsView(
     manual: List<MergedSession>,
     monitoringConnected: Boolean,
     monitoringRunning: Boolean = false,
+    // Lotto 981 (E121): righe della riconciliazione server
+    // (session_matches) gia' lette dal ViewModel; vuote = solo
+    // verdetto locale, comportamento storico invariato.
+    serverMatches: List<it.evoluzione.evo4.data.sync.SessionMatch> = emptyList(),
 ): SessionsViewState {
     val note = when {
         monitoringConnected && monitoringRunning ->
@@ -49,7 +53,9 @@ fun buildSessionsView(
         "candidato scartato ${hhmmRome(d.startSec)} (${durText(d.durationSec)}): ${d.reason}"
     } ?: emptyList()
     val manualRows = manual.map { m ->
-        "${m.type} ${hhmmRome(m.startSec)}–${hhmmRome(m.endSec)} (${durText(m.durationSec)}) · ${verdictText(m)} · ${effortSummaryText(m.effort)}"
+        // Lotto 981 (E121): con la riga server presente vince l'esito
+        // della riconciliazione (SessionMatchLogic.verdictTextFor).
+        "${m.type} ${hhmmRome(m.startSec)}–${hhmmRome(m.endSec)} (${durText(m.durationSec)}) · ${it.evoluzione.evo4.data.sync.SessionMatchLogic.verdictTextFor(m, serverMatches)} · ${effortSummaryText(m.effort)}"
     }
     val empty = if (autoRows.isEmpty() && manualRows.isEmpty())
         if (monitoringConnected && !monitoringRunning)
