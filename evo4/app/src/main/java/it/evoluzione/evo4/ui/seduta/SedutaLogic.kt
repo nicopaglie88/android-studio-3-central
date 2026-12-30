@@ -2,6 +2,7 @@ package it.evoluzione.evo4.ui.seduta
 
 import it.evoluzione.evo4.data.model.ExerciseSetRecord
 import it.evoluzione.evo4.data.model.SessionStatus
+import it.evoluzione.evo4.data.model.defaultPerLeg
 import it.evoluzione.evo4.data.model.WorkoutSessionRecord
 import it.evoluzione.evo4.ui.home.fmtDecIT
 
@@ -53,10 +54,18 @@ data class ExerciseBlock(
      *  singolo manubrio» — la schermata mostra il marcatore manubrio
      *  accanto al nome, dentro lo spazio esistente. */
     val singleDumbbell: Boolean = false,
+    /** Lotto 979 (scheda n. 35, E118): flag «peso PER GAMBA» derivato
+     *  dal nome (defaultPerLeg) — la schermata mostra il marcatore
+     *  «una gamba» accanto al nome, dentro lo spazio esistente.
+     *  Semantico/visivo: il volume resta x1, invariato. */
+    val perLeg: Boolean = false,
 )
 
 /** Lotto 905: il marcatore manubrio si mostra solo col flag attivo. */
 fun dumbbellMarkVisible(block: ExerciseBlock): Boolean = block.singleDumbbell
+
+/** Lotto 979: il marcatore «una gamba» si mostra solo sul per-gamba. */
+fun legMarkVisible(block: ExerciseBlock): Boolean = block.perLeg
 
 /**
  * Lotto 921 (A3/T6-36, dossier unico 2026-12-29): il dettaglio di una
@@ -437,6 +446,9 @@ fun buildSeduta(
                 setIndex = ex.completedSets),
             done = ex.sets.isNotEmpty() && ex.sets.all { it.completed },
             singleDumbbell = ex.singleDumbbell,
+            // Lotto 979: marcatore «una gamba» derivato dal nome,
+            // sede unica defaultPerLeg (nessuna persistenza nuova).
+            perLeg = defaultPerLeg(ex.exerciseName),
         )
     }
     val closed = session.status == SessionStatus.COMPLETED

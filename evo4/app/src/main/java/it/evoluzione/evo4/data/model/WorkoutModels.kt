@@ -53,6 +53,23 @@ fun defaultSingleDumbbell(exerciseName: String): Boolean {
         n.contains("alzate laterali")
 }
 
+/**
+ * Lotto 979 (scheda n. 35, fronte E118, richiesta di Nicola
+ * 2026-12-30 07:51): TRUE = il peso inserito e' inteso PER GAMBA.
+ * Sede unica della regola, derivata dal NOME: nessuna persistenza
+ * nuova (niente flag salvato, migrazioni o sync). Copre «Squat
+ * bulgaro» ed eventuali varianti con «bulgaro» nel nome.
+ * SEMANTICA VOLUME DICHIARATA: a differenza dei due manubri (due
+ * carichi simultanei, x2 in [SessionExerciseRecord.volumeKg]), nel
+ * bulgaro lavora UNA gamba alla volta con un unico carico: il
+ * volume NON raddoppia (x1, invariato) e il dato salvato non
+ * cambia — la regola e' solo semantica/visiva (marcatore «una
+ * gamba» in seduta). Se in futuro serviranno altri esercizi
+ * per-gamba, il flag alla sorgente sara' un lotto separato.
+ */
+fun defaultPerLeg(exerciseName: String): Boolean =
+    exerciseName.lowercase().contains("bulgaro")
+
 data class PlanDayRecord(
     val position: Int,
     /** Etichetta libera: "Giorno A", "Push", "Gambe"... */

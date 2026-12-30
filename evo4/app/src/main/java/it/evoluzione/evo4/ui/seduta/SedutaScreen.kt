@@ -58,6 +58,30 @@ private fun DumbbellMark() {
     }
 }
 
+/**
+ * Lotto 979 (scheda n. 35, E118, richiesta di Nicola 2026-12-30
+ * 07:51): marcatore «una gamba» (16×10 dp, disegnato: coscia,
+ * stinco e piede di UNA gamba) accanto al nome degli esercizi il
+ * cui peso e' inteso PER GAMBA. Stesso stile/dimensioni di
+ * DumbbellMark, stessi 2 punti, DENTRO la riga del nome esistente:
+ * layout invariato. Mutuamente esclusivo col marcatore manubrio
+ * per costruzione (il bulgaro non ha il flag manubri).
+ */
+@Composable
+private fun LegMark() {
+    Canvas(Modifier.size(16.dp, 10.dp)) {
+        val c = EvoTokens.SilverDim
+        val w = size.width; val h = size.height
+        val sw = w * 0.14f
+        // Coscia: dall'anca in alto al ginocchio al centro.
+        drawLine(c, Offset(w * 0.32f, h * 0.06f), Offset(w * 0.56f, h * 0.50f), strokeWidth = sw)
+        // Stinco: dal ginocchio giu' alla caviglia.
+        drawLine(c, Offset(w * 0.56f, h * 0.50f), Offset(w * 0.52f, h * 0.88f), strokeWidth = sw)
+        // Piede: dalla caviglia in avanti.
+        drawLine(c, Offset(w * 0.52f, h * 0.90f), Offset(w * 0.80f, h * 0.90f), strokeWidth = sw)
+    }
+}
+
 @Composable
 fun SedutaScreen(
     state: SedutaState,
@@ -214,6 +238,7 @@ fun SedutaScreen(
                         Text(current.name, style = MaterialTheme.typography.titleLarge.copy(fontSize = AppDensity.SCREEN_TITLE_SP.sp),
                             color = if (current.done) EvoTokens.Primary else EvoTokens.Silver, fontWeight = FontWeight.Bold)
                         if (dumbbellMarkVisible(current)) DumbbellMark()
+                        if (legMarkVisible(current)) LegMark()
                     }
                     Text(if (current.done) "${current.progressText} · ✓ completato" else current.progressText,
                         style = MaterialTheme.typography.bodySmall.copy(fontSize = AppDensity.SMALL_SP.sp),
@@ -297,6 +322,7 @@ fun SedutaScreen(
                                     color = if (block.done) EvoTokens.Primary else EvoTokens.Silver, fontWeight = FontWeight.Bold,
                                     maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                                 if (dumbbellMarkVisible(block)) DumbbellMark()
+                                if (legMarkVisible(block)) LegMark()
                             }
                             Text(GymSessionLogic.upcomingTargetText(block),
                                 style = MaterialTheme.typography.bodySmall.copy(fontSize = AppDensity.SMALL_SP.sp), color = EvoTokens.SilverDim,
