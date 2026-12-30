@@ -171,6 +171,13 @@ object WorkoutPullLogic {
                 endedAt = row["ended_at"] as? String,
                 status = status, notes = row["notes"] as? String,
                 exercises = exercises,
+                // Lotto 980 (scheda n. 8 punto C, criterio 7): il
+                // risultato E78 salvato sul server torna in locale dopo
+                // reinstallazione/login — in lettura vince il risultato
+                // app salvato alla chiusura. Colonne assenti (righe
+                // pre-DDL) = null, comportamento invariato.
+                presunteKcal = numOf(row["presunte_kcal"]),
+                presunteTesto = row["presunte_testo"] as? String,
             )
         }
         return WorkoutPullData(plans, sessions, skipped, manualRows)

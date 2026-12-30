@@ -66,6 +66,18 @@ object WorkoutSyncLogic {
             "started_at" to strOrNull(session.startedAt), "ended_at" to strOrNull(session.endedAt),
             "status" to str(session.status.name), "notes" to strOrNull(session.notes),
             "external_request_id" to str(session.externalRequestId),
+            // Lotto 980 (scheda n. 8 punto C + scheda n. 37): risultati
+            // E78 della seduta verso le colonne presunte di
+            // workout_sessions — senza, muoiono col telefono e la
+            // riconciliazione Worker non ha le kcal Pesi vigenti.
+            // NULL onesti: mai calcolato = null, mai 0.
+            "presunte_kcal" to numOrNull(session.presunteKcal),
+            "presunte_testo" to strOrNull(session.presunteTesto),
+            "presunte_metodo" to strOrNull(SessionResultsSyncLogic.presunteMetodoFromTesto(session.presunteTesto)),
+            "copertura_fc" to numOrNull(null),
+            "trimp_au" to numOrNull(SessionResultsSyncLogic.trimpAuFromTesto(session.presunteTesto)),
+            "volume_kg" to numOrNull(session.totalVolumeKg.takeIf { it > 0.0 }),
+            "densita_kg_min" to numOrNull(SessionResultsSyncLogic.densitaKgMin(session)),
         )
         for (ex in session.exercises) {
             rows += "workout_session_exercises" to obj(
