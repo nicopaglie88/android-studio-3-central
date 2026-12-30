@@ -91,6 +91,21 @@ const val BAR_PLUS_END_MARGIN_DP: Int = 16
  * barra, mai sopra le voci. */
 const val BAR_PLUS_BOTTOM_OFFSET_DP: Int = 74
 
+/** Rotta della scheda «Altro» (sede del «+», lotto 964). */
+const val BAR_PLUS_ROUTE: String = "altro"
+
+/**
+ * Visibilita' del cerchietto «+» (lotto 964, E108/T6-44 — fuga dal
+ * ricollaudo chat 6 sulla 1167, punto C3; chiarimento di Nicola via
+ * principale 2026-12-30 02:02: le sue parole sulla scheda n. 27
+ * erano di PRESENZA, «solo in altro»): il «+» compare SOLO quando
+ * la scheda attiva e' Altro; e' ASSENTE da Dashboard, Allenamento,
+ * Diario e Oggi. Decisione pura sulla rotta selezionata della
+ * barra (in MainActivity le superfici figlie di Altro tengono la
+ * barra su «altro»: il «+» resta nella sua area).
+ */
+fun barPlusVisible(selectedRoute: String): Boolean = selectedRoute == BAR_PLUS_ROUTE
+
 /** Specifica pura del cerchietto «+» (verificata su host). */
 data class BarPlusSpec(val diameterDp: Int, val iconSizeDp: Int, val endMarginDp: Int, val bottomOffsetDp: Int)
 

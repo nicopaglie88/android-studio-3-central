@@ -34,7 +34,8 @@ import it.evoluzione.evo4.ui.theme.EvoTokens
  * a pari altezza, voce attiva in verde NON rialzata; «Altro» nel
  * posto SEPARATO ex-Inserisci, oltre la linea verticale; il «+»
  * e' un cerchietto verde SOPRA la barra, a destra (area Altro),
- * e apre il menu' di inserimento esistente (onQuickAdd).
+ * e apre il menu' di inserimento esistente (onQuickAdd) — dal
+ * lotto 964 (T6-44) visibile SOLO nella scheda Altro.
  * Icone piu' curate: Diario = ristorante, Dashboard = griglia.
  */
 @Composable
@@ -125,6 +126,9 @@ fun FloatingBottomBar(
         }
         // «+» SOPRA la barra (scheda n. 19): cerchietto verde a
         // destra, area Altro; apre il menu' di inserimento esistente.
+        // Lotto 964 (E108/T6-44): reso SOLO nella scheda Altro —
+        // assente da Dashboard/Allenamento/Diario/Oggi (barPlusVisible).
+        if (barPlusVisible(selectedRoute)) {
         val plus = barPlusSpec()
         Box(
             Modifier.align(Alignment.BottomEnd)
@@ -142,6 +146,7 @@ fun FloatingBottomBar(
                 tint = EvoTokens.OnPrimary,
                 modifier = Modifier.size(plus.iconSizeDp.dp),
             )
+        }
         }
     }
 }
