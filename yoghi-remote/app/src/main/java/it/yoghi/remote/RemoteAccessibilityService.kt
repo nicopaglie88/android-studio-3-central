@@ -185,7 +185,17 @@ class RemoteAccessibilityService : AccessibilityService() {
             }
             visibility = View.INVISIBLE
         }
-        pill.addView(fill, FrameLayout.LayoutParams(0, FrameLayout.LayoutParams.MATCH_PARENT))
+        // Remote 3.20 — CORREZIONE BANDA (campo 2026-12-30 07:02, foto
+        // di Nicola): l'altezza NON deve essere MATCH_PARENT. Dentro
+        // una pillola a WRAP_CONTENT, un figlio MATCH_PARENT in
+        // altezza viene misurato contro tutto lo spazio offerto e la
+        // pillola si gonfia a tutto schermo in verticale: il suo
+        // sfondo scuro disegnava la «banda» centrale (larga quanto la
+        // pillola, alta quanto lo schermo, sopra la cornice verde).
+        // Altezza 0 a riposo; il passo di riempimento la porta a
+        // pill.height (l'altezza vera della pillola) durante la
+        // pressione.
+        pill.addView(fill, FrameLayout.LayoutParams(0, 0))
         pill.tag = fill
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -246,6 +256,7 @@ class RemoteAccessibilityService : AccessibilityService() {
                     it.visibility = View.VISIBLE
                     val lp = it.layoutParams
                     lp.width = (pill.width * frac).toInt()
+                    lp.height = pill.height
                     it.layoutParams = lp
                 }
                 if (frac < 1f) mainHandler.postDelayed(this, 50)
@@ -256,6 +267,7 @@ class RemoteAccessibilityService : AccessibilityService() {
                 it.visibility = View.INVISIBLE
                 val lp = it.layoutParams
                 lp.width = 0
+                lp.height = 0
                 it.layoutParams = lp
             }
         }
