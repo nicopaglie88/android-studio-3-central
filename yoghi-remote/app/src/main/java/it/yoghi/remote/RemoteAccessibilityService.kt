@@ -699,15 +699,21 @@ class RemoteAccessibilityService : AccessibilityService() {
         // Remote 3.29: se l'operatore ha dichiarato cosa sta
         // facendo, la pillola mostra quello (scorre se lungo);
         // il punto resta verde — l'ambra e' solo per le azioni.
+        // Remote 3.30 (Nicola 2026-12-30 15:38): sulla pillola ci
+        // sta anche LA CHAT che sta lavorando — se la targhetta
+        // operatore e' impostata, segue l'attivita' nel testo
+        // scorrevole («Installazione EVO · Chat Remote»).
         val activity = Prefs.activityText(this)
         if (activity.isNotEmpty()) {
-            if (pillShownText != activity) {
-                title.text = activity
+            val op = Prefs.operatorLabel(this)
+            val want = activity + (if (op.isNotEmpty()) " \u00b7 $op" else "")
+            if (pillShownText != want) {
+                title.text = want
                 blockDotView?.background = GradientDrawable().apply {
                     shape = GradientDrawable.OVAL
                     setColor(Color.rgb(123, 216, 143))
                 }
-                pillShownText = activity
+                pillShownText = want
             }
             return
         }
