@@ -3,13 +3,19 @@ package it.yoghi.remote
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.app.PendingIntent
 import android.app.Service
 import android.content.Intent
+import android.content.IntentFilter
+import android.content.pm.PackageInstaller
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
+import okhttp3.OkHttpClient
+import okhttp3.Request
 import org.json.JSONObject
+import java.io.File
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
@@ -43,6 +49,7 @@ class PollService : Service() {
     }
 
     private val running = AtomicBoolean(false)
+    private var installReceiverRegistered = false
     private val worker = Executors.newSingleThreadExecutor()
     private var wakeLock: PowerManager.WakeLock? = null
     private var screenWakeLock: PowerManager.WakeLock? = null
@@ -93,6 +100,17 @@ class PollService : Service() {
         Prefs.setAutoStopped(this, false)
         Prefs.markHeartbeat(this)
         startForegroundWithNotification()
+        if (!installReceiverRegistered) {
+            installReceiverRegistered = true
+            val rcv = InstallResultReceiver()
+            val filter = IntentFilter(InstallBridge.ACTION)
+            if (Build.VERSION.SDK_INT >= 33) {
+                registerReceiver(rcv, filter, RECEIVER_NOT_EXPORTED)
+            } else {
+                @Suppress("UnspecifiedRegisterReceiverFlag")
+                registerReceiver(rcv, filter)
+            }
+        }
         WatchdogAlarm.schedule(this)
         Prefs.logEvent(this, "servizio avviato")
         acquireWakeLock()
@@ -308,6 +326,92 @@ class PollService : Service() {
      * Consegna un esito: prima il canale diretto (Remote 3.8), se il
      * socket non e' disponibile si ripiega sul POST HTTP di sempre.
      */
+    /**
+     * Installazione di un APK tramite sessione PackageInstaller
+     * propria (Remote 3.17): scarica l'APK dall'URL dato e lo
+     * installa dichiarando «nessuna azione utente» e chiedendo la
+     * proprieta' degli aggiornamenti. Se Remote e' gia' il
+     * proprietario degli aggiornamenti dell'app (o si aggiorna da
+     * sola), l'installazione e' silenziosa; all'avvio una tantum il
+     * sistema chiede la conferma a Nicola e il ricevitore apre la
+     * scheda. L'esito arriva da InstallResultReceiver.
+     */
+    private fun installApk(p: JSONObject): ExecResult {
+        val url = p.getString("url")
+        if (!packageManager.canRequestPackageInstalls()) {
+            return ExecResult(
+                false,
+                "permesso di installazione NON concesso a Yoghi Remote: " +
+                    "Nicola deve attivarlo una volta (Impostazioni, App, " +
+                    "Accesso speciale, Installa app sconosciute, Yoghi Remote)",
+                null, null
+            )
+        }
+        val file = File(cacheDir, "install-" + System.currentTimeMillis() + ".apk")
+        try {
+            val client = OkHttpClient.Builder()
+                .connectTimeout(30, TimeUnit.SECONDS)
+                .readTimeout(180, TimeUnit.SECONDS)
+                .build()
+            client.newCall(Request.Builder().url(url).build()).execute().use { resp ->
+                if (!resp.isSuccessful) {
+                    return ExecResult(false, "download APK fallito: HTTP " + resp.code, null, null)
+                }
+                val body = resp.body
+                    ?: return ExecResult(false, "download APK: corpo vuoto", null, null)
+                file.outputStream().use { out -> body.byteStream().copyTo(out) }
+            }
+            if (file.length() < 100_000) {
+                return ExecResult(false, "download APK sospetto: solo " + file.length() + " byte", null, null)
+            }
+            val bytes = file.length()
+            val installer = packageManager.packageInstaller
+            val params = PackageInstaller.SessionParams(
+                PackageInstaller.SessionParams.MODE_FULL_INSTALL
+            )
+            if (Build.VERSION.SDK_INT >= 31) {
+                params.setRequireUserAction(
+                    PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED
+                )
+            }
+            if (Build.VERSION.SDK_INT >= 34) {
+                params.setRequestUpdateOwnership(true)
+            }
+            val sessionId = installer.createSession(params)
+            val session = installer.openSession(sessionId)
+            try {
+                session.openWrite("apk", 0, bytes).use { out ->
+                    file.inputStream().copyTo(out)
+                    session.fsync(out)
+                }
+                InstallBridge.reset()
+                val intent = Intent(InstallBridge.ACTION).setPackage(packageName)
+                val pending = PendingIntent.getBroadcast(
+                    this, sessionId, intent,
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE
+                )
+                session.commit(pending.intentSender)
+            } finally {
+                session.close()
+            }
+            val result = InstallBridge.awaitResult(90)
+            return when {
+                result.startsWith("SUCCESS") ->
+                    ExecResult(true, "installazione riuscita ($result), $bytes byte", null, null)
+                result.startsWith("PENDING") ->
+                    ExecResult(true, "installazione avviata: conferma di Nicola richiesta sulla scheda aperta ($result)", null, null)
+                result.isEmpty() ->
+                    ExecResult(false, "installazione: nessun esito entro 90 s", null, null)
+                else ->
+                    ExecResult(false, "installazione fallita ($result)", null, null)
+            }
+        } catch (t: Throwable) {
+            return ExecResult(false, "installazione: errore " + (t.message ?: t.javaClass.simpleName), null, null)
+        } finally {
+            try { file.delete() } catch (_: Throwable) {}
+        }
+    }
+
     private fun deliverResult(
         client: RelayClient,
         id: String,
@@ -650,6 +754,7 @@ class PollService : Service() {
                     if (ok) svc.waitForWindowChange(before, 400)
                     ExecResult(ok, if (ok) "tap eseguito" else "tap non riuscito", shot(svc, p, ok), null)
                 }
+                "install_apk" -> installApk(p)
                 "click_text" -> {
                     // Remote 3.16: click sul nodo via azione di
                     // accessibilita' (canale diverso dal tap simulato:
@@ -752,6 +857,7 @@ class PollService : Service() {
         )
         o.put("user_took_control", userTookControl)
         o.put("tap_block_state", RemoteAccessibilityService.instance?.tapBlockState ?: "OFF")
+        o.put("last_install_result", InstallBridge.lastResult)
         o.put(
             "tap_block_last_error",
             RemoteAccessibilityService.instance?.lastTapBlockError ?: ""
