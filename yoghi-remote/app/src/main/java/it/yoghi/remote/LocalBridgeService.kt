@@ -26,6 +26,11 @@ import java.util.concurrent.atomic.AtomicBoolean
  * di YOGHI e, per l'autoprova sul campo, quello di Remote stessa.
  * Un chiamante fuori allowlist riceve SecurityException su ogni
  * metodo. Il segreto del relay NON passa da questo canale.
+ *
+ * Remote 3.36 (contratto via A con Yoghi Control): install richiede
+ * anche lo SHA-256 atteso (obbligatorio) e un requestId; la
+ * verifica dell'impronta avviene in PollService.runInstall, unico
+ * percorso condiviso col comando relay install_apk.
  */
 class LocalBridgeService : Service() {
 
@@ -81,13 +86,28 @@ class LocalBridgeService : Service() {
     private val binder = object : IRemoteBridge.Stub() {
         override fun install(
             url: String,
+            sha256: String,
             expectPackage: String,
-            expectVersionCode: Int
+            expectVersionCode: Int,
+            requestId: String
         ): String {
             checkCaller()
+            // Remote 3.36 (contratto via A): lo SHA-256 atteso e'
+            // obbligatorio sul ponte — senza impronta dichiarata la
+            // richiesta e' INVALID e non parte nulla (il controllo
+            // precede BUSY: una richiesta malformata non occupa).
+            if (sha256.isEmpty()) return "INVALID"
             if (!installBusy.compareAndSet(false, true)) return "BUSY"
+            val effectiveRequestId = if (requestId.isNotEmpty()) {
+                requestId
+            } else {
+                java.util.UUID.randomUUID().toString()
+            }
+            InstallBridge.beginRequest(effectiveRequestId, sha256)
             val p = JSONObject()
             p.put("url", url)
+            p.put("sha256", sha256)
+            p.put("request_id", effectiveRequestId)
             if (expectPackage.isNotEmpty()) p.put("expect_package", expectPackage)
             if (expectVersionCode > 0) p.put("expect_version_code", expectVersionCode)
             installWorker.execute {
@@ -108,6 +128,9 @@ class LocalBridgeService : Service() {
             o.put("last_result", InstallBridge.lastResult)
             o.put("pending_user_action", InstallBridge.pendingUserAction)
             o.put("busy", installBusy.get())
+            o.put("request_id", InstallBridge.currentRequestId)
+            o.put("sha256_expected", InstallBridge.sha256Expected)
+            o.put("sha256_actual", InstallBridge.sha256Actual)
             return o.toString()
         }
 

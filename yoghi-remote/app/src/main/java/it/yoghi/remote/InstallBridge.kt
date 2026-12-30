@@ -33,6 +33,31 @@ object InstallBridge {
     @Volatile
     var pendingUserAction: Boolean = false
 
+    /**
+     * Remote 3.36 (contratto via A con Yoghi Control): contesto
+     * della richiesta di installazione corrente — id di correlazione
+     * scelto dal chiamante (o generato da Remote), SHA-256 atteso
+     * dichiarato e SHA-256 calcolato sul file scaricato. Esposti da
+     * installStatus() del ponte locale; stringa vuota = non
+     * impostato. Impostati a ogni avvio dai due ingressi (ponte
+     * locale e comando relay install_apk) tramite beginRequest.
+     */
+    @Volatile
+    var currentRequestId: String = ""
+
+    @Volatile
+    var sha256Expected: String = ""
+
+    @Volatile
+    var sha256Actual: String = ""
+
+    /** Registra il contesto di una nuova richiesta di installazione. */
+    fun beginRequest(requestId: String, sha256: String) {
+        currentRequestId = requestId
+        sha256Expected = sha256
+        sha256Actual = ""
+    }
+
     @Volatile
     private var latch: CountDownLatch? = null
 

@@ -19,6 +19,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONObject
 import java.io.File
+import java.security.MessageDigest
 import java.util.concurrent.Executors
 import java.util.zip.ZipFile
 import java.util.concurrent.CountDownLatch
@@ -69,6 +70,15 @@ class PollService : Service() {
 
             fun runInstall(ctx: Context, p: JSONObject): ExecResult {
             val url = p.getString("url")
+            // Remote 3.36 (contratto via A con Yoghi Control):
+            // contesto della richiesta — id di correlazione e SHA-256
+            // atteso. Unico punto per i due ingressi (ponte locale e
+            // comando relay install_apk): chi non dichiara nulla
+            // azzera il contesto e salta la verifica dell'impronta.
+            InstallBridge.beginRequest(
+                p.optString("request_id", ""),
+                p.optString("sha256", "")
+            )
             if (!ctx.packageManager.canRequestPackageInstalls()) {
                 return ExecResult(
                     false,
@@ -121,6 +131,34 @@ class PollService : Service() {
                 val expectVc = p.optLong("expect_version_code", 0)
                 if (expectVc > 0 && archiveInfo.longVersionCode != expectVc) {
                     return ExecResult(false, "versione diversa dall'attesa: " + archiveInfo.longVersionCode + " != " + expectVc, null, null)
+                }
+                // Remote 3.36 (contratto via A): verifica dell'impronta
+                // SHA-256 del file scaricato, DOPO lo scarico e le
+                // validazioni di forma e PRIMA di aprire qualsiasi
+                // sessione PackageInstaller. A mismatch: esito
+                // SHA_MISMATCH in scatola nera e in lastResult,
+                // ABORTIRE — nessuna sessione si apre.
+                val expectedSha = p.optString("sha256", "")
+                if (expectedSha.isNotEmpty()) {
+                    val digest = MessageDigest.getInstance("SHA-256")
+                    file.inputStream().use { input ->
+                        val buf = ByteArray(64 * 1024)
+                        while (true) {
+                            val n = input.read(buf)
+                            if (n < 0) break
+                            digest.update(buf, 0, n)
+                        }
+                    }
+                    val actualSha = digest.digest().joinToString("") { "%02x".format(it) }
+                    InstallBridge.sha256Actual = actualSha
+                    if (!actualSha.equals(expectedSha, ignoreCase = true)) {
+                        val text = "SHA_MISMATCH atteso $expectedSha trovato $actualSha"
+                        if (InstallBridge.shouldRecord(text)) {
+                            Prefs.logEvent(ctx, "installazione: $text")
+                        }
+                        InstallBridge.complete(text)
+                        return ExecResult(false, "installazione rifiutata: $text", null, null)
+                    }
                 }
                 val bytes = file.length()
                 val installer = ctx.packageManager.packageInstaller
@@ -535,9 +573,21 @@ class PollService : Service() {
                 ?: return ExecResult(false, "bridge locale: interfaccia nulla", null, null)
             val state = bridge.remoteState()
             val status = bridge.installStatus()
+            // Remote 3.36: l'autoprova dichiara anche presenza e
+            // valore dei campi del contratto via A in installStatus
+            // (request_id, sha256_expected, sha256_actual) — sole
+            // letture, nessuna installazione vera.
+            val campiNuovi = try {
+                val o = JSONObject(status)
+                listOf("request_id", "sha256_expected", "sha256_actual").joinToString(", ") { k ->
+                    if (o.has(k)) "$k='${o.optString(k)}'" else "$k=ASSENTE"
+                }
+            } catch (t: Throwable) {
+                "installStatus non leggibile come JSON"
+            }
             return ExecResult(
                 true,
-                "bridge locale OK — installStatus=$status; remoteState (${state.length} caratteri)",
+                "bridge locale OK — installStatus=$status; campi 3.36: $campiNuovi; remoteState (${state.length} caratteri)",
                 null, null
             )
         } catch (t: Throwable) {
