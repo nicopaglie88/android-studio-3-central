@@ -429,25 +429,41 @@ class MainActivity : ComponentActivity() {
         // per errore sul server (o un invio alla chiusura mai arrivato)
         // si auto-ripara alla prima apertura. Best-effort runCatching
         // come il resto del giro: un fallimento non blocca il pull.
+        // (4) Guarigione NON one-shot (lotto 969, T6-45 seconda meta'):
+        // il singolo lancio del 967, se falliva o non completava, non
+        // veniva MAI riprovato (riprova 1172: due giri Aggiorna riusciti
+        // e la riga 4804fa68 mai riproposta). Ora il lancio e' un ciclo:
+        // fino a 5 tentativi distanziati di 20 s (decisione pura
+        // ManualSessionSyncLogic.healingDecision), stop al primo
+        // FETCHED; esiti intermedi silenziosi come prima (best-effort).
         lifecycleScope.launch {
-            runCatching {
-                val manualClient = it.evoluzione.evo4.data.sync.ManualSessionSyncHttpClient({
-                    neonHolder.configEnsured()
-                })
-                val fetched = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                    manualClient.fetch()
-                }
-                if (fetched.outcome == it.evoluzione.evo4.data.sync.ManualPullOutcome.FETCHED) {
-                    val missing = it.evoluzione.evo4.data.sync.ManualSessionSyncLogic.missingOnServer(
-                        manualSessionViewModel.control.value.closed, fetched.sessions)
-                    if (missing.isNotEmpty()) {
-                        runCatching {
-                            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                                manualClient.pushAll(missing)
+            val manualClient = it.evoluzione.evo4.data.sync.ManualSessionSyncHttpClient({
+                neonHolder.configEnsured()
+            })
+            var attempts = 0
+            var fetched: it.evoluzione.evo4.data.sync.ManualPullResult? = null
+            while (it.evoluzione.evo4.data.sync.ManualSessionSyncLogic.healingDecision(fetched?.outcome, attempts)) {
+                if (attempts > 0) kotlinx.coroutines.delay(20_000)
+                attempts++
+                fetched = runCatching {
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        manualClient.fetch()
+                    }
+                }.getOrNull()
+                val ok = fetched
+                if (ok != null && ok.outcome == it.evoluzione.evo4.data.sync.ManualPullOutcome.FETCHED) {
+                    runCatching {
+                        val missing = it.evoluzione.evo4.data.sync.ManualSessionSyncLogic.missingOnServer(
+                            manualSessionViewModel.control.value.closed, ok.sessions)
+                        if (missing.isNotEmpty()) {
+                            runCatching {
+                                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                    manualClient.pushAll(missing)
+                                }
                             }
                         }
+                        manualSessionViewModel.applyPulled(ok.sessions)
                     }
-                    manualSessionViewModel.applyPulled(fetched.sessions)
                 }
             }
         }

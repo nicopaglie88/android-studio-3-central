@@ -148,6 +148,18 @@ object ManualSessionSyncLogic {
         return local.filter { serverId(it) !in pulledIds }
     }
 
+    /**
+     * Guarigione NON one-shot (lotto 969, T6-45 seconda meta'): il
+     * lancio di avvio del 967 era un singolo tentativo best-effort —
+     * se falliva o non completava, nessun giro successivo riprovava
+     * il re-push. Decisione pura del ciclo di ritentativo in
+     * MainActivity: si riprova finche' l'esito non e' FETCHED, con
+     * tetto di 5 tentativi (oltre, si dichiara stop: la prossima
+     * apertura riparte da zero).
+     */
+    fun healingDecision(outcome: ManualPullOutcome?, attemptsDone: Int): Boolean =
+        outcome != ManualPullOutcome.FETCHED && attemptsDone < 5
+
     /** Sessioni server assenti in locale: sono le sole che il pull importa. */
     fun reconcile(local: List<MergedSession>, pulled: List<MergedSession>): List<MergedSession> {
         val localKeys = local.map { manualKey(it) }.toSet()

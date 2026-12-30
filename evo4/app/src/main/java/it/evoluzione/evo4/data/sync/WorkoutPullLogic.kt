@@ -199,7 +199,9 @@ object WorkoutPullLogic {
                 if (result.plansApplied > 0 || result.sessionsApplied > 0)
                     "Schede e sedute ripristinate da Neon: ${result.plansApplied} schede e ${result.sessionsApplied} sedute nuove importate sul telefono."
                 else
-                    "Schede e sedute: nessun elemento nuovo da ripristinare da Neon (${result.plansFetched} schede e ${result.sessionsFetched} sedute sul server, gia' presenti in locale)."
+                    "Schede e sedute: nessun elemento nuovo da ripristinare da Neon (${result.plansFetched} schede e ${result.sessionsFetched} sedute sul server" +
+                        (if (result.manualSessionsFetched > 0) ", di cui ${result.manualSessionsFetched} sessioni libere" else "") +
+                        ", gia' presenti in locale)."
         }
         return if (result.skippedRows > 0)
             base + " Righe server illeggibili saltate: ${result.skippedRows}, mai inventate."
@@ -235,9 +237,19 @@ data class WorkoutPullResult(
     val skippedRows: Int = 0,
     val failedTable: String? = null,
     val httpStatus: Int? = null,
+    /**
+     * Righe workout_sessions del canale manuale E107 presenti sul
+     * server (lotto 969, T6-45 seconda meta'): non sono sedute Pesi
+     * (sessions) ma contano nel TOTALE delle sedute sul server —
+     * senza, il testo di ripristino dichiarava «2 sedute» con 3 righe
+     * reali. Il pull Pesi le conta in WorkoutPullData.manualRows e il
+     * client le propaga qui.
+     */
+    val manualSessionsFetched: Int = 0,
 ) {
     val plansFetched: Int get() = plans.size
-    val sessionsFetched: Int get() = sessions.size
+    /** Totale sedute sul server: sedute Pesi + sessioni libere E107. */
+    val sessionsFetched: Int get() = sessions.size + manualSessionsFetched
 }
 
 // --- Mini parser JSON (stesso pattern di NeonRestTransport, nessuna dipendenza) ---

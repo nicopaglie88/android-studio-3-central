@@ -44,6 +44,9 @@ class WorkoutPullHttpClient(
         return WorkoutPullResult(
             WorkoutPullOutcome.FETCHED,
             plans = data.plans, sessions = data.sessions, skippedRows = data.skippedRows,
+            // Lotto 969: le righe manuali E107 contate da assemble
+            // (manualRows) entrano nel totale sedute del risultato.
+            manualSessionsFetched = data.manualRows,
         )
     }
 }

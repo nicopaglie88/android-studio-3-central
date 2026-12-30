@@ -16,16 +16,20 @@ if start < 0:
     errors.append("commento/blocco di guarigione lotto 967 assente in MainActivity")
     block = ""
 else:
-    block = main[start:start + 3000]
+    # Finestra allargata (lotto 969): il blocco ora ospita anche il
+    # ciclo di ritentativo; la proprieta' sorvegliata non cambia.
+    block = main[start:start + 4500]
 
-for needle in ("missingOnServer", "pushAll(missing)", "applyPulled(fetched.sessions)"):
+# Lotto 969: nel ciclo il risultato del fetch riuscito si chiama «ok».
+apply_needle = "applyPulled(ok.sessions)" if "applyPulled(ok.sessions)" in main else "applyPulled(fetched.sessions)"
+for needle in ("missingOnServer", "pushAll(missing)", apply_needle):
     if needle not in block:
         errors.append(f"{needle} assente nel blocco di avvio manuale")
 
 if not errors:
     i_missing = block.index("missingOnServer")
     i_push = block.index("pushAll(missing)")
-    i_apply = block.index("applyPulled(fetched.sessions)")
+    i_apply = block.index(apply_needle)
     if not (i_missing < i_push < i_apply):
         errors.append("ordine guarigione errato: atteso missingOnServer -> pushAll -> applyPulled")
 

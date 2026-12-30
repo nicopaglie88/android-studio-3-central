@@ -49,10 +49,24 @@ class WorkoutSyncHttpClient(
         return done.copy(counts = counts, verified = verifyCounts(counts))
     }
 
-    /** Rilettura conteggi server per tabella: true solo se tutte coincidono (lotto 500). */
+    /**
+     * Rilettura conteggi server per tabella: true solo se tutte
+     * coincidono (lotto 500). Lotto 969 (T6-45 seconda meta'): prima
+     * conta sul server le righe manuali E107 di workout_sessions
+     * (secondo canale scrittore, non Room) e le somma all'atteso —
+     * senza, la riga manuale faceva fallire la verifica a ogni giro
+     * pur con invio completo. Se il conteggio manuale e' illeggibile
+     * o fallisce: false, onesto (mai un via libera inventato).
+     */
     fun verifyCounts(expected: Map<String, Int>): Boolean {
         val config = configProvider()
         if (config.bearerToken.isBlank() || config.baseUrl.isBlank()) return false
+        val manualRequest = WorkoutSyncLogic.buildManualCountRequest(config) ?: return false
+        val (manualStatus, _, manualHeaders) = poster.execute(manualRequest)
+        if (manualStatus == null || manualStatus !in 200..299) return false
+        val manualRows = WorkoutSyncLogic.parseContentRangeTotal(manualHeaders["content-range"])
+            ?: return false
+        val adjusted = WorkoutSyncLogic.expectedCounts(expected, manualRows)
         val actual = LinkedHashMap<String, Int?>()
         for (table in WorkoutSyncLogic.TABLES_IN_ORDER) {
             val request = WorkoutSyncLogic.buildCountRequest(config, table) ?: return false
@@ -60,6 +74,6 @@ class WorkoutSyncHttpClient(
             if (status == null || status !in 200..299) return false
             actual[table] = WorkoutSyncLogic.parseContentRangeTotal(headers["content-range"])
         }
-        return WorkoutSyncLogic.countsMatch(expected, actual)
+        return WorkoutSyncLogic.countsMatch(adjusted, actual)
     }
 }
