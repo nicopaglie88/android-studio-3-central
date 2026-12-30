@@ -38,7 +38,15 @@ fun AltroScreen(state: AltroUiState, onBack: () -> Unit = {}, onOpen: (String) -
     Scaffold(containerColor = EvoTokens.Bg) { padding ->
         Column(
             Modifier.padding(padding).pageEntryMotion().verticalScroll(rememberScrollState())
-                .padding(horizontal = AppDensity.SCREEN_H_PADDING_DP.dp, vertical = AppDensity.SCREEN_V_PADDING_DP.dp),
+                // Lotto 971: padding inferiore maggiorato di
+                // altroBottomPaddingDp (base + fascia «+» 72dp), cosi'
+                // l'ultima card scorre e si posa interamente sopra la
+                // zona del «+» fluttuante, «Apri ›» mai coperto. Il
+                // padding sta DOPO verticalScroll: fa parte del
+                // contenuto scorrevole e ne estende la corsa.
+                .padding(start = AppDensity.SCREEN_H_PADDING_DP.dp, end = AppDensity.SCREEN_H_PADDING_DP.dp,
+                    top = AppDensity.SCREEN_V_PADDING_DP.dp,
+                    bottom = altroBottomPaddingDp(AppDensity.SCREEN_V_PADDING_DP).dp),
             verticalArrangement = Arrangement.spacedBy(AppDensity.CARD_SPACING_DP.dp),
         ) {
             Text("‹ Indietro", style = MaterialTheme.typography.labelLarge.copy(fontSize = AppDensity.BACK_LABEL_SP.sp), color = EvoTokens.Primary,

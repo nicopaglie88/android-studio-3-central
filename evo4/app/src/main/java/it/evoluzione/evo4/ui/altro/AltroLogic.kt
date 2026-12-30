@@ -98,6 +98,51 @@ const val ALTRO_GROUP_LABEL = "Strumenti e diagnostica"
 const val ALTRO_ENTRY_V_PADDING_DP: Int = 6
 const val ALTRO_GROUP_V_PADDING_DP: Int = 6
 
+/**
+ * Lotto 971 (micro-correzione dichiarata, disposizione principale
+ * 2026-12-30 04:32 punto 4): spazio inferiore AGGIUNTIVO della
+ * pagina Altro perche' il «+» fluttuante (solo in Altro, lotti
+ * 964/968: cerchio 56dp in flusso sopra la barra, staccato di
+ * 16dp) non copra l'angolo «Apri ›» dell'ULTIMA card. La fascia
+ * occupata dal «+» sopra il bordo superiore della barra e'
+ * diametro (BAR_PLUS_DIAMETER_DP = 56, FloatingBarLogic) + stacco
+ * (BAR_PLUS_GAP_ABOVE_BAR_DP = 16) = 72dp: il padding inferiore
+ * della colonna scorrevole deve crescere almeno di questa fascia,
+ * cosi' a fine scorrimento l'ultima card si posa interamente
+ * SOPRA la zona del «+». Costante documentata qui per non
+ * accoppiare la logica pura di Altro a quella della barra.
+ */
+const val ALTRO_PLUS_CLEARANCE_DP: Int = 72
+
+/** Padding inferiore effettivo della pagina Altro (lotto 971):
+ *  base invariata + fascia del «+»; base negativa trattata come 0. */
+fun altroBottomPaddingDp(baseBottomPaddingDp: Int): Int =
+    baseBottomPaddingDp.coerceAtLeast(0) + ALTRO_PLUS_CLEARANCE_DP
+
+/**
+ * Geometria pura del fondo pagina Altro (lotto 971), in dp dal
+ * fondo schermo: a fine scorrimento il bordo inferiore dell'ultima
+ * card si posa a (distanza contenitore + padding inferiore pagina)
+ * dal fondo; la zona del «+» arriva a (altezza barra + inset di
+ * sistema + stacco + diametro). True se l'ultima card resta
+ * interamente sopra la zona del «+» (mai coperta, «Apri ›»
+ * visibile e toccabile). Col padding pre-971 (sola base 8dp) la
+ * stessa geometria e' falsa: 96+8 = 104 < 60+0+16+56 = 132.
+ */
+fun altroLastCardRestsAbovePlus(
+    containerClearanceDp: Int,
+    pageBottomPaddingDp: Int,
+    barContentHeightDp: Int,
+    systemNavInsetDp: Int,
+    plusDiameterDp: Int,
+    plusGapAboveBarDp: Int,
+): Boolean {
+    val lastCardBottomFromBottomDp = containerClearanceDp + pageBottomPaddingDp
+    val plusTopFromBottomDp = barContentHeightDp + systemNavInsetDp.coerceAtLeast(0) +
+        plusGapAboveBarDp + plusDiameterDp
+    return lastCardBottomFromBottomDp >= plusTopFromBottomDp
+}
+
 val AltroCatalog: List<AltroEntry> = listOf(
     AltroEntry("Evoluzione", "Fonti collegate, sincronizzazione e dati", "evoluzione"),
     AltroEntry("Storici", "Misure, pasti e allenamenti passati", "storici"),
