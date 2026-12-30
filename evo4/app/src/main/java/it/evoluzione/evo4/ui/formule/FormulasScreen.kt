@@ -114,7 +114,7 @@ fun FormulasScreen(
                 Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
                 val inp = state.inputs
                 Text(if (inp == null) "Dati del giorno non impostati: nessuna anteprima"
-                    else "Introiti ${inp.intakeKcal} kcal · fabbisogno base ${inp.baseRequirementKcal} kcal · ${inp.dailySteps} passi quotidiani · ${inp.cardioMinutes} minuti cardio (dichiarati)",
+                    else "Introiti ${inp.intakeKcal} kcal · fabbisogno base ${inp.baseRequirementKcal} kcal · ${inp.dailySteps} passi quotidiani · ${it.evoluzione.evo4.ui.home.minutiLabelIT(inp.cardioMinutes)} cardio (dichiarati)",
                     style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver)
                 Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
                 OutlinedTextField(value = intake, onValueChange = { intake = it },

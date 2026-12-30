@@ -206,7 +206,7 @@ private fun sessioniEventi(input: OggiLineaInput): List<OggiEvento> =
         val durationMin = sessionDurationMinutes(s.startedAt, s.endedAt)
         val detailParts = mutableListOf<String>()
         if (s.status == SessionStatus.ACTIVE) detailParts += "in corso"
-        else if (durationMin != null) detailParts += "$durationMin minuti"
+        else if (durationMin != null) detailParts += minutiLabelIT(durationMin)
         if (s.completedSets > 0) detailParts += "${s.completedSets} serie"
         if (detailParts.isEmpty()) detailParts += "seduta registrata"
         OggiEvento(
@@ -308,7 +308,7 @@ fun withOggiActivities(linea: OggiLineaState, closed: List<MergedSession>): Oggi
             kind = OggiEventoKind.SESSIONE,
             timeLabel = hhmmRomeOfEpochSec(m.startSec),
             title = if (m.type == ManualSessionType.CARDIO) "Cardio" else "Camminata",
-            detail = "${m.durationSec / 60} minuti · " +
+            detail = "${minutiLabelIT((m.durationSec / 60).toInt())} · " +
                 if (reconciled) "riconciliata EVO+Fitbit" else "registrata in app (EVO)",
             route = "allenamento",
             sortKey = startMin,

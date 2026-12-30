@@ -168,7 +168,10 @@ fun pesiMet(input: PesiMetInput): PesiMetResult {
     val nota = if (volumeKg == null || volumeKg <= 0.0) " · scheda senza carichi: stima ridotta" else ""
     return PesiMetResult(
         kcal = kcal, met = met, codice = codice,
-        testo = "Calorie presunte (MET $codice · ${fmtDecIT(met, 1)}): " +
+        // Lotto 966 (E110, ricollaudo 1167 oss. 4b): il codice
+        // Compendium (02054 ecc.) e' un DATO interno (campo codice),
+        // mai un'etichetta: il testo utente mostra solo «MET · valore».
+        testo = "Calorie presunte (MET · ${fmtDecIT(met, 1)}): " +
             "~${kcal.roundToInt()} kcal · presunte ±30%$nota",
     )
 }
@@ -232,12 +235,20 @@ fun presuntePesiRicalcolate(
     return session.copy(presunteKcal = result.kcal, presunteTesto = result.testo)
 }
 
-/** MET salvato nel testo presunte Pesi («MET 02054» ecc.); null se assente. */
+/**
+ * MET salvato nel testo presunte Pesi; null se assente.
+ * Formati riconosciuti, in ordine: testi storici col codice
+ * Compendium («MET 02054» ecc., salvati prima del lotto 966) e
+ * formato corrente senza codice («MET · 3,5», lotto 966/E110: il
+ * valore numerico dichiarato in etichetta). Retrocompatibile: le
+ * sedute gia' chiuse col codice si leggono come prima.
+ */
 private fun storedMetValue(presunteTesto: String): Double? = when {
     presunteTesto.contains("02055") -> 5.8
     presunteTesto.contains("02052") -> 5.0
     presunteTesto.contains("02054") -> 3.5
-    else -> null
+    else -> Regex("""MET · ([0-9]+[.,][0-9]+)""").find(presunteTesto)
+        ?.groupValues?.get(1)?.replace(',', '.')?.toDoubleOrNull()
 }
 
 /**

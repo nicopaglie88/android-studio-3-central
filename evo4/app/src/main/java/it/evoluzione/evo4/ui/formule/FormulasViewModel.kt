@@ -72,7 +72,7 @@ class FormulasViewModel(
         val candidate = validatedPreviewInputs(DeltaPreviewInputs(intake, baseReq, steps, cardio))
         if (candidate == null) { _state.value = current("Dati del giorno negativi: rifiutati, anteprima mai calcolata su dati corretti in silenzio"); return }
         inputs = candidate
-        persist("Dati del giorno di anteprima dichiarati: introiti $intake kcal, fabbisogno base $baseReq kcal, $steps passi, $cardio minuti cardio")
+        persist("Dati del giorno di anteprima dichiarati: introiti $intake kcal, fabbisogno base $baseReq kcal, $steps passi, ${it.evoluzione.evo4.ui.home.minutiLabelIT(cardio)} cardio")
     }
 
     fun clearInputs() {

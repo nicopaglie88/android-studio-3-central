@@ -19,6 +19,15 @@ fun fmtIntIT(v: Double): String =
 fun fmtDecIT(v: Double, decimals: Int = 1): String =
     String.format(Locale.ITALIAN, "%,.${decimals}f", v)
 
+/**
+ * Lotto 966 (E110, ricollaudo 1167 oss. 4c): durata in minuti con
+ * singolare corretto — «1 minuto», altrimenti «N minuti» (0 incluso:
+ * in italiano lo zero vuole il plurale). Prima le sedi utente
+ * interpolavano «$n minuti» senza singolare («1 minuti» in Oggi).
+ * Sede unica per tutte le formattazioni «minuti» a parola intera.
+ */
+fun minutiLabelIT(min: Int): String = if (min == 1) "1 minuto" else "$min minuti"
+
 /** Lotto 804 (E68/V4-08): decimale con segno esplicito — «+» solo sul
  *  positivo, il negativo conserva il «-» di fmtDecIT, zero neutro. */
 fun fmtSignedDecIT(v: Double, decimals: Int = 1): String =

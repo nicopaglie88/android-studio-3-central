@@ -66,17 +66,25 @@ fun AltroScreen(state: AltroUiState, onBack: () -> Unit = {}, onOpen: (String) -
 /**
  * Lotto 670 (RILIEVO SESSIONE 2, 2026-12-27, build 927: il contenitore
  * «Strumenti e diagnostica» non reagiva ai tocchi mentre le card voce
- * si'): il contenitore e' ora un composable CONTROLLATO con la STESSA
- * struttura delle card voce che funzionano (clickable applicato con
- * .then sulla colonna clippata, non in coda alla catena
- * clip→background) ed e' provabile da test visivo negli stati chiuso e
- * aperto (AltroScreenshotTest) e da flusso Maestro 06.
+ * si'): contenitore come composable CONTROLLATO, provabile da test
+ * visivo negli stati chiuso e aperto (AltroScreenshotTest) e da
+ * flusso Maestro 06. Struttura del clickable SUPERATA dal lotto 966
+ * (E110, ricollaudo 1167 oss. 5: sul dispositivo rispondeva solo il
+ * corpo card, non la zona «Apri ›»): ora il clickable e' il PRIMO
+ * modifier della card, area di tocco = intera superficie.
  */
 @Composable
 fun AltroGroupCard(groupedCount: Int, open: Boolean, onToggle: () -> Unit) {
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.Surface)
-            .then(Modifier.clickable { onToggle() })
+        // Lotto 966 (E110, ricollaudo 1167 oss. 5): clickable PRIMO
+        // modifier, a larghezza piena e prima di clip/background/
+        // padding — l'area di tocco e' per costruzione l'INTERA card,
+        // zona «Apri ›» e fascia di padding incluse. Prima il
+        // clickable stava in coda alla catena (.then dopo
+        // clip/background, ritocco del lotto 670) e sul dispositivo
+        // rispondeva solo il corpo card, non la zona «Apri ›».
+        Modifier.fillMaxWidth().clickable { onToggle() }
+            .clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.Surface)
             .padding(horizontal = AppDensity.CARD_PADDING_DP.dp, vertical = ALTRO_GROUP_V_PADDING_DP.dp),
     ) {
         Row {

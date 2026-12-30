@@ -72,7 +72,15 @@ fun ImpostazioniScreen(
     var fcAge by remember { mutableStateOf("") }
     Scaffold(containerColor = EvoTokens.Bg) { padding ->
         Column(
-            Modifier.padding(padding).verticalScroll(rememberScrollState())
+            // Lotto 966 (E110, ricollaudo 1167 oss. 4a): insets di
+            // sistema ESPLICITI prima dello scroll (I-APP-01, pattern
+            // della Dashboard che funziona): la viewport di scroll e'
+            // insettata, back/titolo restano visibili e le righe
+            // scrollate non finiscono sotto la barra di stato. Prima
+            // la schermata si affidava al solo padding dello Scaffold
+            // (nessuna topBar) e l'intestazione risultava coperta.
+            Modifier.padding(padding).statusBarsPadding().navigationBarsPadding()
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = AppDensity.SCREEN_H_PADDING_DP.dp, vertical = AppDensity.SCREEN_V_PADDING_DP.dp),
             verticalArrangement = Arrangement.spacedBy(AppDensity.CARD_SPACING_DP.dp),
         ) {

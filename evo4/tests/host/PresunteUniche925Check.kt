@@ -70,7 +70,9 @@ fun main() {
     val stale = session("Curl su panca inclinata", manySets, single = true)
         .copy(presunteKcal = savedKcal, presunteTesto = savedTesto)
     val unicaStale = presunteUnicaTesto(stale)
-    check(unicaStale != null && unicaStale.contains("02055")) { "ricalcolo 889 con classe nuova: $unicaStale" }
+    // Lotto 966 (E110): il testo ricalcolato NON espone piu' il codice
+    // Compendium («02055») in etichetta: mostra «MET · 5,8».
+    check(unicaStale != null && unicaStale.contains("MET · 5,8") && !unicaStale.contains("02055")) { "ricalcolo 889 con classe nuova, etichetta pulita: $unicaStale" }
     check(abs((presunteUnicaKcal(stale) ?: -1.0) - 655.4) < 3.0) { "ricalcolo col peso di chiusura 89,7: ${presunteUnicaKcal(stale)}" }
     check(sessionAnalysisLines(stale, 70.0).any { it == unicaStale }) { "dettaglio stale = fornitore unico" }
     check(pesiDoneRows(SessionRow(stale, "Petto", "20/20 serie", null)).any { it == unicaStale }) { "hub stale = fornitore unico" }
