@@ -89,11 +89,13 @@ class RemoteAccessibilityService : AccessibilityService() {
     private var blockView: View? = null
     private var blockParams: WindowManager.LayoutParams? = null
 
-    // --- Finestra antitocco a due stati (Remote 3.13) ---
-    // OFF: nessuna finestra. FULL: blocca i tocchi (durata sessione,
-    // pulsante 3 s, fascia swipe di uscita). LIGHT: solo la scritta
-    // «Yoghi e' attivo» con la durata, trasparente ai tocchi (dopo
-    // 15 minuti di sessione, per sicurezza, fino a fine sessione).
+    // --- Finestra antitocco (Remote 3.13; FULL per tutta la
+    // sessione da Remote 3.21, Nicola 2026-12-30 09:51) ---
+    // OFF: nessuna finestra. FULL: blocca i tocchi per tutta la
+    // sessione (durata, uscite dalla pillola: pressione 3 s e
+    // scorrimento). LIGHT: resta nel codice ma la macchina di
+    // sessione non lo chiede piu' (era l'alleggerimento a 15 minuti,
+    // abolito). Variante NERA di FULL: il Display spento (3.21).
     @Volatile
     var tapBlockState: String = "OFF"
 
@@ -109,6 +111,24 @@ class RemoteAccessibilityService : AccessibilityService() {
 
     private var blockDurationView: TextView? = null
     private var blockTicker: Runnable? = null
+
+    // --- Display spento (Remote 3.21, Nicola 2026-12-30 09:51/10:02) ---
+    // Stato NERO della maschera FULL: velo opaco nero, cornice spenta,
+    // resta accesa solo la pillola «Yoghi attivo» (con le sue uscite:
+    // pressione 3 s e scorrimento, invariate). Lo governa PollService
+    // (pausa operatore in sessione + impostazione di Nicola, default
+    // acceso). darkHoldUntilMs: grazia anti-ribuio durante una cattura
+    // screenshot (il nero si solleva solo per lo scatto).
+    @Volatile
+    var darkMode: Boolean = false
+
+    @Volatile
+    var darkHoldUntilMs: Long = 0L
+
+    private var blockRoot: FrameLayout? = null
+    private var blockFrameView: View? = null
+    private var blockPill: FrameLayout? = null
+    private var darkShiftTicks: Int = 0
 
     fun isTapBlockActive(): Boolean = tapBlockState != "OFF"
 
@@ -128,11 +148,28 @@ class RemoteAccessibilityService : AccessibilityService() {
         val ticker = object : Runnable {
             override fun run() {
                 blockDurationView?.text = sessionElapsedText()
+                // Remote 3.21: a Display spento la pillola si sposta
+                // di pochi dp ogni ~60 s (anti-impronta OLED: nessun
+                // elemento resta mai fermo sullo stesso punto).
+                if (darkMode) {
+                    darkShiftTicks++
+                    if (darkShiftTicks % 60 == 0) shiftPillForDark()
+                }
                 mainHandler.postDelayed(this, 1000)
             }
         }
         blockTicker = ticker
         mainHandler.post(ticker)
+    }
+
+    /** Micro-spostamento verticale della pillola in Display spento. */
+    private fun shiftPillForDark() {
+        val pill = blockPill ?: return
+        val offsets = intArrayOf(6, 20, 34, 48)
+        val idx = (darkShiftTicks / 60) % offsets.size
+        val lp = pill.layoutParams as? FrameLayout.LayoutParams ?: return
+        lp.topMargin = dpI(offsets[idx])
+        pill.layoutParams = lp
     }
 
     private fun stopBlockTicker() {
@@ -151,6 +188,11 @@ class RemoteAccessibilityService : AccessibilityService() {
         blockView = null
         blockParams = null
         blockDurationView = null
+        blockRoot = null
+        blockFrameView = null
+        blockPill = null
+        darkMode = false
+        darkShiftTicks = 0
     }
 
     // Uscita di Nicola (pulsante 3 s o swipe): registra e toglie subito.
@@ -287,7 +329,10 @@ class RemoteAccessibilityService : AccessibilityService() {
                     mainHandler.removeCallbacks(release)
                     holding = false
                     resetFill()
-                    if (dx >= pill.width * 0.4f && dt <= 800) userExitOnMain()
+                    // Remote 3.21: soglie allargate (Nicola 2026-12-30
+                    // 08:18: «lo swipe non funziona» — 40% in 800 ms
+                    // era troppo fiscale): 25% della pillola in 1200 ms.
+                    if (dx >= pill.width * 0.25f && dt <= 1200) userExitOnMain()
                     true
                 }
                 android.view.MotionEvent.ACTION_CANCEL -> {
@@ -370,10 +415,17 @@ class RemoteAccessibilityService : AccessibilityService() {
                 setColor(Color.argb(120, 10, 12, 18))
             }
         }
-        root.addView(EdgeFrameView(this), FrameLayout.LayoutParams(
+        val frame = EdgeFrameView(this)
+        root.addView(frame, FrameLayout.LayoutParams(
             FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
         val pill = buildPill(full = true)
         attachPillExit(pill)
+        // Remote 3.21: riferimenti per il Display spento (il nero
+        // agisce su radice e cornice di QUESTA finestra; la pillola
+        // resta quella, uscite comprese).
+        blockRoot = root
+        blockFrameView = frame
+        blockPill = pill
         val pillParams = FrameLayout.LayoutParams(
             FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT
         ).apply {
@@ -430,6 +482,55 @@ class RemoteAccessibilityService : AccessibilityService() {
         }
         latch.await(5, TimeUnit.SECONDS)
         return ok.get()
+    }
+
+    /**
+     * Display spento ON/OFF sulla maschera FULL esistente (Remote
+     * 3.21): ON = radice NERA opaca e cornice spenta, resta accesa
+     * solo la pillola con le sue uscite; OFF = velo e cornice normali.
+     * Sincrono e idempotente come applyTapBlockState.
+     */
+    fun applyDarkMode(on: Boolean): Boolean {
+        if (on == darkMode && blockRoot != null) return true
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            return applyDarkModeOnMain(on)
+        }
+        val latch = CountDownLatch(1)
+        val ok = AtomicReference(false)
+        mainHandler.post {
+            ok.set(applyDarkModeOnMain(on))
+            latch.countDown()
+        }
+        latch.await(5, TimeUnit.SECONDS)
+        return ok.get()
+    }
+
+    // Da chiamare SOLO sul filo principale.
+    private fun applyDarkModeOnMain(on: Boolean): Boolean {
+        val root = blockRoot ?: run {
+            darkMode = false
+            return false
+        }
+        return try {
+            if (on) {
+                root.background = GradientDrawable().apply {
+                    setColor(Color.BLACK)
+                }
+                blockFrameView?.visibility = View.GONE
+            } else {
+                root.background = GradientDrawable().apply {
+                    setColor(Color.argb(120, 10, 12, 18))
+                }
+                blockFrameView?.visibility = View.VISIBLE
+            }
+            darkMode = on
+            if (on) darkShiftTicks = 0
+            true
+        } catch (t: Throwable) {
+            lastTapBlockError =
+                (t.javaClass.simpleName + ": " + (t.message ?: "")).take(160)
+            false
+        }
     }
 
     // Compatibilita' coi comandi manuali: durata e fasi le governa
@@ -529,6 +630,17 @@ class RemoteAccessibilityService : AccessibilityService() {
 
     /** Screenshot della finestra corrente come JPEG in base64, o null se fallisce. */
     private fun captureJpeg(maxWidth: Int, quality: Int, crop: IntArray? = null): String? {
+        // Remote 3.21: a Display spento lo scatto vedrebbe solo il
+        // nero — il velo si solleva per la sola cattura (velo normale
+        // e cornice) e si rimette subito dopo; la grazia
+        // darkHoldUntilMs impedisce alla riconciliazione di ribuire
+        // a meta' scatto.
+        val liftedDark = darkMode
+        if (liftedDark) {
+            darkHoldUntilMs = System.currentTimeMillis() + 4000
+            applyDarkMode(false)
+            Thread.sleep(150)
+        }
         val latch = CountDownLatch(1)
         val out = AtomicReference<String?>(null)
         takeScreenshot(Display.DEFAULT_DISPLAY, screenshotExecutor, object : TakeScreenshotCallback {
@@ -563,11 +675,13 @@ class RemoteAccessibilityService : AccessibilityService() {
                 } catch (t: Throwable) {
                     // out resta null: il chiamante dichiara il fallimento
                 } finally {
+                    if (liftedDark) applyDarkMode(true)
                     latch.countDown()
                 }
             }
 
             override fun onFailure(errorCode: Int) {
+                if (liftedDark) applyDarkMode(true)
                 latch.countDown()
             }
         })

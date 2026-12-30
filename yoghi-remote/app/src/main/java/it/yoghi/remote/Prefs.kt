@@ -28,6 +28,7 @@ object Prefs {
     // Remote 3.7: interruttore BLOCCO TAP in home (come Notturno e
     // Salvaguardia): se spento, il blocco tap non puo' essere attivato.
     private const val KEY_TAP_BLOCK_ENABLED = "tap_block_enabled"
+    private const val KEY_DARK_SCREEN_ENABLED = "dark_screen_enabled"
     const val DEFAULT_BATTERY_TIMEOUT_MIN = 30
     private const val KEY_EXECUTED_IDS = "executed_ids" // ordine di esecuzione, uno per riga
     private const val KEY_EXECUTED_RESULTS = "executed_results" // JSON: id -> [ok, message]
@@ -156,6 +157,21 @@ object Prefs {
     fun setTapBlockEnabled(ctx: Context, on: Boolean) {
         ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
             .putBoolean(KEY_TAP_BLOCK_ENABLED, on).apply()
+    }
+
+    /**
+     * Display spento di sessione (Remote 3.21, Nicola 2026-12-30
+     * 09:51/10:02): durante una sessione, nelle pause dell'operatore
+     * la maschera diventa nera con la sola pillola accesa. Impostazione
+     * di Nicola, default ACCESO («di default sempre attivo»).
+     */
+    fun isDarkScreenEnabled(ctx: Context): Boolean =
+        ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+            .getBoolean(KEY_DARK_SCREEN_ENABLED, true)
+
+    fun setDarkScreenEnabled(ctx: Context, on: Boolean) {
+        ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
+            .putBoolean(KEY_DARK_SCREEN_ENABLED, on).apply()
     }
 
     fun setLastKeyEvent(ctx: Context, value: String) {

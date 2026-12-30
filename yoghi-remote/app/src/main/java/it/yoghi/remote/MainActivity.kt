@@ -49,6 +49,7 @@ class MainActivity : Activity() {
     private lateinit var saverDesc: TextView
     private lateinit var tapBlockSwitch: Switch
     private lateinit var tapBlockDesc: TextView
+    private lateinit var darkSwitch: Switch
     private val handler = Handler(Looper.getMainLooper())
     private val ticker = object : Runnable {
         override fun run() {
@@ -160,6 +161,26 @@ class MainActivity : Activity() {
             setPadding(0, 4, 0, 32)
         }
         root.addView(tapBlockDesc)
+
+        // Remote 3.21 (Nicola 2026-12-30 10:02): impostazione sua,
+        // default acceso — «di default sempre attivo».
+        darkSwitch = Switch(this).apply {
+            text = "DISPLAY SPENTO"
+            textSize = 15f
+            setOnCheckedChangeListener { _, on -> Prefs.setDarkScreenEnabled(this@MainActivity, on); refreshStatus() }
+        }
+        root.addView(darkSwitch)
+        root.addView(TextView(this).apply {
+            text = "Acceso: durante una sessione, quando Yoghi e' fermo " +
+                "per un po', lo schermo diventa nero e resta accesa solo " +
+                "la pillola «Yoghi attivo» in alto: il telefono sembra " +
+                "spento, ma sai che sta lavorando. Dalla pillola esci " +
+                "come sempre (pressione di 3 secondi o scorrimento). " +
+                "Spento: durante le sessioni lo schermo resta acceso " +
+                "com'e' ora."
+            textSize = 13f
+            setPadding(0, 4, 0, 32)
+        })
 
         root.addView(Button(this).apply {
             text = "IMPOSTAZIONI"
@@ -281,15 +302,15 @@ class MainActivity : Activity() {
         // funzione (la scelta di Nicola); se il blocco e' attivo in
         // questo momento si legge nella riga sotto, non dall'interruttore.
         setSwitch(tapBlockSwitch, Prefs.isTapBlockEnabled(this))
+        setSwitch(darkSwitch, Prefs.isDarkScreenEnabled(this))
         val blockNow = RemoteAccessibilityService.instance?.isTapBlockActive() == true
         tapBlockDesc.text = "Acceso: quando Yoghi si collega (inizio sessione), " +
             "lo schermo si blocca da solo e i tuoi tocchi non passano, cosi' " +
-            "il collaudo non viene disturbato. Per riprendere il controllo " +
-            "tieni premuto 3 secondi il pulsante sullo schermo, oppure " +
-            "scorri da sinistra a destra sulla fascia sotto il pulsante. " +
-            "Dopo 15 minuti il blocco si alleggerisce: resta solo la " +
-            "scritta di Yoghi attivo e i tocchi tornano liberi fino a " +
-            "fine sessione. A fine sessione il telefono si blocca da " +
+            "il collaudo non viene disturbato. Il blocco resta pieno per " +
+            "TUTTA la sessione, fino a che Yoghi non ha finito. Per " +
+            "riprendere il controllo tieni premuta 3 secondi la pillola " +
+            "«Yoghi attivo» in alto, oppure scorrila da sinistra a destra. " +
+            "A fine sessione il telefono si blocca da " +
             "solo, se non hai preso tu il controllo. Spento: lo schermo " +
             "resta sempre utilizzabile.\n" +
             "Blocco attivo adesso: ${if (blockNow) "SI'" else "no"}"
@@ -306,6 +327,7 @@ class MainActivity : Activity() {
         sw.setOnCheckedChangeListener { _, checked ->
             when (sw) {
                 nightSwitch -> Prefs.setNightMode(this, checked)
+                darkSwitch -> Prefs.setDarkScreenEnabled(this, checked)
                 tapBlockSwitch -> {
                     // Remote 3.12: abilitazione soltanto; spegnendo si
                     // toglie anche un blocco attivo.

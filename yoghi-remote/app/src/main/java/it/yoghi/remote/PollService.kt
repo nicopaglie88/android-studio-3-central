@@ -44,7 +44,9 @@ class PollService : Service() {
         const val SESSION_SAFETY_MS = 1_800_000L
         // Remote 3.15: cadenza del drain HTTP di controllo.
         const val HTTP_DRAIN_EVERY_MS = 60_000L
-        const val BLOCK_FULL_MS = 900_000L
+        // Remote 3.21: pausa operatore oltre la quale, in sessione,
+        // entra il Display spento (velo nero, sola pillola accesa).
+        const val DARK_IDLE_MS = 45_000L
         const val HEARTBEAT_EVERY_MS = 30_000L
         const val CONTACT_STALE_MS = 90_000L
     }
@@ -75,10 +77,12 @@ class PollService : Service() {
     // Stato della macchina a stati SESSIONE (Remote 3.13; specifica
     // di Nicola 2026-12-29 15:10-15:18): la sessione e' il tempo
     // utile di lavoro di Yoghi o delle chat collegate; nessun tetto
-    // massimo. L'antitocco sta PIENO per i primi BLOCK_FULL_MS, poi
-    // LEGGERO (solo scritta) fino a fine sessione. La chiusura di
-    // sicurezza (SESSION_SAFETY_MS senza comandi) evita di restare
-    // sbloccati all'infinito se l'operatore sparisce.
+    // massimo. L'antitocco sta PIENO per TUTTA la sessione (Remote
+    // 3.21, Nicola 2026-12-30 09:51: abolito l'alleggerimento a
+    // 15 minuti — «la maschera rimane attiva fino a che il sistema
+    // non ha finito»). La chiusura di sicurezza (SESSION_SAFETY_MS
+    // senza comandi) evita di restare sbloccati all'infinito se
+    // l'operatore sparisce.
     private var sessionActive: Boolean = false
     private var sessionStartAt: Long = 0L
     private var userTookControl: Boolean = false
@@ -298,6 +302,13 @@ class PollService : Service() {
                     Prefs.markCommandReceived(this)
                     Prefs.setStatus(this, "Eseguo comando: ${cmd.type}")
                     val result = execute(cmd)
+                    // Remote 3.21: anche la FINE di un comando vero
+                    // conta come attivita' operatore: la pausa per il
+                    // Display spento si misura dall'inattivita' reale,
+                    // non dalla durata di un download/esecuzione lunga.
+                    if (cmd.type != "status2" && cmd.type != "lock") {
+                        lastRealCommandAt = System.currentTimeMillis()
+                    }
                     // Dashboard 24 ore (Remote 3.5): ogni comando eseguito
                     // viene registrato (status2 escluso dal conteggio
                     // minuti in StatsStore: e' sonda di presenza).
@@ -477,9 +488,9 @@ class PollService : Service() {
      * - la sessione si apre al primo comando vero (o session_start)
      *   e si chiude con session_end, col comando lock, o per
      *   sicurezza dopo SESSION_SAFETY_MS senza comandi;
-     * - antitocco FULL dall'inizio; dopo BLOCK_FULL_MS passa a
-     *   LIGHT (solo scritta «Yoghi e' attivo» con durata, tocchi
-     *   liberi) e non torna FULL in quella sessione;
+     * - antitocco FULL dall'inizio alla fine della sessione (Remote
+     *   3.21: niente piu' alleggerimento a 15 minuti, direttiva di
+     *   Nicola 2026-12-30 09:51);
      * - uscita di Nicola (pulsante 3 s o swipe): userTookControl —
      *   niente riarmo e niente blocco finale;
      * - a fine sessione, se Nicola non ha preso il controllo, il
@@ -512,7 +523,6 @@ class PollService : Service() {
             DeviceStatus.isKeyguardLocked(this) -> "OFF"
             manualBlockUntil > now -> "FULL"
             !sessionActive -> "OFF"
-            now - sessionStartAt >= BLOCK_FULL_MS -> "LIGHT"
             else -> "FULL"
         }
         svc.sessionStartedAtMs = sessionStartAt
@@ -535,6 +545,28 @@ class PollService : Service() {
             lastBlockRetryAt = now
             val ok = svc.applyTapBlockState(want, force = true)
             Prefs.logEvent(this, "antitocco ri-mostrato ($want, ok=$ok): era spento")
+        }
+        // Remote 3.21 — DISPLAY SPENTO (Nicola 2026-12-30 09:51/10:02,
+        // impostazione sua, default acceso): in sessione con maschera
+        // FULL, se l'operatore e' fermo da piu' di DARK_IDLE_MS la
+        // maschera diventa NERA con la sola pillola «Yoghi attivo»
+        // accesa — il telefono sembra spento, ma Nicola sa che Yoghi
+        // sta lavorando; le uscite dalla pillola restano le stesse.
+        // Qualsiasi comando vero riaccende subito lo schermo normale;
+        // per gli screenshot il servizio solleva il nero solo per la
+        // cattura e si tiene una grazia (darkHoldUntilMs) cosi' la
+        // riconciliazione non ribuia a meta' scatto.
+        val darkWant = want == "FULL" && sessionActive && !userTookControl &&
+            Prefs.isDarkScreenEnabled(this) &&
+            DeviceStatus.isScreenOn(this) &&
+            now - lastRealCommandAt > DARK_IDLE_MS &&
+            now > svc.darkHoldUntilMs
+        if (darkWant != svc.darkMode) {
+            val ok = svc.applyDarkMode(darkWant)
+            Prefs.logEvent(
+                this,
+                "display spento -> ${if (darkWant) "ON" else "OFF"} (ok=$ok)"
+            )
         }
     }
 
@@ -899,6 +931,9 @@ class PollService : Service() {
         )
         o.put("user_took_control", userTookControl)
         o.put("tap_block_state", RemoteAccessibilityService.instance?.tapBlockState ?: "OFF")
+        // Remote 3.21: Display spento (impostazione e stato vivo).
+        o.put("dark_screen_enabled", Prefs.isDarkScreenEnabled(this))
+        o.put("dark_mode", RemoteAccessibilityService.instance?.darkMode ?: false)
         o.put("last_install_result", InstallBridge.lastResult)
         o.put(
             "tap_block_last_error",
