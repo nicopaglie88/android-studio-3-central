@@ -37,6 +37,25 @@ class WsRelay(baseUrl: String, secret: String) {
     var lastInboundAt: Long = 0L
         private set
 
+    /**
+     * Remote 3.35 (punto A): istante di apertura del socket corrente.
+     * Serve a dire da quanto il canale era aperto quando cade: le
+     * cadute «a raffica» del 2026-12-30 non lasciavano traccia del
+     * perche', e senza durata non si distingue un socket nato morto
+     * da uno morto dopo ore.
+     */
+    @Volatile
+    private var openedAt: Long = 0L
+
+    /**
+     * Remote 3.35 (punto A): consegna degli eventi di caduta del
+     * canale alla scatola nera. WsRelay non ha un Context: lo imposta
+     * PollService con Prefs.logEvent. Solo cadute NON deliberate:
+     * la chiusura da stop del servizio (flag [closed]) non e' un
+     * guasto e non viene registrata qui.
+     */
+    var onEvent: ((String) -> Unit)? = null
+
     @Volatile
     private var closed = false
 
@@ -66,6 +85,7 @@ class WsRelay(baseUrl: String, secret: String) {
             override fun onOpen(webSocket: WebSocket, response: Response) {
                 connected = true
                 lastInboundAt = System.currentTimeMillis()
+                openedAt = lastInboundAt
             }
 
             override fun onMessage(webSocket: WebSocket, text: String) {
@@ -88,14 +108,56 @@ class WsRelay(baseUrl: String, secret: String) {
 
             override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
                 connected = false
+                if (!closed) {
+                    val motivo = if (reason.isNotEmpty()) "motivo \"$reason\"" else "motivo assente"
+                    emitDropEvent("chiusura codice $code, $motivo")
+                }
                 scheduleReconnect()
             }
 
             override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
                 connected = false
+                if (!closed) {
+                    val msg = t.message?.takeIf { it.isNotBlank() }
+                    val http = response?.code
+                    when {
+                        msg != null -> emitDropEvent(
+                            "errore ${t.javaClass.simpleName}: $msg" +
+                                (if (http != null) " (HTTP $http)" else "")
+                        )
+                        http != null -> emitDropEvent(
+                            "errore ${t.javaClass.simpleName} senza messaggio (HTTP $http)"
+                        )
+                        else -> emitDropEvent(
+                            "causa non determinata (eccezione ${t.javaClass.simpleName}, " +
+                                "nessun messaggio, nessuna risposta HTTP)"
+                        )
+                    }
+                }
                 scheduleReconnect()
             }
         })
+    }
+
+    /**
+     * Remote 3.35 (punto A): compone e consegna l'evento di caduta
+     * con il contesto minimo osservato (da quanto il canale era
+     * aperto). Registra SOLO elementi grezzi davvero osservati nei
+     * callback OkHttp: nessuna causa inventata.
+     */
+    private fun emitDropEvent(dettaglio: String) {
+        val up = openedAt
+        openedAt = 0L
+        val contesto = if (up > 0) {
+            "aperto da ${(System.currentTimeMillis() - up) / 1000} s"
+        } else {
+            "mai aperto (caduto in apertura)"
+        }
+        try {
+            onEvent?.invoke("canale diretto caduto: $dettaglio ($contesto)")
+        } catch (t: Throwable) {
+            // la diagnostica non deve mai far cadere il canale
+        }
     }
 
     private fun scheduleReconnect() {

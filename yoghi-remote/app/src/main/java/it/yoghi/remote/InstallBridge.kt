@@ -77,6 +77,60 @@ object InstallBridge {
         lastRecordedAt = now
         return true
     }
+
+    /**
+     * Remote 3.35 (punto B): chiude l'esito di un'auto-installazione
+     * di Remote stessa rimasta pendente (stato persistente in Prefs,
+     * lasciato da runInstall prima del commit). Il processo che
+     * aveva avviato l'installazione muore alla sostituzione del
+     * pacchetto: l'esito volatile si perdeva e last_install_result
+     * restava vuoto. Qui si confronta la versione ORA installata
+     * con quella attesa e si registra l'esito osservato.
+     *
+     * [replaced] = true quando la chiamata arriva da
+     * MY_PACKAGE_REPLACED (la sostituzione e' avvenuta: una
+     * versione diversa dall'attesa e' un FAILURE vero); false
+     * all'avvio del servizio (la versione diversa puo' voler dire
+     * «installazione ancora in volo»: il pendente resta aperto).
+     */
+    fun settlePendingSelfInstall(ctx: Context, replaced: Boolean) {
+        val pending = Prefs.selfInstallPending(ctx) ?: return
+        val (pkg, expectedVc) = pending
+        if (pkg != ctx.packageName) {
+            Prefs.clearSelfInstallPending(ctx)
+            return
+        }
+        val installedVc = try {
+            @Suppress("DEPRECATION")
+            ctx.packageManager.getPackageInfo(pkg, 0).longVersionCode
+        } catch (t: Throwable) {
+            if (!replaced) return
+            val text = "FAILURE pkg=$pkg atteso v$expectedVc, pacchetto non leggibile al riavvio"
+            Prefs.clearSelfInstallPending(ctx)
+            if (shouldRecord(text)) Prefs.logEvent(ctx, "installazione: $text")
+            complete(text)
+            return
+        }
+        when {
+            installedVc == expectedVc -> {
+                val text = "SUCCESS pkg=$pkg v$installedVc (esito chiuso al riavvio dopo auto-aggiornamento)"
+                Prefs.clearSelfInstallPending(ctx)
+                if (shouldRecord(text)) Prefs.logEvent(ctx, "installazione: $text")
+                complete(text)
+            }
+            replaced -> {
+                val text = "FAILURE pkg=$pkg atteso v$expectedVc, installato v$installedVc (esito chiuso al riavvio)"
+                Prefs.clearSelfInstallPending(ctx)
+                if (shouldRecord(text)) Prefs.logEvent(ctx, "installazione: $text")
+                complete(text)
+            }
+            else -> {
+                // avvio ordinario con installazione forse ancora in
+                // volo: non si conclude nulla, decide il ricevitore
+                // degli esiti o il prossimo MY_PACKAGE_REPLACED.
+            }
+        }
+    }
 }
 
 class InstallResultReceiver : BroadcastReceiver() {
@@ -131,6 +185,9 @@ class InstallResultReceiver : BroadcastReceiver() {
                 InstallBridge.pendingUserAction = false
                 RemoteAccessibilityService.instance?.applyInstallSheetMode(false)
                 if (Prefs.actionSource(context) == "install") Prefs.clearAction(context)
+                // Remote 3.35 (punto B): esito arrivato in questo
+                // processo — il pendente persistente non serve piu'.
+                if (pkg == context.packageName) Prefs.clearSelfInstallPending(context)
                 val text = "SUCCESS pkg=$pkg"
                 if (InstallBridge.shouldRecord(text)) Prefs.logEvent(context, "installazione: $text")
                 InstallBridge.complete(text)
@@ -139,6 +196,8 @@ class InstallResultReceiver : BroadcastReceiver() {
                 InstallBridge.pendingUserAction = false
                 RemoteAccessibilityService.instance?.applyInstallSheetMode(false)
                 if (Prefs.actionSource(context) == "install") Prefs.clearAction(context)
+                // Remote 3.35 (punto B): come nel ramo SUCCESS.
+                if (pkg == context.packageName) Prefs.clearSelfInstallPending(context)
                 val text = "FAILURE status=$status pkg=$pkg msg=$msg"
                 if (InstallBridge.shouldRecord(text)) Prefs.logEvent(context, "installazione: $text")
                 InstallBridge.complete(text)

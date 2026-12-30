@@ -244,6 +244,39 @@ object Prefs {
             .remove(KEY_ACTIVITY_TEXT).apply()
     }
 
+    // --- Remote 3.35 (punto B): auto-installazione di Remote stessa ---
+    // Quando Remote si auto-aggiorna via install_apk, il processo
+    // muore alla sostituzione e l'esito nella scatola volatile di
+    // InstallBridge si perde (last_install_result restava vuoto).
+    // Prima del commit si lascia qui, in memoria persistente,
+    // pacchetto e versionCode attesi: al primo avvio utile dopo il
+    // riavvio (MY_PACKAGE_REPLACED o avvio del servizio) l'app
+    // confronta la versione davvero installata e chiude da sola
+    // l'esito in InstallBridge (vedi settlePendingSelfInstall).
+
+    private const val KEY_SELF_INSTALL_PKG = "self_install_pkg"
+    private const val KEY_SELF_INSTALL_VC = "self_install_vc"
+
+    fun setSelfInstallPending(ctx: Context, pkg: String, vc: Long) {
+        ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
+            .putString(KEY_SELF_INSTALL_PKG, pkg)
+            .putLong(KEY_SELF_INSTALL_VC, vc)
+            .apply()
+    }
+
+    /** (pacchetto, versionCode atteso) dell'auto-installazione aperta, o null. */
+    fun selfInstallPending(ctx: Context): Pair<String, Long>? {
+        val p = ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+        val pkg = p.getString(KEY_SELF_INSTALL_PKG, "") ?: ""
+        if (pkg.isEmpty()) return null
+        return Pair(pkg, p.getLong(KEY_SELF_INSTALL_VC, 0L))
+    }
+
+    fun clearSelfInstallPending(ctx: Context) {
+        ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
+            .remove(KEY_SELF_INSTALL_PKG).remove(KEY_SELF_INSTALL_VC).apply()
+    }
+
     fun setLastKeyEvent(ctx: Context, value: String) {
         ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
             .putString(KEY_LAST_KEY_EVENT, value).apply()

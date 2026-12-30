@@ -18,6 +18,16 @@ import androidx.core.content.ContextCompat
 class UpdateRestartReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent?) {
         if (intent?.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
+        // Remote 3.35 (punto B): la sostituzione e' avvenuta — se
+        // un'auto-installazione era rimasta pendente, l'app chiude
+        // da sola il suo esito confrontando la versione installata
+        // con quella attesa (prima last_install_result restava
+        // vuoto perche' l'esito viveva nel processo morto).
+        try {
+            InstallBridge.settlePendingSelfInstall(ctx, replaced = true)
+        } catch (t: Throwable) {
+            // best-effort: la chiusura dell'esito non blocca il riavvio
+        }
         try {
             if (Prefs.isEnabled(ctx) && !PollService.isRunning) {
                 ContextCompat.startForegroundService(

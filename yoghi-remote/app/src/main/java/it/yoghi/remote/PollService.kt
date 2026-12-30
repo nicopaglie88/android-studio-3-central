@@ -142,6 +142,14 @@ class PollService : Service() {
                         file.inputStream().copyTo(out)
                         session.fsync(out)
                     }
+                    // Remote 3.35 (punto B): se il pacchetto e' Remote
+                    // stessa, il processo muore alla sostituzione e
+                    // l'esito volatile si perde: si lascia il pendente
+                    // persistente PRIMA del commit, lo chiude il
+                    // nuovo processo al riavvio.
+                    if (archiveInfo.packageName == ctx.packageName) {
+                        Prefs.setSelfInstallPending(ctx, archiveInfo.packageName, archiveInfo.longVersionCode)
+                    }
                     InstallBridge.reset()
                     val intent = Intent(InstallBridge.ACTION).setPackage(ctx.packageName)
                     val pending = PendingIntent.getBroadcast(
@@ -244,6 +252,15 @@ class PollService : Service() {
             }
         }
         WatchdogAlarm.schedule(this)
+        // Remote 3.35 (punto B): primo avvio utile — se un'auto-
+        // installazione e' rimasta pendente e la versione attesa e'
+        // gia' quella installata, l'esito si chiude qui (rete di
+        // riserva se MY_PACKAGE_REPLACED non ha potuto farlo).
+        try {
+            InstallBridge.settlePendingSelfInstall(this, replaced = false)
+        } catch (t: Throwable) {
+            // best-effort
+        }
         Prefs.logEvent(this, "servizio avviato")
         acquireWakeLock()
         if (running.compareAndSet(false, true)) {
@@ -361,7 +378,13 @@ class PollService : Service() {
                 // al long-poll; se e' connesso, i comandi arrivano dalla
                 // sua inbox, altrimenti si interroga il relay come prima.
                 if (wsRelay == null) {
-                    wsRelay = WsRelay(url, secret).also { it.start() }
+                    wsRelay = WsRelay(url, secret).also { ws ->
+                        // Remote 3.35 (punto A): le cadute del canale
+                        // diretto finiscono nella scatola nera con la
+                        // causa osservata (prima: silenzio totale).
+                        ws.onEvent = { msg -> Prefs.logEvent(this, msg) }
+                        ws.start()
+                    }
                 }
                 val ws = wsRelay
                 // Vivacita' end-to-end (Remote 3.12): heartbeat applicativo
