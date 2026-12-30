@@ -334,18 +334,30 @@ class RemoteAccessibilityService : AccessibilityService() {
             startBlockTicker()
             return
         }
-        // FULL — Remote 3.18: maschera a bordi + pillola (layout di
-        // Nicola 2026-12-30). La radice resta a schermo intero,
-        // trasparente e toccabile: consuma i tocchi veri (la
-        // protezione non cambia) ma non disegna nulla. Disegnati
-        // solo la cornice verde sui bordi e la pillola in alto
-        // all'altezza dell'orologio, che contiene tutte le voci e
-        // le due uscite di Nicola (pressione lunga 3 s con
-        // riempimento, scorrimento sulla pillola). Schermo sotto
-        // visibile al 100%: screenshot e albero leggono l'app, e
-        // l'operatore naviga con le azioni sui nodi (click_text /
-        // click_node), che passano sotto lo strato per costruzione.
-        val root = FrameLayout(this).apply { isClickable = true }
+        // FULL — Remote 3.19: velo scuro a TUTTO SCHERMO + cornice e
+        // pillola sopra (layout di Nicola 2026-12-30 06:17: «la banda
+        // scura a tutto schermo, e sopra il profilo perimetrico verde
+        // come e' ora»). Nella 3.18 la radice non disegnava nulla e
+        // sul campo e' comparsa una banda scura centrale di origine
+        // non identificata nel codice (margini liberi, segnalazione
+        // di Nicola 04:55): il velo ora e' disegnato da noi, uniforme
+        // su tutto lo schermo, stesso tono della banda osservata —
+        // lo schermo sotto resta leggibile (screenshot e albero) e
+        // la protezione si vede ovunque. La radice resta a schermo
+        // intero e toccabile: consuma i tocchi veri su tutta la
+        // superficie. Cornice verde sui bordi e pillola in alto
+        // all'altezza dell'orologio sono figli disegnati SOPRA il
+        // velo; la pillola contiene tutte le voci e le due uscite di
+        // Nicola (pressione lunga 3 s con riempimento, scorrimento
+        // sulla pillola). L'operatore naviga con le azioni sui nodi
+        // (click_text / click_node), che passano sotto lo strato per
+        // costruzione.
+        val root = FrameLayout(this).apply {
+            isClickable = true
+            background = GradientDrawable().apply {
+                setColor(Color.argb(120, 10, 12, 18))
+            }
+        }
         root.addView(EdgeFrameView(this), FrameLayout.LayoutParams(
             FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
         val pill = buildPill(full = true)
@@ -556,8 +568,18 @@ class RemoteAccessibilityService : AccessibilityService() {
         val ok = AtomicReference(false)
         // Col blocco tap attivo, il gesto di Yoghi deve attraversare la
         // finestra del blocco: trasparente ai tocchi solo per questo gesto.
+        // Remote 3.19: l'apertura del passthrough e' sincrona lato app
+        // (latch sul filo principale) ma il sistema applica la nuova
+        // regione toccabile con un suo ritardo: senza una pausa di
+        // assestamento il gesto puo' partire mentre la finestra
+        // cattura ancora, e il tocco si perde (tocchi operatore
+        // intermittenti sotto maschera, campo 2026-12-30). Pausa
+        // breve prima dell'invio, solo a maschera attiva.
         val passthrough = isTapBlockActive()
-        if (passthrough) setBlockPassthrough(true)
+        if (passthrough) {
+            setBlockPassthrough(true)
+            Thread.sleep(150)
+        }
         val stroke = GestureDescription.StrokeDescription(path, 0, durationMs.coerceAtLeast(1))
         val dispatched = dispatchGesture(
             GestureDescription.Builder().addStroke(stroke).build(),
