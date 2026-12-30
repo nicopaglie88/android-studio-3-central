@@ -19,6 +19,9 @@ import java.util.concurrent.atomic.AtomicBoolean
  *
  * Il servizio e' esportato perche' un'altra app possa collegarsi,
  * ma OGNI chiamata verifica il certificato di firma del chiamante
+ * Rotazione chiave 2026-12-30: certificato proprio aggiornato alla
+ * chiave nuova (3.34); il certificato della chiave compromessa e' uscito
+ * dalla allowlist.
  * (dall'uid Binder) contro una allowlist: il certificato dedicato
  * di YOGHI e, per l'autoprova sul campo, quello di Remote stessa.
  * Un chiamante fuori allowlist riceve SecurityException su ogni
