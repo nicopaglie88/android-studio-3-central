@@ -43,6 +43,18 @@ class RemoteAccessibilityService : AccessibilityService() {
         @Volatile
         var instance: RemoteAccessibilityService? = null
 
+        // Pacchetti di sistema le cui finestre possono contenere un
+        // consenso per Nicola (euristica consensi, Remote 3.27).
+        private val CONSENT_WATCH_PACKAGES = setOf(
+            "com.android.packageinstaller",
+            "com.google.android.packageinstaller",
+            "com.samsung.android.packageinstaller",
+            "com.google.android.gms",
+            "com.android.vending",
+            "com.android.permissioncontroller",
+            "com.google.android.permissioncontroller"
+        )
+
         // STIMA layout tastierino PIN Samsung: frazioni di larghezza/altezza
         // schermo dei centri tasto. Da tarare sul campo (prova P1).
         private val DEFAULT_PAD_COLS = floatArrayOf(0.185f, 0.5f, 0.815f)
@@ -136,6 +148,22 @@ class RemoteAccessibilityService : AccessibilityService() {
     private var blockPill: FrameLayout? = null
     private var darkShiftTicks: Int = 0
 
+    // --- Remote 3.27: pillola che parla (azione richiesta + operatore) ---
+    // Riferimenti alle viste della pillola per aggiornarle dal ticker:
+    // punto colorato (verde = normale, ambra = serve Nicola) e titolo
+    // (testo d'azione oppure «Yoghi attivo · <operatore> ·»).
+    private var blockDotView: View? = null
+    private var blockTitleView: TextView? = null
+    private var pillShownText: String = ""
+
+    // Ultimo stato di trasparenza ai tocchi applicato per i consensi
+    // (scheda di installazione o azione richiesta): un solo punto di
+    // verita' per velo/tocchi, ricalcolato dal ticker e dagli inneschi.
+    private var consentPassthrough: Boolean = false
+
+    // Ultima valutazione finestre per l'euristica consensi (3.27).
+    private var lastWindowEvalAt: Long = 0L
+
     fun isTapBlockActive(): Boolean = tapBlockState != "OFF"
 
     private fun sessionElapsedText(): String {
@@ -154,6 +182,11 @@ class RemoteAccessibilityService : AccessibilityService() {
         val ticker = object : Runnable {
             override fun run() {
                 blockDurationView?.text = sessionElapsedText()
+                // Remote 3.27: la pillola riflette testo d'azione e
+                // nome operatore (Prefs) e lo stato consensi si
+                // riallinea — entro ~1 s da quando cambiano.
+                refreshPillContent()
+                refreshConsentVisuals()
                 // Remote 3.21: a Display spento la pillola si sposta
                 // di pochi dp ogni ~60 s (anti-impronta OLED: nessun
                 // elemento resta mai fermo sullo stesso punto).
@@ -197,12 +230,19 @@ class RemoteAccessibilityService : AccessibilityService() {
         blockRoot = null
         blockFrameView = null
         blockPill = null
+        blockDotView = null
+        blockTitleView = null
+        pillShownText = ""
+        consentPassthrough = false
         darkMode = false
         darkShiftTicks = 0
     }
 
     // Uscita di Nicola (pulsante 3 s o swipe): registra e toglie subito.
     private fun userExitOnMain() {
+        // Remote 3.27: se Nicola prende il controllo, l'eventuale
+        // «azione richiesta» decade (ci pensa lui da qui in poi).
+        Prefs.clearAction(this)
         tapBlockUserDismissedAt = System.currentTimeMillis()
         removeBlockWindowOnMain()
         tapBlockState = "OFF"
@@ -250,18 +290,23 @@ class RemoteAccessibilityService : AccessibilityService() {
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dpI(14), dpI(7), dpI(14), dpI(7))
         }
-        row.addView(View(this).apply {
+        val dot = View(this).apply {
             background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
                 setColor(Color.rgb(123, 216, 143))
             }
-        }, LinearLayout.LayoutParams(dpI(9), dpI(9)).apply { marginEnd = dpI(8) })
-        row.addView(TextView(this).apply {
+        }
+        row.addView(dot, LinearLayout.LayoutParams(dpI(9), dpI(9)).apply { marginEnd = dpI(8) })
+        blockDotView = dot
+        val title = TextView(this).apply {
             text = "Yoghi attivo \u00b7"
             textSize = 13.5f
             typeface = android.graphics.Typeface.DEFAULT_BOLD
             setTextColor(Color.WHITE)
-        })
+        }
+        row.addView(title)
+        blockTitleView = title
+        pillShownText = "Yoghi attivo \u00b7"
         val dur = TextView(this).apply {
             text = "00:00"
             textSize = 13f
@@ -554,16 +599,58 @@ class RemoteAccessibilityService : AccessibilityService() {
 
     fun applyInstallSheetMode(on: Boolean) {
         installSheetMode = on
-        val run = {
-            if (on) {
-                if (darkMode) applyDarkModeOnMain(false)
-                setBlockPassthrough(true)
-            } else {
-                setBlockPassthrough(false)
+        if (Looper.myLooper() == Looper.getMainLooper()) refreshConsentVisuals()
+        else mainHandler.post { refreshConsentVisuals() }
+    }
+
+    /**
+     * Remote 3.27 — STATO CONSENSI, unico punto di verita' visivo:
+     * trasparenza ai tocchi e velo sollevato valgono mentre (a) una
+     * scheda di installazione attende Nicola (3.25) OPPURE (b) uno
+     * stato «azione richiesta» e' attivo (pillola col testo). Nicola
+     * deve VEDERE la scheda (schermo acceso: niente velo nero) e
+     * poterla PREMERE (tocchi liberi); cornice e pillola restano.
+     * Da chiamare sul filo principale.
+     */
+    private fun refreshConsentVisuals() {
+        val want = installSheetMode || Prefs.actionText(this).isNotEmpty()
+        if (want == consentPassthrough) return
+        consentPassthrough = want
+        if (want && darkMode) applyDarkModeOnMain(false)
+        setBlockPassthrough(want)
+    }
+
+    /**
+     * Remote 3.27 — contenuto della pillola: se un'azione e' richiesta
+     * mostra il TESTO D'AZIONE col punto ambra («serve Nicola»);
+     * altrimenti «Yoghi attivo» col nome di chi sta operando, se
+     * impostato. Da chiamare sul filo principale (ticker, 1 s).
+     */
+    private fun refreshPillContent() {
+        val title = blockTitleView ?: return
+        val action = Prefs.actionText(this)
+        if (action.isNotEmpty()) {
+            if (pillShownText != action) {
+                title.text = action
+                blockDotView?.background = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(Color.rgb(245, 176, 65))
+                }
+                pillShownText = action
             }
+            return
         }
-        if (Looper.myLooper() == Looper.getMainLooper()) run()
-        else mainHandler.post(run)
+        val label = Prefs.operatorLabel(this)
+        val want = "Yoghi attivo" +
+            (if (label.isNotEmpty()) " \u00b7 $label" else "") + " \u00b7"
+        if (pillShownText != want) {
+            title.text = want
+            blockDotView?.background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(Color.rgb(123, 216, 143))
+            }
+            pillShownText = want
+        }
     }
 
     // Compatibilita' coi comandi manuali: durata e fasi le governa
@@ -644,7 +731,102 @@ class RemoteAccessibilityService : AccessibilityService() {
         return super.onUnbind(intent)
     }
 
-    override fun onAccessibilityEvent(event: AccessibilityEvent?) { /* non usato */ }
+    /**
+     * Remote 3.27 — EURISTICA CONSENSI (dichiarata euristica finche'
+     * non e' provata sul campo): alcune schede che attendono Nicola
+     * non generano nessun segnale verso l'app — il caso guida e' il
+     * gate Play Protect «Analisi dell'app consigliata» (giro YOGHI-5,
+     * 2026-12-30: ~5 minuti invisibile sotto il velo). Il servizio
+     * osserva i cambi di finestra: se la finestra in primo piano e'
+     * di un pacchetto di sistema noto (installatore, Play Protect,
+     * permessi) e contiene i testi attesi, alza da solo lo stato
+     * «azione richiesta» con l'istruzione derivata; quando la
+     * finestra sparisce, lo stato rientra. Non sovrascrive MAI uno
+     * stato alzato dall'operatore o dall'installazione.
+     */
+    override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        if (event == null) return
+        val t = event.eventType
+        if (t != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED &&
+            t != AccessibilityEvent.TYPE_WINDOWS_CHANGED
+        ) return
+        if (blockView == null) return // maschera giu': non e' un momento da collaudo
+        val now = System.currentTimeMillis()
+        if (now - lastWindowEvalAt < 400) return
+        lastWindowEvalAt = now
+        mainHandler.post { evaluateTopWindowForConsents() }
+    }
+
+    private fun evaluateTopWindowForConsents() {
+        val root = try {
+            rootInActiveWindow
+        } catch (t: Throwable) {
+            null
+        } ?: return
+        try {
+            val topPkg = root.packageName?.toString() ?: return
+            if (topPkg == packageName) return // le nostre finestre non contano
+            val watched = topPkg in CONSENT_WATCH_PACKAGES
+            if (!watched) {
+                // La finestra osservata e' sparita: rientro solo se
+                // lo stato era nostro (sorgente auto-window).
+                if (Prefs.actionSource(this) == "auto-window") {
+                    Prefs.clearAction(this)
+                    Prefs.logEvent(this, "azione richiesta (auto): finestra consenso sparita, rientro")
+                }
+                return
+            }
+            val texts = ArrayList<String>()
+            collectWindowTexts(root, texts, 0)
+            val joined = texts.joinToString(" ")
+            when {
+                joined.contains("Play Protect") || joined.contains("Analisi dell'app") ->
+                    raiseAutoWindowAction("Premi \u00abAnalizza l'app\u00bb")
+                topPkg.contains("permissioncontroller") && texts.any { it.trim() == "Consenti" } ->
+                    raiseAutoWindowAction("Premi \u00abConsenti\u00bb")
+            }
+        } catch (t: Throwable) {
+            // euristica best-effort: un errore qui non deve mai
+            // disturbare il servizio
+        } finally {
+            @Suppress("DEPRECATION")
+            try { root.recycle() } catch (t: Throwable) { /* gia' riciclato */ }
+        }
+    }
+
+    private fun raiseAutoWindowAction(text: String) {
+        val current = Prefs.actionText(this)
+        val source = Prefs.actionSource(this)
+        if (current.isNotEmpty() && source != "auto-window") return // non sovrascrivere
+        if (current == text) return
+        Prefs.setAction(this, text, "auto-window")
+        Prefs.logEvent(this, "azione richiesta (auto, euristica finestre): $text")
+    }
+
+    /** Raccolta limitata dei testi di una finestra (euristica consensi). */
+    private fun collectWindowTexts(
+        node: android.view.accessibility.AccessibilityNodeInfo,
+        out: ArrayList<String>,
+        depth: Int
+    ) {
+        if (out.size > 200 || depth > 12) return
+        try {
+            node.text?.toString()?.let { if (it.isNotBlank()) out.add(it) }
+            node.contentDescription?.toString()?.let { if (it.isNotBlank()) out.add(it) }
+            for (i in 0 until node.childCount) {
+                val child = node.getChild(i) ?: continue
+                try {
+                    collectWindowTexts(child, out, depth + 1)
+                } finally {
+                    @Suppress("DEPRECATION")
+                    try { child.recycle() } catch (t: Throwable) { /* no-op */ }
+                }
+            }
+        } catch (t: Throwable) {
+            // nodo sparito durante la lettura: si tiene il raccolto
+        }
+    }
+
     override fun onInterrupt() { /* non usato */ }
 
     /** Screenshot a piena risoluzione (comando screenshot_hd), JPEG qualita' 65. */

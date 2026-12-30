@@ -107,6 +107,22 @@ class InstallResultReceiver : BroadcastReceiver() {
                 // scheda (difetto YOGHI-1, 2026-12-30).
                 RemoteAccessibilityService.instance?.applyInstallSheetMode(true)
                 Prefs.logEvent(context, "scheda installazione: velo sollevato e tocchi liberati per Nicola")
+                // Remote 3.27: la pillola DICE cosa premere (stato
+                // «azione richiesta», Nicola 2026-12-30 14:20):
+                // «Aggiorna» se il pacchetto e' gia' installato,
+                // «Installa» se e' nuovo.
+                val isUpdate = try {
+                    context.packageManager.getPackageInfo(pkg, 0)
+                    true
+                } catch (t: Throwable) {
+                    false
+                }
+                Prefs.setAction(
+                    context,
+                    if (isUpdate) "Premi «Aggiorna»" else "Premi «Installa»",
+                    "install"
+                )
+                Prefs.logEvent(context, "azione richiesta (installazione): scheda in attesa di Nicola")
                 val text = "PENDING_USER_ACTION pkg=$pkg (scheda di conferma aperta per Nicola)"
                 if (InstallBridge.shouldRecord(text)) Prefs.logEvent(context, "installazione: $text")
                 InstallBridge.complete(text)
@@ -114,6 +130,7 @@ class InstallResultReceiver : BroadcastReceiver() {
             PackageInstaller.STATUS_SUCCESS -> {
                 InstallBridge.pendingUserAction = false
                 RemoteAccessibilityService.instance?.applyInstallSheetMode(false)
+                if (Prefs.actionSource(context) == "install") Prefs.clearAction(context)
                 val text = "SUCCESS pkg=$pkg"
                 if (InstallBridge.shouldRecord(text)) Prefs.logEvent(context, "installazione: $text")
                 InstallBridge.complete(text)
@@ -121,6 +138,7 @@ class InstallResultReceiver : BroadcastReceiver() {
             else -> {
                 InstallBridge.pendingUserAction = false
                 RemoteAccessibilityService.instance?.applyInstallSheetMode(false)
+                if (Prefs.actionSource(context) == "install") Prefs.clearAction(context)
                 val text = "FAILURE status=$status pkg=$pkg msg=$msg"
                 if (InstallBridge.shouldRecord(text)) Prefs.logEvent(context, "installazione: $text")
                 InstallBridge.complete(text)

@@ -563,7 +563,9 @@ class PollService : Service() {
      */
     private fun reconcileSession(cmdType: String?) {
         val now = System.currentTimeMillis()
-        if (cmdType != null && cmdType != "status2" && cmdType != "lock") {
+        if (cmdType != null && cmdType != "status2" && cmdType != "lock" &&
+            cmdType != "operator_label"
+        ) {
             lastRealCommandAt = now
             if (!sessionActive) openSession(now, "comando $cmdType")
         }
@@ -620,6 +622,7 @@ class PollService : Service() {
         // riconciliazione non ribuia a meta' scatto.
         val darkWant = want == "FULL" && sessionActive && !userTookControl &&
             !InstallBridge.pendingUserAction &&
+            Prefs.actionText(this).isEmpty() &&
             Prefs.isDarkScreenEnabled(this) &&
             DeviceStatus.isScreenOn(this) &&
             now - lastRealCommandAt > DARK_IDLE_MS &&
@@ -644,6 +647,9 @@ class PollService : Service() {
     }
 
     private fun closeSession(reason: String) {
+        // Remote 3.27: lo stato «azione richiesta» e' di sessione —
+        // non sopravvive alla chiusura.
+        Prefs.clearAction(this)
         val svc = RemoteAccessibilityService.instance
         svc?.applyTapBlockState("OFF")
         val lockIt = sessionActive && !userTookControl
@@ -660,6 +666,7 @@ class PollService : Service() {
     // Chiusura senza blocco aggiuntivo: il telefono e' gia' bloccato
     // dal comando lock appena eseguito (il blocco E' il segnale).
     private fun endSessionOnLock() {
+        Prefs.clearAction(this)
         sessionActive = false
         sessionStartAt = 0L
         userTookControl = false
@@ -879,6 +886,30 @@ class PollService : Service() {
                 }
                 "install_apk" -> installApk(p)
                 "bridge_selftest" -> bridgeSelfTest()
+                "action_message" -> {
+                    // Remote 3.27: l'operatore alza lo stato «azione
+                    // richiesta» — la pillola mostra il testo, lo
+                    // schermo resta acceso, i tocchi sono liberi.
+                    val t = p.optString("text", "").trim()
+                    if (t.isEmpty()) ExecResult(false, "testo mancante", null, null)
+                    else {
+                        Prefs.setAction(this, t, "operator")
+                        Prefs.logEvent(this, "azione richiesta (operatore): $t")
+                        ExecResult(true, "pillola: «$t»", null, null)
+                    }
+                }
+                "action_clear" -> {
+                    Prefs.clearAction(this)
+                    Prefs.logEvent(this, "azione richiesta chiusa (operatore)")
+                    ExecResult(true, "pillola tornata normale", null, null)
+                }
+                "operator_label" -> {
+                    // Remote 3.27: chi sta operando (es. «Chat 6») —
+                    // compare sulla pillola accanto a «Yoghi attivo».
+                    // Non apre sessione: e' una targhetta, non un'azione.
+                    Prefs.setOperatorLabel(this, p.optString("text", ""))
+                    ExecResult(true, "operatore: «${Prefs.operatorLabel(this)}»", null, null)
+                }
                 "click_node" -> {
                     // Remote 3.18: click sul nodo sotto il punto via
                     // ACTION_CLICK — passa sotto la maschera antitocco
@@ -1003,6 +1034,10 @@ class PollService : Service() {
         // presenza del ponte locale L-EXT4 per YOGHI.
         o.put("install_pending_user_action", InstallBridge.pendingUserAction)
         o.put("local_bridge", true)
+        // Remote 3.27: stato «azione richiesta» e nome operatore.
+        o.put("action_text", Prefs.actionText(this))
+        o.put("action_source", Prefs.actionSource(this))
+        o.put("operator_label", Prefs.operatorLabel(this))
         o.put(
             "tap_block_last_error",
             RemoteAccessibilityService.instance?.lastTapBlockError ?: ""

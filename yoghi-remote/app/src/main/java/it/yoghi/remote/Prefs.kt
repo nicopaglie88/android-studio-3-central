@@ -174,6 +174,49 @@ object Prefs {
             .putBoolean(KEY_DARK_SCREEN_ENABLED, on).apply()
     }
 
+    // --- Remote 3.27: stato «azione richiesta» e nome operatore ---
+    // Requisito di Nicola (2026-12-30 14:19-14:22): quando un
+    // consenso richiede il suo gesto, la pillola della maschera deve
+    // DIRE cosa fare (testo breve), con schermo acceso e tocchi
+    // liberi; e dalla pillola deve capirsi CHI sta usando Remote.
+    // Il testo d'azione vive qui (con la sua sorgente: «install»,
+    // «auto-window», «operator»): il servizio di accessibilita' lo
+    // legge a ogni tick e lo mostra sulla pillola.
+
+    private const val KEY_ACTION_TEXT = "action_text"
+    private const val KEY_ACTION_SOURCE = "action_source"
+    private const val KEY_OPERATOR_LABEL = "operator_label"
+
+    fun actionText(ctx: Context): String =
+        ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+            .getString(KEY_ACTION_TEXT, "") ?: ""
+
+    fun actionSource(ctx: Context): String =
+        ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+            .getString(KEY_ACTION_SOURCE, "") ?: ""
+
+    fun setAction(ctx: Context, text: String, source: String) {
+        ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
+            .putString(KEY_ACTION_TEXT, text.trim().take(60))
+            .putString(KEY_ACTION_SOURCE, source)
+            .apply()
+    }
+
+    fun clearAction(ctx: Context) {
+        ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
+            .remove(KEY_ACTION_TEXT).remove(KEY_ACTION_SOURCE).apply()
+    }
+
+    /** Nome di chi sta operando (es. «Chat 6»): mostrato sulla pillola. */
+    fun operatorLabel(ctx: Context): String =
+        ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+            .getString(KEY_OPERATOR_LABEL, "") ?: ""
+
+    fun setOperatorLabel(ctx: Context, label: String) {
+        ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
+            .putString(KEY_OPERATOR_LABEL, label.trim().take(40)).apply()
+    }
+
     fun setLastKeyEvent(ctx: Context, value: String) {
         ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
             .putString(KEY_LAST_KEY_EVENT, value).apply()
