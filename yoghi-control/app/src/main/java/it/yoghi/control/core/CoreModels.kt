@@ -32,6 +32,21 @@ data class Manifesto(
 /** Fascia di un presidio. GRIGIO = non leggibile, distinto da ROSSO (SPECIFICHE §3). */
 enum class Fascia { VERDE, AMBRA, ROSSO, GRIGIO }
 
+/**
+ * L-FASCE · Conteggio ufficiale delle fasce esposto dal canale in
+ * `sintesi_fasce` di GET /presidi (deploy evo-canale 54cd90fb): calcolato
+ * sulle fasce FINALI del payload, coi tipi e i meccanismi veri di ogni
+ * riga. La sintesi in app lo usa quando presente e NON ricalcola mai le
+ * fasce da scadenza_at_epoch_ms (divergenza verde/ambra su oauth_b_giorno8,
+ * allineamento chat 2 del 2026-12-30 21:36).
+ */
+data class SintesiFasce(
+    val verdi: Int,
+    val ambra: Int,
+    val rossi: Int,
+    val senzaFascia: Int,
+)
+
 /** Voce di presidio come esposta da GET /presidi (valore+fonte+orario di lettura). */
 data class Presidio(
     val chiave: String,

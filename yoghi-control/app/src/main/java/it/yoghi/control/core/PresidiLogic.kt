@@ -46,9 +46,36 @@ object PresidiLogic {
         }
 
     /** L-FIX5.3: array registro assente dal canale -> NonVerificabile, mai InRegola. */
-    fun sintesi(righe: List<RigaPresidio>, registroPresente: Boolean): Sintesi {
+    fun sintesi(
+        righe: List<RigaPresidio>,
+        registroPresente: Boolean,
+        sintesiFasce: SintesiFasce? = null,
+    ): Sintesi {
         if (!registroPresente) return Sintesi.NonVerificabile
+        if (sintesiFasce != null) return sintesiDaCanale(righe, sintesiFasce)
         return sintesi(righe)
+    }
+
+    /**
+     * L-FASCE · Sintesi dai conteggi UFFICIALI del canale (`sintesi_fasce`,
+     * fasce finali del payload): l'app non ricalcola mai le fasce dalle
+     * date — tipi e meccanismi diversi (controllo vs scadenza, rinnovo
+     * scorrevole) renderebbero il ricalcolo divergente (precedente:
+     * oauth_b_giorno8 verde nel payload, ambra nel ricalcolo).
+     * I conteggi del canale coprono le righe di registro; la riga viva
+     * Guardia Remote è costruita dall'app e il suo contributo si somma
+     * dalla sua fascia, calcolata sulle soglie di specifica.
+     */
+    private fun sintesiDaCanale(righe: List<RigaPresidio>, sf: SintesiFasce): Sintesi {
+        if (righe.isEmpty()) return Sintesi.NonVerificabile
+        val guardia = righe.firstOrNull { it.chiave == "remote_guardia" }
+        val rossi = sf.rossi + if (guardia?.fascia == Fascia.ROSSO) 1 else 0
+        val ambra = sf.ambra + if (guardia?.fascia == Fascia.AMBRA) 1 else 0
+        return when {
+            rossi > 0 || ambra > 0 -> Sintesi.Attenzione(rossi, ambra)
+            guardia?.fascia == Fascia.GRIGIO -> Sintesi.Parziale(1)
+            else -> Sintesi.InRegola
+        }
     }
 
     fun sintesi(righe: List<RigaPresidio>): Sintesi {

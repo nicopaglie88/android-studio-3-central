@@ -9,8 +9,8 @@ android {
         applicationId = "it.yoghi.control"
         minSdk = 30
         targetSdk = 36
-        versionCode = 8
-        versionName = "0.8"
+        versionCode = 9
+        versionName = "0.9"
     }
     signingConfigs {
         create("yoghi") {
@@ -24,7 +24,7 @@ android {
         release { isMinifyEnabled = false; signingConfig = signingConfigs.getByName("yoghi") }
         debug { signingConfig = signingConfigs.getByName("yoghi") }
     }
-    buildFeatures { compose = true }
+    buildFeatures { compose = true; aidl = true }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
 }
 dependencies {

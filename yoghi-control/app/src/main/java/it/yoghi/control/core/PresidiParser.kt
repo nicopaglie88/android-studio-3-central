@@ -19,6 +19,26 @@ object PresidiParser {
      * Assente -> la sintesi NON puo dichiarare «Tutto in regola» (precedente
      * YOGHI-1: verde con la sola Guardia mentre Sessione Neon era rossa).
      */
+    /**
+     * L-FASCE · Legge `sintesi_fasce` dal payload (conteggio ufficiale del
+     * canale sulle fasce finali). Campo additivo: assente, incompleto o con
+     * valori negativi → null, e la sintesi torna al conteggio sulle righe.
+     */
+    fun sintesiFasce(json: String): SintesiFasce? {
+        val root = runCatching { JSONObject(json) }.getOrNull() ?: return null
+        val s = root.optJSONObject("sintesi_fasce") ?: return null
+        val chiavi = listOf("verde", "ambra", "rosso", "senza_fascia")
+        if (chiavi.any { !s.has(it) || s.isNull(it) }) return null
+        val valori = chiavi.map { s.optInt(it, -1) }
+        if (valori.any { it < 0 }) return null
+        return SintesiFasce(
+            verdi = valori[0],
+            ambra = valori[1],
+            rossi = valori[2],
+            senzaFascia = valori[3],
+        )
+    }
+
     fun registroPresente(json: String): Boolean {
         val root = runCatching { JSONObject(json) }.getOrNull() ?: return false
         return !root.isNull("presidi") && root.optJSONArray("presidi") != null

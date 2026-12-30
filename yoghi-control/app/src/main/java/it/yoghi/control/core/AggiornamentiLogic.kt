@@ -19,9 +19,14 @@ object AggiornamentiLogic {
         /** LED della riga/home: AMBRA se aggiornamento disponibile (nota chat 4, 09:46). */
         val fascia: Fascia,
         /** Pulsante «Aggiorna» visibile: solo dove serve e solo con offerta valida.
-         *  L'AZIONE resta inattiva finché L-EXT4 (canale locale Remote) non è consegnato:
-         *  la UI deve dichiararlo, mai simulare un'installazione (dipendenza D3). */
+         *  L3: l'azione passa dal ponte locale Remote (PonteLogic/PonteRemoteClient);
+         *  mai simulare un'installazione: esito solo da installStatus (SPECIFICHE §4). */
         val mostraAggiorna: Boolean,
+        /** L3 · Valori attesi dell'offerta valida (manifesto): passati al ponte
+         *  Remote, che scarica e verifica. Null quando non c'e offerta valida. */
+        val urlOfferta: String? = null,
+        val sha256Offerta: String? = null,
+        val versionCodeAtteso: Long? = null,
     )
 
     /** Sintesi fissa in testa alla sezione (R1). */
@@ -93,6 +98,9 @@ object AggiornamentiLogic {
             testoVersioni = testo,
             fascia = if (stato == CoreLogic.StatoAggiornamento.DISPONIBILE) Fascia.AMBRA else Fascia.GRIGIO,
             mostraAggiorna = stato == CoreLogic.StatoAggiornamento.DISPONIBILE && offertaOk,
+            urlOfferta = if (offertaOk) latest?.url else null,
+            sha256Offerta = if (offertaOk) latest?.sha256 else null,
+            versionCodeAtteso = if (offertaOk) latest?.versionCode else null,
         )
     }
 

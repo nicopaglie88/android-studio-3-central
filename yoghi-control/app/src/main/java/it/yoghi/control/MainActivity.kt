@@ -41,6 +41,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -64,8 +65,10 @@ import it.yoghi.control.core.EsitoPassoSessione
 import it.yoghi.control.core.Fascia
 import it.yoghi.control.core.ManifestoParser
 import it.yoghi.control.core.NavigazioneSwipeLogic
+import it.yoghi.control.core.PonteLogic
 import it.yoghi.control.core.PresidiLogic
 import it.yoghi.control.core.SediLogic
+import it.yoghi.control.core.SintesiFasce
 import it.yoghi.control.core.SessioneFlow
 import it.yoghi.control.core.SessioneStore
 import kotlinx.coroutines.Dispatchers
@@ -113,6 +116,35 @@ private fun versioniInstallate(context: Context, packages: List<String>): Map<St
         runCatching { context.packageManager.getPackageInfo(pkg, 0).longVersionCode }
             .getOrNull()?.let { pkg to it }
     }.toMap()
+
+// L3 · Marcatore locale di auto-aggiornamento YOGHI (SPECIFICHE §2/§0-bis):
+// prima dell'invio al ponte si salvano requestId + versionCode bersaglio;
+// al primo avvio dopo la sostituzione l'esito si riconcilia dalla versione
+// installata (verita) e il marcatore si cancella SOLO a esito mostrato.
+// Stato ricostruibile: la sua perdita e coperta da versione + INSTALL_STATUS.
+private const val PREFS_L3 = "yoghi_l3"
+private const val PREFS_L3_REQUEST_ID = "auto_request_id"
+private const val PREFS_L3_TARGET_VC = "auto_target_vc"
+
+private fun salvaMarcatoreAuto(context: Context, richiesta: PonteLogic.RichiestaInstall) {
+    context.getSharedPreferences(PREFS_L3, Context.MODE_PRIVATE).edit()
+        .putString(PREFS_L3_REQUEST_ID, richiesta.requestId)
+        .putLong(PREFS_L3_TARGET_VC, richiesta.versionCodeAtteso)
+        .apply()
+}
+
+/** Coppia (requestId, versionCode bersaglio) del marcatore, o null. */
+private fun leggiMarcatoreAuto(context: Context): Pair<String, Long>? {
+    val prefs = context.getSharedPreferences(PREFS_L3, Context.MODE_PRIVATE)
+    val id = prefs.getString(PREFS_L3_REQUEST_ID, null)?.takeIf { it.isNotBlank() } ?: return null
+    if (!prefs.contains(PREFS_L3_TARGET_VC)) return null
+    return id to prefs.getLong(PREFS_L3_TARGET_VC, 0L)
+}
+
+private fun cancellaMarcatoreAuto(context: Context) {
+    context.getSharedPreferences(PREFS_L3, Context.MODE_PRIVATE).edit()
+        .remove(PREFS_L3_REQUEST_ID).remove(PREFS_L3_TARGET_VC).apply()
+}
 
 class MainActivity : ComponentActivity() {
 
@@ -202,6 +234,138 @@ private fun YoghiApp(
     var dati by remember { mutableStateOf<DatiLetti?>(null) }
     var caricamento by remember { mutableStateOf(false) }
     var testoAccesso by remember { mutableStateOf<String?>(null) }
+    // L3 · Stato UI del ponte (SPECIFICHE §2/§4): Remote e seriale, quindi
+    // UNA sola installazione attiva alla volta; i testi per riga restano
+    // finche la riga non viene ri-letta dal manifesto. Mai «Aggiornato»
+    // prima dell'esito correlato dal requestId (PonteLogic.testoEsito).
+    val ponteClient = remember { it.yoghi.control.bridge.PonteRemoteClient(context.applicationContext) }
+    DisposableEffect(Unit) { onDispose { ponteClient.chiudi() } }
+    var installazioneAttiva by remember { mutableStateOf<PonteLogic.RichiestaInstall?>(null) }
+    var testiInstallazione by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+    // Caso Remote auto-aggiornato: l'esecutore non puo leggere il proprio
+    // esito — chiusura derivata dalla versione installata (dichiarata).
+    var richiestaRemote by remember { mutableStateOf<PonteLogic.RichiestaInstall?>(null) }
+
+    fun impostaTestoInstallazione(packageName: String, testo: String) {
+        testiInstallazione = testiInstallazione + (packageName to testo)
+    }
+
+    // L3 · Tap «Aggiorna»: bind -> INSTALL (solo da offerta valida, gia
+    // filtrata da PonteLogic.richiesta). Ponte assente = stato distinto.
+    fun avviaInstallazione(riga: AggiornamentiLogic.RigaAggiornamento) {
+        if (installazioneAttiva != null) return
+        val richiesta = PonteLogic.richiesta(riga) ?: return
+        // Caso auto-riferito: marcatore PRIMA dell'invio (SPECIFICHE §2).
+        if (richiesta.packageName == context.packageName) {
+            salvaMarcatoreAuto(context, richiesta)
+        }
+        impostaTestoInstallazione(richiesta.packageName, "Collego al ponte…")
+        scope.launch {
+            val connesso = withContext(Dispatchers.IO) { ponteClient.connetti() }
+            if (!connesso) {
+                impostaTestoInstallazione(
+                    richiesta.packageName,
+                    "Ponte non disponibile — Yoghi Remote non raggiungibile"
+                )
+                if (richiesta.packageName == context.packageName) cancellaMarcatoreAuto(context)
+                return@launch
+            }
+            val risposta = withContext(Dispatchers.IO) {
+                ponteClient.install(
+                    richiesta.url, richiesta.sha256, richiesta.packageName,
+                    richiesta.versionCodeAtteso, richiesta.requestId,
+                )
+            }
+            when (PonteLogic.presaInCarico(risposta)) {
+                PonteLogic.PresaInCarico.STARTED -> {
+                    if (richiesta.packageName == it.yoghi.control.bridge.PonteRemoteClient.REMOTE_PACKAGE) {
+                        richiestaRemote = richiesta
+                        impostaTestoInstallazione(
+                            richiesta.packageName,
+                            "Avviato — esito non leggibile dall'esecutore"
+                        )
+                    } else {
+                        installazioneAttiva = richiesta
+                        impostaTestoInstallazione(richiesta.packageName, "Installo…")
+                    }
+                }
+                PonteLogic.PresaInCarico.BUSY ->
+                    impostaTestoInstallazione(
+                        richiesta.packageName,
+                        "In coda · Remote sta installando un'altra app"
+                    )
+                PonteLogic.PresaInCarico.INVALID -> {
+                    impostaTestoInstallazione(
+                        richiesta.packageName,
+                        "Richiesta non valida per il ponte — non installata"
+                    )
+                    if (richiesta.packageName == context.packageName) cancellaMarcatoreAuto(context)
+                }
+                PonteLogic.PresaInCarico.IGNOTA -> {
+                    impostaTestoInstallazione(
+                        richiesta.packageName,
+                        "Presa in carico non confermata dal ponte"
+                    )
+                    if (richiesta.packageName == context.packageName) cancellaMarcatoreAuto(context)
+                }
+            }
+        }
+    }
+
+    // L3 · Polling esito: SOLO installStatus correlato chiude la riga;
+    // timeout dichiarato 120 s -> «esito non ricevuto» (SPECIFICHE §4).
+    LaunchedEffect(installazioneAttiva) {
+        val richiesta = installazioneAttiva ?: return@LaunchedEffect
+        val inizioMs = System.currentTimeMillis()
+        while (System.currentTimeMillis() - inizioMs < 120_000) {
+            delay(3_000)
+            val json = withContext(Dispatchers.IO) { ponteClient.installStatus() }
+            val testo = PonteLogic.testoEsito(PonteLogic.statoInstall(json), richiesta)
+            if (testo != null) {
+                impostaTestoInstallazione(richiesta.packageName, testo)
+                installazioneAttiva = null
+                ricarica()
+                return@LaunchedEffect
+            }
+        }
+        impostaTestoInstallazione(
+            richiesta.packageName,
+            "Esito non ricevuto — verifica la versione installata"
+        )
+        installazioneAttiva = null
+    }
+
+    // L3 · Riconciliazione al primo avvio: marcatore di auto-aggiornamento
+    // -> atterraggio su Aggiornamenti ed esito dalla versione installata;
+    // richiesta Remote pendente -> chiusura derivata dalla versione.
+    LaunchedEffect(dati) {
+        if (dati == null) return@LaunchedEffect
+        leggiMarcatoreAuto(context)?.let { (_, targetVc) ->
+            val installataVc = versioniInstallate(context, listOf(context.packageName))[context.packageName]
+            impostaTestoInstallazione(
+                context.packageName,
+                if (installataVc != null && installataVc >= targetVc) {
+                    "Aggiornato ✓"
+                } else {
+                    "Aggiornamento non completato — versione ancora precedente o esito non registrato"
+                }
+            )
+            cancellaMarcatoreAuto(context)
+            schermata = Schermata.AGGIORNAMENTI
+        }
+        richiestaRemote?.let { richiesta ->
+            val installataVc = versioniInstallate(
+                context, listOf(it.yoghi.control.bridge.PonteRemoteClient.REMOTE_PACKAGE)
+            )[it.yoghi.control.bridge.PonteRemoteClient.REMOTE_PACKAGE]
+            if (installataVc != null && installataVc >= richiesta.versionCodeAtteso) {
+                impostaTestoInstallazione(
+                    richiesta.packageName,
+                    "Aggiornato — esito derivato dalla versione installata, non registrato da Remote"
+                )
+                richiestaRemote = null
+            }
+        }
+    }
 
     fun ricarica() {
         if (caricamento) return
@@ -350,7 +514,11 @@ private fun YoghiApp(
                     testoPresidi = when {
                         dati?.presidi == null -> dati?.testoPresidi ?: "Stato non ancora letto"
                         else -> PresidiLogic.testoSintesi(
-                            PresidiLogic.sintesi(righePresidi, dati?.presidiRegistroPresente ?: false)
+                            PresidiLogic.sintesi(
+                                righePresidi,
+                                dati?.presidiRegistroPresente ?: false,
+                                dati?.presidiSintesiFasce,
+                            )
                         )
                     },
                     fasciaSedi = SediLogic.fasciaHome(righeSedi),
@@ -370,11 +538,15 @@ private fun YoghiApp(
                     manifestoFresco = manifestoFresco,
                     testoLettura = dati?.testoAggiornamenti ?: "Lettura non ancora eseguita",
                     ultimoControlloMs = dati?.manifesto?.generatedAtEpochMs?.takeIf { it > 0L },
+                    testiInstallazione = testiInstallazione,
+                    pacchettoInInstallazione = installazioneAttiva?.packageName,
+                    onAggiorna = { riga -> avviaInstallazione(riga) },
                 )
                 Schermata.PRESIDI -> SchermataPresidi(
                     righe = righePresidi,
                     testoLettura = dati?.testoPresidi ?: "Lettura non ancora eseguita",
                     registroPresente = dati?.presidiRegistroPresente ?: false,
+                    sintesiFasce = dati?.presidiSintesiFasce,
                 )
                 Schermata.SEDI -> SchermataSedi(
                     righe = righeSedi,
@@ -664,8 +836,10 @@ private fun SchermataAccesso(
  * righe dal client L1 (manifesto + versioni installate da PackageManager).
  * Senza manifesto letto la sintesi resta «Stato non verificabile» (mai
  * «Tutto aggiornato» a vuoto); il testo di lettura dichiara l'esito vero.
- * Il pulsante «Aggiorna» NON è ancora disegnato: la sua azione resta
- * inattiva finché L-EXT4 (canale locale Remote) non è consegnato (D3).
+ * L3: il pulsante «Aggiorna» compare SOLO su offerta valida e passa dal
+ * ponte locale Remote 3.36 (PonteLogic/PonteRemoteClient): l'app non
+ * scarica e non installa; l'esito si legge solo da installStatus
+ * correlato dal requestId, mai dichiarato prima (SPECIFICHE §2/§4).
  */
 @Composable
 private fun SchermataAggiornamenti(
@@ -673,6 +847,9 @@ private fun SchermataAggiornamenti(
     manifestoFresco: Boolean,
     testoLettura: String,
     ultimoControlloMs: Long? = null,
+    testiInstallazione: Map<String, String> = emptyMap(),
+    pacchettoInInstallazione: String? = null,
+    onAggiorna: (AggiornamentiLogic.RigaAggiornamento) -> Unit = {},
 ) {
     val sintesi = AggiornamentiLogic.sintesi(righe, manifestoFresco)
     // L-FIX6.4 (Nicola 14:35, SPECIFICHE §12): i testi tecnici (fonte,
@@ -696,7 +873,7 @@ private fun SchermataAggiornamenti(
                 "Tempi" to ("Ultimo controllo: ${ultimoControlloMs?.let { oraEvidenza(it) } ?: "mai"}. " +
                     "Notifiche: controllo periodico, circa ogni 15 minuti a telefono attivo; " +
                     "può slittare con telefono inattivo (risparmio energetico)."),
-                "Cosa non vedi qui" to "Il pulsante di installazione arriva col canale locale Remote (lotto L3): finché manca, nessun pulsante morto viene mostrato."
+                "Cosa non vedi qui" to "L'installazione la esegue Yoghi Remote dal ponte locale (lotto L3): l'app passa solo URL e valori attesi del manifesto; se il ponte non risponde, la riga lo dichiara e nessun pulsante morto resta attivo."
             ))
         }
         righe.forEach { riga ->
@@ -704,6 +881,21 @@ private fun SchermataAggiornamenti(
             // bordo card a 74 dp/2 righe (collaudo YOGHI-5) — card a 96 dp e
             // testo versioni su fino a 3 righe, stringa invariata.
             Quadrone(riga.displayName, riga.testoVersioni ?: "Versione non leggibile", riga.fascia, altezza = 84.dp, maxRigheStato = 3) {}
+            // L3: stato di installazione della riga (presa in carico, esito
+            // correlato, ponte assente, BUSY) — testo onesto sotto la card.
+            testiInstallazione[riga.packageName]?.let { testo ->
+                Text(testo, color = TestoMuto, fontSize = 13.sp)
+            }
+            // L3: pulsante SOLO su offerta valida; durante un'installazione
+            // attiva (Remote e seriale) nessun altro tap parte.
+            if (riga.mostraAggiorna) {
+                val inCorsoQui = pacchettoInInstallazione == riga.packageName
+                Button(
+                    onClick = { onAggiorna(riga) },
+                    enabled = pacchettoInInstallazione == null,
+                    modifier = Modifier.fillMaxWidth(),
+                ) { Text(if (inCorsoQui) "Installo…" else "Aggiorna") }
+            }
         }
         // L-INFO (mockup 67): il footer «Ultimo controllo» è uscito dalla
         // schermata principale — vive nel pannello ℹ, sezione Tempi.
@@ -720,9 +912,12 @@ private fun SchermataPresidi(
     righe: List<PresidiLogic.RigaPresidio>,
     testoLettura: String,
     registroPresente: Boolean = true,
+    sintesiFasce: SintesiFasce? = null,
 ) {
     // L-FIX5.3: senza array registro dal canale la sintesi e NonVerificabile.
-    val sintesi = PresidiLogic.sintesi(righe, registroPresente)
+    // L-FASCE: con `sintesi_fasce` del canale la sintesi usa i conteggi
+    // ufficiali, mai un ricalcolo dalle date.
+    val sintesi = PresidiLogic.sintesi(righe, registroPresente, sintesiFasce)
     // L-FIX6.5 (Nicola 14:35, SPECIFICHE §12): Presidi NON scrollava — le
     // voci sotto la piega erano irraggiungibili. Contenitore scorrevole
     // per l'intero registro; chiusura PER CLASSE: lo stesso scroll è su
@@ -737,7 +932,16 @@ private fun SchermataPresidi(
         if (infoAperta) {
             // Pannello tipo del mockup 71: Fonti / Allarmi / Tempi / Cosa non vedi qui.
             PannelloInfo(listOf(
-                "Fonti" to "GET /presidi (L-EXT2 attivo lato canale). $testoLettura.",
+                // L-FASCE: la fonte del conteggio fasce si DICHIARA, mai un
+                // ripiego silenzioso (richiesta principale 21:44): ufficiale
+                // dal canale se `sintesi_fasce` è arrivato, altrimenti
+                // conteggio in app sulle righe, detto qui.
+                "Fonti" to "GET /presidi (L-EXT2 attivo lato canale). $testoLettura. " +
+                    if (sintesiFasce != null) {
+                        "Conteggio fasce: ufficiale dal canale (sintesi_fasce)."
+                    } else {
+                        "Conteggio fasce: calcolato in app sulle righe — in questa lettura il canale non espone sintesi_fasce."
+                    },
                 // L-NOTIF passo (f): dichiarazione composta (§11).
                 "Allarmi" to ("Allarme Remote: rilevato dalla guardia sul suo ciclo e segnalato " +
                     "dall'app al controllo successivo (circa ogni 15 minuti)."),

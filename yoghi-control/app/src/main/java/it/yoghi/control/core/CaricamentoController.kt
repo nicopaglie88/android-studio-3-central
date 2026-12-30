@@ -20,6 +20,8 @@ data class DatiLetti(
     val guardiaInAllarme: Boolean? = null,
     /** L-FIX5.3: array registro `presidi` presente nel payload; false = sintesi non verificabile. */
     val presidiRegistroPresente: Boolean = false,
+    /** L-FASCE: conteggio ufficiale `sintesi_fasce` del canale; null = assente, sintesi sulle righe. */
+    val presidiSintesiFasce: SintesiFasce? = null,
     val testoAggiornamenti: String,
     val testoPresidi: String,
     val testoSedi: String = "Lettura non ancora eseguita",
@@ -154,6 +156,7 @@ class CaricamentoController(
             guardiaCambiatoAtMs = corpoPre?.let { PresidiParser.guardiaCambiatoAtMs(it) },
             guardiaInAllarme = corpoPre?.let { PresidiParser.guardiaInAllarme(it, nowEpochMs) },
             presidiRegistroPresente = corpoPre?.let { PresidiParser.registroPresente(it) } ?: false,
+            presidiSintesiFasce = corpoPre?.let { PresidiParser.sintesiFasce(it) },
             testoAggiornamenti = CaricamentoLogic.testoEsito(esitoAgg),
             testoPresidi = CaricamentoLogic.testoEsito(esitoPre),
             testoSedi = CaricamentoLogic.testoEsito(esitoSedi),
