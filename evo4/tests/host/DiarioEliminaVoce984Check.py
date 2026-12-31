@@ -2,7 +2,9 @@
 """Guardia E101 (lotto 984): «Elimina voce» a due tap nel Diario."""
 import pathlib, sys
 root = pathlib.Path(__file__).resolve().parents[2]
-logic = (root / "app/src/main/java/it/evoluzione/evo4/ui/diario/DiarioLogic.kt").read_text()
+# Lotto 987: le due funzioni vivono in DiarioItemRemovalLogic.kt
+# (spostamento per soglia detekt); la guardia le cerca nella sede corrente.
+logic = (root / "app/src/main/java/it/evoluzione/evo4/ui/diario/DiarioItemRemovalLogic.kt").read_text()
 screen = (root / "app/src/main/java/it/evoluzione/evo4/ui/diario/DiarioScreen.kt").read_text()
 fails = []
 if "fun itemRemovalAction" not in logic: fails.append("itemRemovalAction assente in DiarioLogic")
