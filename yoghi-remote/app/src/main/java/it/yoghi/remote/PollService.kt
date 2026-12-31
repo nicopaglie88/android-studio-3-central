@@ -269,7 +269,9 @@ class PollService : Service() {
     // un NO/timeout o durante una chiamata (consentSilentQueue:
     // coda senza pillola, parte da sola a chiamata finita);
     // consentPillShown/ShownAt = pillola di attesa visibile e da
-    // quando (il tocco si riconosce da waitingPillTappedAt).
+    // quando (l'attivazione si riconosce da waitingPillTappedAt:
+    // pressione >= 1000 ms, durata in waitingPillPressMs —
+    // Remote 3.39).
     private var consentPending: Boolean = false
     private var consentShownAt: Long = 0L
     private var consentPendingCmd: RelayClient.Command? = null
@@ -1047,8 +1049,9 @@ class PollService : Service() {
 
     /**
      * Servizio del cancello, a ogni giro di loop: risposte alla
-     * scheda (SI/NO), timeout 60 s (= NO), tocco «Telefono pronto»
-     * sulla pillola, telefono ribloccato con lavoro in coda (il
+     * scheda (SI/NO), timeout 60 s (= NO), pressione lunga
+     * «Telefono pronto» sulla pillola (>= 1000 ms, Remote 3.39),
+     * telefono ribloccato con lavoro in coda (il
      * presupposto del cancello e' caduto: il proprietario ha
      * finito), chiamata finita con coda silenziosa.
      */
@@ -1109,7 +1112,11 @@ class PollService : Service() {
                 hideConsentWaitingPill()
                 queuedCmd = null
                 consentSilentQueue = false
-                Prefs.logEvent(this, "telefono dichiarato pronto: lavoro in coda avviato")
+                Prefs.logEvent(
+                    this,
+                    "telefono dichiarato pronto: lavoro in coda avviato " +
+                        "(pressione ${svc.waitingPillPressMs} ms)"
+                )
                 startQueuedWork(client, q, deliverToRelay = false)
             }
             lockedNow && consentPillShown -> {

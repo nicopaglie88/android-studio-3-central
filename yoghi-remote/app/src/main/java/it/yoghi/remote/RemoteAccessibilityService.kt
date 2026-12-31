@@ -47,6 +47,12 @@ class RemoteAccessibilityService : AccessibilityService() {
         // Durata della sbirciata sulla pillola (Remote 3.28).
         const val PEEK_MS = 10_000L
 
+        // Pressione minima sulla pillola di attesa «Telefono
+        // pronto» (Remote 3.39, Nicola 2026-12-31 10:39): sotto
+        // questa durata il tocco NON attiva — deve essere una
+        // pressione deliberata, non un tap semplice.
+        const val WAITING_PILL_PRESS_MS = 1_000L
+
         // Pacchetti della schermata di chiamata in corso (Remote
         // 3.33, specifica di Nicola 2026-12-30 16:13): se uno di
         // questi e' in primo piano, c'e' una chiamata — la maschera
@@ -173,14 +179,24 @@ class RemoteAccessibilityService : AccessibilityService() {
 
     // Pillola di attesa dopo un NO: piccola, in alto, NON
     // bloccante (la finestra copre solo la pillola: i tocchi
-    // altrove passano alle app sotto). Il tocco sulla pillola
-    // vale «Telefono pronto» e lo registra waitingPillTappedAt.
+    // altrove passano alle app sotto). Vale «Telefono pronto»
+    // SOLO una pressione lunga >= WAITING_PILL_PRESS_MS
+    // (Remote 3.39): l'istante si registra in waitingPillTappedAt
+    // e la durata misurata in waitingPillPressMs; le pressioni
+    // piu' brevi sono ignorate e registrate in scatola nera.
     @Volatile
     var waitingPillShown: Boolean = false
         private set
 
     @Volatile
     var waitingPillTappedAt: Long = 0L
+        private set
+
+    // Durata (ms) della pressione che ha attivato la pillola:
+    // la dichiara l'evento «telefono dichiarato pronto» di
+    // PollService (attribuzione, Remote 3.39).
+    @Volatile
+    var waitingPillPressMs: Long = 0L
         private set
 
     private var waitingPillView: View? = null
@@ -738,9 +754,14 @@ class RemoteAccessibilityService : AccessibilityService() {
 
     // --- Remote 3.38: SCHEDA DI CONSENSO e PILLOLA DI ATTESA ---
     // Entrambe finestre proprie (overlay di accessibilita'), come
-    // la maschera: i nodi sono visibili nell'albero e cliccabili
-    // via ACTION_CLICK (click_node), cosi' il collaudo P2/P3 di
-    // SPEC-338 si fa da remoto senza la mano del proprietario.
+    // la maschera: i nodi sono visibili nell'albero; i pulsanti
+    // della scheda sono cliccabili via ACTION_CLICK (click_node),
+    // cosi' il collaudo P2/P3 di SPEC-338 si fa da remoto senza
+    // la mano del proprietario. La pillola di attesa NO (Remote
+    // 3.39): si attiva solo con una pressione vera >= 1000 ms —
+    // da remoto si prova con uno swipe stazionario di pari
+    // durata sulla pillola (eventi MotionEvent veri), non con
+    // ACTION_CLICK.
     // Qui solo mostra/nascondi e registrazione delle risposte:
     // la macchina a stati (timeout, coda, avvio del lavoro) e'
     // di PollService, che legge i campi pubblici a ogni giro.
@@ -918,8 +939,47 @@ class RemoteAccessibilityService : AccessibilityService() {
             }
             pill.isClickable = true
             pill.contentDescription = "Telefono pronto"
-            pill.setOnClickListener {
-                waitingPillTappedAt = System.currentTimeMillis()
+            // Remote 3.39 (Nicola 2026-12-31 10:39): attivazione
+            // SOLO con pressione lunga >= WAITING_PILL_PRESS_MS,
+            // misurata DOWN->UP come nelle uscite della pillola
+            // di sessione (attachPillExit). Un tap semplice non
+            // attiva piu': pressione breve = ignorata e registrata
+            // in scatola nera con la durata (attribuzione). Niente
+            // OnClickListener: un ACTION_CLICK da accessibilita'
+            // (click_node) NON deve attivare — serve il dito, o
+            // uno swipe stazionario di pari durata.
+            var pillDownAt = 0L
+            pill.setOnTouchListener { _, ev ->
+                when (ev.action) {
+                    android.view.MotionEvent.ACTION_DOWN -> {
+                        pillDownAt = System.currentTimeMillis()
+                        true
+                    }
+                    android.view.MotionEvent.ACTION_UP -> {
+                        val down = pillDownAt
+                        pillDownAt = 0L
+                        if (down > 0L) {
+                            val dt = System.currentTimeMillis() - down
+                            if (dt >= WAITING_PILL_PRESS_MS) {
+                                waitingPillPressMs = dt
+                                waitingPillTappedAt =
+                                    System.currentTimeMillis()
+                            } else {
+                                Prefs.logEvent(
+                                    this,
+                                    "attivazione pillola ignorata: " +
+                                        "pressione breve ($dt ms)"
+                                )
+                            }
+                        }
+                        true
+                    }
+                    android.view.MotionEvent.ACTION_CANCEL -> {
+                        pillDownAt = 0L
+                        true
+                    }
+                    else -> true
+                }
             }
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
@@ -936,7 +996,7 @@ class RemoteAccessibilityService : AccessibilityService() {
                 marginEnd = dpI(8)
             })
             val label = TextView(this).apply {
-                text = "Yoghi in attesa \u00b7 tocca: telefono pronto"
+                text = "Yoghi in attesa \u2014 tieni premuto per dare il telefono"
                 textSize = 13.5f
                 typeface = android.graphics.Typeface.DEFAULT_BOLD
                 setTextColor(Color.WHITE)
