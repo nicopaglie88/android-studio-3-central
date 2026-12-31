@@ -19,6 +19,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import it.evoluzione.evo4.data.model.PlanExerciseRecord
 import it.evoluzione.evo4.ui.theme.AppDensity
 import it.evoluzione.evo4.ui.theme.EvoTokens
 
@@ -276,19 +277,9 @@ fun PlanEditScreen(
                                     modifier = Modifier.clickable { onRemoveExercise(day.position, ex.position) })
                             }
                             // Lotto 994 (scheda n. 39): interruttore
-                            // singolo/doppio per esercizio, con la
-                            // descrizione breve su una riga: ON = peso
-                            // per lato, volume x2 (manubri, per gamba,
-                            // cavo singolo); OFF = peso unico x1.
-                            // L'impostazione si salva nella scheda e
-                            // resta per le sedute future.
-                            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                                Switch(checked = ex.singleDumbbell,
-                                    onCheckedChange = { onSetExercisePerSide(day.position, ex.position, it) })
-                                Spacer(Modifier.width(AppDensity.INNER_GAP_DP.dp))
-                                Text(perSideLabel(ex),
-                                    style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
-                            }
+                            // singolo/doppio per esercizio (riga estratta
+                            // in PerSideSwitchRow, lotto 998 — soglie detekt).
+                            PerSideSwitchRow(ex, day.position, onSetExercisePerSide)
                             // Lotto 536: storico per esercizio dalle
                             // sedute completate (vuoto = nulla mostrato).
                             historyFor(ex.exerciseName, state.sessions).forEach { entry ->
@@ -350,5 +341,28 @@ fun PlanEditScreen(
                 }
             }
         }
+    }
+}
+
+/**
+ * Lotto 994 (scheda n. 39) — riga dell'interruttore singolo/doppio per
+ * esercizio, estratta da PlanEditScreen nel lotto 998 (soglie detekt
+ * LongMethod/CyclomaticComplexMethod sulla funzione-schermata):
+ * comportamento invariato — ON = peso per lato, volume x2 (manubri,
+ * per gamba, cavo singolo); OFF = peso unico x1; descrizione breve su
+ * una riga; l'impostazione si salva nella scheda via la stessa callback
+ * e resta per le sedute future.
+ */
+@Composable
+private fun PerSideSwitchRow(
+    ex: PlanExerciseRecord, dayPosition: Int,
+    onSetExercisePerSide: (dayPosition: Int, exercisePosition: Int, on: Boolean) -> Unit,
+) {
+    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+        Switch(checked = ex.singleDumbbell,
+            onCheckedChange = { onSetExercisePerSide(dayPosition, ex.position, it) })
+        Spacer(Modifier.width(AppDensity.INNER_GAP_DP.dp))
+        Text(perSideLabel(ex),
+            style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
     }
 }
