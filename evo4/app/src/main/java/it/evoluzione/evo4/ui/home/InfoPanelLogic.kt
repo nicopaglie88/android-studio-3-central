@@ -1,7 +1,7 @@
 package it.evoluzione.evo4.ui.home
 
-/** Superficie che chiede il pannello ℹ (lotto 990, Coppia B · B1; ALLENAMENTO/DIARIO dal lotto 991, B2). */
-enum class InfoSurface { DASHBOARD, OGGI, ALLENAMENTO, DIARIO }
+/** Superficie che chiede il pannello ℹ (lotto 990, Coppia B · B1; ALLENAMENTO/DIARIO dal lotto 991, B2; ALTRO dal lotto 992, Coppia C · C1). */
+enum class InfoSurface { DASHBOARD, OGGI, ALLENAMENTO, DIARIO, ALTRO }
 
 /**
  * Pattern ℹ (lotto 990, Serie 2 · Coppia B · B1 — scheda C/P:
@@ -44,6 +44,8 @@ object InfoPanelLogic {
             "Cosa non vedi qui: i numeri di sintesi stanno nella Dashboard; i pasti stanno nel Diario; la gestione completa delle schede sta nella sua pagina."
         InfoSurface.DIARIO ->
             "Cosa non vedi qui: l'inserimento si fa nella chat collegata (card sopra i pasti); i numeri di sintesi stanno nella Dashboard; la linea del giorno sta in Oggi."
+        InfoSurface.ALTRO ->
+            "Cosa non vedi qui: i numeri del giorno stanno in Dashboard e Oggi; il dettaglio tecnico sta in Diagnostica, dentro «Strumenti e diagnostica»; lo stato delle fonti sta in Evoluzione."
     }
 
     /** Riga tempi condivisa: orario ignoto = assenza dichiarata, mai inventata. */
@@ -86,6 +88,23 @@ object InfoPanelLogic {
         lines += "Allarmi: nessun allarme proprio di questa pagina — lo stato dei canali sta nel pannello ℹ della Dashboard."
         lines += timeLine(lastUpdateText)
         lines += hiddenHereLines(InfoSurface.DIARIO)
+        return lines
+    }
+
+    /**
+     * Lotto 992 (Coppia C · C1): righe del pannello ℹ di Altro.
+     * Fonti dichiarate della superficie (testata dai dati locali
+     * sul dispositivo, sezioni collegate in app, stato delle fonti
+     * nella pagina Evoluzione); Altro non ha allarmi propri — lo
+     * stato dei canali sta nel pannello ℹ della Dashboard,
+     * dichiarato qui; tempi con assenza dichiarata.
+     */
+    fun altroPanelLines(lastUpdateText: String?): List<String> {
+        val lines = mutableListOf<String>()
+        lines += "Fonti: testata dai dati locali su questo dispositivo · sezioni collegate in app · stato delle fonti e sincronizzazione in Evoluzione."
+        lines += "Allarmi: nessun allarme proprio di questa pagina — lo stato dei canali sta nel pannello ℹ della Dashboard."
+        lines += timeLine(lastUpdateText)
+        lines += hiddenHereLines(InfoSurface.ALTRO)
         return lines
     }
 

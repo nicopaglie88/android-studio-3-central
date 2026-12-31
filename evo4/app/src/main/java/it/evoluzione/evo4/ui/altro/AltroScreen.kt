@@ -21,6 +21,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import it.evoluzione.evo4.ui.theme.AppDensity
 import it.evoluzione.evo4.ui.theme.EvoTokens
+import it.evoluzione.evo4.ui.home.InfoPanelButton
+import it.evoluzione.evo4.ui.home.InfoPanelLogic
+import it.evoluzione.evo4.ui.home.InfoPanelView
 import it.evoluzione.evo4.ui.pageEntryMotion
 
 /**
@@ -51,8 +54,17 @@ fun AltroScreen(state: AltroUiState, onBack: () -> Unit = {}, onOpen: (String) -
         ) {
             Text("‹ Indietro", style = MaterialTheme.typography.labelLarge.copy(fontSize = AppDensity.BACK_LABEL_SP.sp), color = EvoTokens.Primary,
                 modifier = Modifier.clickable { onBack() })
-            Text("Altro", style = MaterialTheme.typography.headlineSmall.copy(fontSize = AppDensity.SCREEN_TITLE_SP.sp),
-                color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
+            // Lotto 992 (Coppia C · C1, pattern ℹ): pannello chiuso
+            // di default, superficie InfoSurface.ALTRO.
+            var showInfo by remember { mutableStateOf(false) }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                Text("Altro", style = MaterialTheme.typography.headlineSmall.copy(fontSize = AppDensity.SCREEN_TITLE_SP.sp),
+                    color = EvoTokens.Silver, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                InfoPanelButton(showInfo) { showInfo = !showInfo }
+            }
+            if (showInfo) {
+                InfoPanelView(InfoPanelLogic.altroPanelLines(null))
+            }
             Text(state.headerText, style = MaterialTheme.typography.bodyMedium.copy(fontSize = AppDensity.BODY_SP.sp), color = EvoTokens.SilverDim)
             // Lotto 961 (D4): tre famiglie compatte — intestazione +
             // righe a una riga; a contenitore chiuso la pagina sta in
