@@ -171,6 +171,9 @@ data class DiarioState(
      *  (DaySummaryLogic, condiviso con la Dashboard); null = motore
      *  non calcolabile, nessun numero inventato. */
     val daySummary: it.evoluzione.evo4.ui.home.DayNutritionSummary? = null,
+    /** Lotto 995 (E125): rendimento ultimi 7 giorni che terminano
+     *  col giorno in vista; null = settimana non calcolata. */
+    val rendimentoWeek: RendimentoWeek? = null,
 )
 
 /** kcal di uno slot pasto (somma delle voci reali). */
@@ -418,7 +421,10 @@ val DIARIO_TAP_FLOWS: List<TapFlow> = listOf(
 
 fun buildDiario(date: String, diary: DayDiary, requirementKcal: Double?,
                 goals: it.evoluzione.evo4.ui.home.MacroGoals =
-                    it.evoluzione.evo4.ui.home.MacroGoals()): DiarioState {
+                    it.evoluzione.evo4.ui.home.MacroGoals(),
+                rendimentoInputs: List<RendimentoDayInput> = emptyList()): DiarioState {
+    val rendimento995 = if (rendimentoInputs.isEmpty()) null
+        else buildRendimentoWeek(rendimentoInputs)
     // Lotto 885: riepilogo unico condiviso con la Dashboard.
     val daySummary885 = it.evoluzione.evo4.ui.home.buildDaySummary(
         intakeKcal = diary.totalCaloriesKcal, projectedKcal = requirementKcal,
@@ -438,7 +444,7 @@ fun buildDiario(date: String, diary: DayDiary, requirementKcal: Double?,
             buildMealSlots(diary), dayTotalsText(diary),
             calorieGoalText = calorieGoalText(diary.totalCaloriesKcal,
                 daySummary885.goalKcal.toDouble()),
-            daySummary = daySummary885)
+            daySummary = daySummary885, rendimentoWeek = rendimento995)
     }
     val totals = "${meals.size} pasti · ${fmtIntIT(diary.totalCaloriesKcal)} kcal · " +
         "P ${fmtIntIT(diary.totalProteinG)}g · C ${fmtIntIT(diary.totalCarbohydrateG)}g · G ${fmtIntIT(diary.totalFatG)}g"
@@ -458,5 +464,5 @@ fun buildDiario(date: String, diary: DayDiary, requirementKcal: Double?,
         buildMealSlots(diary), dayTotalsText(diary),
         calorieGoalText = calorieGoalText(diary.totalCaloriesKcal,
             daySummary885.goalKcal.toDouble()),
-        daySummary = daySummary885)
+        daySummary = daySummary885, rendimentoWeek = rendimento995)
 }

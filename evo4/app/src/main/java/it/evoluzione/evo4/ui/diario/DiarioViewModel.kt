@@ -155,8 +155,9 @@ class DiarioViewModel(
             // stessi snapshot degli ultimi 30 giorni (ordine
             // crescente del repository), peso = ultima pesata <= data
             // scelto dal fornitore, come in tutti gli altri punti.
-            val weightHistory = repository.snapshotsBetween(
+            val snaps30 = repository.snapshotsBetween(
                 date.minusDays(30).toString(), iso)
+            val weightHistory = snaps30
                 .filter { it.recordDate <= iso }
                 .mapNotNull { sn -> sn.value("weight_kg")?.let { sn.recordDate to it } }
             val now = java.time.LocalTime.now()
@@ -174,10 +175,33 @@ class DiarioViewModel(
             // foodchat, rimosso col lotto 947.)
             // Lotto 885: obiettivi macro dalle impostazioni (stessa
             // fonte della Dashboard) per il riepilogo unico.
+            // Lotto 995 (E125): rendimento ultimi 7 giorni — stessi
+            // ingredienti e stesso motore del giorno singolo per
+            // ogni giorno della finestra (snapshot del giorno dagli
+            // snapshotsBetween gia' caricati, storia pesi condivisa;
+            // giorni passati a giornata intera, il giorno in vista
+            // riusa il requirement gia' calcolato).
+            val snapByDate = snaps30.associateBy { it.recordDate }
+            val rendimentoInputs = (6 downTo 0).map { back ->
+                val d = date.minusDays(back.toLong())
+                val dIso = d.toString()
+                val proj = when {
+                    settings == null -> null
+                    dIso == iso -> requirement
+                    else -> it.evoluzione.evo4.ui.home.presunteDelGiorno(
+                        snapByDate[dIso], weightHistory,
+                        it.evoluzione.evo4.ui.home.ProfiloPresunte(
+                            settings.heightCm, settings.birthYear, settings.sex),
+                        1440)?.projectedKcal
+                }
+                RendimentoDayInput(dIso, repository.diary(dIso).totalCaloriesKcal, proj)
+            }
             _state.value = if (settings != null) buildDiario(iso, repository.diary(iso), requirement,
                 it.evoluzione.evo4.ui.home.MacroGoals(
-                    settings.proteinGoalG, settings.carbsGoalG, settings.fatGoalG))
-            else buildDiario(iso, repository.diary(iso), requirement)
+                    settings.proteinGoalG, settings.carbsGoalG, settings.fatGoalG),
+                rendimentoInputs = rendimentoInputs)
+            else buildDiario(iso, repository.diary(iso), requirement,
+                rendimentoInputs = rendimentoInputs)
         }
     }
 

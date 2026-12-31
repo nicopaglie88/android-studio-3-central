@@ -50,6 +50,72 @@ fun diarioDeltaLine(s: DayNutritionSummary): String? =
         "Delta (presunte − assunte) ${if (d >= 0) "+" else "−"}${fmtIntIT(kotlin.math.abs(d))} kcal"
     }
 
+/**
+ * Lotto 995 (E125, programma priorità 2026-12-31 punto 4; voce
+ * mancante dell'audit chat 5 2026-12-29): «RENDIMENTO · ULTIMI
+ * 7 GIORNI» nel Diario. Stesso significato del rendimento del
+ * giorno (I-DAT-05): presunte = consumo previsto del motore,
+ * Delta = presunte − assunte. Nessun punteggio composito.
+ */
+data class RendimentoDayInput(
+    val dateIso: String,
+    val intakeKcal: Double,
+    /** Presunte del motore per quel giorno; null = N/D onesto. */
+    val projectedKcal: Double?,
+)
+
+/** Settimana di rendimento: medie SOLO sui giorni con presunte
+ *  valide (> 0); il numero di quei giorni è dichiarato in vista. */
+data class RendimentoWeek(
+    val days: List<RendimentoDayInput>,
+    val validDays: Int,
+    val avgIntakeKcal: Double?,
+    val avgProjectedKcal: Double?,
+    val avgDeltaKcal: Double?,
+)
+
+fun buildRendimentoWeek(inputs: List<RendimentoDayInput>): RendimentoWeek {
+    val valid = inputs.filter { (it.projectedKcal ?: 0.0) > 0.0 }
+    if (valid.isEmpty()) return RendimentoWeek(inputs, 0, null, null, null)
+    val avgIn = valid.sumOf { it.intakeKcal } / valid.size
+    val avgProj = valid.sumOf { it.projectedKcal!! } / valid.size
+    return RendimentoWeek(inputs, valid.size, avgIn, avgProj, avgProj - avgIn)
+}
+
+fun rendimentoWeekTitle(): String = "RENDIMENTO · ULTIMI 7 GIORNI"
+
+/** Riga di un giorno: «31 dic · assunte 1.800 · presunte 3.200 ·
+ *  Delta +1.400 kcal»; senza presunte: «presunte N/D», nessun Delta. */
+fun rendimentoDayLine(d: RendimentoDayInput): String {
+    val label = try {
+        java.time.LocalDate.parse(d.dateIso)
+            .format(java.time.format.DateTimeFormatter.ofPattern("d MMM", java.util.Locale.ITALIAN))
+    } catch (e: Exception) { d.dateIso }
+    val proj = d.projectedKcal
+    return if (proj == null || proj <= 0.0)
+        "$label · assunte ${fmtIntIT(d.intakeKcal)} · presunte N/D"
+    else {
+        val delta = proj - d.intakeKcal
+        "$label · assunte ${fmtIntIT(d.intakeKcal)} · presunte ${fmtIntIT(proj)} · " +
+            "Delta ${if (delta >= 0) "+" else "−"}${fmtIntIT(kotlin.math.abs(delta))} kcal"
+    }
+}
+
+/** Sintesi della settimana; null se nessun giorno ha presunte. */
+fun rendimentoWeekSummaryLine(w: RendimentoWeek): String? {
+    val avgIn = w.avgIntakeKcal ?: return null
+    val avgProj = w.avgProjectedKcal ?: return null
+    val avgDelta = w.avgDeltaKcal ?: return null
+    val giorni = if (w.validDays == 1) "1 giorno" else "${w.validDays} giorni"
+    return "Media su $giorni con presunte · assunte ${fmtIntIT(avgIn)} · " +
+        "presunte ${fmtIntIT(avgProj)} · Delta medio " +
+        "${if (avgDelta >= 0) "+" else "−"}${fmtIntIT(kotlin.math.abs(avgDelta))} kcal"
+}
+
+/** Dichiarazione onesta quando le presunte mancano in tutta la settimana. */
+fun rendimentoWeekEmptyText(): String =
+    "Presunte N/D in tutti i 7 giorni: nessun Delta inventato"
+
 /** Quota del pasto sul totale giornata [0,1] per la barretta quota
  *  (mockup 37); totale 0 o pasto vuoto → 0 (nessuna barretta). */
 fun mealShareFraction(mealKcal: Double, dayKcal: Double): Float =

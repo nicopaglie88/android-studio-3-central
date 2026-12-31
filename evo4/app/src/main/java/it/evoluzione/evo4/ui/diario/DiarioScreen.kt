@@ -313,6 +313,32 @@ fun DiarioScreen(
                         color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
                 }
             }
+            // Lotto 995 (E125): RENDIMENTO · ULTIMI 7 GIORNI —
+            // assunte/presunte/Delta giorno per giorno (motore
+            // unico), medie solo sui giorni con presunte valide.
+            state.rendimentoWeek?.let { week ->
+                Column(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
+                        .background(EvoTokens.Surface)
+                        .padding(horizontal = 10.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Text(rendimentoWeekTitle(), style = MaterialTheme.typography.labelMedium,
+                        color = EvoTokens.Primary, fontWeight = FontWeight.Bold)
+                    week.days.forEach { d ->
+                        Text(rendimentoDayLine(d), style = MaterialTheme.typography.bodyMedium,
+                            color = EvoTokens.Silver)
+                    }
+                    val sintesi = rendimentoWeekSummaryLine(week)
+                    if (sintesi != null) {
+                        Text(sintesi, style = MaterialTheme.typography.bodyLarge,
+                            color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
+                    } else {
+                        Text(rendimentoWeekEmptyText(), style = MaterialTheme.typography.bodyMedium,
+                            color = EvoTokens.SilverDim)
+                    }
+                }
+            }
         }
     }
 }
