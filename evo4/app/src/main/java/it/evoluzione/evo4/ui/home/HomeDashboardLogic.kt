@@ -45,10 +45,14 @@ import kotlin.math.roundToLong
  * Altre regole:
  * - nessun paragrafo dell'analisi del mattino o dei trend in Home:
  *   l'analisi tecnica resta calcolata e consultabile in Evoluzione;
- * - temperatura notturna: nessun codice parametro esiste nel backend
- *   (schema 39 parametri) ne' nei mapping app -> la riga NON viene
- *   inventata e non compare; comparira' quando una fonte reale la
- *   portera' (derivazioni fetcher lato server).
+ * - temperatura notturna (lotto 989, R24): il grezzo server
+ *   `daily-sleep-temperature-derivations` esiste (notturna +
+ *   baseline personale), ma al 2026-12-31 nessun codice temperatura
+ *   e' ancora elaborato in daily_values: la riga «Temperatura
+ *   notturna» e' SEMPRE resa in SONNO leggendo i codici dichiarati
+ *   [NIGHT_TEMP_CODE]/[NIGHT_TEMP_BASELINE_CODE] dal giorno in vista
+ *   — valore reale quando il server lo elabora, «N/D» dichiarato
+ *   finche' manca; mai un valore inventato o di un altro giorno.
  * - passi cardio/quotidiani: compaiono solo se uno split reale viene
  *   passato dal chiamante; mai derivati o inventati.
  */
@@ -200,6 +204,33 @@ fun freshnessForValue(valuePresent: Boolean, recordDate: String?, referenceIso: 
  */
 fun diaryGoalRowKind(hasMeals: Boolean, goalKcal: Double?): FreshKind =
     if (hasMeals || goalKcal != null) FreshKind.FRESH else FreshKind.MISSING
+
+/**
+ * Codici parametro dichiarati della temperatura notturna (lotto
+ * 989, Serie 2 Coppia A A2, R24): il grezzo del canale li porta
+ * come nightlyTemperatureCelsius / baselineTemperatureCelsius
+ * (tipo `daily-sleep-temperature-derivations`); l'elaborazione
+ * server li scrivera' in daily_values con questi codici.
+ */
+const val NIGHT_TEMP_CODE: String = "sleep_temperature_c"
+const val NIGHT_TEMP_BASELINE_CODE: String = "sleep_temperature_baseline_c"
+
+/**
+ * Testo della riga «Temperatura notturna» (lotto 989, scheda A2):
+ * dato presente -> valore in °C e, se la baseline personale c'e',
+ * deviazione firmata da essa (presentazione raccomandata da
+ * chat 3: la temperatura notturna si legge come scostamento dalla
+ * propria baseline, non come valore assoluto); dato assente ->
+ * null, e la riga dichiara «N/D» (nessun valore di ripiego, mai
+ * la sola baseline presentata come misura della notte).
+ */
+fun nightTemperatureText(nightlyC: Double?, baselineC: Double?): String? {
+    if (nightlyC == null) return null
+    val base = "${fmtDecIT(nightlyC)} °C"
+    if (baselineC == null) return base
+    val delta = String.format(Locale.ITALIAN, "%+.1f", nightlyC - baselineC)
+    return "$base · Δ $delta °C dalla baseline"
+}
 
 /** Giorno spostato di [days] (frecce ‹ › del selettore di data). */
 fun shiftDateIso(iso: String, days: Long): String =
@@ -564,6 +595,16 @@ fun buildDashboard(
         ?: sleepSnap?.value("sleep_efficiency")
         ?: history.filter { it.recordDate == referenceIso }
             .firstNotNullOfOrNull { it.value("sleep_efficiency_pct") ?: it.value("sleep_efficiency") }
+    // Lotto 989 (R24): temperatura notturna del SOLO giorno in vista
+    // (snapshot del giorno, mai ripiego su altri giorni — lotto 560);
+    // assente -> testo null e la riga dichiara «N/D» (I-DAS-02).
+    val nightTempSnap989 = history.filter { it.recordDate == referenceIso }
+        .firstOrNull { it.value(NIGHT_TEMP_CODE) != null }
+    val nightTempText989 = nightTemperatureText(
+        nightTempSnap989?.value(NIGHT_TEMP_CODE),
+        history.filter { it.recordDate == referenceIso }
+            .firstNotNullOfOrNull { it.value(NIGHT_TEMP_BASELINE_CODE) },
+    )
     val sonno = DashSection(
         title = "SONNO", sourceLabel = sleepSnap?.values?.get("sleep_duration_min")?.let { sourceLabelFor(it.source) } ?: "Fitbit Air",
         big = listOf(
@@ -572,6 +613,11 @@ fun buildDashboard(
         ),
         rows = listOfNotNull(
             phasesText?.let { DashMetric("Profondo / REM / Leggero", it, sleepKind) },
+            // Lotto 989 (R24): riga SEMPRE resa — col valore reale
+            // quando il server lo elabora, «N/D» dichiarato finche'
+            // manca (assenza dichiarata della scheda A2).
+            DashMetric("Temperatura notturna", nightTempText989 ?: "N/D",
+                freshnessForValue(nightTempText989 != null, nightTempSnap989?.recordDate, referenceIso)),
         ),
     )
 
