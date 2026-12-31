@@ -594,6 +594,23 @@ fun AllenamentoScreen(
                         modifier = Modifier.clickable { if (monitorRunning) onMonitorStop() else onMonitorStart() })
                 }
             }
+            // Lotto 985 (E123): verdetto della riconciliazione server
+            // SEMPRE raggiungibile — blocco proprio in facciata, reso
+            // quando esistono righe server per le sessioni del registro,
+            // senza condizioni su tipo selezionato o «fatto oggi» (la
+            // riga «Ultima:» della card tipo resta, ma e' gated).
+            sessionsView?.verdictRows?.takeIf { it.isNotEmpty() }?.let { verdictRows ->
+                Column(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.Surface)
+                        .padding(AppDensity.CARD_PADDING_DP.dp),
+                ) {
+                    Text("Verdetto riconciliazione", style = MaterialTheme.typography.titleMedium.copy(fontSize = AppDensity.ENTRY_TITLE_SP.sp), color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
+                    verdictRows.forEach { row ->
+                        Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
+                        Text(row, style = MaterialTheme.typography.bodySmall.copy(fontSize = AppDensity.SMALL_SP.sp), color = EvoTokens.SilverDim)
+                    }
+                }
+            }
             state.emptyText?.let {
                 Text(it, style = MaterialTheme.typography.bodyMedium.copy(fontSize = AppDensity.BODY_SP.sp), color = EvoTokens.Silver)
             }

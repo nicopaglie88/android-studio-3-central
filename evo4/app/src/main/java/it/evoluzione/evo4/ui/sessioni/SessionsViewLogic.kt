@@ -20,6 +20,10 @@ data class SessionsViewState(
     val discardedRows: List<String>,
     val manualRows: List<String>,
     val emptyText: String?,
+    // Lotto 985 (E123): righe-verdetto server SEMPRE raggiungibili in
+    // Allenamento (blocco dedicato, indipendente da «fatto oggi»);
+    // vuote senza righe server. Default per i chiamanti esistenti.
+    val verdictRows: List<String> = emptyList(),
 )
 
 // Lotto 903 (E90/T6-34): gli orari delle righe usano la sede unica
@@ -63,5 +67,8 @@ fun buildSessionsView(
         else
             "nessuna sessione registrata: avvia il monitoraggio o una sessione manuale"
     else null
-    return SessionsViewState(monitoringConnected, monitoringRunning, note, autoRows, discardedRows, manualRows, empty)
+    // Lotto 985 (E123): verdetti server come superficie a se', non solo
+    // dentro le righe del registro (la «Ultima:» in facciata e' gated).
+    val verdictRows = it.evoluzione.evo4.data.sync.SessionMatchLogic.verdictRowsForSessions(serverMatches, manual)
+    return SessionsViewState(monitoringConnected, monitoringRunning, note, autoRows, discardedRows, manualRows, empty, verdictRows)
 }

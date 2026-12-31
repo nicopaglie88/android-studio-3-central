@@ -153,6 +153,17 @@ object SessionMatchLogic {
     fun verdictTextFor(session: MergedSession, matches: List<SessionMatch>): String =
         forSession(matches, session)?.let { serverVerdictText(it) } ?: verdictText(session)
 
+    /**
+     * Righe-verdetto per la superficie SEMPRE raggiungibile (lotto 985,
+     * E123): una riga per sessione del registro che ha la sua riga
+     * server, formato «TIPO: testo server». Le righe `fitbit_autonoma`
+     * (evo_session_id null) non abbinano nessuna sessione EVO in
+     * [forSession] e restano fuori per costruzione. Senza righe server
+     * la lista e' vuota: nessun verdetto inventato.
+     */
+    fun verdictRowsForSessions(matches: List<SessionMatch>, sessions: List<MergedSession>): List<String> =
+        sessions.mapNotNull { s -> forSession(matches, s)?.let { "${s.type}: ${serverVerdictText(it)}" } }
+
     private fun formatNum(v: Double): String =
         if (v == v.toLong().toDouble()) v.toLong().toString()
         else String.format(Locale.ITALY, "%.1f", v)
