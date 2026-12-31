@@ -277,6 +277,30 @@ object Prefs {
             .remove(KEY_SELF_INSTALL_PKG).remove(KEY_SELF_INSTALL_VC).apply()
     }
 
+    // --- Remote 3.42: ancora persistente dell'apertura sessione ---
+    // session_age_s in status2 ripartiva da zero a ogni
+    // ricreazione dello stato nel processo (rilievo chat 6 del
+    // 2026-12-31): l'istante di apertura vive qui, scritto
+    // all'apertura e pulito alla chiusura, e l'eta' si calcola
+    // da questa ancora quando presente.
+
+    private const val KEY_SESSION_OPENED_AT = "session_opened_at"
+
+    fun setSessionOpenedAt(ctx: Context, epochMs: Long) {
+        ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
+            .putLong(KEY_SESSION_OPENED_AT, epochMs).apply()
+    }
+
+    /** Istante di apertura della sessione corrente, 0 se nessuna. */
+    fun sessionOpenedAt(ctx: Context): Long =
+        ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+            .getLong(KEY_SESSION_OPENED_AT, 0L)
+
+    fun clearSessionOpenedAt(ctx: Context) {
+        ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
+            .remove(KEY_SESSION_OPENED_AT).apply()
+    }
+
     fun setLastKeyEvent(ctx: Context, value: String) {
         ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
             .putString(KEY_LAST_KEY_EVENT, value).apply()
@@ -344,11 +368,31 @@ object Prefs {
             .apply()
     }
 
+    // Remote 3.42: capienza dell'anello eventi. Gli eventi
+    // «finestra:» (Remote 3.41) sono frequenti e con tetto 50
+    // spingevano fuori tutto il resto in pochi minuti: tetto a
+    // 200, e i «finestra:» non possono occupare piu' di meta'
+    // dell'anello — nella potatura cadono per primi i loro piu'
+    // vecchi.
+    private const val MAX_EVENTS = 200
+    private const val MAX_WINDOW_EVENTS = MAX_EVENTS / 2
+
+    private fun isWindowEvent(entry: String): Boolean =
+        entry.substringAfter('|', "").startsWith("finestra:")
+
     /**
-     * Scatola nera degli eventi (Remote 3.13): ultimi 50 eventi con
+     * Scatola nera degli eventi (Remote 3.13): ultimi eventi con
      * epoch, formato "epoch|testo"; leggibile da status2
      * (recent_events). I guasti del 2026-12-29 sono costati tempo
      * perche' lo stato interno non era leggibile da fuori.
+     *
+     * Remote 3.42 — scrittura SINCRONA (commit, non apply): con
+     * apply() la coda degli eventi restava nel buffer in memoria
+     * e la morte del processo alle auto-sostituzioni
+     * (MY_PACKAGE_REPLACED) la perdeva — rilievo chat 6 del
+     * 2026-12-31: ultimo evento registrato un istante prima
+     * della sostituzione. Il commit e' limitato a questa
+     * scrittura: le altre chiavi Prefs restano ad apply().
      */
     fun logEvent(ctx: Context, text: String) {
         try {
@@ -358,9 +402,23 @@ object Prefs {
             } catch (t: Throwable) {
                 org.json.JSONArray()
             }
-            arr.put("${System.currentTimeMillis()}|$text")
-            while (arr.length() > 50) arr.remove(0)
-            p.edit().putString(KEY_EVENTS, arr.toString()).apply()
+            val entries = mutableListOf<String>()
+            for (i in 0 until arr.length()) entries.add(arr.getString(i))
+            entries.add("${System.currentTimeMillis()}|$text")
+            // Meta' dell'anello al massimo ai «finestra:»: si
+            // potano i loro piu' vecchi anche sotto il tetto totale.
+            while (entries.count { isWindowEvent(it) } > MAX_WINDOW_EVENTS) {
+                entries.removeAt(entries.indexOfFirst { isWindowEvent(it) })
+            }
+            // Tetto totale: cadono prima i «finestra:» piu'
+            // vecchi, poi i piu' vecchi in generale.
+            while (entries.size > MAX_EVENTS) {
+                val idx = entries.indexOfFirst { isWindowEvent(it) }
+                if (idx >= 0) entries.removeAt(idx) else entries.removeAt(0)
+            }
+            val out = org.json.JSONArray()
+            for (e in entries) out.put(e)
+            p.edit().putString(KEY_EVENTS, out.toString()).commit()
         } catch (t: Throwable) {
             // best-effort
         }

@@ -12,6 +12,8 @@ import android.content.IntentFilter
 import android.content.ServiceConnection
 import android.content.pm.PackageInstaller
 import android.content.pm.ServiceInfo
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
@@ -297,6 +299,15 @@ class PollService : Service() {
     private var manualOff: Boolean = false
     private var manualBlockUntil: Long = 0L
     private var lastRealCommandAt: Long = 0L
+    // Remote 3.42: ultimo comando RICEVUTO (tipo e istante),
+    // aggiornato a ogni arrivo — fresco o riconsegna dedup.
+    // Serve al contesto dell'evento «canale diretto caduto»
+    // (punto 4): dire cosa il canale stava facendo quando e'
+    // caduto, senza attribuirgli la caduta.
+    @Volatile
+    private var lastCommandType: String = ""
+    @Volatile
+    private var lastCommandReceivedAt: Long = 0L
     private var lastWantedBlockState: String = "OFF"
     private var lastBlockRetryAt: Long = 0L
     private var serviceStartedAt: Long = System.currentTimeMillis()
@@ -334,6 +345,11 @@ class PollService : Service() {
             }
         }
         WatchdogAlarm.schedule(this)
+        // Remote 3.42: un'ancora di sessione rimasta da un
+        // processo morto non deve sopravvivere al riavvio — in
+        // QUESTO processo nessuna sessione e' attiva finche'
+        // openSession non la riapre e riscrive l'ancora.
+        if (!sessionActive) Prefs.clearSessionOpenedAt(this)
         // Remote 3.35 (punto B): primo avvio utile — se un'auto-
         // installazione e' rimasta pendente e la versione attesa e'
         // gia' quella installata, l'esito si chiude qui (rete di
@@ -465,6 +481,11 @@ class PollService : Service() {
                         // diretto finiscono nella scatola nera con la
                         // causa osservata (prima: silenzio totale).
                         ws.onEvent = { msg -> Prefs.logEvent(this, msg) }
+                        // Remote 3.42: contesto del telefono al
+                        // momento della caduta (rete, batteria,
+                        // ultimo comando), composto qui che il
+                        // Context c'e'.
+                        ws.contextProvider = { dropContext() }
                         ws.start()
                     }
                 }
@@ -523,6 +544,12 @@ class PollService : Service() {
                     decideConsentGate(cmd)
                 } else {
                     ConsentGate.NONE
+                }
+                // Remote 3.42: traccia dell'ultimo comando
+                // ricevuto, per il contesto delle cadute canale.
+                if (cmd != null) {
+                    lastCommandType = cmd.type
+                    lastCommandReceivedAt = System.currentTimeMillis()
                 }
                 reconcileSession(
                     if (gateAction == ConsentGate.NONE) cmd?.type else null,
@@ -910,6 +937,10 @@ class PollService : Service() {
     private fun openSession(now: Long, via: String) {
         sessionActive = true
         sessionStartAt = now
+        // Remote 3.42: ancora persistente dell'apertura —
+        // session_age_s si calcola da qui e non riparte alla
+        // ricreazione dello stato nel processo.
+        Prefs.setSessionOpenedAt(this, now)
         userTookControl = false
         sessionHeld = false
         pillExits = 0
@@ -950,6 +981,8 @@ class PollService : Service() {
         }
         sessionActive = false
         sessionStartAt = 0L
+        // Remote 3.42: chiusa la sessione, cade anche l'ancora.
+        Prefs.clearSessionOpenedAt(this)
         userTookControl = false
         sessionHeld = false
         manualOff = false
@@ -965,6 +998,8 @@ class PollService : Service() {
         Prefs.clearAction(this)
         sessionActive = false
         sessionStartAt = 0L
+        // Remote 3.42: anche qui cade l'ancora di apertura.
+        Prefs.clearSessionOpenedAt(this)
         userTookControl = false
         sessionHeld = false
         manualOff = false
@@ -1620,10 +1655,17 @@ class PollService : Service() {
         // Remote 3.13: sessione, macchina antitocco e scatola nera
         // leggibili da remoto.
         o.put("session_active", sessionActive)
+        // Remote 3.42: l'eta' si calcola dall'ancora persistente
+        // di apertura quando presente (sopravvive alla
+        // ricreazione dello stato nel processo); ripiego sul
+        // valore in memoria per le sessioni aperte da build
+        // precedenti all'ancora.
+        val sessionAnchor = Prefs.sessionOpenedAt(this)
+        val sessionStart = if (sessionAnchor > 0) sessionAnchor else sessionStartAt
         o.put(
             "session_age_s",
-            if (sessionActive && sessionStartAt > 0)
-                (System.currentTimeMillis() - sessionStartAt) / 1000 else -1
+            if (sessionActive && sessionStart > 0)
+                (System.currentTimeMillis() - sessionStart) / 1000 else -1
         )
         o.put("user_took_control", userTookControl)
         // Remote 3.37: tenuta di sessione (lavoro fermo in attesa,
@@ -1678,6 +1720,48 @@ class PollService : Service() {
         o.put("pattern_configured", PinStore.hasPattern(this))
         o.put("accessibility_active", RemoteAccessibilityService.instance != null)
         return o
+    }
+
+    /**
+     * Remote 3.42: tipo di rete attiva osservato dal sistema
+     * (wifi, dati, ethernet, nessuna) per il contesto delle
+     * cadute del canale diretto. Solo lettura ConnectivityManager.
+     */
+    private fun networkKind(): String = try {
+        val cm = getSystemService(ConnectivityManager::class.java)
+        val caps = cm?.getNetworkCapabilities(cm.activeNetwork)
+        when {
+            caps == null -> "nessuna"
+            caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> "wifi"
+            caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> "dati"
+            caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> "ethernet"
+            else -> "nessuna"
+        }
+    } catch (t: Throwable) {
+        "non leggibile"
+    }
+
+    /**
+     * Remote 3.42: contesto osservabile al momento di una caduta
+     * del canale diretto — rete, batteria e ultimo comando
+     * ricevuto (tipo e distanza in secondi). Finisce in coda
+     * all'evento «canale diretto caduto» di WsRelay: fatti del
+     * momento, nessuna attribuzione di causa.
+     */
+    private fun dropContext(): String {
+        val pct = DeviceStatus.batteryPercent(this)
+        val battery = when {
+            pct < 0 -> "batteria non leggibile"
+            DeviceStatus.isCharging(this) -> "batteria $pct%, in carica"
+            else -> "batteria $pct%, non in carica"
+        }
+        val lastCmd = if (lastCommandReceivedAt > 0) {
+            val ago = (System.currentTimeMillis() - lastCommandReceivedAt) / 1000
+            "ultimo comando $lastCommandType ${ago} s fa"
+        } else {
+            "nessun comando ricevuto"
+        }
+        return "rete ${networkKind()}; $battery; $lastCmd"
     }
 
     private fun statusMessage(o: JSONObject): String =
@@ -1743,22 +1827,30 @@ class PollService : Service() {
             }
             // Remote 3.24: assestamento del keyguard prima del primo
             // gesto — si procede quando «bloccato e schermo acceso»
-            // risulta stabile in due letture a 150 ms di distanza
-            // (tetto 1200 ms). Subito dopo un blocco remoto o un
-            // riavvio del servizio la schermata di blocco puo' essere
-            // ancora in transizione: lo swipe di presentazione
-            // arrivava a vuoto e il primo tentativo si sprecava.
+            // risulta stabile in due letture consecutive. Subito dopo
+            // un blocco remoto o un riavvio del servizio la schermata
+            // di blocco puo' essere ancora in transizione: lo swipe
+            // di presentazione arrivava a vuoto e il primo tentativo
+            // si sprecava.
+            // Remote 3.42 (punto D): letture piu' distanziate
+            // (~300 ms) e tetto piu' largo (~2,5 s) — da riposo lo
+            // sblocco riusciva ancora a volte solo al tentativo 2,
+            // segno che l'assestamento breve non bastava sempre.
+            // Scopo: disegnare il gesto solo a keyguard stabile;
+            // il tetto garantisce che l'attesa non blocchi MAI lo
+            // sblocco: scaduto il tetto si procede comunque col
+            // gesto, come prima.
             var stableReads = 0
             var settleWaited = 0
-            while (stableReads < 2 && settleWaited < 1200) {
+            while (stableReads < 2 && settleWaited < 2500) {
                 if (DeviceStatus.isKeyguardLocked(this) && DeviceStatus.isScreenOn(this)) {
                     stableReads++
                 } else {
                     stableReads = 0
                 }
                 if (stableReads < 2) {
-                    sleep(150)
-                    settleWaited += 150
+                    sleep(300)
+                    settleWaited += 300
                 }
             }
             val cols = floatArrayParam(p, "cols")

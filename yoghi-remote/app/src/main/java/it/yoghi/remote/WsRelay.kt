@@ -56,6 +56,16 @@ class WsRelay(baseUrl: String, secret: String) {
      */
     var onEvent: ((String) -> Unit)? = null
 
+    /**
+     * Remote 3.42: contesto osservabile al momento della caduta
+     * (rete, batteria, ultimo comando), composto da PollService
+     * che ha il Context — WsRelay resta senza. Il testo restituito
+     * finisce in coda all'evento di caduta, dopo la durata di
+     * apertura. Solo fatti osservati nel momento in cui la caduta
+     * viene registrata: nessuna attribuzione di causa.
+     */
+    var contextProvider: (() -> String)? = null
+
     @Volatile
     private var closed = false
 
@@ -144,15 +154,28 @@ class WsRelay(baseUrl: String, secret: String) {
      * con il contesto minimo osservato (da quanto il canale era
      * aperto). Registra SOLO elementi grezzi davvero osservati nei
      * callback OkHttp: nessuna causa inventata.
+     *
+     * Remote 3.42: in coda anche il contesto del telefono al
+     * momento della caduta (dal [contextProvider] di PollService:
+     * rete, batteria, ultimo comando) — le cadute «causa non
+     * determinata» del 2026-12-30/31 non lasciavano altro da
+     * leggere, e senza contesto non si distingue una caduta da
+     * cambio rete da una da relay muto.
      */
     private fun emitDropEvent(dettaglio: String) {
         val up = openedAt
         openedAt = 0L
-        val contesto = if (up > 0) {
+        var contesto = if (up > 0) {
             "aperto da ${(System.currentTimeMillis() - up) / 1000} s"
         } else {
             "mai aperto (caduto in apertura)"
         }
+        val extra = try {
+            contextProvider?.invoke()
+        } catch (t: Throwable) {
+            null
+        }
+        if (!extra.isNullOrBlank()) contesto += "; $extra"
         try {
             onEvent?.invoke("canale diretto caduto: $dettaglio ($contesto)")
         } catch (t: Throwable) {
