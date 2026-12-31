@@ -40,6 +40,8 @@ fun PlanEditScreen(
     onAddExercise: (dayPosition: Int, name: String, sets: Int, reps: String?, weightKg: Double?, restSeconds: Int?) -> Unit =
         { _, _, _, _, _, _ -> },
     onRemoveExercise: (dayPosition: Int, exercisePosition: Int) -> Unit = { _, _ -> },
+    /** Lotto 994 (scheda n. 39): interruttore singolo/doppio per esercizio. */
+    onSetExercisePerSide: (dayPosition: Int, exercisePosition: Int, on: Boolean) -> Unit = { _, _, _ -> },
     onSetActive: () -> Unit = {},
     /** Lotto 973 (scheda n. 31): tap sulla card di una scheda non attiva = attivala. */
     onActivatePlan: (String) -> Unit = {},
@@ -272,6 +274,20 @@ fun PlanEditScreen(
                                 Text("rimuovi", style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim,
                                     maxLines = 1, softWrap = false,
                                     modifier = Modifier.clickable { onRemoveExercise(day.position, ex.position) })
+                            }
+                            // Lotto 994 (scheda n. 39): interruttore
+                            // singolo/doppio per esercizio, con la
+                            // descrizione breve su una riga: ON = peso
+                            // per lato, volume x2 (manubri, per gamba,
+                            // cavo singolo); OFF = peso unico x1.
+                            // L'impostazione si salva nella scheda e
+                            // resta per le sedute future.
+                            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                Switch(checked = ex.singleDumbbell,
+                                    onCheckedChange = { onSetExercisePerSide(day.position, ex.position, it) })
+                                Spacer(Modifier.width(AppDensity.INNER_GAP_DP.dp))
+                                Text(perSideLabel(ex),
+                                    style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
                             }
                             // Lotto 536: storico per esercizio dalle
                             // sedute completate (vuoto = nulla mostrato).

@@ -68,6 +68,44 @@ fun addExercise(
     return plan.copy(days = days, updatedAt = nowIso)
 }
 
+/**
+ * Lotto 994 (scheda n. 39): interruttore singolo/doppio per esercizio
+ * nella scheda. ON = il peso inserito e' PER LATO e il volume conta
+ * x2 (manubri, per gamba, cavo a un braccio — flag persistito
+ * [PlanExerciseRecord.singleDumbbell], lotto 889); OFF = peso unico
+ * x1 (bilanciere e simili). L'impostazione vive nel record della
+ * scheda: resta per le schede future e si eredita in seduta via
+ * fromPlanDay. No-op (record invariato) se la posizione e' assente
+ * o il valore e' gia' quello chiesto: nessuna scrittura inutile.
+ * Default alla creazione: defaultSingleDumbbell per nome (addExercise);
+ * il bulgaro NON e' preimpostato x2 — semantica scheda 35 (lotto 979,
+ * volume x1 e marcatore per-gamba), scostamento dichiarato nel
+ * manifesto 994: l'interruttore resta disponibile anche li'.
+ */
+fun setExercisePerSide(
+    plan: WorkoutPlanRecord, dayPosition: Int, exercisePosition: Int,
+    on: Boolean, nowIso: String,
+): WorkoutPlanRecord {
+    val day = plan.days.firstOrNull { it.position == dayPosition } ?: return plan
+    val exercise = day.exercises.firstOrNull { it.position == exercisePosition } ?: return plan
+    if (exercise.singleDumbbell == on) return plan
+    val days = plan.days.map {
+        if (it.position == dayPosition)
+            it.copy(exercises = it.exercises.map { e ->
+                if (e.position == exercisePosition) e.copy(singleDumbbell = on) else e
+            })
+        else it
+    }
+    return plan.copy(days = days, updatedAt = nowIso)
+}
+
+/**
+ * Lotto 994 (scheda n. 39): descrizione breve su una riga dello stato
+ * dell'interruttore, resa accanto al nome esercizio nell'editor.
+ */
+fun perSideLabel(ex: PlanExerciseRecord): String =
+    if (ex.singleDumbbell) "Peso per lato · volume ×2" else "Peso unico · volume ×1"
+
 fun removeExercise(
     plan: WorkoutPlanRecord, dayPosition: Int, exercisePosition: Int, nowIso: String,
 ): WorkoutPlanRecord {

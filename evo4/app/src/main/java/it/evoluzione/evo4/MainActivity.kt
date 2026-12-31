@@ -1494,6 +1494,7 @@ class MainActivity : ComponentActivity() {
                                 planEditViewModel.addExercise(dayPos, name, sets, reps, weight, rest)
                             },
                             onRemoveExercise = { dayPos, exPos -> planEditViewModel.removeExercise(dayPos, exPos) },
+                            onSetExercisePerSide = { dayPos, exPos, on -> planEditViewModel.setExercisePerSide(dayPos, exPos, on) },
                             onSetActive = { planEditViewModel.setActive() },
                             onActivatePlan = { planEditViewModel.setActiveById(it) },
                             onImportPdf = { bytes, name -> planEditViewModel.importPdf(bytes, name) },

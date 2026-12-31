@@ -29,6 +29,11 @@ data class PlanExerciseRecord(
      * via c): TRUE = il peso inserito e' quello del SINGOLO manubrio;
      * il volume dell'analisi conta il doppio. Il peso salvato nelle
      * serie non si raddoppia MAI: il x2 vive solo nel calcolo.
+     * Lotto 994 (scheda n. 39): la semantica e' quella generale
+     * dell'interruttore singolo/doppio — TRUE = peso PER LATO x2
+     * (manubri, per gamba, cavo a un braccio), modificabile per
+     * esercizio dall'editor schede (setExercisePerSide); il nome del
+     * campo resta per persistenza invariata.
      */
     val singleDumbbell: Boolean = false,
 )

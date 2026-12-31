@@ -114,6 +114,11 @@ class PlanEditViewModel(private val repository: EvoRepository) : ViewModel() {
     fun removeExercise(dayPosition: Int, exercisePosition: Int) =
         mutate { removeExercise(it, dayPosition, exercisePosition, Instant.now().toString()) }
 
+    /** Lotto 994 (scheda n. 39): interruttore singolo/doppio per
+     *  esercizio — persiste subito nella scheda via mutate/savePlan. */
+    fun setExercisePerSide(dayPosition: Int, exercisePosition: Int, on: Boolean) =
+        mutate { setExercisePerSide(it, dayPosition, exercisePosition, on, Instant.now().toString()) }
+
     /** Eliminazione della scheda selezionata (lotto 533): fisica via repository + eventuale promozione della prima restante ad attiva. */
     fun deleteSelected() {
         val selected = _state.value?.selected ?: return
