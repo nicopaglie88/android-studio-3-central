@@ -611,6 +611,30 @@ fun AllenamentoScreen(
                     }
                 }
             }
+            // Lotto 988 (Serie 2 Coppia A A1, R11): vista «Sessioni
+            // riconciliate» — TUTTE le righe session_matches, anche le
+            // autonome Fitbit che il blocco 985 esclude; blocco reso
+            // SEMPRE: senza righe server mostra lo stato vuoto
+            // dichiarato (reconciledEmptyText), mai valori di ripiego.
+            sessionsView?.let { sv ->
+                Column(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.Surface)
+                        .padding(AppDensity.CARD_PADDING_DP.dp),
+                ) {
+                    Text("Sessioni riconciliate", style = MaterialTheme.typography.titleMedium.copy(fontSize = AppDensity.ENTRY_TITLE_SP.sp), color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
+                    if (sv.reconciledRows.isNotEmpty()) {
+                        sv.reconciledRows.forEach { row ->
+                            Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
+                            Text(row, style = MaterialTheme.typography.bodySmall.copy(fontSize = AppDensity.SMALL_SP.sp), color = EvoTokens.SilverDim)
+                        }
+                    } else {
+                        sv.reconciledEmptyText?.let { emptyText ->
+                            Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
+                            Text(emptyText, style = MaterialTheme.typography.bodySmall.copy(fontSize = AppDensity.SMALL_SP.sp), color = EvoTokens.SilverDim)
+                        }
+                    }
+                }
+            }
             state.emptyText?.let {
                 Text(it, style = MaterialTheme.typography.bodyMedium.copy(fontSize = AppDensity.BODY_SP.sp), color = EvoTokens.Silver)
             }

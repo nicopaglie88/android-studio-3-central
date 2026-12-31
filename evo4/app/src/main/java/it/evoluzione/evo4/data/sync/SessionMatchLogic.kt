@@ -164,6 +164,33 @@ object SessionMatchLogic {
     fun verdictRowsForSessions(matches: List<SessionMatch>, sessions: List<MergedSession>): List<String> =
         sessions.mapNotNull { s -> forSession(matches, s)?.let { "${s.type}: ${serverVerdictText(it)}" } }
 
+    /**
+     * Vista «Sessioni riconciliate» (lotto 988, Serie 2 Coppia A A1,
+     * R11): una riga per OGNI riga session_matches — comprese le
+     * `fitbit_autonoma` (evo_session_id null), che [verdictRowsForSessions]
+     * esclude per costruzione perche' non sono verdetti di sessioni
+     * EVO ma che sono sessioni riconciliate a pieno titolo (fonte
+     * vigente, metodo e frammenti assorbiti dichiarati dal server).
+     * Formato «DATA · CLASSE: <testo server>»; ordine deterministico
+     * per data, classe e chiave Fitbit. Nessun valore inventato: il
+     * testo e' quello del Worker via [serverVerdictText].
+     */
+    fun reconciledRows(matches: List<SessionMatch>): List<String> =
+        matches
+            .sortedWith(compareBy({ it.sessionDate }, { it.classe }, { it.fitbitSessionKey ?: "" }))
+            .map { "${it.sessionDate} · ${it.classe}: ${serverVerdictText(it)}" }
+
+    /**
+     * Stato vuoto DICHIARATO della vista «Sessioni riconciliate»
+     * (scheda C/P A1, combinazione 2): senza righe server la vista lo
+     * dice esplicitamente — nessun valore di ripiego, nessuna riga
+     * inventata. Null quando le righe ci sono.
+     */
+    fun reconciledEmptyText(matches: List<SessionMatch>): String? =
+        if (matches.isEmpty())
+            "nessuna sessione riconciliata dal server: la vista si popola alle elaborazioni del Worker"
+        else null
+
     private fun formatNum(v: Double): String =
         if (v == v.toLong().toDouble()) v.toLong().toString()
         else String.format(Locale.ITALY, "%.1f", v)
