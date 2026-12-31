@@ -22,6 +22,7 @@ import android.view.View
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
+import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -135,6 +136,54 @@ class RemoteAccessibilityService : AccessibilityService() {
         private set
 
     private var lastIncallEvalAt: Long = 0L
+
+    // --- Remote 3.38: attivita' recente del proprietario (proxy
+    // dichiarato in SPEC-338) — istante e pacchetto dell'ultimo
+    // cambio finestra osservato, ESCLUSE le finestre di Remote
+    // stessa. A sessione chiusa i cambi finestra sono del
+    // proprietario o di sistema: e' il segnale «telefono in uso»
+    // che PollService valuta per il cancello di consenso.
+    @Volatile
+    var lastWindowChangeAt: Long = 0L
+        private set
+
+    @Volatile
+    var lastWindowPackage: String = ""
+        private set
+
+    // --- Remote 3.38: scheda di consenso e pillola di attesa ---
+    // La scheda e' una finestra propria di Remote (overlay di
+    // accessibilita', come la maschera): la vede e la tocca solo
+    // il proprietario. La risposta («SI»/«NO», "" = nessuna) la
+    // scrive il tocco sui pulsanti e la legge PollService.
+    @Volatile
+    var consentCardShown: Boolean = false
+        private set
+
+    @Volatile
+    var consentAnswer: String = ""
+        private set
+
+    @Volatile
+    var consentAnsweredAt: Long = 0L
+        private set
+
+    private var consentView: View? = null
+    private var consentParams: WindowManager.LayoutParams? = null
+
+    // Pillola di attesa dopo un NO: piccola, in alto, NON
+    // bloccante (la finestra copre solo la pillola: i tocchi
+    // altrove passano alle app sotto). Il tocco sulla pillola
+    // vale «Telefono pronto» e lo registra waitingPillTappedAt.
+    @Volatile
+    var waitingPillShown: Boolean = false
+        private set
+
+    @Volatile
+    var waitingPillTappedAt: Long = 0L
+        private set
+
+    private var waitingPillView: View? = null
 
     private var blockView: View? = null
     private var blockParams: WindowManager.LayoutParams? = null
@@ -687,6 +736,252 @@ class RemoteAccessibilityService : AccessibilityService() {
         }
     }
 
+    // --- Remote 3.38: SCHEDA DI CONSENSO e PILLOLA DI ATTESA ---
+    // Entrambe finestre proprie (overlay di accessibilita'), come
+    // la maschera: i nodi sono visibili nell'albero e cliccabili
+    // via ACTION_CLICK (click_node), cosi' il collaudo P2/P3 di
+    // SPEC-338 si fa da remoto senza la mano del proprietario.
+    // Qui solo mostra/nascondi e registrazione delle risposte:
+    // la macchina a stati (timeout, coda, avvio del lavoro) e'
+    // di PollService, che legge i campi pubblici a ogni giro.
+
+    /** Mostra la scheda di consenso (idempotente). */
+    fun showConsentCard() {
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            showConsentCardOnMain()
+            return
+        }
+        val latch = CountDownLatch(1)
+        mainHandler.post { showConsentCardOnMain(); latch.countDown() }
+        latch.await(5, TimeUnit.SECONDS)
+    }
+
+    /** Nasconde la scheda di consenso (idempotente). */
+    fun hideConsentCard() {
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            hideConsentCardOnMain()
+            return
+        }
+        val latch = CountDownLatch(1)
+        mainHandler.post { hideConsentCardOnMain(); latch.countDown() }
+        latch.await(5, TimeUnit.SECONDS)
+    }
+
+    /** Azzera la risposta registrata (dopo che PollService l'ha letta). */
+    fun clearConsentAnswer() {
+        consentAnswer = ""
+        consentAnsweredAt = 0L
+    }
+
+    // Da chiamare SOLO sul filo principale.
+    private fun showConsentCardOnMain() {
+        if (consentView != null) {
+            consentCardShown = true
+            return
+        }
+        try {
+            consentAnswer = ""
+            consentAnsweredAt = 0L
+            val wm = getSystemService(WindowManager::class.java)
+            val root = FrameLayout(this).apply {
+                isClickable = true
+                background = GradientDrawable().apply {
+                    setColor(Color.argb(150, 6, 8, 12))
+                }
+            }
+            val card = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                background = GradientDrawable().apply {
+                    setColor(Color.rgb(20, 23, 32))
+                    cornerRadius = dpF(20f)
+                }
+                setPadding(dpI(24), dpI(22), dpI(24), dpI(22))
+            }
+            val title = TextView(this).apply {
+                text = "Yoghi ha bisogno del telefono"
+                textSize = 18f
+                typeface = android.graphics.Typeface.DEFAULT_BOLD
+                setTextColor(Color.WHITE)
+            }
+            card.addView(title)
+            // Attivita' dichiarata dall'operatore (Prefs): dice a
+            // Nicola PER COSA serve il telefono; se nessuno l'ha
+            // dichiarata, testo generico onesto.
+            val act = Prefs.activityText(this)
+            val sub = TextView(this).apply {
+                text = if (act.isNotEmpty()) act else "per un controllo"
+                textSize = 14f
+                setTextColor(Color.LTGRAY)
+                setPadding(0, dpI(8), 0, dpI(18))
+            }
+            card.addView(sub)
+            val yes = Button(this).apply {
+                text = "S\u00cc, usa il telefono"
+                textSize = 16f
+                setOnClickListener { onConsentAnswerOnMain(true) }
+            }
+            card.addView(yes, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dpI(10) })
+            val no = Button(this).apply {
+                text = "NO, sto usando io"
+                textSize = 16f
+                setOnClickListener { onConsentAnswerOnMain(false) }
+            }
+            card.addView(no, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ))
+            val cardParams = FrameLayout.LayoutParams(
+                (resources.displayMetrics.widthPixels * 0.86f).toInt(),
+                FrameLayout.LayoutParams.WRAP_CONTENT
+            ).apply { gravity = Gravity.CENTER }
+            root.addView(card, cardParams)
+            val params = WindowManager.LayoutParams(
+                WindowManager.LayoutParams.MATCH_PARENT,
+                WindowManager.LayoutParams.MATCH_PARENT,
+                WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                    WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                PixelFormat.TRANSLUCENT
+            )
+            wm.addView(root, params)
+            consentView = root
+            consentParams = params
+            consentCardShown = true
+        } catch (t: Throwable) {
+            lastTapBlockError =
+                (t.javaClass.simpleName + ": " + (t.message ?: "")).take(160)
+            consentCardShown = false
+        }
+    }
+
+    // Risposta dalla scheda: si registra e la scheda scende
+    // subito (riscontro immediato per chi ha toccato); PollService
+    // legge consentAnswer al suo giro e governa l'esito.
+    private fun onConsentAnswerOnMain(yes: Boolean) {
+        if (consentAnswer.isNotEmpty()) return
+        consentAnswer = if (yes) "SI" else "NO"
+        consentAnsweredAt = System.currentTimeMillis()
+        hideConsentCardOnMain()
+    }
+
+    // Da chiamare SOLO sul filo principale.
+    private fun hideConsentCardOnMain() {
+        try {
+            consentView?.let { getSystemService(WindowManager::class.java).removeView(it) }
+        } catch (t: Throwable) {
+            // gia' rimossa dal sistema
+        }
+        consentView = null
+        consentParams = null
+        consentCardShown = false
+    }
+
+    /** Mostra la pillola di attesa «Yoghi in attesa» (idempotente). */
+    fun showWaitingPill() {
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            showWaitingPillOnMain()
+            return
+        }
+        val latch = CountDownLatch(1)
+        mainHandler.post { showWaitingPillOnMain(); latch.countDown() }
+        latch.await(5, TimeUnit.SECONDS)
+    }
+
+    /** Nasconde la pillola di attesa (idempotente). */
+    fun hideWaitingPill() {
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            hideWaitingPillOnMain()
+            return
+        }
+        val latch = CountDownLatch(1)
+        mainHandler.post { hideWaitingPillOnMain(); latch.countDown() }
+        latch.await(5, TimeUnit.SECONDS)
+    }
+
+    // Da chiamare SOLO sul filo principale.
+    private fun showWaitingPillOnMain() {
+        if (waitingPillView != null) {
+            waitingPillShown = true
+            return
+        }
+        try {
+            val wm = getSystemService(WindowManager::class.java)
+            val pill = FrameLayout(this)
+            // Punto ambra: convenzione 3.27 — «serve il
+            // proprietario»; qui serve il suo tocco «pronto».
+            pill.background = GradientDrawable().apply {
+                setColor(Color.argb(222, 14, 16, 22))
+                cornerRadius = dpF(24f)
+            }
+            pill.isClickable = true
+            pill.contentDescription = "Telefono pronto"
+            pill.setOnClickListener {
+                waitingPillTappedAt = System.currentTimeMillis()
+            }
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dpI(14), dpI(7), dpI(14), dpI(7))
+            }
+            val dot = View(this).apply {
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(Color.rgb(245, 176, 65))
+                }
+            }
+            row.addView(dot, LinearLayout.LayoutParams(dpI(9), dpI(9)).apply {
+                marginEnd = dpI(8)
+            })
+            val label = TextView(this).apply {
+                text = "Yoghi in attesa \u00b7 tocca: telefono pronto"
+                textSize = 13.5f
+                typeface = android.graphics.Typeface.DEFAULT_BOLD
+                setTextColor(Color.WHITE)
+                isSingleLine = true
+            }
+            row.addView(label)
+            pill.addView(row, FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT
+            ))
+            // Finestra grande quanto la pillola e TOCCABILE solo
+            // li': niente FLAG_NOT_TOUCHABLE, ma i tocchi fuori
+            // dalla pillola cadono sulle app sotto — la pillola
+            // NON blocca il telefono (SPEC-338 punto 3).
+            val params = WindowManager.LayoutParams(
+                WindowManager.LayoutParams.WRAP_CONTENT,
+                WindowManager.LayoutParams.WRAP_CONTENT,
+                WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                    WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                PixelFormat.TRANSLUCENT
+            )
+            params.gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
+            params.y = dpI(6)
+            wm.addView(pill, params)
+            waitingPillView = pill
+            waitingPillShown = true
+        } catch (t: Throwable) {
+            lastTapBlockError =
+                (t.javaClass.simpleName + ": " + (t.message ?: "")).take(160)
+            waitingPillShown = false
+        }
+    }
+
+    // Da chiamare SOLO sul filo principale.
+    private fun hideWaitingPillOnMain() {
+        try {
+            waitingPillView?.let { getSystemService(WindowManager::class.java).removeView(it) }
+        } catch (t: Throwable) {
+            // gia' rimossa dal sistema
+        }
+        waitingPillView = null
+        waitingPillShown = false
+    }
+
     /**
      * Remote 3.25 — MODO SCHEDA INSTALLAZIONE: mentre una sessione
      * PackageInstaller attende l'azione di Nicola (PENDING), la
@@ -873,6 +1168,17 @@ class RemoteAccessibilityService : AccessibilityService() {
         if (t != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED &&
             t != AccessibilityEvent.TYPE_WINDOWS_CHANGED
         ) return
+        // Remote 3.38: tracciamento dell'ultimo cambio finestra
+        // (segnale «telefono in uso» per il cancello di consenso).
+        // Le finestre di Remote stessa (maschera, scheda, pillola)
+        // non contano: non sono attivita' del proprietario.
+        if (t == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
+            val pkg = event.packageName?.toString()
+            if (!pkg.isNullOrEmpty() && pkg != packageName) {
+                lastWindowChangeAt = System.currentTimeMillis()
+                lastWindowPackage = pkg
+            }
+        }
         // Remote 3.33: il rilevatore chiamata vive anche a maschera
         // giu' (e' cosi' che vediamo la chiamata finire).
         val nowI = System.currentTimeMillis()

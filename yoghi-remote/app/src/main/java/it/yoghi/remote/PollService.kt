@@ -65,6 +65,11 @@ class PollService : Service() {
         // il sistema riarma e il collaudo continua. La SECONDA
         // uscita consecutiva cede il telefono (sessione sua).
         const val EXIT_YIELD_MS = 15_000L
+        // Remote 3.38 (SPEC-338): cancello di consenso — la scheda
+        // senza risposta entro 60 s vale NO (mai si' implicito);
+        // «telefono in uso» = ultimo cambio finestra entro 3 minuti.
+        const val CONSENT_TIMEOUT_MS = 60_000L
+        const val CONSENT_RECENT_WINDOW_MS = 180_000L
         const val HEARTBEAT_EVERY_MS = 30_000L
         const val CONTACT_STALE_MS = 90_000L
 
@@ -257,6 +262,24 @@ class PollService : Service() {
     // (comando session_hold) e chiusura, formale o di sicurezza,
     // SENZA blocco del telefono. Un comando vero la rilascia.
     private var sessionHeld: Boolean = false
+    // Remote 3.38 (SPEC-338): macchina a stati del CANCELLO DI
+    // CONSENSO. consentPending = scheda mostrata in attesa di
+    // risposta (consentPendingCmd = comando innescante, gia'
+    // risposto CONSENT_PENDING); queuedCmd = lavoro in coda dopo
+    // un NO/timeout o durante una chiamata (consentSilentQueue:
+    // coda senza pillola, parte da sola a chiamata finita);
+    // consentPillShown/ShownAt = pillola di attesa visibile e da
+    // quando (il tocco si riconosce da waitingPillTappedAt).
+    private var consentPending: Boolean = false
+    private var consentShownAt: Long = 0L
+    private var consentPendingCmd: RelayClient.Command? = null
+    private var queuedCmd: RelayClient.Command? = null
+    private var consentSilentQueue: Boolean = false
+    private var consentPillShown: Boolean = false
+    private var consentPillShownAt: Long = 0L
+
+    /** Esiti della valutazione del cancello su un comando fresco. */
+    private enum class ConsentGate { NONE, ASK, SILENT_QUEUE, DENY }
     // Remote 3.33: conteggio uscite di Nicola nella sessione,
     // istante dell'ultima uscita gia' gestita, fine della grazia
     // di riarmo dopo la prima uscita.
@@ -475,7 +498,20 @@ class PollService : Service() {
                 // chiuderla.
                 val endNoLock = cmd?.type == "session_end" &&
                     cmd?.params?.optBoolean("lock", true) == false
-                reconcileSession(cmd?.type, endNoLock)
+                // Remote 3.38: la decisione del cancello di consenso
+                // PRIMA della riconciliazione — se il cancello
+                // innesca o respinge, la sessione NON si apre qui
+                // (alla riconciliazione si passa tipo nullo: restano
+                // vivi uscite, sicurezza e stati maschera).
+                val gateAction = if (cmd != null && !Prefs.wasExecuted(this, cmd.id)) {
+                    decideConsentGate(cmd)
+                } else {
+                    ConsentGate.NONE
+                }
+                reconcileSession(
+                    if (gateAction == ConsentGate.NONE) cmd?.type else null,
+                    endNoLock
+                )
                 if (cmd == null) {
                     Prefs.setStatus(
                         this,
@@ -500,26 +536,79 @@ class PollService : Service() {
                     sleep(200)
                 } else {
                     Prefs.markCommandReceived(this)
-                    Prefs.setStatus(this, "Eseguo comando: ${cmd.type}")
-                    val result = execute(cmd)
-                    // Remote 3.21: anche la FINE di un comando vero
-                    // conta come attivita' operatore: la pausa per il
-                    // Display spento si misura dall'inattivita' reale,
-                    // non dalla durata di un download/esecuzione lunga.
-                    if (cmd.type != "status2" && cmd.type != "lock") {
-                        lastRealCommandAt = System.currentTimeMillis()
+                    when (gateAction) {
+                        ConsentGate.ASK -> {
+                            // Remote 3.38: scheda su — il comando
+                            // riceve subito l'esito dedicato e resta
+                            // conservato come comando innescante;
+                            // la risoluzione la serve serviceConsent.
+                            consentPendingCmd = cmd
+                            consentPending = true
+                            consentShownAt = System.currentTimeMillis()
+                            val msg = "CONSENT_PENDING: telefono in uso, chiesta conferma a Nicola"
+                            Prefs.markExecuted(this, cmd.id, false, msg)
+                            deliverResult(client, cmd.id, false, msg, null, null)
+                            RemoteAccessibilityService.instance?.showConsentCard()
+                            Prefs.logEvent(
+                                this,
+                                "consenso chiesto: telefono in uso, scheda mostrata (comando ${cmd.type})"
+                            )
+                            Prefs.setStatus(this, "Consenso chiesto per il comando ${cmd.type}")
+                        }
+                        ConsentGate.SILENT_QUEUE -> {
+                            // Remote 3.38: chiamata in corso — la
+                            // scheda NON si mostra; il lavoro resta
+                            // in coda silenziosa e parte da solo a
+                            // chiamata finita (serviceConsent).
+                            queuedCmd = cmd
+                            consentSilentQueue = true
+                            val msg = "CONSENT_PENDING: chiamata in corso, lavoro in coda silenziosa"
+                            Prefs.markExecuted(this, cmd.id, false, msg)
+                            deliverResult(client, cmd.id, false, msg, null, null)
+                            Prefs.logEvent(this, "consenso rinviato: chiamata in corso")
+                            Prefs.setStatus(this, "Comando ${cmd.type} in coda: chiamata in corso")
+                        }
+                        ConsentGate.DENY -> {
+                            // Remote 3.38: consenso gia' in corso o
+                            // lavoro gia' in coda — niente seconda
+                            // scheda, il primo lavoro resta: esito
+                            // dedicato immediato (SPEC-338 punti 3-4).
+                            val msg = "CONSENT_DENIED: Nicola sta usando il telefono, lavoro in coda"
+                            Prefs.markExecuted(this, cmd.id, false, msg)
+                            deliverResult(client, cmd.id, false, msg, null, null)
+                            Prefs.logEvent(
+                                this,
+                                "comando ${cmd.type} chiuso CONSENT_DENIED: consenso in corso o lavoro gia' in coda"
+                            )
+                            Prefs.setStatus(this, "Comando ${cmd.type}: CONSENT_DENIED")
+                        }
+                        ConsentGate.NONE -> {
+                            Prefs.setStatus(this, "Eseguo comando: ${cmd.type}")
+                            val result = execute(cmd)
+                            // Remote 3.21: anche la FINE di un comando vero
+                            // conta come attivita' operatore: la pausa per il
+                            // Display spento si misura dall'inattivita' reale,
+                            // non dalla durata di un download/esecuzione lunga.
+                            if (cmd.type != "status2" && cmd.type != "lock") {
+                                lastRealCommandAt = System.currentTimeMillis()
+                            }
+                            // Dashboard 24 ore (Remote 3.5): ogni comando eseguito
+                            // viene registrato (status2 escluso dal conteggio
+                            // minuti in StatsStore: e' sonda di presenza).
+                            StatsStore.logCommand(this, cmd.type)
+                            // segno eseguito PRIMA di inviare l'esito: se l'invio fallisce
+                            // e il relay riconsegna, il dedup evita la doppia esecuzione
+                            Prefs.markExecuted(this, cmd.id, result.ok, result.message)
+                            deliverResult(client, cmd.id, result.ok, result.message, result.screenshot, result.tree)
+                            Prefs.setStatus(this, "Ultimo comando ${cmd.type}: ${result.message}")
+                        }
                     }
-                    // Dashboard 24 ore (Remote 3.5): ogni comando eseguito
-                    // viene registrato (status2 escluso dal conteggio
-                    // minuti in StatsStore: e' sonda di presenza).
-                    StatsStore.logCommand(this, cmd.type)
-                    // segno eseguito PRIMA di inviare l'esito: se l'invio fallisce
-                    // e il relay riconsegna, il dedup evita la doppia esecuzione
-                    Prefs.markExecuted(this, cmd.id, result.ok, result.message)
-                    deliverResult(client, cmd.id, result.ok, result.message, result.screenshot, result.tree)
-                    Prefs.setStatus(this, "Ultimo comando ${cmd.type}: ${result.message}")
                     sleep(200)
                 }
+                // Remote 3.38: servizio del cancello a ogni giro —
+                // risposte alla scheda, timeout, tocco «Telefono
+                // pronto», fine chiamata con coda silenziosa.
+                serviceConsent(client)
             } catch (t: Throwable) {
                 Prefs.setStatus(this, "Errore di rete: ${t.message} — riprovo")
                 sleep(5000)
@@ -860,6 +949,228 @@ class PollService : Service() {
         Prefs.logEvent(this, "sessione chiusa (blocco remoto)")
     }
 
+    // --- Remote 3.38: CANCELLO DI CONSENSO (SPEC-338) ---
+    // Se il telefono e' sbloccato e il proprietario lo sta usando,
+    // un comando che aprirebbe una sessione chiede PRIMA il
+    // permesso sulla scheda propria di Remote. A telefono bloccato
+    // il cancello non esiste: percorso identico a prima.
+
+    /**
+     * Comandi che NON passano dal cancello: la stessa lista di
+     * esclusione di reconcileSession (non aprono sessione), piu'
+     * session_end in entrambe le forme — la chiusura non chiede
+     * consenso: con un consenso in corso lo ANNULLA (punto 3).
+     */
+    private fun consentGateAppliesTo(type: String): Boolean = when (type) {
+        "status2", "lock", "operator_label", "activity", "activity_clear",
+        "action_message", "action_clear", "session_hold", "session_end" -> false
+        else -> true
+    }
+
+    /** Valutazione del cancello su un comando fresco (SPEC-338 punto 1). */
+    private fun decideConsentGate(cmd: RelayClient.Command): ConsentGate {
+        val type = cmd.type
+        // Chiusura operatore con consenso in corso o lavoro in
+        // coda: annulla scheda e coda, poi fluisce normale.
+        if (type == "session_end" && (consentPending || queuedCmd != null)) {
+            cancelConsentState()
+            return ConsentGate.NONE
+        }
+        if (!consentGateAppliesTo(type)) return ConsentGate.NONE
+        if (sessionActive) return ConsentGate.NONE
+        // Consenso gia' in corso o lavoro gia' in coda: niente
+        // seconda scheda e niente sostituzione — il comando
+        // riceve subito l'esito «in coda» (SPEC-338 punto 3).
+        if (consentPending || queuedCmd != null) return ConsentGate.DENY
+        val svc = RemoteAccessibilityService.instance ?: return ConsentGate.NONE
+        if (type == "consent_test") {
+            // Gancio di collaudo (punto 6): forza la valutazione
+            // come se il telefono fosse in uso; in chiamata vale
+            // comunque la coda silenziosa (la scheda non si mostra).
+            return if (svc.incallWindowActive) ConsentGate.SILENT_QUEUE
+            else ConsentGate.ASK
+        }
+        // Da qui le condizioni vere, TUTTE richieste: telefono
+        // sbloccato, schermo acceso, attivita' recente del
+        // proprietario (proxy: ultimo cambio finestra entro
+        // CONSENT_RECENT_WINDOW_MS), nessuna chiamata in corso.
+        if (DeviceStatus.isKeyguardLocked(this)) return ConsentGate.NONE
+        if (!DeviceStatus.isScreenOn(this)) return ConsentGate.NONE
+        if (svc.incallWindowActive) return ConsentGate.SILENT_QUEUE
+        val lastWin = svc.lastWindowChangeAt
+        if (lastWin <= 0L ||
+            System.currentTimeMillis() - lastWin > CONSENT_RECENT_WINDOW_MS
+        ) {
+            return ConsentGate.NONE
+        }
+        return ConsentGate.ASK
+    }
+
+    /** Annullamento operatore: scheda giu', pillola giu', coda svuotata. */
+    private fun cancelConsentState() {
+        val svc = RemoteAccessibilityService.instance
+        if (consentPending) {
+            svc?.hideConsentCard()
+            svc?.clearConsentAnswer()
+            consentPending = false
+            consentPendingCmd = null
+            consentShownAt = 0L
+        }
+        queuedCmd = null
+        consentSilentQueue = false
+        if (consentPillShown) {
+            svc?.hideWaitingPill()
+            consentPillShown = false
+            consentPillShownAt = 0L
+        }
+        Prefs.logEvent(this, "consenso annullato dall'operatore")
+    }
+
+    private fun showConsentWaitingPill() {
+        RemoteAccessibilityService.instance?.showWaitingPill()
+        consentPillShown = true
+        consentPillShownAt = System.currentTimeMillis()
+    }
+
+    private fun hideConsentWaitingPill() {
+        RemoteAccessibilityService.instance?.hideWaitingPill()
+        consentPillShown = false
+        consentPillShownAt = 0L
+    }
+
+    /** NO (o timeout) alla scheda: il lavoro va in coda con pillola. */
+    private fun queueAfterDenial(cmd: RelayClient.Command) {
+        queuedCmd = cmd
+        consentSilentQueue = false
+        showConsentWaitingPill()
+    }
+
+    /**
+     * Servizio del cancello, a ogni giro di loop: risposte alla
+     * scheda (SI/NO), timeout 60 s (= NO), tocco «Telefono pronto»
+     * sulla pillola, telefono ribloccato con lavoro in coda (il
+     * presupposto del cancello e' caduto: il proprietario ha
+     * finito), chiamata finita con coda silenziosa.
+     */
+    private fun serviceConsent(client: RelayClient) {
+        val svc = RemoteAccessibilityService.instance ?: return
+        val now = System.currentTimeMillis()
+        if (consentPending) {
+            when (svc.consentAnswer) {
+                "SI" -> {
+                    svc.hideConsentCard()
+                    svc.clearConsentAnswer()
+                    consentPending = false
+                    consentShownAt = 0L
+                    val cmd = consentPendingCmd
+                    consentPendingCmd = null
+                    Prefs.logEvent(this, "consenso accordato: sessione aperta")
+                    if (cmd != null) {
+                        startQueuedWork(client, cmd, deliverToRelay = true)
+                    }
+                }
+                "NO" -> {
+                    svc.hideConsentCard()
+                    svc.clearConsentAnswer()
+                    consentPending = false
+                    consentShownAt = 0L
+                    val cmd = consentPendingCmd
+                    consentPendingCmd = null
+                    Prefs.logEvent(
+                        this,
+                        "consenso negato: lavoro in coda, pillola di attesa mostrata"
+                    )
+                    if (cmd != null) queueAfterDenial(cmd)
+                }
+                else -> {
+                    if (now - consentShownAt > CONSENT_TIMEOUT_MS) {
+                        svc.hideConsentCard()
+                        consentPending = false
+                        consentShownAt = 0L
+                        val cmd = consentPendingCmd
+                        consentPendingCmd = null
+                        Prefs.logEvent(
+                            this,
+                            "consenso scaduto (60 s): trattato come negato"
+                        )
+                        if (cmd != null) queueAfterDenial(cmd)
+                    }
+                }
+            }
+            return
+        }
+        val q = queuedCmd ?: return
+        if (sessionActive) return
+        val pillTap = consentPillShown && svc.waitingPillTappedAt > consentPillShownAt
+        val lockedNow = DeviceStatus.isKeyguardLocked(this)
+        val silentReady = consentSilentQueue && !svc.incallWindowActive
+        when {
+            pillTap -> {
+                hideConsentWaitingPill()
+                queuedCmd = null
+                consentSilentQueue = false
+                Prefs.logEvent(this, "telefono dichiarato pronto: lavoro in coda avviato")
+                startQueuedWork(client, q, deliverToRelay = false)
+            }
+            lockedNow && consentPillShown -> {
+                hideConsentWaitingPill()
+                queuedCmd = null
+                consentSilentQueue = false
+                Prefs.logEvent(this, "telefono bloccato: lavoro in coda avviato")
+                startQueuedWork(client, q, deliverToRelay = false)
+            }
+            silentReady -> {
+                queuedCmd = null
+                consentSilentQueue = false
+                Prefs.logEvent(this, "chiamata finita: lavoro in coda avviato")
+                startQueuedWork(client, q, deliverToRelay = false)
+            }
+        }
+    }
+
+    /**
+     * Avvia il lavoro in coda: apre la sessione ed esegue il
+     * comando conservato. deliverToRelay=true solo sul percorso
+     * SI (l'esito vero fluisce col suo id, SPEC-338 punto 3);
+     * sul percorso NO l'id originario e' gia' chiuso con l'esito
+     * sintetico e l'esito vero resta in scatola nera, leggibile
+     * da status2/recent_events. consent_test e' il lavoro finto
+     * del collaudo: la sua «esecuzione» e' la sola apertura
+     * della sessione (punto 6).
+     */
+    private fun startQueuedWork(
+        client: RelayClient,
+        cmd: RelayClient.Command,
+        deliverToRelay: Boolean
+    ) {
+        if (cmd.type == "consent_test") {
+            if (!sessionActive) {
+                openSession(System.currentTimeMillis(), "consent_test: consenso accordato")
+            }
+            Prefs.logEvent(this, "lavoro in coda eseguito (consent_test): sessione aperta")
+            return
+        }
+        if (!sessionActive) {
+            openSession(System.currentTimeMillis(), "consenso: lavoro in coda")
+        }
+        val result = execute(cmd)
+        lastRealCommandAt = System.currentTimeMillis()
+        StatsStore.logCommand(this, cmd.type)
+        if (deliverToRelay) {
+            Prefs.markExecuted(this, cmd.id, result.ok, result.message)
+            deliverResult(
+                client, cmd.id, result.ok, result.message,
+                result.screenshot, result.tree
+            )
+        } else {
+            Prefs.logEvent(
+                this,
+                "lavoro in coda eseguito (${cmd.type}): ok=${result.ok} — ${result.message}"
+            )
+        }
+        Prefs.setStatus(this, "Lavoro in coda ${cmd.type}: ${result.message}")
+    }
+
     /**
      * Accende lo schermo: WakeActivity con setTurnScreenOn (via maestra) e,
      * come riserva, WakeLock luminoso con ACQUIRE_CAUSES_WAKEUP tenuto per
@@ -923,6 +1234,18 @@ class PollService : Service() {
             "status2" -> {
                 val tree = statusJson()
                 return ExecResult(true, statusMessage(tree), null, tree)
+            }
+            "consent_test" -> {
+                // Remote 3.38 (SPEC-338 punto 6): il comando viene
+                // intercettato dal cancello nel loop (decideConsentGate)
+                // e non arriva qui; se arriva, il cancello non ha
+                // innescato (sessione attiva o servizio di
+                // accessibilita' assente) e lo si dichiara.
+                return ExecResult(
+                    false,
+                    "consent_test: cancello non innescato (sessione attiva o accessibilita' assente)",
+                    null, null
+                )
             }
             "batch" -> {
                 // Remote 3.6 (velocita'): UNA consegna, piu' azioni in
@@ -1272,6 +1595,11 @@ class PollService : Service() {
         // pillola — diagnostica grezza di attribuzione (l'evento
         // NON dice piu' «di Nicola»: vedi tapBlockExitKind).
         o.put("last_exit_kind", RemoteAccessibilityService.instance?.tapBlockExitKind ?: "")
+        // Remote 3.38: cancello di consenso — scheda mostrata,
+        // attesa/coda presente, tipo del comando in coda.
+        o.put("consent_pending", consentPending)
+        o.put("consent_waiting", queuedCmd != null)
+        o.put("consent_queued", queuedCmd?.type ?: "")
         o.put("tap_block_state", RemoteAccessibilityService.instance?.tapBlockState ?: "OFF")
         // Remote 3.21: Display spento (impostazione e stato vivo).
         o.put("dark_screen_enabled", Prefs.isDarkScreenEnabled(this))
