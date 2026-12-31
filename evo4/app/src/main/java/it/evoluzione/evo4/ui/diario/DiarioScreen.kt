@@ -37,8 +37,8 @@ import it.evoluzione.evo4.ui.home.fmtIntIT
  * - TAP sull'intera riga pasto (con voci) = apre/chiude il DETTAGLIO
  *   degli alimenti: nome+quantita', kcal e macro per voce.
  * - UNICA scrittura rimasta: l'eliminazione — «Elimina voce» dal tap
- *   sulla voce e «Rimuovi pasto» in fondo al dettaglio, quest'ultima
- *   con conferma a due tap (lotto 917, A1/T6-35).
+ *   sulla voce e «Rimuovi pasto» in fondo al dettaglio, entrambe con
+ *   conferma a due tap (lotto 917, A1/T6-35; lotto 984, E101).
  * (Lotto 947: i parametri di inserimento foodchat, non piu' usati
  * dalla resa, sono stati rimossi dalla firma.)
  */
@@ -67,6 +67,9 @@ fun DiarioScreen(
     // Lotto 917 (A1/T6-35): pasto ARMATO per la rimozione a due tap
     // (mealRemovalAction in DiarioLogic) — il primo tap non elimina.
     var armedRemovalMealType by remember { mutableStateOf<String?>(null) }
+    // Lotto 984 (E101): voce ARMATA per l'eliminazione a due tap
+    // (itemRemovalAction in DiarioLogic) — il primo tap non elimina.
+    var armedRemovalItemKey by remember { mutableStateOf<String?>(null) }
 
     // Lotto 886 (scheda n. 2, layout 37/38): RIMOZIONE DICHIARATA
     // (R19) — la barra inferiore fissa «TOTALE GIORNATA» non c'e'
@@ -147,6 +150,7 @@ fun DiarioScreen(
                                 detailMealCode = if (detailMealCode == slot.mealType) null else slot.mealType
                                 correctionKey = null
                                 armedRemovalMealType = null
+                                armedRemovalItemKey = null
                             }
                             .padding(horizontal = 8.dp),
                         verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
@@ -180,6 +184,7 @@ fun DiarioScreen(
                             Column(Modifier.fillMaxWidth().clickable {
                                 correctionKey = if (correctionKey == key) null else key
                                 armedRemovalMealType = null
+                                armedRemovalItemKey = null
                             }.padding(vertical = 3.dp)) {
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                     Text(itemRowLeftText(item),
@@ -196,10 +201,22 @@ fun DiarioScreen(
                             if (correctionKey == key) {
                                 val mealId = slot.meal?.backendId
                                 if (mealId != null) {
-                                    Text("Elimina voce", style = MaterialTheme.typography.bodyMedium,
-                                        color = EvoTokens.Primary, fontWeight = FontWeight.Bold,
+                                    // Lotto 984 (E101): conferma a due tap —
+                                    // il primo tap arma (etichetta di conferma),
+                                    // solo il secondo sulla stessa voce elimina.
+                                    Text(itemRemovalLabel(armedRemovalItemKey, key),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = EvoTokens.Primary,
+                                        fontWeight = FontWeight.Bold,
                                         modifier = Modifier.clickable {
-                                            correctionKey = null; onRemoveItem(mealId, index)
+                                            when (itemRemovalAction(armedRemovalItemKey, key)) {
+                                                MealRemovalAction.ARM -> armedRemovalItemKey = key
+                                                MealRemovalAction.EXECUTE -> {
+                                                    armedRemovalItemKey = null
+                                                    correctionKey = null; onRemoveItem(mealId, index)
+                                                }
+                                                MealRemovalAction.IGNORE -> Unit
+                                            }
                                         })
                                 }
                             }
