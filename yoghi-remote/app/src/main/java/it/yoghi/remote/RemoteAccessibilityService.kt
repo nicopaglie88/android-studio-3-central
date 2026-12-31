@@ -143,18 +143,31 @@ class RemoteAccessibilityService : AccessibilityService() {
 
     private var lastIncallEvalAt: Long = 0L
 
-    // --- Remote 3.38: attivita' recente del proprietario (proxy
+    // --- Remote 3.38: attivita' recente osservata (proxy
     // dichiarato in SPEC-338) — istante e pacchetto dell'ultimo
     // cambio finestra osservato, ESCLUSE le finestre di Remote
-    // stessa. A sessione chiusa i cambi finestra sono del
-    // proprietario o di sistema: e' il segnale «telefono in uso»
-    // che PollService valuta per il cancello di consenso.
+    // stessa. E' meta' della condizione che PollService valuta
+    // per il cancello di consenso (Remote 3.41 · S2: l'etichetta
+    // dice la condizione osservata — keyguard sbloccato + cambio
+    // finestra entro 3 minuti — non l'inferenza «telefono in uso»).
     @Volatile
     var lastWindowChangeAt: Long = 0L
         private set
 
     @Volatile
     var lastWindowPackage: String = ""
+        private set
+
+    // --- Remote 3.41 · S2 (SPEC-S2-CHAT6 parte A): ultimo
+    // pacchetto in primo piano per l'evento «finestra» in scatola
+    // nera. A differenza di lastWindowPackage, questo tracciamento
+    // include ANCHE i pacchetti di Remote stessa: l'evento
+    // registra ogni cambio di primo piano osservato dal sensore
+    // finestre, senza attribuire cause o persone (il 2026-12-31 i
+    // cambi di primo piano venivano letti a inferenza perche' la
+    // scatola nera non li registrava).
+    @Volatile
+    var lastForegroundPackage: String = ""
         private set
 
     // --- Remote 3.38: scheda di consenso e pillola di attesa ---
@@ -1290,7 +1303,9 @@ class RemoteAccessibilityService : AccessibilityService() {
             t != AccessibilityEvent.TYPE_WINDOWS_CHANGED
         ) return
         // Remote 3.38: tracciamento dell'ultimo cambio finestra
-        // (segnale «telefono in uso» per il cancello di consenso).
+        // (segnale per il cancello di consenso: la condizione
+        // osservata e' keyguard sbloccato + cambio finestra entro
+        // 3 minuti — vedi decideConsentGate in PollService).
         // Le finestre di Remote stessa (maschera, scheda, pillola)
         // non contano: non sono attivita' del proprietario.
         if (t == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
@@ -1298,6 +1313,22 @@ class RemoteAccessibilityService : AccessibilityService() {
             if (!pkg.isNullOrEmpty() && pkg != packageName) {
                 lastWindowChangeAt = System.currentTimeMillis()
                 lastWindowPackage = pkg
+            }
+            // Remote 3.41 · S2: evento «finestra» in scatola nera
+            // a OGNI cambio di pacchetto in primo piano (anche
+            // verso/da Remote stessa; esclusi solo i duplicati
+            // consecutivi dello stesso pacchetto). L'evento dice
+            // cosa il sensore ha visto: nessun nome di persona,
+            // nessuna causa.
+            if (!pkg.isNullOrEmpty() && pkg != lastForegroundPackage) {
+                val prev = lastForegroundPackage
+                lastForegroundPackage = pkg
+                Prefs.logEvent(
+                    this,
+                    "finestra: da ${if (prev.isEmpty()) "(non noto)" else prev} a $pkg " +
+                        "(sessione attiva: ${PollService.instance?.isSessionActive() ?: false}; " +
+                        "visto da: sensore finestre del sistema)"
+                )
             }
         }
         // Remote 3.33: il rilevatore chiamata vive anche a maschera

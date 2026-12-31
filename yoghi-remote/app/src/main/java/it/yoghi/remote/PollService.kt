@@ -66,8 +66,12 @@ class PollService : Service() {
         // uscita consecutiva cede il telefono (sessione sua).
         const val EXIT_YIELD_MS = 15_000L
         // Remote 3.38 (SPEC-338): cancello di consenso — la scheda
-        // senza risposta entro 60 s vale NO (mai si' implicito);
-        // «telefono in uso» = ultimo cambio finestra entro 3 minuti.
+        // senza risposta entro 60 s vale NO (mai si' implicito).
+        // Remote 3.41 · S2: la condizione del cancello si dichiara
+        // per cio' che e' osservato — keyguard sbloccato + ultimo
+        // cambio finestra entro 3 minuti (+ schermo acceso,
+        // nessuna chiamata): «telefono in uso» era l'inferenza,
+        // non l'osservazione.
         const val CONSENT_TIMEOUT_MS = 60_000L
         const val CONSENT_RECENT_WINDOW_MS = 180_000L
         const val HEARTBEAT_EVERY_MS = 30_000L
@@ -282,10 +286,12 @@ class PollService : Service() {
 
     /** Esiti della valutazione del cancello su un comando fresco. */
     private enum class ConsentGate { NONE, ASK, SILENT_QUEUE, DENY }
-    // Remote 3.33: conteggio uscite di Nicola nella sessione,
+    // Remote 3.33: conteggio uscite pillola nella sessione,
     // istante dell'ultima uscita gia' gestita, fine della grazia
-    // di riarmo dopo la prima uscita.
-    private var nicolaExits: Int = 0
+    // di riarmo dopo la prima uscita. (Remote 3.41 · S2: il
+    // conteggio e' di eventi pillola osservati — in status2 la
+    // chiave e' «pill_exits», non piu' «nicola_exits».)
+    private var pillExits: Int = 0
     private var lastExitHandledAt: Long = 0L
     private var yieldUntilMs: Long = 0L
     private var manualOff: Boolean = false
@@ -294,6 +300,14 @@ class PollService : Service() {
     private var lastWantedBlockState: String = "OFF"
     private var lastBlockRetryAt: Long = 0L
     private var serviceStartedAt: Long = System.currentTimeMillis()
+
+    /**
+     * Remote 3.41 · S2: lettura dello stato sessione per il
+     * servizio di accessibilita' (campo «sessione attiva»
+     * dell'evento «finestra» in scatola nera). La fonte resta
+     * questa macchina a stati: nessuna copia dello stato.
+     */
+    fun isSessionActive(): Boolean = sessionActive
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -547,13 +561,13 @@ class PollService : Service() {
                             consentPendingCmd = cmd
                             consentPending = true
                             consentShownAt = System.currentTimeMillis()
-                            val msg = "CONSENT_PENDING: telefono in uso, chiesta conferma a Nicola"
+                            val msg = "CONSENT_PENDING: telefono sbloccato con attivita' recente, chiesta conferma a Nicola"
                             Prefs.markExecuted(this, cmd.id, false, msg)
                             deliverResult(client, cmd.id, false, msg, null, null)
                             RemoteAccessibilityService.instance?.showConsentCard()
                             Prefs.logEvent(
                                 this,
-                                "consenso chiesto: telefono in uso, scheda mostrata (comando ${cmd.type})"
+                                "consenso chiesto: telefono sbloccato con attivita' recente, scheda mostrata (comando ${cmd.type})"
                             )
                             Prefs.setStatus(this, "Consenso chiesto per il comando ${cmd.type}")
                         }
@@ -739,8 +753,11 @@ class PollService : Service() {
      * - antitocco FULL dall'inizio alla fine della sessione (Remote
      *   3.21: niente piu' alleggerimento a 15 minuti, direttiva di
      *   Nicola 2026-12-30 09:51);
-     * - uscita di Nicola (pulsante 3 s o swipe): userTookControl —
-     *   niente riarmo e niente blocco finale;
+     * - due uscite pillola registrate (pressione 3 s o swipe,
+     *   innesco in last_exit_kind): userTookControl — niente
+     *   riarmo e niente blocco finale (Remote 3.41 · S2: il campo
+     *   registra le uscite osservate dal sensore pillola, non
+     *   un'osservazione diretta della persona);
      * - a fine sessione, se Nicola non ha preso il controllo, il
      *   telefono si BLOCCA da solo: segnale di sessione terminata;
      * - Remote 3.37 (Nicola 2026-12-31 09:59): allo stop del lavoro
@@ -778,16 +795,21 @@ class PollService : Service() {
         // la PRIMA uscita in una sessione NON cede: maschera giu'
         // per la grazia (EXIT_YIELD_MS), poi riarmo e il collaudo
         // continua (la pillola dichiara l'attivita' in corso). La
-        // SECONDA uscita consecutiva CEDE la sessione a Nicola:
+        // SECONDA uscita consecutiva CEDE la sessione:
         // maschera giu' definitiva e niente blocco finale.
+        // Remote 3.41 · S2 — semantica del campo, esplicitata:
+        // userTookControl significa «due uscite pillola registrate
+        // (innesco in last_exit_kind)»: e' il conteggio di cio'
+        // che il sensore pillola ha osservato, NON un'osservazione
+        // diretta della persona che ha toccato.
         if (sessionActive && sessionStartAt > 0 &&
             svc.tapBlockUserDismissedAt >= sessionStartAt &&
             svc.tapBlockUserDismissedAt > lastExitHandledAt && !userTookControl
         ) {
             lastExitHandledAt = svc.tapBlockUserDismissedAt
-            nicolaExits++
+            pillExits++
             lastWantedBlockState = "OFF"
-            if (nicolaExits >= 2) {
+            if (pillExits >= 2) {
                 userTookControl = true
                 Prefs.clearAction(this)
                 Prefs.clearActivity(this)
@@ -890,7 +912,7 @@ class PollService : Service() {
         sessionStartAt = now
         userTookControl = false
         sessionHeld = false
-        nicolaExits = 0
+        pillExits = 0
         lastExitHandledAt = 0L
         yieldUntilMs = 0L
         manualOff = false
@@ -1454,7 +1476,16 @@ class PollService : Service() {
                     // Remote 3.27: chi sta operando (es. «Chat 6») —
                     // compare sulla pillola accanto a «Yoghi attivo».
                     // Non apre sessione: e' una targhetta, non un'azione.
-                    Prefs.setOperatorLabel(this, p.optString("text", ""))
+                    // Remote 3.41 · S2: il client operatore invia la
+                    // targhetta nella chiave «label», l'app leggeva
+                    // solo «text»: la risposta tornava «operatore:
+                    // «»» pur con la targhetta impostata altrove.
+                    // Ora si accettano entrambe le chiavi («text»
+                    // preferita) e la risposta riporta il valore
+                    // riletto da Prefs DOPO il salvataggio.
+                    val labelParam = p.optString("text", "")
+                        .ifEmpty { p.optString("label", "") }
+                    Prefs.setOperatorLabel(this, labelParam)
                     ExecResult(true, "operatore: «${Prefs.operatorLabel(this)}»", null, null)
                 }
                 "activity" -> {
@@ -1621,7 +1652,7 @@ class PollService : Service() {
         o.put("action_source", Prefs.actionSource(this))
         o.put("operator_label", Prefs.operatorLabel(this))
         o.put("activity_text", Prefs.activityText(this))
-        o.put("nicola_exits", nicolaExits)
+        o.put("pill_exits", pillExits)
         o.put("session_ceded", userTookControl)
         o.put("incall_active", RemoteAccessibilityService.instance?.incallWindowActive ?: false)
         o.put(
