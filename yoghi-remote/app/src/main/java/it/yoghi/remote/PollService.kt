@@ -252,6 +252,11 @@ class PollService : Service() {
     private var sessionActive: Boolean = false
     private var sessionStartAt: Long = 0L
     private var userTookControl: Boolean = false
+    // Remote 3.37 (Nicola 2026-12-31 09:59): tenuta di sessione —
+    // lavoro fermo in attesa del proprietario: maschera giu' subito
+    // (comando session_hold) e chiusura, formale o di sicurezza,
+    // SENZA blocco del telefono. Un comando vero la rilascia.
+    private var sessionHeld: Boolean = false
     // Remote 3.33: conteggio uscite di Nicola nella sessione,
     // istante dell'ultima uscita gia' gestita, fine della grazia
     // di riarmo dopo la prima uscita.
@@ -464,7 +469,13 @@ class PollService : Service() {
                 }
                 // Blocco tap automatico di sessione (Remote 3.12): a ogni
                 // giro si riconcilia lo stato voluto con quello reale.
-                reconcileSession(cmd?.type)
+                // Remote 3.37: session_end con lock=false e' un comando
+                // di servizio (rilascio senza blocco): la riconciliazione
+                // deve saperlo per non aprire una sessione solo per
+                // chiuderla.
+                val endNoLock = cmd?.type == "session_end" &&
+                    cmd?.params?.optBoolean("lock", true) == false
+                reconcileSession(cmd?.type, endNoLock)
                 if (cmd == null) {
                     Prefs.setStatus(
                         this,
@@ -641,18 +652,35 @@ class PollService : Service() {
      *   niente riarmo e niente blocco finale;
      * - a fine sessione, se Nicola non ha preso il controllo, il
      *   telefono si BLOCCA da solo: segnale di sessione terminata;
+     * - Remote 3.37 (Nicola 2026-12-31 09:59): allo stop del lavoro
+     *   il comando session_hold mette la sessione in TENUTA —
+     *   maschera giu' subito, chiusura (formale o di sicurezza)
+     *   senza blocco; session_end accetta {"lock": false} per il
+     *   rilascio esplicito senza blocco;
      * - mai sopra il keyguard: a telefono bloccato la finestra e'
      *   OFF e torna (nella fase corrente) allo sblocco — e' la
      *   correzione del rilievo R1, con errori ed eventi registrati.
      */
-    private fun reconcileSession(cmdType: String?) {
+    private fun reconcileSession(cmdType: String?, sessionEndNoLock: Boolean = false) {
         val now = System.currentTimeMillis()
+        // Comandi di servizio: non aprono sessione. Remote 3.37:
+        // anche session_hold e session_end con lock=false (il
+        // rilascio senza blocco non apre per poi chiudere).
         if (cmdType != null && cmdType != "status2" && cmdType != "lock" &&
             cmdType != "operator_label" && cmdType != "activity" &&
-            cmdType != "activity_clear"
+            cmdType != "activity_clear" && cmdType != "session_hold" &&
+            !(cmdType == "session_end" && sessionEndNoLock)
         ) {
             lastRealCommandAt = now
-            if (!sessionActive) openSession(now, "comando $cmdType")
+            if (!sessionActive) {
+                openSession(now, "comando $cmdType")
+            } else if (sessionHeld) {
+                // Remote 3.37: un comando vero su una sessione in
+                // tenuta significa lavoro ripreso — la tenuta cade
+                // e la maschera torna da regole di sessione.
+                sessionHeld = false
+                Prefs.logEvent(this, "lavoro ripreso: tenuta rilasciata")
+            }
         }
         val svc = RemoteAccessibilityService.instance ?: return
         // Remote 3.33 (Nicola 2026-12-30 16:13) — semantica uscite:
@@ -679,12 +707,27 @@ class PollService : Service() {
             }
         }
         if (sessionActive && now - lastRealCommandAt > SESSION_SAFETY_MS) {
-            closeSession("sicurezza: 30 min senza comandi")
+            // Remote 3.37: la sessione in tenuta e' «in attesa del
+            // proprietario» — anche la chiusura di sicurezza
+            // rilascia SENZA bloccare (il rilascio senza blocco
+            // governa tutto il periodo di tenuta).
+            if (sessionHeld) {
+                closeSession(
+                    "sicurezza: 30 min senza comandi (sessione in tenuta)",
+                    lockAllowed = false
+                )
+            } else {
+                closeSession("sicurezza: 30 min senza comandi")
+            }
             return
         }
         val want = when {
             !Prefs.isTapBlockEnabled(this) -> "OFF"
             manualOff -> "OFF"
+            // Remote 3.37: tenuta — maschera giu' come per manualOff,
+            // finche' dura (stato distinto: non tocca l'override
+            // operatore di unblock_taps).
+            sessionHeld -> "OFF"
             userTookControl -> "OFF"
             // Remote 3.33: chiamata in corso -> maschera giu', sempre.
             svc.incallWindowActive -> "OFF"
@@ -755,6 +798,7 @@ class PollService : Service() {
         sessionActive = true
         sessionStartAt = now
         userTookControl = false
+        sessionHeld = false
         nicolaExits = 0
         lastExitHandledAt = 0L
         yieldUntilMs = 0L
@@ -764,7 +808,10 @@ class PollService : Service() {
         Prefs.logEvent(this, "sessione aperta ($via)")
     }
 
-    private fun closeSession(reason: String) {
+    // Remote 3.37: lockAllowed=false e' il rilascio senza blocco —
+    // la sessione si chiude e il telefono resta sbloccato (casi:
+    // session_end {"lock": false}, tenuta scaduta in sicurezza).
+    private fun closeSession(reason: String, lockAllowed: Boolean = true) {
         // Remote 3.27: lo stato «azione richiesta» e' di sessione —
         // non sopravvive alla chiusura.
         Prefs.clearAction(this)
@@ -779,14 +826,23 @@ class PollService : Service() {
         Prefs.clearOperatorLabel(this)
         val svc = RemoteAccessibilityService.instance
         svc?.applyTapBlockState("OFF")
-        val lockIt = sessionActive && !userTookControl
+        val lockIt = lockAllowed && sessionActive && !userTookControl
+        // Remote 3.37: il rilascio esplicito senza blocco si
+        // dichiara nell'evento, per distinguerlo dalla cessione
+        // (che resta «blocco telefono=false» senza altra nota).
+        val lockNote = if (!lockAllowed && !userTookControl) {
+            "blocco telefono=false (rilascio senza blocco)"
+        } else {
+            "blocco telefono=$lockIt"
+        }
         sessionActive = false
         sessionStartAt = 0L
         userTookControl = false
+        sessionHeld = false
         manualOff = false
         manualBlockUntil = 0L
         lastWantedBlockState = "OFF"
-        Prefs.logEvent(this, "sessione chiusa ($reason); blocco telefono=$lockIt")
+        Prefs.logEvent(this, "sessione chiusa ($reason); $lockNote")
         if (lockIt) svc?.lockScreen()
     }
 
@@ -797,6 +853,7 @@ class PollService : Service() {
         sessionActive = false
         sessionStartAt = 0L
         userTookControl = false
+        sessionHeld = false
         manualOff = false
         manualBlockUntil = 0L
         lastWantedBlockState = "OFF"
@@ -979,6 +1036,30 @@ class PollService : Service() {
                         svc.screenshotBase64Reduced(), null
                     )
                 }
+                "session_hold" -> {
+                    // Remote 3.37 (Nicola 2026-12-31 09:59): stop del
+                    // lavoro con sessione ancora aperta — la maschera
+                    // scende SUBITO, in questo comando, non al giro
+                    // successivo di riconciliazione; la tenuta fa si'
+                    // che la chiusura, quando arriva, rilasci senza
+                    // bloccare. La sessione NON si chiude qui.
+                    if (sessionActive) {
+                        sessionHeld = true
+                        val shown = svc.applyTapBlockState("OFF")
+                        if (shown) lastWantedBlockState = "OFF"
+                        Prefs.logEvent(
+                            this,
+                            "lavoro fermo: maschera giu', sessione in attesa (chiusura senza blocco)"
+                        )
+                        ExecResult(
+                            true,
+                            "sessione in tenuta: maschera giu', chiusura senza blocco",
+                            null, null
+                        )
+                    } else {
+                        ExecResult(true, "nessuna sessione attiva: tenuta senza effetto", null, null)
+                    }
+                }
                 "session_start" -> {
                     if (!sessionActive) {
                         openSession(System.currentTimeMillis(), "session_start")
@@ -986,10 +1067,19 @@ class PollService : Service() {
                     ExecResult(true, "sessione attiva (inizio $sessionStartAt)", null, null)
                 }
                 "session_end" -> {
-                    closeSession("fine sessione richiesta dall'operatore")
+                    // Remote 3.37: parametro opzionale lock=false —
+                    // rilascio senza blocco (telefono in mano al
+                    // proprietario, lavoro fermo in attesa). Senza
+                    // parametro il comportamento e' quello di sempre.
+                    val lockAllowed = p.optBoolean("lock", true)
+                    closeSession("fine sessione richiesta dall'operatore", lockAllowed)
                     ExecResult(
                         true,
-                        "sessione chiusa: telefono bloccato (se Nicola non aveva il controllo)",
+                        if (lockAllowed) {
+                            "sessione chiusa: telefono bloccato (se Nicola non aveva il controllo)"
+                        } else {
+                            "sessione chiusa: telefono rilasciato senza blocco"
+                        },
                         null, null
                     )
                 }
@@ -1175,6 +1265,9 @@ class PollService : Service() {
                 (System.currentTimeMillis() - sessionStartAt) / 1000 else -1
         )
         o.put("user_took_control", userTookControl)
+        // Remote 3.37: tenuta di sessione (lavoro fermo in attesa,
+        // maschera giu', chiusura senza blocco).
+        o.put("session_held", sessionHeld)
         o.put("tap_block_state", RemoteAccessibilityService.instance?.tapBlockState ?: "OFF")
         // Remote 3.21: Display spento (impostazione e stato vivo).
         o.put("dark_screen_enabled", Prefs.isDarkScreenEnabled(this))
