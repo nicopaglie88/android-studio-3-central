@@ -1,39 +1,57 @@
 package it.evoluzione.evo4.data.remote
 
 /**
- * Canale «Aggiornamenti» via Worker — lotto 916 (E98, scheda n. 20
- * «APK Yoghi»; forma tecnica della linea registrata in FRONTI E98).
+ * Canale «Aggiornamenti» allineato al SISTEMA AGGIORNAMENTI UNICO
+ * (lotto 997, E127; regola di Nicola 2026-12-31: offerte nel
+ * manifesto + installazione silenziosa via Remote per TUTTE le app
+ * Yoghi). Sostituisce il canale del lotto 916 (E98), che leggeva la
+ * rotta dedicata mai attivata lato Worker e proponeva lo
+ * scaricamento dall'app con scheda installer: forme superate.
  *
- * L'app NON sfoglia Drive: chiede al Worker «evo-canale» di Nicola
- * l'ultima build pubblicata nella cartella Drive «APK Yoghi»:
- * GET https://evo-canale.nicopaglie.workers.dev/aggiornamenti/ultima-build
- * con header Authorization: Bearer <JWT utente>. Risposta attesa:
- * {"release": 1105, "fileName": "EVO4-1105.apk", "url": "https://…"}
- * (release anche come stringa; nome anche in «nome»; url facoltativo).
+ * La fonte viva e' il manifesto unico del Worker «evo-canale»:
+ * GET https://evo-canale.nicopaglie.workers.dev/aggiornamenti
+ * con header Authorization: Bearer <JWT utente>. Forma del
+ * manifesto (contratto verificato alla fonte): per ogni app una
+ * voce con «package» e gli oggetti «latest» (official) e
+ * «latest_candidate», ciascuno con version_code, version_name,
+ * url, sha256, state, published_at. Questa logica legge SOLO la
+ * voce del pacchetto EVO e SOLO il suo «latest» official —
+ * «latest_candidate» e' ignorato, come nel parser YOGHI.
  *
- * Stati ONESTI (mai esiti inventati):
- * - l'endpoint NON e' ancora attivo lato Worker (attuazione chat 2):
- *   oggi la rotta risponde col JSON di stato generico del Worker,
- *   senza dati di build → CHANNEL_NOT_ACTIVE dichiarato, MAI un
- *   «sei aggiornato» presunto da una risposta senza dati;
- * - UP_TO_DATE solo da una risposta VALIDA con release <= installata;
- * - UPDATE_AVAILABLE solo con release strettamente maggiore: il
- *   nome file deve essere coerente («EVO4-<release>.apk») e l'URL,
- *   se dichiarato, deve essere https; senza URL dichiarato il tasto
- *   di scaricamento non viene inventato (resta il nome del file).
- * Il JWT vive solo nell'header: mai in URL, log o testi di stato.
- * Logica pura; l'HTTP vero e' in [UpdateChannelHttpClient].
+ * Semantica del sistema unico, dichiarata nei testi di stato:
+ * - PARITA' (latest == installata): NESSUN INTERVENTO — a parita'
+ *   di versione il sistema non installa nulla;
+ * - latest > installata: offerta nel manifesto — l'installazione
+ *   e' SILENZIOSA e la fa il ponte YOGHI/Remote (download e
+ *   verifica sha lato Remote); da questa app non si scarica e non
+ *   si installa nulla; se l'app e' in primo piano l'installazione
+ *   parte quando esce dal primo piano (commit differito);
+ * - latest < installata: mai un downgrade proposto.
+ *
+ * Stati ONESTI (mai esiti inventati): un'offerta esiste solo da
+ * una riga manifesto valida — version_code > 0, url https e
+ * sha256 di 64 cifre hex (il manifesto pubblica solo righe con
+ * sha). Ogni altro corpo (stato generico del Worker, voce EVO
+ * assente, campi incoerenti) = nessuna offerta dichiarata, mai un
+ * «sei aggiornato» presunto. Il JWT vive solo nell'header: mai in
+ * URL, log o testi di stato. Logica pura; l'HTTP vero e' in
+ * [UpdateChannelHttpClient].
  */
 object UpdateChannelLogic {
 
-    const val LATEST_BUILD_ENDPOINT: String =
-        "https://evo-canale.nicopaglie.workers.dev/aggiornamenti/ultima-build"
+    const val MANIFEST_ENDPOINT: String =
+        "https://evo-canale.nicopaglie.workers.dev/aggiornamenti"
 
-    /** Ultima build dichiarata dal canale, gia' validata. */
+    /** Pacchetto di questa app nel manifesto unico. */
+    const val EVO_PACKAGE: String = "it.evoluzione.evo4"
+
+    /** Offerta EVO dichiarata dal manifesto (solo «latest» official, gia' validata). */
     data class LatestBuild(
         val release: Int,
         val fileName: String,
         val url: String?,
+        val versionName: String? = null,
+        val sha256: String? = null,
     )
 
     enum class ChannelStatus {
@@ -46,11 +64,7 @@ object UpdateChannelLogic {
         val status: ChannelStatus = ChannelStatus.NOT_CHECKED,
         val latest: LatestBuild? = null,
         val statusText: String = "Controllo aggiornamenti non ancora eseguito: usa «Controlla aggiornamenti».",
-    ) {
-        /** URL di scaricamento apribile: solo a aggiornamento disponibile con URL dichiarato. */
-        val downloadUrl: String?
-            get() = if (status == ChannelStatus.UPDATE_AVAILABLE) latest?.url else null
-    }
+    )
 
     /** Numero di release da un'etichetta «EVO4-<n>»; null = non leggibile, mai presunto. */
     fun parseReleaseLabel(label: String?): Int? {
@@ -62,7 +76,7 @@ object UpdateChannelLogic {
     fun expectedFileName(release: Int): String = "EVO4-$release.apk"
 
     /**
-     * Richiesta GET dell'ultima build, o null se il JWT manca
+     * Richiesta GET del manifesto unico, o null se il JWT manca
      * (nessuna richiesta parte senza sessione: NO_SESSION lato client).
      */
     fun buildRequest(jwt: String): NeonHttpRequest? {
@@ -70,7 +84,7 @@ object UpdateChannelLogic {
         if (token.isEmpty()) return null
         return NeonHttpRequest(
             method = "GET",
-            url = LATEST_BUILD_ENDPOINT,
+            url = MANIFEST_ENDPOINT,
             headers = linkedMapOf(
                 "Authorization" to "Bearer $token",
                 "Accept" to "application/json",
@@ -80,23 +94,42 @@ object UpdateChannelLogic {
     }
 
     /**
-     * Ultima build SOLO da una risposta 2xx con dati validi: release
-     * numerica > 0 (numero o stringa), nome file — se dichiarato —
-     * coerente con la release, URL — se dichiarato — https. Ogni
-     * altro corpo (stato generico del Worker, errori, campi mancanti
-     * o incoerenti) = null: il canale non ha dichiarato nessuna build.
+     * Offerta EVO SOLO dal manifesto unico: voce del pacchetto
+     * [EVO_PACKAGE], oggetto «latest» (official; «latest_candidate»
+     * ignorato), version_code > 0, url https presente e sha256 di
+     * 64 cifre hex. Ogni altro corpo = null: il manifesto non ha
+     * dichiarato nessuna offerta per EVO.
      */
-    fun parseLatestBuild(httpStatus: Int?, body: String?): LatestBuild? {
+    fun parseManifestLatest(httpStatus: Int?, body: String?): LatestBuild? {
         if (httpStatus == null || httpStatus !in 200..299) return null
         if (body.isNullOrBlank()) return null
-        val release = jsonFieldInt(body, "release") ?: return null
+        val pkgIdx = body.indexOf("\"$EVO_PACKAGE\"")
+        if (pkgIdx < 0) return null
+        val latestKey = "\"latest\""
+        val latestIdx = body.indexOf(latestKey, pkgIdx)
+        if (latestIdx < 0) return null
+        // Il segmento dell'oggetto «latest» si chiude dove inizia
+        // «latest_candidate» o la voce del pacchetto successivo.
+        var end = body.length
+        val candIdx = body.indexOf("\"latest_candidate\"", latestIdx + latestKey.length)
+        if (candIdx in (latestIdx + 1) until end) end = candIdx
+        val nextPkgIdx = body.indexOf("\"package\"", latestIdx + latestKey.length)
+        if (nextPkgIdx in (latestIdx + 1) until end) end = nextPkgIdx
+        val segment = body.substring(latestIdx, end)
+        val release = jsonFieldInt(segment, "version_code") ?: return null
         if (release <= 0) return null
-        val declaredName = (jsonFieldString(body, "fileName") ?: jsonFieldString(body, "nome"))
-            ?.trim()?.takeIf { it.isNotEmpty() }
-        if (declaredName != null && declaredName != expectedFileName(release)) return null
-        val url = jsonFieldString(body, "url")?.trim()?.takeIf { it.isNotEmpty() }
-        if (url != null && !url.startsWith("https://")) return null
-        return LatestBuild(release = release, fileName = declaredName ?: expectedFileName(release), url = url)
+        val url = jsonFieldString(segment, "url")?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        if (!url.startsWith("https://")) return null
+        val sha = jsonFieldString(segment, "sha256")?.trim()?.lowercase() ?: return null
+        if (!Regex("[0-9a-f]{64}").matches(sha)) return null
+        val versionName = jsonFieldString(segment, "version_name")?.trim()?.takeIf { it.isNotEmpty() }
+        return LatestBuild(
+            release = release,
+            fileName = expectedFileName(release),
+            url = url,
+            versionName = versionName,
+            sha256 = sha,
+        )
     }
 
     /** Stato canale da un esito di trasporto + release installata (null = non leggibile). */
@@ -115,27 +148,31 @@ object UpdateChannelLogic {
                 when {
                     latest == null -> UpdateChannelState(
                         status = ChannelStatus.CHANNEL_NOT_ACTIVE,
-                        statusText = "Canale aggiornamenti non ancora attivo: il server non ha dichiarato nessuna build. " +
-                            "Gli aggiornamenti restano quelli consegnati nella cartella «APK Yoghi» su Drive.",
+                        statusText = "Il manifesto unico non dichiara nessuna offerta per EVO: " +
+                            "nessun aggiornamento annunciato da questa lettura.",
                     )
                     installedRelease == null -> UpdateChannelState(
                         status = ChannelStatus.CHANNEL_NOT_ACTIVE,
                         latest = latest,
-                        statusText = "Il canale dichiara ${latest.fileName}, ma la release installata non è leggibile: confronto non possibile, mai presunto.",
+                        statusText = "Il manifesto dichiara ${latest.fileName}, ma la release installata non è leggibile: confronto non possibile, mai presunto.",
                     )
                     latest.release > installedRelease -> UpdateChannelState(
                         status = ChannelStatus.UPDATE_AVAILABLE,
                         latest = latest,
-                        statusText = if (latest.url != null) {
-                            "Aggiornamento disponibile: ${latest.fileName}. Scaricalo col tasto verde qui sotto."
-                        } else {
-                            "Aggiornamento disponibile: ${latest.fileName} nella cartella «APK Yoghi» su Drive (il canale non ha dichiarato il collegamento diretto)."
-                        },
+                        statusText = "Aggiornamento nel manifesto unico: ${latest.fileName} è l'ultima build pubblicata. " +
+                            "L'installazione è silenziosa e la fa il ponte YOGHI/Remote — da questa app non si scarica e non si installa nulla; " +
+                            "se l'app è in primo piano, l'installazione parte quando esce dal primo piano.",
+                    )
+                    latest.release == installedRelease -> UpdateChannelState(
+                        status = ChannelStatus.UP_TO_DATE,
+                        latest = latest,
+                        statusText = "Nessun intervento: la build nel manifesto unico è ${latest.fileName}, uguale a quella installata — " +
+                            "a parità di versione il sistema unico non installa nulla.",
                     )
                     else -> UpdateChannelState(
                         status = ChannelStatus.UP_TO_DATE,
                         latest = latest,
-                        statusText = "Nessun aggiornamento: l'ultima build dichiarata dal canale è EVO4-${latest.release}, quella installata è EVO4-$installedRelease.",
+                        statusText = "Nessun intervento: la build installata (EVO4-$installedRelease) è più recente dell'ultima nel manifesto unico (${latest.fileName}) — mai un downgrade proposto.",
                     )
                 }
             }
