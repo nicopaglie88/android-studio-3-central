@@ -700,10 +700,10 @@ class PollService : Service() {
                 userTookControl = true
                 Prefs.clearAction(this)
                 Prefs.clearActivity(this)
-                Prefs.logEvent(this, "seconda uscita di Nicola: sessione CEDUTA a lui (doppio sblocco)")
+                Prefs.logEvent(this, "seconda uscita registrata (innesco: ${svc.tapBlockExitKind}): sessione CEDUTA (doppio sblocco)")
             } else {
                 yieldUntilMs = now + EXIT_YIELD_MS
-                Prefs.logEvent(this, "prima uscita di Nicola: maschera giu' per ${EXIT_YIELD_MS / 1000} s, poi riarmo (collaudo non finito)")
+                Prefs.logEvent(this, "prima uscita registrata (innesco: ${svc.tapBlockExitKind}): maschera giu' per ${EXIT_YIELD_MS / 1000} s, poi riarmo (collaudo non finito)")
             }
         }
         if (sessionActive && now - lastRealCommandAt > SESSION_SAFETY_MS) {
@@ -1268,6 +1268,10 @@ class PollService : Service() {
         // Remote 3.37: tenuta di sessione (lavoro fermo in attesa,
         // maschera giu', chiusura senza blocco).
         o.put("session_held", sessionHeld)
+        // Remote 3.37: innesco dell'ultima uscita registrata dalla
+        // pillola — diagnostica grezza di attribuzione (l'evento
+        // NON dice piu' «di Nicola»: vedi tapBlockExitKind).
+        o.put("last_exit_kind", RemoteAccessibilityService.instance?.tapBlockExitKind ?: "")
         o.put("tap_block_state", RemoteAccessibilityService.instance?.tapBlockState ?: "OFF")
         // Remote 3.21: Display spento (impostazione e stato vivo).
         o.put("dark_screen_enabled", Prefs.isDarkScreenEnabled(this))

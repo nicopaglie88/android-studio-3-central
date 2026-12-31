@@ -43,7 +43,7 @@ class RemoteAccessibilityService : AccessibilityService() {
         @Volatile
         var instance: RemoteAccessibilityService? = null
 
-        // Durata della sbirciata di Nicola sulla pillola (Remote 3.28).
+        // Durata della sbirciata sulla pillola (Remote 3.28).
         const val PEEK_MS = 10_000L
 
         // Pacchetti della schermata di chiamata in corso (Remote
@@ -102,13 +102,26 @@ class RemoteAccessibilityService : AccessibilityService() {
     private val mainHandler = Handler(Looper.getMainLooper())
 
     /**
-     * Remote 3.12: istante dell'ultima uscita di Nicola dal blocco tap
-     * con la pressione lunga 3 s (0 = mai). PollService lo legge per NON
-     * riarmare il blocco automatico nella stessa sessione: l'uscita di
-     * Nicola vince sempre.
+     * Remote 3.12: istante dell'ultima uscita registrata dal blocco
+     * tap (0 = mai). PollService lo legge per NON riarmare il blocco
+     * automatico nella stessa sessione: l'uscita registrata vince
+     * sempre.
      */
     @Volatile
     var tapBlockUserDismissedAt: Long = 0L
+        private set
+
+    /**
+     * Remote 3.37: tipo di innesco dell'ultima uscita registrata
+     * («pressione 3 s» oppure «swipe dx=<px> dt=<ms>»; "" = mai).
+     * Le etichette degli eventi NON attribuiscono piu' il tocco a
+     * Nicola: tocchi iniettati o di sistema sulla pillola generano
+     * gli stessi eventi (rilievo di Nicola 2026-12-31 10:00).
+     * L'innesco registrato e' il dato grezzo per attribuire in
+     * futuro, non un'attribuzione gia' fatta.
+     */
+    @Volatile
+    var tapBlockExitKind: String = ""
         private set
 
     /**
@@ -280,14 +293,18 @@ class RemoteAccessibilityService : AccessibilityService() {
         darkShiftTicks = 0
     }
 
-    // Uscita di Nicola (pulsante 3 s o swipe): registra e toglie subito.
-    private fun userExitOnMain() {
+    // Uscita dalla pillola (pressione 3 s o swipe): registra
+    // istante e innesco e toglie subito. Etichetta neutra
+    // (Remote 3.37): il tocco puo' essere iniettato o di sistema,
+    // non e' detto che sia la mano di Nicola.
+    private fun userExitOnMain(kind: String) {
         // Remote 3.33: azione e attivita' NON decadono piu' qui —
         // la prima uscita non e' piu' una cessione (PollService la
         // conta e riarma; la pillola deve continuare a dichiarare
         // il collaudo non finito). Decadono alla cessione vera
         // (seconda uscita) o alla chiusura sessione, lato PollService.
         tapBlockUserDismissedAt = System.currentTimeMillis()
+        tapBlockExitKind = kind
         removeBlockWindowOnMain()
         tapBlockState = "OFF"
     }
@@ -386,7 +403,7 @@ class RemoteAccessibilityService : AccessibilityService() {
     }
 
     /**
-     * Uscita di Nicola DALLA PILLOLA (Remote 3.18): pressione lunga
+     * Uscita DALLA PILLOLA (Remote 3.18): pressione lunga
      * 3 s sulla pillola (il riempimento verde avanza) oppure
      * scorrimento sinistra -> destra rapido sulla pillola. Stesse
      * azioni della 3.13 (pulsante + fascia), trasferite nella
@@ -397,7 +414,7 @@ class RemoteAccessibilityService : AccessibilityService() {
         var downX = 0f
         var downAt = 0L
         var holding = false
-        val release = Runnable { userExitOnMain() }
+        val release = Runnable { userExitOnMain("pressione 3 s") }
         val fillStep = object : Runnable {
             override fun run() {
                 if (!holding) return
@@ -441,7 +458,7 @@ class RemoteAccessibilityService : AccessibilityService() {
                     // 08:18: «lo swipe non funziona» — 40% in 800 ms
                     // era troppo fiscale): 25% della pillola in 1200 ms.
                     if (dx >= pill.width * 0.25f && dt <= 1200) {
-                        userExitOnMain()
+                        userExitOnMain("swipe dx=${dx.toInt()} dt=$dt")
                     } else if (dt < 350 && kotlin.math.abs(dx) < dpI(24)) {
                         // Remote 3.28: tocco breve e quasi fermo =
                         // sbirciata (solo a Display spento; fuori
@@ -600,16 +617,19 @@ class RemoteAccessibilityService : AccessibilityService() {
     }
 
     /**
-     * Sbirciata di Nicola (Remote 3.28): a Display spento, un tocco
-     * breve sulla pillola solleva il nero per PEEK_MS (10 s) e poi
-     * il nero torna da solo — Nicola vede cosa succede e se Yoghi
-     * sta lavorando, senza uscire dalla sessione. Fuori dal nero
-     * non fa nulla. Registrata in scatola nera.
+     * Sbirciata (Remote 3.28): a Display spento, un tocco breve
+     * sulla pillola solleva il nero per PEEK_MS (10 s) e poi il
+     * nero torna da solo — chi guarda vede cosa succede e se
+     * Yoghi sta lavorando, senza uscire dalla sessione. Fuori
+     * dal nero non fa nulla. Registrata in scatola nera con
+     * etichetta neutra (Remote 3.37): anche la sbirciata puo'
+     * scattare per un tocco iniettato o di sistema, non solo
+     * per un dito di Nicola.
      */
     fun requestPeek() {
         if (!darkMode) return
         peekUntilMs = System.currentTimeMillis() + PEEK_MS
-        Prefs.logEvent(this, "sbirciata di Nicola: nero sollevato per 10 s")
+        Prefs.logEvent(this, "sbirciata: nero sollevato per 10 s")
     }
 
     /**
