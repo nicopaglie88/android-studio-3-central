@@ -1,7 +1,7 @@
 package it.evoluzione.evo4.ui.home
 
-/** Superficie che chiede il pannello ℹ (lotto 990, Coppia B · B1; ALLENAMENTO/DIARIO dal lotto 991, B2; ALTRO dal lotto 992, Coppia C · C1). */
-enum class InfoSurface { DASHBOARD, OGGI, ALLENAMENTO, DIARIO, ALTRO }
+/** Superficie che chiede il pannello ℹ (lotto 990, Coppia B · B1; ALLENAMENTO/DIARIO dal lotto 991, B2; ALTRO dal lotto 992, Coppia C · C1; IMPOSTAZIONI dal lotto 993, Coppia C · C2). */
+enum class InfoSurface { DASHBOARD, OGGI, ALLENAMENTO, DIARIO, ALTRO, IMPOSTAZIONI }
 
 /**
  * Pattern ℹ (lotto 990, Serie 2 · Coppia B · B1 — scheda C/P:
@@ -46,6 +46,8 @@ object InfoPanelLogic {
             "Cosa non vedi qui: l'inserimento si fa nella chat collegata (card sopra i pasti); i numeri di sintesi stanno nella Dashboard; la linea del giorno sta in Oggi."
         InfoSurface.ALTRO ->
             "Cosa non vedi qui: i numeri del giorno stanno in Dashboard e Oggi; il dettaglio tecnico sta in Diagnostica, dentro «Strumenti e diagnostica»; lo stato delle fonti sta in Evoluzione."
+        InfoSurface.IMPOSTAZIONI ->
+            "Cosa non vedi qui: i numeri che questi obiettivi alimentano stanno in Dashboard e nel Diario; lo stato delle fonti sta in Evoluzione; il dettaglio dei gruppi sta nell'area tecnica di questa pagina."
     }
 
     /** Riga tempi condivisa: orario ignoto = assenza dichiarata, mai inventata. */
@@ -105,6 +107,23 @@ object InfoPanelLogic {
         lines += "Allarmi: nessun allarme proprio di questa pagina — lo stato dei canali sta nel pannello ℹ della Dashboard."
         lines += timeLine(lastUpdateText)
         lines += hiddenHereLines(InfoSurface.ALTRO)
+        return lines
+    }
+
+    /**
+     * Lotto 993 (Coppia C · C2): righe del pannello ℹ di
+     * Impostazioni. Fonti dichiarate della superficie (obiettivi,
+     * profilo e macro salvati su questo dispositivo; chiave Gemini
+     * che resta solo sul telefono); Impostazioni non ha allarmi
+     * propri — lo stato dei canali sta nel pannello ℹ della
+     * Dashboard, dichiarato qui; tempi con assenza dichiarata.
+     */
+    fun settingsPanelLines(lastUpdateText: String?): List<String> {
+        val lines = mutableListOf<String>()
+        lines += "Fonti: obiettivi, profilo e macro salvati su questo dispositivo · chiave Gemini che resta solo su questo telefono."
+        lines += "Allarmi: nessun allarme proprio di questa pagina — lo stato dei canali sta nel pannello ℹ della Dashboard."
+        lines += timeLine(lastUpdateText)
+        lines += hiddenHereLines(InfoSurface.IMPOSTAZIONI)
         return lines
     }
 

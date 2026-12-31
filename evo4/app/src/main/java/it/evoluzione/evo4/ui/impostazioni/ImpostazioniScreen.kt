@@ -19,6 +19,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import it.evoluzione.evo4.ui.home.InfoPanelButton
+import it.evoluzione.evo4.ui.home.InfoPanelLogic
+import it.evoluzione.evo4.ui.home.InfoPanelView
 import it.evoluzione.evo4.ui.theme.AppDensity
 import it.evoluzione.evo4.ui.theme.EvoTokens
 import it.evoluzione.evo4.ui.theme.SaveActionButton
@@ -86,8 +89,17 @@ fun ImpostazioniScreen(
         ) {
             Text("‹ Indietro", style = MaterialTheme.typography.labelLarge, color = EvoTokens.Primary,
                 modifier = Modifier.clickable { onBack() })
-            Text("Impostazioni", style = MaterialTheme.typography.headlineSmall,
-                color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
+            // Lotto 993 (Coppia C · C2, pattern ℹ): pannello chiuso
+            // di default, superficie InfoSurface.IMPOSTAZIONI.
+            var showInfo by remember { mutableStateOf(false) }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                Text("Impostazioni", style = MaterialTheme.typography.headlineSmall,
+                    color = EvoTokens.Silver, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                InfoPanelButton(showInfo) { showInfo = !showInfo }
+            }
+            if (showInfo) {
+                InfoPanelView(InfoPanelLogic.settingsPanelLines(null))
+            }
             // Lotto 784 (E56, quadro C.4): la scheda-riepilogo in sola
             // lettura e' stata RIMOSSA (dichiarato R19): ripeteva passi,
             // allenamenti, peso e macro gia' visibili nei campi
