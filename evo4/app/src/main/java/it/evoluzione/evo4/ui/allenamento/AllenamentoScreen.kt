@@ -27,6 +27,9 @@ import androidx.compose.ui.unit.sp
 import it.evoluzione.evo4.ui.theme.AppDensity
 import it.evoluzione.evo4.ui.theme.EvoTokens
 import it.evoluzione.evo4.ui.pageEntryMotion
+import it.evoluzione.evo4.ui.home.InfoPanelButton
+import it.evoluzione.evo4.ui.home.InfoPanelLogic
+import it.evoluzione.evo4.ui.home.InfoPanelView
 
 /**
  * Pagina Allenamento «Palestra» (lotto 607, disegno approvato da Nicola
@@ -78,8 +81,19 @@ fun AllenamentoScreen(
         ) {
             Text("‹ Indietro", style = MaterialTheme.typography.labelLarge.copy(fontSize = AppDensity.BACK_LABEL_SP.sp), color = EvoTokens.Primary,
                 fontWeight = FontWeight.Bold, modifier = Modifier.clickable { onBack() })
-            Text("Allenamento", style = MaterialTheme.typography.headlineSmall.copy(fontSize = AppDensity.SCREEN_TITLE_SP.sp),
-                color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
+            // Lotto 991 (Coppia B · B2, pattern ℹ, superficie
+            // InfoSurface.ALLENAMENTO): pannello chiuso di default;
+            // lo stato del monitoraggio (monitorStatus, mai reso in
+            // facciata) vive solo nel pannello.
+            var showInfo by remember { mutableStateOf(false) }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                Text("Allenamento", style = MaterialTheme.typography.headlineSmall.copy(fontSize = AppDensity.SCREEN_TITLE_SP.sp),
+                    color = EvoTokens.Silver, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                InfoPanelButton(showInfo) { showInfo = !showInfo }
+            }
+            if (showInfo) {
+                InfoPanelView(InfoPanelLogic.trainingPanelLines(monitorStatus, null))
+            }
             // Lotto 729 (E40-b): le sezioni secondarie (altre giornate,
             // ultime sedute) stanno dietro «Altro ›» in fondo (la
             // gestione schede e' diretta sotto i quadrati, lotto 973):

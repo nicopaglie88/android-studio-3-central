@@ -1,7 +1,7 @@
 package it.evoluzione.evo4.ui.home
 
-/** Superficie che chiede il pannello ℹ (lotto 990, Coppia B · B1). */
-enum class InfoSurface { DASHBOARD, OGGI }
+/** Superficie che chiede il pannello ℹ (lotto 990, Coppia B · B1; ALLENAMENTO/DIARIO dal lotto 991, B2). */
+enum class InfoSurface { DASHBOARD, OGGI, ALLENAMENTO, DIARIO }
 
 /**
  * Pattern ℹ (lotto 990, Serie 2 · Coppia B · B1 — scheda C/P:
@@ -40,6 +40,53 @@ object InfoPanelLogic {
             "Cosa non vedi qui: i macro stanno nel Diario; il dettaglio di ogni numero sta dietro il tap sulla sua scheda; la linea del giorno sta in Oggi."
         InfoSurface.OGGI ->
             "Cosa non vedi qui: i numeri di sintesi stanno nella Dashboard; il dettaglio di un evento sta dietro il tap sulla sua riga, dove attivo."
+        InfoSurface.ALLENAMENTO ->
+            "Cosa non vedi qui: i numeri di sintesi stanno nella Dashboard; i pasti stanno nel Diario; la gestione completa delle schede sta nella sua pagina."
+        InfoSurface.DIARIO ->
+            "Cosa non vedi qui: l'inserimento si fa nella chat collegata (card sopra i pasti); i numeri di sintesi stanno nella Dashboard; la linea del giorno sta in Oggi."
+    }
+
+    /** Riga tempi condivisa: orario ignoto = assenza dichiarata, mai inventata. */
+    private fun timeLine(lastUpdateText: String?): String {
+        val time = lastUpdateText?.takeIf { it.isNotBlank() }
+        return if (time != null) "Tempi: ultimo aggiornamento $time." else "Tempi: ultimo aggiornamento non ancora noto."
+    }
+
+    /**
+     * Lotto 991 (Coppia B · B2): righe del pannello ℹ di
+     * Allenamento. Fonti dichiarate della superficie (schede e
+     * sedute in app/Neon, attività e battito dai canali
+     * Health/Fitbit Air, riconciliazione del Worker); l'allarme è
+     * lo stato del monitoraggio sessioni (monitorStatus, parametro
+     * esistente mai reso in facciata — SPOSTATO dichiarato nel
+     * manifesto 991: vive solo qui); assenza = dichiarata.
+     */
+    fun trainingPanelLines(monitorStatus: String?, lastUpdateText: String?): List<String> {
+        val lines = mutableListOf<String>()
+        lines += "Fonti: schede e sedute salvate in app e su Neon · attività e battito dai canali Health (Fitbit Air) · riconciliazione dal Worker (session_matches)."
+        val monitor = monitorStatus?.takeIf { it.isNotBlank() }
+        lines += if (monitor != null) "Allarmi: monitoraggio sessioni — $monitor."
+            else "Allarmi: stato del monitoraggio non ancora noto."
+        lines += timeLine(lastUpdateText)
+        lines += hiddenHereLines(InfoSurface.ALLENAMENTO)
+        return lines
+    }
+
+    /**
+     * Lotto 991 (Coppia B · B2): righe del pannello ℹ del Diario.
+     * Fonti dichiarate della superficie (pasti dalla chat di
+     * inserimento collegata via Neon, obiettivo dai macro di
+     * Nicola a fattori Atwater, presunte dal motore EVO); il
+     * Diario non ha allarmi propri — lo stato dei canali sta nel
+     * pannello ℹ della Dashboard, dichiarato qui.
+     */
+    fun diaryPanelLines(lastUpdateText: String?): List<String> {
+        val lines = mutableListOf<String>()
+        lines += "Fonti: pasti dalla chat di inserimento collegata, sincronizzati via Neon · obiettivo dai tuoi macro (Atwater) · presunte dal motore EVO."
+        lines += "Allarmi: nessun allarme proprio di questa pagina — lo stato dei canali sta nel pannello ℹ della Dashboard."
+        lines += timeLine(lastUpdateText)
+        lines += hiddenHereLines(InfoSurface.DIARIO)
+        return lines
     }
 
     /**
@@ -59,8 +106,7 @@ object InfoPanelLogic {
             }
             lines += alarmText(dashboard.zeppFresh, dashboard.healthFresh)
         }
-        val time = lastUpdateText?.takeIf { it.isNotBlank() }
-        lines += if (time != null) "Tempi: ultimo aggiornamento $time." else "Tempi: ultimo aggiornamento non ancora noto."
+        lines += timeLine(lastUpdateText)
         lines += hiddenHereLines(surface)
         return lines
     }

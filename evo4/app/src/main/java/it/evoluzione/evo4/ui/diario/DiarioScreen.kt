@@ -21,6 +21,9 @@ import it.evoluzione.evo4.ui.theme.EvoTokens
 import it.evoluzione.evo4.ui.pageEntryMotion
 import it.evoluzione.evo4.ui.home.barFraction
 import it.evoluzione.evo4.ui.home.fmtIntIT
+import it.evoluzione.evo4.ui.home.InfoPanelButton
+import it.evoluzione.evo4.ui.home.InfoPanelLogic
+import it.evoluzione.evo4.ui.home.InfoPanelView
 
 /**
  * Diario — SOLA LETTURA (lotto 826, E76, cambio programma di Nicola
@@ -86,8 +89,17 @@ fun DiarioScreen(
         ) {
             Text("‹ Indietro", style = MaterialTheme.typography.labelLarge, color = EvoTokens.Primary,
                 fontWeight = FontWeight.Bold, modifier = Modifier.clickable { onBack() })
-            Text("Oggi · ${state.calorieGoalText}", style = MaterialTheme.typography.headlineSmall,
-                color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
+            // Lotto 991 (Coppia B · B2, pattern ℹ): pannello chiuso
+            // di default, superficie InfoSurface.DIARIO.
+            var showInfo by remember { mutableStateOf(false) }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                Text("Oggi · ${state.calorieGoalText}", style = MaterialTheme.typography.headlineSmall,
+                    color = EvoTokens.Silver, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                InfoPanelButton(showInfo) { showInfo = !showInfo }
+            }
+            if (showInfo) {
+                InfoPanelView(InfoPanelLogic.diaryPanelLines(null))
+            }
             state.residualText?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = EvoTokens.SilverDim) }
             // Lotto 886 (scheda n. 2, mockup 37): TESTA DINAMICA —
             // avanzamento della giornata dal riepilogo unico (885).
