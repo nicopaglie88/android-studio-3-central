@@ -652,22 +652,28 @@ fun AllenamentoScreen(
             // Lotto 974 (scheda n. 33): il riepilogo «Ultime sedute»
             // segue il tipo selezionato — in Pesi solo le sedute
             // Pesi, in Cardio solo le Cardio, in Camminata solo le
-            // Camminata (funzioni pure recentPesiForTipo /
-            // recentActivityForTipo in AllenamentoLogic).
-            val recentPesiTipo = recentPesiForTipo(state.recentCompleted, selectedTipo)
-            val recentActivityTipo = recentActivityForTipo(state.recentActivity, selectedTipo)
-            if (showMore && (recentPesiTipo.isNotEmpty() || recentActivityTipo.isNotEmpty())) {
+            // Camminata. Lotto 986 (E111/T6-46): la separazione per
+            // tipo e' ora un FILTRO sulla derivazione UNICA
+            // recentUnifiedRows (ordine per istante di fine reale,
+            // un solo tetto complessivo): non piu' due liste rese
+            // in blocco (funzioni pure in AllenamentoLogic).
+            val recentUnifiedTipo = recentUnifiedForTipo(
+                recentUnifiedRows(state.recentCompleted, state.recentActivity), selectedTipo)
+            if (showMore && recentUnifiedTipo.isNotEmpty()) {
                 Text("Ultime sedute", style = MaterialTheme.typography.titleMedium.copy(fontSize = AppDensity.ENTRY_TITLE_SP.sp),
                     color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
-                recentPesiTipo.forEach { row ->
-                    SessionCard(row, row.session.sessionDate, EvoTokens.Silver,
-                        onClick = { onOpenSession(row.session.id) },
-                        onLongClick = { pendingDeleteRow = row })
-                }
-                recentActivityTipo.forEach { row ->
-                    RecentActivityCard(row,
-                        onClick = { state.onOpenActivity?.invoke(row.merged) },
-                        onLongClick = { pendingDeleteActivity = row })
+                recentUnifiedTipo.forEach { row ->
+                    val pesiRow = row.pesi
+                    val activityRow = row.activity
+                    if (pesiRow != null) {
+                        SessionCard(pesiRow, pesiRow.session.sessionDate, EvoTokens.Silver,
+                            onClick = { onOpenSession(pesiRow.session.id) },
+                            onLongClick = { pendingDeleteRow = pesiRow })
+                    } else if (activityRow != null) {
+                        RecentActivityCard(activityRow,
+                            onClick = { state.onOpenActivity?.invoke(activityRow.merged) },
+                            onLongClick = { pendingDeleteActivity = activityRow })
+                    }
                 }
             }
             // Lotto 729 (E40-b): UNA voce «Altro ›» in fondo apre le

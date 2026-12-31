@@ -338,18 +338,62 @@ data class RecentActivityRow(
 )
 
 /**
- * Lotto 974 (scheda n. 33): il riepilogo «Ultime sedute» in
- * Allenamento segue il tipo selezionato — in Pesi solo Pesi, in
- * Cardio solo Cardio, in Camminata solo Camminata. Righe Pesi
- * (Room): visibili SOLO col tipo Pesi. Righe attivita' (registro
- * sessioni): solo quelle del tipo chiesto (per PESI = nessuna,
- * le Pesi hanno la loro derivazione Room).
+ * Lotto 986 (E111/T6-46): riga della derivazione UNICA di «Ultime
+ * sedute» — esattamente una sorgente valorizzata (Pesi Room oppure
+ * attivita' del registro sessioni), con l'istante di FINE reale
+ * usato per l'ordine comune. Sostituisce le due derivazioni a
+ * blocchi dei lotti 908/974 (recentPesiForTipo/recentActivityForTipo,
+ * rimosse): la sezione mostrava le liste in blocco, senza ordine di
+ * recenza comune ne' tetto complessivo, e la Pesi del 29/12 restava
+ * fuori (riprova chat 6 sulla 1170).
  */
-fun recentPesiForTipo(rows: List<SessionRow>, tipo: ManualSessionType): List<SessionRow> =
-    if (tipo == ManualSessionType.PESI) rows else emptyList()
+data class RecentUnifiedRow(
+    val endSec: Long,
+    val pesi: SessionRow? = null,
+    val activity: RecentActivityRow? = null,
+) {
+    val type: ManualSessionType get() = if (pesi != null) ManualSessionType.PESI else activity!!.type
+}
 
-fun recentActivityForTipo(rows: List<RecentActivityRow>, tipo: ManualSessionType): List<RecentActivityRow> =
-    if (tipo == ManualSessionType.PESI) emptyList() else rows.filter { it.type == tipo }
+/** Istante di fine (epoch sec) di una seduta Pesi: endedAt ISO,
+ *  ripiego startedAt, ripiego sessionDate a fine giornata
+ *  Europe/Rome — mai un istante inventato fuori dal giorno vero. */
+fun pesiEndEpochSec(s: WorkoutSessionRecord): Long {
+    val iso = s.endedAt ?: s.startedAt
+    if (iso != null) {
+        runCatching { return java.time.Instant.parse(iso).epochSecond }
+    }
+    return java.time.LocalDate.parse(s.sessionDate)
+        .atTime(23, 59, 59)
+        .atZone(java.time.ZoneId.of("Europe/Rome"))
+        .toEpochSecond()
+}
+
+/**
+ * Lotto 986 (E111/T6-46): derivazione unica di «Ultime sedute» —
+ * fusione delle due liste, ordine per istante di fine reale
+ * decrescente (a pari istante ordine stabile: Pesi prima delle
+ * attivita'), UN tetto complessivo [limit] (default 6, la
+ * dimensione osservata della sezione nel rilievo). I pool di
+ * ingresso restano le derivazioni esistenti (max 5 per tipo).
+ */
+fun recentUnifiedRows(
+    pesi: List<SessionRow>,
+    activity: List<RecentActivityRow>,
+    limit: Int = 6,
+): List<RecentUnifiedRow> =
+    (pesi.map { RecentUnifiedRow(pesiEndEpochSec(it.session), pesi = it) } +
+        activity.map { RecentUnifiedRow(it.merged.endSec, activity = it) })
+        .sortedByDescending { it.endSec }
+        .take(limit)
+
+/**
+ * Lotto 986 (scheda n. 33 / E116, ex lotto 974): la separazione per
+ * tipo resta, come FILTRO sulla derivazione unica — in Pesi solo
+ * Pesi, in Cardio solo Cardio, in Camminata solo Camminata.
+ */
+fun recentUnifiedForTipo(rows: List<RecentUnifiedRow>, tipo: ManualSessionType): List<RecentUnifiedRow> =
+    rows.filter { it.type == tipo }
 
 private fun hhmmRomeOf(sec: Long): String =
     java.time.Instant.ofEpochSecond(sec)
