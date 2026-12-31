@@ -601,7 +601,13 @@ private fun YoghiApp(
                 )
                 Schermata.SVILUPPATORE -> SchermataSviluppatore(
                     istantanea = it.yoghi.control.core.DevLogic.Istantanea(
-                        appVersione = "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
+                        // Versione dal PackageManager (come in
+                        // Impostazioni): BuildConfig non e generata in
+                        // questo progetto (CI run 52920922479, unresolved).
+                        appVersione = runCatching {
+                            val pi = context.packageManager.getPackageInfo(context.packageName, 0)
+                            "${pi.versionName ?: "?"} (${pi.longVersionCode})"
+                        }.getOrDefault("non leggibile"),
                         generataAtEpochMs = System.currentTimeMillis(),
                         manifesto = dati?.manifesto,
                         presidi = dati?.presidi,
