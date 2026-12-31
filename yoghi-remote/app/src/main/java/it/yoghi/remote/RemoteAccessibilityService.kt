@@ -939,6 +939,24 @@ class RemoteAccessibilityService : AccessibilityService() {
             }
             pill.isClickable = true
             pill.contentDescription = "Telefono pronto"
+            // Remote 3.40 (Nicola 2026-12-31 10:54): barra di
+            // caricamento della pressione, come il riempimento
+            // dell'uscita sulla pillola di sessione (buildPill +
+            // attachPillExit): un figlio «fill» sotto la riga,
+            // 0x0 a riposo (mai MATCH_PARENT: lezione banda 3.20),
+            // che durante la pressione si allarga in proporzione
+            // a tempo trascorso/soglia. Stesso disegno del
+            // riempimento di sessione (alpha 90, raggio 24), nel
+            // colore di questa pillola: ambra come il punto
+            // (convenzione 3.27, «serve il proprietario»).
+            val fill = View(this).apply {
+                background = GradientDrawable().apply {
+                    setColor(Color.argb(90, 245, 176, 65))
+                    cornerRadius = dpF(24f)
+                }
+                visibility = View.INVISIBLE
+            }
+            pill.addView(fill, FrameLayout.LayoutParams(0, 0))
             // Remote 3.39 (Nicola 2026-12-31 10:39): attivazione
             // SOLO con pressione lunga >= WAITING_PILL_PRESS_MS,
             // misurata DOWN->UP come nelle uscite della pillola
@@ -949,15 +967,45 @@ class RemoteAccessibilityService : AccessibilityService() {
             // (click_node) NON deve attivare — serve il dito, o
             // uno swipe stazionario di pari durata.
             var pillDownAt = 0L
+            var pillHolding = false
+            // Passo di riempimento della barra (Remote 3.40):
+            // stesso ciclo di attachPillExit — ogni 50 ms la
+            // larghezza segue la frazione tempo/soglia; a soglia
+            // la barra resta piena fino al rilascio.
+            val fillStep = object : Runnable {
+                override fun run() {
+                    if (!pillHolding || pillDownAt <= 0L) return
+                    val frac = ((System.currentTimeMillis() - pillDownAt) /
+                        WAITING_PILL_PRESS_MS.toFloat()).coerceIn(0f, 1f)
+                    fill.visibility = View.VISIBLE
+                    val lp = fill.layoutParams
+                    lp.width = (pill.width * frac).toInt()
+                    lp.height = pill.height
+                    fill.layoutParams = lp
+                    if (frac < 1f) mainHandler.postDelayed(this, 50)
+                }
+            }
+            fun resetFill() {
+                fill.visibility = View.INVISIBLE
+                val lp = fill.layoutParams
+                lp.width = 0
+                lp.height = 0
+                fill.layoutParams = lp
+            }
             pill.setOnTouchListener { _, ev ->
                 when (ev.action) {
                     android.view.MotionEvent.ACTION_DOWN -> {
                         pillDownAt = System.currentTimeMillis()
+                        pillHolding = true
+                        mainHandler.post(fillStep)
                         true
                     }
                     android.view.MotionEvent.ACTION_UP -> {
                         val down = pillDownAt
                         pillDownAt = 0L
+                        pillHolding = false
+                        mainHandler.removeCallbacks(fillStep)
+                        resetFill()
                         if (down > 0L) {
                             val dt = System.currentTimeMillis() - down
                             if (dt >= WAITING_PILL_PRESS_MS) {
@@ -976,6 +1024,9 @@ class RemoteAccessibilityService : AccessibilityService() {
                     }
                     android.view.MotionEvent.ACTION_CANCEL -> {
                         pillDownAt = 0L
+                        pillHolding = false
+                        mainHandler.removeCallbacks(fillStep)
+                        resetFill()
                         true
                     }
                     else -> true
@@ -1001,6 +1052,16 @@ class RemoteAccessibilityService : AccessibilityService() {
                 typeface = android.graphics.Typeface.DEFAULT_BOLD
                 setTextColor(Color.WHITE)
                 isSingleLine = true
+                // Remote 3.40 (Nicola 2026-12-31 10:54): la
+                // scritta SCORRE come il titolo della pillola di
+                // sessione (buildPill): stesso marquee —
+                // ellipsize MARQUEE, ripetizione infinita, vista
+                // selezionata — e stesso tetto di larghezza
+                // (80% dello schermo).
+                ellipsize = android.text.TextUtils.TruncateAt.MARQUEE
+                marqueeRepeatLimit = -1
+                setSelected(true)
+                maxWidth = (resources.displayMetrics.widthPixels * 0.80f).toInt()
             }
             row.addView(label)
             pill.addView(row, FrameLayout.LayoutParams(

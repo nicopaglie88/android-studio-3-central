@@ -8,8 +8,8 @@ android {
         applicationId = "it.yoghi.remote"
         minSdk = 30
         targetSdk = 36
-        versionCode = 41
-        versionName = "3.39"
+        versionCode = 42
+        versionName = "3.40"
     }
     buildFeatures {
         aidl = true
