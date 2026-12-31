@@ -90,7 +90,7 @@ fun rendimentoDayLine(d: RendimentoDayInput): String {
     val label = try {
         java.time.LocalDate.parse(d.dateIso)
             .format(java.time.format.DateTimeFormatter.ofPattern("d MMM", java.util.Locale.ITALIAN))
-    } catch (e: Exception) { d.dateIso }
+    } catch (e: java.time.format.DateTimeParseException) { d.dateIso }
     val proj = d.projectedKcal
     return if (proj == null || proj <= 0.0)
         "$label · assunte ${fmtIntIT(d.intakeKcal)} · presunte N/D"
