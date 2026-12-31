@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- L-ICONA: sfondo dell'adaptive icon — blu notte dell'immagine
+         (orso al computer), coerente col tema scuro dell'app. -->
+    <color name="ic_launcher_background">#0A1E33</color>
+</resources>

@@ -20,6 +20,14 @@ object PresidiLogic {
         val testoScadenza: String?,
         /** Scadenza BREVE per la colonna destra (disegni 62/68: «domani», «tra 27 giorni»); null se la voce non ha scadenza. */
         val testoScadenzaBreve: String? = null,
+        // L-ATTESO-REALE: atteso contro reale, dalla riga di registro.
+        val proprietario: String? = null,
+        val meccanismo: String? = null,
+        val prossimoFattoAtteso: String? = null,
+        /** Scadenza del fatto atteso in parole; null se il canale non la espone. */
+        val testoScadenzaFatto: String? = null,
+        val prossimaVerifica: String? = null,
+        val dettaglioMeccanismo: String? = null,
     )
 
     /** Sintesi in parole in testa alla sezione (R1). */
@@ -42,6 +50,12 @@ object PresidiLogic {
                 fascia = p.fascia,
                 testoScadenza = p.scadenzaAtEpochMs?.let { testoScadenza(it, nowEpochMs) },
                 testoScadenzaBreve = p.scadenzaAtEpochMs?.let { testoScadenzaBreve(it, nowEpochMs) },
+                proprietario = p.proprietario,
+                meccanismo = p.meccanismo,
+                prossimoFattoAtteso = p.prossimoFattoAtteso,
+                testoScadenzaFatto = p.scadenzaFattoAtEpochMs?.let { testoScadenza(it, nowEpochMs) },
+                prossimaVerifica = p.prossimaVerifica,
+                dettaglioMeccanismo = p.dettaglioMeccanismo,
             )
         }
 

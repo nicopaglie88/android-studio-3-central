@@ -60,6 +60,22 @@ data class Presidio(
     /** Quarto stato Guardia Remote: fonte non raggiungibile ≠ telefono muto. */
     val fonteNonRaggiungibile: Boolean = false,
     val lettoAtEpochMs: Long,
+    // L-ATTESO-REALE (R6/R7 lato canale, chiavi verificate sul payload vivo
+    // dalla chat 2 il 2026-12-31): atteso contro reale per presidio. Tutti
+    // opzionali: le righe vive (Guardia) e i payload piu vecchi non li
+    // portano, e l'assenza non si inventa.
+    /** Chi risponde del presidio (es. «chat2»). */
+    val proprietario: String? = null,
+    /** «scadenza_fissa» | «rinnovo_scorrevole» | «senza_scadenza». */
+    val meccanismo: String? = null,
+    /** Prossimo fatto atteso, testo libero del canale. */
+    val prossimoFattoAtteso: String? = null,
+    /** Istante del fatto atteso (epoch ms), chiave scadenza_fatto_at_epoch_ms. */
+    val scadenzaFattoAtEpochMs: Long? = null,
+    /** Prossima verifica, TESTO libero del canale (non una data). */
+    val prossimaVerifica: String? = null,
+    /** Dettaglio del meccanismo, testo libero del canale. */
+    val dettaglioMeccanismo: String? = null,
 )
 
 /**

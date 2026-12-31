@@ -6,6 +6,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import androidx.activity.ComponentActivity
@@ -29,6 +30,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
@@ -336,6 +338,14 @@ private fun YoghiApp(
             val testo = PonteLogic.testoEsito(PonteLogic.statoInstall(json), richiesta)
             if (testo != null) {
                 impostaTestoInstallazione(richiesta.packageName, testo)
+                // L3-FIX-RESA: l'esito specifico correlato e definitivo —
+                // il marcatore si cancella QUI, prima di ricarica(), cosi
+                // la riconciliazione su dati non lo sovrascrive col testo
+                // generico ricalcolato dalla versione (rilievo chat 6,
+                // finestra interop 2026-12-31 06:04: resa SHA_MISMATCH
+                // persa). Il marcatore resta vivo solo se l'app muore
+                // prima dell'esito: allora la riconciliazione serve.
+                if (richiesta.packageName == context.packageName) cancellaMarcatoreAuto(context)
                 installazioneAttiva = null
                 ricarica()
                 return@LaunchedEffect
@@ -345,6 +355,7 @@ private fun YoghiApp(
             richiesta.packageName,
             "Esito non ricevuto — verifica la versione installata"
         )
+        if (richiesta.packageName == context.packageName) cancellaMarcatoreAuto(context)
         installazioneAttiva = null
     }
 
@@ -353,7 +364,12 @@ private fun YoghiApp(
     // richiesta Remote pendente -> chiusura derivata dalla versione.
     LaunchedEffect(dati) {
         if (dati == null) return@LaunchedEffect
-        leggiMarcatoreAuto(context)?.let { (_, targetVc) ->
+        // L3-FIX-RESA: mentre il polling dell'auto-aggiornamento e in
+        // corso, la riconciliazione NON tocca il marcatore: un ricarico
+        // intermedio dei dati non deve chiuderlo in anticipo col testo
+        // generico (lo chiude il ramo esito, o il primo avvio vero).
+        val autoInCorso = installazioneAttiva?.packageName == context.packageName
+        if (!autoInCorso) leggiMarcatoreAuto(context)?.let { (_, targetVc) ->
             val installataVc = versioniInstallate(context, listOf(context.packageName))[context.packageName]
             impostaTestoInstallazione(
                 context.packageName,
@@ -416,9 +432,21 @@ private fun YoghiApp(
     // la riprova può riuscire; le risposte HTTP restano riusabili ~30 s.
     LaunchedEffect(schermata, dati?.presidi, dati?.serveAccesso) {
         val presidiMaiLetti = dati != null && dati?.presidi == null && dati?.serveAccesso != true
-        if (schermata == Schermata.SEDI || schermata == Schermata.SEDI_ELENCO ||
-            schermata == Schermata.PRESIDI || presidiMaiLetti
-        ) {
+        // L-CONTRATTO-LETTURA (R8, lettura strutturale chat 7): il
+        // contratto di lettura e UNICO per tutte le sezioni — cache con
+        // eta dichiarata, riprova periodica, ripiego onesto. La rilettura
+        // ogni 30 s vale su OGNI sezione della barra (Home, Aggiornamenti,
+        // Presidi, Sedi, Impostazioni) e sull'elenco Sedi, non piu solo
+        // su Sedi/Presidi: la robustezza non e per-sezione (SPECIFICHE
+        // §15). Le schermate interne (Remote, Sviluppatore, Accesso)
+        // restano fuori: non sono sezioni di lettura.
+        val sezioniLettura = schermata == Schermata.HOME ||
+            schermata == Schermata.AGGIORNAMENTI ||
+            schermata == Schermata.PRESIDI ||
+            schermata == Schermata.SEDI ||
+            schermata == Schermata.SEDI_ELENCO ||
+            schermata == Schermata.IMPOSTAZIONI
+        if (sezioniLettura || presidiMaiLetti) {
             while (true) {
                 delay(30_000)
                 ricarica()
@@ -532,6 +560,7 @@ private fun YoghiApp(
                     },
                     serveAccesso = dati?.serveAccesso == true,
                     onAccesso = { schermata = Schermata.ACCESSO },
+                    lettoAtEpochMs = dati?.lettoAtEpochMs?.takeIf { it > 0L },
                 )
                 Schermata.REMOTE -> TestoFonteNonCollegata(
                     "Yoghi Remote",
@@ -570,9 +599,20 @@ private fun YoghiApp(
                 Schermata.IMPOSTAZIONI -> SchermataImpostazioni(
                     onSviluppatore = { schermata = Schermata.SVILUPPATORE },
                 )
-                Schermata.SVILUPPATORE -> TestoFonteNonCollegata(
-                    "Sviluppatore",
-                    "Accesso PIN/biometria e tab per sistema: lotto L5. Nessuna funzione attiva in questa build di costruzione."
+                Schermata.SVILUPPATORE -> SchermataSviluppatore(
+                    istantanea = it.yoghi.control.core.DevLogic.Istantanea(
+                        appVersione = "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
+                        generataAtEpochMs = System.currentTimeMillis(),
+                        manifesto = dati?.manifesto,
+                        presidi = dati?.presidi,
+                        sedi = dati?.sedi,
+                        presidiRegistroPresente = dati?.presidiRegistroPresente ?: false,
+                        sintesiFasce = dati?.presidiSintesiFasce,
+                        testoAggiornamenti = dati?.testoAggiornamenti ?: "Lettura non ancora eseguita",
+                        testoPresidi = dati?.testoPresidi ?: "Lettura non ancora eseguita",
+                        testoSedi = dati?.testoSedi ?: "Lettura non ancora eseguita",
+                    ),
+                    onIndietro = { schermata = Schermata.IMPOSTAZIONI },
                 )
                 Schermata.ACCESSO -> SchermataAccesso(
                     testoEsito = testoAccesso,
@@ -705,6 +745,124 @@ private fun VoceBarra(icona: String, etichetta: String, attiva: Boolean, modifie
 }
 
 /** Impostazioni (mockup 57): account, riga discreta sviluppatore (PIN/impronta = L5), informazioni. */
+/**
+ * L5 · Vista sviluppatore (SPECIFICHE §9): accesso dietro conferma del
+ * blocco schermo del telefono (PIN/pattern/impronta di sistema — nessun
+ * PIN inventato in app); tab per sistema alimentati solo dalle fonti vere
+ * gia lette (DevLogic); export `yoghi-stato v1` MD/JSON via condivisione.
+ * R18: il tab Sedi porta il registro sedi con cadenze ed evidenze.
+ * Sola lettura: da qui non parte nessuna azione sui sistemi.
+ */
+@Composable
+private fun SchermataSviluppatore(
+    istantanea: it.yoghi.control.core.DevLogic.Istantanea,
+    onIndietro: () -> Unit,
+) {
+    val context = LocalContext.current
+    var sbloccata by remember { mutableStateOf(false) }
+    var esitoBlocco by remember { mutableStateOf<String?>(null) }
+    val lanciatore = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { esito ->
+        if (esito.resultCode == android.app.Activity.RESULT_OK) {
+            sbloccata = true
+        } else {
+            esitoBlocco = "Conferma non riuscita — la vista resta chiusa."
+        }
+    }
+    LaunchedEffect(Unit) {
+        val km = context.getSystemService(Context.KEYGUARD_SERVICE) as? android.app.KeyguardManager
+        if (km == null || !km.isDeviceSecure) {
+            // Nessun blocco schermo impostato: dichiarato, non nascosto.
+            esitoBlocco = "Nessun blocco schermo impostato sul telefono: accesso senza conferma, dichiarato."
+            sbloccata = true
+        } else {
+            val intento = km.createConfirmDeviceCredentialIntent(
+                "Vista sviluppatore",
+                "Conferma PIN, sequenza o impronta del telefono"
+            )
+            if (intento != null) {
+                lanciatore.launch(intento)
+            } else {
+                esitoBlocco = "Conferma di sistema non disponibile su questo telefono."
+            }
+        }
+    }
+    Column(
+        modifier = Modifier.verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(9.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("‹", fontSize = 22.sp, color = TestoMuto, modifier = Modifier.clickable { onIndietro() }.padding(end = 10.dp))
+            Text("Sviluppatore", style = MaterialTheme.typography.titleLarge, fontSize = 20.sp, color = Color.White)
+        }
+        if (!sbloccata) {
+            Text(esitoBlocco ?: "In attesa della conferma del telefono…", color = TestoMuto, fontSize = 13.sp)
+            return@Column
+        }
+        esitoBlocco?.let { Text(it, color = TestoMuto, fontSize = 13.sp) }
+        var tab by remember { mutableStateOf("Generale") }
+        val tabs = listOf("Generale", "EVO", "Remote", "Canale", "Presidi", "Sedi")
+        Row(
+            modifier = Modifier.horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            tabs.forEach { nome ->
+                val attiva = tab == nome
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(if (attiva) Verde else Scheda)
+                        .border(1.dp, Bordo, RoundedCornerShape(10.dp))
+                        .clickable { tab = nome }
+                        .padding(horizontal = 12.dp, vertical = 7.dp)
+                ) {
+                    Text(nome, fontSize = 13.sp, color = if (attiva) Sfondo else TestoMuto)
+                }
+            }
+        }
+        val righe = when (tab) {
+            "EVO" -> it.yoghi.control.core.DevLogic.tabEvo(istantanea)
+            "Remote" -> it.yoghi.control.core.DevLogic.tabRemote(istantanea)
+            "Canale" -> it.yoghi.control.core.DevLogic.tabCanale(istantanea)
+            "Presidi" -> it.yoghi.control.core.DevLogic.tabPresidi(istantanea)
+            "Sedi" -> it.yoghi.control.core.DevLogic.tabSedi(istantanea)
+            else -> it.yoghi.control.core.DevLogic.tabGenerale(istantanea)
+        }
+        righe.forEach { r ->
+            Row(Modifier.fillMaxWidth()) {
+                Text(r.etichetta, fontSize = 13.sp, color = TestoMuto, modifier = Modifier.weight(0.9f))
+                Text(r.valore, fontSize = 13.sp, color = Color.White, modifier = Modifier.weight(1.6f))
+            }
+        }
+        Spacer(Modifier.size(4.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = {
+                val testo = it.yoghi.control.core.DevLogic.exportMd(istantanea)
+                val share = Intent(Intent.ACTION_SEND).apply {
+                    type = "text/markdown"
+                    putExtra(Intent.EXTRA_TEXT, testo)
+                    putExtra(Intent.EXTRA_SUBJECT, "yoghi-stato v1")
+                }
+                context.startActivity(Intent.createChooser(share, "Esporta yoghi-stato (MD)"))
+            }) { Text("Export MD") }
+            Button(onClick = {
+                val testo = it.yoghi.control.core.DevLogic.exportJson(istantanea)
+                val share = Intent(Intent.ACTION_SEND).apply {
+                    type = "application/json"
+                    putExtra(Intent.EXTRA_TEXT, testo)
+                    putExtra(Intent.EXTRA_SUBJECT, "yoghi-stato v1")
+                }
+                context.startActivity(Intent.createChooser(share, "Esporta yoghi-stato (JSON)"))
+            }) { Text("Export JSON") }
+        }
+        Text(
+            "Sola lettura: da questa vista non parte nessuna azione sui sistemi. I tab mostrano solo cio che le fonti di quel sistema espongono davvero.",
+            color = TestoMuto, fontSize = 13.sp
+        )
+    }
+}
+
 @Composable
 private fun SchermataImpostazioni(onSviluppatore: () -> Unit) {
     // L-RIF.4: versione VERA dell'app installata (PackageManager), mai un
@@ -750,6 +908,7 @@ private fun HomeCruscotto(
     testoSedi: String,
     serveAccesso: Boolean,
     onAccesso: () -> Unit,
+    lettoAtEpochMs: Long? = null,
 ) {
     // L-FIX6.5 (chiusura per classe): anche la home scorre.
     Column(
@@ -768,10 +927,18 @@ private fun HomeCruscotto(
             }
             BottoneInfo(infoAperta) { infoAperta = !infoAperta }
         }
+        // R16 (roadmap principale): freschezza visibile senza aprire
+        // nulla — riga sotto la testata con l'istante dell'ultima lettura
+        // vera (data se non e di oggi, via oraEvidenza); mai letti =
+        // dichiarato, mai un orario inventato.
+        Text(
+            lettoAtEpochMs?.let { "Dati aggiornati alle ${oraEvidenza(it)}" } ?: "Dati non ancora letti",
+            style = MaterialTheme.typography.bodyMedium, fontSize = 13.sp, color = TestoMuto,
+        )
         if (infoAperta) {
             PannelloInfo(listOf(
                 "Fonti" to "LED e stati letti da GET /aggiornamenti e GET /presidi alla fonte, mai dipinti a memoria.",
-                "Tempi" to "Lettura all'apertura dell'app; Sedi e Presidi si aggiornano ogni 30 s mentre sono aperti, e se la prima lettura dei Presidi fallisce l'app riprova da sola ogni 30 s.",
+                "Tempi" to "Lettura all'apertura dell'app; a schermata aperta l'app rilegge ogni 30 s in tutte le sezioni, e se una lettura fallisce riprova da sola senza riavviare l'app.",
                 "Cosa non vedi qui" to "Il dettaglio di fonte, allarmi e tempi di ogni componente sta dietro il suo ℹ, nella sua schermata."
             ))
         }
@@ -1004,6 +1171,29 @@ private fun RigaPresidio(riga: PresidiLogic.RigaPresidio) {
             Text(
                 riga.dettaglio, style = MaterialTheme.typography.bodyMedium, fontSize = 13.sp, color = TestoMuto,
             )
+            // L-ATTESO-REALE: la riga porta l'atteso contro il reale —
+            // prossimo fatto atteso con la sua scadenza in parole; sui
+            // ROSSI anche proprietario e prossima verifica (lotto chat 7:
+            // «ogni riga porta l'atteso, ogni rosso porta chi risponde»).
+            // Solo campi presenti a payload: assenti = nessuna riga.
+            riga.prossimoFattoAtteso?.let { fatto ->
+                Text(
+                    "Atteso: $fatto" + (riga.testoScadenzaFatto?.let { " · $it" } ?: ""),
+                    style = MaterialTheme.typography.bodyMedium, fontSize = 13.sp, color = TestoMuto,
+                )
+            }
+            if (riga.fascia == Fascia.ROSSO) {
+                val parti = listOfNotNull(
+                    riga.proprietario?.let { "Proprietario: $it" },
+                    riga.prossimaVerifica?.let { "Prossima verifica: $it" },
+                )
+                if (parti.isNotEmpty()) {
+                    Text(
+                        parti.joinToString(" · "),
+                        style = MaterialTheme.typography.bodyMedium, fontSize = 13.sp, color = TestoMuto,
+                    )
+                }
+            }
         }
         if (riga.testoScadenzaBreve != null) {
             Spacer(Modifier.size(10.dp))

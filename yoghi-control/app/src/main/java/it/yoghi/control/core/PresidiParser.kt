@@ -68,6 +68,15 @@ object PresidiParser {
                         .takeIf { v.has("eta_secondi") && !v.isNull("eta_secondi") },
                     fonteNonRaggiungibile = v.optString("stato") == "fonte_non_raggiungibile",
                     lettoAtEpochMs = lettoAtEpochMs,
+                    // L-ATTESO-REALE: campi R6/R7, tutti stringa tranne
+                    // scadenza_fatto_at_epoch_ms (numero). Vuoti/null -> null.
+                    proprietario = v.optString("proprietario").takeIf { it.isNotBlank() },
+                    meccanismo = v.optString("meccanismo").takeIf { it.isNotBlank() },
+                    prossimoFattoAtteso = v.optString("prossimo_fatto_atteso").takeIf { it.isNotBlank() },
+                    scadenzaFattoAtEpochMs = v.optLong("scadenza_fatto_at_epoch_ms")
+                        .takeIf { v.has("scadenza_fatto_at_epoch_ms") && !v.isNull("scadenza_fatto_at_epoch_ms") },
+                    prossimaVerifica = v.optString("prossima_verifica").takeIf { it.isNotBlank() },
+                    dettaglioMeccanismo = v.optString("dettaglio_meccanismo").takeIf { it.isNotBlank() },
                 )
             }
         }

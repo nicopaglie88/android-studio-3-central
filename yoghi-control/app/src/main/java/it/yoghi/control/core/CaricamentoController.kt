@@ -26,6 +26,8 @@ data class DatiLetti(
     val testoPresidi: String,
     val testoSedi: String = "Lettura non ancora eseguita",
     val serveAccesso: Boolean,
+    /** R16: istante di QUESTA lettura (freschezza dichiarata in Home). */
+    val lettoAtEpochMs: Long = 0L,
 )
 
 class CaricamentoController(
@@ -161,6 +163,7 @@ class CaricamentoController(
             testoPresidi = CaricamentoLogic.testoEsito(esitoPre),
             testoSedi = CaricamentoLogic.testoEsito(esitoSedi),
             serveAccesso = serveAccesso,
+            lettoAtEpochMs = nowEpochMs,
         )
     }
 }
