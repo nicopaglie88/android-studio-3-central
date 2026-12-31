@@ -26,6 +26,10 @@ object SediLogic {
         val fonte: String,
         val esito: String,
         val canaleFermo: Boolean,
+        /** L-S3-RESA: segnale S9 del canale (es. timestamp_futuro_rifiutato). */
+        val segnale: String? = null,
+        /** L-S3-RESA: giudizio di doppia cadenza del canale, reso non ricalcolato. */
+        val oltreDoppiaCadenza: Boolean? = null,
     )
 
     /** Cadenza dichiarata ("60s" / "8m" / "1h") in ms; formato ignoto = null. */
@@ -59,7 +63,12 @@ object SediLogic {
         if (esito.contains("anomal") || esito.contains("errore") || esito.contains("failed")) {
             return Fascia.ROSSO
         }
-        val cad = cadenzaMs(sede.cadence) ?: return Fascia.GRIGIO // nessuna aspettativa dichiarata
+        // L-S3-RESA: oltre_doppia_cadenza è il giudizio del CANALE sulla
+        // freschezza (campi vivi, deploy ae28469d): l'app lo RENDE rosso,
+        // mai lo ricalcola dalle età — una sola fonte del giudizio (S2/S3).
+        if (sede.oltreDoppiaCadenza == true) return Fascia.ROSSO
+        val cad = (sede.cadenceSeconds?.times(1_000L)) ?: cadenzaMs(sede.cadence)
+            ?: return Fascia.GRIGIO // nessuna aspettativa dichiarata
         val evidenza = sede.lastEvidenceAtEpochMs ?: return Fascia.GRIGIO
         val eta = nowEpochMs - evidenza
         return when {
@@ -80,6 +89,8 @@ object SediLogic {
                 fonte = s.lastEvidenceSource,
                 esito = s.lastOutcome,
                 canaleFermo = fermo,
+                segnale = s.segnale,
+                oltreDoppiaCadenza = s.oltreDoppiaCadenza,
             )
         }
     }

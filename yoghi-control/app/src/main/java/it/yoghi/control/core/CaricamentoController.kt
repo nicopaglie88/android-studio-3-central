@@ -28,6 +28,10 @@ data class DatiLetti(
     val serveAccesso: Boolean,
     /** R16: istante di QUESTA lettura (freschezza dichiarata in Home). */
     val lettoAtEpochMs: Long = 0L,
+    /** L-SEDI-VUOTO: la lettura sedi era vuota e la UI ha conservato le
+     *  ultime righe buone invece di sostituirle (difesa app; la sezione
+     *  lo dichiara, mai un vuoto muto — S9). */
+    val sediVuoteSostituite: Boolean = false,
 )
 
 class CaricamentoController(

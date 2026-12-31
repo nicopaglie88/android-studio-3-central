@@ -28,6 +28,9 @@ object PresidiLogic {
         val testoScadenzaFatto: String? = null,
         val prossimaVerifica: String? = null,
         val dettaglioMeccanismo: String? = null,
+        /** L-S3-RESA (a): istante dell'ultimo controllo riuscito della riga,
+         *  dai suoi campi (lettoAt - eta_fonte); null = la riga non lo dichiara. */
+        val ultimoControlloEpochMs: Long? = null,
     )
 
     /** Sintesi in parole in testa alla sezione (R1). */
@@ -56,6 +59,7 @@ object PresidiLogic {
                 testoScadenzaFatto = p.scadenzaFattoAtEpochMs?.let { testoScadenza(it, nowEpochMs) },
                 prossimaVerifica = p.prossimaVerifica,
                 dettaglioMeccanismo = p.dettaglioMeccanismo,
+                ultimoControlloEpochMs = p.etaFonteSecondi?.let { p.lettoAtEpochMs - it * 1_000L },
             )
         }
 
@@ -144,7 +148,8 @@ object PresidiLogic {
      * CALENDARIO (fuso del dispositivo): domani = il giorno dopo oggi,
      * qualunque sia l'ora; ieri = il giorno prima.
      */
-    fun testoScadenzaBreve(scadenzaAtEpochMs: Long, nowEpochMs: Long): String {
+    /** Giorni di CALENDARIO tra due istanti (fuso del dispositivo). */
+    fun giorniCalendario(daEpochMs: Long, aEpochMs: Long): Long {
         fun inizioGiorno(epochMs: Long): Long {
             val c = java.util.Calendar.getInstance().apply { timeInMillis = epochMs }
             c.set(java.util.Calendar.HOUR_OF_DAY, 0)
@@ -155,9 +160,13 @@ object PresidiLogic {
         }
         // I giorni di calendario non sono sempre 24 h (ora legale): si
         // arrotonda al giorno intero più vicino invece di troncare.
-        val giorni = Math.round(
-            (inizioGiorno(scadenzaAtEpochMs) - inizioGiorno(nowEpochMs)).toDouble() / CoreLogic.GIORNO_MS
+        return Math.round(
+            (inizioGiorno(aEpochMs) - inizioGiorno(daEpochMs)).toDouble() / CoreLogic.GIORNO_MS
         )
+    }
+
+    fun testoScadenzaBreve(scadenzaAtEpochMs: Long, nowEpochMs: Long): String {
+        val giorni = giorniCalendario(nowEpochMs, scadenzaAtEpochMs)
         return when {
             giorni == 0L -> "oggi"
             giorni == 1L -> "domani"
@@ -167,10 +176,18 @@ object PresidiLogic {
         }
     }
 
-    /** Scadenza in parole, mai una data grezza da sola (R1). */
+    /**
+     * Scadenza in parole, mai una data grezza da sola (R1).
+     * L-ATTESO-CHIP: il conteggio in giorni usa lo STESSO contatore di
+     * calendario della forma breve (giorniCalendario): chip e riga
+     * «Atteso» sulla stessa riga non possono più dire 6 e 5 giorni per
+     * scadenze vicine (finestra 0.12, punto 3: divisione grezza in ms
+     * contro giorni di calendario arrotondati). Sotto il giorno resta la
+     * granularità in ore.
+     */
     fun testoScadenza(scadenzaAtEpochMs: Long, nowEpochMs: Long): String {
         val deltaMs = scadenzaAtEpochMs - nowEpochMs
-        val giorni = deltaMs / CoreLogic.GIORNO_MS
+        val giorni = giorniCalendario(nowEpochMs, scadenzaAtEpochMs)
         val ore = deltaMs / 3_600_000L
         return when {
             deltaMs < 0 -> {

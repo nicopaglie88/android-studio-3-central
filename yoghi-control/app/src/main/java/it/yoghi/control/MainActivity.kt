@@ -259,7 +259,21 @@ private fun YoghiApp(
         if (caricamento) return
         caricamento = true
         scope.launch {
-            dati = withContext(Dispatchers.IO) { controller.carica(System.currentTimeMillis()) }
+            val nuovi = withContext(Dispatchers.IO) { controller.carica(System.currentTimeMillis()) }
+            // L-SEDI-VUOTO (difesa app, finestra 0.12): una sezione sedi
+            // gia popolata NON viene mai sostituita da una vuota sulla
+            // stessa lettura riuscita — si conservano le ultime righe
+            // buone e la sezione dichiara la sostituzione (S9: nessun
+            // vuoto muto). Il vuoto resta valido solo come primo stato.
+            val precedenti = dati
+            dati = if (
+                nuovi.sedi != null && nuovi.sedi.isEmpty() &&
+                precedenti?.sedi?.isNotEmpty() == true
+            ) {
+                nuovi.copy(sedi = precedenti.sedi, sediVuoteSostituite = true)
+            } else {
+                nuovi
+            }
             caricamento = false
         }
     }
@@ -332,10 +346,27 @@ private fun YoghiApp(
     LaunchedEffect(installazioneAttiva) {
         val richiesta = installazioneAttiva ?: return@LaunchedEffect
         val inizioMs = System.currentTimeMillis()
+        var poll = 0
         while (System.currentTimeMillis() - inizioMs < 120_000) {
             delay(3_000)
+            poll++
             val json = withContext(Dispatchers.IO) { ponteClient.installStatus() }
-            val testo = PonteLogic.testoEsito(PonteLogic.statoInstall(json), richiesta)
+            val stato = PonteLogic.statoInstall(json)
+            // L3-AVVIO-FANTASMA (micro-finestra punto 1, 2026-12-31): uno
+            // STARTED senza seguito — dopo ~12 s lo stato del ponte non
+            // mostra traccia del nostro requestId e non e occupato: la
+            // richiesta non e in carico, inutile attendere i 120 s e
+            // rendere il generico «esito non ricevuto».
+            if (poll >= 4 && stato != null && stato.requestId != richiesta.requestId && !stato.busy) {
+                impostaTestoInstallazione(
+                    richiesta.packageName,
+                    "Il ponte non ha in carico la richiesta — non installata"
+                )
+                if (richiesta.packageName == context.packageName) cancellaMarcatoreAuto(context)
+                installazioneAttiva = null
+                return@LaunchedEffect
+            }
+            val testo = PonteLogic.testoEsito(stato, richiesta)
             if (testo != null) {
                 impostaTestoInstallazione(richiesta.packageName, testo)
                 // L3-FIX-RESA: l'esito specifico correlato e definitivo —
@@ -580,6 +611,7 @@ private fun YoghiApp(
                     testoLettura = dati?.testoPresidi ?: "Lettura non ancora eseguita",
                     registroPresente = dati?.presidiRegistroPresente ?: false,
                     sintesiFasce = dati?.presidiSintesiFasce,
+                    lettoAtEpochMs = dati?.lettoAtEpochMs ?: 0L,
                 )
                 Schermata.SEDI -> SchermataSedi(
                     righe = righeSedi,
@@ -588,6 +620,8 @@ private fun YoghiApp(
                         gruppoSedi = gruppo
                         schermata = Schermata.SEDI_ELENCO
                     },
+                    lettoAtEpochMs = dati?.lettoAtEpochMs ?: 0L,
+                    sediVuoteSostituite = dati?.sediVuoteSostituite ?: false,
                 )
                 Schermata.SEDI_ELENCO -> SchermataSediElenco(
                     nomeGruppo = gruppoSedi ?: "Chat",
@@ -836,9 +870,19 @@ private fun SchermataSviluppatore(
             else -> it.yoghi.control.core.DevLogic.tabGenerale(istantanea)
         }
         righe.forEach { r ->
-            Row(Modifier.fillMaxWidth()) {
-                Text(r.etichetta, fontSize = 13.sp, color = TestoMuto, modifier = Modifier.weight(0.9f))
-                Text(r.valore, fontSize = 13.sp, color = Color.White, modifier = Modifier.weight(1.6f))
+            // L-DEV-SEDI-LAYOUT (nota aspetto chat 4, finestra 0.12): nella
+            // tab Sedi le etichette lunghe in colonna stretta si spezzavano
+            // intrecciandosi coi valori — etichetta SOPRA, valore SOTTO.
+            if (tab == "Sedi") {
+                Column(Modifier.fillMaxWidth()) {
+                    Text(r.etichetta, fontSize = 12.sp, color = TestoMuto)
+                    Text(r.valore, fontSize = 13.sp, color = Color.White)
+                }
+            } else {
+                Row(Modifier.fillMaxWidth()) {
+                    Text(r.etichetta, fontSize = 13.sp, color = TestoMuto, modifier = Modifier.weight(0.9f))
+                    Text(r.valore, fontSize = 13.sp, color = Color.White, modifier = Modifier.weight(1.6f))
+                }
             }
         }
         Spacer(Modifier.size(4.dp))
@@ -1090,6 +1134,7 @@ private fun SchermataPresidi(
     testoLettura: String,
     registroPresente: Boolean = true,
     sintesiFasce: SintesiFasce? = null,
+    lettoAtEpochMs: Long = 0L,
 ) {
     // L-FIX5.3: senza array registro dal canale la sintesi e NonVerificabile.
     // L-FASCE: con `sintesi_fasce` del canale la sintesi usa i conteggi
@@ -1106,6 +1151,14 @@ private fun SchermataPresidi(
     ) {
         TestataInfo("Presidi", infoAperta) { infoAperta = !infoAperta }
         Text(PresidiLogic.testoSintesi(sintesi))
+        // L-S3-RESA / S9: nessuna sezione senza l'eta del suo dato —
+        // la freschezza della lettura si dichiara anche qui (R16 in Home).
+        if (lettoAtEpochMs > 0L) {
+            Text(
+                "Dati aggiornati alle ${oraEvidenza(lettoAtEpochMs)}",
+                style = MaterialTheme.typography.bodyMedium, fontSize = 13.sp, color = TestoMuto,
+            )
+        }
         if (infoAperta) {
             // Pannello tipo del mockup 71: Fonti / Allarmi / Tempi / Cosa non vedi qui.
             PannelloInfo(listOf(
@@ -1182,6 +1235,15 @@ private fun RigaPresidio(riga: PresidiLogic.RigaPresidio) {
             // ROSSI anche proprietario e prossima verifica (lotto chat 7:
             // «ogni riga porta l'atteso, ogni rosso porta chi risponde»).
             // Solo campi presenti a payload: assenti = nessuna riga.
+            // L-S3-RESA (a): ultimo controllo riuscito della riga, dai
+            // suoi campi (eta della fonte alla lettura); assente = la
+            // riga non lo dichiara e non si inventa.
+            riga.ultimoControlloEpochMs?.let { controllo ->
+                Text(
+                    "Ultimo controllo riuscito: ${oraEvidenza(controllo)}",
+                    style = MaterialTheme.typography.bodyMedium, fontSize = 13.sp, color = TestoMuto,
+                )
+            }
             riga.prossimoFattoAtteso?.let { fatto ->
                 Text(
                     "Atteso: $fatto" + (riga.testoScadenzaFatto?.let { " · $it" } ?: ""),
@@ -1246,6 +1308,8 @@ private fun SchermataSedi(
     righe: List<SediLogic.RigaSede>,
     testoLettura: String,
     onApriGruppo: (String) -> Unit = {},
+    lettoAtEpochMs: Long = 0L,
+    sediVuoteSostituite: Boolean = false,
 ) {
     Column(
         modifier = Modifier.verticalScroll(rememberScrollState()),
@@ -1254,6 +1318,20 @@ private fun SchermataSedi(
         var infoAperta by remember { mutableStateOf(false) }
         TestataInfo("Sedi di lavoro", infoAperta) { infoAperta = !infoAperta }
         Text(SediLogic.testoSintesi(righe))
+        // L-S3-RESA / S9: eta del dato dichiarata anche in questa sezione.
+        if (lettoAtEpochMs > 0L) {
+            Text(
+                "Dati aggiornati alle ${oraEvidenza(lettoAtEpochMs)}",
+                style = MaterialTheme.typography.bodyMedium, fontSize = 13.sp, color = TestoMuto,
+            )
+        }
+        // L-SEDI-VUOTO: la sostituzione conservativa si DICHIARA (S9).
+        if (sediVuoteSostituite) {
+            Text(
+                "L'ultima lettura sedi era vuota: vedi gli ultimi dati buoni.",
+                style = MaterialTheme.typography.bodyMedium, fontSize = 13.sp, color = Ambra,
+            )
+        }
         if (infoAperta) {
             PannelloInfo(listOf(
                 "Fonti" to ("Sezione sedi di GET /presidi: editore stato-sedi ogni 60 s, canale ~30 s. $testoLettura."),
@@ -1335,8 +1413,15 @@ private fun SchermataSediElenco(
         righe.forEach { riga ->
             Quadrone(
                 riga.sede,
-                "ultima evidenza: ${oraEvidenza(riga.lastEvidenceAtEpochMs)} · ${riga.esito}" +
-                    if (riga.fonte.isNotBlank()) " · fonte: ${riga.fonte}" else "",
+                // L-S3-RESA / S9: evidenza rifiutata dal canale (orario
+                // futuro) — si rende il segnale dichiarato, non un «mai»
+                // che farebbe leggere un rifiuto come un'assenza.
+                if (riga.segnale == "timestamp_futuro_rifiutato") {
+                    "evidenza rifiutata dal canale: orario futuro · ${riga.esito}"
+                } else {
+                    "ultima evidenza: ${oraEvidenza(riga.lastEvidenceAtEpochMs)} · ${riga.esito}" +
+                        if (riga.fonte.isNotBlank()) " · fonte: ${riga.fonte}" else ""
+                },
                 riga.fascia
             ) {}
         }

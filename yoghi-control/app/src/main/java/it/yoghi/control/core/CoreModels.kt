@@ -96,6 +96,15 @@ data class SedeStato(
     /** Payload grezzo come stringa JSON: serve alla vista sviluppatore (L5). */
     val payloadGrezzo: String,
     val updatedAtEpochMs: Long?,
+    // L-S3-RESA (campi canale vivi dal deploy ae28469d, chat 2 2026-12-31):
+    // cadenza in secondi, giudizio di doppia cadenza CALCOLATO DAL CANALE
+    // (l'app lo rende, mai lo ricalcola) e segnale S9 di rifiuto.
+    /** Cadenza dichiarata in secondi (cadence_seconds); null = non dichiarata. */
+    val cadenceSeconds: Long? = null,
+    /** true = oltre due cadenze senza evidenza, giudizio del canale. */
+    val oltreDoppiaCadenza: Boolean? = null,
+    /** «timestamp_futuro_rifiutato» = evidenza rifiutata dal canale (S9). */
+    val segnale: String? = null,
 )
 
 /** Esito di installazione registrato da Remote (specchio POST /installazioni/esito). */

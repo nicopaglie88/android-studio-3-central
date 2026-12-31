@@ -31,6 +31,11 @@ object SediParser {
                 lastOutcome = v.optString("last_outcome"),
                 payloadGrezzo = v.optJSONObject("payload")?.toString() ?: v.optString("payload"),
                 updatedAtEpochMs = parseIso(v.optString("updated_at")),
+                cadenceSeconds = v.optLong("cadence_seconds")
+                    .takeIf { v.has("cadence_seconds") && !v.isNull("cadence_seconds") },
+                oltreDoppiaCadenza = if (v.has("oltre_doppia_cadenza") && !v.isNull("oltre_doppia_cadenza"))
+                    v.optBoolean("oltre_doppia_cadenza") else null,
+                segnale = v.optString("segnale").takeIf { it.isNotBlank() },
             )
         }
         return out
