@@ -25,6 +25,9 @@ DEFAULT_BASE = "https://evo-canale.nicopaglie.workers.dev"
 def http(method, url, token, payload=None):
     req = urllib.request.Request(url, method=method)
     req.add_header("x-manifest-key", token)
+    # User-Agent dichiarato: la richiesta CI senza UA viene fermata al
+    # bordo Cloudflare (403 error 1010, run 52932061623 del 2026-12-31).
+    req.add_header("User-Agent", "yoghi-ci-publish-manifest/1.0")
     data = None
     if payload is not None:
         data = json.dumps(payload).encode()
