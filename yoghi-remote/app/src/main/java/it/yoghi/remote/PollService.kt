@@ -589,7 +589,7 @@ class PollService : Service() {
                             // lavoro gia' in coda — niente seconda
                             // scheda, il primo lavoro resta: esito
                             // dedicato immediato (SPEC-338 punti 3-4).
-                            val msg = "CONSENT_DENIED: Nicola sta usando il telefono, lavoro in coda"
+                            val msg = "CONSENT_DENIED: consenso non accordato, lavoro in coda"
                             Prefs.markExecuted(this, cmd.id, false, msg)
                             deliverResult(client, cmd.id, false, msg, null, null)
                             Prefs.logEvent(
