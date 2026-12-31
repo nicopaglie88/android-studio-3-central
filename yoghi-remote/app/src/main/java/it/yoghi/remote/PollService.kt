@@ -79,6 +79,34 @@ class PollService : Service() {
         const val HEARTBEAT_EVERY_MS = 30_000L
         const val CONTACT_STALE_MS = 90_000L
 
+        /**
+         * Remote 3.43 (SPEC-343-SHA-EFFETTIVO): punto UNICO di
+         * fallimento di runInstall. Prima di questa build i ritorni
+         * anticipati (permesso, scarico, validazioni di forma)
+         * tornavano un ExecResult senza scrivere ne' l'evento in
+         * scatola nera ne' l'esito sul ponte: per l'ingresso ponte
+         * la chiamata e' asincrona e l'ExecResult si perde — l'app
+         * restava in polling fino al suo timeout e installStatus
+         * mostrava l'esito del tentativo PRECEDENTE (finestra EVO
+         * 1196, 2026-12-31). Ora ogni fallimento passa da qui:
+         * (a) evento «installazione: <testo>» in scatola nera
+         * (dedup InstallBridge.shouldRecord), (b)
+         * InstallBridge.complete(<testo>), cosi' installStatus e
+         * last_install_result dicono l'esito vero e l'app smette
+         * di attendere, (c) ExecResult(false, ...) col testo di
+         * sempre per l'ingresso relay. [execText] serve ai due
+         * casi il cui messaggio ExecResult storico porta un
+         * prefisso in piu' rispetto al testo di esito
+         * (SHA_MISMATCH e catch).
+         */
+        private fun failInstall(ctx: Context, text: String, execText: String = text): ExecResult {
+            if (InstallBridge.shouldRecord(text)) {
+                Prefs.logEvent(ctx, "installazione: $text")
+            }
+            InstallBridge.complete(text)
+            return ExecResult(false, execText, null, null)
+        }
+
             fun runInstall(ctx: Context, p: JSONObject): ExecResult {
             val url = p.getString("url")
             // Remote 3.36 (contratto via A con Yoghi Control):
@@ -90,13 +118,19 @@ class PollService : Service() {
                 p.optString("request_id", ""),
                 p.optString("sha256", "")
             )
+            // Remote 3.43 (SPEC-343): il contesto dichiarato vive
+            // anche in Prefs — le volatili di InstallBridge
+            // muoiono col processo, il persistito resta leggibile
+            // da installStatus (ripiego) dopo un riavvio.
+            Prefs.setLastInstallContext(
+                ctx, InstallBridge.currentRequestId, InstallBridge.sha256Expected
+            )
             if (!ctx.packageManager.canRequestPackageInstalls()) {
-                return ExecResult(
-                    false,
+                return failInstall(
+                    ctx,
                     "permesso di installazione NON concesso a Yoghi Remote: " +
                         "Nicola deve attivarlo una volta (Impostazioni, App, " +
-                        "Accesso speciale, Installa app sconosciute, Yoghi Remote)",
-                    null, null
+                        "Accesso speciale, Installa app sconosciute, Yoghi Remote)"
                 )
             }
             val file = File(ctx.cacheDir, "install-" + System.currentTimeMillis() + ".apk")
@@ -107,15 +141,20 @@ class PollService : Service() {
                     .build()
                 client.newCall(Request.Builder().url(url).build()).execute().use { resp ->
                     if (!resp.isSuccessful) {
-                        return ExecResult(false, "download APK fallito: HTTP " + resp.code, null, null)
+                        return failInstall(ctx, "download APK fallito: HTTP " + resp.code)
                     }
                     val body = resp.body
-                        ?: return ExecResult(false, "download APK: corpo vuoto", null, null)
+                        ?: return failInstall(ctx, "download APK: corpo vuoto")
                     file.outputStream().use { out -> body.byteStream().copyTo(out) }
                 }
                 if (file.length() < 100_000) {
-                    return ExecResult(false, "download APK sospetto: solo " + file.length() + " byte", null, null)
+                    return failInstall(ctx, "download APK sospetto: solo " + file.length() + " byte")
                 }
+                // Remote 3.43 (SPEC-343): marcatore di fase — lo
+                // scarico e' finito e il file ha una dimensione
+                // plausibile. Nelle diagnosi distingue «morto in
+                // scarico» (evento assente) da «morto dopo».
+                Prefs.logEvent(ctx, "installazione: scarico completato, " + file.length() + " byte")
                 // Remote 3.18: validazione PRIMA della sessione. Il file
                 // deve essere un vero APK (zip con AndroidManifest.xml):
                 // un link che serve una pagina web (es. i link Drive
@@ -128,20 +167,20 @@ class PollService : Service() {
                     ZipFile(file).use { it.getEntry("AndroidManifest.xml") != null }
                 } catch (t: Throwable) { false }
                 if (!isApk) {
-                    return ExecResult(false, "il file scaricato NON e' un APK (manca AndroidManifest.xml): probabilmente una pagina web", null, null)
+                    return failInstall(ctx, "il file scaricato NON e' un APK (manca AndroidManifest.xml): probabilmente una pagina web")
                 }
                 val archiveInfo = try {
                     @Suppress("DEPRECATION")
                     ctx.packageManager.getPackageArchiveInfo(file.absolutePath, 0)
                 } catch (t: Throwable) { null }
-                    ?: return ExecResult(false, "archivio APK non leggibile dal PackageManager", null, null)
+                    ?: return failInstall(ctx, "archivio APK non leggibile dal PackageManager")
                 val expectPkg = p.optString("expect_package", "")
                 if (expectPkg.isNotEmpty() && archiveInfo.packageName != expectPkg) {
-                    return ExecResult(false, "pacchetto diverso dall'atteso: " + archiveInfo.packageName + " != " + expectPkg, null, null)
+                    return failInstall(ctx, "pacchetto diverso dall'atteso: " + archiveInfo.packageName + " != " + expectPkg)
                 }
                 val expectVc = p.optLong("expect_version_code", 0)
                 if (expectVc > 0 && archiveInfo.longVersionCode != expectVc) {
-                    return ExecResult(false, "versione diversa dall'attesa: " + archiveInfo.longVersionCode + " != " + expectVc, null, null)
+                    return failInstall(ctx, "versione diversa dall'attesa: " + archiveInfo.longVersionCode + " != " + expectVc)
                 }
                 // Remote 3.36 (contratto via A): verifica dell'impronta
                 // SHA-256 del file scaricato, DOPO lo scarico e le
@@ -149,27 +188,34 @@ class PollService : Service() {
                 // sessione PackageInstaller. A mismatch: esito
                 // SHA_MISMATCH in scatola nera e in lastResult,
                 // ABORTIRE — nessuna sessione si apre.
+                // Remote 3.43 (SPEC-343): lo sha si calcola SEMPRE,
+                // anche senza atteso dichiarato (ingresso relay), e
+                // viene registrato SUBITO — evento in scatola nera
+                // e persistenza in Prefs, a match E a mismatch.
+                // Prima viveva solo nella volatile
+                // InstallBridge.sha256Actual e a match non restava
+                // traccia da nessuna parte.
                 val expectedSha = p.optString("sha256", "")
-                if (expectedSha.isNotEmpty()) {
-                    val digest = MessageDigest.getInstance("SHA-256")
-                    file.inputStream().use { input ->
-                        val buf = ByteArray(64 * 1024)
-                        while (true) {
-                            val n = input.read(buf)
-                            if (n < 0) break
-                            digest.update(buf, 0, n)
-                        }
+                val digest = MessageDigest.getInstance("SHA-256")
+                file.inputStream().use { input ->
+                    val buf = ByteArray(64 * 1024)
+                    while (true) {
+                        val n = input.read(buf)
+                        if (n < 0) break
+                        digest.update(buf, 0, n)
                     }
-                    val actualSha = digest.digest().joinToString("") { "%02x".format(it) }
-                    InstallBridge.sha256Actual = actualSha
-                    if (!actualSha.equals(expectedSha, ignoreCase = true)) {
-                        val text = "SHA_MISMATCH atteso $expectedSha trovato $actualSha"
-                        if (InstallBridge.shouldRecord(text)) {
-                            Prefs.logEvent(ctx, "installazione: $text")
-                        }
-                        InstallBridge.complete(text)
-                        return ExecResult(false, "installazione rifiutata: $text", null, null)
-                    }
+                }
+                val actualSha = digest.digest().joinToString("") { "%02x".format(it) }
+                InstallBridge.sha256Actual = actualSha
+                Prefs.setLastInstallShaActual(ctx, actualSha)
+                Prefs.logEvent(
+                    ctx,
+                    "installazione: sha scaricato $actualSha (atteso " +
+                        (if (expectedSha.isNotEmpty()) expectedSha else "(nessuno)") + ")"
+                )
+                if (expectedSha.isNotEmpty() && !actualSha.equals(expectedSha, ignoreCase = true)) {
+                    val text = "SHA_MISMATCH atteso $expectedSha trovato $actualSha"
+                    return failInstall(ctx, text, "installazione rifiutata: $text")
                 }
                 val bytes = file.length()
                 val installer = ctx.packageManager.packageInstaller
@@ -221,7 +267,14 @@ class PollService : Service() {
                         ExecResult(false, "installazione fallita ($result)", null, null)
                 }
             } catch (t: Throwable) {
-                return ExecResult(false, "installazione: errore " + (t.message ?: t.javaClass.simpleName), null, null)
+                // Remote 3.43 (SPEC-343): anche l'eccezione passa
+                // dall'helper — evento ed esito sul ponte, non solo
+                // l'ExecResult per il relay. Il testo ExecResult
+                // storico («installazione: errore ...») resta in
+                // execText; il testo di esito e' «errore ...» e
+                // l'evento esce «installazione: errore ...».
+                val detail = t.message ?: t.javaClass.simpleName
+                return failInstall(ctx, "errore $detail", "installazione: errore $detail")
             } finally {
                 try { file.delete() } catch (_: Throwable) {}
             }
@@ -1685,6 +1738,11 @@ class PollService : Service() {
         o.put("dark_screen_enabled", Prefs.isDarkScreenEnabled(this))
         o.put("dark_mode", RemoteAccessibilityService.instance?.darkMode ?: false)
         o.put("last_install_result", InstallBridge.lastResult)
+        // Remote 3.43 (SPEC-343): sha EFFETTIVO persistito
+        // dell'ultimo tentativo di installazione — sopravvive
+        // alla morte del processo, la volatile di InstallBridge
+        // no; vuoto se nessun tentativo lo ha ancora calcolato.
+        o.put("last_install_sha256_actual", Prefs.lastInstallShaActual(this))
         // Remote 3.25: scheda di installazione in attesa di Nicola e
         // presenza del ponte locale L-EXT4 per YOGHI.
         o.put("install_pending_user_action", InstallBridge.pendingUserAction)

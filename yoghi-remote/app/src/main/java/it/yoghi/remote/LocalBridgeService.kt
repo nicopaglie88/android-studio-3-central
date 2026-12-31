@@ -128,9 +128,29 @@ class LocalBridgeService : Service() {
             o.put("last_result", InstallBridge.lastResult)
             o.put("pending_user_action", InstallBridge.pendingUserAction)
             o.put("busy", installBusy.get())
-            o.put("request_id", InstallBridge.currentRequestId)
-            o.put("sha256_expected", InstallBridge.sha256Expected)
-            o.put("sha256_actual", InstallBridge.sha256Actual)
+            // Remote 3.43 (SPEC-343-SHA-EFFETTIVO): ripiego sui
+            // valori persistiti in Prefs quando le volatili sono
+            // vuote (processo ricreato dopo il tentativo): l'ultimo
+            // contesto di installazione resta leggibile invece di
+            // tornare stringhe vuote.
+            o.put(
+                "request_id",
+                InstallBridge.currentRequestId.ifEmpty {
+                    Prefs.lastInstallRequestId(this@LocalBridgeService)
+                }
+            )
+            o.put(
+                "sha256_expected",
+                InstallBridge.sha256Expected.ifEmpty {
+                    Prefs.lastInstallShaExpected(this@LocalBridgeService)
+                }
+            )
+            o.put(
+                "sha256_actual",
+                InstallBridge.sha256Actual.ifEmpty {
+                    Prefs.lastInstallShaActual(this@LocalBridgeService)
+                }
+            )
             return o.toString()
         }
 

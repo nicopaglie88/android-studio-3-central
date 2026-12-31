@@ -277,6 +277,48 @@ object Prefs {
             .remove(KEY_SELF_INSTALL_PKG).remove(KEY_SELF_INSTALL_VC).apply()
     }
 
+    // --- Remote 3.43 (SPEC-343-SHA-EFFETTIVO): contesto persistente
+    // dell'ultimo tentativo di installazione — sha EFFETTIVO
+    // calcolato sul file scaricato, sha atteso dichiarato e id
+    // della richiesta. Le volatili di InstallBridge muoiono col
+    // processo e a match lo sha non restava registrato da nessuna
+    // parte (finestra EVO 1196, 2026-12-31: tentativo fermo prima
+    // della fase sha, nessun evento, installStatus fermo
+    // all'esito precedente). Qui il contesto sopravvive: lo legge
+    // installStatus come ripiego quando le volatili sono vuote e
+    // status2 espone lo sha effettivo.
+
+    private const val KEY_LAST_INSTALL_SHA_ACTUAL = "last_install_sha_actual"
+    private const val KEY_LAST_INSTALL_SHA_EXPECTED = "last_install_sha_expected"
+    private const val KEY_LAST_INSTALL_REQUEST_ID = "last_install_request_id"
+
+    /** Contesto dichiarato della richiesta (id + sha atteso), scritto a ogni runInstall. */
+    fun setLastInstallContext(ctx: Context, requestId: String, expectedSha: String) {
+        ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
+            .putString(KEY_LAST_INSTALL_REQUEST_ID, requestId)
+            .putString(KEY_LAST_INSTALL_SHA_EXPECTED, expectedSha)
+            .apply()
+    }
+
+    /** Sha effettivo del file scaricato, scritto appena calcolato (match o mismatch). */
+    fun setLastInstallShaActual(ctx: Context, actualSha: String) {
+        ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
+            .putString(KEY_LAST_INSTALL_SHA_ACTUAL, actualSha)
+            .apply()
+    }
+
+    fun lastInstallShaActual(ctx: Context): String =
+        ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+            .getString(KEY_LAST_INSTALL_SHA_ACTUAL, "") ?: ""
+
+    fun lastInstallShaExpected(ctx: Context): String =
+        ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+            .getString(KEY_LAST_INSTALL_SHA_EXPECTED, "") ?: ""
+
+    fun lastInstallRequestId(ctx: Context): String =
+        ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+            .getString(KEY_LAST_INSTALL_REQUEST_ID, "") ?: ""
+
     // --- Remote 3.42: ancora persistente dell'apertura sessione ---
     // session_age_s in status2 ripartiva da zero a ogni
     // ricreazione dello stato nel processo (rilievo chat 6 del
