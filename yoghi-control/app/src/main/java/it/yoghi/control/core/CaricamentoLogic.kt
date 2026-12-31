@@ -85,6 +85,17 @@ object CaricamentoLogic {
      * (sorgente condivisa, nessuna seconda chiamata: SPECIFICHE §10/§11).
      * Sezione assente nel payload = lista vuota onesta, non un errore.
      */
+    /** L-AIEXT: sezione `ai_esterne` della stessa risposta /presidi;
+     *  sezione assente = Ok(null): la voce non nasce, non è un errore. */
+    fun interpretaAiEsterne(esito: EsitoHttp): List<AiEsterna>? =
+        when (esito) {
+            is EsitoHttp.ErroreRete -> null
+            is EsitoHttp.Risposta -> {
+                val r = esito.risposta
+                if (r.httpStatus in 200..299) r.body?.let { AiEsterneParser.parse(it) } else null
+            }
+        }
+
     fun interpretaSedi(esito: EsitoHttp): EsitoLettura<List<SedeStato>> =
         when (esito) {
             is EsitoHttp.ErroreRete -> EsitoLettura.ErroreRete(esito.motivo)

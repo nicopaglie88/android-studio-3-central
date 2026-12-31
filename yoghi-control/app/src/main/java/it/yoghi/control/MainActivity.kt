@@ -451,6 +451,35 @@ private fun YoghiApp(
     val righeSedi = remember(dati) {
         dati?.sedi?.let { SediLogic.righe(it, nowMs) } ?: emptyList()
     }
+    // L-AIEXT: righe del gruppo «AI esterne» (stesso tipo RigaSede per
+    // riusare elenco e componente approvati). LED dallo stato sonda:
+    // attivo=VERDE, non attivo=ROSSO, non dichiarato=GRIGIO. Il dettaglio
+    // dice ultimo controllo e richieste svolte 24 h, dai campi della riga.
+    val righeAi = remember(dati) {
+        dati?.aiEsterne?.map { a ->
+            SediLogic.RigaSede(
+                sede = a.nome,
+                kind = "ai",
+                fascia = when (a.attivo) {
+                    true -> Fascia.VERDE
+                    false -> Fascia.ROSSO
+                    null -> Fascia.GRIGIO
+                },
+                lastEvidenceAtEpochMs = a.ultimoControlloAtEpochMs,
+                fonte = "sonda ponte",
+                esito = buildString {
+                    if (a.classe == "pesante") append("motore pesante · ")
+                    append(
+                        if (a.attivo == null) "stato non ancora pubblicato"
+                        else "ultimo controllo ${oraEvidenza(a.ultimoControlloAtEpochMs)}"
+                    )
+                    append(" · ${a.richieste24hOk} richieste nelle 24 h")
+                    if (a.richieste24hFail > 0) append(" · ${a.richieste24hFail} fallite")
+                },
+                canaleFermo = false,
+            )
+        } ?: emptyList()
+    }
     // L7: sondaggio ogni 30 s SOLO con la sezione Sedi aperta in primo piano
     // (SPECIFICHE §10) — l'effetto muore quando si lascia la schermata.
     // L-PRESIDI-RETRY (collaudo YOGHI-7, chat 6, 19:06): stessa ri-prova
@@ -622,10 +651,12 @@ private fun YoghiApp(
                     },
                     lettoAtEpochMs = dati?.lettoAtEpochMs ?: 0L,
                     sediVuoteSostituite = dati?.sediVuoteSostituite ?: false,
+                    righeAi = righeAi,
+                    aiPresenti = dati?.aiEsterne != null,
                 )
                 Schermata.SEDI_ELENCO -> SchermataSediElenco(
                     nomeGruppo = gruppoSedi ?: "Chat",
-                    righe = righeSedi.filter {
+                    righe = if (gruppoSedi == "AI esterne") righeAi else righeSedi.filter {
                         if (gruppoSedi == "Chat") it.kind == "chat" else it.kind != "chat"
                     },
                     onIndietro = { schermata = Schermata.SEDI },
@@ -1310,6 +1341,8 @@ private fun SchermataSedi(
     onApriGruppo: (String) -> Unit = {},
     lettoAtEpochMs: Long = 0L,
     sediVuoteSostituite: Boolean = false,
+    righeAi: List<SediLogic.RigaSede> = emptyList(),
+    aiPresenti: Boolean = false,
 ) {
     Column(
         modifier = Modifier.verticalScroll(rememberScrollState()),
@@ -1355,10 +1388,14 @@ private fun SchermataSedi(
         // (kind=chat), ciascuno con LED = peggiore fascia del gruppo e
         // riga di sintesi (conteggio + peggior caso). Il tap apre l'elenco
         // del gruppo nella SUA schermata dedicata (mockup 59), non inline.
+        // L-AIEXT: terzo gruppo «AI esterne» — stesso componente dei
+        // mockup approvati (58-59), scostamento dichiarato alla
+        // principale prima della costruzione (2026-12-31). Il gruppo
+        // nasce solo se la sezione ai_esterne è arrivata dal canale.
         val gruppi = listOf(
             "Guardie e automatismi" to righe.filter { it.kind != "chat" },
             "Chat" to righe.filter { it.kind == "chat" },
-        )
+        ) + if (aiPresenti) listOf("AI esterne" to righeAi) else emptyList()
         gruppi.forEach { (nomeGruppo, righeGruppo) ->
             val fasciaGruppo = when {
                 righeGruppo.any { it.fascia == Fascia.ROSSO } -> Fascia.ROSSO
@@ -1401,14 +1438,27 @@ private fun SchermataSediElenco(
         var infoElencoAperta by remember { mutableStateOf(false) }
         TestataInfo(nomeGruppo, infoElencoAperta) { infoElencoAperta = !infoElencoAperta }
         if (infoElencoAperta) {
-            PannelloInfo(listOf(
-                "Fonti" to "Sezione sedi di GET /presidi (editore ogni 60 s, canale ~30 s).",
-                "Tempi" to "Aggiornamento tipico 1–2 minuti, non tempo reale.",
-                "Cosa non vedi qui" to "Solo ultima evidenza e fonte per riga: niente storico, niente grafici."
-            ))
+            if (nomeGruppo == "AI esterne") {
+                // L-AIEXT: pannello del gruppo AI (analisi 2026-12-31).
+                PannelloInfo(listOf(
+                    "Fonti" to "Sonde automatiche dell'editore AI (ogni ora gli ordinari, ogni 6 ore il pesante) e registro run del ponte. Le sonde non contano come richieste sviluppate.",
+                    "Tempi" to "Il LED dice l'esito dell'ultimo controllo, con la sua ora: tra un controllo e l'altro lo stato può cambiare senza che il pannello lo sappia.",
+                    "Cosa non vedi qui" to "Costi e token per motore: qui solo disponibilità e conteggi; la qualifica del pesante resta alla sua sede."
+                ))
+            } else {
+                PannelloInfo(listOf(
+                    "Fonti" to "Sezione sedi di GET /presidi (editore ogni 60 s, canale ~30 s).",
+                    "Tempi" to "Aggiornamento tipico 1–2 minuti, non tempo reale.",
+                    "Cosa non vedi qui" to "Solo ultima evidenza e fonte per riga: niente storico, niente grafici."
+                ))
+            }
         }
         if (righe.isEmpty()) {
-            Text("Nessuna sede in questo gruppo.", color = TestoMuto)
+            Text(
+                if (nomeGruppo == "AI esterne") "Nessun motore pubblicato dal canale."
+                else "Nessuna sede in questo gruppo.",
+                color = TestoMuto
+            )
         }
         righe.forEach { riga ->
             Quadrone(
@@ -1416,7 +1466,11 @@ private fun SchermataSediElenco(
                 // L-S3-RESA / S9: evidenza rifiutata dal canale (orario
                 // futuro) — si rende il segnale dichiarato, non un «mai»
                 // che farebbe leggere un rifiuto come un'assenza.
-                if (riga.segnale == "timestamp_futuro_rifiutato") {
+                if (riga.kind == "ai") {
+                    // L-AIEXT: la riga porta già tutto nel suo esito
+                    // (controllo + conteggi): niente prefisso evidenza.
+                    riga.esito
+                } else if (riga.segnale == "timestamp_futuro_rifiutato") {
                     "evidenza rifiutata dal canale: orario futuro · ${riga.esito}"
                 } else {
                     "ultima evidenza: ${oraEvidenza(riga.lastEvidenceAtEpochMs)} · ${riga.esito}" +

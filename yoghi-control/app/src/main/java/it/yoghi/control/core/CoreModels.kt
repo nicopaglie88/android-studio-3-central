@@ -116,3 +116,28 @@ data class EsitoInstallazione(
     val motivo: String?,
     val atEpochMs: Long,
 )
+
+/**
+ * L-AIEXT · Riga della sezione `ai_esterne` di GET /presidi (contratto
+ * dall'analisi AI esterne: tabella evoluzione.stato_ai pubblicata
+ * dall'editore zero-token, sezione del canale a cura chat 2). Tutti i
+ * campi di stato sono nullable per disegno: ciò che la fonte non
+ * dichiara resta assente, mai inventato (S2/S9).
+ */
+data class AiEsterna(
+    val motore: String,
+    val nome: String,
+    /** ordinario | pesante */
+    val classe: String,
+    val modello: String?,
+    /** Esito dell'ultima sonda; null = stato non ancora pubblicato. */
+    val attivo: Boolean?,
+    val ultimoControlloAtEpochMs: Long?,
+    val ultimoEsitoSonda: String?,
+    /** Run veri (sonde escluse) riusciti nelle ultime 24 h. */
+    val richieste24hOk: Int,
+    val richieste24hFail: Int,
+    val ultimoRunAtEpochMs: Long?,
+    val ultimoRunEsito: String?,
+    val cadenzaSondaS: Long?,
+)

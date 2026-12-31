@@ -28,6 +28,8 @@ data class DatiLetti(
     val serveAccesso: Boolean,
     /** R16: istante di QUESTA lettura (freschezza dichiarata in Home). */
     val lettoAtEpochMs: Long = 0L,
+    /** L-AIEXT: righe della sezione `ai_esterne`; null = sezione assente. */
+    val aiEsterne: List<AiEsterna>? = null,
     /** L-SEDI-VUOTO: la lettura sedi era vuota e la UI ha conservato le
      *  ultime righe buone invece di sostituirle (difesa app; la sezione
      *  lo dichiara, mai un vuoto muto — S9). */
@@ -139,6 +141,7 @@ class CaricamentoController(
             lettoAtEpochMs = nowEpochMs,
         )
         val esitoSedi = CaricamentoLogic.interpretaSedi(rispostaPre)
+        val aiEsterneLette = CaricamentoLogic.interpretaAiEsterne(rispostaPre)
         val serveAccesso = esitoAgg is EsitoLettura.SessioneDaRifare ||
             esitoPre is EsitoLettura.SessioneDaRifare
         val manifestoLetto = when (esitoAgg) {
@@ -159,6 +162,7 @@ class CaricamentoController(
             manifesto = manifestoLetto,
             presidi = presidiLetti,
             sedi = sediLette,
+            aiEsterne = aiEsterneLette,
             guardiaCambiatoAtMs = corpoPre?.let { PresidiParser.guardiaCambiatoAtMs(it) },
             guardiaInAllarme = corpoPre?.let { PresidiParser.guardiaInAllarme(it, nowEpochMs) },
             presidiRegistroPresente = corpoPre?.let { PresidiParser.registroPresente(it) } ?: false,
