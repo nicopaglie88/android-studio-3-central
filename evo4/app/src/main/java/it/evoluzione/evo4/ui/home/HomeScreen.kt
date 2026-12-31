@@ -54,6 +54,16 @@ fun HomeScreen(state: HomeState, onCardClick: (String) -> Unit = {}, onDateChang
             // riga e' il tasto di aggiornamento manuale di entrambi i
             // canali; il contorno dice lo stato complessivo.
             HomeRefreshBar(state.dashboard, refreshStatusText, state.refreshLastUpdateText) { onRefresh() }
+            // Lotto 990 (Coppia B · B1, pattern ℹ): informazioni
+            // tecniche (fonti, allarmi, tempi, cosa non vedi qui)
+            // solo dietro il tap su ℹ, pannello chiuso di default.
+            var showInfo by remember { mutableStateOf(false) }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                InfoPanelButton(showInfo) { showInfo = !showInfo }
+            }
+            if (showInfo) {
+                InfoPanelView(InfoPanelLogic.panelLines(state.dashboard, state.refreshLastUpdateText, InfoSurface.OGGI))
+            }
             // Navigazione per data (passo 468): frecce ‹ › e scelta del
             // giorno al tocco sulla data; la dashboard sotto mostra
             // valori e LED del giorno scelto.
@@ -218,6 +228,37 @@ fun HomeRefreshBar(dashboard: HomeDashboard?, statusText: String? = null, lastUp
     }
 }
 
+/**
+ * Lotto 990 (Coppia B · B1, pattern ℹ): bottone «ℹ» a scala
+ * compatta; il pannello compare solo se aperto col tap.
+ */
+@Composable
+fun InfoPanelButton(open: Boolean, onToggle: () -> Unit) {
+    TextButton(onClick = onToggle) {
+        Text(InfoPanelLogic.INFO_BUTTON_TEXT,
+            style = MaterialTheme.typography.titleMedium.copy(fontSize = 18.sp),
+            color = if (open) EvoTokens.Primary else EvoTokens.SilverDim, fontWeight = FontWeight.Bold)
+    }
+}
+
+/** Pannello ℹ a scala compatta (testi da InfoPanelLogic, verificati su host). */
+@Composable
+fun InfoPanelView(lines: List<String>) {
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(HomeDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.Surface)
+            .border(1.dp, EvoTokens.Divider, RoundedCornerShape(HomeDensity.CARD_RADIUS_DP.dp))
+            .padding(HomeDensity.CARD_PADDING_DP.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Text(InfoPanelLogic.PANEL_TITLE,
+            style = MaterialTheme.typography.labelLarge.copy(fontSize = InfoPanelLogic.TITLE_SP.sp),
+            color = EvoTokens.Gold, fontWeight = FontWeight.Bold)
+        lines.forEach { line ->
+            Text(line, style = MaterialTheme.typography.bodySmall.copy(fontSize = InfoPanelLogic.BODY_SP.sp), color = EvoTokens.Silver)
+        }
+    }
+}
+
 @Composable
 private fun ChannelChannel(spec: ChannelIconSpec) {
     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -360,7 +401,10 @@ private fun DashboardSection(section: DashSection, onClick: () -> Unit) {
     ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom) {
             Text(section.title, style = MaterialTheme.typography.labelLarge.copy(fontSize = HomeDensity.LABEL_SP.sp, letterSpacing = 1.6.sp), color = EvoTokens.Gold, fontWeight = FontWeight.Bold)
-            Text(section.sourceLabel, style = MaterialTheme.typography.bodySmall.copy(fontSize = HomeDensity.SMALL_SP.sp), color = EvoTokens.SilverDim)
+            // Lotto 990 (B1): l'etichetta fonte della sezione NON
+            // sta più in facciata — vive solo nel pannello ℹ
+            // («Fonti delle sezioni»), spostamento dichiarato nel
+            // manifesto 990; il dato sourceLabel resta invariato.
         }
         Spacer(Modifier.height(6.dp))
         HorizontalDivider(color = EvoTokens.Divider, thickness = 2.dp)

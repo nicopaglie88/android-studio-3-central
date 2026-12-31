@@ -15,6 +15,9 @@ import androidx.compose.animation.core.animateIntAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -78,6 +81,8 @@ fun DashboardScreen(
 ) {
     val dash = state.dashboard
     val sum = dash?.summary
+    // Lotto 990 (Coppia B · B1, pattern ℹ): pannello chiuso di default.
+    var showInfo by remember { mutableStateOf(false) }
     Column(
         Modifier.fillMaxSize().background(EvoTokens.Bg)
             .pageEntryMotion()
@@ -85,9 +90,17 @@ fun DashboardScreen(
             .padding(horizontal = HomeDensity.SCREEN_H_PADDING_DP.dp, vertical = DashboardLogic.PAGE_V_PADDING_DP.dp),
         verticalArrangement = Arrangement.spacedBy(DashboardLogic.SECTION_GAP_DP.dp),
     ) {
-        Text(DashboardLogic.LABEL, style = MaterialTheme.typography.titleLarge,
-            color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(DashboardLogic.LABEL, style = MaterialTheme.typography.titleLarge,
+                color = EvoTokens.Silver, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            // Lotto 990 (Coppia B · B1, pattern ℹ): fonti, allarmi,
+            // tempi e «cosa non vedi qui» solo dietro il tap su ℹ.
+            InfoPanelButton(showInfo) { showInfo = !showInfo }
+        }
         HomeRefreshBar(dash, refreshStatusText, state.refreshLastUpdateText) { onRefresh() }
+        if (showInfo) {
+            InfoPanelView(InfoPanelLogic.panelLines(dash, state.refreshLastUpdateText, InfoSurface.DASHBOARD))
+        }
         // ---- BILANCIO senza anello (disegno 22) ----
         Column(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
