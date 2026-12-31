@@ -38,6 +38,7 @@ import it.evoluzione.evo4.ui.theme.EvoTokens
 @Composable
 fun EvoluzioneScreen(state: EvoluzioneUiState, onBack: () -> Unit = {}, onSyncNow: () -> Unit = {}, onImportHealthConnect: () -> Unit = {}, onRequestHealthConnectPermissions: () -> Unit = {}, onImportGoogleHealth: () -> Unit = {}, onImportGoogleHealthRaw: () -> Unit = {}, onImportGoogleHealthRawHistory: () -> Unit = {}, onManualRefresh: () -> Unit = {}, onCollegaChatPasti: () -> Unit = {}) {
     var showTechnical by remember { mutableStateOf(false) }
+    var showPermissions by remember { mutableStateOf(false) }
     Scaffold(containerColor = EvoTokens.Bg) { padding ->
         Column(
             Modifier.padding(padding).verticalScroll(rememberScrollState())
@@ -48,6 +49,24 @@ fun EvoluzioneScreen(state: EvoluzioneUiState, onBack: () -> Unit = {}, onSyncNo
                 modifier = Modifier.clickable { onBack() })
             Text("Evoluzione", style = MaterialTheme.typography.headlineSmall,
                 color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
+            // Ridisegno mockup 72 (lotto 996): sottotitolo e scheda
+            // sintesi in testa, derivata solo dalle righe reali.
+            Text("Il laboratorio dei tuoi dati · raccolti in automatico, decifrati da EVO",
+                style = MaterialTheme.typography.bodyMedium, color = EvoTokens.SilverDim)
+            val summary = evoluzioneSummary(state.rows)
+            Column(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.Surface)
+                    .padding(AppDensity.CARD_PADDING_DP.dp),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(AppDensity.CARD_SPACING_DP.dp).clip(CircleShape)
+                        .background(if (state.connectedCount == state.rows.size && state.rows.isNotEmpty()) EvoTokens.Primary else EvoTokens.Gold))
+                    Spacer(Modifier.width(AppDensity.CARD_SPACING_DP.dp))
+                    Text(summary.title, style = MaterialTheme.typography.titleMedium,
+                        color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
+                }
+                Text(summary.detail, style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
+            }
             Text(state.headerText, style = MaterialTheme.typography.bodyMedium, color = EvoTokens.SilverDim)
 
             // Tasto «Aggiorna» entrambi i canali (passo 479): rilegge subito
@@ -107,21 +126,59 @@ fun EvoluzioneScreen(state: EvoluzioneUiState, onBack: () -> Unit = {}, onSyncNo
                 Text(it, style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
             }
 
-            // TASTO UNICO AUTORIZZAZIONI (lotto 625): visibile DAVANTI,
-            // subito sotto Aggiorna, solo se manca almeno un permesso
-            // (hcRequestText null = nascosto); un solo tocco apre
-            // l'unico flusso di sistema con TUTTO il mancante.
-            state.hcRequestText?.let { requestText ->
-                Box(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp))
-                        .background(if (state.hcCanRequestPermissions) EvoTokens.Gold else EvoTokens.Surface)
-                        .clickable(enabled = state.hcCanRequestPermissions) { onRequestHealthConnectPermissions() }
-                        .padding(vertical = AppDensity.CARD_PADDING_DP.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(requestText, style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = if (state.hcCanRequestPermissions) EvoTokens.Bg else EvoTokens.SilverDim)
+            // PULSANTE UNICO AUTORIZZAZIONI (ridisegno mockup 72/73,
+            // lotto 996): «Gestisci autorizzazioni» sempre visibile in
+            // facciata; il pannello elenca i permessi delle fonti con
+            // stato in parole (solo fonti con stato reale in app —
+            // scostamento dichiarato nel manifesto 996) e dentro il
+            // pannello vive il TASTO UNICO del lotto 625 (SPOSTATO qui
+            // da davanti, stessa callback e stesso testo conteggio):
+            // un solo tocco apre l'unico flusso di sistema con TUTTO
+            // il mancante (hcRequestText null = azione nascosta).
+            Box(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp))
+                    .background(EvoTokens.Primary)
+                    .clickable { showPermissions = !showPermissions }
+                    .padding(vertical = AppDensity.CARD_PADDING_DP.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text("Gestisci autorizzazioni", style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold, color = EvoTokens.Bg)
+            }
+            if (showPermissions) {
+                val permissions = permissionRows(state)
+                Text(missingPermissionsText(permissions), style = MaterialTheme.typography.bodySmall,
+                    color = EvoTokens.SilverDim)
+                permissions.forEach { permission ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(AppDensity.CARD_SPACING_DP.dp).clip(CircleShape)
+                            .background(if (permission.connected) EvoTokens.Primary else EvoTokens.Gold))
+                        Spacer(Modifier.width(AppDensity.CARD_SPACING_DP.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(permission.label, style = MaterialTheme.typography.bodyMedium,
+                                color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
+                            Text(permission.description, style = MaterialTheme.typography.bodySmall,
+                                color = EvoTokens.SilverDim)
+                        }
+                        Text(permission.statusText, style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = if (permission.connected) EvoTokens.Primary else EvoTokens.Gold)
+                    }
+                }
+                Text("Ogni permesso si può togliere da qui in qualsiasi momento. Bluetooth e notifiche: stato non letto in questa schermata.",
+                    style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
+                state.hcRequestText?.let { requestText ->
+                    Box(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp))
+                            .background(if (state.hcCanRequestPermissions) EvoTokens.Gold else EvoTokens.Surface)
+                            .clickable(enabled = state.hcCanRequestPermissions) { onRequestHealthConnectPermissions() }
+                            .padding(vertical = AppDensity.CARD_PADDING_DP.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(requestText, style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = if (state.hcCanRequestPermissions) EvoTokens.Bg else EvoTokens.SilverDim)
+                    }
                 }
             }
 
@@ -271,16 +328,21 @@ fun EvoluzioneScreen(state: EvoluzioneUiState, onBack: () -> Unit = {}, onSyncNo
 
 @Composable
 private fun SourceCard(row: SourceRow) {
+    var expanded by remember { mutableStateOf(false) }
     Column(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.Surface)
             .padding(AppDensity.CARD_PADDING_DP.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.clickable { expanded = !expanded }) {
             Box(Modifier.size(AppDensity.CARD_SPACING_DP.dp).clip(CircleShape)
                 .background(if (row.connected) EvoTokens.Primary else EvoTokens.SilverDim))
             Spacer(Modifier.width(AppDensity.CARD_SPACING_DP.dp))
             Text(row.label, style = MaterialTheme.typography.titleMedium,
                 color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.weight(1f))
+            Text(if (expanded) "Dettaglio ▾" else "Dettaglio ›", style = MaterialTheme.typography.labelLarge,
+                color = EvoTokens.Primary, fontWeight = FontWeight.Bold)
         }
         // E53/C.2: lo stato sta su una riga propria a tutta larghezza, mai
         // compresso accanto al titolo (terza fonte sovrapposta sulla 986).
@@ -298,6 +360,36 @@ private fun SourceCard(row: SourceRow) {
         row.note?.let {
             Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
             Text(it, style = MaterialTheme.typography.bodySmall, color = EvoTokens.Gold)
+        }
+        // Dettaglio fonte (mockup 74, lotto 996): espansione in linea
+        // della scheda — «I canali» e «Cosa arriva» con i limiti
+        // scritti nella scheda (scostamento dichiarato nel manifesto:
+        // espansione invece di pagina separata).
+        if (expanded) {
+            sourceDetailFor(row.label)?.let { detail ->
+                Spacer(Modifier.height(AppDensity.CARD_PADDING_DP.dp))
+                Text("I CANALI", style = MaterialTheme.typography.labelLarge,
+                    color = EvoTokens.SilverDim, fontWeight = FontWeight.Bold)
+                detail.channels.forEach { channel ->
+                    Row(Modifier.fillMaxWidth()) {
+                        Text(channel.label, style = MaterialTheme.typography.bodySmall,
+                            color = EvoTokens.SilverDim, modifier = Modifier.weight(1f))
+                        Text(channel.statusText, style = MaterialTheme.typography.bodySmall,
+                            color = EvoTokens.Silver)
+                    }
+                }
+                Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
+                Text("COSA ARRIVA", style = MaterialTheme.typography.labelLarge,
+                    color = EvoTokens.SilverDim, fontWeight = FontWeight.Bold)
+                detail.arrivals.forEach { arrival ->
+                    Row(Modifier.fillMaxWidth()) {
+                        Text(arrival.label, style = MaterialTheme.typography.bodySmall,
+                            color = EvoTokens.SilverDim, modifier = Modifier.weight(1f))
+                        Text(arrival.valueText, style = MaterialTheme.typography.bodySmall,
+                            color = if (arrival.valueText == "non trasmessi") EvoTokens.Gold else EvoTokens.Silver)
+                    }
+                }
+            }
         }
     }
 }
