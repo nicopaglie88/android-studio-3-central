@@ -343,6 +343,25 @@ object Prefs {
             .remove(KEY_SESSION_OPENED_AT).apply()
     }
 
+    // --- Remote 3.44 (SPEC-344): ultimo contatto col relay ---
+    // Istante dell'ultimo contatto RIUSCITO col relay (frame WS
+    // ricevuto o poll HTTP riuscito), tracciato da PollService e
+    // letto dalla guardia sul telefono. Sopravvive ai riavvii del
+    // processo. NON e' un evento: si scrive con apply(), mai col
+    // commit() sincrono riservato alla scatola nera.
+
+    private const val KEY_LAST_RELAY_CONTACT_MS = "last_relay_contact_ms"
+
+    fun setLastRelayContactMs(ctx: Context, epochMs: Long) {
+        ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
+            .putLong(KEY_LAST_RELAY_CONTACT_MS, epochMs).apply()
+    }
+
+    /** Ultimo contatto riuscito col relay, 0 se mai avvenuto. */
+    fun lastRelayContactMs(ctx: Context): Long =
+        ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+            .getLong(KEY_LAST_RELAY_CONTACT_MS, 0L)
+
     fun setLastKeyEvent(ctx: Context, value: String) {
         ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
             .putString(KEY_LAST_KEY_EVENT, value).apply()

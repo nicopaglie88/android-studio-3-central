@@ -78,6 +78,27 @@ class PollService : Service() {
         const val CONSENT_RECENT_WINDOW_MS = 180_000L
         const val HEARTBEAT_EVERY_MS = 30_000L
         const val CONTACT_STALE_MS = 90_000L
+        // Remote 3.44 (SPEC-344): guardia sul telefono — oltre
+        // 600 s di silenzio TOTALE del canale (nessun frame WS,
+        // nessun poll HTTP riuscito) una sessione attiva non
+        // ceduta e non in tenuta si chiude da sola col blocco.
+        // Controllo ogni ~60 s sul giro del loop: nessun nuovo
+        // allarme o timer di sistema.
+        const val PHONE_GUARD_MUTE_MS = 600_000L
+        const val PHONE_GUARD_EVERY_MS = 60_000L
+
+        /**
+         * Remote 3.44 (SPEC-344): true mentre runInstall e' nella
+         * sua fase lunga (scarico, validazioni, sessione
+         * PackageInstaller, attesa esito) — i due ingressi
+         * (comando relay e ponte locale) passano entrambi da li'.
+         * La guardia sul telefono non chiude mai una sessione con
+         * un'installazione in corso. Alzato prima del try e
+         * abbassato nel finally esistente: ogni ritorno anticipato
+         * dentro il try lo attraversa.
+         */
+        @Volatile
+        var installInFlight: Boolean = false
 
         /**
          * Remote 3.43 (SPEC-343-SHA-EFFETTIVO): punto UNICO di
@@ -134,6 +155,10 @@ class PollService : Service() {
                 )
             }
             val file = File(ctx.cacheDir, "install-" + System.currentTimeMillis() + ".apk")
+            // Remote 3.44: da qui in poi l'installazione e' «in
+            // corso» per la guardia sul telefono (il controllo del
+            // permesso qui sopra e' istantaneo e senza attese).
+            installInFlight = true
             try {
                 val client = OkHttpClient.Builder()
                     .connectTimeout(30, TimeUnit.SECONDS)
@@ -276,6 +301,9 @@ class PollService : Service() {
                 val detail = t.message ?: t.javaClass.simpleName
                 return failInstall(ctx, "errore $detail", "installazione: errore $detail")
             } finally {
+                // Remote 3.44: fine della fase lunga, qualunque
+                // sia stata l'uscita (successo, fallimento, errore).
+                installInFlight = false
                 try { file.delete() } catch (_: Throwable) {}
             }
         }
@@ -361,6 +389,14 @@ class PollService : Service() {
     private var lastCommandType: String = ""
     @Volatile
     private var lastCommandReceivedAt: Long = 0L
+    // Remote 3.44 (SPEC-344): ultimo contatto riuscito col relay
+    // per la guardia sul telefono — in memoria per il controllo
+    // periodico, persistito in Prefs a ogni aggiornamento
+    // (noteRelayContact) e riletto all'avvio del servizio, cosi'
+    // il silenzio si misura anche a cavallo dei riavvii.
+    @Volatile
+    private var lastRelayContactAt: Long = 0L
+    private var lastPhoneGuardCheckAt: Long = 0L
     private var lastWantedBlockState: String = "OFF"
     private var lastBlockRetryAt: Long = 0L
     private var serviceStartedAt: Long = System.currentTimeMillis()
@@ -403,6 +439,12 @@ class PollService : Service() {
         // QUESTO processo nessuna sessione e' attiva finche'
         // openSession non la riapre e riscrive l'ancora.
         if (!sessionActive) Prefs.clearSessionOpenedAt(this)
+        // Remote 3.44 (SPEC-344): il silenzio del canale si
+        // misura anche a cavallo dei riavvii — la copia in
+        // memoria riparte dal valore persistito, mai da zero.
+        if (lastRelayContactAt == 0L) {
+            lastRelayContactAt = Prefs.lastRelayContactMs(this)
+        }
         // Remote 3.35 (punto B): primo avvio utile — se un'auto-
         // installazione e' rimasta pendente e la versione attesa e'
         // gia' quella installata, l'esito si chiude qui (rete di
@@ -500,6 +542,24 @@ class PollService : Service() {
         stopSelf()
     }
 
+    /**
+     * Remote 3.44 (SPEC-344 punto 1): UNICO punto di registrazione
+     * dell'ultimo contatto riuscito col relay. Lo richiamano: il
+     * callback onContact di WsRelay (apertura socket e ogni frame
+     * ricevuto, pong incluso), i poll HTTP riusciti del loop
+     * (long-poll di ripiego e drain periodico — poll() e pollNow()
+     * sollevano eccezione sugli errori, quindi il ritorno E' il
+     * successo) e openSession (un comando che arriva e' un
+     * contatto: all'apertura il valore e' recente per
+     * costruzione). Aggiorna la memoria per la guardia e Prefs
+     * con apply() per la sopravvivenza ai riavvii.
+     */
+    private fun noteRelayContact() {
+        val now = System.currentTimeMillis()
+        lastRelayContactAt = now
+        Prefs.setLastRelayContactMs(this, now)
+    }
+
     private fun loop() {
         while (running.get()) {
             // Segnale di vita per i LED veritieri in home (Remote 3.4).
@@ -539,6 +599,11 @@ class PollService : Service() {
                         // ultimo comando), composto qui che il
                         // Context c'e'.
                         ws.contextProvider = { dropContext() }
+                        // Remote 3.44 (SPEC-344): ogni contatto
+                        // riuscito sul canale diretto alimenta
+                        // l'orologio di silenzio della guardia
+                        // sul telefono.
+                        ws.onContact = { noteRelayContact() }
                         ws.start()
                     }
                 }
@@ -567,6 +632,10 @@ class PollService : Service() {
                     lastWsCommandAt = nowMs
                 } else if (!wsUsable) {
                     cmd = client.poll()
+                    // Remote 3.44: poll() solleva sugli errori —
+                    // essere arrivati qui significa giro HTTP
+                    // riuscito (comando o coda vuota): contatto.
+                    noteRelayContact()
                 } else if (nowMs - lastHttpDrainAt >= HTTP_DRAIN_EVERY_MS && nowMs - lastWsCommandAt >= HTTP_DRAIN_EVERY_MS) {
                     // Remote 3.15 (drain HTTP periodico): anche col
                     // WebSocket «sano», una volta al minuto si ritira
@@ -575,7 +644,14 @@ class PollService : Service() {
                     // sintomi del 2026-12-29 pomeriggio — comandi
                     // «consegnati» mai eseguiti con heartbeat vivi).
                     lastHttpDrainAt = nowMs
-                    cmd = try { client.pollNow() } catch (t: Throwable) { null }
+                    cmd = try {
+                        val drained = client.pollNow()
+                        // Remote 3.44: anche il drain riuscito
+                        // (200 o 204) e' un contatto col relay;
+                        // l'eccezione resta senza registrazione.
+                        noteRelayContact()
+                        drained
+                    } catch (t: Throwable) { null }
                     if (cmd != null) {
                         Prefs.logEvent(this, "drain HTTP: recuperato comando ${cmd.type} perso dal WebSocket")
                     }
@@ -705,6 +781,10 @@ class PollService : Service() {
                 // risposte alla scheda, timeout, tocco «Telefono
                 // pronto», fine chiamata con coda silenziosa.
                 serviceConsent(client)
+                // Remote 3.44 (SPEC-344): guardia sul telefono —
+                // il controllo si auto-limita a ~60 s dentro
+                // phoneGuardTick; nessun timer dedicato.
+                phoneGuardTick()
             } catch (t: Throwable) {
                 Prefs.setStatus(this, "Errore di rete: ${t.message} — riprovo")
                 sleep(5000)
@@ -857,6 +937,7 @@ class PollService : Service() {
         if (cmdType != null && cmdType != "status2" && cmdType != "lock" &&
             cmdType != "operator_label" && cmdType != "activity" &&
             cmdType != "activity_clear" && cmdType != "session_hold" &&
+            cmdType != "guard_test" &&
             !(cmdType == "session_end" && sessionEndNoLock)
         ) {
             lastRealCommandAt = now
@@ -988,6 +1069,10 @@ class PollService : Service() {
     }
 
     private fun openSession(now: Long, via: String) {
+        // Remote 3.44 (SPEC-344 punto 1): un comando che arriva
+        // E' un contatto — all'apertura sessione l'ultimo
+        // contatto e' recente per costruzione.
+        noteRelayContact()
         sessionActive = true
         sessionStartAt = now
         // Remote 3.42: ancora persistente dell'apertura —
@@ -1008,7 +1093,16 @@ class PollService : Service() {
     // Remote 3.37: lockAllowed=false e' il rilascio senza blocco —
     // la sessione si chiude e il telefono resta sbloccato (casi:
     // session_end {"lock": false}, tenuta scaduta in sicurezza).
-    private fun closeSession(reason: String, lockAllowed: Boolean = true) {
+    // Remote 3.44: [eventText] — quando il chiamante deve scrivere
+    // in scatola nera un evento in forma propria (la guardia sul
+    // telefono, SPEC-344 punto 2), lo passa qui e sostituisce la
+    // forma composta «sessione chiusa (<reason>); ...»: il
+    // percorso di chiusura resta identico, cambia solo il testo.
+    private fun closeSession(
+        reason: String,
+        lockAllowed: Boolean = true,
+        eventText: String? = null
+    ) {
         // Remote 3.27: lo stato «azione richiesta» e' di sessione —
         // non sopravvive alla chiusura.
         Prefs.clearAction(this)
@@ -1041,7 +1135,7 @@ class PollService : Service() {
         manualOff = false
         manualBlockUntil = 0L
         lastWantedBlockState = "OFF"
-        Prefs.logEvent(this, "sessione chiusa ($reason); $lockNote")
+        Prefs.logEvent(this, eventText ?: "sessione chiusa ($reason); $lockNote")
         if (lockIt) svc?.lockScreen()
     }
 
@@ -1061,6 +1155,48 @@ class PollService : Service() {
         Prefs.logEvent(this, "sessione chiusa (blocco remoto)")
     }
 
+    /**
+     * Remote 3.44 (SPEC-344 punto 2) — GUARDIA SUL TELEFONO.
+     * Richiamata a ogni giro del loop, si auto-limita a un
+     * controllo ogni ~60 s (PHONE_GUARD_EVERY_MS): nessun nuovo
+     * allarme o timer di sistema. Se valgono TUTTE le condizioni
+     * — sessione attiva, NON ceduta, NON in tenuta, NESSUNA
+     * installazione in corso (fase lunga di runInstall o scheda
+     * di sistema in attesa) e silenzio TOTALE del canale oltre
+     * PHONE_GUARD_MUTE_MS — la sessione si chiude da sola col
+     * blocco del telefono, per lo stesso percorso di closeSession
+     * con lock consentito. Nasce dall'episodio 2026-12-31
+     * 17:54–18:12: col canale muto ne' l'operatore ne' la guardia
+     * lato VM potevano chiudere — il telefono si libera da solo.
+     * Diversa dalla chiusura di sicurezza (30 min senza
+     * comandi, canale vivo): questa misura l'assenza del CANALE,
+     * non quella dei comandi; soglie e logica di quella restano
+     * intatte. L'evento in scatola nera e' nella forma esatta
+     * della specifica, passata a closeSession come eventText.
+     * Con le condizioni qui sopra (sessione attiva e non ceduta,
+     * lock consentito) il blocco scatta sempre: «blocco
+     * telefono=true» nell'evento e' il fatto, non un auspicio.
+     */
+    private fun phoneGuardTick() {
+        val now = System.currentTimeMillis()
+        if (now - lastPhoneGuardCheckAt < PHONE_GUARD_EVERY_MS) return
+        lastPhoneGuardCheckAt = now
+        if (!sessionActive) return
+        if (userTookControl) return
+        if (sessionHeld) return
+        if (installInFlight || InstallBridge.pendingUserAction) return
+        val last = lastRelayContactAt
+        if (last <= 0L) return
+        val muteMs = now - last
+        if (muteMs <= PHONE_GUARD_MUTE_MS) return
+        val muteS = muteMs / 1000
+        closeSession(
+            "guardia telefono: canale muto da $muteS s",
+            lockAllowed = true,
+            eventText = "guardia telefono: sessione chiusa, canale muto da $muteS s; blocco telefono=true"
+        )
+    }
+
     // --- Remote 3.38: CANCELLO DI CONSENSO (SPEC-338) ---
     // Se il telefono e' sbloccato e il proprietario lo sta usando,
     // un comando che aprirebbe una sessione chiede PRIMA il
@@ -1075,7 +1211,10 @@ class PollService : Service() {
      */
     private fun consentGateAppliesTo(type: String): Boolean = when (type) {
         "status2", "lock", "operator_label", "activity", "activity_clear",
-        "action_message", "action_clear", "session_hold", "session_end" -> false
+        "action_message", "action_clear", "session_hold", "session_end",
+        // Remote 3.44: guard_test e' un comando di servizio e di
+        // prova — non apre sessione e non chiede consenso.
+        "guard_test" -> false
         else -> true
     }
 
@@ -1361,6 +1500,31 @@ class PollService : Service() {
                 return ExecResult(
                     false,
                     "consent_test: cancello non innescato (sessione attiva o accessibilita' assente)",
+                    null, null
+                )
+            }
+            "guard_test" -> {
+                // Remote 3.44 (SPEC-344 punto 5): comando di PROVA
+                // della guardia sul telefono — arretra SOLO il
+                // timestamp dell'ultimo contatto di 601 s, in
+                // memoria e in Prefs, cosi' il controllo periodico
+                // vede il canale muto oltre soglia senza un
+                // blackout reale di 10 minuti. Non apre sessione
+                // (escluso in reconcileSession e dal cancello di
+                // consenso, come status2). Risponde col valore
+                // risultante: i secondi di silenzio che la guardia
+                // misurera'.
+                val base = if (lastRelayContactAt > 0L) {
+                    lastRelayContactAt
+                } else {
+                    System.currentTimeMillis()
+                }
+                lastRelayContactAt = base - (PHONE_GUARD_MUTE_MS + 1_000L)
+                Prefs.setLastRelayContactMs(this, lastRelayContactAt)
+                val muteS = (System.currentTimeMillis() - lastRelayContactAt) / 1000
+                return ExecResult(
+                    true,
+                    "guard_test: ultimo contatto arretrato di 601 s — canale muto da $muteS s",
                     null, null
                 )
             }
@@ -1704,6 +1868,20 @@ class PollService : Service() {
         o.put(
             "ws_last_contact_s",
             if (lastIn > 0) (System.currentTimeMillis() - lastIn) / 1000 else -1
+        )
+        // Remote 3.44 (SPEC-344 punto 4): secondi dall'ultimo
+        // contatto riuscito col relay secondo la guardia sul
+        // telefono (0 = mai avvenuto). Fonte: la memoria del
+        // servizio, con ripiego sul valore persistito in Prefs —
+        // resta leggibile anche a sessione chiusa, per diagnosi.
+        val guardLast = if (lastRelayContactAt > 0L) {
+            lastRelayContactAt
+        } else {
+            Prefs.lastRelayContactMs(this)
+        }
+        o.put(
+            "phone_guard_mute_s",
+            if (guardLast > 0) (System.currentTimeMillis() - guardLast) / 1000 else 0
         )
         // Remote 3.13: sessione, macchina antitocco e scatola nera
         // leggibili da remoto.

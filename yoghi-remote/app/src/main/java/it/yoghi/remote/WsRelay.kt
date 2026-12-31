@@ -66,6 +66,25 @@ class WsRelay(baseUrl: String, secret: String) {
      */
     var contextProvider: (() -> String)? = null
 
+    /**
+     * Remote 3.44 (SPEC-344): callback di CONTATTO — PollService
+     * lo imposta per registrare (e persistere in Prefs) l'ultimo
+     * contatto riuscito col relay, base della guardia sul
+     * telefono. Scatta all'apertura del socket e a OGNI frame
+     * ricevuto, pong applicativo incluso: gli stessi istanti in
+     * cui si aggiorna [lastInboundAt]. WsRelay resta senza
+     * Context: il callback e' l'unico ponte.
+     */
+    var onContact: (() -> Unit)? = null
+
+    private fun notifyContact() {
+        try {
+            onContact?.invoke()
+        } catch (t: Throwable) {
+            // la diagnostica non deve mai far cadere il canale
+        }
+    }
+
     @Volatile
     private var closed = false
 
@@ -96,10 +115,15 @@ class WsRelay(baseUrl: String, secret: String) {
                 connected = true
                 lastInboundAt = System.currentTimeMillis()
                 openedAt = lastInboundAt
+                notifyContact()
             }
 
             override fun onMessage(webSocket: WebSocket, text: String) {
                 lastInboundAt = System.currentTimeMillis()
+                // Remote 3.44: il contatto si registra PRIMA del
+                // riconoscimento del pong — anche il pong e' un
+                // frame ricevuto, quindi un contatto riuscito.
+                notifyContact()
                 try {
                     val o = JSONObject(text)
                     // Remote 3.12: il pong applicativo del relay aggiorna
