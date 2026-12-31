@@ -33,3 +33,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release create yoghi-${{ github.run_number }} yoghi-control/app/build/outputs/apk/debug/app-debug.apk --title YOGHI-${{ github.run_number }} --notes Build-automatica-YOGHI-APK
+      - name: Publish manifest (L6)
+        working-directory: ${{ github.workspace }}
+        env:
+          MANIFEST_PUBLISH_TOKEN: ${{ secrets.MANIFEST_PUBLISH_TOKEN }}
+        run: |
+          APK=yoghi-control/app/build/outputs/apk/debug/app-debug.apk
+          BADGING=$("$ANDROID_HOME/build-tools/36.0.0/aapt2" dump badging "$APK" | head -1)
+          VC=$(echo "$BADGING" | sed -n "s/.*versionCode='\([0-9]*\)'.*/\1/p")
+          VN=$(echo "$BADGING" | sed -n "s/.*versionName='\([^']*\)'.*/\1/p")
+          python3 yoghi-control/tools/publish-manifest.py --apk "$APK" --package it.yoghi.control --display-name YOGHI --version-code "$VC" --version-name "$VN" --url "https://github.com/${{ github.repository }}/releases/download/yoghi-${{ github.run_number }}/app-debug.apk" --signer-cert-sha256 4d3b7b27783f4158a61156ef3dc1a90cb1c6fa8fa6b12c2296edbe06a321a180
