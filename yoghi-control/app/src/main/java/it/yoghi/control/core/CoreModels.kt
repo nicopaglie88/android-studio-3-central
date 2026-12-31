@@ -129,6 +129,9 @@ data class AiEsterna(
     val nome: String,
     /** ordinario | pesante */
     val classe: String,
+    /** Stato del canale così com'è: libero | debole | caduto;
+     *  null = non pubblicato (contratto «debole», 2026-12-31). */
+    val stato: String? = null,
     val modello: String?,
     /** Esito dell'ultima sonda; null = stato non ancora pubblicato. */
     val attivo: Boolean?,

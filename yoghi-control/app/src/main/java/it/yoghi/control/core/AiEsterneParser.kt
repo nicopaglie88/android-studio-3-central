@@ -22,6 +22,7 @@ object AiEsterneParser {
                 motore = motore,
                 nome = v.optString("nome").ifBlank { motore },
                 classe = v.optString("classe").ifBlank { "ordinario" },
+                stato = v.optString("stato").takeIf { it.isNotBlank() },
                 modello = v.optString("modello").takeIf { it.isNotBlank() },
                 attivo = if (v.has("attivo") && !v.isNull("attivo")) v.optBoolean("attivo") else null,
                 ultimoControlloAtEpochMs = SediParser.parseIso(v.optString("ultimo_controllo_at")),

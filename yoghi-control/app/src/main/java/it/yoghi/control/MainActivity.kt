@@ -460,14 +460,23 @@ private fun YoghiApp(
             SediLogic.RigaSede(
                 sede = a.nome,
                 kind = "ai",
-                fascia = when (a.attivo) {
-                    true -> Fascia.VERDE
-                    false -> Fascia.ROSSO
-                    null -> Fascia.GRIGIO
+                // Contratto «debole» (2026-12-31): lo stato del canale
+                // guida il LED — libero verde, debole AMBRA, caduto
+                // rosso, non pubblicato grigio.
+                fascia = when (a.stato) {
+                    "libero" -> Fascia.VERDE
+                    "debole" -> Fascia.AMBRA
+                    "caduto" -> Fascia.ROSSO
+                    else -> when (a.attivo) {
+                        true -> Fascia.VERDE
+                        false -> Fascia.ROSSO
+                        null -> Fascia.GRIGIO
+                    }
                 },
                 lastEvidenceAtEpochMs = a.ultimoControlloAtEpochMs,
                 fonte = "sonda ponte",
                 esito = buildString {
+                    if (a.stato == "debole") append("debole all'ultimo controllo · ")
                     if (a.classe == "pesante") append("motore pesante · ")
                     append(
                         if (a.attivo == null) "stato non ancora pubblicato"
