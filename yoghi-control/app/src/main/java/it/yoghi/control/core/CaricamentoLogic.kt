@@ -134,6 +134,18 @@ object CaricamentoLogic {
         EsitoLettura.DatiIlleggibili -> "Dati ricevuti non leggibili"
     }
 
+    /** L-ESTERNO: sezione `generatore` della stessa risposta /presidi;
+     *  assente o illeggibile -> null (la scheda dichiara i dati non
+     *  ancora disponibili, mai numeri inventati). */
+    fun interpretaGeneratore(esito: EsitoHttp): GeneratoreStato? =
+        when (esito) {
+            is EsitoHttp.ErroreRete -> null
+            is EsitoHttp.Risposta -> {
+                val r = esito.risposta
+                if (r.httpStatus in 200..299) r.body?.let { GeneratoreParser.parse(it) } else null
+            }
+        }
+
     /** Tappa 2: interpreta la risposta di GET /approvazioni (stessa
      *  forma delle altre interpreta*: EsitoHttp in ingresso). */
     fun interpretaApprovazioni(esito: EsitoHttp): Pair<List<Approvazione>, List<Approvazione>>? =

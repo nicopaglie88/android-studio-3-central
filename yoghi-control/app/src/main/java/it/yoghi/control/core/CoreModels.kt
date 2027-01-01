@@ -146,6 +146,24 @@ data class AiEsterna(
 )
 
 /**
+ * L-ESTERNO · Stato del generatore di pacchetti (sede 95) dalla sezione
+ * `generatore` di GET /presidi (tabella evoluzione.stato_generatore,
+ * contratto 2027-01-01). risparmioMisurato null = ND dichiarato:
+ * la pilota non ha ancora numeri veri.
+ */
+data class GeneratoreStato(
+    /** attivo | fermo | non_attivo (grezzo dalla fonte). */
+    val stato: String,
+    val attivo: Boolean,
+    val pacchettiEmessi: Int,
+    val ritorniAccettati: Int,
+    val ritorniRespinti: Int,
+    val risparmioMisurato: String?,
+    val dettaglio: String?,
+    val aggiornatoAtEpochMs: Long?,
+)
+
+/**
  * L-LINEE (S12) · Riga di stato linea da GET /stato-linee (tabella
  * evoluzione.stato_linee, seconda passata dell'editore sedi): evidenze
  * grezze — lo stato (in corso / in attesa / scaduta / dichiarata) lo

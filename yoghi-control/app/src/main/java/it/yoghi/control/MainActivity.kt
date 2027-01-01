@@ -110,7 +110,7 @@ private val SchemaScuro = darkColorScheme(
     surfaceVariant = Barra, outline = Bordo,
 )
 
-private enum class Schermata { HOME, REMOTE, AGGIORNAMENTI, PRESIDI, SEDI, SEDI_ELENCO, LINEE, APPROVAZIONI, TELEFONO_NUOVO, DETTAGLIO, IMPOSTAZIONI, SVILUPPATORE, ACCESSO }
+private enum class Schermata { HOME, REMOTE, AGGIORNAMENTI, PRESIDI, SEDI, SEDI_ELENCO, LINEE, APPROVAZIONI, TELEFONO_NUOVO, DETTAGLIO, IMPOSTAZIONI, SVILUPPATORE, ACCESSO, ESTERNO }
 
 
 /** Versioni installate lette da PackageManager: packageName → versionCode (assente = non installata). */
@@ -712,6 +712,15 @@ private fun YoghiApp(
                         dati?.linee == null -> "Stato non ancora letto"
                         else -> LineeLogic.testoSintesi(righeLinee)
                     },
+                    fasciaEsterno = dati?.aiEsterne?.let {
+                        it.yoghi.control.core.EsternoLogic.sintesiMotori(it).first
+                    } ?: Fascia.GRIGIO,
+                    testoEsterno = when {
+                        dati == null -> "Stato non ancora letto"
+                        dati?.aiEsterne == null -> "Lettura non riuscita"
+                        else -> it.yoghi.control.core.EsternoLogic
+                            .sintesiMotori(dati?.aiEsterne ?: emptyList()).second
+                    },
                     fasciaApprovazioni = when {
                         dati?.approvazioniInAttesa == null -> Fascia.GRIGIO
                         dati?.approvazioniInAttesa?.isNotEmpty() == true -> Fascia.AMBRA
@@ -782,6 +791,7 @@ private fun YoghiApp(
                         Schermata.PRESIDI -> "Presidi"
                         Schermata.SEDI, Schermata.SEDI_ELENCO -> "Sedi"
                         Schermata.LINEE -> "Linee"
+                        Schermata.ESTERNO -> "Esterno"
                         Schermata.APPROVAZIONI -> "Approvazioni"
                         Schermata.TELEFONO_NUOVO -> "Telefono nuovo"
                         else -> "Home"
@@ -799,6 +809,11 @@ private fun YoghiApp(
                             schermata = Schermata.DETTAGLIO
                         }
                     },
+                )
+                Schermata.ESTERNO -> SchermataEsterno(
+                    motori = dati?.aiEsterne,
+                    generatore = dati?.generatore,
+                    lettoAtEpochMs = dati?.lettoAtEpochMs ?: 0L,
                 )
                 Schermata.APPROVAZIONI -> SchermataApprovazioni(
                     inAttesa = dati?.approvazioniInAttesa ?: emptyList(),
@@ -1292,6 +1307,8 @@ private fun HomeCruscotto(
     testoLinee: String = "Stato non ancora letto",
     fasciaApprovazioni: Fascia = Fascia.GRIGIO,
     testoApprovazioni: String = "Stato non ancora letto",
+    fasciaEsterno: Fascia = Fascia.GRIGIO,
+    testoEsterno: String = "Stato non ancora letto",
     testoTelefonoNuovo: String = "Riaccensione guidata del telefono nuovo",
     serveAccesso: Boolean,
     onAccesso: () -> Unit,
@@ -1342,6 +1359,11 @@ private fun HomeCruscotto(
         // e il lavoro», non «ultima evidenza». Per ora solo quadrone Home:
         // la barra resta a 5 voci dei mockup approvati (delta dichiarato).
         Quadrone("Linee", testoLinee, fasciaLinee) { onOpen(Schermata.LINEE) }
+        // L-ESTERNO (mockup 79 approvato): sesto quadrone — punto unico
+        // per cio che vive fuori dal sistema (risparmio token): LED del
+        // peggiore tra i motori e conteggio in parole, dalla stessa
+        // fonte della vista AI esterne in Sedi.
+        Quadrone("Esterno", testoEsterno, fasciaEsterno) { onOpen(Schermata.ESTERNO) }
         // Tappa 2 (mockup 75 approvato): coda approvazioni — LED ambra se
         // qualcosa aspetta la parola di Nicola, conteggio nel testo.
         Quadrone("Approvazioni", testoApprovazioni, fasciaApprovazioni) { onOpen(Schermata.APPROVAZIONI) }
@@ -1817,6 +1839,182 @@ private fun TestoFonteNonCollegata(titolo: String, dettaglio: String) {
  * grezze dell'editore); lo stato lo deriva LineeLogic in app. Campi
  * assenti = righe assenti, mai testi inventati.
  */
+
+/**
+ * L-ESTERNO (mockup 80-82 approvati) · Schermata «Esterno»: in testa la
+ * scheda del Generatore di pacchetti (supervisione del motore nuovo,
+ * forma chiave/valore distinta dalle righe motore), poi le righe dei
+ * motori del Ponte: la riga intera e il collegamento alla sede del
+ * motore nel browser. Stessa fonte della vista AI esterne in Sedi;
+ * qui si aprono le sedi, i dettagli tecnici restano in Sedi.
+ */
+@Composable
+private fun SchermataEsterno(
+    motori: List<it.yoghi.control.core.AiEsterna>?,
+    generatore: it.yoghi.control.core.GeneratoreStato?,
+    lettoAtEpochMs: Long = 0L,
+) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    Column(
+        modifier = Modifier.verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(9.dp)
+    ) {
+        var infoAperta by remember { mutableStateOf(false) }
+        TestataInfo("Esterno", infoAperta) { infoAperta = !infoAperta }
+        if (infoAperta) {
+            PannelloInfo(listOf(
+                "Fonti" to "Stati dei motori dalla stessa fonte della vista AI esterne (canali del Ponte, sonde della sede ponte); stato del generatore dalla tabella pubblicata dal canale (sede 95).",
+                "Collegamenti" to "Ogni riga motore apre nel browser la console del servizio, dove sta l'account di Nicola.",
+                "Cosa non vedi qui" to "Conteggi delle richieste e dettagli delle sonde stanno nella vista AI esterne in Sedi e nella vista sviluppatore."
+            ))
+        }
+        // Scheda Generatore (mockup 81/82): in testa, forma distinta.
+        val vista = it.yoghi.control.core.EsternoLogic.vistaGeneratore(generatore)
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(13.dp))
+                .background(Scheda)
+                .border(1.dp, Bordo, RoundedCornerShape(13.dp))
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Row(verticalAlignment = Alignment.Top) {
+                Box(
+                    Modifier.padding(top = 3.dp).size(13.dp)
+                        .clip(CircleShape)
+                        .background(
+                            when (vista.fascia) {
+                                Fascia.VERDE -> Verde
+                                Fascia.AMBRA -> Ambra
+                                Fascia.ROSSO -> Rosso
+                                Fascia.GRIGIO -> TestoMuto
+                            }
+                        )
+                )
+                Spacer(Modifier.size(10.dp))
+                Text(
+                    "Generatore di pacchetti",
+                    style = MaterialTheme.typography.titleMedium, fontSize = 17.sp,
+                    color = Color.White, modifier = Modifier.weight(1f)
+                )
+                Text(
+                    vista.titoloStato, fontSize = 12.sp,
+                    color = when (vista.fascia) {
+                        Fascia.VERDE -> Verde
+                        Fascia.AMBRA -> Ambra
+                        Fascia.ROSSO -> Rosso
+                        Fascia.GRIGIO -> TestoMuto
+                    },
+                )
+            }
+            vista.righe.forEach { (chiave, valore) ->
+                Row(Modifier.fillMaxWidth()) {
+                    Text(chiave, style = MaterialTheme.typography.bodyMedium, color = TestoMuto, modifier = Modifier.weight(1f))
+                    Text(valore, style = MaterialTheme.typography.bodyMedium, color = Color.White)
+                }
+            }
+            vista.nota?.let {
+                Text(it, style = MaterialTheme.typography.bodyMedium, fontSize = 13.sp, color = TestoMuto)
+            }
+            generatore?.aggiornatoAtEpochMs?.let {
+                Text("Aggiornato alle ${oraEvidenza(it)}", style = MaterialTheme.typography.bodyMedium, fontSize = 13.sp, color = TestoMuto)
+            }
+        }
+        // Sintesi motori + freschezza (mockup 80).
+        if (motori == null) {
+            Text(
+                "Lettura motori non riuscita: nessuna riga mostrata.",
+                style = MaterialTheme.typography.bodyMedium, fontSize = 13.sp, color = TestoMuto,
+            )
+        } else {
+            Text(it.yoghi.control.core.EsternoLogic.sintesiMotori(motori).second)
+            if (lettoAtEpochMs > 0L) {
+                Text(
+                    "Dati aggiornati alle ${oraEvidenza(lettoAtEpochMs)}",
+                    style = MaterialTheme.typography.bodyMedium, fontSize = 13.sp, color = TestoMuto,
+                )
+            }
+            motori.forEach { m ->
+                val fasciaM = when (m.stato) {
+                    "libero" -> Fascia.VERDE
+                    "debole", "saturo" -> Fascia.AMBRA
+                    "caduto" -> Fascia.ROSSO
+                    else -> when (m.attivo) {
+                        true -> Fascia.VERDE
+                        false -> Fascia.ROSSO
+                        null -> Fascia.GRIGIO
+                    }
+                }
+                val parola = when (m.stato) {
+                    "libero" -> "Libero"
+                    "debole" -> "Debole"
+                    "saturo" -> "Saturo"
+                    "caduto" -> "Caduto"
+                    else -> when (m.attivo) {
+                        true -> "Libero"
+                        false -> "Caduto"
+                        null -> "Sconosciuto"
+                    }
+                }
+                val url = it.yoghi.control.core.EsternoLogic.urlMotore(m.motore)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .defaultMinSize(minHeight = 58.dp)
+                        .clip(RoundedCornerShape(13.dp))
+                        .background(Scheda)
+                        .border(1.dp, Bordo, RoundedCornerShape(13.dp))
+                        .clickable(enabled = url != null) {
+                            url?.let {
+                                runCatching {
+                                    context.startActivity(
+                                        android.content.Intent(
+                                            android.content.Intent.ACTION_VIEW,
+                                            android.net.Uri.parse(it)
+                                        ).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                                    )
+                                }
+                            }
+                        }
+                        .padding(horizontal = 14.dp, vertical = 9.dp),
+                    verticalAlignment = Alignment.Top
+                ) {
+                    Box(
+                        Modifier.padding(top = 3.dp).size(13.dp)
+                            .clip(CircleShape)
+                            .background(
+                                when (fasciaM) {
+                                    Fascia.VERDE -> Verde
+                                    Fascia.AMBRA -> Ambra
+                                    Fascia.ROSSO -> Rosso
+                                    Fascia.GRIGIO -> TestoMuto
+                                }
+                            )
+                    )
+                    Spacer(Modifier.size(10.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(m.nome, style = MaterialTheme.typography.titleMedium, fontSize = 16.sp, color = Color.White)
+                        m.modello?.let {
+                            Text(it, style = MaterialTheme.typography.bodyMedium, fontSize = 13.sp, color = TestoMuto)
+                        }
+                    }
+                    Text(
+                        parola, fontSize = 13.sp,
+                        color = when (fasciaM) {
+                            Fascia.VERDE -> Verde
+                            Fascia.AMBRA -> Ambra
+                            Fascia.ROSSO -> Rosso
+                            Fascia.GRIGIO -> TestoMuto
+                        },
+                    )
+                    Text(" ›", fontSize = 15.sp, color = TestoMuto)
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun SchermataLinee(
     righe: List<LineeLogic.RigaLinea>,

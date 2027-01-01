@@ -1,0 +1,118 @@
+package it.yoghi.control.core
+
+// L-ESTERNO (mockup 79-82 approvati da Nicola il 2027-01-01) · Logica
+// pura della struttura «Esterno»: sintesi del quadrone Home, mappa dei
+// collegamenti alle sedi dei motori, resa della scheda Generatore.
+//
+// DELEGA PONTE (registro 2027-01-01): modulo delegato in classe N ad
+// Adaption DeepSeek V4.1 Flash (run 20270101T215003-20819-9846) su SPEC
+// scritta in casa (control-2.0/delega-esterno/SPEC.md). Verifica in casa
+// caso per caso: sintesi (vuota, mista col caduto, saturo, deboli),
+// mappa URL 10/10, vistaGeneratore nelle tre forme — tutto conforme.
+// Adattamenti in casa dichiarati: il tipo reale dei motori in app e
+// AiEsterna (la SPEC lo chiamava AiMotore) e la fascia resa e Fascia
+// di CoreModels; GeneratoreStato sta in CoreModels con gli altri modelli.
+
+object EsternoLogic {
+
+    fun sintesiMotori(motori: List<AiEsterna>): Pair<Fascia, String> {
+        if (motori.isEmpty()) return Fascia.GRIGIO to "Lettura non riuscita"
+        val totale = motori.size
+        val liberi = motori.count { it.stato == "libero" }
+        val caduti = motori.count { it.stato == "caduto" }
+        val saturi = motori.count { it.stato == "saturo" }
+        val deboli = motori.count { it.stato == "debole" }
+        val noti = motori.count {
+            it.stato == "libero" || it.stato == "debole" ||
+                it.stato == "saturo" || it.stato == "caduto"
+        }
+        val fascia = when {
+            caduti > 0 -> Fascia.ROSSO
+            saturi > 0 || deboli > 0 -> Fascia.AMBRA
+            noti == totale && liberi == totale -> Fascia.VERDE
+            else -> Fascia.GRIGIO
+        }
+        val testo = buildString {
+            append(totale); append(" motori · "); append(liberi); append(" liberi")
+            when (fascia) {
+                Fascia.ROSSO -> {
+                    append(" · ")
+                    if (caduti == 1) append("1 caduto")
+                    else { append(caduti); append(" caduti") }
+                }
+                Fascia.AMBRA -> {
+                    append(" · ")
+                    if (saturi > 0) {
+                        if (saturi == 1) append("1 saturo")
+                        else { append(saturi); append(" saturi") }
+                    } else {
+                        if (deboli == 1) append("1 debole")
+                        else { append(deboli); append(" deboli") }
+                    }
+                }
+                Fascia.VERDE, Fascia.GRIGIO -> Unit
+            }
+        }
+        return fascia to testo
+    }
+
+    /** Collegamento alla sede/console del motore (mockup 80: la riga
+     *  intera e il collegamento). Indirizzi verificati alla fonte il
+     *  2027-01-01 (console ufficiali dei servizi). */
+    fun urlMotore(chiave: String): String? = when (chiave) {
+        "groq" -> "https://console.groq.com"
+        "cloudflare" -> "https://dash.cloudflare.com"
+        "nvidia" -> "https://build.nvidia.com"
+        "gemini" -> "https://aistudio.google.com"
+        "openrouter" -> "https://openrouter.ai"
+        "adaption" -> "https://adaptionlabs.ai"
+        "zai" -> "https://z.ai"
+        "sensenova" -> "https://platform.sensenova.ai/console"
+        "munito" -> "https://console.munito.ai"
+        "agnes" -> "https://agnes-ai.com"
+        else -> null
+    }
+
+    data class VistaGeneratore(
+        val titoloStato: String,
+        val fascia: Fascia,
+        val righe: List<Pair<String, String>>,
+        val nota: String?,
+    )
+
+    fun vistaGeneratore(g: GeneratoreStato?): VistaGeneratore {
+        if (g == null) {
+            return VistaGeneratore(
+                titoloStato = "DATI NON ANCORA DISPONIBILI",
+                fascia = Fascia.GRIGIO,
+                righe = emptyList(),
+                nota = "Lo stato del generatore non arriva ancora in app: nessun numero inventato.",
+            )
+        }
+        if (g.stato == "non_attivo") {
+            return VistaGeneratore(
+                titoloStato = "NON ANCORA ATTIVO",
+                fascia = Fascia.GRIGIO,
+                righe = listOf(
+                    "Pacchetti emessi" to "—",
+                    "Ritorni accettati" to "—",
+                    "Ritorni respinti" to "—",
+                    "Risparmio misurato" to "—",
+                ),
+                nota = g.dettaglio ?: "I numeri veri arrivano con la pilota.",
+            )
+        }
+        val attivo = g.stato == "attivo"
+        return VistaGeneratore(
+            titoloStato = if (attivo) "ATTIVO" else "FERMO",
+            fascia = if (attivo) Fascia.VERDE else Fascia.AMBRA,
+            righe = listOf(
+                "Pacchetti emessi" to g.pacchettiEmessi.toString(),
+                "Ritorni accettati" to g.ritorniAccettati.toString(),
+                "Ritorni respinti" to g.ritorniRespinti.toString(),
+                "Risparmio misurato" to (g.risparmioMisurato ?: "non ancora misurato"),
+            ),
+            nota = g.dettaglio,
+        )
+    }
+}
