@@ -47,8 +47,10 @@ fun main() {
     check(boh.state == DirectRefreshState.UNKNOWN) { "stato ignoto = UNKNOWN: $boh" }
     val vuoto = DirectRefreshLogic.parseResponse(200, null)
     check(vuoto.state == DirectRefreshState.UNKNOWN) { "corpo vuoto = UNKNOWN: $vuoto" }
+    // Lotto 1004 (E129): il 500 resta «mai aggiornato» ma si classifica
+    // ERRORE_CANALE (errore del canale riconosciuto), non piu' UNKNOWN.
     val err500 = DirectRefreshLogic.parseResponse(500, """{"stato":"aggiornato"}""")
-    check(err500.state == DirectRefreshState.UNKNOWN) { "500 mai aggiornato: $err500" }
+    check(err500.state == DirectRefreshState.ERRORE_CANALE) { "500 mai aggiornato, errore canale: $err500" }
     check(!DirectRefreshLogic.shouldPollAgain(DirectRefreshState.UNKNOWN)) { "UNKNOWN terminale" }
 
     // Client con poster falso: NO_SESSION senza JWT, NETWORK_ERROR a rete assente, OK con risposta vera.

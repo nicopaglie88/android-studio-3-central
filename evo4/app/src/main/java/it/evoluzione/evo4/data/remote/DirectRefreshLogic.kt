@@ -23,7 +23,7 @@ package it.evoluzione.evo4.data.remote
  * risposte illeggibili o stati fuori insieme = UNKNOWN, mai un
  * aggiornato presunto. Logica pura; l'HTTP vero e' nel client.
  */
-enum class DirectRefreshState { IN_CORSO, AGGIORNATO, AGGIORNATO_PARZIALE, ERRORE_AUTH, UNKNOWN }
+enum class DirectRefreshState { IN_CORSO, AGGIORNATO, AGGIORNATO_PARZIALE, ERRORE_AUTH, ERRORE_CANALE, UNKNOWN }
 
 data class DirectRefreshStatus(
     val state: DirectRefreshState,
@@ -38,6 +38,10 @@ data class DirectRefreshStatus(
     val zeppUltimaPesata: String? = null,
     /** Lotto 893 (E82, B5 lato Worker): marca ISO dell'ultima elaborazione riuscita (`freschezza_elaborazione`). */
     val freschezzaElaborazione: String? = null,
+    /** Lotto 1004 (E129): codice HTTP della risposta di errore del canale (solo per ERRORE_CANALE). */
+    val httpErrore: Int? = null,
+    /** Lotto 1004 (E129): causa dichiarata dal Worker nel corpo errore (`error`), se presente. */
+    val erroreCanale: String? = null,
 )
 
 object DirectRefreshLogic {
@@ -73,12 +77,25 @@ object DirectRefreshLogic {
 
     /**
      * Parsa la risposta del Worker. HTTP 401 = ERRORE_AUTH qualunque
-     * sia il corpo; non-2xx diversi = UNKNOWN; corpo illeggibile o
-     * stato fuori insieme = UNKNOWN (mai aggiornato presunto).
+     * sia il corpo; non-2xx diversi = ERRORE_CANALE (lotto 1004:
+     * codice e causa dichiarati); corpo illeggibile o stato fuori
+     * insieme su 2xx = UNKNOWN (mai aggiornato presunto).
      */
     fun parseResponse(httpStatus: Int?, body: String?): DirectRefreshStatus {
         if (httpStatus == 401) return DirectRefreshStatus(DirectRefreshState.ERRORE_AUTH)
-        if (httpStatus == null || httpStatus !in 200..299) return DirectRefreshStatus(DirectRefreshState.UNKNOWN)
+        // Lotto 1004 (E129, fuga riprova 1206): un non-2xx e' un ERRORE
+        // DEL CANALE riconosciuto (codice HTTP + causa `error` del corpo
+        // se presente: es. 502 «Too many subrequests» della fetta di
+        // elaborazione), NON una «risposta non riconosciuta»: UNKNOWN
+        // resta solo per 2xx con stato fuori insieme o corpo illeggibile.
+        if (httpStatus == null || httpStatus !in 200..299) {
+            return DirectRefreshStatus(
+                state = DirectRefreshState.ERRORE_CANALE,
+                httpErrore = httpStatus,
+                erroreCanale = body?.takeIf { it.isNotBlank() }
+                    ?.let { jsonFieldString(it, "error") }?.trim()?.take(200),
+            )
+        }
         val stato = if (body.isNullOrBlank()) null else jsonFieldString(body, "stato")
         val state = when (stato?.trim()?.lowercase()) {
             "in_corso" -> DirectRefreshState.IN_CORSO
@@ -267,6 +284,16 @@ object DirectRefreshLogic {
         }
         DirectRefreshState.ERRORE_AUTH ->
             "Aggiornamento diretto NON riuscito: sessione o consenso Google da rinnovare (errore di autenticazione lato canale). Nessun dato nuovo dichiarato; resta la cadenza automatica."
+        DirectRefreshState.ERRORE_CANALE -> {
+            val codice = status.httpErrore?.let { " (HTTP $it)" } ?: ""
+            val causa = when {
+                status.erroreCanale == null -> ""
+                status.erroreCanale.contains("subrequests", ignoreCase = true) ->
+                    ": limite di sottorichieste del canale raggiunto a giro in corso"
+                else -> ": ${status.erroreCanale}"
+            }
+            "Aggiornamento diretto NON riuscito: il canale ha risposto con un errore$codice$causa. Giro non completato, nessun aggiornamento dichiarato. Resta la cadenza automatica."
+        }
         DirectRefreshState.UNKNOWN ->
             "Aggiornamento diretto: risposta del canale non riconosciuta, nessun aggiornamento dichiarato. Resta la cadenza automatica."
     }
