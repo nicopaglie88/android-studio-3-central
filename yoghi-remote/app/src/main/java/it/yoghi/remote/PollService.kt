@@ -1571,19 +1571,20 @@ class PollService : Service() {
                 )
             }
             "dev_unlock_grant" -> {
-                // Remote 3.47 (DISEGNO-SBLOCCO-SVILUPPATORE-PONTE):
-                // la concessione dello sblocco sviluppatore di
-                // YOGHI esiste SOLO su questo canale — il ponte
-                // locale non espone nessun metodo di concessione,
-                // l'app non puo' concedersi lo sblocco da sola.
-                // Concede solo a fronte di una richiesta pendente
-                // dell'app, fresca e non gia' concessa (logica e
-                // rifiuti dichiarati in Prefs.devUnlockGrant).
-                // Non apre sessione: escluso in reconcileSession
-                // e dal cancello di consenso, come operator_label.
+                // Remote 3.47 (DISEGNO-SBLOCCO-SVILUPPATORE-PONTE),
+                // ritorno corretto in 3.48: la concessione dello
+                // sblocco sviluppatore di YOGHI esiste SOLO su
+                // questo canale — il ponte locale non espone nessun
+                // metodo di concessione, l'app non puo' concedersi
+                // lo sblocco da sola. Concede solo a fronte di una
+                // richiesta pendente dell'app, fresca e non gia'
+                // concessa (logica e rifiuti dichiarati in
+                // Prefs.devUnlockGrant). Non apre sessione: escluso
+                // in reconcileSession e dal cancello di consenso,
+                // come operator_label.
                 val rid = p.optString("request_id", "")
                     .ifEmpty { p.optString("requestId", "") }
-                if (rid.isEmpty()) {
+                return if (rid.isEmpty()) {
                     ExecResult(
                         false,
                         "dev_unlock_grant rifiutato: request_id mancante",
@@ -1595,12 +1596,13 @@ class PollService : Service() {
                 }
             }
             "dev_unlock_revoke" -> {
-                // Remote 3.47: revoca operatore di richiesta
-                // pendente o concessione non consumata. Non apre
-                // sessione (stesse esclusioni di dev_unlock_grant).
+                // Remote 3.47, ritorno corretto in 3.48: revoca
+                // operatore di richiesta pendente o concessione
+                // non consumata. Non apre sessione (stesse
+                // esclusioni di dev_unlock_grant).
                 val rid = p.optString("request_id", "")
                     .ifEmpty { p.optString("requestId", "") }
-                if (rid.isEmpty()) {
+                return if (rid.isEmpty()) {
                     ExecResult(
                         false,
                         "dev_unlock_revoke rifiutato: request_id mancante",
