@@ -98,6 +98,10 @@ data class EvoluzioneUiState(
     val googleLastUpdateText: String? = null,
     /** Orario «HH:mm» del solo canale Zepp (lotto 977): zepp.ultima_pesata dell'ultimo giro diretto; null = marca assente. */
     val zeppLastUpdateText: String? = null,
+    /** Scheda «Canale dati EVO» (mockup 72, rientro E128 lotto 1001): collegata solo se una sync è stata applicata su questo dispositivo (watermark reale). */
+    val canaleConnected: Boolean = false,
+    /** Marca «ultimo giro» del Canale: la più recente tra le marche reali dei canali; null = nessuna marca, resa «non nota». */
+    val canaleLastUpdateText: String? = null,
     /** Stato onesto «Collega chat pasti» (lotto 839, E79); null = mai premuto in questa sessione. */
     val mealDelegateText: String? = null,
     /** True mentre la delega chat pasti è in corso: niente doppie deleghe. */
@@ -183,7 +187,9 @@ fun buildEvoluzioneState(
         ghRawText = ghRawText, ghRawRunning = ghRawRunning, ghRawImportLabel = ghRawImportLabel,
         checklistText = checklistText, morningText = morningText,
         manualRefreshText = manualRefreshText, manualRefreshRunning = manualRefreshRunning,
-        googleLastUpdateText = googleUpdateText, zeppLastUpdateText = zeppUpdateText)
+        googleLastUpdateText = googleUpdateText, zeppLastUpdateText = zeppUpdateText,
+        canaleConnected = syncWatermarkId != null,
+        canaleLastUpdateText = listOfNotNull(googleUpdateText, zeppUpdateText).maxOrNull())
 }
 
 /** Stato attuale reale dell'app: nessuna fonte collegata finché un collegamento reale non esiste. */

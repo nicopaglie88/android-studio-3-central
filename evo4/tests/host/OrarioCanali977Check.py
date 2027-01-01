@@ -23,8 +23,11 @@ check("state.lastSourceUpdateText?.let" in screen, "orario sul tasto non collega
 # resta quella storica del tasto sync manuale; qui basta la presenza).
 check(screen.count(".padding(vertical = AppDensity.CARD_PADDING_DP.dp)") >= 5, "padding tasto alterato")
 check("ManualRefreshLogic.BUTTON_LABEL" in screen, "etichetta tasto persa")
-# Card: riga orario condizionale via sourceUpdateLine.
-check("sourceUpdateLine(row.lastUpdateText)?.let" in screen, "riga orario card assente")
+# Card: orario canale nella scheda compatta (rientro E128, lotto 1001:
+# ultima sync a destra, valore dalla marca reale via evoluzioneSourceCards;
+# la forma sourceUpdateLine in facciata e' superata dalla specifica compatta).
+check("card.syncValue" in screen and "evoluzioneSourceCards(" in screen, "orario card compatta assente")
+check("fun sourceUpdateLine" in logic, "funzione sourceUpdateLine persa nella logica")
 # Logica: assegnazione per canale, HC esclusa per costruzione.
 check("DataSource.GOOGLE_HEALTH -> googleUpdateText" in logic, "marca Google non assegnata alla sua riga")
 check("DataSource.ZEPP_BILANCIA -> zeppUpdateText" in logic, "marca Zepp non assegnata alla sua riga")

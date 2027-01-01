@@ -1670,7 +1670,6 @@ class MainActivity : ComponentActivity() {
                             onBack = { showEvoluzione = false; altroViewModel.load(); showAltro = true },
                             onSyncNow = { evoluzioneViewModel.syncNow() },
                             onManualRefresh = { evoluzioneViewModel.manualRefresh() },
-                            onCollegaChatPasti = { evoluzioneViewModel.collegaChatPasti() },
                             onImportHealthConnect = { evoluzioneViewModel.importHealthConnect() },
                             onImportGoogleHealth = { evoluzioneViewModel.importGoogleHealth() },
                             onImportGoogleHealthRaw = { evoluzioneViewModel.importGoogleHealthRaw() },
