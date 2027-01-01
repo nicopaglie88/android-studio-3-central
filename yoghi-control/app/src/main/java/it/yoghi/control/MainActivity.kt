@@ -1031,7 +1031,13 @@ private fun SchermataSviluppatore(
     // Mockup 78: lo sblocco si dichiara in testata (metodo + ora).
     var metodoSblocco by remember { mutableStateOf<String?>(null) }
     var oraSblocco by remember { mutableStateOf<String?>(null) }
+    // Registro sblocchi VIVO (correzione vc37, finestra congiunta
+    // 2027-01-01 passo 2): l'istantanea e caricata prima dello sblocco,
+    // quindi la riga appena scritta non si vedeva nella sessione che
+    // l'aveva prodotta; a ogni sblocco si rilegge dalle preferenze.
+    var sblocchiVivi by remember { mutableStateOf(istantanea.sblocchi) }
     fun segnaSblocco(metodo: String) {
+        sblocchiVivi = leggiRegistroSblocchi(context)
         metodoSblocco = metodo
         oraSblocco = java.text.SimpleDateFormat("HH:mm", java.util.Locale.ITALY)
             .format(java.util.Date(System.currentTimeMillis()))
@@ -1188,10 +1194,10 @@ private fun SchermataSviluppatore(
             }
         }
         Text("Registro sblocchi", style = MaterialTheme.typography.titleMedium, fontSize = 16.sp, color = Color.White)
-        if (istantanea.sblocchi.isEmpty()) {
+        if (sblocchiVivi.isEmpty()) {
             Text("Nessuno sblocco registrato su questo telefono.", color = TestoMuto, fontSize = 13.sp)
         }
-        istantanea.sblocchi.forEach { riga ->
+        sblocchiVivi.forEach { riga ->
             Text(riga, fontSize = 13.sp, color = Color.White)
         }
         Text(
