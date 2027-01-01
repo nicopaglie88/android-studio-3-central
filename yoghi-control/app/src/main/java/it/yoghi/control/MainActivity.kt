@@ -829,6 +829,10 @@ private fun YoghiApp(
                         testoPresidi = dati?.testoPresidi ?: "Lettura non ancora eseguita",
                         testoSedi = dati?.testoSedi ?: "Lettura non ancora eseguita",
                         sblocchi = leggiRegistroSblocchi(context),
+                        editoreSediAtEpochMs = dati?.sedi?.firstOrNull { it.kind == "editore" }?.lastEvidenceAtEpochMs,
+                        editoreAiAtEpochMs = dati?.aiEsterne?.mapNotNull { it.ultimoControlloAtEpochMs }?.maxOrNull(),
+                        lineeAggiornateAtEpochMs = dati?.linee?.mapNotNull { it.aggiornatoAtEpochMs }?.maxOrNull(),
+                        ultimoEsitoPonte = testiInstallazione["it.yoghi.control"],
                     ),
                     onIndietro = { schermata = Schermata.IMPOSTAZIONI },
                 )
@@ -979,11 +983,20 @@ private fun SchermataSviluppatore(
     val context = LocalContext.current
     var sbloccata by remember { mutableStateOf(false) }
     var esitoBlocco by remember { mutableStateOf<String?>(null) }
+    // Mockup 78: lo sblocco si dichiara in testata (metodo + ora).
+    var metodoSblocco by remember { mutableStateOf<String?>(null) }
+    var oraSblocco by remember { mutableStateOf<String?>(null) }
+    fun segnaSblocco(metodo: String) {
+        metodoSblocco = metodo
+        oraSblocco = java.text.SimpleDateFormat("HH:mm", java.util.Locale.ITALY)
+            .format(java.util.Date(System.currentTimeMillis()))
+    }
     val lanciatore = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) { esito ->
         if (esito.resultCode == android.app.Activity.RESULT_OK) {
             registraSblocco(context, "sistema", "aperto")
+            segnaSblocco("impronta/PIN di sistema")
             sbloccata = true
         } else {
             esitoBlocco = "Conferma non riuscita — la vista resta chiusa."
@@ -1024,6 +1037,7 @@ private fun SchermataSviluppatore(
                 when (lettura.stato) {
                     it.yoghi.control.core.SbloccoLogic.StatoConcessione.GRANTED -> {
                         registraSblocco(context, "ponte", "aperto")
+                        segnaSblocco("Yoghi via ponte verificato")
                         sbloccata = true
                         richiestaPonte = null
                         return@LaunchedEffect
@@ -1087,6 +1101,50 @@ private fun SchermataSviluppatore(
             return@Column
         }
         esitoBlocco?.let { Text(it, color = TestoMuto, fontSize = 13.sp) }
+        // Mockup 78 (specifica vincolante): testata con sblocco dichiarato,
+        // poi i blocchi Editori · Build e CI · Endpoint · Registro; le tab
+        // storiche restano sotto come dati grezzi per sistema (nessuna
+        // funzione rimossa).
+        if (metodoSblocco != null) {
+            Text(
+                "Vista dettagliata · sbloccato con $metodoSblocco alle $oraSblocco · sblocco registrato",
+                color = TestoMuto, fontSize = 13.sp
+            )
+        }
+        val nowBlocchi = System.currentTimeMillis()
+        Text("Editori di stato", style = MaterialTheme.typography.titleMedium, fontSize = 16.sp, color = Color.White)
+        it.yoghi.control.core.DevLogic.bloccoEditori(istantanea, nowBlocchi).forEach { r ->
+            Column(Modifier.fillMaxWidth()) {
+                Text(r.etichetta, fontSize = 12.sp, color = TestoMuto)
+                Text(r.valore, fontSize = 13.sp, color = Color.White)
+            }
+        }
+        Text("Build e CI", style = MaterialTheme.typography.titleMedium, fontSize = 16.sp, color = Color.White)
+        it.yoghi.control.core.DevLogic.bloccoBuild(istantanea).forEach { r ->
+            Column(Modifier.fillMaxWidth()) {
+                Text(r.etichetta, fontSize = 12.sp, color = TestoMuto)
+                Text(r.valore, fontSize = 13.sp, color = Color.White)
+            }
+        }
+        Text("Endpoint", style = MaterialTheme.typography.titleMedium, fontSize = 16.sp, color = Color.White)
+        it.yoghi.control.core.DevLogic.bloccoEndpoint(istantanea).forEach { r ->
+            Column(Modifier.fillMaxWidth()) {
+                Text(r.etichetta, fontSize = 12.sp, color = TestoMuto)
+                Text(r.valore, fontSize = 13.sp, color = Color.White)
+            }
+        }
+        Text("Registro sblocchi", style = MaterialTheme.typography.titleMedium, fontSize = 16.sp, color = Color.White)
+        if (istantanea.sblocchi.isEmpty()) {
+            Text("Nessuno sblocco registrato su questo telefono.", color = TestoMuto, fontSize = 13.sp)
+        }
+        istantanea.sblocchi.forEach { riga ->
+            Text(riga, fontSize = 13.sp, color = Color.White)
+        }
+        Text(
+            "Fuori da qui: chiavi di firma, credenziali, costi e start/stop dei giri non stanno in app, mai.",
+            color = TestoMuto, fontSize = 13.sp
+        )
+        Text("Dati grezzi per sistema", style = MaterialTheme.typography.titleMedium, fontSize = 16.sp, color = Color.White)
         var tab by remember { mutableStateOf("Generale") }
         val tabs = listOf("Generale", "EVO", "Remote", "Canale", "Presidi", "Sedi")
         Row(

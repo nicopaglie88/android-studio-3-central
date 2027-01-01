@@ -32,6 +32,7 @@ object LineeParser {
                 statoDichiarato = testo("stato_dichiarato"),
                 ultimoVerdetto = testo("ultimo_verdetto"),
                 ultimoVerdettoAtEpochMs = tempo("ultimo_verdetto_at"),
+                aggiornatoAtEpochMs = tempo("updated_at"),
             )
         }
         return out

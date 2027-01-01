@@ -163,4 +163,6 @@ data class Linea(
     val statoDichiarato: String?,
     val ultimoVerdetto: String?,
     val ultimoVerdettoAtEpochMs: Long?,
+    /** updated_at della riga (eta dell'alimentazione, vista sviluppatore). */
+    val aggiornatoAtEpochMs: Long? = null,
 )

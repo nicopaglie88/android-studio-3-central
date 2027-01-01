@@ -31,6 +31,12 @@ object DevLogic {
         val testoSedi: String,
         /** Registro sblocchi sviluppatore, righe gia formate (Tappa 2). */
         val sblocchi: List<String> = emptyList(),
+        /** Mockup 78: istanti di alimentazione per il blocco Editori. */
+        val editoreSediAtEpochMs: Long? = null,
+        val editoreAiAtEpochMs: Long? = null,
+        val lineeAggiornateAtEpochMs: Long? = null,
+        /** Mockup 78: ultimo esito del ponte per la riga YOGHI (Build e CI). */
+        val ultimoEsitoPonte: String? = null,
     )
 
     private fun istante(epochMs: Long?): String =
@@ -49,7 +55,7 @@ object DevLogic {
         RigaDev("Lettura Aggiornamenti", s.testoAggiornamenti),
         RigaDev("Lettura Presidi", s.testoPresidi),
         RigaDev("Lettura Sedi", s.testoSedi),
-    ) + s.sblocchi.map { RigaDev("Sblocco sviluppatore", it) }
+    )
 
     fun tabEvo(s: Istantanea): List<RigaDev> {
         val evo = s.manifesto?.apps?.firstOrNull { it.packageName.contains("evoluzione") || it.displayName.contains("EVO", ignoreCase = true) }
@@ -162,4 +168,44 @@ object DevLogic {
         root.put("sezioni", sez)
         return root.toString(2)
     }
+}
+
+
+    /** Eta leggibile di un'alimentazione («38 s», «5 min», «2 h»). */
+    fun eta(atEpochMs: Long?, nowEpochMs: Long): String {
+        if (atEpochMs == null) return "mai"
+        val s = ((nowEpochMs - atEpochMs) / 1000).coerceAtLeast(0)
+        return when {
+            s < 90 -> "$s s"
+            s < 5400 -> "${s / 60} min"
+            else -> "${s / 3600} h"
+        }
+    }
+
+    /** Mockup 78 · Blocco «Editori di stato»: eta e istante per editore. */
+    fun bloccoEditori(s: Istantanea, nowEpochMs: Long): List<RigaDev> = listOf(
+        RigaDev("stato-sedi", s.editoreSediAtEpochMs?.let { "scritto ${istante(it)} · età ${eta(it, nowEpochMs)}" } ?: "non leggibile"),
+        RigaDev("stato-linee", s.lineeAggiornateAtEpochMs?.let { "scritto ${istante(it)} · età ${eta(it, nowEpochMs)}" } ?: "non leggibile"),
+        RigaDev("stato-ai", s.editoreAiAtEpochMs?.let { "scritto ${istante(it)} · età ${eta(it, nowEpochMs)}" } ?: "non leggibile"),
+        RigaDev("fonte dati", "righe VM (fonte dichiarata per riga); la via cloud entra con la Tappa 1, riconciliazione in corso"),
+    )
+
+    /** Mockup 78 · Blocco «Build e CI»: solo cio che le fonti espongono. */
+    fun bloccoBuild(s: Istantanea): List<RigaDev> {
+        val yoghi = s.manifesto?.apps?.firstOrNull { it.packageName == "it.yoghi.control" }
+        return listOf(
+            RigaDev("Installata", "YOGHI ${s.appVersione}"),
+            RigaDev("Ultima offerta dal manifesto", yoghi?.let { "${it.versionName ?: "?"} (${it.versionCode ?: "?"}) · sha ${it.sha256?.take(9) ?: "—"}…" } ?: "non letta"),
+            RigaDev("CI", "stato dei run non leggibile dall'app (vive su GitHub): dichiarato, mai inventato"),
+            RigaDev("Ultimo esito ponte", s.ultimoEsitoPonte ?: "nessuna installazione in questa sessione dell'app"),
+        )
+    }
+
+    /** Mockup 78 · Blocco «Endpoint»: esiti reali delle tre letture. */
+    fun bloccoEndpoint(s: Istantanea): List<RigaDev> = listOf(
+        RigaDev("GET /aggiornamenti", s.testoAggiornamenti),
+        RigaDev("GET /presidi (+sedi, +ai_esterne)", s.testoPresidi),
+        RigaDev("GET /stato-linee", s.testoSedi),
+        RigaDev("Tempi di risposta", "non misurati in app: dichiarato"),
+    )
 }
