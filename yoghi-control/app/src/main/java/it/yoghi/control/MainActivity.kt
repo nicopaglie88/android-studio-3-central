@@ -2154,7 +2154,7 @@ private fun SchermataTelefonoNuovo(dati: DatiLetti?) {
             // SERVE IL TUO TOCCO ambra, DA FARE grigio.
             val (parola, colorePasso) = when (passo.stato) {
                 it.yoghi.control.core.StatoPasso.FATTO -> "FATTO" to Verde
-                it.yoghi.control.core.StatoPasso.IN_CORSO -> "IN CORSO" to Color(0xFF4C8DFF)
+                it.yoghi.control.core.StatoPasso.IN_CORSO -> "IN CORSO" to Color(0xFF4D7CE8)
                 it.yoghi.control.core.StatoPasso.SERVE_TUO_TOCCO -> "SERVE IL TUO TOCCO" to Ambra
                 it.yoghi.control.core.StatoPasso.DA_FARE -> "DA FARE" to GrigioLed
             }
