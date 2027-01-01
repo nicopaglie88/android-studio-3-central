@@ -2158,36 +2158,53 @@ private fun SchermataTelefonoNuovo(dati: DatiLetti?) {
                 it.yoghi.control.core.StatoPasso.SERVE_TUO_TOCCO -> "SERVE IL TUO TOCCO" to Ambra
                 it.yoghi.control.core.StatoPasso.DA_FARE -> "DA FARE" to GrigioLed
             }
+            // Forma da giudizio chat 4 sulla finestra 0.30: LED allineato
+            // alla PRIMA riga (alto), parola di stato sotto il titolo
+            // (mai piu incrociata col titolo a capo), scheda del passo
+            // «serve il tuo tocco» con bordo ambra e «Fallo ora» grande
+            // a tutta larghezza e ambra, come nel mockup 76.
+            val serveTocco = passo.stato == it.yoghi.control.core.StatoPasso.SERVE_TUO_TOCCO
             Column(
                 modifier = Modifier.fillMaxWidth()
                     .background(Scheda, RoundedCornerShape(16.dp))
+                    .then(
+                        if (serveTocco) Modifier.border(1.dp, Ambra, RoundedCornerShape(16.dp))
+                        else Modifier
+                    )
                     .padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(verticalAlignment = Alignment.Top) {
                     Box(
-                        modifier = Modifier.size(13.dp)
+                        modifier = Modifier.padding(top = 3.dp).size(13.dp)
                             .clip(androidx.compose.foundation.shape.CircleShape)
                             .background(colorePasso)
                     )
                     Spacer(Modifier.size(10.dp))
-                    Text(
-                        "${passo.numero} · ${passo.titolo}",
-                        fontSize = 15.sp, color = Color.White,
-                        modifier = Modifier.weight(1f)
-                    )
-                    Text(parola, fontSize = 12.sp, color = TestoMuto)
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            "${passo.numero} · ${passo.titolo}",
+                            fontSize = 15.sp, color = Color.White
+                        )
+                        Text(parola, fontSize = 12.sp, color = colorePasso)
+                    }
                 }
                 Text(passo.dettaglio, fontSize = 13.sp, color = TestoMuto)
-                if (passo.stato == it.yoghi.control.core.StatoPasso.SERVE_TUO_TOCCO) {
-                    Button(onClick = {
-                        runCatching {
-                            context.startActivity(
-                                android.content.Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)
-                                    .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
-                            )
-                        }
-                    }) { Text("Fallo ora") }
+                if (serveTocco) {
+                    Button(
+                        onClick = {
+                            runCatching {
+                                context.startActivity(
+                                    android.content.Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)
+                                        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                                )
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                            containerColor = Ambra, contentColor = Color(0xFF1A1206)
+                        )
+                    ) { Text("Fallo ora", fontSize = 16.sp) }
                 }
             }
         }
