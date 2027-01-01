@@ -194,7 +194,7 @@ object DevLogic {
         val yoghi = s.manifesto?.apps?.firstOrNull { it.packageName == "it.yoghi.control" }
         return listOf(
             RigaDev("Installata", "YOGHI ${s.appVersione}"),
-            RigaDev("Ultima offerta dal manifesto", yoghi?.let { "${it.versionName ?: "?"} (${it.versionCode ?: "?"}) · sha ${it.sha256?.take(9) ?: "—"}…" } ?: "non letta"),
+            RigaDev("Ultima offerta dal manifesto", yoghi?.latest?.let { "${it.versionName} (${it.versionCode}) · sha ${it.sha256.take(9)}…" } ?: "non letta"),
             RigaDev("CI", "stato dei run non leggibile dall'app (vive su GitHub): dichiarato, mai inventato"),
             RigaDev("Ultimo esito ponte", s.ultimoEsitoPonte ?: "nessuna installazione in questa sessione dell'app"),
         )

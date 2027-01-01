@@ -150,7 +150,7 @@ class CaricamentoController(
         val rispostaAppr = repository.leggi("approvazioni", nowEpochMs) {
             WorkerClient.richiestaApprovazioni(sessione.jwt)
         }
-        val approvazioniLette = CaricamentoLogic.interpretaApprovazioni(rispostaAppr)
+        val approvazioniLette = rispostaAppr?.let { CaricamentoLogic.interpretaApprovazioni(it) }
         if (rispostaAgg == null || rispostaPre == null) {
             return DatiLetti(
                 manifesto = null,
