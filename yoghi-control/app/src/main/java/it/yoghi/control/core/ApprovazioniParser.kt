@@ -10,6 +10,12 @@ object ApprovazioniParser {
 
     fun parse(corpo: String): Pair<List<Approvazione>, List<Approvazione>>? {
         val root = runCatching { JSONObject(corpo) }.getOrNull() ?: return null
+        // Forma del contratto obbligatoria: senza l'array `in_attesa` la
+        // risposta NON e la coda (il Worker risponde 200 col suo payload
+        // informativo sulle rotte non distribuite: finestra 0.26, la coda
+        // mancante veniva resa come coda vuota). Come LineeParser: chiave
+        // assente = lettura non riuscita, mai un vuoto dipinto.
+        if (!root.has("in_attesa") || root.optJSONArray("in_attesa") == null) return null
         fun lista(chiave: String): List<Approvazione> {
             val arr = root.optJSONArray(chiave) ?: return emptyList()
             val out = mutableListOf<Approvazione>()
