@@ -86,7 +86,8 @@ class CaricamentoController(
         val sessione = store.leggi() ?: return false
         val richiesta = WorkerClient.richiestaDecisioneApprovazione(sessione.jwt, id, esito)
             ?: return false
-        return WorkerHttp.esegui(richiesta).statusCode in 200..299
+        val esitoHttp = WorkerHttp.esegui(richiesta)
+        return esitoHttp is EsitoHttp.Risposta && esitoHttp.risposta.httpStatus in 200..299
     }
 
     /**

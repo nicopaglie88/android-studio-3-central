@@ -133,13 +133,17 @@ object CaricamentoLogic {
         is EsitoLettura.ErroreRete -> "Canale non raggiungibile: ${esito.motivo}"
         EsitoLettura.DatiIlleggibili -> "Dati ricevuti non leggibili"
     }
+
+    /** Tappa 2: interpreta la risposta di GET /approvazioni (stessa
+     *  forma delle altre interpreta*: EsitoHttp in ingresso). */
+    fun interpretaApprovazioni(esito: EsitoHttp): Pair<List<Approvazione>, List<Approvazione>>? =
+        when (esito) {
+            is EsitoHttp.Risposta ->
+                if (esito.risposta.httpStatus in 200..299) {
+                    esito.risposta.body?.let { ApprovazioniParser.parse(it) }
+                } else {
+                    null
+                }
+            else -> null
+        }
 }
-
-
-    /** Tappa 2: interpreta la risposta di GET /approvazioni. */
-    fun interpretaApprovazioni(r: RichiestaWorker?): Pair<List<Approvazione>, List<Approvazione>>? {
-        if (r == null) return null
-        val esito = WorkerHttp.esegui(r)
-        if (esito.statusCode !in 200..299) return null
-        return esito.body?.let { ApprovazioniParser.parse(it) }
-    }
