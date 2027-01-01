@@ -65,6 +65,7 @@ import it.yoghi.control.core.CoreLogic
 import it.yoghi.control.core.DatiLetti
 import it.yoghi.control.core.EsitoPassoSessione
 import it.yoghi.control.core.Fascia
+import it.yoghi.control.core.LineeLogic
 import it.yoghi.control.core.ManifestoParser
 import it.yoghi.control.core.NavigazioneSwipeLogic
 import it.yoghi.control.core.PonteLogic
