@@ -109,7 +109,7 @@ private val SchemaScuro = darkColorScheme(
     surfaceVariant = Barra, outline = Bordo,
 )
 
-private enum class Schermata { HOME, REMOTE, AGGIORNAMENTI, PRESIDI, SEDI, SEDI_ELENCO, IMPOSTAZIONI, SVILUPPATORE, ACCESSO }
+private enum class Schermata { HOME, REMOTE, AGGIORNAMENTI, PRESIDI, SEDI, SEDI_ELENCO, LINEE, IMPOSTAZIONI, SVILUPPATORE, ACCESSO }
 
 
 /** Versioni installate lette da PackageManager: packageName → versionCode (assente = non installata). */
@@ -520,6 +520,10 @@ private fun YoghiApp(
     val manifestoFresco = dati?.manifesto?.let {
         CoreLogic.cachePuoDichiarareAggiornato(it.generatedAtEpochMs, nowMs)
     } ?: false
+    // L-LINEE (S12): righe della schermata Linee, stato derivato in app.
+    val righeLinee = remember(dati) {
+        dati?.linee?.let { LineeLogic.righe(it, nowMs) } ?: emptyList()
+    }
     val righePresidi = remember(dati) {
         dati?.presidi?.let { PresidiLogic.righe(it, nowMs) } ?: emptyList()
     }
@@ -699,6 +703,11 @@ private fun YoghiApp(
                         )
                     },
                     fasciaSedi = SediLogic.fasciaHome(righeSedi),
+                    fasciaLinee = LineeLogic.fasciaHome(righeLinee),
+                    testoLinee = when {
+                        dati?.linee == null -> "Stato non ancora letto"
+                        else -> LineeLogic.testoSintesi(righeLinee)
+                    },
                     testoSedi = when {
                         dati?.sedi == null -> dati?.testoSedi ?: "Stato non ancora letto"
                         else -> SediLogic.testoSintesi(righeSedi)
@@ -738,6 +747,11 @@ private fun YoghiApp(
                     sediVuoteSostituite = dati?.sediVuoteSostituite ?: false,
                     righeAi = righeAi,
                     aiPresenti = dati?.aiEsterne != null,
+                )
+                Schermata.LINEE -> SchermataLinee(
+                    righe = righeLinee,
+                    presenti = dati?.linee != null,
+                    lettoAtEpochMs = dati?.lettoAtEpochMs ?: 0L,
                 )
                 Schermata.SEDI_ELENCO -> SchermataSediElenco(
                     nomeGruppo = gruppoSedi ?: "Chat",
@@ -1072,6 +1086,8 @@ private fun HomeCruscotto(
     testoPresidi: String,
     fasciaSedi: Fascia,
     testoSedi: String,
+    fasciaLinee: Fascia = Fascia.GRIGIO,
+    testoLinee: String = "Stato non ancora letto",
     serveAccesso: Boolean,
     onAccesso: () -> Unit,
     lettoAtEpochMs: Long? = null,
@@ -1117,6 +1133,10 @@ private fun HomeCruscotto(
         // Sedi (mockup 53/56, lotto L7): LED = peggiore stato delle sedi con
         // cadenza, dalla sezione `sedi` di /presidi — mai un colore dipinto.
         Quadrone("Sedi di lavoro", testoSedi, fasciaSedi) { onOpen(Schermata.SEDI) }
+        // L-LINEE (S12): sezione propria dal disegno chat 7 — «a che punto
+        // e il lavoro», non «ultima evidenza». Per ora solo quadrone Home:
+        // la barra resta a 5 voci dei mockup approvati (delta dichiarato).
+        Quadrone("Linee", testoLinee, fasciaLinee) { onOpen(Schermata.LINEE) }
         if (serveAccesso) {
             Button(onClick = onAccesso, modifier = Modifier.fillMaxWidth()) {
                 Text("Accedi per leggere i dati")
@@ -1573,5 +1593,108 @@ private fun TestoFonteNonCollegata(titolo: String, dettaglio: String) {
         Text(titolo, style = MaterialTheme.typography.headlineSmall)
         Spacer(Modifier.size(8.dp))
         Text(dettaglio)
+    }
+}
+
+/**
+ * L-LINEE (S12) · Schermata Linee: «a che punto è il lavoro» per le 7
+ * linee censite dal disegno chat 7. Righe da GET /stato-linee (evidenze
+ * grezze dell'editore); lo stato lo deriva LineeLogic in app. Campi
+ * assenti = righe assenti, mai testi inventati.
+ */
+@Composable
+private fun SchermataLinee(
+    righe: List<LineeLogic.RigaLinea>,
+    presenti: Boolean,
+    lettoAtEpochMs: Long = 0L,
+) {
+    Column(
+        modifier = Modifier.verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(9.dp)
+    ) {
+        var infoAperta by remember { mutableStateOf(false) }
+        TestataInfo("Linee", infoAperta) { infoAperta = !infoAperta }
+        Text(LineeLogic.testoSintesi(righe))
+        if (lettoAtEpochMs > 0L) {
+            Text(
+                "Dati aggiornati alle ${oraEvidenza(lettoAtEpochMs)}",
+                style = MaterialTheme.typography.bodyMedium, fontSize = 13.sp, color = TestoMuto,
+            )
+        }
+        if (infoAperta) {
+            PannelloInfo(listOf(
+                "Fonti" to "Evidenze grezze della seconda passata dell'editore sedi (file di stato delle linee), pubblicate da GET /stato-linee. L'editore non interpreta: lo stato lo deriva l'app.",
+                "Tempi" to "In corso = un fatto entro 24 ore. Scaduta = il prossimo atteso è passato senza un fatto più recente. Una linea ferma per sua dichiarazione non è mai «scaduta».",
+                "Cosa non vedi qui" to "Il lavoro dentro ogni linea: stati, fronti e ritorni stanno nelle sedi e nel registro, non in questa vetrina."
+            ))
+        }
+        if (!presenti) {
+            Text(
+                "Lettura linee non riuscita: nessuna riga mostrata.",
+                style = MaterialTheme.typography.bodyMedium, fontSize = 13.sp, color = TestoMuto,
+            )
+        }
+        righe.forEach { riga -> RigaLinea(riga) }
+    }
+}
+
+@Composable
+private fun RigaLinea(riga: LineeLogic.RigaLinea) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .defaultMinSize(minHeight = 58.dp)
+            .clip(RoundedCornerShape(13.dp))
+            .background(Scheda)
+            .border(1.dp, Bordo, RoundedCornerShape(13.dp))
+            .padding(horizontal = 14.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier
+                .size(13.dp)
+                .clip(CircleShape)
+                .background(
+                    when (riga.fascia) {
+                        Fascia.VERDE -> Verde
+                        Fascia.AMBRA -> Ambra
+                        Fascia.ROSSO -> Rosso
+                        Fascia.GRIGIO -> GrigioLed
+                    }
+                )
+        )
+        Spacer(Modifier.size(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(riga.nome, style = MaterialTheme.typography.titleMedium, fontSize = 16.sp, color = Color.White, maxLines = 1)
+            val testa = listOfNotNull(
+                riga.statoTesto,
+                riga.proprietario?.let { "proprietario: $it" },
+            ).joinToString(" · ")
+            Text(testa, style = MaterialTheme.typography.bodyMedium, fontSize = 13.sp, color = TestoMuto)
+            if (riga.ultimoFatto != null) {
+                Text(
+                    "Ultimo fatto: ${riga.ultimoFatto} · ${oraEvidenza(riga.ultimoFattoAtEpochMs)}" +
+                        (riga.ultimoFattoFonte?.let { " · fonte: $it" } ?: ""),
+                    style = MaterialTheme.typography.bodyMedium, fontSize = 13.sp, color = TestoMuto,
+                )
+            } else {
+                Text(
+                    "Ultimo fatto: mai registrato",
+                    style = MaterialTheme.typography.bodyMedium, fontSize = 13.sp, color = TestoMuto,
+                )
+            }
+            riga.prossimoAtteso?.let { atteso ->
+                Text(
+                    "Prossimo atteso: $atteso" + (riga.prossimoAttesoAtEpochMs?.let { " · ${oraEvidenza(it)}" } ?: ""),
+                    style = MaterialTheme.typography.bodyMedium, fontSize = 13.sp, color = TestoMuto,
+                )
+            }
+            riga.ultimoVerdetto?.let { verdetto ->
+                Text(
+                    "Ultimo verdetto: $verdetto" + (riga.ultimoVerdettoAtEpochMs?.let { " · ${oraEvidenza(it)}" } ?: ""),
+                    style = MaterialTheme.typography.bodyMedium, fontSize = 13.sp, color = TestoMuto,
+                )
+            }
+        }
     }
 }

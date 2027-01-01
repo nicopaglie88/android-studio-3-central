@@ -144,3 +144,23 @@ data class AiEsterna(
     val ultimoRunEsito: String?,
     val cadenzaSondaS: Long?,
 )
+
+/**
+ * L-LINEE (S12) · Riga di stato linea da GET /stato-linee (tabella
+ * evoluzione.stato_linee, seconda passata dell'editore sedi): evidenze
+ * grezze — lo stato (in corso / in attesa / scaduta / dichiarata) lo
+ * DERIVA l'app in LineeLogic; l'editore e il canale non interpretano.
+ */
+data class Linea(
+    val linea: String,
+    val nome: String,
+    val proprietario: String?,
+    val ultimoFatto: String?,
+    val ultimoFattoAtEpochMs: Long?,
+    val ultimoFattoFonte: String?,
+    val prossimoAtteso: String?,
+    val prossimoAttesoAtEpochMs: Long?,
+    val statoDichiarato: String?,
+    val ultimoVerdetto: String?,
+    val ultimoVerdettoAtEpochMs: Long?,
+)

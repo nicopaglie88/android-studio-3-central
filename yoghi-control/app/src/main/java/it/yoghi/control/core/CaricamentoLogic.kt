@@ -85,6 +85,18 @@ object CaricamentoLogic {
      * (sorgente condivisa, nessuna seconda chiamata: SPECIFICHE §10/§11).
      * Sezione assente nel payload = lista vuota onesta, non un errore.
      */
+    /** L-LINEE (S12): risposta di GET /stato-linee; null = non leggibile. */
+    fun interpretaLinee(esito: EsitoHttp): List<Linea>? =
+        when (esito) {
+            is EsitoHttp.Risposta ->
+                if (esito.risposta.statusCode in 200..299) {
+                    esito.risposta.body?.let { LineeParser.parse(it) }
+                } else {
+                    null
+                }
+            else -> null
+        }
+
     /** L-AIEXT: sezione `ai_esterne` della stessa risposta /presidi;
      *  sezione assente = Ok(null): la voce non nasce, non è un errore. */
     fun interpretaAiEsterne(esito: EsitoHttp): List<AiEsterna>? =

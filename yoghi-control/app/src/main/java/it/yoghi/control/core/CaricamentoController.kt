@@ -30,6 +30,8 @@ data class DatiLetti(
     val lettoAtEpochMs: Long = 0L,
     /** L-AIEXT: righe della sezione `ai_esterne`; null = sezione assente. */
     val aiEsterne: List<AiEsterna>? = null,
+    /** L-LINEE (S12): righe di GET /stato-linee; null = lettura non riuscita. */
+    val linee: List<Linea>? = null,
     /** L-SEDI-VUOTO: la lettura sedi era vuota e la UI ha conservato le
      *  ultime righe buone invece di sostituirle (difesa app; la sezione
      *  lo dichiara, mai un vuoto muto — S9). */
@@ -125,6 +127,10 @@ class CaricamentoController(
         val rispostaPre = repository.leggi("presidi", nowEpochMs) {
             WorkerClient.richiestaPresidi(sessione.jwt)
         }
+        // L-LINEE (S12): terza lettura, endpoint proprio /stato-linee.
+        val rispostaLinee = repository.leggi("stato-linee", nowEpochMs) {
+            WorkerClient.richiestaStatoLinee(sessione.jwt)
+        }
         if (rispostaAgg == null || rispostaPre == null) {
             return DatiLetti(
                 manifesto = null,
@@ -163,6 +169,7 @@ class CaricamentoController(
             presidi = presidiLetti,
             sedi = sediLette,
             aiEsterne = aiEsterneLette,
+            linee = rispostaLinee?.let { CaricamentoLogic.interpretaLinee(it) },
             guardiaCambiatoAtMs = corpoPre?.let { PresidiParser.guardiaCambiatoAtMs(it) },
             guardiaInAllarme = corpoPre?.let { PresidiParser.guardiaInAllarme(it, nowEpochMs) },
             presidiRegistroPresente = corpoPre?.let { PresidiParser.registroPresente(it) } ?: false,

@@ -50,6 +50,10 @@ object WorkerClient {
     fun richiestaPresidi(jwt: String): RichiestaWorker? =
         getAutenticata("$WORKER_BASE_URL/presidi", jwt)
 
+    /** L-LINEE (S12) · GET /stato-linee — null se il JWT manca. */
+    fun richiestaStatoLinee(jwt: String): RichiestaWorker? =
+        getAutenticata("$WORKER_BASE_URL/stato-linee", jwt)
+
     private fun getAutenticata(url: String, jwt: String): RichiestaWorker? {
         val token = jwt.trim()
         if (token.isEmpty()) return null
