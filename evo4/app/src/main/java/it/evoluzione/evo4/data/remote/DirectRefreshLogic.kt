@@ -97,7 +97,12 @@ object DirectRefreshLogic {
             durataMs = jsonFieldLong(body, "durata_ms"),
             ultimiPunti = parseUltimiPunti(body),
             zeppUltimaPesata = jsonObjectText(body, "zepp")?.let { jsonFieldString(it, "ultima_pesata") },
-            freschezzaElaborazione = jsonFieldString(body, "freschezza_elaborazione"),
+            // Lotto 1000 (E129): il Worker manda freschezza_elaborazione
+            // come OGGETTO {at, fonte, giorni} (readElabFresh): la forma
+            // stringa resta il primo tentativo, poi si legge `at`
+            // dall'oggetto; oggetto senza at leggibile = null.
+            freschezzaElaborazione = jsonFieldString(body, "freschezza_elaborazione")
+                ?: jsonObjectText(body, "freschezza_elaborazione")?.let { jsonFieldString(it, "at") },
         )
     }
 
@@ -204,6 +209,41 @@ object DirectRefreshLogic {
             runCatching { java.time.Instant.parse(it) }.getOrNull()
         } ?: return null
         return SOURCE_TIME_FORMAT.format(instant.atZone(java.time.ZoneId.of("Europe/Rome")))
+    }
+
+    /**
+     * Lotto 1000 (E129): record persistente delle marche orarie
+     * (combinata 911 · Google 977 · Zepp 977) per sopravvivere al
+     * riavvio del processo. Formato a una riga «combinata|google|zepp»,
+     * campo vuoto = marca assente. Serializzazione onesta: nessuna
+     * marca = nessun record; record con campi non «HH:mm» validi o
+     * con numero di campi diverso = scartato (null), mai mostrato.
+     */
+    data class SourceMarks(val combined: String?, val google: String?, val zepp: String?)
+
+    private fun isMarkText(text: String?): Boolean {
+        if (text == null || text.length != 5 || text[2] != ':') return false
+        val hh = text.substring(0, 2).toIntOrNull() ?: return false
+        val mm = text.substring(3, 5).toIntOrNull() ?: return false
+        return hh in 0..23 && mm in 0..59
+    }
+
+    fun marksRecord(combined: String?, google: String?, zepp: String?): String? {
+        if (!isMarkText(combined) && combined != null) return null
+        if (!isMarkText(google) && google != null) return null
+        if (!isMarkText(zepp) && zepp != null) return null
+        if (combined == null && google == null && zepp == null) return null
+        return listOf(combined ?: "", google ?: "", zepp ?: "").joinToString("|")
+    }
+
+    fun parseMarksRecord(record: String?): SourceMarks? {
+        if (record.isNullOrBlank()) return null
+        val parts = record.trim().split("|")
+        if (parts.size != 3) return null
+        val values = parts.map { it.ifEmpty { null } }
+        if (values.any { it != null && !isMarkText(it) }) return null
+        if (values.all { it == null }) return null
+        return SourceMarks(values[0], values[1], values[2])
     }
 
     /** Testo di stato in app per l'esito REALE del giro diretto. */

@@ -32,6 +32,16 @@ class GhRawPersistence(
         edit.apply()
     }
 
+    /** Lotto 1000 (E129): record marche ultimo-aggiornamento (DirectRefreshLogic.SourceMarks). */
+    fun loadSourceMarks(): String? =
+        prefs().getString("source_marks", null)
+
+    fun saveSourceMarks(record: String?) {
+        val edit = prefs().edit()
+        if (record == null) edit.remove("source_marks") else edit.putString("source_marks", record)
+        edit.apply()
+    }
+
     fun loadResumeOutcome(slot: String): String? =
         prefs().getString("resume_outcome_$slot", null)
 

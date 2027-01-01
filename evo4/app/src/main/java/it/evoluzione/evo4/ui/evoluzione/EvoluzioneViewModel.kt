@@ -213,6 +213,14 @@ class EvoluzioneViewModel(
     private val rawResumeOutcomeLoader: ((String) -> String?)? = null,
     private val rawResumeOutcomeSaver: ((String, String?) -> Unit)? = null,
     /**
+     * Lotto 1000 (E129): persistenza delle marche ultimo-aggiornamento
+     * (combinata/Google/Zepp, record DirectRefreshLogic): loader/saver
+     * opzionali (in app: SharedPreferences da MainActivity). Null =
+     * marche solo di sessione, comportamento dei lotti 923/977.
+     */
+    private val sourceMarksLoader: (() -> String?)? = null,
+    private val sourceMarksSaver: ((String?) -> Unit)? = null,
+    /**
      * Segnalino «Aggiorna» on-demand su Neon (lotto 497): client del
      * canale refresh_requests, valutato a ogni tocco (la config porta
      * il JWT della sessione CORRENTE). Null = canale non cablato:
@@ -703,6 +711,8 @@ class EvoluzioneViewModel(
     /** Lotto 977 (scheda n. 32): marche per canale dell'ultimo giro diretto, tenute in sessione come lastSourceUpdateText (schema 923); un giro senza marca per un canale non cancella l'ultima nota di quel canale. */
     private var googleLastUpdateText: String? = null
     private var zeppLastUpdateText: String? = null
+    /** Lotto 1000 (E129): ripristino marche persistite tentato una sola volta; la sessione vince sul persistito. */
+    private var sourceMarksRestored: Boolean = false
     private var manualRefreshRequestedAtIso: String? = null
     /** Lotto 497: id dell'ultima richiesta on-demand registrata in questa sessione (per la rilettura di stato). */
     private var manualRefreshRequestId: Long? = null
@@ -1240,6 +1250,34 @@ class EvoluzioneViewModel(
     }
 
     /**
+     * Lotto 1000 (E129): ripristino una-tantum delle marche
+     * ultimo-aggiornamento persistite: a processo riavviato le
+     * superfici mostrano l'ultimo orario noto invece di «non ancora
+     * noto». La sessione vince: se un giro di questa sessione ha gia'
+     * fissato una marca per un canale, il persistito non la tocca.
+     * Record guasto = parse null (DirectRefreshLogic), nulla ripristinato.
+     */
+    private fun ensureSourceMarksRestored() {
+        if (sourceMarksRestored) return
+        sourceMarksRestored = true
+        val loader = sourceMarksLoader ?: return
+        val marks = runCatching {
+            it.evoluzione.evo4.data.remote.DirectRefreshLogic.parseMarksRecord(loader())
+        }.getOrNull() ?: return
+        if (lastSourceUpdateText == null) lastSourceUpdateText = marks.combined
+        if (googleLastUpdateText == null) googleLastUpdateText = marks.google
+        if (zeppLastUpdateText == null) zeppLastUpdateText = marks.zepp
+    }
+
+    /** Lotto 1000 (E129): salva le marche correnti di sessione nel record persistente (no-op senza saver o senza marche). */
+    private fun persistSourceMarks() {
+        val saver = sourceMarksSaver ?: return
+        val record = it.evoluzione.evo4.data.remote.DirectRefreshLogic.marksRecord(
+            lastSourceUpdateText, googleLastUpdateText, zeppLastUpdateText)
+        if (record != null) runCatching { saver(record) }
+    }
+
+    /**
      * Lotto 837: giro DIRETTO sul Worker — richiama /aggiorna-ora
      * finche' lo stato e' in_corso (attesa [DirectRefreshLogic.POLL_INTERVAL_MS],
      * tetto [DirectRefreshLogic.MAX_POLLS]), mostrando l'avanzamento
@@ -1289,6 +1327,9 @@ class EvoluzioneViewModel(
                             googleLastUpdateText = googleLastUpdateText,
                             zeppLastUpdateText = zeppLastUpdateText,
                         )
+                        // Lotto 1000 (E129): le marche del giro finale
+                        // si persistono, cosi' sopravvivono al riavvio.
+                        persistSourceMarks()
                         return it.evoluzione.evo4.data.remote.DirectRefreshLogic.statusText(status)
                     }
                     polls++
@@ -1723,6 +1764,8 @@ class EvoluzioneViewModel(
         ensureRawResumeOutcomeRestoredAtOpen(openNowEpochMillis)
         // Passo 432: avviso di ripresa persistito visibile gia' all'apertura.
         ensureRawResumeNoticeRestoredAtOpen(today, openNowEpochMillis)
+        // Lotto 1000 (E129): marche ultimo-aggiornamento persistite visibili gia' all'apertura.
+        ensureSourceMarksRestored()
         val otaDerivation = otaChecklistProvider?.invoke()
         val attachmentDerivation = attachmentChecklistProvider?.invoke()
         val backupDerivation = backupChecklistProvider?.invoke()

@@ -389,6 +389,11 @@ class MainActivity : ComponentActivity() {
             // nelle stesse SharedPreferences (chiave per slot).
             rawResumeOutcomeLoader = ghRawPersistence::loadResumeOutcome,
             rawResumeOutcomeSaver = ghRawPersistence::saveResumeOutcome,
+            // Lotto 1000 (E129): marche ultimo-aggiornamento persistite
+            // nelle stesse SharedPreferences: sopravvivono al riavvio
+            // del processo e si ripristinano all'apertura.
+            sourceMarksLoader = ghRawPersistence::loadSourceMarks,
+            sourceMarksSaver = ghRawPersistence::saveSourceMarks,
         )
         // Lotto 598: aggiornamento all'apertura — rilettura HC + Neon
         // sul posto e, solo se l'ultimo dato server e' fermo oltre la
