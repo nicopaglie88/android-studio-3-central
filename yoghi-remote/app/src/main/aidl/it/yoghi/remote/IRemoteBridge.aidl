@@ -16,8 +16,22 @@ package it.yoghi.remote;
 // nessuna sessione si apre. installStatus espone request_id,
 // sha256_expected e sha256_actual accanto ai campi vigenti
 // (last_result, pending_user_action, busy).
+//
+// Remote 3.47 (DISEGNO-SBLOCCO-SVILUPPATORE-PONTE): sblocco della
+// sezione sviluppatore di YOGHI «tramite Yoghi». Il ponte espone
+// SOLO il lato richiesta/stato: requestDevUnlock registra la
+// richiesta dell'app (PENDING, o INVALID a requestId vuoto; una
+// nuova richiesta sostituisce la precedente) e devUnlockStatus ne
+// legge lo stato in JSON — la lettura che restituisce GRANTED
+// CONSUMA la concessione in modo atomico (la successiva da'
+// UNKNOWN). NESSUN metodo di concessione o revoca passa da qui,
+// per disegno: la concessione arriva solo dal canale operatore
+// (comando relay dev_unlock_grant), l'app non puo' concedersi lo
+// sblocco da sola.
 interface IRemoteBridge {
     String install(String url, String sha256, String expectPackage, int expectVersionCode, String requestId);
     String installStatus();
     String remoteState();
+    String requestDevUnlock(String requestId);
+    String devUnlockStatus(String requestId);
 }

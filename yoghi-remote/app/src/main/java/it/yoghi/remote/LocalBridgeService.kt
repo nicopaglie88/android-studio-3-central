@@ -31,6 +31,12 @@ import java.util.concurrent.atomic.AtomicBoolean
  * anche lo SHA-256 atteso (obbligatorio) e un requestId; la
  * verifica dell'impronta avviene in PollService.runInstall, unico
  * percorso condiviso col comando relay install_apk.
+ *
+ * Remote 3.47 (DISEGNO-SBLOCCO-SVILUPPATORE-PONTE): il ponte
+ * espone anche requestDevUnlock/devUnlockStatus per lo sblocco
+ * della sezione sviluppatore di YOGHI «tramite Yoghi» — SOLO
+ * richiesta e stato: nessun metodo di concessione o revoca, la
+ * decisione arriva solo dal canale operatore. Stato in Prefs.
  */
 class LocalBridgeService : Service() {
 
@@ -159,6 +165,29 @@ class LocalBridgeService : Service() {
             val svc = PollService.instance
                 ?: return "{\"error\":\"poll service not running\"}"
             return svc.statusJson().toString()
+        }
+
+        override fun requestDevUnlock(requestId: String): String {
+            checkCaller()
+            // Remote 3.47 (DISEGNO-SBLOCCO-SVILUPPATORE-PONTE):
+            // lato richiesta dello sblocco sviluppatore — l'app
+            // registra la sua richiesta, la concessione NON passa
+            // da qui (solo canale operatore, comando relay
+            // dev_unlock_grant): l'app non puo' concedersi lo
+            // sblocco da sola. Stato e lock condivisi in Prefs.
+            if (requestId.isNullOrEmpty()) return "INVALID"
+            Prefs.devUnlockRequest(this@LocalBridgeService, requestId)
+            return "PENDING"
+        }
+
+        override fun devUnlockStatus(requestId: String): String {
+            checkCaller()
+            // Remote 3.47: lettura di stato dello sblocco
+            // sviluppatore — la lettura che restituisce GRANTED
+            // consuma la concessione in modo atomico (Prefs,
+            // lock condiviso col dispatcher operatore): una
+            // seconda lettura da' UNKNOWN.
+            return Prefs.devUnlockStatusJson(this@LocalBridgeService, requestId)
         }
     }
 

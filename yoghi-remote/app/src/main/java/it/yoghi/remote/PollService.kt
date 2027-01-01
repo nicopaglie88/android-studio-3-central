@@ -940,6 +940,11 @@ class PollService : Service() {
             cmdType != "operator_label" && cmdType != "activity" &&
             cmdType != "activity_clear" && cmdType != "session_hold" &&
             cmdType != "guard_test" &&
+            // Remote 3.47: concessione/revoca sblocco sviluppatore
+            // sono comandi di servizio sul ponte dati (Prefs), non
+            // lavoro sul telefono — non aprono sessione, come
+            // operator_label e activity.
+            cmdType != "dev_unlock_grant" && cmdType != "dev_unlock_revoke" &&
             !(cmdType == "session_end" && sessionEndNoLock)
         ) {
             lastRealCommandAt = now
@@ -1247,7 +1252,11 @@ class PollService : Service() {
         "action_message", "action_clear", "session_hold", "session_end",
         // Remote 3.44: guard_test e' un comando di servizio e di
         // prova — non apre sessione e non chiede consenso.
-        "guard_test" -> false
+        "guard_test",
+        // Remote 3.47: concessione/revoca sblocco sviluppatore —
+        // comandi di servizio sullo stato in Prefs, non aprono
+        // sessione e non chiedono consenso.
+        "dev_unlock_grant", "dev_unlock_revoke" -> false
         else -> true
     }
 
@@ -1560,6 +1569,56 @@ class PollService : Service() {
                     "guard_test: ultimo contatto arretrato di 601 s — canale muto da $muteS s",
                     null, null
                 )
+            }
+            "dev_unlock_grant" -> {
+                // Remote 3.47 (DISEGNO-SBLOCCO-SVILUPPATORE-PONTE):
+                // la concessione dello sblocco sviluppatore di
+                // YOGHI esiste SOLO su questo canale — il ponte
+                // locale non espone nessun metodo di concessione,
+                // l'app non puo' concedersi lo sblocco da sola.
+                // Concede solo a fronte di una richiesta pendente
+                // dell'app, fresca e non gia' concessa (logica e
+                // rifiuti dichiarati in Prefs.devUnlockGrant).
+                // Non apre sessione: escluso in reconcileSession
+                // e dal cancello di consenso, come operator_label.
+                val rid = p.optString("request_id", "")
+                    .ifEmpty { p.optString("requestId", "") }
+                if (rid.isEmpty()) {
+                    ExecResult(
+                        false,
+                        "dev_unlock_grant rifiutato: request_id mancante",
+                        null, null
+                    )
+                } else {
+                    val (granted, msg) = Prefs.devUnlockGrant(this, rid)
+                    ExecResult(granted, msg, null, null)
+                }
+            }
+            "dev_unlock_revoke" -> {
+                // Remote 3.47: revoca operatore di richiesta
+                // pendente o concessione non consumata. Non apre
+                // sessione (stesse esclusioni di dev_unlock_grant).
+                val rid = p.optString("request_id", "")
+                    .ifEmpty { p.optString("requestId", "") }
+                if (rid.isEmpty()) {
+                    ExecResult(
+                        false,
+                        "dev_unlock_revoke rifiutato: request_id mancante",
+                        null, null
+                    )
+                } else if (Prefs.devUnlockRevoke(this, rid)) {
+                    ExecResult(
+                        true,
+                        "sblocco sviluppatore: richiesta/concessione revocata (requestId $rid)",
+                        null, null
+                    )
+                } else {
+                    ExecResult(
+                        false,
+                        "dev_unlock_revoke rifiutato: nessuna richiesta o concessione con requestId $rid",
+                        null, null
+                    )
+                }
             }
             "batch" -> {
                 // Remote 3.6 (velocita'): UNA consegna, piu' azioni in
@@ -1968,6 +2027,22 @@ class PollService : Service() {
         // Remote 3.21: Display spento (impostazione e stato vivo).
         o.put("dark_screen_enabled", Prefs.isDarkScreenEnabled(this))
         o.put("dark_mode", RemoteAccessibilityService.instance?.darkMode ?: false)
+        // Remote 3.47: sblocco sviluppatore via ponte — richiesta
+        // in attesa di decisione ({request_id, age_s} o null) e
+        // concessione viva non consumata. Le letture applicano la
+        // pulizia pigra in Prefs (nota di scadenza una tantum) ma
+        // NON consumano la concessione: il consumo e' solo della
+        // lettura devUnlockStatus dell'app.
+        val devPending = Prefs.devUnlockPending(this)
+        if (devPending != null) {
+            val po = JSONObject()
+            po.put("request_id", devPending.first)
+            po.put("age_s", devPending.second)
+            o.put("dev_unlock_pending", po)
+        } else {
+            o.put("dev_unlock_pending", JSONObject.NULL)
+        }
+        o.put("dev_unlock_granted", Prefs.devUnlockGrantedLive(this))
         o.put("last_install_result", InstallBridge.lastResult)
         // Remote 3.43 (SPEC-343): sha EFFETTIVO persistito
         // dell'ultimo tentativo di installazione — sopravvive

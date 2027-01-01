@@ -362,6 +362,278 @@ object Prefs {
         ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE)
             .getLong(KEY_LAST_RELAY_CONTACT_MS, 0L)
 
+    // --- Remote 3.47: sblocco sviluppatore via ponte ---
+    // DISEGNO-SBLOCCO-SVILUPPATORE-PONTE: la sezione sviluppatore
+    // di YOGHI si sblocca con impronta OPPURE tramite Yoghi. La
+    // concessione ha due genitori: la RICHIESTA dell'app (metodo
+    // ponte requestDevUnlock, chiamante verificato per
+    // certificato in LocalBridgeService) e la DECISIONE
+    // dell'agente, che arriva SOLO dal canale operatore (comando
+    // relay dev_unlock_grant in PollService). Il ponte non espone
+    // nessun metodo di concessione/revoca: l'app non puo'
+    // concedersi lo sblocco da sola.
+    //
+    // Stato persistito qui (sopravvive al riavvio del processo):
+    // richiesta pendente (id + istante) e concessione (id +
+    // istante di emissione). La richiesta e' concedibile per
+    // 30 min; la concessione vale 10 min ed e' UNA-TANTUM: la
+    // lettura devUnlockStatus che la consegna (GRANTED) la
+    // consuma in modo atomico. Pulizia pigra alle letture.
+    //
+    // Lo stato e' toccato da due fili — binder dell'app
+    // (LocalBridgeService) e dispatcher operatore (PollService):
+    // TUTTE le operazioni passano sotto devUnlockLock, cosi' il
+    // consumo atomico regge a letture concorrenti.
+
+    private const val KEY_DEV_REQ_ID = "dev_unlock_req_id"
+    private const val KEY_DEV_REQ_AT = "dev_unlock_req_at"
+    private const val KEY_DEV_GRANT_ID = "dev_unlock_grant_id"
+    private const val KEY_DEV_GRANT_AT = "dev_unlock_grant_at"
+    private const val KEY_DEV_GRANT_EXPIRY_NOTED = "dev_unlock_grant_expiry_noted"
+
+    const val DEV_REQUEST_TTL_MS = 1_800_000L // 30 min: oltre, la richiesta non e' piu' concedibile
+    const val DEV_GRANT_TTL_MS = 600_000L // 10 min: oltre, la concessione non consumata e' scaduta
+
+    private val devUnlockLock = Any()
+
+    /**
+     * Pulizia pigra sotto lock: se esiste una concessione scaduta
+     * e non consumata e la sua scadenza non e' ancora stata
+     * registrata, emette l'evento UNA TANTUM «concessione scaduta
+     * senza uso» e lo marca — nessuna lettura successiva (stato
+     * ponte o status2) lo ripete. Non cancella nulla: lo stato
+     * EXPIRED resta leggibile per quel requestId finche' una
+     * nuova richiesta non sostituisce o una revoca non chiude.
+     * Chiamare SOLO con devUnlockLock tenuto.
+     */
+    private fun devUnlockCleanupLocked(ctx: Context) {
+        val p = ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+        val grantId = p.getString(KEY_DEV_GRANT_ID, "") ?: ""
+        if (grantId.isEmpty()) return
+        val grantAt = p.getLong(KEY_DEV_GRANT_AT, 0L)
+        if (grantAt > 0L &&
+            System.currentTimeMillis() - grantAt > DEV_GRANT_TTL_MS &&
+            !p.getBoolean(KEY_DEV_GRANT_EXPIRY_NOTED, false)
+        ) {
+            p.edit().putBoolean(KEY_DEV_GRANT_EXPIRY_NOTED, true).apply()
+            logEvent(
+                ctx,
+                "sblocco sviluppatore: concessione scaduta senza uso (requestId $grantId)"
+            )
+        }
+    }
+
+    /** Azzera richiesta e concessione. Chiamare SOLO con devUnlockLock tenuto. */
+    private fun clearDevUnlockLocked(ctx: Context) {
+        ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
+            .remove(KEY_DEV_REQ_ID).remove(KEY_DEV_REQ_AT)
+            .remove(KEY_DEV_GRANT_ID).remove(KEY_DEV_GRANT_AT)
+            .remove(KEY_DEV_GRANT_EXPIRY_NOTED)
+            .apply()
+    }
+
+    /**
+     * Registra la richiesta dell'app (lato ponte). Una sola
+     * pendente per volta: una nuova SOSTITUISCE la precedente —
+     * la vecchia cade insieme alla sua eventuale concessione.
+     */
+    fun devUnlockRequest(ctx: Context, requestId: String) {
+        synchronized(devUnlockLock) {
+            devUnlockCleanupLocked(ctx)
+            val p = ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+            val prev = p.getString(KEY_DEV_REQ_ID, "") ?: ""
+            clearDevUnlockLocked(ctx)
+            p.edit()
+                .putString(KEY_DEV_REQ_ID, requestId)
+                .putLong(KEY_DEV_REQ_AT, System.currentTimeMillis())
+                .apply()
+            if (prev.isNotEmpty()) {
+                logEvent(
+                    ctx,
+                    "sblocco sviluppatore: richiesta sostituita da una nuova (requestId $requestId)"
+                )
+            } else {
+                logEvent(
+                    ctx,
+                    "sblocco sviluppatore: richiesta ricevuta dall'app (requestId $requestId)"
+                )
+            }
+        }
+    }
+
+    /**
+     * Stato per l'app (lato ponte), JSON
+     * {"state","request_id","expires_in_s"}.
+     * Stati: PENDING (richiesta viva, expires_in_s = secondi
+     * alla fine della concedibilita', tetto 1800) · GRANTED
+     * (concessione viva, expires_in_s = secondi alla scadenza,
+     * tetto 600) · EXPIRED (richiesta oltre 30 min senza
+     * concessione, o concessione oltre 10 min senza consumo) ·
+     * UNKNOWN (mai esistita, altro requestId, revocata, gia'
+     * consumata). La lettura che restituisce GRANTED CONSUMA
+     * la concessione in modo atomico, sotto lo stesso lock:
+     * una seconda lettura da' UNKNOWN.
+     */
+    fun devUnlockStatusJson(ctx: Context, requestId: String): String {
+        synchronized(devUnlockLock) {
+            devUnlockCleanupLocked(ctx)
+            val p = ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+            val now = System.currentTimeMillis()
+            val o = JSONObject()
+            o.put("request_id", requestId)
+            val reqId = p.getString(KEY_DEV_REQ_ID, "") ?: ""
+            if (reqId.isEmpty() || reqId != requestId) {
+                o.put("state", "UNKNOWN")
+                o.put("expires_in_s", 0)
+                return o.toString()
+            }
+            val grantId = p.getString(KEY_DEV_GRANT_ID, "") ?: ""
+            val grantAt = p.getLong(KEY_DEV_GRANT_AT, 0L)
+            if (grantId == requestId && grantAt > 0L) {
+                val grantAge = now - grantAt
+                if (grantAge <= DEV_GRANT_TTL_MS) {
+                    // CONSUMO ATOMICO: chiudere tutto lo stato
+                    // prima di rispondere GRANTED — la concessione
+                    // non e' consegnabile una seconda volta.
+                    clearDevUnlockLocked(ctx)
+                    logEvent(
+                        ctx,
+                        "sblocco sviluppatore: concessione consegnata all'app e consumata (requestId $requestId)"
+                    )
+                    o.put("state", "GRANTED")
+                    o.put("expires_in_s", ((DEV_GRANT_TTL_MS - grantAge) / 1000).toInt())
+                } else {
+                    o.put("state", "EXPIRED")
+                    o.put("expires_in_s", 0)
+                }
+                return o.toString()
+            }
+            val reqAt = p.getLong(KEY_DEV_REQ_AT, 0L)
+            val reqAge = now - reqAt
+            if (reqAt > 0L && reqAge <= DEV_REQUEST_TTL_MS) {
+                o.put("state", "PENDING")
+                o.put("expires_in_s", ((DEV_REQUEST_TTL_MS - reqAge) / 1000).toInt())
+            } else {
+                o.put("state", "EXPIRED")
+                o.put("expires_in_s", 0)
+            }
+            return o.toString()
+        }
+    }
+
+    /**
+     * Concessione dal canale operatore (PollService): emette la
+     * concessione SOLO se esiste una richiesta pendente con
+     * quel requestId, fresca (<= 30 min) e non gia' concessa
+     * (una richiesta da' al piu' una concessione: a concessione
+     * scaduta senza uso il ritentativo passa da una NUOVA
+     * richiesta dell'app, che sostituisce). Ritorna (emessa,
+     * messaggio dichiarato): i rifiuti sono dichiarati e non
+     * lasciano eventi di concessione.
+     */
+    fun devUnlockGrant(ctx: Context, requestId: String): Pair<Boolean, String> {
+        synchronized(devUnlockLock) {
+            devUnlockCleanupLocked(ctx)
+            val p = ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+            val now = System.currentTimeMillis()
+            val reqId = p.getString(KEY_DEV_REQ_ID, "") ?: ""
+            if (reqId.isEmpty() || reqId != requestId) {
+                return Pair(
+                    false,
+                    "dev_unlock_grant rifiutato: nessuna richiesta pendente con requestId $requestId"
+                )
+            }
+            val reqAt = p.getLong(KEY_DEV_REQ_AT, 0L)
+            if (reqAt <= 0L || now - reqAt > DEV_REQUEST_TTL_MS) {
+                return Pair(
+                    false,
+                    "dev_unlock_grant rifiutato: richiesta scaduta (oltre 30 min) per requestId $requestId"
+                )
+            }
+            val grantId = p.getString(KEY_DEV_GRANT_ID, "") ?: ""
+            if (grantId.isNotEmpty()) {
+                return Pair(
+                    false,
+                    "dev_unlock_grant rifiutato: concessione gia' emessa per requestId $requestId"
+                )
+            }
+            p.edit()
+                .putString(KEY_DEV_GRANT_ID, requestId)
+                .putLong(KEY_DEV_GRANT_AT, now)
+                .putBoolean(KEY_DEV_GRANT_EXPIRY_NOTED, false)
+                .apply()
+            logEvent(
+                ctx,
+                "sblocco sviluppatore: concessione emessa dal canale operatore (requestId $requestId, scade tra 600 s)"
+            )
+            return Pair(
+                true,
+                "sblocco sviluppatore: concessione emessa per requestId $requestId — scade tra 600 s"
+            )
+        }
+    }
+
+    /**
+     * Revoca dal canale operatore: chiude richiesta pendente e
+     * concessione non consumata con quel requestId. True se
+     * esisteva qualcosa da revocare (ed evento registrato);
+     * false se non esiste nulla con quel id (nessun evento).
+     */
+    fun devUnlockRevoke(ctx: Context, requestId: String): Boolean {
+        synchronized(devUnlockLock) {
+            val p = ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+            val reqId = p.getString(KEY_DEV_REQ_ID, "") ?: ""
+            val grantId = p.getString(KEY_DEV_GRANT_ID, "") ?: ""
+            if (requestId.isEmpty() || (reqId != requestId && grantId != requestId)) {
+                return false
+            }
+            clearDevUnlockLocked(ctx)
+            logEvent(
+                ctx,
+                "sblocco sviluppatore: revoca dal canale operatore (requestId $requestId)"
+            )
+            return true
+        }
+    }
+
+    /**
+     * Richiesta viva in attesa di decisione, per status2:
+     * (requestId, eta' in secondi) o null. «In attesa» = fresca
+     * (<= 30 min) e senza concessione registrata (ne' viva ne'
+     * scaduta: la decisione e' gia' stata presa). Applica la
+     * pulizia pigra ma NON consuma mai la concessione.
+     */
+    fun devUnlockPending(ctx: Context): Pair<String, Long>? {
+        synchronized(devUnlockLock) {
+            devUnlockCleanupLocked(ctx)
+            val p = ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+            val reqId = p.getString(KEY_DEV_REQ_ID, "") ?: ""
+            if (reqId.isEmpty()) return null
+            val grantId = p.getString(KEY_DEV_GRANT_ID, "") ?: ""
+            if (grantId.isNotEmpty()) return null
+            val reqAt = p.getLong(KEY_DEV_REQ_AT, 0L)
+            val now = System.currentTimeMillis()
+            if (reqAt <= 0L || now - reqAt > DEV_REQUEST_TTL_MS) return null
+            return Pair(reqId, (now - reqAt) / 1000)
+        }
+    }
+
+    /**
+     * True se esiste una concessione non consumata e non
+     * scaduta, per status2. Applica la pulizia pigra ma NON
+     * consuma mai la concessione.
+     */
+    fun devUnlockGrantedLive(ctx: Context): Boolean {
+        synchronized(devUnlockLock) {
+            devUnlockCleanupLocked(ctx)
+            val p = ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+            val grantId = p.getString(KEY_DEV_GRANT_ID, "") ?: ""
+            val grantAt = p.getLong(KEY_DEV_GRANT_AT, 0L)
+            return grantId.isNotEmpty() && grantAt > 0L &&
+                System.currentTimeMillis() - grantAt <= DEV_GRANT_TTL_MS
+        }
+    }
+
     fun setLastKeyEvent(ctx: Context, value: String) {
         ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
             .putString(KEY_LAST_KEY_EVENT, value).apply()
