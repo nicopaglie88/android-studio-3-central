@@ -59,6 +59,15 @@ class PonteRemoteClient(private val context: Context) {
 
     fun remoteState(): String? = runCatching { bridge?.remoteState() }.getOrNull()
 
+    /** Sblocco sviluppatore: registra la richiesta. PENDING | INVALID | null
+     *  (ponte assente o Remote senza il metodo, pre-3.47: via non disponibile). */
+    fun requestDevUnlock(requestId: String): String? =
+        runCatching { bridge?.requestDevUnlock(requestId) }.getOrNull()
+
+    /** Stato concessione (JSON del contratto); la lettura GRANTED consuma. */
+    fun devUnlockStatus(requestId: String): String? =
+        runCatching { bridge?.devUnlockStatus(requestId) }.getOrNull()
+
     fun chiudi() {
         connection?.let { runCatching { context.unbindService(it) } }
         connection = null

@@ -828,6 +828,7 @@ private fun YoghiApp(
                         testoAggiornamenti = dati?.testoAggiornamenti ?: "Lettura non ancora eseguita",
                         testoPresidi = dati?.testoPresidi ?: "Lettura non ancora eseguita",
                         testoSedi = dati?.testoSedi ?: "Lettura non ancora eseguita",
+                        sblocchi = leggiRegistroSblocchi(context),
                     ),
                     onIndietro = { schermata = Schermata.IMPOSTAZIONI },
                 )
@@ -982,9 +983,66 @@ private fun SchermataSviluppatore(
         ActivityResultContracts.StartActivityForResult()
     ) { esito ->
         if (esito.resultCode == android.app.Activity.RESULT_OK) {
+            registraSblocco(context, "sistema", "aperto")
             sbloccata = true
         } else {
             esitoBlocco = "Conferma non riuscita — la vista resta chiusa."
+        }
+    }
+    // Tappa 2 · Via ponte: richiesta registrata dal ponte, concessione
+    // solo dal canale operatore (contratto chat 98). Client difensivo:
+    // ponte assente o Remote pre-3.47 = via dichiarata non disponibile.
+    var richiestaPonte by remember { mutableStateOf<String?>(null) }
+    var testoPonte by remember { mutableStateOf<String?>(null) }
+    val scopePonte = rememberCoroutineScope()
+    LaunchedEffect(richiestaPonte, sbloccata) {
+        val id = richiestaPonte ?: return@LaunchedEffect
+        if (sbloccata) return@LaunchedEffect
+        val client = it.yoghi.control.bridge.PonteRemoteClient(context)
+        try {
+            if (!client.connetti()) {
+                testoPonte = "Ponte Remote non raggiungibile: via non disponibile."
+                richiestaPonte = null
+                return@LaunchedEffect
+            }
+            val esitoRichiesta = withContext(Dispatchers.IO) { client.requestDevUnlock(id) }
+            if (esitoRichiesta?.trim() != "PENDING") {
+                testoPonte = "Via ponte non disponibile su questo Remote (serve Remote 3.47)."
+                richiestaPonte = null
+                return@LaunchedEffect
+            }
+            testoPonte = "Richiesta inviata: in attesa della concessione di Yoghi…"
+            // Interroga SOLO in attesa attiva: la lettura GRANTED consuma.
+            repeat(200) {
+                if (sbloccata) return@LaunchedEffect
+                kotlinx.coroutines.delay(3000)
+                val lettura = it.yoghi.control.core.SbloccoLogic.leggiStato(
+                    withContext(Dispatchers.IO) { client.devUnlockStatus(id) }
+                )
+                when (lettura.stato) {
+                    it.yoghi.control.core.SbloccoLogic.StatoConcessione.GRANTED -> {
+                        registraSblocco(context, "ponte", "aperto")
+                        sbloccata = true
+                        richiestaPonte = null
+                        return@LaunchedEffect
+                    }
+                    it.yoghi.control.core.SbloccoLogic.StatoConcessione.EXPIRED -> {
+                        testoPonte = "Concessione scaduta senza uso: la vista resta chiusa."
+                        richiestaPonte = null
+                        return@LaunchedEffect
+                    }
+                    it.yoghi.control.core.SbloccoLogic.StatoConcessione.UNKNOWN -> {
+                        testoPonte = "Richiesta non più valida (sostituita o revocata): la vista resta chiusa."
+                        richiestaPonte = null
+                        return@LaunchedEffect
+                    }
+                    else -> { /* PENDING/ILLEGGIBILE: continua ad attendere */ }
+                }
+            }
+            testoPonte = "Attesa troppo lunga: richiesta lasciata cadere."
+            richiestaPonte = null
+        } finally {
+            client.chiudi()
         }
     }
     LaunchedEffect(Unit) {
@@ -1015,6 +1073,15 @@ private fun SchermataSviluppatore(
         }
         if (!sbloccata) {
             Text(esitoBlocco ?: "In attesa della conferma del telefono…", color = TestoMuto, fontSize = 13.sp)
+            // Tappa 2 · Doppio sblocco: alternativa via ponte (Yoghi
+            // concede dal canale operatore; l'app non si concede nulla).
+            Button(onClick = {
+                if (richiestaPonte == null) {
+                    richiestaPonte = java.util.UUID.randomUUID().toString()
+                    testoPonte = "Richiesta in preparazione…"
+                }
+            }) { Text("Sblocca con Yoghi (ponte Remote)") }
+            testoPonte?.let { Text(it, color = TestoMuto, fontSize = 13.sp) }
             return@Column
         }
         esitoBlocco?.let { Text(it, color = TestoMuto, fontSize = 13.sp) }
@@ -1119,7 +1186,7 @@ private fun SchermataImpostazioni(onSviluppatore: () -> Unit) {
         Quadrone("Account", "Stesso account di EVO · esci dalla schermata di accesso", Fascia.GRIGIO, altezza = 84.dp) {}
         // L-FIX6.2: a 96 dp/2 righe «(lotto L5)» restava ellissato (collaudo
         // YOGHI-5) — riga a 118 dp con stato su 3 righe, testo invariato.
-        Quadrone("🔧 Vista sviluppatore", "Diagnostica e dati grezzi, per Yoghi — chiede PIN o impronta (lotto L5)", Fascia.GRIGIO, altezza = 100.dp, maxRigheStato = 3) { onSviluppatore() }
+        Quadrone("🔧 Vista sviluppatore", "Diagnostica e dati grezzi, per Yoghi — PIN/impronta oppure Yoghi via ponte", Fascia.GRIGIO, altezza = 100.dp, maxRigheStato = 3) { onSviluppatore() }
         Quadrone("Informazioni", testoVersione, Fascia.GRIGIO, altezza = 84.dp) {}
     }
 }
@@ -1790,3 +1857,27 @@ private fun SchermataDettaglio(
         }
     }
 }
+
+
+/** Registro sblocchi sviluppatore (Tappa 2): righe «epoch|metodo|esito»
+ *  nelle preferenze dell'app (classe procedura, ricostruibile). */
+private fun registraSblocco(context: Context, metodo: String, esito: String) {
+    runCatching {
+        val prefs = context.getSharedPreferences("sblocchi_sviluppatore", Context.MODE_PRIVATE)
+        val righe = (prefs.getString("righe", "") ?: "").split("\n").filter { it.isNotBlank() }
+        val nuova = it.yoghi.control.core.SbloccoLogic.rigaRegistro(System.currentTimeMillis(), metodo, esito)
+        prefs.edit().putString("righe", (righe + nuova).takeLast(50).joinToString("\n")).apply()
+    }
+}
+
+private fun leggiRegistroSblocchi(context: Context): List<String> =
+    runCatching {
+        val prefs = context.getSharedPreferences("sblocchi_sviluppatore", Context.MODE_PRIVATE)
+        (prefs.getString("righe", "") ?: "").split("\n").filter { it.isNotBlank() }.map { riga ->
+            val parti = riga.split("|")
+            val quando = parti.getOrNull(0)?.toLongOrNull()?.let {
+                java.text.SimpleDateFormat("dd/MM HH:mm", java.util.Locale.ITALY).format(java.util.Date(it))
+            } ?: "?"
+            "$quando · via ${parti.getOrNull(1) ?: "?"} · ${parti.getOrNull(2) ?: ""}"
+        }.reversed()
+    }.getOrDefault(emptyList())

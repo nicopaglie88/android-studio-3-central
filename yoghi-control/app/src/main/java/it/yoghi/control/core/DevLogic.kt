@@ -29,6 +29,8 @@ object DevLogic {
         val testoAggiornamenti: String,
         val testoPresidi: String,
         val testoSedi: String,
+        /** Registro sblocchi sviluppatore, righe gia formate (Tappa 2). */
+        val sblocchi: List<String> = emptyList(),
     )
 
     private fun istante(epochMs: Long?): String =
@@ -47,7 +49,7 @@ object DevLogic {
         RigaDev("Lettura Aggiornamenti", s.testoAggiornamenti),
         RigaDev("Lettura Presidi", s.testoPresidi),
         RigaDev("Lettura Sedi", s.testoSedi),
-    )
+    ) + s.sblocchi.map { RigaDev("Sblocco sviluppatore", it) }
 
     fun tabEvo(s: Istantanea): List<RigaDev> {
         val evo = s.manifesto?.apps?.firstOrNull { it.packageName.contains("evoluzione") || it.displayName.contains("EVO", ignoreCase = true) }

@@ -10,4 +10,10 @@ interface IRemoteBridge {
                    int expectVersionCode, String requestId);
     String installStatus();
     String remoteState();
+    // Control 2.0 Tappa 2 · Sblocco sviluppatore via ponte (contratto chat 98,
+    // DISEGNO-SBLOCCO-SVILUPPATORE-PONTE.md): l'app registra la richiesta;
+    // la concessione nasce SOLO dal canale operatore (nessun metodo di
+    // concessione lato app). La lettura GRANTED consuma in modo atomico.
+    String requestDevUnlock(String requestId);
+    String devUnlockStatus(String requestId);
 }
