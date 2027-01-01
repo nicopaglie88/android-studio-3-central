@@ -32,6 +32,10 @@ data class DatiLetti(
     val aiEsterne: List<AiEsterna>? = null,
     /** L-LINEE (S12): righe di GET /stato-linee; null = lettura non riuscita. */
     val linee: List<Linea>? = null,
+    /** Tappa 2: coda approvazioni (in attesa + recenti); null = non letta. */
+    val approvazioniInAttesa: List<Approvazione>? = null,
+    val approvazioniRecenti: List<Approvazione>? = null,
+    val testoApprovazioni: String = "Lettura non ancora eseguita",
     /** L-SEDI-VUOTO: la lettura sedi era vuota e la UI ha conservato le
      *  ultime righe buone invece di sostituirle (difesa app; la sezione
      *  lo dichiara, mai un vuoto muto — S9). */
@@ -73,6 +77,16 @@ class CaricamentoController(
                 // azione() garantisce sessione non nulla in questo ramo.
                 leggi(sessione!!, nowEpochMs)
         }
+    }
+
+    /** Tappa 2: registra la decisione di Nicola su un'approvazione.
+     *  POST con la sessione dell'app (solo JWT, contratto chat 2);
+     *  true = il Worker ha registrato (o era gia decisa: idempotente). */
+    fun decidiApprovazione(id: String, esito: String): Boolean {
+        val sessione = store.leggi() ?: return false
+        val richiesta = WorkerClient.richiestaDecisioneApprovazione(sessione.jwt, id, esito)
+            ?: return false
+        return WorkerHttp.esegui(richiesta).statusCode in 200..299
     }
 
     /**
@@ -131,6 +145,11 @@ class CaricamentoController(
         val rispostaLinee = repository.leggi("stato-linee", nowEpochMs) {
             WorkerClient.richiestaStatoLinee(sessione.jwt)
         }
+        // Tappa 2: quarta lettura, coda approvazioni.
+        val rispostaAppr = repository.leggi("approvazioni", nowEpochMs) {
+            WorkerClient.richiestaApprovazioni(sessione.jwt)
+        }
+        val approvazioniLette = CaricamentoLogic.interpretaApprovazioni(rispostaAppr)
         if (rispostaAgg == null || rispostaPre == null) {
             return DatiLetti(
                 manifesto = null,
@@ -177,6 +196,13 @@ class CaricamentoController(
             testoAggiornamenti = CaricamentoLogic.testoEsito(esitoAgg),
             testoPresidi = CaricamentoLogic.testoEsito(esitoPre),
             testoSedi = CaricamentoLogic.testoEsito(esitoSedi),
+            approvazioniInAttesa = approvazioniLette?.first,
+            approvazioniRecenti = approvazioniLette?.second,
+            testoApprovazioni = when {
+                approvazioniLette == null -> "Lettura non riuscita"
+                approvazioniLette.first.isEmpty() -> "Nessuna richiesta in attesa"
+                else -> "${approvazioniLette.first.size} in attesa"
+            },
             serveAccesso = serveAccesso,
             lettoAtEpochMs = nowEpochMs,
         )

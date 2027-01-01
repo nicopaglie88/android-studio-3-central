@@ -110,7 +110,7 @@ private val SchemaScuro = darkColorScheme(
     surfaceVariant = Barra, outline = Bordo,
 )
 
-private enum class Schermata { HOME, REMOTE, AGGIORNAMENTI, PRESIDI, SEDI, SEDI_ELENCO, LINEE, DETTAGLIO, IMPOSTAZIONI, SVILUPPATORE, ACCESSO }
+private enum class Schermata { HOME, REMOTE, AGGIORNAMENTI, PRESIDI, SEDI, SEDI_ELENCO, LINEE, APPROVAZIONI, DETTAGLIO, IMPOSTAZIONI, SVILUPPATORE, ACCESSO }
 
 
 /** Versioni installate lette da PackageManager: packageName → versionCode (assente = non installata). */
@@ -712,6 +712,17 @@ private fun YoghiApp(
                         dati?.linee == null -> "Stato non ancora letto"
                         else -> LineeLogic.testoSintesi(righeLinee)
                     },
+                    fasciaApprovazioni = when {
+                        dati?.approvazioniInAttesa == null -> Fascia.GRIGIO
+                        dati?.approvazioniInAttesa?.isNotEmpty() == true -> Fascia.AMBRA
+                        else -> Fascia.VERDE
+                    },
+                    testoApprovazioni = when {
+                        dati == null -> "Stato non ancora letto"
+                        dati?.approvazioniInAttesa == null -> "Lettura non riuscita"
+                        dati?.approvazioniInAttesa?.isEmpty() == true -> "Niente in attesa: tutto deciso"
+                        else -> "${dati?.approvazioniInAttesa?.size} in attesa della tua parola"
+                    },
                     testoSedi = when {
                         dati?.sedi == null -> dati?.testoSedi ?: "Stato non ancora letto"
                         else -> SediLogic.testoSintesi(righeSedi)
@@ -771,6 +782,7 @@ private fun YoghiApp(
                         Schermata.PRESIDI -> "Presidi"
                         Schermata.SEDI, Schermata.SEDI_ELENCO -> "Sedi"
                         Schermata.LINEE -> "Linee"
+                        Schermata.APPROVAZIONI -> "Approvazioni"
                         else -> "Home"
                     },
                     onIndietro = { schermata = origineDettaglio },
@@ -784,6 +796,20 @@ private fun YoghiApp(
                             dettaglioAperto = it.yoghi.control.core.DettaglioLogic.perLinea(linea)
                             origineDettaglio = Schermata.LINEE
                             schermata = Schermata.DETTAGLIO
+                        }
+                    },
+                )
+                Schermata.APPROVAZIONI -> SchermataApprovazioni(
+                    inAttesa = dati?.approvazioniInAttesa ?: emptyList(),
+                    recenti = dati?.approvazioniRecenti ?: emptyList(),
+                    presenti = dati?.approvazioniInAttesa != null,
+                    onDecisione = { id, esito, fine ->
+                        scope.launch {
+                            val ok = withContext(Dispatchers.IO) {
+                                controller.decidiApprovazione(id, esito)
+                            }
+                            if (ok) ricarica()
+                            fine(ok)
                         }
                     },
                 )
@@ -1262,6 +1288,8 @@ private fun HomeCruscotto(
     testoSedi: String,
     fasciaLinee: Fascia = Fascia.GRIGIO,
     testoLinee: String = "Stato non ancora letto",
+    fasciaApprovazioni: Fascia = Fascia.GRIGIO,
+    testoApprovazioni: String = "Stato non ancora letto",
     serveAccesso: Boolean,
     onAccesso: () -> Unit,
     lettoAtEpochMs: Long? = null,
@@ -1311,6 +1339,9 @@ private fun HomeCruscotto(
         // e il lavoro», non «ultima evidenza». Per ora solo quadrone Home:
         // la barra resta a 5 voci dei mockup approvati (delta dichiarato).
         Quadrone("Linee", testoLinee, fasciaLinee) { onOpen(Schermata.LINEE) }
+        // Tappa 2 (mockup 75 approvato): coda approvazioni — LED ambra se
+        // qualcosa aspetta la parola di Nicola, conteggio nel testo.
+        Quadrone("Approvazioni", testoApprovazioni, fasciaApprovazioni) { onOpen(Schermata.APPROVAZIONI) }
         if (serveAccesso) {
             Button(onClick = onAccesso, modifier = Modifier.fillMaxWidth()) {
                 Text("Accedi per leggere i dati")
@@ -1941,3 +1972,115 @@ private fun leggiRegistroSblocchi(context: Context): List<String> =
             "$quando · via ${parti.getOrNull(1) ?: "?"} · ${parti.getOrNull(2) ?: ""}"
         }.reversed()
     }.getOrDefault(emptyList())
+
+/**
+ * Tappa 2 · Schermata Approvazioni (mockup 75, specifica vincolante):
+ * schede tipo ricevuta — COSA / PERCHÉ / CHI LO CHIEDE in parole semplici,
+ * due scelte grandi SÌ/NO. L'app registra la decisione; non esegue.
+ * Senza risposta la richiesta resta in attesa: niente parte da solo.
+ */
+@Composable
+private fun SchermataApprovazioni(
+    inAttesa: List<it.yoghi.control.core.Approvazione>,
+    recenti: List<it.yoghi.control.core.Approvazione>,
+    presenti: Boolean,
+    onDecisione: (String, String, (Boolean) -> Unit) -> Unit,
+) {
+    Column(
+        modifier = Modifier.verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(9.dp)
+    ) {
+        var infoAperta by remember { mutableStateOf(false) }
+        TestataInfo("Approvazioni", infoAperta) { infoAperta = !infoAperta }
+        Text("Le cose che aspettano una tua parola · ${inAttesa.size} in attesa")
+        if (infoAperta) {
+            PannelloInfo(listOf(
+                "Fonti" to "Coda letta da GET /approvazioni: le richieste le scrivono gli agenti col loro canale, la decisione la registri solo tu da qui.",
+                "Cosa succede dopo" to "La tua decisione resta scritta nella coda: la sede che l'ha chiesta la legge e la esegue lei. Da qui non parte niente da solo.",
+                "Cosa non vedi qui" to "I dettagli tecnici delle richieste: stanno nelle sedi che le hanno chieste."
+            ))
+        }
+        if (!presenti) {
+            Text(
+                "Lettura della coda non riuscita: nessuna richiesta mostrata.",
+                style = MaterialTheme.typography.bodyMedium, fontSize = 13.sp, color = TestoMuto,
+            )
+        }
+        inAttesa.forEach { appr ->
+            var inCorso by remember(appr.id) { mutableStateOf(false) }
+            var esitoLocale by remember(appr.id) { mutableStateOf<String?>(null) }
+            Column(
+                modifier = Modifier.fillMaxWidth()
+                    .background(Scheda, RoundedCornerShape(16.dp))
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Text("COSA SI CHIEDE", fontSize = 11.sp, color = TestoMuto)
+                Text(appr.titoloCosa, fontSize = 16.sp, color = Color.White)
+                appr.perche?.let {
+                    Text("PERCHÉ", fontSize = 11.sp, color = TestoMuto)
+                    Text(it, fontSize = 13.sp, color = Color.White)
+                }
+                Text(
+                    "CHI LO CHIEDE · ${appr.richiedente ?: "sede non dichiarata"}" +
+                        (appr.creataAtEpochMs?.let { " · ${oraEvidenza(it)}" } ?: ""),
+                    fontSize = 12.sp, color = TestoMuto
+                )
+                appr.notaCosto?.let {
+                    Text("Costo dichiarato: $it", fontSize = 12.sp, color = TestoMuto)
+                }
+                if (esitoLocale == null) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                        Button(
+                            onClick = {
+                                inCorso = true
+                                onDecisione(appr.id, "accolta") { ok ->
+                                    if (!ok) { inCorso = false; esitoLocale = "Registrazione non riuscita: riprova." }
+                                }
+                            },
+                            enabled = !inCorso,
+                            modifier = Modifier.weight(1f)
+                        ) { Text("SÌ") }
+                        Button(
+                            onClick = {
+                                inCorso = true
+                                onDecisione(appr.id, "respinta") { ok ->
+                                    if (!ok) { inCorso = false; esitoLocale = "Registrazione non riuscita: riprova." }
+                                }
+                            },
+                            enabled = !inCorso,
+                            modifier = Modifier.weight(1f)
+                        ) { Text("NO") }
+                    }
+                    if (inCorso) {
+                        Text("Decisione in registrazione…", fontSize = 12.sp, color = TestoMuto)
+                    }
+                } else {
+                    Text(esitoLocale!!, fontSize = 13.sp, color = Color.White)
+                }
+            }
+        }
+        if (inAttesa.isEmpty() && presenti) {
+            Text(
+                "Niente in attesa. Se non rispondi a una richiesta, resta qui: niente parte da solo.",
+                style = MaterialTheme.typography.bodyMedium, fontSize = 13.sp, color = TestoMuto,
+            )
+        }
+        if (recenti.isNotEmpty()) {
+            Text("Decise negli ultimi 7 giorni", style = MaterialTheme.typography.titleMedium, fontSize = 16.sp, color = Color.White)
+            recenti.forEach { appr ->
+                val parola = when (appr.stato) {
+                    "accolta" -> "SÌ"
+                    "respinta" -> "NO"
+                    "scaduta" -> "Scaduta senza risposta"
+                    else -> appr.stato
+                }
+                Text(
+                    "$parola · ${appr.titoloCosa}" +
+                        (appr.decisaAtEpochMs?.let { " · ${oraEvidenza(it)}" } ?: ""),
+                    fontSize = 13.sp, color = TestoMuto
+                )
+            }
+        }
+    }
+}

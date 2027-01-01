@@ -168,7 +168,6 @@ object DevLogic {
         root.put("sezioni", sez)
         return root.toString(2)
     }
-}
 
 
     /** Eta leggibile di un'alimentazione («38 s», «5 min», «2 h»). */

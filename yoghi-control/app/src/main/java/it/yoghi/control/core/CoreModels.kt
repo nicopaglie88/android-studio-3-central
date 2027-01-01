@@ -151,6 +151,17 @@ data class AiEsterna(
  * grezze — lo stato (in corso / in attesa / scaduta / dichiarata) lo
  * DERIVA l'app in LineeLogic; l'editore e il canale non interpretano.
  */
+data class Approvazione(
+    val id: String,
+    val titoloCosa: String,
+    val perche: String?,
+    val richiedente: String?,
+    val creataAtEpochMs: Long?,
+    val stato: String,
+    val decisaAtEpochMs: Long?,
+    val notaCosto: String?,
+)
+
 data class Linea(
     val linea: String,
     val nome: String,

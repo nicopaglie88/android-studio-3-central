@@ -54,6 +54,30 @@ object WorkerClient {
     fun richiestaStatoLinee(jwt: String): RichiestaWorker? =
         getAutenticata("$WORKER_BASE_URL/stato-linee", jwt)
 
+    /** Tappa 2 · GET /approvazioni — null se il JWT manca. */
+    fun richiestaApprovazioni(jwt: String): RichiestaWorker? =
+        getAutenticata("$WORKER_BASE_URL/approvazioni", jwt)
+
+    /** Tappa 2 · POST /approvazioni/decisione — SOLO JWT dell'app
+     *  (contratto chat 2: la decisione e un atto di Nicola). Corpo chiuso:
+     *  {id, esito}; l'identita la deriva il Worker dalla sessione. */
+    fun richiestaDecisioneApprovazione(jwt: String, id: String, esito: String): RichiestaWorker? {
+        val token = jwt.trim()
+        if (token.isEmpty() || id.isBlank()) return null
+        if (esito != "accolta" && esito != "respinta") return null
+        val body = JSONObject().put("id", id).put("esito", esito).toString()
+        return RichiestaWorker(
+            method = "POST",
+            url = "$WORKER_BASE_URL/approvazioni/decisione",
+            headers = linkedMapOf(
+                "Authorization" to "Bearer $token",
+                "Content-Type" to "application/json",
+                "Accept" to "application/json",
+            ),
+            body = body,
+        )
+    }
+
     private fun getAutenticata(url: String, jwt: String): RichiestaWorker? {
         val token = jwt.trim()
         if (token.isEmpty()) return null
