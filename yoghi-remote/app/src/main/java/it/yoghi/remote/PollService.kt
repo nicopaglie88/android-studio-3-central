@@ -915,11 +915,13 @@ class PollService : Service() {
      *   Nicola 2026-12-30 09:51);
      * - due uscite pillola registrate (pressione 3 s o swipe,
      *   innesco in last_exit_kind): userTookControl — niente
-     *   riarmo e niente blocco finale (Remote 3.41 · S2: il campo
-     *   registra le uscite osservate dal sensore pillola, non
-     *   un'osservazione diretta della persona);
-     * - a fine sessione, se Nicola non ha preso il controllo, il
-     *   telefono si BLOCCA da solo: segnale di sessione terminata;
+     *   riarmo e niente blocco ALLA CESSIONE (Remote 3.41 · S2: il
+     *   campo registra le uscite osservate dal sensore pillola,
+     *   non un'osservazione diretta della persona);
+     * - a fine sessione il telefono si BLOCCA da solo: segnale di
+     *   sessione terminata (Remote 3.45, decisione di Nicola
+     *   2027-01-01 09:38: anche se la sessione era ceduta, purche'
+     *   la chiusura chieda il blocco);
      * - Remote 3.37 (Nicola 2026-12-31 09:59): allo stop del lavoro
      *   il comando session_hold mette la sessione in TENUTA —
      *   maschera giu' subito, chiusura (formale o di sicurezza)
@@ -1093,6 +1095,12 @@ class PollService : Service() {
     // Remote 3.37: lockAllowed=false e' il rilascio senza blocco —
     // la sessione si chiude e il telefono resta sbloccato (casi:
     // session_end {"lock": false}, tenuta scaduta in sicurezza).
+    // Remote 3.45 (decisione di Nicola 2027-01-01 09:38): il
+    // blocco chiesto dal chiamante (lockAllowed=true) vale anche
+    // sulle sessioni CEDUTE — cade il veto !userTookControl: a
+    // fine sessione il telefono si riblocca sempre (regola di
+    // Nicola 2026-12-31 18:13). La cessione in se' non blocca
+    // nulla: il blocco scatta solo qui, alla chiusura.
     // Remote 3.44: [eventText] — quando il chiamante deve scrivere
     // in scatola nera un evento in forma propria (la guardia sul
     // telefono, SPEC-344 punto 2), lo passa qui e sostituisce la
@@ -1117,11 +1125,12 @@ class PollService : Service() {
         Prefs.clearOperatorLabel(this)
         val svc = RemoteAccessibilityService.instance
         svc?.applyTapBlockState("OFF")
-        val lockIt = lockAllowed && sessionActive && !userTookControl
+        val lockIt = lockAllowed && sessionActive
         // Remote 3.37: il rilascio esplicito senza blocco si
-        // dichiara nell'evento, per distinguerlo dalla cessione
-        // (che resta «blocco telefono=false» senza altra nota).
-        val lockNote = if (!lockAllowed && !userTookControl) {
+        // dichiara nell'evento. Remote 3.45: la nota dipende solo
+        // da lockAllowed — su una sessione ceduta chiusa con
+        // blocco richiesto l'evento scrive «blocco telefono=true».
+        val lockNote = if (!lockAllowed) {
             "blocco telefono=false (rilascio senza blocco)"
         } else {
             "blocco telefono=$lockIt"
