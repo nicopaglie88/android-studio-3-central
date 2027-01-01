@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Guardia sorgente lotto 1001 (E128): facciata Evoluzione senza
-scorrimento e senza Aggiorna/Dettagli/Collega in facciata, dettaglio
-fonte come schermata propria, schede compatte da logica pura."""
+Aggiorna/Dettagli/Collega in facciata, dettaglio fonte come schermata
+propria, schede compatte da logica pura. (Il vincolo originale «senza
+scorrimento» e' stato superato dalla fuga 1205 / lotto 1003.)"""
 import pathlib, sys
 
 root = pathlib.Path("app/src/main/java/it/evoluzione/evo4")
@@ -18,7 +19,7 @@ check("Canale dati EVO" in logic, "scheda Canale dati EVO assente nella logica")
 check("fun authorizeAllLabel(" in logic, "authorizeAllLabel assente")
 check("evoluzioneSourceCards(" in screen, "schede compatte non rese in EvoluzioneScreen")
 facciata = screen.split("private fun EvoluzioneFacciata")[1].split("@Composable")[0]
-check("verticalScroll" not in facciata, "facciata ancora a scorrimento")
+check("verticalScroll" in facciata, "facciata senza scorrimento (superato dalla fuga 1205, lotto 1003: elementi terminali tagliati)")
 check("onManualRefresh" not in facciata, "Aggiorna ancora in facciata")
 check("Dettagli tecnici" not in facciata, "Dettagli tecnici ancora in facciata")
 check("Collega chat pasti" not in screen, "Collega chat pasti ancora in Evoluzione (E128: fuori)")

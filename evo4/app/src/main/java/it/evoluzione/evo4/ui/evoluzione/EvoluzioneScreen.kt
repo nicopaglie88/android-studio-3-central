@@ -26,11 +26,12 @@ import it.evoluzione.evo4.ui.theme.EvoTokens
 /**
  * Sezione «Evoluzione» — rientro alla specifica dei mockup approvati
  * 72–74 (lotto 1001, E128; giudizio chat 4 sulla riprova 1202):
- * - FACCIATA (72): niente scorrimento; sintesi in testa e quattro
- *   schede fonte compatte (Fitbit Air · Health Connect · Bilancia
- *   Zepp · Canale dati EVO), una riga di contenuto + ultima sync a
- *   destra; in facciata restano solo sintesi, schede e il pulsante
- *   «Gestisci autorizzazioni».
+ * - FACCIATA (72): sintesi in testa e quattro schede fonte compatte
+ *   (Fitbit Air · Health Connect · Bilancia Zepp · Canale dati EVO),
+ *   una riga di contenuto + ultima sync a destra; in facciata restano
+ *   solo sintesi, schede e il pulsante «Gestisci autorizzazioni».
+ *   Scorrevole dal lotto 1003 (fuga 1205: senza scorrimento gli
+ *   elementi terminali restavano tagliati oltre il viewport).
  * - SCHERMATA FONTE (74): il tocco su una scheda apre la sua schermata
  *   propria («I canali», «Cosa arriva», limiti scritti); da lì vivono
  *   «Aggiorna» e l'ingresso ai «Dettagli tecnici».
@@ -66,8 +67,13 @@ fun EvoluzioneScreen(state: EvoluzioneUiState, onBack: () -> Unit = {}, onSyncNo
 
 @Composable
 private fun EvoluzioneFacciata(state: EvoluzioneUiState, padding: PaddingValues, onBack: () -> Unit, onRequestHealthConnectPermissions: () -> Unit, onOpenSource: (SourceCardModel) -> Unit) {
+    // Scorrevole (lotto 1003, fuga 1205): col contenuto reale la
+    // facciata supera il viewport del telefono — senza scorrimento
+    // la 4a scheda e «Gestisci autorizzazioni» restavano tagliati
+    // e irraggiungibili. Scostamento dichiarato dal «senza
+    // scorrimento» del mockup 72: vedi manifesto lotto 1003.
     Column(
-        Modifier.padding(padding)
+        Modifier.padding(padding).verticalScroll(rememberScrollState())
             .padding(horizontal = AppDensity.SCREEN_H_PADDING_DP.dp, vertical = AppDensity.SCREEN_V_PADDING_DP.dp),
         verticalArrangement = Arrangement.spacedBy(AppDensity.CARD_SPACING_DP.dp),
     ) {
@@ -195,23 +201,26 @@ private fun SourceDetailCard(detail: SourceDetail) {
     ) {
         Text("I CANALI", style = MaterialTheme.typography.labelLarge,
             color = EvoTokens.SilverDim, fontWeight = FontWeight.Bold)
+        // Righe impilate (lotto 1003, rilievo chat 4 sulla 1205):
+        // etichetta sopra e stato sotto — nella riga a due colonne
+        // lo stato lungo si spezzava e l'etichetta sembrava orfana.
         detail.channels.forEach { channel ->
-            Row(Modifier.fillMaxWidth()) {
-                Text(channel.label, style = MaterialTheme.typography.bodySmall,
-                    color = EvoTokens.SilverDim, modifier = Modifier.weight(1f))
+            Column(Modifier.fillMaxWidth()) {
+                Text(channel.label, style = MaterialTheme.typography.bodyMedium,
+                    color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
                 Text(channel.statusText, style = MaterialTheme.typography.bodySmall,
-                    color = EvoTokens.Silver)
+                    color = EvoTokens.SilverDim)
             }
         }
         Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
         Text("COSA ARRIVA", style = MaterialTheme.typography.labelLarge,
             color = EvoTokens.SilverDim, fontWeight = FontWeight.Bold)
         detail.arrivals.forEach { arrival ->
-            Row(Modifier.fillMaxWidth()) {
-                Text(arrival.label, style = MaterialTheme.typography.bodySmall,
-                    color = EvoTokens.SilverDim, modifier = Modifier.weight(1f))
+            Column(Modifier.fillMaxWidth()) {
+                Text(arrival.label, style = MaterialTheme.typography.bodyMedium,
+                    color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
                 Text(arrival.valueText, style = MaterialTheme.typography.bodySmall,
-                    color = if (arrival.valueText == "non trasmessi") EvoTokens.Gold else EvoTokens.Silver)
+                    color = if (arrival.valueText == "non trasmessi") EvoTokens.Gold else EvoTokens.SilverDim)
             }
         }
     }
@@ -252,8 +261,11 @@ private fun SourceRefreshBox(state: EvoluzioneUiState, onManualRefresh: () -> Un
 @Composable
 private fun EvoluzioneDetailView(state: EvoluzioneUiState, card: SourceCardModel, padding: PaddingValues, onBackToList: () -> Unit, onManualRefresh: () -> Unit, onOpenTech: () -> Unit) {
     val row = state.rows.firstOrNull { it.label == card.rowLabel }
+    // Scorrevole (lotto 1003, fuga 1205): senza scorrimento il
+    // blocco «Cosa arriva», «Aggiorna» e «Dettagli tecnici»
+    // restavano oltre il bordo, irraggiungibili.
     Column(
-        Modifier.padding(padding)
+        Modifier.padding(padding).verticalScroll(rememberScrollState())
             .padding(horizontal = AppDensity.SCREEN_H_PADDING_DP.dp, vertical = AppDensity.SCREEN_V_PADDING_DP.dp),
         verticalArrangement = Arrangement.spacedBy(AppDensity.CARD_SPACING_DP.dp),
     ) {
