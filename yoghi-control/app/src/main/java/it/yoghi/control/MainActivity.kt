@@ -1013,7 +1013,9 @@ private fun SchermataSviluppatore(
             }
             testoPonte = "Richiesta inviata: in attesa della concessione di Yoghi…"
             // Interroga SOLO in attesa attiva: la lettura GRANTED consuma.
-            repeat(200) {
+            // (parametro nominato: dentro repeat, «it» sarebbe l'indice e
+            // coprirebbe i riferimenti pienamente qualificati it.yoghi.)
+            repeat(200) { _ ->
                 if (sbloccata) return@LaunchedEffect
                 kotlinx.coroutines.delay(3000)
                 val lettura = it.yoghi.control.core.SbloccoLogic.leggiStato(
