@@ -110,7 +110,7 @@ private val SchemaScuro = darkColorScheme(
     surfaceVariant = Barra, outline = Bordo,
 )
 
-private enum class Schermata { HOME, REMOTE, AGGIORNAMENTI, PRESIDI, SEDI, SEDI_ELENCO, LINEE, IMPOSTAZIONI, SVILUPPATORE, ACCESSO }
+private enum class Schermata { HOME, REMOTE, AGGIORNAMENTI, PRESIDI, SEDI, SEDI_ELENCO, LINEE, DETTAGLIO, IMPOSTAZIONI, SVILUPPATORE, ACCESSO }
 
 
 /** Versioni installate lette da PackageManager: packageName → versionCode (assente = non installata). */
@@ -255,6 +255,9 @@ private fun YoghiApp(
     var schermata by remember { mutableStateOf(Schermata.HOME) }
     // Sedi a gruppi (mockup 58-59): gruppo aperto nella sua schermata dedicata.
     var gruppoSedi by remember { mutableStateOf<String?>(null) }
+    // L-TAP-DETTAGLIO: scheda aperta da una singola voce + sua origine.
+    var dettaglioAperto by remember { mutableStateOf<it.yoghi.control.core.DettaglioLogic.Dettaglio?>(null) }
+    var origineDettaglio by remember { mutableStateOf(Schermata.HOME) }
     // L-NOTIF passo (d): consumo del deep link da notifica — tap su
     // «Aggiornamenti disponibili» → Aggiornamenti; tap su allarme/rientro
     // → Presidi (§11). Consumato subito: rotazioni/ricomposizioni non
@@ -722,6 +725,11 @@ private fun YoghiApp(
                     "Stato da /presidi (Guardia: ultimo contatto e fascia) finché il canale locale L-EXT4 non è consegnato; schermata completa a canale presente (SPECIFICHE §8)."
                 )
                 Schermata.AGGIORNAMENTI -> SchermataAggiornamenti(
+                    onApriDettaglio = { riga ->
+                        dettaglioAperto = it.yoghi.control.core.DettaglioLogic.perApp(riga)
+                        origineDettaglio = Schermata.AGGIORNAMENTI
+                        schermata = Schermata.DETTAGLIO
+                    },
                     righe = righeAggiornamenti,
                     manifestoFresco = manifestoFresco,
                     testoLettura = dati?.testoAggiornamenti ?: "Lettura non ancora eseguita",
@@ -731,6 +739,13 @@ private fun YoghiApp(
                     onAggiorna = { riga -> avviaInstallazione(riga) },
                 )
                 Schermata.PRESIDI -> SchermataPresidi(
+                    onApriDettaglio = { riga ->
+                        dati?.presidi?.firstOrNull { it.titolo == riga.titolo }?.let { presidio ->
+                            dettaglioAperto = it.yoghi.control.core.DettaglioLogic.perPresidio(presidio)
+                            origineDettaglio = Schermata.PRESIDI
+                            schermata = Schermata.DETTAGLIO
+                        }
+                    },
                     righe = righePresidi,
                     testoLettura = dati?.testoPresidi ?: "Lettura non ancora eseguita",
                     registroPresente = dati?.presidiRegistroPresente ?: false,
@@ -749,10 +764,28 @@ private fun YoghiApp(
                     righeAi = righeAi,
                     aiPresenti = dati?.aiEsterne != null,
                 )
+                Schermata.DETTAGLIO -> SchermataDettaglio(
+                    dettaglio = dettaglioAperto,
+                    nomeOrigine = when (origineDettaglio) {
+                        Schermata.AGGIORNAMENTI -> "Aggiornamenti"
+                        Schermata.PRESIDI -> "Presidi"
+                        Schermata.SEDI, Schermata.SEDI_ELENCO -> "Sedi"
+                        Schermata.LINEE -> "Linee"
+                        else -> "Home"
+                    },
+                    onIndietro = { schermata = origineDettaglio },
+                )
                 Schermata.LINEE -> SchermataLinee(
                     righe = righeLinee,
                     presenti = dati?.linee != null,
                     lettoAtEpochMs = dati?.lettoAtEpochMs ?: 0L,
+                    onApriDettaglio = { riga ->
+                        dati?.linee?.firstOrNull { it.nome == riga.nome }?.let { linea ->
+                            dettaglioAperto = it.yoghi.control.core.DettaglioLogic.perLinea(linea)
+                            origineDettaglio = Schermata.LINEE
+                            schermata = Schermata.DETTAGLIO
+                        }
+                    },
                 )
                 Schermata.SEDI_ELENCO -> SchermataSediElenco(
                     nomeGruppo = gruppoSedi ?: "Chat",
@@ -760,6 +793,19 @@ private fun YoghiApp(
                         if (gruppoSedi == "Chat") it.kind == "chat" else it.kind != "chat"
                     },
                     onIndietro = { schermata = Schermata.SEDI },
+                    onApriDettaglio = { riga ->
+                        dettaglioAperto = if (riga.kind == "ai") {
+                            dati?.aiEsterne?.firstOrNull { it.nome == riga.sede }
+                                ?.let { it.yoghi.control.core.DettaglioLogic.perAi(it) }
+                        } else {
+                            dati?.sedi?.firstOrNull { it.sede == riga.sede }
+                                ?.let { it.yoghi.control.core.DettaglioLogic.perSede(it) }
+                        }
+                        if (dettaglioAperto != null) {
+                            origineDettaglio = Schermata.SEDI_ELENCO
+                            schermata = Schermata.DETTAGLIO
+                        }
+                    },
                 )
                 Schermata.IMPOSTAZIONI -> SchermataImpostazioni(
                     onSviluppatore = { schermata = Schermata.SVILUPPATORE },
@@ -1201,6 +1247,7 @@ private fun SchermataAccesso(
  */
 @Composable
 private fun SchermataAggiornamenti(
+    onApriDettaglio: (AggiornamentiLogic.RigaAggiornamento) -> Unit = {},
     righe: List<AggiornamentiLogic.RigaAggiornamento>,
     manifestoFresco: Boolean,
     testoLettura: String,
@@ -1238,7 +1285,7 @@ private fun SchermataAggiornamenti(
             // L-FIX6.1: «Installata … · ultima 0.1.0+1118» veniva ellissata a
             // bordo card a 74 dp/2 righe (collaudo YOGHI-5) — card a 96 dp e
             // testo versioni su fino a 3 righe, stringa invariata.
-            Quadrone(riga.displayName, riga.testoVersioni ?: "Versione non leggibile", riga.fascia, altezza = 84.dp, maxRigheStato = 3) {}
+            Quadrone(riga.displayName, riga.testoVersioni ?: "Versione non leggibile", riga.fascia, altezza = 84.dp, maxRigheStato = 3) { onApriDettaglio(riga) }
             // L3: stato di installazione della riga (presa in carico, esito
             // correlato, ponte assente, BUSY) — testo onesto sotto la card.
             testiInstallazione[riga.packageName]?.let { testo ->
@@ -1267,6 +1314,7 @@ private fun SchermataAggiornamenti(
  */
 @Composable
 private fun SchermataPresidi(
+    onApriDettaglio: (PresidiLogic.RigaPresidio) -> Unit = {},
     righe: List<PresidiLogic.RigaPresidio>,
     testoLettura: String,
     registroPresente: Boolean = true,
@@ -1324,7 +1372,7 @@ private fun SchermataPresidi(
             // fissa né maxLines sul dettaglio) e NIENTE chevron «›» (le righe
             // Presidi non sono toccabili, R1: il chevron prometteva un tap
             // che non esiste).
-            RigaPresidio(riga)
+            RigaPresidio(riga, onDettaglio = { onApriDettaglio(riga) })
         }
     }
 }
@@ -1335,7 +1383,7 @@ private fun SchermataPresidi(
  * (minimo 58 dp della scala compatta), padding verticale 9 dp.
  */
 @Composable
-private fun RigaPresidio(riga: PresidiLogic.RigaPresidio) {
+private fun RigaPresidio(riga: PresidiLogic.RigaPresidio, onDettaglio: () -> Unit = {}) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -1343,6 +1391,7 @@ private fun RigaPresidio(riga: PresidiLogic.RigaPresidio) {
             .clip(RoundedCornerShape(13.dp))
             .background(Scheda)
             .border(1.dp, Bordo, RoundedCornerShape(13.dp))
+            .clickable(onClick = onDettaglio)
             .padding(horizontal = 14.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -1532,6 +1581,7 @@ private fun SchermataSediElenco(
     nomeGruppo: String,
     righe: List<SediLogic.RigaSede>,
     onIndietro: () -> Unit,
+    onApriDettaglio: (SediLogic.RigaSede) -> Unit = {},
 ) {
     Column(
         modifier = Modifier.verticalScroll(rememberScrollState()),
@@ -1583,7 +1633,7 @@ private fun SchermataSediElenco(
                         if (riga.fonte.isNotBlank()) " · fonte: ${riga.fonte}" else ""
                 },
                 riga.fascia
-            ) {}
+            ) { onApriDettaglio(riga) }
         }
     }
 }
@@ -1608,6 +1658,7 @@ private fun SchermataLinee(
     righe: List<LineeLogic.RigaLinea>,
     presenti: Boolean,
     lettoAtEpochMs: Long = 0L,
+    onApriDettaglio: (LineeLogic.RigaLinea) -> Unit = {},
 ) {
     Column(
         modifier = Modifier.verticalScroll(rememberScrollState()),
@@ -1635,12 +1686,12 @@ private fun SchermataLinee(
                 style = MaterialTheme.typography.bodyMedium, fontSize = 13.sp, color = TestoMuto,
             )
         }
-        righe.forEach { riga -> RigaLinea(riga) }
+        righe.forEach { riga -> RigaLinea(riga, onDettaglio = { onApriDettaglio(riga) }) }
     }
 }
 
 @Composable
-private fun RigaLinea(riga: LineeLogic.RigaLinea) {
+private fun RigaLinea(riga: LineeLogic.RigaLinea, onDettaglio: () -> Unit = {}) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -1648,8 +1699,11 @@ private fun RigaLinea(riga: LineeLogic.RigaLinea) {
             .clip(RoundedCornerShape(13.dp))
             .background(Scheda)
             .border(1.dp, Bordo, RoundedCornerShape(13.dp))
+            .clickable(onClick = onDettaglio)
             .padding(horizontal = 14.dp, vertical = 9.dp),
-        verticalAlignment = Alignment.CenterVertically
+        // Nota aspetto chat 4 su 0.21: LED allineato alla riga del nome
+        // (come nelle liste Guardie), non centrato in verticale.
+        verticalAlignment = Alignment.Top
     ) {
         Box(
             modifier = Modifier
@@ -1695,6 +1749,43 @@ private fun RigaLinea(riga: LineeLogic.RigaLinea) {
                     "Ultimo verdetto: $verdetto" + (riga.ultimoVerdettoAtEpochMs?.let { " · ${oraEvidenza(it)}" } ?: ""),
                     style = MaterialTheme.typography.bodyMedium, fontSize = 13.sp, color = TestoMuto,
                 )
+            }
+        }
+    }
+}
+
+/**
+ * L-TAP-DETTAGLIO · Scheda di una singola voce: tutti i campi che la
+ * fonte espone (DettaglioLogic), etichetta sopra e valore sotto come la
+ * tab Sedi della vista sviluppatore. Indietro torna alla schermata di
+ * origine, dichiarata nel titolo del ritorno.
+ */
+@Composable
+private fun SchermataDettaglio(
+    dettaglio: it.yoghi.control.core.DettaglioLogic.Dettaglio?,
+    nomeOrigine: String,
+    onIndietro: () -> Unit,
+) {
+    Column(
+        modifier = Modifier.verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(9.dp)
+    ) {
+        Text(
+            "‹ $nomeOrigine", color = Verde,
+            modifier = Modifier.clickable { onIndietro() }
+        )
+        if (dettaglio == null) {
+            Text("Dettaglio non disponibile", color = TestoMuto)
+            return@Column
+        }
+        Text(
+            dettaglio.titolo,
+            style = MaterialTheme.typography.titleLarge, fontSize = 20.sp, color = Color.White,
+        )
+        dettaglio.righe.forEach { r ->
+            Column(Modifier.fillMaxWidth()) {
+                Text(r.etichetta, fontSize = 12.sp, color = TestoMuto)
+                Text(r.valore, fontSize = 14.sp, color = Color.White)
             }
         }
     }
