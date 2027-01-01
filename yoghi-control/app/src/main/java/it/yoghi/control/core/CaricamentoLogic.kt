@@ -89,7 +89,7 @@ object CaricamentoLogic {
     fun interpretaLinee(esito: EsitoHttp): List<Linea>? =
         when (esito) {
             is EsitoHttp.Risposta ->
-                if (esito.risposta.statusCode in 200..299) {
+                if (esito.risposta.httpStatus in 200..299) {
                     esito.risposta.body?.let { LineeParser.parse(it) }
                 } else {
                     null
