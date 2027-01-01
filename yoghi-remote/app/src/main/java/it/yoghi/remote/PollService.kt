@@ -1689,7 +1689,11 @@ class PollService : Service() {
                     ExecResult(
                         true,
                         if (lockAllowed) {
-                            "sessione chiusa: telefono bloccato (se Nicola non aveva il controllo)"
+                            // Remote 3.45: il blocco scatta anche
+                            // sulla sessione ceduta — la vecchia
+                            // riserva «se Nicola non aveva il
+                            // controllo» non e' piu' vera.
+                            "sessione chiusa: telefono bloccato"
                         } else {
                             "sessione chiusa: telefono rilasciato senza blocco"
                         },
