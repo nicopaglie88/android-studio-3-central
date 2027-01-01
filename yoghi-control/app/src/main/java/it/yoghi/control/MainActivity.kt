@@ -2149,11 +2149,14 @@ private fun SchermataTelefonoNuovo(dati: DatiLetti?) {
             ))
         }
         passi.forEach { passo ->
-            val (parola, fascia) = when (passo.stato) {
-                it.yoghi.control.core.StatoPasso.FATTO -> "FATTO" to Fascia.VERDE
-                it.yoghi.control.core.StatoPasso.IN_CORSO -> "IN CORSO" to Fascia.AMBRA
-                it.yoghi.control.core.StatoPasso.SERVE_TUO_TOCCO -> "SERVE IL TUO TOCCO" to Fascia.AMBRA
-                it.yoghi.control.core.StatoPasso.DA_FARE -> "DA FARE" to Fascia.GRIGIO
+            // Colori da mockup 76 approvato: FATTO verde, IN CORSO BLU
+            // (colore dedicato di questa schermata, distinto dall'ambra),
+            // SERVE IL TUO TOCCO ambra, DA FARE grigio.
+            val (parola, colorePasso) = when (passo.stato) {
+                it.yoghi.control.core.StatoPasso.FATTO -> "FATTO" to Verde
+                it.yoghi.control.core.StatoPasso.IN_CORSO -> "IN CORSO" to Color(0xFF4C8DFF)
+                it.yoghi.control.core.StatoPasso.SERVE_TUO_TOCCO -> "SERVE IL TUO TOCCO" to Ambra
+                it.yoghi.control.core.StatoPasso.DA_FARE -> "DA FARE" to GrigioLed
             }
             Column(
                 modifier = Modifier.fillMaxWidth()
@@ -2165,14 +2168,7 @@ private fun SchermataTelefonoNuovo(dati: DatiLetti?) {
                     Box(
                         modifier = Modifier.size(13.dp)
                             .clip(androidx.compose.foundation.shape.CircleShape)
-                            .background(
-                                when (fascia) {
-                                    Fascia.VERDE -> Verde
-                                    Fascia.AMBRA -> Ambra
-                                    Fascia.ROSSO -> Rosso
-                                    Fascia.GRIGIO -> GrigioLed
-                                }
-                            )
+                            .background(colorePasso)
                     )
                     Spacer(Modifier.size(10.dp))
                     Text(
