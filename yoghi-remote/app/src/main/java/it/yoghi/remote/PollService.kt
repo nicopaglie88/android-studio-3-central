@@ -1106,11 +1106,23 @@ class PollService : Service() {
     // telefono, SPEC-344 punto 2), lo passa qui e sostituisce la
     // forma composta «sessione chiusa (<reason>); ...»: il
     // percorso di chiusura resta identico, cambia solo il testo.
+    // Remote 3.46 (regola di Nicola 2027-01-01 14:03: «se sblocco
+    // 2 volte la pillola e lavoro, la guardia non deve bloccare
+    // il telefono»): sulle sessioni CEDUTE il blocco alla
+    // chiusura dipende da UN sensore solo — lo schermo acceso al
+    // momento della chiusura. Schermo acceso: il proprietario
+    // sta usando il telefono, la chiusura NON blocca. Schermo
+    // spento: telefono fermo, si blocca (regola 18:13 salva).
+    // Vale per ogni chiusura che passa di qui, compresa la
+    // chiusura di sicurezza a 30 min sulle cedute; la guardia
+    // sul telefono (3.44) resta fuori: non chiude mai le cedute.
+    // Ritorna il blocco EFFETTIVO (lockIt): l'handler
+    // session_end rende l'esito da questo valore.
     private fun closeSession(
         reason: String,
         lockAllowed: Boolean = true,
         eventText: String? = null
-    ) {
+    ): Boolean {
         // Remote 3.27: lo stato «azione richiesta» e' di sessione —
         // non sopravvive alla chiusura.
         Prefs.clearAction(this)
@@ -1125,15 +1137,23 @@ class PollService : Service() {
         Prefs.clearOperatorLabel(this)
         val svc = RemoteAccessibilityService.instance
         svc?.applyTapBlockState("OFF")
-        val lockIt = lockAllowed && sessionActive
+        // Remote 3.46 (regola di Nicola 2027-01-01 14:03):
+        // sessione ceduta + schermo acceso a questa chiusura =
+        // proprietario al lavoro sul telefono: niente blocco.
+        // La nota in scatola nera nomina solo l'osservato (lo
+        // schermo), nessuna attribuzione.
+        val cededScreenOn = userTookControl && lockAllowed && sessionActive &&
+            DeviceStatus.isScreenOn(this)
+        val lockIt = lockAllowed && sessionActive && !cededScreenOn
         // Remote 3.37: il rilascio esplicito senza blocco si
-        // dichiara nell'evento. Remote 3.45: la nota dipende solo
-        // da lockAllowed — su una sessione ceduta chiusa con
-        // blocco richiesto l'evento scrive «blocco telefono=true».
-        val lockNote = if (!lockAllowed) {
-            "blocco telefono=false (rilascio senza blocco)"
-        } else {
-            "blocco telefono=$lockIt"
+        // dichiara nell'evento. Remote 3.45: su una sessione
+        // ceduta chiusa con blocco richiesto l'evento scrive
+        // «blocco telefono=true». Remote 3.46: il caso ceduta
+        // con schermo acceso si dichiara nella sua forma.
+        val lockNote = when {
+            !lockAllowed -> "blocco telefono=false (rilascio senza blocco)"
+            cededScreenOn -> "blocco telefono=false (sessione ceduta, schermo acceso)"
+            else -> "blocco telefono=$lockIt"
         }
         sessionActive = false
         sessionStartAt = 0L
@@ -1146,6 +1166,10 @@ class PollService : Service() {
         lastWantedBlockState = "OFF"
         Prefs.logEvent(this, eventText ?: "sessione chiusa ($reason); $lockNote")
         if (lockIt) svc?.lockScreen()
+        // Remote 3.46: blocco effettivo al chiamante (l'handler
+        // session_end lo usa per il testo esito; gli altri
+        // chiamanti lo ignorano).
+        return lockIt
     }
 
     // Chiusura senza blocco aggiuntivo: il telefono e' gia' bloccato
@@ -1685,15 +1709,31 @@ class PollService : Service() {
                     // proprietario, lavoro fermo in attesa). Senza
                     // parametro il comportamento e' quello di sempre.
                     val lockAllowed = p.optBoolean("lock", true)
-                    closeSession("fine sessione richiesta dall'operatore", lockAllowed)
+                    // Remote 3.46 (regola di Nicola 2027-01-01
+                    // 14:03): il caso ceduta con schermo acceso va
+                    // reso nella sua forma — lo stato si legge
+                    // PRIMA della chiusura (closeSession lo
+                    // azzera) e il testo segue il blocco
+                    // EFFETTIVO tornato da closeSession.
+                    val cededScreenOn = lockAllowed && sessionActive &&
+                        userTookControl && DeviceStatus.isScreenOn(this)
+                    val locked = closeSession("fine sessione richiesta dall'operatore", lockAllowed)
                     ExecResult(
                         true,
                         if (lockAllowed) {
-                            // Remote 3.45: il blocco scatta anche
-                            // sulla sessione ceduta — la vecchia
-                            // riserva «se Nicola non aveva il
-                            // controllo» non e' piu' vera.
-                            "sessione chiusa: telefono bloccato"
+                            when {
+                                // Remote 3.45: il blocco scatta
+                                // anche sulla sessione ceduta...
+                                locked -> "sessione chiusa: telefono bloccato"
+                                // Remote 3.46: ...tranne la ceduta
+                                // con schermo acceso (proprietario
+                                // al lavoro): chiusa senza blocco.
+                                cededScreenOn ->
+                                    "sessione chiusa: telefono non bloccato (sessione ceduta, schermo acceso)"
+                                // Nessuna sessione attiva: testo
+                                // storico invariato.
+                                else -> "sessione chiusa: telefono bloccato"
+                            }
                         } else {
                             "sessione chiusa: telefono rilasciato senza blocco"
                         },
