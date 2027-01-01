@@ -18,7 +18,13 @@ object DettaglioLogic {
         epochMs?.let { SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.ITALY).format(Date(it)) } ?: "mai"
 
     private fun righe(vararg voci: Pair<String, String?>): List<DevLogic.RigaDev> =
-        voci.mapNotNull { (e, v) -> v?.takeIf { it.isNotBlank() }?.let { DevLogic.RigaDev(e, it) } }
+        voci.mapNotNull { (e, v) ->
+            // Nota di campo (finestra 0.22): il canale puo serializzare
+            // un'assenza come stringa letterale «null» — un'assenza non si
+            // rende mai come valore tecnico.
+            v?.takeIf { it.isNotBlank() && !it.equals("null", ignoreCase = true) }
+                ?.let { DevLogic.RigaDev(e, it) }
+        }
 
     fun perSede(s: SedeStato): Dettaglio = Dettaglio(
         titolo = s.sede,
