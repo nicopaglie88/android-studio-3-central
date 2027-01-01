@@ -538,6 +538,11 @@ private fun YoghiApp(
     // riusare elenco e componente approvati). LED dallo stato sonda:
     // attivo=VERDE, non attivo=ROSSO, non dichiarato=GRIGIO. Il dettaglio
     // dice ultimo controllo e richieste svolte 24 h, dai campi della riga.
+    // L-ESTERNO: sintesi del quadrone Home calcolata qui (fuori dalle
+    // lambda della chiamata, dove `it` coprirebbe il percorso).
+    val sintesiEsterno = remember(dati) {
+        dati?.aiEsterne?.let { l -> it.yoghi.control.core.EsternoLogic.sintesiMotori(l) }
+    }
     val righeAi = remember(dati) {
         dati?.aiEsterne?.map { a ->
             SediLogic.RigaSede(
@@ -712,14 +717,11 @@ private fun YoghiApp(
                         dati?.linee == null -> "Stato non ancora letto"
                         else -> LineeLogic.testoSintesi(righeLinee)
                     },
-                    fasciaEsterno = dati?.aiEsterne?.let {
-                        it.yoghi.control.core.EsternoLogic.sintesiMotori(it).first
-                    } ?: Fascia.GRIGIO,
+                    fasciaEsterno = sintesiEsterno?.first ?: Fascia.GRIGIO,
                     testoEsterno = when {
                         dati == null -> "Stato non ancora letto"
                         dati?.aiEsterne == null -> "Lettura non riuscita"
-                        else -> it.yoghi.control.core.EsternoLogic
-                            .sintesiMotori(dati?.aiEsterne ?: emptyList()).second
+                        else -> sintesiEsterno?.second ?: "Lettura non riuscita"
                     },
                     fasciaApprovazioni = when {
                         dati?.approvazioniInAttesa == null -> Fascia.GRIGIO
