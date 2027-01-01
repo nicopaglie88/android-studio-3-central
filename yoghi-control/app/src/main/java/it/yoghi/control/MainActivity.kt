@@ -148,6 +148,44 @@ private fun cancellaMarcatoreAuto(context: Context) {
         .remove(PREFS_L3_REQUEST_ID).remove(PREFS_L3_TARGET_VC).apply()
 }
 
+// L3-ESITO-RICONCILIAZIONE (finestra EVO 1196, 2026-12-31): registro delle
+// richieste NON auto-riferite prese in carico dal ponte (STARTED). Il
+// polling dura 120 s ma lo scarico dei file grandi (EVO ~141 MB) chiude
+// l'esito DOPO il timeout: senza registro l'esito definitivo del ponte
+// (es. FAILURE firme non coincidono) non arrivava mai in riga e restava il
+// generico «Esito non ricevuto». Il registro sopravvive al riavvio e la
+// riconciliazione lo chiude con l'esito correlato o con la versione.
+// Stato ricostruibile (§0-bis): la sua perdita e coperta da installStatus.
+private const val PREFS_L3_PENDENTI = "pendenti"
+
+private fun salvaPendente(context: Context, richiesta: PonteLogic.RichiestaInstall) {
+    val prefs = context.getSharedPreferences(PREFS_L3, Context.MODE_PRIVATE)
+    val voce = "${richiesta.packageName}|${richiesta.requestId}|${richiesta.versionCodeAtteso}"
+    val altre = leggiPendenti(context).filter { it.first != richiesta.packageName }
+        .joinToString(";") { "${it.first}|${it.second}|${it.third}" }
+    prefs.edit().putString(PREFS_L3_PENDENTI, listOf(altre, voce).filter { it.isNotBlank() }.joinToString(";")).apply()
+}
+
+/** Triple (packageName, requestId, versionCodeAtteso) delle richieste in volo. */
+private fun leggiPendenti(context: Context): List<Triple<String, String, Long>> {
+    val grezzo = context.getSharedPreferences(PREFS_L3, Context.MODE_PRIVATE)
+        .getString(PREFS_L3_PENDENTI, null)?.takeIf { it.isNotBlank() } ?: return emptyList()
+    return grezzo.split(";").mapNotNull { voce ->
+        val parti = voce.split("|")
+        if (parti.size != 3) null
+        else parti[2].toLongOrNull()?.let { Triple(parti[0], parti[1], it) }
+    }
+}
+
+private fun cancellaPendente(context: Context, packageName: String) {
+    val prefs = context.getSharedPreferences(PREFS_L3, Context.MODE_PRIVATE)
+    val restanti = leggiPendenti(context).filter { it.first != packageName }
+    prefs.edit().putString(
+        PREFS_L3_PENDENTI,
+        restanti.joinToString(";") { "${it.first}|${it.second}|${it.third}" }
+    ).apply()
+}
+
 class MainActivity : ComponentActivity() {
 
     companion object {
@@ -307,6 +345,11 @@ private fun YoghiApp(
             }
             when (PonteLogic.presaInCarico(risposta)) {
                 PonteLogic.PresaInCarico.STARTED -> {
+                    // L3-ESITO-RICONCILIAZIONE: ogni presa in carico non
+                    // auto-riferita entra nel registro pendenti.
+                    if (richiesta.packageName != context.packageName) {
+                        salvaPendente(context, richiesta)
+                    }
                     if (richiesta.packageName == it.yoghi.control.bridge.PonteRemoteClient.REMOTE_PACKAGE) {
                         richiestaRemote = richiesta
                         impostaTestoInstallazione(
@@ -369,6 +412,7 @@ private fun YoghiApp(
             val testo = PonteLogic.testoEsito(stato, richiesta)
             if (testo != null) {
                 impostaTestoInstallazione(richiesta.packageName, testo)
+                cancellaPendente(context, richiesta.packageName)
                 // L3-FIX-RESA: l'esito specifico correlato e definitivo —
                 // il marcatore si cancella QUI, prima di ricarica(), cosi
                 // la riconciliazione su dati non lo sovrascrive col testo
@@ -387,6 +431,9 @@ private fun YoghiApp(
             "Esito non ricevuto — verifica la versione installata"
         )
         if (richiesta.packageName == context.packageName) cancellaMarcatoreAuto(context)
+        // L3-ESITO-RICONCILIAZIONE: il pendente NON si cancella al timeout:
+        // se il ponte chiude l'esito dopo (file grandi), la riconciliazione
+        // al prossimo avvio/ricarica lo rende in riga al posto del generico.
         installazioneAttiva = null
     }
 
@@ -412,6 +459,34 @@ private fun YoghiApp(
             )
             cancellaMarcatoreAuto(context)
             schermata = Schermata.AGGIORNAMENTI
+        }
+        // L3-ESITO-RICONCILIAZIONE: chiude i pendenti non auto-riferiti
+        // con l'esito correlato del ponte (letto una volta) o, in sua
+        // assenza, con la versione installata raggiunta.
+        val pendenti = leggiPendenti(context)
+        if (pendenti.isNotEmpty() && installazioneAttiva == null) {
+            val jsonStato = withContext(Dispatchers.IO) { ponteClient.installStatus() }
+            val statoPonte = PonteLogic.statoInstall(jsonStato)
+            for ((pkg, reqId, targetVc) in pendenti) {
+                if (pkg == context.packageName) continue
+                val richiestaFittizia = PonteLogic.RichiestaInstall(
+                    url = "", sha256 = "", packageName = pkg,
+                    versionCodeAtteso = targetVc, requestId = reqId,
+                )
+                val testoEsito = PonteLogic.testoEsito(statoPonte, richiestaFittizia)
+                if (testoEsito != null) {
+                    impostaTestoInstallazione(pkg, testoEsito)
+                    cancellaPendente(context, pkg)
+                    if (richiestaRemote?.requestId == reqId) richiestaRemote = null
+                } else {
+                    val vcInstallata = versioniInstallate(context, listOf(pkg))[pkg]
+                    if (vcInstallata != null && vcInstallata >= targetVc) {
+                        impostaTestoInstallazione(pkg, "Aggiornato ✓")
+                        cancellaPendente(context, pkg)
+                        if (richiestaRemote?.requestId == reqId) richiestaRemote = null
+                    }
+                }
+            }
         }
         richiestaRemote?.let { richiesta ->
             val installataVc = versioniInstallate(
@@ -465,7 +540,7 @@ private fun YoghiApp(
                 // rosso, non pubblicato grigio.
                 fascia = when (a.stato) {
                     "libero" -> Fascia.VERDE
-                    "debole" -> Fascia.AMBRA
+                    "debole", "saturo" -> Fascia.AMBRA
                     "caduto" -> Fascia.ROSSO
                     else -> when (a.attivo) {
                         true -> Fascia.VERDE
@@ -477,6 +552,7 @@ private fun YoghiApp(
                 fonte = "sonda ponte",
                 esito = buildString {
                     if (a.stato == "debole") append("debole all'ultimo controllo · ")
+                    if (a.stato == "saturo") append("saturo all'ultimo controllo · ")
                     if (a.classe == "pesante") append("motore pesante · ")
                     append(
                         if (a.attivo == null) "stato non ancora pubblicato"
