@@ -110,7 +110,7 @@ private val SchemaScuro = darkColorScheme(
     surfaceVariant = Barra, outline = Bordo,
 )
 
-private enum class Schermata { HOME, REMOTE, AGGIORNAMENTI, PRESIDI, SEDI, SEDI_ELENCO, LINEE, APPROVAZIONI, DETTAGLIO, IMPOSTAZIONI, SVILUPPATORE, ACCESSO }
+private enum class Schermata { HOME, REMOTE, AGGIORNAMENTI, PRESIDI, SEDI, SEDI_ELENCO, LINEE, APPROVAZIONI, TELEFONO_NUOVO, DETTAGLIO, IMPOSTAZIONI, SVILUPPATORE, ACCESSO }
 
 
 /** Versioni installate lette da PackageManager: packageName → versionCode (assente = non installata). */
@@ -783,6 +783,7 @@ private fun YoghiApp(
                         Schermata.SEDI, Schermata.SEDI_ELENCO -> "Sedi"
                         Schermata.LINEE -> "Linee"
                         Schermata.APPROVAZIONI -> "Approvazioni"
+                        Schermata.TELEFONO_NUOVO -> "Telefono nuovo"
                         else -> "Home"
                     },
                     onIndietro = { schermata = origineDettaglio },
@@ -813,6 +814,7 @@ private fun YoghiApp(
                         }
                     },
                 )
+                Schermata.TELEFONO_NUOVO -> SchermataTelefonoNuovo(dati = dati)
                 Schermata.SEDI_ELENCO -> SchermataSediElenco(
                     nomeGruppo = gruppoSedi ?: "Chat",
                     righe = if (gruppoSedi == "AI esterne") righeAi else righeSedi.filter {
@@ -1290,6 +1292,7 @@ private fun HomeCruscotto(
     testoLinee: String = "Stato non ancora letto",
     fasciaApprovazioni: Fascia = Fascia.GRIGIO,
     testoApprovazioni: String = "Stato non ancora letto",
+    testoTelefonoNuovo: String = "Riaccensione guidata del telefono nuovo",
     serveAccesso: Boolean,
     onAccesso: () -> Unit,
     lettoAtEpochMs: Long? = null,
@@ -1342,6 +1345,9 @@ private fun HomeCruscotto(
         // Tappa 2 (mockup 75 approvato): coda approvazioni — LED ambra se
         // qualcosa aspetta la parola di Nicola, conteggio nel testo.
         Quadrone("Approvazioni", testoApprovazioni, fasciaApprovazioni) { onOpen(Schermata.APPROVAZIONI) }
+        // Tappa 3 (mockup 76 approvato): riaccensione guidata — si entra
+        // quando serve (telefono nuovo); i passi si leggono dai segnali.
+        Quadrone("Telefono nuovo", testoTelefonoNuovo, Fascia.GRIGIO) { onOpen(Schermata.TELEFONO_NUOVO) }
         if (serveAccesso) {
             Button(onClick = onAccesso, modifier = Modifier.fillMaxWidth()) {
                 Text("Accedi per leggere i dati")
@@ -2080,6 +2086,113 @@ private fun SchermataApprovazioni(
                         (appr.decisaAtEpochMs?.let { " · ${oraEvidenza(it)}" } ?: ""),
                     fontSize = 13.sp, color = TestoMuto
                 )
+            }
+        }
+    }
+}
+
+/**
+ * Tappa 3 · Riaccensione guidata (mockup 76, specifica vincolante):
+ * 7 passi numerati con stato in parole. I segnali sono quelli leggibili
+ * dall'app (sessione, pacchetti installati, ponte che risponde); i passi
+ * senza segnale (5 consenso, 6 Fitbit) non vengono mai dipinti FATTO.
+ * La schermata «Mondo riacceso» (77) arriva col lotto del Registro come
+ * dato: qui la logica mondoRiacceso() esiste gia in BootstrapLogic.
+ */
+@Composable
+private fun SchermataTelefonoNuovo(dati: DatiLetti?) {
+    val context = LocalContext.current
+    var ponteRisponde by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        val client = it.yoghi.control.bridge.PonteRemoteClient(context)
+        try {
+            ponteRisponde = client.connetti() &&
+                withContext(Dispatchers.IO) { client.remoteState() } != null
+        } catch (e: Exception) {
+            ponteRisponde = false
+        } finally {
+            client.chiudi()
+        }
+    }
+    val segnali = remember(dati, ponteRisponde) {
+        val apps = dati?.manifesto?.apps?.filter { it.packageName != "it.yoghi.control" }
+            ?: emptyList()
+        val installate = apps.count { entry ->
+            runCatching {
+                context.packageManager.getPackageInfo(entry.packageName, 0)
+            }.isSuccess
+        }
+        it.yoghi.control.core.SegnaliBootstrap(
+            accessoFatto = dati != null && dati.serveAccesso != true,
+            remoteInstallato = runCatching {
+                context.packageManager.getPackageInfo("it.yoghi.remote", 0)
+            }.isSuccess,
+            ponteRisponde = ponteRisponde,
+            altreAppInstallate = installate,
+            altreAppTotali = apps.size,
+            consensoAccessibilitaNoto = false,
+            controlloFinaleFatto = false,
+        )
+    }
+    val passi = remember(segnali) { it.yoghi.control.core.BootstrapLogic.passi(segnali) }
+    Column(
+        modifier = Modifier.verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(9.dp)
+    ) {
+        var infoAperta by remember { mutableStateOf(false) }
+        TestataInfo("Telefono nuovo", infoAperta) { infoAperta = !infoAperta }
+        Text("Riaccensione guidata · ${it.yoghi.control.core.BootstrapLogic.sintesi(passi)}")
+        if (infoAperta) {
+            PannelloInfo(listOf(
+                "Fonti" to "Ogni passo si legge da un segnale vero del telefono: accesso dalla sessione, app dai pacchetti installati, Remote dal ponte che risponde.",
+                "Cosa non vedi qui" to "Il consenso accessibilità e il collegamento Fitbit non hanno un segnale leggibile dall'app: restano dichiarati come passi da fare, mai dati per fatti."
+            ))
+        }
+        passi.forEach { passo ->
+            val (parola, fascia) = when (passo.stato) {
+                it.yoghi.control.core.StatoPasso.FATTO -> "FATTO" to Fascia.VERDE
+                it.yoghi.control.core.StatoPasso.IN_CORSO -> "IN CORSO" to Fascia.AMBRA
+                it.yoghi.control.core.StatoPasso.SERVE_TUO_TOCCO -> "SERVE IL TUO TOCCO" to Fascia.AMBRA
+                it.yoghi.control.core.StatoPasso.DA_FARE -> "DA FARE" to Fascia.GRIGIO
+            }
+            Column(
+                modifier = Modifier.fillMaxWidth()
+                    .background(Scheda, RoundedCornerShape(16.dp))
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        modifier = Modifier.size(13.dp)
+                            .clip(androidx.compose.foundation.shape.CircleShape)
+                            .background(
+                                when (fascia) {
+                                    Fascia.VERDE -> Verde
+                                    Fascia.AMBRA -> Ambra
+                                    Fascia.ROSSO -> Rosso
+                                    Fascia.GRIGIO -> GrigioLed
+                                }
+                            )
+                    )
+                    Spacer(Modifier.size(10.dp))
+                    Text(
+                        "${passo.numero} · ${passo.titolo}",
+                        fontSize = 15.sp, color = Color.White,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Text(parola, fontSize = 12.sp, color = TestoMuto)
+                }
+                Text(passo.dettaglio, fontSize = 13.sp, color = TestoMuto)
+                if (passo.stato == it.yoghi.control.core.StatoPasso.SERVE_TUO_TOCCO) {
+                    Button(onClick = {
+                        runCatching {
+                            context.startActivity(
+                                android.content.Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)
+                                    .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                            )
+                        }
+                    }) { Text("Fallo ora") }
+                }
             }
         }
     }
