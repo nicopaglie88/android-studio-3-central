@@ -1106,22 +1106,29 @@ private fun SchermataSviluppatore(
             client.chiudi()
         }
     }
+    // Correzione vc36 (finestra congiunta 2027-01-01): il prompt di
+    // sistema NON parte piu da solo all'ingresso — copriva il pulsante
+    // ponte e rendeva la seconda via irraggiungibile (stop al passo 1
+    // della finestra, lettura chat 6). Ora le due vie sono presentate
+    // insieme e il prompt parte solo col tocco sulla via di sistema.
     LaunchedEffect(Unit) {
         val km = context.getSystemService(Context.KEYGUARD_SERVICE) as? android.app.KeyguardManager
         if (km == null || !km.isDeviceSecure) {
             // Nessun blocco schermo impostato: dichiarato, non nascosto.
             esitoBlocco = "Nessun blocco schermo impostato sul telefono: accesso senza conferma, dichiarato."
             sbloccata = true
+        }
+    }
+    fun chiediConfermaSistema() {
+        val km = context.getSystemService(Context.KEYGUARD_SERVICE) as? android.app.KeyguardManager
+        val intento = km?.createConfirmDeviceCredentialIntent(
+            "Vista sviluppatore",
+            "Conferma PIN, sequenza o impronta del telefono"
+        )
+        if (intento != null) {
+            lanciatore.launch(intento)
         } else {
-            val intento = km.createConfirmDeviceCredentialIntent(
-                "Vista sviluppatore",
-                "Conferma PIN, sequenza o impronta del telefono"
-            )
-            if (intento != null) {
-                lanciatore.launch(intento)
-            } else {
-                esitoBlocco = "Conferma di sistema non disponibile su questo telefono."
-            }
+            esitoBlocco = "Conferma di sistema non disponibile su questo telefono."
         }
     }
     Column(
@@ -1133,7 +1140,9 @@ private fun SchermataSviluppatore(
             Text("Sviluppatore", style = MaterialTheme.typography.titleLarge, fontSize = 20.sp, color = Color.White)
         }
         if (!sbloccata) {
-            Text(esitoBlocco ?: "In attesa della conferma del telefono…", color = TestoMuto, fontSize = 13.sp)
+            Text(esitoBlocco ?: "Scegli come sbloccare la vista sviluppatore.", color = TestoMuto, fontSize = 13.sp)
+            // Via di sistema: il prompt parte solo con questo tocco.
+            Button(onClick = { chiediConfermaSistema() }) { Text("Sblocca con PIN o impronta") }
             // Tappa 2 · Doppio sblocco: alternativa via ponte (Yoghi
             // concede dal canale operatore; l'app non si concede nulla).
             Button(onClick = {
