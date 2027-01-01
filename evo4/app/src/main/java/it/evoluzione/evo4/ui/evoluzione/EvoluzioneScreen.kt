@@ -66,7 +66,6 @@ fun EvoluzioneScreen(state: EvoluzioneUiState, onBack: () -> Unit = {}, onSyncNo
 
 @Composable
 private fun EvoluzioneFacciata(state: EvoluzioneUiState, padding: PaddingValues, onBack: () -> Unit, onRequestHealthConnectPermissions: () -> Unit, onOpenSource: (SourceCardModel) -> Unit) {
-    var showPermissions by remember { mutableStateOf(false) }
     Column(
         Modifier.padding(padding)
             .padding(horizontal = AppDensity.SCREEN_H_PADDING_DP.dp, vertical = AppDensity.SCREEN_V_PADDING_DP.dp),
@@ -99,62 +98,68 @@ private fun EvoluzioneFacciata(state: EvoluzioneUiState, padding: PaddingValues,
         // DAVANTI: le quattro schede fonte compatte del mockup 72.
         cards.forEach { card -> CompactSourceCard(card) { onOpenSource(card) } }
 
-        // PULSANTE UNICO AUTORIZZAZIONI (mockup 72/73): il pannello
-        // elenca i permessi delle fonti con stato in parole e il
-        // pulsante «Autorizza tutto ciò che manca» col conteggio.
-        Box(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp))
-                .background(EvoTokens.Primary)
-                .clickable { showPermissions = !showPermissions }
-                .padding(vertical = AppDensity.CARD_PADDING_DP.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text("Gestisci autorizzazioni", style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.Bold, color = EvoTokens.Bg)
-        }
-        if (showPermissions) {
-            val permissions = permissionRows(state)
-            val missing = permissions.count { !it.connected }
-            Text(missingPermissionsText(permissions), style = MaterialTheme.typography.bodySmall,
-                color = EvoTokens.SilverDim)
-            permissions.forEach { permission ->
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(AppDensity.CARD_SPACING_DP.dp).clip(CircleShape)
-                        .background(if (permission.connected) EvoTokens.Primary else EvoTokens.Gold))
-                    Spacer(Modifier.width(AppDensity.CARD_SPACING_DP.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(permission.label, style = MaterialTheme.typography.bodyMedium,
-                            color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
-                        Text(permission.description, style = MaterialTheme.typography.bodySmall,
-                            color = EvoTokens.SilverDim)
-                    }
-                    Text(permission.statusText, style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = if (permission.connected) EvoTokens.Primary else EvoTokens.Gold)
-                }
-            }
-            Text("Ogni permesso si può togliere da qui in qualsiasi momento. Bluetooth e notifiche: stato non letto in questa schermata.",
-                style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
-            authorizeAllLabel(missing)?.let { authorizeLabel ->
-                if (state.hcRequestText != null) {
-                    Box(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp))
-                            .background(if (state.hcCanRequestPermissions) EvoTokens.Gold else EvoTokens.Surface)
-                            .clickable(enabled = state.hcCanRequestPermissions) { onRequestHealthConnectPermissions() }
-                            .padding(vertical = AppDensity.CARD_PADDING_DP.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(authorizeLabel, style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.Bold,
-                            color = if (state.hcCanRequestPermissions) EvoTokens.Bg else EvoTokens.SilverDim)
-                    }
-                    Text(state.hcRequestText!!, style = MaterialTheme.typography.bodySmall,
-                        color = EvoTokens.SilverDim)
-                }
-            }
-        }
+        EvoluzionePermissionsPanel(state, onRequestHealthConnectPermissions)
         Text("Qui si agganciano i moduli futuri, senza rifare l'app.",
             style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
+    }
+}
+
+@Composable
+private fun EvoluzionePermissionsPanel(state: EvoluzioneUiState, onRequestHealthConnectPermissions: () -> Unit) {
+    var showPermissions by remember { mutableStateOf(false) }
+    // PULSANTE UNICO AUTORIZZAZIONI (mockup 72/73): il pannello
+    // elenca i permessi delle fonti con stato in parole e il
+    // pulsante «Autorizza tutto ciò che manca» col conteggio.
+    Box(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp))
+            .background(EvoTokens.Primary)
+            .clickable { showPermissions = !showPermissions }
+            .padding(vertical = AppDensity.CARD_PADDING_DP.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text("Gestisci autorizzazioni", style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.Bold, color = EvoTokens.Bg)
+    }
+    if (showPermissions) {
+        val permissions = permissionRows(state)
+        val missing = permissions.count { !it.connected }
+        Text(missingPermissionsText(permissions), style = MaterialTheme.typography.bodySmall,
+            color = EvoTokens.SilverDim)
+        permissions.forEach { permission ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(AppDensity.CARD_SPACING_DP.dp).clip(CircleShape)
+                    .background(if (permission.connected) EvoTokens.Primary else EvoTokens.Gold))
+                Spacer(Modifier.width(AppDensity.CARD_SPACING_DP.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(permission.label, style = MaterialTheme.typography.bodyMedium,
+                        color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
+                    Text(permission.description, style = MaterialTheme.typography.bodySmall,
+                        color = EvoTokens.SilverDim)
+                }
+                Text(permission.statusText, style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = if (permission.connected) EvoTokens.Primary else EvoTokens.Gold)
+            }
+        }
+        Text("Ogni permesso si può togliere da qui in qualsiasi momento. Bluetooth e notifiche: stato non letto in questa schermata.",
+            style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
+        authorizeAllLabel(missing)?.let { authorizeLabel ->
+            if (state.hcRequestText != null) {
+                Box(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp))
+                        .background(if (state.hcCanRequestPermissions) EvoTokens.Gold else EvoTokens.Surface)
+                        .clickable(enabled = state.hcCanRequestPermissions) { onRequestHealthConnectPermissions() }
+                        .padding(vertical = AppDensity.CARD_PADDING_DP.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(authorizeLabel, style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = if (state.hcCanRequestPermissions) EvoTokens.Bg else EvoTokens.SilverDim)
+                }
+                Text(state.hcRequestText!!, style = MaterialTheme.typography.bodySmall,
+                    color = EvoTokens.SilverDim)
+            }
+        }
     }
 }
 
@@ -178,6 +183,68 @@ private fun CompactSourceCard(card: SourceCardModel, onOpen: () -> Unit) {
             Text(card.syncLabel, style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
             Text(card.syncValue, style = MaterialTheme.typography.labelLarge,
                 color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
+        }
+    }
+}
+
+@Composable
+private fun SourceDetailCard(detail: SourceDetail) {
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.Surface)
+            .padding(AppDensity.CARD_PADDING_DP.dp),
+    ) {
+        Text("I CANALI", style = MaterialTheme.typography.labelLarge,
+            color = EvoTokens.SilverDim, fontWeight = FontWeight.Bold)
+        detail.channels.forEach { channel ->
+            Row(Modifier.fillMaxWidth()) {
+                Text(channel.label, style = MaterialTheme.typography.bodySmall,
+                    color = EvoTokens.SilverDim, modifier = Modifier.weight(1f))
+                Text(channel.statusText, style = MaterialTheme.typography.bodySmall,
+                    color = EvoTokens.Silver)
+            }
+        }
+        Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
+        Text("COSA ARRIVA", style = MaterialTheme.typography.labelLarge,
+            color = EvoTokens.SilverDim, fontWeight = FontWeight.Bold)
+        detail.arrivals.forEach { arrival ->
+            Row(Modifier.fillMaxWidth()) {
+                Text(arrival.label, style = MaterialTheme.typography.bodySmall,
+                    color = EvoTokens.SilverDim, modifier = Modifier.weight(1f))
+                Text(arrival.valueText, style = MaterialTheme.typography.bodySmall,
+                    color = if (arrival.valueText == "non trasmessi") EvoTokens.Gold else EvoTokens.Silver)
+            }
+        }
+    }
+}
+
+@Composable
+private fun SourceRefreshBox(state: EvoluzioneUiState, onManualRefresh: () -> Unit) {
+    // «Aggiorna» vive qui, dentro la schermata fonte (E128): rilegge
+    // subito Health Connect e dichiara onestamente lo stato del
+    // segnalino server; mai «aggiornato» senza dati nuovi letti.
+    Box(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp))
+            .background(if (state.manualRefreshRunning) EvoTokens.Surface else EvoTokens.Primary)
+            .clickable(enabled = !state.manualRefreshRunning) { onManualRefresh() }
+            .padding(vertical = AppDensity.CARD_PADDING_DP.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = AppDensity.CARD_PADDING_DP.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                if (state.manualRefreshRunning) ManualRefreshLogic.RUNNING_LABEL else ManualRefreshLogic.BUTTON_LABEL,
+                style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold,
+                color = if (state.manualRefreshRunning) EvoTokens.SilverDim else EvoTokens.Bg,
+                modifier = Modifier.weight(1f),
+            )
+            if (!state.manualRefreshRunning) {
+                state.lastSourceUpdateText?.let {
+                    Text(it, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold,
+                        color = EvoTokens.Bg)
+                }
+            }
         }
     }
 }
@@ -209,62 +276,8 @@ private fun EvoluzioneDetailView(state: EvoluzioneUiState, card: SourceCardModel
         row?.note?.let {
             Text(it, style = MaterialTheme.typography.bodySmall, color = EvoTokens.Gold)
         }
-        sourceDetailFor(card.label)?.let { detail ->
-            Column(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.Surface)
-                    .padding(AppDensity.CARD_PADDING_DP.dp),
-            ) {
-                Text("I CANALI", style = MaterialTheme.typography.labelLarge,
-                    color = EvoTokens.SilverDim, fontWeight = FontWeight.Bold)
-                detail.channels.forEach { channel ->
-                    Row(Modifier.fillMaxWidth()) {
-                        Text(channel.label, style = MaterialTheme.typography.bodySmall,
-                            color = EvoTokens.SilverDim, modifier = Modifier.weight(1f))
-                        Text(channel.statusText, style = MaterialTheme.typography.bodySmall,
-                            color = EvoTokens.Silver)
-                    }
-                }
-                Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
-                Text("COSA ARRIVA", style = MaterialTheme.typography.labelLarge,
-                    color = EvoTokens.SilverDim, fontWeight = FontWeight.Bold)
-                detail.arrivals.forEach { arrival ->
-                    Row(Modifier.fillMaxWidth()) {
-                        Text(arrival.label, style = MaterialTheme.typography.bodySmall,
-                            color = EvoTokens.SilverDim, modifier = Modifier.weight(1f))
-                        Text(arrival.valueText, style = MaterialTheme.typography.bodySmall,
-                            color = if (arrival.valueText == "non trasmessi") EvoTokens.Gold else EvoTokens.Silver)
-                    }
-                }
-            }
-        }
-        // «Aggiorna» vive qui, dentro la schermata fonte (E128): rilegge
-        // subito Health Connect e dichiara onestamente lo stato del
-        // segnalino server; mai «aggiornato» senza dati nuovi letti.
-        Box(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp))
-                .background(if (state.manualRefreshRunning) EvoTokens.Surface else EvoTokens.Primary)
-                .clickable(enabled = !state.manualRefreshRunning) { onManualRefresh() }
-                .padding(vertical = AppDensity.CARD_PADDING_DP.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = AppDensity.CARD_PADDING_DP.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    if (state.manualRefreshRunning) ManualRefreshLogic.RUNNING_LABEL else ManualRefreshLogic.BUTTON_LABEL,
-                    style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold,
-                    color = if (state.manualRefreshRunning) EvoTokens.SilverDim else EvoTokens.Bg,
-                    modifier = Modifier.weight(1f),
-                )
-                if (!state.manualRefreshRunning) {
-                    state.lastSourceUpdateText?.let {
-                        Text(it, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold,
-                            color = EvoTokens.Bg)
-                    }
-                }
-            }
-        }
+        sourceDetailFor(card.label)?.let { detail -> SourceDetailCard(detail) }
+        SourceRefreshBox(state, onManualRefresh)
         state.manualRefreshText?.let {
             Text(it, style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
         }
@@ -292,113 +305,98 @@ private fun EvoluzioneTechView(state: EvoluzioneUiState, padding: PaddingValues,
             modifier = Modifier.clickable { onBackToSource() })
         Text("Dettagli tecnici", style = MaterialTheme.typography.headlineSmall,
             color = EvoTokens.Silver, fontWeight = FontWeight.Bold)
-        Column(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.SurfaceAlt)
-                .padding(AppDensity.CARD_PADDING_DP.dp),
-        ) {
-            Text("SINCRONIZZAZIONE", style = MaterialTheme.typography.labelLarge,
-                color = EvoTokens.SilverDim, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
-            Text(state.syncText, style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver)
-            Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
-            Text(state.periodicText, style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
-            Spacer(Modifier.height(AppDensity.CARD_PADDING_DP.dp))
-            Box(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp))
-                    .background(if (state.syncRunning) EvoTokens.Surface else EvoTokens.Primary)
-                    .clickable(enabled = !state.syncRunning) { onSyncNow() }
-                    .padding(vertical = AppDensity.CARD_PADDING_DP.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    if (state.syncRunning) MANUAL_SYNC_RUNNING_LABEL else MANUAL_SYNC_LABEL,
-                    style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold,
-                    color = if (state.syncRunning) EvoTokens.SilverDim else EvoTokens.Bg,
-                )
-            }
-            state.lastSyncSummary?.let {
-                Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
-                Text(it, style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
-            }
-        }
-        Box(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp))
-                .background(if (state.hcRunning) EvoTokens.Surface else EvoTokens.Primary)
-                .clickable(enabled = !state.hcRunning) { onImportHealthConnect() }
-                .padding(vertical = AppDensity.CARD_PADDING_DP.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                if (state.hcRunning) it.evoluzione.evo4.data.health.HealthConnectImport.IMPORT_RUNNING_LABEL
-                else it.evoluzione.evo4.data.health.HealthConnectImport.IMPORT_LABEL,
-                style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold,
-                color = if (state.hcRunning) EvoTokens.SilverDim else EvoTokens.Bg,
-            )
-        }
+        SyncCard(state, onSyncNow)
+        TechActionBox(state.hcRunning, filled = true,
+            runningLabel = it.evoluzione.evo4.data.health.HealthConnectImport.IMPORT_RUNNING_LABEL,
+            idleLabel = it.evoluzione.evo4.data.health.HealthConnectImport.IMPORT_LABEL,
+            onClick = onImportHealthConnect)
         state.hcSummary?.let {
             Text(it, style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
         }
-        Box(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp))
-                .background(if (state.ghRunning) EvoTokens.Surface else EvoTokens.Primary)
-                .clickable(enabled = !state.ghRunning) { onImportGoogleHealth() }
-                .padding(vertical = AppDensity.CARD_PADDING_DP.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                if (state.ghRunning) it.evoluzione.evo4.data.googlehealth.GoogleHealthImport.IMPORT_RUNNING_LABEL
-                else it.evoluzione.evo4.data.googlehealth.GoogleHealthImport.IMPORT_LABEL,
-                style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold,
-                color = if (state.ghRunning) EvoTokens.SilverDim else EvoTokens.Bg,
-            )
-        }
+        TechActionBox(state.ghRunning, filled = true,
+            runningLabel = it.evoluzione.evo4.data.googlehealth.GoogleHealthImport.IMPORT_RUNNING_LABEL,
+            idleLabel = it.evoluzione.evo4.data.googlehealth.GoogleHealthImport.IMPORT_LABEL,
+            onClick = onImportGoogleHealth)
         state.ghSummary?.let {
             Text(it, style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
         }
-        Box(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp))
-                .background(EvoTokens.Surface)
-                .clickable(enabled = !state.ghRawRunning) { onImportGoogleHealthRaw() }
-                .padding(vertical = AppDensity.CARD_PADDING_DP.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                if (state.ghRawRunning) it.evoluzione.evo4.data.googlehealth.GoogleHealthRawTransport.RAW_IMPORT_RUNNING_LABEL
-                else state.ghRawImportLabel,
-                style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold,
-                color = if (state.ghRawRunning) EvoTokens.SilverDim else EvoTokens.Primary,
-            )
-        }
-        Box(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp))
-                .background(EvoTokens.Surface)
-                .clickable(enabled = !state.ghRawRunning) { onImportGoogleHealthRawHistory() }
-                .padding(vertical = AppDensity.CARD_PADDING_DP.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                if (state.ghRawRunning) it.evoluzione.evo4.data.googlehealth.GoogleHealthRawTransport.RAW_IMPORT_RUNNING_LABEL
-                else it.evoluzione.evo4.data.googlehealth.GoogleHealthRawTransport.RAW_HISTORY_LABEL,
-                style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold,
-                color = if (state.ghRawRunning) EvoTokens.SilverDim else EvoTokens.Primary,
-            )
-        }
+        TechActionBox(state.ghRawRunning, filled = false,
+            runningLabel = it.evoluzione.evo4.data.googlehealth.GoogleHealthRawTransport.RAW_IMPORT_RUNNING_LABEL,
+            idleLabel = state.ghRawImportLabel,
+            onClick = onImportGoogleHealthRaw)
+        TechActionBox(state.ghRawRunning, filled = false,
+            runningLabel = it.evoluzione.evo4.data.googlehealth.GoogleHealthRawTransport.RAW_IMPORT_RUNNING_LABEL,
+            idleLabel = it.evoluzione.evo4.data.googlehealth.GoogleHealthRawTransport.RAW_HISTORY_LABEL,
+            onClick = onImportGoogleHealthRawHistory)
         state.ghRawText?.let {
             Text(it, style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
         }
         state.checklistText?.let {
             Text(it, style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
         }
-        state.morningText?.let { morning ->
-            Column(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.Surface)
-                    .padding(AppDensity.CARD_PADDING_DP.dp),
-            ) {
-                Text("ANALISI TECNICA", style = MaterialTheme.typography.labelLarge,
-                    color = EvoTokens.SilverDim, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
-                Text(morning, style = MaterialTheme.typography.bodySmall, color = EvoTokens.Silver)
-            }
+        state.morningText?.let { morning -> MorningTechCard(morning) }
+    }
+}
+
+@Composable
+private fun SyncCard(state: EvoluzioneUiState, onSyncNow: () -> Unit) {
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.SurfaceAlt)
+            .padding(AppDensity.CARD_PADDING_DP.dp),
+    ) {
+        Text("SINCRONIZZAZIONE", style = MaterialTheme.typography.labelLarge,
+            color = EvoTokens.SilverDim, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
+        Text(state.syncText, style = MaterialTheme.typography.bodyMedium, color = EvoTokens.Silver)
+        Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
+        Text(state.periodicText, style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
+        Spacer(Modifier.height(AppDensity.CARD_PADDING_DP.dp))
+        Box(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp))
+                .background(if (state.syncRunning) EvoTokens.Surface else EvoTokens.Primary)
+                .clickable(enabled = !state.syncRunning) { onSyncNow() }
+                .padding(vertical = AppDensity.CARD_PADDING_DP.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                if (state.syncRunning) MANUAL_SYNC_RUNNING_LABEL else MANUAL_SYNC_LABEL,
+                style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold,
+                color = if (state.syncRunning) EvoTokens.SilverDim else EvoTokens.Bg,
+            )
         }
+        state.lastSyncSummary?.let {
+            Spacer(Modifier.height(AppDensity.SCREEN_V_PADDING_DP.dp))
+            Text(it, style = MaterialTheme.typography.bodySmall, color = EvoTokens.SilverDim)
+        }
+    }
+}
+
+@Composable
+private fun TechActionBox(running: Boolean, filled: Boolean, runningLabel: String, idleLabel: String, onClick: () -> Unit) {
+    Box(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp))
+            .background(if (filled && !running) EvoTokens.Primary else EvoTokens.Surface)
+            .clickable(enabled = !running) { onClick() }
+            .padding(vertical = AppDensity.CARD_PADDING_DP.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            if (running) runningLabel else idleLabel,
+            style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold,
+            color = if (running) EvoTokens.SilverDim else if (filled) EvoTokens.Bg else EvoTokens.Primary,
+        )
+    }
+}
+
+@Composable
+private fun MorningTechCard(morning: String) {
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(AppDensity.CARD_RADIUS_DP.dp)).background(EvoTokens.Surface)
+            .padding(AppDensity.CARD_PADDING_DP.dp),
+    ) {
+        Text("ANALISI TECNICA", style = MaterialTheme.typography.labelLarge,
+            color = EvoTokens.SilverDim, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(AppDensity.INNER_GAP_DP.dp))
+        Text(morning, style = MaterialTheme.typography.bodySmall, color = EvoTokens.Silver)
     }
 }
