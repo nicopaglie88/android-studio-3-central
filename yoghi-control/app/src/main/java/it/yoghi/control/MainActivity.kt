@@ -2159,8 +2159,8 @@ private fun SchermataTelefonoNuovo(dati: DatiLetti?) {
                 it.yoghi.control.core.StatoPasso.DA_FARE -> "DA FARE" to GrigioLed
             }
             // Forma da giudizio chat 4 sulla finestra 0.30: LED allineato
-            // alla PRIMA riga (alto), parola di stato sotto il titolo
-            // (mai piu incrociata col titolo a capo), scheda del passo
+            // alla PRIMA riga (alto), titolo sulle sue righe e stato
+            // ancorato in alto a destra fuori dal flusso, scheda del passo
             // «serve il tuo tocco» con bordo ambra e «Fallo ora» grande
             // a tutta larghezza e ambra, come nel mockup 76.
             val serveTocco = passo.stato == it.yoghi.control.core.StatoPasso.SERVE_TUO_TOCCO
@@ -2181,13 +2181,15 @@ private fun SchermataTelefonoNuovo(dati: DatiLetti?) {
                             .background(colorePasso)
                     )
                     Spacer(Modifier.size(10.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            "${passo.numero} · ${passo.titolo}",
-                            fontSize = 15.sp, color = Color.White
-                        )
-                        Text(parola, fontSize = 12.sp, color = colorePasso)
-                    }
+                    // Layout prescritto dalla chat 4: titolo sulle sue
+                    // righe a larghezza propria, stato ANCORATO in alto
+                    // a destra, fuori dal flusso del titolo.
+                    Text(
+                        "${passo.numero} · ${passo.titolo}",
+                        fontSize = 15.sp, color = Color.White,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Text(parola, fontSize = 12.sp, color = colorePasso, maxLines = 1)
                 }
                 Text(passo.dettaglio, fontSize = 13.sp, color = TestoMuto)
                 if (serveTocco) {
