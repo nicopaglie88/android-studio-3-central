@@ -796,10 +796,10 @@ private fun YoghiApp(
                     onApriDettaglio = { riga ->
                         dettaglioAperto = if (riga.kind == "ai") {
                             dati?.aiEsterne?.firstOrNull { it.nome == riga.sede }
-                                ?.let { it.yoghi.control.core.DettaglioLogic.perAi(it) }
+                                ?.let { ai -> it.yoghi.control.core.DettaglioLogic.perAi(ai) }
                         } else {
                             dati?.sedi?.firstOrNull { it.sede == riga.sede }
-                                ?.let { it.yoghi.control.core.DettaglioLogic.perSede(it) }
+                                ?.let { sede -> it.yoghi.control.core.DettaglioLogic.perSede(sede) }
                         }
                         if (dettaglioAperto != null) {
                             origineDettaglio = Schermata.SEDI_ELENCO
