@@ -1643,6 +1643,59 @@ class RemoteAccessibilityService : AccessibilityService() {
     }
 
     /**
+     * Remote 3.46 (SPEC-346): la schermata Samsung «Protezione da
+     * tocchi involontari» (sensore di prossimita' coperto) e' presente?
+     * La si cerca nell'albero di accessibilita' di TUTTE le finestre
+     * (SystemUI inclusa, come per la vista di sblocco): un nodo il cui
+     * testo o descrizione contiene «tocchi involontari», senza
+     * distinzione maiuscole/minuscole. Albero vuoto o illeggibile =
+     * schermata assente: il rilevamento non lancia mai eccezioni
+     * fuori dal flusso.
+     */
+    fun isAccidentalTouchProtectionShown(): Boolean {
+        fun scan(node: AccessibilityNodeInfo?, depth: Int): Boolean {
+            if (node == null || depth > 25) return false
+            val text = node.text?.toString()?.lowercase() ?: ""
+            val desc = node.contentDescription?.toString()?.lowercase() ?: ""
+            if (text.contains("tocchi involontari") || desc.contains("tocchi involontari")) return true
+            for (i in 0 until node.childCount) {
+                val child = node.getChild(i) ?: continue
+                val found = scan(child, depth + 1)
+                child.recycle()
+                if (found) return true
+            }
+            return false
+        }
+        return try {
+            if (scan(rootInActiveWindow, 0)) return true
+            var found = false
+            for (win in windows) {
+                val root = win.root ?: continue
+                if (scan(root, 0)) { found = true; break }
+            }
+            found
+        } catch (e: Exception) {
+            false // albero non leggibile = schermata assente (SPEC-346)
+        }
+    }
+
+    /**
+     * Remote 3.46 (SPEC-346): rimuove la schermata «Protezione da
+     * tocchi involontari» col gesto che la schermata stessa chiede:
+     * trascinamento continuo verso l'alto dall'icona del lucchetto
+     * (frazioni osservate sul campo il 2027-01-01: partenza
+     * (0.50, 0.62), arrivo (0.50, 0.26), ~600 ms — la rimozione
+     * manuale dell'operatore con lo stesso trascinamento ha fatto
+     * cadere la protezione). Ritorna true se il trascinamento e'
+     * stato inoltrato e completato.
+     */
+    fun dismissAccidentalTouchProtection(): Boolean {
+        val (w, h) = displaySize()
+        if (w <= 0 || h <= 0) return false
+        return swipe(w * 0.50f, h * 0.62f, w * 0.50f, h * 0.26f, 600)
+    }
+
+    /**
      * Attesa guidata dallo stato dopo lo swipe di presentazione (3.9):
      * esce appena la vista di sblocco compare nell'albero; se non compare
      * mai (superficie protetta), garantisce comunque un assestamento

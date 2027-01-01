@@ -2121,6 +2121,12 @@ class PollService : Service() {
                     sleep(1500)
                     if (!DeviceStatus.isKeyguardLocked(this)) { stillLocked = false; break }
                 }
+                // Remote 3.46 (SPEC-346): prima di OGNI tentativo si
+                // toglie l'eventuale schermata «Protezione da tocchi
+                // involontari» — assorbe swipe di presentazione e
+                // gesto, e puo' ripresentarsi alla riaccensione del
+                // secondo tentativo. A schermata assente e' un no-op.
+                clearAccidentalTouchProtection(svc)
                 sent = if (pattern != null) {
                     val msPerPoint = p.optLong(
                         "ms_per_point",
@@ -2155,6 +2161,42 @@ class PollService : Service() {
         } finally {
             pattern?.fill(-1)
             pin?.fill('0')
+        }
+    }
+
+    /**
+     * Remote 3.46 (SPEC-346): se la schermata Samsung «Protezione da
+     * tocchi involontari» e' presente, la rimuove col suo
+     * trascinamento prima del gesto di sblocco — quella schermata
+     * assorbe lo swipe di presentazione e il segno/PIN (finestra
+     * 1206, 2027-01-01: sblocco fallito con «gesto inoltrato=true»,
+     * nessun tentativo registrato dal sistema). Al massimo due
+     * trascinamenti con ricontrollo dopo ~800 ms, poi si procede
+     * comunque; a schermata assente non fa nulla e il percorso
+     * ordinario resta invariato. Se almeno una rimozione e' stata
+     * eseguita, lascia traccia in scatola nera. Non lancia mai
+     * eccezioni fuori dal flusso.
+     */
+    private fun clearAccidentalTouchProtection(svc: RemoteAccessibilityService) {
+        try {
+            if (!svc.isAccidentalTouchProtectionShown()) return
+            var dragged = false
+            var drags = 0
+            while (drags < 2) {
+                if (svc.dismissAccidentalTouchProtection()) dragged = true
+                drags++
+                sleep(800)
+                if (!svc.isAccidentalTouchProtectionShown()) break
+            }
+            if (dragged) {
+                Prefs.logEvent(
+                    this,
+                    "sblocco: protezione tocchi involontari rilevata e rimossa col trascinamento"
+                )
+            }
+        } catch (e: Exception) {
+            // il controllo protezione non deve mai bloccare lo sblocco:
+            // si procede comunque col percorso ordinario (SPEC-346)
         }
     }
 
