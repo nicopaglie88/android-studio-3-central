@@ -1998,7 +1998,10 @@ private fun SchermataApprovazioni(
     ) {
         var infoAperta by remember { mutableStateOf(false) }
         TestataInfo("Approvazioni", infoAperta) { infoAperta = !infoAperta }
-        Text("Le cose che aspettano una tua parola · ${inAttesa.size} in attesa")
+        Text(
+            if (presenti) "Le cose che aspettano una tua parola · ${inAttesa.size} in attesa"
+            else "Le cose che aspettano una tua parola · lettura non riuscita"
+        )
         if (infoAperta) {
             PannelloInfo(listOf(
                 "Fonti" to "Coda letta da GET /approvazioni: le richieste le scrivono gli agenti col loro canale, la decisione la registri solo tu da qui.",
