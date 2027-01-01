@@ -1239,7 +1239,9 @@ class EvoluzioneViewModel(
                 it.evoluzione.evo4.data.remote.MealDelegateCallOutcome.NO_SESSION ->
                     it.evoluzione.evo4.data.remote.MealDelegateLogic.NO_SESSION_TEXT
                 it.evoluzione.evo4.data.remote.MealDelegateCallOutcome.OK ->
-                    call.state?.let { st -> it.evoluzione.evo4.data.remote.MealDelegateLogic.statusText(st) }
+                    // Lotto 1005 (E130): preferito lo status completo (codice/causa errore canale).
+                    call.status?.let { st -> it.evoluzione.evo4.data.remote.MealDelegateLogic.statusText(st) }
+                        ?: call.state?.let { st -> it.evoluzione.evo4.data.remote.MealDelegateLogic.statusText(st) }
                         ?: it.evoluzione.evo4.data.remote.MealDelegateLogic.NETWORK_ERROR_TEXT
                 else -> it.evoluzione.evo4.data.remote.MealDelegateLogic.NETWORK_ERROR_TEXT
             }

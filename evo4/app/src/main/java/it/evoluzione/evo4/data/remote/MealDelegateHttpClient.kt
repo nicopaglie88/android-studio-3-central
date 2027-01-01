@@ -16,6 +16,8 @@ data class MealDelegateCall(
     val outcome: MealDelegateCallOutcome,
     val state: MealDelegateState? = null,
     val httpStatus: Int? = null,
+    /** Lotto 1005 (E130): esito completo con codice/causa dell'errore del canale. */
+    val status: MealDelegateStatus? = null,
 )
 
 class MealDelegateHttpClient(
@@ -30,10 +32,12 @@ class MealDelegateHttpClient(
             ?: return MealDelegateCall(MealDelegateCallOutcome.NO_SESSION)
         val (status, body, _) = poster.execute(request)
         if (status == null) return MealDelegateCall(MealDelegateCallOutcome.NETWORK_ERROR)
+        val parsed = MealDelegateLogic.parseStatus(status, body)
         return MealDelegateCall(
             outcome = MealDelegateCallOutcome.OK,
-            state = MealDelegateLogic.parseResponse(status, body),
+            state = parsed.state,
             httpStatus = status,
+            status = parsed,
         )
     }
 }

@@ -17,13 +17,23 @@ package it.evoluzione.evo4.data.remote
  * 401 JWT non valido.
  *
  * Stati ONESTI: «collegata» solo su 200 con ok=true e
- * delega="attiva"; ogni altra risposta (illeggibile, fuori insieme,
- * HTTP non-200 diversi da 400/401) = UNKNOWN, mai attiva presunta.
+ * delega="attiva"; HTTP non-200 diversi da 400/401 = ERRORE_CANALE
+ * (lotto 1005, E130: codice e causa dichiarati); risposte 2xx
+ * illeggibili o fuori insieme = UNKNOWN; mai attiva presunta.
  * I token vivono solo nell'header e nel corpo di questa richiesta:
  * mai in URL, log o testi di stato. Logica pura; l'HTTP vero e'
  * nel client.
  */
-enum class MealDelegateState { ATTIVA, JWT_NON_VALIDO, DATI_MANCANTI, UNKNOWN }
+enum class MealDelegateState { ATTIVA, JWT_NON_VALIDO, DATI_MANCANTI, ERRORE_CANALE, UNKNOWN }
+
+/** Esito completo della delega: stato + codice/causa dell'errore del canale (lotto 1005, E130). */
+data class MealDelegateStatus(
+    val state: MealDelegateState,
+    /** Codice HTTP della risposta di errore del canale (solo per ERRORE_CANALE). */
+    val httpErrore: Int? = null,
+    /** Causa dichiarata dal Worker nel corpo errore (`error`), se presente. */
+    val erroreCanale: String? = null,
+)
 
 /** Credenziali di delega: JWT corrente + token di sessione salvato. */
 data class MealDelegateCredentials(
@@ -59,17 +69,35 @@ object MealDelegateLogic {
     }
 
     /** Parsa la risposta del Worker: attiva SOLO a 200+ok+delega attiva. */
-    fun parseResponse(httpStatus: Int?, body: String?): MealDelegateState {
-        if (httpStatus == 401) return MealDelegateState.JWT_NON_VALIDO
-        if (httpStatus == 400) return MealDelegateState.DATI_MANCANTI
-        if (httpStatus == null || httpStatus !in 200..299) return MealDelegateState.UNKNOWN
-        if (body.isNullOrBlank()) return MealDelegateState.UNKNOWN
-        val ok = jsonFieldBoolean(body, "ok") ?: return MealDelegateState.UNKNOWN
+    fun parseResponse(httpStatus: Int?, body: String?): MealDelegateState =
+        parseStatus(httpStatus, body).state
+
+    /**
+     * Lotto 1005 (E130, fratello di E129/lotto 1004 — metodo K): un
+     * non-2xx diverso da 400/401 e' un ERRORE DEL CANALE riconosciuto
+     * (codice HTTP + causa `error` del corpo se presente), NON una
+     * «risposta non riconosciuta»: UNKNOWN resta solo per status
+     * nullo (nessuna risposta), 2xx illeggibile o fuori insieme.
+     */
+    fun parseStatus(httpStatus: Int?, body: String?): MealDelegateStatus {
+        if (httpStatus == 401) return MealDelegateStatus(MealDelegateState.JWT_NON_VALIDO)
+        if (httpStatus == 400) return MealDelegateStatus(MealDelegateState.DATI_MANCANTI)
+        if (httpStatus == null) return MealDelegateStatus(MealDelegateState.UNKNOWN)
+        if (httpStatus !in 200..299) {
+            return MealDelegateStatus(
+                state = MealDelegateState.ERRORE_CANALE,
+                httpErrore = httpStatus,
+                erroreCanale = body?.takeIf { it.isNotBlank() }
+                    ?.let { jsonFieldString(it, "error") }?.trim()?.take(200),
+            )
+        }
+        if (body.isNullOrBlank()) return MealDelegateStatus(MealDelegateState.UNKNOWN)
+        val ok = jsonFieldBoolean(body, "ok") ?: return MealDelegateStatus(MealDelegateState.UNKNOWN)
         val delega = jsonFieldString(body, "delega")
         return if (ok && delega?.trim()?.lowercase() == "attiva") {
-            MealDelegateState.ATTIVA
+            MealDelegateStatus(MealDelegateState.ATTIVA)
         } else {
-            MealDelegateState.UNKNOWN
+            MealDelegateStatus(MealDelegateState.UNKNOWN)
         }
     }
 
@@ -81,8 +109,23 @@ object MealDelegateLogic {
             "Chat pasti NON collegata: la sessione non è stata accettata dal canale (accesso scaduto). Rifai l'accesso in Account e riprova."
         MealDelegateState.DATI_MANCANTI ->
             "Chat pasti NON collegata: il canale ha rifiutato la richiesta per dati di sessione mancanti. Rifai l'accesso in Account e riprova."
+        MealDelegateState.ERRORE_CANALE ->
+            "Chat pasti NON collegata: il canale ha risposto con un errore, nessun collegamento dichiarato. Riprova più tardi."
         MealDelegateState.UNKNOWN ->
             "Chat pasti: risposta del canale non riconosciuta, nessun collegamento dichiarato. Riprova più tardi."
+    }
+
+    /** Testo di stato con codice e causa dell'errore del canale (lotto 1005, E130). */
+    fun statusText(status: MealDelegateStatus): String {
+        if (status.state != MealDelegateState.ERRORE_CANALE) return statusText(status.state)
+        val codice = status.httpErrore?.let { " (HTTP $it)" } ?: ""
+        val causa = when {
+            status.erroreCanale == null -> ""
+            status.erroreCanale.contains("subrequests", ignoreCase = true) ->
+                ": limite di sottorichieste del canale raggiunto"
+            else -> ": ${status.erroreCanale}"
+        }
+        return "Chat pasti NON collegata: il canale ha risposto con un errore$codice$causa. Nessun collegamento dichiarato. Riprova più tardi."
     }
 
     /** Testo quando la delega non parte per sessione assente/incompleta. */

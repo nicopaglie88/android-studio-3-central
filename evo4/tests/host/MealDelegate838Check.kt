@@ -31,7 +31,7 @@ fun main() {
     // 401 = JWT non valido; 400 = dati mancanti; 500/illeggibile = UNKNOWN.
     check(MealDelegateLogic.parseResponse(401, """{"ok":false,"error":"jwt_non_valido"}""") == MealDelegateState.JWT_NON_VALIDO) { "401" }
     check(MealDelegateLogic.parseResponse(400, """{"ok":false,"error":"jwt_e_sessione_obbligatori"}""") == MealDelegateState.DATI_MANCANTI) { "400" }
-    check(MealDelegateLogic.parseResponse(500, """{"ok":true,"delega":"attiva"}""") == MealDelegateState.UNKNOWN) { "500 mai attiva" }
+    check(MealDelegateLogic.parseResponse(500, """{"ok":true,"delega":"attiva"}""") == MealDelegateState.ERRORE_CANALE) { "500 mai attiva: errore del canale (lotto 1005, E130)" }
     check(MealDelegateLogic.parseResponse(200, null) == MealDelegateState.UNKNOWN) { "corpo nullo UNKNOWN" }
     check(MealDelegateLogic.parseResponse(null, """{"ok":true,"delega":"attiva"}""") == MealDelegateState.UNKNOWN) { "status nullo UNKNOWN" }
     check(MealDelegateLogic.statusText(MealDelegateState.UNKNOWN).contains("non riconosciuta")) { "testo UNKNOWN onesto" }
