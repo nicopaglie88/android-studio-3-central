@@ -15,6 +15,30 @@ package it.yoghi.control.core
 
 object EsternoLogic {
 
+    /**
+     * Parola di stato della riga Motori in Salute (S2 etichette oneste,
+     * rilievo di Nicola 2027-01-02: «SATURI» con 9 motori liberi su 10
+     * era un'etichetta falsa). La parola dice il conteggio vero:
+     * «OK» solo se tutti liberi, «CADUTI» solo se tutti caduti,
+     * altrimenti «N/T liberi»; «—» se lo stato non e noto.
+     */
+    fun parolaMotori(motori: List<AiEsterna>): String {
+        if (motori.isEmpty()) return "—"
+        val totale = motori.size
+        val liberi = motori.count { it.stato == "libero" }
+        val caduti = motori.count { it.stato == "caduto" }
+        val noti = motori.count {
+            it.stato == "libero" || it.stato == "debole" ||
+                it.stato == "saturo" || it.stato == "caduto"
+        }
+        return when {
+            noti == totale && liberi == totale -> "OK"
+            noti == totale && caduti == totale -> "CADUTI"
+            noti == 0 -> "—"
+            else -> "$liberi/$totale liberi"
+        }
+    }
+
     fun sintesiMotori(motori: List<AiEsterna>): Pair<Fascia, String> {
         if (motori.isEmpty()) return Fascia.GRIGIO to "Lettura non riuscita"
         val totale = motori.size

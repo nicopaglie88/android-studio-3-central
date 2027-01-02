@@ -2367,12 +2367,7 @@ private fun SchermataSalute(
                 fascia = sintesiMotori.first,
                 titolo = "Motori esterni",
                 dettaglio = sintesiMotori.second,
-                parola = when (sintesiMotori.first) {
-                    Fascia.VERDE -> "OK"
-                    Fascia.AMBRA -> "SATURI"
-                    Fascia.ROSSO -> "CADUTI"
-                    Fascia.GRIGIO -> "—"
-                },
+                parola = it.yoghi.control.core.EsternoLogic.parolaMotori(motori),
             ) { onOpen(Schermata.ESTERNO) }
         }
         run {
