@@ -91,6 +91,13 @@ class WsRelay(baseUrl: String, secret: String) {
     private var socket: WebSocket? = null
 
     private val client = OkHttpClient.Builder()
+        // Remote 3.50 (SPEC-350 punto A): DNS di riserva — se il
+        // DNS di sistema cade, l'host del relay si risolve via
+        // DoH e il canale si riaggancia invece di restare fermo.
+        // L'evento va al sink del momento (onEvent e' impostato
+        // da PollService dopo la costruzione: la lambda lo legge
+        // a ogni uso, non alla costruzione).
+        .dns(FallbackDns { msg -> onEvent?.invoke(msg) })
         .pingInterval(20, TimeUnit.SECONDS)
         .readTimeout(0, TimeUnit.MILLISECONDS)
         .build()

@@ -219,6 +219,12 @@ class PollService : Service() {
                 var completed = false
                 try {
                     val client = OkHttpClient.Builder()
+                        // Remote 3.50 (SPEC-350 punto A): DNS di
+                        // riserva anche per lo scarico — la
+                        // finestra vc46 e' morta col DNS in
+                        // serie proprio su questa via. L'evento
+                        // va dritto in scatola nera.
+                        .dns(FallbackDns { msg -> Prefs.logEvent(ctx, msg) })
                         .connectTimeout(30, TimeUnit.SECONDS)
                         .readTimeout(180, TimeUnit.SECONDS)
                         .build()
@@ -1713,7 +1719,23 @@ class PollService : Service() {
         return IntArray(4) { a.optInt(it, 0) }
     }
 
+    /**
+     * Remote 3.50 (SPEC-350 punto B): OGNI esecuzione viene
+     * cronometrata e registrata in TimingStore — i tempi non
+     * vivono piu' solo dentro il batch (3.11). Il corpo storico
+     * e' [executeBody]; i chiamanti (giro comandi, lavoro in
+     * coda da consenso, sotto-azioni del batch) passano tutti
+     * da qui, quindi anche i passi del batch sono misurati
+     * singolarmente col loro tipo, oltre al batch intero.
+     */
     private fun execute(cmd: RelayClient.Command): ExecResult {
+        val startMs = System.currentTimeMillis()
+        val result = executeBody(cmd)
+        TimingStore.record(this, cmd.type, System.currentTimeMillis() - startMs)
+        return result
+    }
+
+    private fun executeBody(cmd: RelayClient.Command): ExecResult {
         val p = cmd.params
         // Comandi Remote 3.0 che non richiedono il servizio di accessibilita'.
         when (cmd.type) {
@@ -2284,6 +2306,10 @@ class PollService : Service() {
         o.put("yoghi_activations_24h", stats.yoghiActivations)
         o.put("nicola_activations_24h", stats.nicolaActivations)
         o.put("remote_minutes_24h", stats.remoteMinutes)
+        // Remote 3.50 (SPEC-350 punto B): tempi per comando
+        // delle ultime 24 ore, aggregati per tipo dall'anello
+        // di TimingStore ({n, avg_ms, max_ms} per tipo).
+        o.put("cmd_timings", TimingStore.summary24h(this))
         o.put("pin_configured", PinStore.hasPin(this))
         o.put("pattern_configured", PinStore.hasPattern(this))
         o.put("accessibility_active", RemoteAccessibilityService.instance != null)
