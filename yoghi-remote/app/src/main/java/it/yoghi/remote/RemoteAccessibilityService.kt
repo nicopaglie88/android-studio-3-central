@@ -547,10 +547,18 @@ class RemoteAccessibilityService : AccessibilityService() {
                     // era troppo fiscale): 25% della pillola in 1200 ms.
                     if (dx >= pill.width * 0.25f && dt <= 1200) {
                         userExitOnMain("swipe dx=${dx.toInt()} dt=$dt")
-                    } else if (dt < 350 && kotlin.math.abs(dx) < dpI(24)) {
-                        // Remote 3.28: tocco breve e quasi fermo =
-                        // sbirciata (solo a Display spento; fuori
-                        // dal nero requestPeek non fa nulla).
+                    } else if (dt < 1200 && kotlin.math.abs(dx) < pill.width * 0.25f) {
+                        // Remote 3.51 (SPEC-351, difetto 2): tocco =
+                        // sbirciata con fascia allargata — dt < 1200 ms
+                        // e |dx| sotto la soglia di scorrimento (25%
+                        // della pillola, complementare all'uscita).
+                        // La regola 3.28 (dt < 350 ms e |dx| < 24dp)
+                        // lasciava una fascia morta: un tocco piu'
+                        // lento o con piccolo scostamento non era ne'
+                        // tocco ne' uscita e non succedeva niente.
+                        // Le pressioni 1200-3000 ms restano inerti.
+                        // (Solo a Display spento; fuori dal nero
+                        // requestPeek non fa nulla.)
                         requestPeek()
                     }
                     true
@@ -733,6 +741,22 @@ class RemoteAccessibilityService : AccessibilityService() {
             if (peekOn) "sbirciata: nero sollevato dal tocco (visibile stabile)"
             else "sbirciata: nero riabbassato dal tocco"
         )
+        // Remote 3.51 (SPEC-351, difetto 1): il velo si muove SUL
+        // POSTO, non al passaggio successivo del giro darkWant di
+        // PollService (ritardo misurato 1-2 s). A sbirciata accesa
+        // si solleva subito; a sbirciata spenta si riabbassa subito
+        // solo se il contesto nero sta ancora in piedi (radice
+        // presente) e non siamo nella grazia screenshot — dentro
+        // la grazia si salta: alla scadenza chiude il giro. Il giro
+        // resta la rete di sicurezza (darkMode == darkWant: non
+        // tocca nulla).
+        if (peekOn) {
+            applyDarkMode(false)
+        } else if (blockRoot != null &&
+            System.currentTimeMillis() >= darkHoldUntilMs
+        ) {
+            applyDarkMode(true)
+        }
     }
 
     /**
