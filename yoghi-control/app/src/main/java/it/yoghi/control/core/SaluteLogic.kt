@@ -154,7 +154,7 @@ object SaluteLogic {
         return seg[0] + "\u2013" + seg[1]
     }
 
-    fun righeToken(c: ContatoriSalute?, finestra: Finestra): List<RigaKV> {
+    fun righeToken(c: ContatoriSalute?, motori: List<AiEsterna>?, finestra: Finestra): List<RigaKV> {
         val base = when (finestra) {
             Finestra.GIORNO -> listOf(
                 RigaKV("Usati da Yoghi", valoreToken(c?.tokenInterniGiorno)),
@@ -205,6 +205,17 @@ object SaluteLogic {
                 )
             else -> null
         }
+        // «Di cui» per motore (richiesta di Nicola 2027-01-02 13:59,
+        // forma scelta da questa linea sotto sua delega): i due
+        // motori maggiori per token gestiti, solo nella finestra
+        // 24 h (lo spaccato per motore alla fonte e sulle 24 h).
+        val perMotore = if (finestra == Finestra.GIORNO) {
+            motori?.filter { it.token24h != null }
+                ?.sortedByDescending { it.token24h }
+                ?.take(2)
+                ?.map { RigaKV("di cui ${it.nome}", valoreToken(it.token24h), piccola = true) }
+                ?: emptyList()
+        } else emptyList()
         val rispPagati = when (finestra) {
             Finestra.NOTTE -> pag?.risparmiatiPagatiNotte
             Finestra.GIORNO -> pag?.risparmiatiPagatiGiorno
@@ -215,7 +226,7 @@ object SaluteLogic {
             rispPagati?.let {
                 RigaKV("di cui risparmiati a pagamento", valoreToken(it), verde = true, piccola = true)
             },
-        )
+        ) + perMotore
     }
 
     fun totaleNotte(c: ContatoriSalute?): Long? {

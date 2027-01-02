@@ -855,7 +855,7 @@ private fun YoghiApp(
                     val densitaSalute = LocalDensity.current
                     CompositionLocalProvider(
                         LocalDensity provides Density(
-                            densitaSalute.density, densitaSalute.fontScale * 0.86f,
+                            densitaSalute.density, densitaSalute.fontScale * 0.83f,
                         ),
                     ) {
                         SchermataSalute(
@@ -2354,7 +2354,7 @@ private fun SchermataSalute(
             SaluteLogic.Finestra.GIORNO -> "TOKEN · ULTIME 24 ORE"
         }, puntini)
         Column(gestoFinestra) {
-            SaluteLogic.righeToken(contatori, finSalute).forEach { r -> RigaKVSalute(r) }
+            SaluteLogic.righeToken(contatori, motori, finSalute).forEach { r -> RigaKVSalute(r) }
         }
         EtichettaSezioneSalute(when (finSalute) {
             SaluteLogic.Finestra.ORA -> "LAVORO · ORA IN CORSO" + (oreOra?.let { " $it" } ?: "")
