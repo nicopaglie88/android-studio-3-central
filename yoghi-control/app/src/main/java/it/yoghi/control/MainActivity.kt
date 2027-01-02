@@ -2012,9 +2012,7 @@ private fun SchermataEsterno(
                     Spacer(Modifier.size(10.dp))
                     Column(Modifier.weight(1f)) {
                         Text(m.nome, style = MaterialTheme.typography.titleMedium, fontSize = 16.sp, color = Color.White)
-                        m.modello?.let {
-                            Text(it, style = MaterialTheme.typography.bodyMedium, fontSize = 13.sp, color = TestoMuto)
-                        }
+                        Text(it.yoghi.control.core.EsternoLogic.notaMotore(m), style = MaterialTheme.typography.bodyMedium, fontSize = 13.sp, color = TestoMuto)
                     }
                     Text(
                         parola, fontSize = 13.sp,

@@ -56,6 +56,20 @@ object EsternoLogic {
         return fascia to testo
     }
 
+    /**
+     * Nota della riga motore: modello + esecuzioni svolte nelle 24 h
+     * (richiesta di Nicola 2027-01-02: i conteggi si vedevano in Sedi e
+     * mancavano in Esterno — ripristinati qui, stessa fonte della vista
+     * AI esterne). Le fallite si dichiarano solo se presenti.
+     */
+    fun notaMotore(m: AiEsterna): String {
+        val parti = mutableListOf<String>()
+        if (!m.modello.isNullOrBlank()) parti += m.modello!!
+        parti += "${m.richieste24hOk} eseguite (24 h)"
+        if (m.richieste24hFail > 0) parti += "${m.richieste24hFail} fallite"
+        return parti.joinToString(" · ")
+    }
+
     /** Collegamento alla sede/console del motore (mockup 80: la riga
      *  intera e il collegamento). Indirizzi verificati alla fonte il
      *  2027-01-01 (console ufficiali dei servizi). */

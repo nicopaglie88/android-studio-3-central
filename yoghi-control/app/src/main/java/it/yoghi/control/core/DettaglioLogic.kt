@@ -118,7 +118,9 @@ object DettaglioLogic {
             "Pacchetto" to r.packageName,
             "Versione attesa (codice)" to r.versionCodeAtteso?.toString(),
             "Firma attesa (sha256)" to r.sha256Offerta,
-            "Fonte dell'offerta" to r.urlOfferta,
+            // Rimozione dichiarata (richiesta di Nicola 2027-01-02):
+            // la riga con l'indirizzo scritto dell'offerta non si
+            // mostra piu; il comportamento della riga resta invariato.
         ),
     )
 }
