@@ -56,28 +56,26 @@ object EsternoLogic {
             noti == totale && liberi == totale -> Fascia.VERDE
             else -> Fascia.GRIGIO
         }
-        val testo = buildString {
-            append(totale); append(" motori · "); append(liberi); append(" liberi")
-            when (fascia) {
-                Fascia.ROSSO -> {
-                    append(" · ")
-                    if (caduti == 1) append("1 caduto")
-                    else { append(caduti); append(" caduti") }
-                }
-                Fascia.AMBRA -> {
-                    append(" · ")
-                    if (saturi > 0) {
-                        if (saturi == 1) append("1 saturo")
-                        else { append(saturi); append(" saturi") }
-                    } else {
-                        if (deboli == 1) append("1 debole")
-                        else { append(deboli); append(" deboli") }
-                    }
-                }
-                Fascia.VERDE, Fascia.GRIGIO -> Unit
+        // Testo onesto (S2, nota finestra vc50): la frase nomina TUTTI
+        // i gruppi presenti, non solo il primo non libero — prima con
+        // 7 liberi · 1 saturo · 2 deboli rendeva «7 liberi · 1 saturo»
+        // e i deboli sparivano dalla frase.
+        fun gruppo(n: Int, singolare: String, plurale: String): String? =
+            when {
+                n <= 0 -> null
+                n == 1 -> "1 $singolare"
+                else -> "$n $plurale"
             }
-        }
-        return fascia to testo
+        val altri = totale - noti
+        val parti = listOfNotNull(
+            "$totale motori",
+            gruppo(liberi, "libero", "liberi") ?: if (liberi == 0) "0 liberi" else null,
+            gruppo(caduti, "caduto", "caduti"),
+            gruppo(saturi, "saturo", "saturi"),
+            gruppo(deboli, "debole", "deboli"),
+            gruppo(altri, "sconosciuto", "sconosciuti"),
+        )
+        return fascia to parti.joinToString(" · ")
     }
 
     /**

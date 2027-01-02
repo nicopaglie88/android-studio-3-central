@@ -43,6 +43,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -58,6 +59,8 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -670,7 +673,13 @@ private fun YoghiApp(
             }
         }
     ) { padding ->
-        Column(
+        // F1 (finestra vc50, 2027-01-02): il contenitore era una Column
+        // e le schermate interne con verticalScroll venivano misurate
+        // ad altezza infinita: lo scorrimento non si attivava MAI e il
+        // contenuto oltre il bordo veniva tagliato in silenzio (tasto
+        // «Aggiorna» irraggiungibile a offerta viva). Box a tutto
+        // schermo: ogni schermata riceve l'altezza vera del visibile.
+        Box(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
@@ -836,7 +845,18 @@ private fun YoghiApp(
                         }
                     },
                 )
-                Schermata.SALUTE -> SchermataSalute(
+                Schermata.SALUTE -> {
+                    // Regola di Nicola: niente scorrimento, si
+                    // rimpiccioliscono i caratteri. Scala locale 0,90
+                    // solo per questa schermata (finestra vc50: con le
+                    // righe «di cui» la riga Generatore cadeva fuori).
+                    val densitaSalute = LocalDensity.current
+                    CompositionLocalProvider(
+                        LocalDensity provides Density(
+                            densitaSalute.density, densitaSalute.fontScale * 0.90f,
+                        ),
+                    ) {
+                        SchermataSalute(
                     contatori = dati?.contatori,
                     sintesi = sintesiSalute,
                     problemi = problemiSalute,
@@ -845,9 +865,11 @@ private fun YoghiApp(
                     motori = dati?.aiEsterne,
                     generatore = dati?.generatore,
                     approvazioniInAttesa = dati?.approvazioniInAttesa,
-                    lettoAtEpochMs = dati?.lettoAtEpochMs ?: 0L,
-                    onOpen = { schermata = it },
-                )
+                            lettoAtEpochMs = dati?.lettoAtEpochMs ?: 0L,
+                            onOpen = { schermata = it },
+                        )
+                    }
+                }
                 Schermata.ESTERNO -> SchermataEsterno(
                     motori = dati?.aiEsterne,
                     generatore = dati?.generatore,
