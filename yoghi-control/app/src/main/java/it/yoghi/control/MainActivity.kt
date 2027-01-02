@@ -668,7 +668,7 @@ private fun YoghiApp(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .padding(16.dp)
+                .padding(12.dp)
                 // L-SWIPE: rilevatore di SOLO trascinamento orizzontale
                 // (detectHorizontalDragGestures entra dopo lo slop
                 // orizzontale: gli scroll verticali degli elenchi non
@@ -2269,7 +2269,7 @@ private fun SchermataSalute(
     onOpen: (Schermata) -> Unit,
 ) {
     var infoAperta by remember { mutableStateOf(false) }
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
         TestataInfo("Salute del sistema", infoAperta) { infoAperta = !infoAperta }
         Text(
             if (lettoAtEpochMs > 0L) "Dati aggiornati alle ${oraEvidenza(lettoAtEpochMs)}" else "Dati non ancora letti",
@@ -2286,7 +2286,7 @@ private fun SchermataSalute(
         Column(
             modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp)).background(Scheda)
                 .border(1.dp, coloreFascia(sintesi.fascia), RoundedCornerShape(13.dp))
-                .padding(horizontal = 13.dp, vertical = 8.dp)
+                .padding(horizontal = 13.dp, vertical = 6.dp)
         ) {
             Row(verticalAlignment = Alignment.Top) {
                 Box(Modifier.padding(top = 3.dp).size(12.dp).clip(CircleShape)
@@ -2301,39 +2301,39 @@ private fun SchermataSalute(
             }
         }
         // TOKEN
-        Text("TOKEN · ULTIME 24 ORE", fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = TestoMuto)
+        Text("TOKEN · ULTIME 24 ORE", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = TestoMuto)
         val celleT = it.yoghi.control.core.SaluteLogic.celleToken(contatori)
         Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
             celleT.forEach { cella ->
                 Column(
-                    modifier = Modifier.weight(1f).height(54.dp).clip(RoundedCornerShape(10.dp)).background(Scheda)
-                        .border(1.dp, Bordo, RoundedCornerShape(10.dp)).padding(horizontal = 8.dp, vertical = 6.dp)
+                    modifier = Modifier.weight(1f).height(50.dp).clip(RoundedCornerShape(10.dp)).background(Scheda)
+                        .border(1.dp, Bordo, RoundedCornerShape(10.dp)).padding(horizontal = 8.dp, vertical = 5.dp)
                 ) {
-                    Text(cella.valore, fontSize = 15.sp, fontWeight = FontWeight.Bold,
+                    Text(cella.valore, fontSize = 14.sp, fontWeight = FontWeight.Bold,
                         color = if (cella.etichetta == "risparmiati" && cella.valore != "—") Verde else Color.White)
-                    Text(cella.etichetta, fontSize = 9.5.sp, color = TestoMuto, maxLines = 1)
+                    Text(cella.etichetta, fontSize = 9.sp, color = TestoMuto)
                 }
             }
         }
         // LAVORO
-        Text("LAVORO", fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = TestoMuto)
+        Text("LAVORO", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = TestoMuto)
         val celleL = it.yoghi.control.core.SaluteLogic.celleLavoro(contatori, problemi.size)
         Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
             celleL.forEach { cella ->
                 Column(
-                    modifier = Modifier.weight(1f).height(54.dp).clip(RoundedCornerShape(10.dp)).background(Scheda)
-                        .border(1.dp, Bordo, RoundedCornerShape(10.dp)).padding(horizontal = 8.dp, vertical = 6.dp)
+                    modifier = Modifier.weight(1f).height(50.dp).clip(RoundedCornerShape(10.dp)).background(Scheda)
+                        .border(1.dp, Bordo, RoundedCornerShape(10.dp)).padding(horizontal = 8.dp, vertical = 5.dp)
                 ) {
-                    Text(cella.valore, fontSize = 15.sp, fontWeight = FontWeight.Bold,
+                    Text(cella.valore, fontSize = 14.sp, fontWeight = FontWeight.Bold,
                         color = if (cella.etichetta == "problemi aperti" && problemi.isNotEmpty()) Ambra else Color.White)
-                    Text(cella.etichetta, fontSize = 9.5.sp, color = TestoMuto, maxLines = 1)
+                    Text(cella.etichetta, fontSize = 9.sp, color = TestoMuto)
                 }
             }
         }
         // ASPETTA TE: solo se c'e davvero una richiesta (mockup 83).
         val attese = approvazioniInAttesa ?: emptyList()
         if (attese.isNotEmpty()) {
-            Text("ASPETTA TE", fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = TestoMuto)
+            Text("ASPETTA TE", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = TestoMuto)
             Column(
                 modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp)).background(Scheda)
                     .border(1.dp, Ambra, RoundedCornerShape(13.dp))
@@ -2356,7 +2356,7 @@ private fun SchermataSalute(
             }
         }
         // LINEE
-        Text("LINEE", fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = TestoMuto)
+        Text("LINEE", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = TestoMuto)
         val attive = righeLineeSalute.count { r -> r.stato == LineeLogic.StatoLinea.IN_CORSO }
         val inAttesa = righeLineeSalute.count { r -> r.stato == LineeLogic.StatoLinea.IN_ATTESA }
         val scadute = righeLineeSalute.count { r -> r.stato == LineeLogic.StatoLinea.SCADUTA }
@@ -2419,7 +2419,7 @@ private fun SchermataSalute(
         )
         Text(
             "Una schermata, niente scorrimento. Se una riga si accende, il tocco porta alla sua schermata.",
-            fontSize = 11.sp, color = TestoMuto, textAlign = TextAlign.Center,
+            fontSize = 10.sp, color = TestoMuto, textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth(),
         )
     }
@@ -2438,15 +2438,15 @@ private fun RigaSalute(
         modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp)).background(Scheda)
             .border(1.dp, Bordo, RoundedCornerShape(13.dp))
             .clickable { onClick() }
-            .padding(horizontal = 12.dp, vertical = 6.dp)
+            .padding(horizontal = 12.dp, vertical = 3.dp)
     ) {
         Row(verticalAlignment = Alignment.Top) {
             Box(Modifier.padding(top = 3.dp).size(11.dp).clip(CircleShape)
                 .background(coloreFascia(fascia)))
             Spacer(Modifier.size(10.dp))
             Column(Modifier.weight(1f)) {
-                Text(titolo, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                Text(dettaglio, fontSize = 11.sp, color = TestoMuto, maxLines = 1)
+                Text(titolo, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                Text(dettaglio, fontSize = 10.sp, color = TestoMuto, maxLines = 1)
             }
             Text(parola, fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = coloreFascia(fascia))
         }
