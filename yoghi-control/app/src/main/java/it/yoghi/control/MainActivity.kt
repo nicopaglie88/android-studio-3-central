@@ -855,7 +855,7 @@ private fun YoghiApp(
                     val densitaSalute = LocalDensity.current
                     CompositionLocalProvider(
                         LocalDensity provides Density(
-                            densitaSalute.density, densitaSalute.fontScale * 0.83f,
+                            densitaSalute.density, densitaSalute.fontScale * 0.86f,
                         ),
                     ) {
                         SchermataSalute(
@@ -2388,15 +2388,6 @@ private fun SchermataSalute(
             }
         }
         EtichettaSezioneSalute("LINEE", null)
-        if (lineePresenti) {
-            val attive = righeLineeSalute.count { it.stato == LineeLogic.StatoLinea.IN_CORSO }
-            RigaLineaSalute(
-                fascia = LineeLogic.fasciaHome(righeLineeSalute),
-                titolo = "Linee di lavoro",
-                dettaglio = LineeLogic.testoSintesi(righeLineeSalute),
-                parola = "$attive/${righeLineeSalute.size}",
-            ) { onOpen(Schermata.LINEE) }
-        }
         if (problemi.isNotEmpty()) {
             RigaLineaSalute(
                 fascia = Fascia.AMBRA,
@@ -2405,26 +2396,42 @@ private fun SchermataSalute(
                 parola = problemi.size.toString(),
             ) { onOpen(Schermata.PRESIDI) }
         }
-        if (motori != null) {
-            val sintesiMotori = it.yoghi.control.core.EsternoLogic.sintesiMotori(motori)
-            RigaLineaSalute(
-                fascia = sintesiMotori.first,
-                titolo = "Motori esterni",
-                dettaglio = sintesiMotori.second,
-                parola = it.yoghi.control.core.EsternoLogic.parolaMotori(motori),
-            ) { onOpen(Schermata.ESTERNO) }
-        }
-        run {
-            val vista = it.yoghi.control.core.EsternoLogic.vistaGeneratore(generatore)
-            RigaLineaSalute(
-                fascia = vista.fascia,
-                titolo = "Generatore di pacchetti",
-                dettaglio = it.yoghi.control.core.EsternoLogic.dettaglioBreveGeneratore(generatore),
-                parola = when {
+        // Tre riquadri piccoli verticali (ordine di Nicola
+        // 2027-01-02 14:00): Linee - Motori - Generatore compattati
+        // in una riga di riquadri; il dettaglio resta a un tocco,
+        // nelle schermate di arrivo. La riga Problemi resta intera
+        // sopra i riquadri (regola chat 4: nomi visibili).
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+            if (lineePresenti) {
+                val attive = righeLineeSalute.count { it.stato == LineeLogic.StatoLinea.IN_CORSO }
+                RiquadroSalute(
+                    Modifier.weight(1f),
+                    LineeLogic.fasciaHome(righeLineeSalute),
+                    "Linee", "$attive/${righeLineeSalute.size}", null,
+                ) { onOpen(Schermata.LINEE) }
+            }
+            if (motori != null) {
+                val sintesiMotori = it.yoghi.control.core.EsternoLogic.sintesiMotori(motori)
+                val parola = it.yoghi.control.core.EsternoLogic.parolaMotori(motori)
+                val parti = parola.split(" ")
+                RiquadroSalute(
+                    Modifier.weight(1f),
+                    sintesiMotori.first,
+                    "Motori", parti.first(),
+                    if (parti.size > 1) parti.drop(1).joinToString(" ") else null,
+                ) { onOpen(Schermata.ESTERNO) }
+            }
+            val vistaG = it.yoghi.control.core.EsternoLogic.vistaGeneratore(generatore)
+            RiquadroSalute(
+                Modifier.weight(1f),
+                vistaG.fascia,
+                "Generatore",
+                when {
                     generatore == null -> "—"
                     generatore.attivo -> "ATTIVO"
                     else -> "FERMO"
                 },
+                generatore?.pacchettiEmessi?.let { "$it pacchetti" },
             ) { onOpen(Schermata.ESTERNO) }
         }
         if (!lineePresenti) {
@@ -2466,6 +2473,34 @@ private fun RigaKVSalute(r: SaluteLogic.RigaKV) {
         )
     }
     Box(Modifier.fillMaxWidth().height(1.dp).background(BordoTenue))
+}
+
+@Composable
+private fun RiquadroSalute(
+    modifier: Modifier,
+    fascia: Fascia,
+    titolo: String,
+    valore: String,
+    sotto: String?,
+    onClick: () -> Unit,
+) {
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(11.dp))
+            .background(Scheda)
+            .border(1.dp, Bordo, RoundedCornerShape(11.dp))
+            .clickable { onClick() }
+            .padding(horizontal = 8.dp, vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(3.dp),
+    ) {
+        Box(Modifier.size(10.dp).clip(CircleShape).background(coloreFascia(fascia)))
+        Text(titolo, fontSize = 10.sp, color = TestoMuto)
+        Text(valore, fontSize = 14.5.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1)
+        if (sotto != null) {
+            Text(sotto, fontSize = 9.5.sp, color = TestoMuto, maxLines = 1)
+        }
+    }
 }
 
 @Composable
