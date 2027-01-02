@@ -37,6 +37,8 @@ object DevLogic {
         val lineeAggiornateAtEpochMs: Long? = null,
         /** Mockup 78: ultimo esito del ponte per la riga YOGHI (Build e CI). */
         val ultimoEsitoPonte: String? = null,
+        /** L-SALUTE: contatori grezzi per il blocco Salute (fonti e ND). */
+        val contatori: ContatoriSalute? = null,
     )
 
     private fun istante(epochMs: Long?): String =
@@ -197,6 +199,26 @@ object DevLogic {
             RigaDev("Ultima offerta dal manifesto", yoghi?.latest?.let { "${it.versionName} (${it.versionCode}) · sha ${it.sha256.take(9)}…" } ?: "non letta"),
             RigaDev("CI", "stato dei run non leggibile dall'app (vive su GitHub): dichiarato, mai inventato"),
             RigaDev("Ultimo esito ponte", s.ultimoEsitoPonte ?: "nessuna installazione in questa sessione dell'app"),
+        )
+    }
+
+    /** L-SALUTE · Blocco «Salute — contatori»: valori grezzi, fonti e ND. */
+    fun bloccoSalute(s: Istantanea): List<RigaDev> {
+        val c = s.contatori ?: return listOf(
+            RigaDev("Sezione contatori", "assente in /presidi (deploy canale in coda): celle ND in vista"))
+        fun n(v: Long?): String = v?.let {
+            java.text.DecimalFormat("#,##0", java.text.DecimalFormatSymbols(java.util.Locale.ITALIAN)).format(it)
+        } ?: "ND"
+        return listOf(
+            RigaDev("Token interni (giornata chiusa)", "${n(c.tokenInterniGiorno)} · data ${c.tokenInterniGiornoData ?: "ND"} · micro-compilazione giornaliera sede 95"),
+            RigaDev("Token esterni 24 h (riportati)", "${n(c.esterniToken)} · run ${c.esterniRun ?: "ND"} di cui ok ${c.esterniRunOk ?: "ND"} · senza conteggio ${c.esterniSenzaConteggio ?: "ND"} (minimo dichiarato)"),
+            RigaDev("Token esterni giorno precedente", n(c.esterniPrecToken)),
+            RigaDev("Incarichi spostati esterno 24 h", c.spostatiEsterno24h?.toString() ?: "ND"),
+            RigaDev("Incarichi svolti 24 h", "${c.svolti24h ?: "ND"} · fonte: ${c.svoltiFonte ?: "ND"}"),
+            RigaDev("Risparmiati / giorno", "${n(c.risparmiatiGiorno)} · misure: " +
+                if (c.misureAdottate.isEmpty()) "nessuna" else c.misureAdottate.joinToString { "${it.first} ${n(it.second)}" }),
+            RigaDev("Baseline / giorno", c.baselineGiorno?.let { n(it) } ?: "ND — ${c.baselineNota ?: "finestra non congelata"}"),
+            RigaDev("Contatori aggiornati alle", istante(c.aggiornatoAtEpochMs)),
         )
     }
 

@@ -146,6 +146,17 @@ object CaricamentoLogic {
             }
         }
 
+    /** L-SALUTE: sezione `contatori` della stessa risposta /presidi;
+     *  assente o illeggibile -> null (contatori ND, mai inventati). */
+    fun interpretaContatori(esito: EsitoHttp): ContatoriSalute? =
+        when (esito) {
+            is EsitoHttp.ErroreRete -> null
+            is EsitoHttp.Risposta -> {
+                val r = esito.risposta
+                if (r.httpStatus in 200..299) r.body?.let { ContatoriParser.parse(it) } else null
+            }
+        }
+
     /** Tappa 2: interpreta la risposta di GET /approvazioni (stessa
      *  forma delle altre interpreta*: EsitoHttp in ingresso). */
     fun interpretaApprovazioni(esito: EsitoHttp): Pair<List<Approvazione>, List<Approvazione>>? =

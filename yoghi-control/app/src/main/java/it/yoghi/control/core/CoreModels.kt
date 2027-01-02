@@ -164,6 +164,36 @@ data class GeneratoreStato(
 )
 
 /**
+ * L-SALUTE · Contatori della dashboard di salute (sede 95, SPECIFICA-
+ * ALIMENTAZIONE 2027-01-02; tabella evoluzione.stato_contatori via
+ * sezione `contatori` di /presidi). null = ND alla fonte, reso
+ * «non ancora misurato», mai uno zero o una stima (S2).
+ */
+data class ContatoriSalute(
+    /** Token interni della giornata chiusa (fuso Roma). */
+    val tokenInterniGiorno: Long?,
+    val tokenInterniGiornoData: String?,
+    val esterniRun: Int?,
+    val esterniRunOk: Int?,
+    /** Minimo dichiarato: i run senza conteggio non sono nella somma. */
+    val esterniToken: Long?,
+    val esterniSenzaConteggio: Int?,
+    val esterniPrecToken: Long?,
+    val spostatiEsterno24h: Int?,
+    val svolti24h: Int?,
+    val svoltiFinestra: String?,
+    val svoltiFonte: String?,
+    /** Tasso giornaliero delle sole misure adottate e misurate. */
+    val risparmiatiGiorno: Long?,
+    /** (id misura, tasso token/giorno) dal registro misure della 95. */
+    val misureAdottate: List<Pair<String, Long>> = emptyList(),
+    /** ND finche la finestra 02-08/01 non e congelata. */
+    val baselineGiorno: Long?,
+    val baselineNota: String?,
+    val aggiornatoAtEpochMs: Long?,
+)
+
+/**
  * L-LINEE (S12) · Riga di stato linea da GET /stato-linee (tabella
  * evoluzione.stato_linee, seconda passata dell'editore sedi): evidenze
  * grezze — lo stato (in corso / in attesa / scaduta / dichiarata) lo

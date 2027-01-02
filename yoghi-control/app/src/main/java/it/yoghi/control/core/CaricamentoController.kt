@@ -33,6 +33,9 @@ data class DatiLetti(
     /** L-ESTERNO: stato del generatore di pacchetti; null = sezione
      *  `generatore` assente nella risposta /presidi. */
     val generatore: GeneratoreStato? = null,
+    /** L-SALUTE: contatori della dashboard di salute; null = sezione
+     *  `contatori` assente nella risposta /presidi. */
+    val contatori: ContatoriSalute? = null,
     /** L-LINEE (S12): righe di GET /stato-linee; null = lettura non riuscita. */
     val linee: List<Linea>? = null,
     /** Tappa 2: coda approvazioni (in attesa + recenti); null = non letta. */
@@ -172,6 +175,7 @@ class CaricamentoController(
         val esitoSedi = CaricamentoLogic.interpretaSedi(rispostaPre)
         val aiEsterneLette = CaricamentoLogic.interpretaAiEsterne(rispostaPre)
         val generatoreLetto = CaricamentoLogic.interpretaGeneratore(rispostaPre)
+        val contatoriLetti = CaricamentoLogic.interpretaContatori(rispostaPre)
         val serveAccesso = esitoAgg is EsitoLettura.SessioneDaRifare ||
             esitoPre is EsitoLettura.SessioneDaRifare
         val manifestoLetto = when (esitoAgg) {
@@ -194,6 +198,7 @@ class CaricamentoController(
             sedi = sediLette,
             aiEsterne = aiEsterneLette,
             generatore = generatoreLetto,
+            contatori = contatoriLetti,
             linee = rispostaLinee?.let { CaricamentoLogic.interpretaLinee(it) },
             guardiaCambiatoAtMs = corpoPre?.let { PresidiParser.guardiaCambiatoAtMs(it) },
             guardiaInAllarme = corpoPre?.let { PresidiParser.guardiaInAllarme(it, nowEpochMs) },
