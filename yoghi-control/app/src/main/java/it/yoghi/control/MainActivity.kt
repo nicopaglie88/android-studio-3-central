@@ -2354,7 +2354,7 @@ private fun SchermataSalute(
             SaluteLogic.Finestra.GIORNO -> "TOKEN · ULTIME 24 ORE"
         }, puntini)
         Column(gestoFinestra) {
-            SaluteLogic.righeToken(contatori, motori, finSalute).forEach { r -> RigaKVSalute(r) }
+            SaluteLogic.righeToken(contatori, motori, finSalute, attese.isNotEmpty()).forEach { r -> RigaKVSalute(r) }
         }
         EtichettaSezioneSalute(when (finSalute) {
             SaluteLogic.Finestra.ORA -> "LAVORO · ORA IN CORSO" + (oreOra?.let { " $it" } ?: "")

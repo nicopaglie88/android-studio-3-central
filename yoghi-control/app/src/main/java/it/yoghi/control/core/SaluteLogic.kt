@@ -154,7 +154,8 @@ object SaluteLogic {
         return seg[0] + "\u2013" + seg[1]
     }
 
-    fun righeToken(c: ContatoriSalute?, motori: List<AiEsterna>?, finestra: Finestra): List<RigaKV> {
+    fun righeToken(c: ContatoriSalute?, motori: List<AiEsterna>?, finestra: Finestra,
+                   attesePresenti: Boolean = false): List<RigaKV> {
         val base = when (finestra) {
             Finestra.GIORNO -> listOf(
                 RigaKV("Usati da Yoghi", valoreToken(c?.tokenInterniGiorno)),
@@ -205,16 +206,26 @@ object SaluteLogic {
                 )
             else -> null
         }
-        // «Di cui» per motore (richiesta di Nicola 2027-01-02 13:59,
-        // forma scelta da questa linea sotto sua delega): i due
-        // motori maggiori per token gestiti, solo nella finestra
+        // «Di cui» per motore (richiesta di Nicola 2027-01-02 13:59;
+        // forma della chat 4): i motori maggiori nominati + «di cui
+        // altri motori» con la somma di tutti gli altri, cosi le
+        // righe sommano sempre al totale esterno. Solo finestra
         // 24 h (lo spaccato per motore alla fonte e sulle 24 h).
+        // Condizione di spazio della chat 4: col blocco ASPETTA TE
+        // presente i nominati scendono a 1, l'aggregata non sparisce
+        // mai (mai tagliare, mai scorrere).
         val perMotore = if (finestra == Finestra.GIORNO) {
-            motori?.filter { it.token24h != null }
-                ?.sortedByDescending { it.token24h }
-                ?.take(2)
-                ?.map { RigaKV("di cui ${it.nome}", valoreToken(it.token24h), piccola = true) }
-                ?: emptyList()
+            val conToken = motori?.filter { it.token24h != null }
+                ?.sortedByDescending { it.token24h } ?: emptyList()
+            val nominati = if (attesePresenti) conToken.take(1) else conToken.take(2)
+            val righe = nominati.map {
+                RigaKV("di cui ${it.nome}", valoreToken(it.token24h), piccola = true)
+            }.toMutableList()
+            if (conToken.size > nominati.size) {
+                val resto = conToken.drop(nominati.size).sumOf { it.token24h ?: 0L }
+                righe += RigaKV("di cui altri motori", valoreToken(resto), piccola = true)
+            }
+            righe
         } else emptyList()
         val rispPagati = when (finestra) {
             Finestra.NOTTE -> pag?.risparmiatiPagatiNotte
