@@ -5,6 +5,9 @@ import java.text.DecimalFormatSymbols
 import java.util.Locale
 
 // L-SALUTE · Logica PURA della schermata «Salute del sistema»
+// (riga toccata per riavvio CI: il run sul commit sigillato era fallito
+// alla risoluzione del plugin compose, infrastruttura, e il commit vuoto
+// non riavvia i workflow filtrati per percorso.)
 // (mockup 83 approvato da Nicola il 2027-01-02: schermata SINGOLA,
 // niente scorrimento). La sintesi segue la regola del LED peggiore;
 // i problemi aperti sono un elenco DERIVATO dalle fonti che gia
