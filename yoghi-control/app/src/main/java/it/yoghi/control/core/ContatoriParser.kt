@@ -16,7 +16,7 @@ object ContatoriParser {
         if (v.has(chiave) && !v.isNull(chiave)) v.optInt(chiave) else null
 
     private fun testoONull(v: JSONObject, chiave: String): String? =
-        v.optString(chiave).takeIf { it.isNotBlank() }
+        v.optString(chiave).takeIf { it.isNotBlank() && !it.equals("null", ignoreCase = true) }
 
     fun parse(json: String): ContatoriSalute? {
         val root = runCatching { JSONObject(json) }.getOrNull() ?: return null

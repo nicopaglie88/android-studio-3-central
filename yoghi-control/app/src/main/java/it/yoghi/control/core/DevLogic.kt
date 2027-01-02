@@ -31,6 +31,8 @@ object DevLogic {
         val testoSedi: String,
         /** Registro sblocchi sviluppatore, righe gia formate (Tappa 2). */
         val sblocchi: List<String> = emptyList(),
+        /** Generatore di pacchetti (fonte e dettaglio tecnico, B4). */
+        val generatore: GeneratoreStato? = null,
         /** Mockup 78: istanti di alimentazione per il blocco Editori. */
         val editoreSediAtEpochMs: Long? = null,
         val editoreAiAtEpochMs: Long? = null,
@@ -228,5 +230,13 @@ object DevLogic {
         RigaDev("GET /presidi (+sedi, +ai_esterne)", s.testoPresidi),
         RigaDev("GET /stato-linee", s.testoSedi),
         RigaDev("Tempi di risposta", "non misurati in app: dichiarato"),
+        RigaDev(
+            "Generatore · fonte aggiornata",
+            s.generatore?.aggiornatoAtEpochMs?.let {
+                java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.ITALY)
+                    .format(java.util.Date(it))
+            } ?: "—",
+        ),
+        RigaDev("Generatore · dettaglio tecnico", s.generatore?.dettaglio ?: "—"),
     )
 }

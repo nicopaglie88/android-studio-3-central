@@ -59,6 +59,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -914,6 +915,7 @@ private fun YoghiApp(
                         lineeAggiornateAtEpochMs = dati?.linee?.mapNotNull { it.aggiornatoAtEpochMs }?.maxOrNull(),
                         ultimoEsitoPonte = testiInstallazione["it.yoghi.control"],
                         contatori = dati?.contatori,
+                        generatore = dati?.generatore,
                     ),
                     onIndietro = { schermata = Schermata.IMPOSTAZIONI },
                 )
@@ -1982,9 +1984,6 @@ private fun SchermataEsterno(
             vista.nota?.let {
                 Text(it, style = MaterialTheme.typography.bodyMedium, fontSize = 13.sp, color = TestoMuto)
             }
-            generatore?.aggiornatoAtEpochMs?.let {
-                Text("Aggiornato alle ${oraEvidenza(it)}", style = MaterialTheme.typography.bodyMedium, fontSize = 13.sp, color = TestoMuto)
-            }
         }
         // Sintesi motori + freschezza (mockup 80).
         if (motori == null) {
@@ -2375,7 +2374,7 @@ private fun SchermataSalute(
             RigaLineaSalute(
                 fascia = vista.fascia,
                 titolo = "Generatore di pacchetti",
-                dettaglio = generatore?.dettaglio ?: vista.nota ?: vista.titoloStato,
+                dettaglio = it.yoghi.control.core.EsternoLogic.dettaglioBreveGeneratore(generatore),
                 parola = when {
                     generatore == null -> "—"
                     generatore.attivo -> "ATTIVO"
@@ -2429,7 +2428,7 @@ private fun RigaLineaSalute(fascia: Fascia, titolo: String, dettaglio: String, p
         Spacer(Modifier.size(9.dp))
         Column(Modifier.weight(1f)) {
             Text(titolo, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
-            Text(dettaglio, fontSize = 10.sp, color = TestoMuto)
+            Text(dettaglio, fontSize = 10.sp, color = TestoMuto, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Text(parola, fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = coloreFascia(fascia))
     }

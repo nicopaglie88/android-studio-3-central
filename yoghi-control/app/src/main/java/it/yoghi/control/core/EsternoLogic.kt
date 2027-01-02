@@ -118,6 +118,29 @@ object EsternoLogic {
         val nota: String?,
     )
 
+    /**
+     * Dettaglio BREVE del Generatore per le righe della vista semplice
+     * (rilievi B1/B2 della finestra vc46: il dettaglio libero della
+     * fonte e gergo tecnico lungo e sforava la schermata). Solo i
+     * numeri, in parole piane; il testo tecnico intero resta nella
+     * vista sviluppatore.
+     */
+    fun dettaglioBreveGeneratore(g: GeneratoreStato?): String {
+        if (g == null) return "dati non ancora disponibili"
+        if (!g.attivo && g.stato == "non_attivo") return "Pilota non ancora partita"
+        if (g.pacchettiEmessi == 0) return "Nessun pacchetto ancora"
+        return buildString {
+            append(g.pacchettiEmessi)
+            append(if (g.pacchettiEmessi == 1) " pacchetto emesso" else " pacchetti emessi")
+            append(" · "); append(g.ritorniAccettati)
+            append(if (g.ritorniAccettati == 1) " accettato" else " accettati")
+            if (g.ritorniRespinti > 0) {
+                append(" · "); append(g.ritorniRespinti)
+                append(if (g.ritorniRespinti == 1) " respinto" else " respinti")
+            }
+        }
+    }
+
     fun vistaGeneratore(g: GeneratoreStato?): VistaGeneratore {
         if (g == null) {
             return VistaGeneratore(
