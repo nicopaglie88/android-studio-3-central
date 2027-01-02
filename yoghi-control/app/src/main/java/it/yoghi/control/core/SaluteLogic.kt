@@ -103,15 +103,15 @@ object SaluteLogic {
     }
 
     fun celleToken(c: ContatoriSalute?): List<Cella> = listOf(
-        Cella(compatta(c?.tokenInterniGiorno), "usati da Yoghi", Fascia.GRIGIO),
-        Cella(compatta(c?.esterniToken), "usati all'esterno", Fascia.GRIGIO),
+        Cella(compatta(c?.tokenInterniGiorno), "da Yoghi", Fascia.GRIGIO),
+        Cella(compatta(c?.esterniToken), "all'esterno", Fascia.GRIGIO),
         Cella(compatta(c?.risparmiatiGiorno), "risparmiati", Fascia.VERDE),
         Cella(compatta(totale(c)), "totale", Fascia.GRIGIO),
     )
 
     fun celleLavoro(c: ContatoriSalute?, numeroProblemi: Int): List<Cella> = listOf(
-        Cella(c?.spostatiEsterno24h?.toString() ?: "—", "incarichi spostati all'esterno", Fascia.GRIGIO),
-        Cella(c?.svolti24h?.toString() ?: "—", "incarichi svolti · 24 h", Fascia.GRIGIO),
+        Cella(c?.spostatiEsterno24h?.toString() ?: "—", "spostati all'esterno", Fascia.GRIGIO),
+        Cella(c?.svolti24h?.toString() ?: "—", "svolti · 24 h", Fascia.GRIGIO),
         Cella(numeroProblemi.toString(), "problemi aperti",
             if (numeroProblemi > 0) Fascia.AMBRA else Fascia.GRIGIO),
     )
