@@ -109,6 +109,43 @@ object SaluteLogic {
         Cella(compatta(totale(c)), "totale", Fascia.GRIGIO),
     )
 
+    // Righe piatte del mockup 84/85 (layout essenziale approvato):
+    // etichetta a sinistra, valore a destra; verde solo per i risparmiati.
+    data class RigaKV(val etichetta: String, val valore: String, val verde: Boolean = false,
+                      val ambra: Boolean = false)
+
+    fun righeToken(c: ContatoriSalute?, notte: Boolean): List<RigaKV> =
+        if (!notte) listOf(
+            RigaKV("Usati da Yoghi", compatta(c?.tokenInterniGiorno)),
+            RigaKV("Usati all'esterno", compatta(c?.esterniToken)),
+            RigaKV("Risparmiati", compatta(c?.risparmiatiGiorno), verde = true),
+            RigaKV("Totale", compatta(totale(c))),
+        ) else listOf(
+            RigaKV("Usati da Yoghi", compatta(c?.interniNotte)),
+            RigaKV("Usati all'esterno", compatta(c?.esterniNotteToken)),
+            RigaKV("Risparmiati", compatta(c?.risparmiatiNotte), verde = true),
+            RigaKV("Totale", compatta(totaleNotte(c))),
+        )
+
+    fun totaleNotte(c: ContatoriSalute?): Long? {
+        val i = c?.interniNotte ?: return null
+        val e = c?.esterniNotteToken ?: return null
+        return i + e
+    }
+
+    fun righeLavoro(c: ContatoriSalute?, problemi: List<String>, notte: Boolean): List<RigaKV> =
+        if (!notte) listOf(
+            RigaKV("Incarichi spostati all'esterno", c?.spostatiEsterno24h?.toString() ?: "—"),
+            RigaKV("Incarichi svolti", c?.svolti24h?.toString() ?: "—"),
+            RigaKV("Problemi aperti", problemi.size.toString(), ambra = problemi.isNotEmpty()),
+        ) else listOf(
+            RigaKV("Incarichi spostati all'esterno", c?.spostatiNotte?.toString() ?: "—"),
+            RigaKV("Incarichi svolti", c?.svoltiNotte?.toString() ?: "—"),
+            // Problemi aperti: snapshot attuale in entrambe le finestre
+            // (specifica sede 95, addendum 2027-01-02 08:47).
+            RigaKV("Problemi aperti", problemi.size.toString(), ambra = problemi.isNotEmpty()),
+        )
+
     fun celleLavoro(c: ContatoriSalute?, numeroProblemi: Int): List<Cella> = listOf(
         Cella(c?.spostatiEsterno24h?.toString() ?: "—", "spostati all'esterno", Fascia.GRIGIO),
         Cella(c?.svolti24h?.toString() ?: "—", "svolti · 24 h", Fascia.GRIGIO),

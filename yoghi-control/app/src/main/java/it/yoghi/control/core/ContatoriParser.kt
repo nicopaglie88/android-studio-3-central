@@ -31,6 +31,10 @@ object ContatoriParser {
                 misure += id to m.optLong("tasso_token_giorno", 0L)
             }
         }
+        val notte = v.optJSONObject("notte")
+        val nEst = notte?.optJSONObject("token_esterni_notte")
+        val nSvolti = notte?.optJSONObject("incarichi_svolti_notte")
+        val nRisp = notte?.optJSONObject("token_risparmiati_notte")
         return ContatoriSalute(
             tokenInterniGiorno = longONull(v, "token_interni_giorno"),
             tokenInterniGiornoData = testoONull(v, "token_interni_giorno_data"),
@@ -48,6 +52,17 @@ object ContatoriParser {
             baselineGiorno = longONull(v, "baseline_giorno"),
             baselineNota = testoONull(v, "baseline_nota"),
             aggiornatoAtEpochMs = SediParser.parseIso(v.optString("aggiornato_at")),
+            notteFinestra = notte?.let { testoONull(it, "finestra") },
+            interniNotte = notte?.let { longONull(it, "token_interni_notte") },
+            interniNotteChiamate = notte?.let { intONull(it, "token_interni_notte_chiamate") },
+            esterniNotteRun = nEst?.let { intONull(it, "run") },
+            esterniNotteRunOk = nEst?.let { intONull(it, "run_ok") },
+            esterniNotteToken = nEst?.let { longONull(it, "token_riportati") },
+            esterniNotteSenza = nEst?.let { intONull(it, "run_senza_conteggio") },
+            spostatiNotte = notte?.let { intONull(it, "incarichi_spostati_esterno_notte") },
+            svoltiNotte = nSvolti?.let { intONull(it, "chiusure") },
+            risparmiatiNotte = nRisp?.let { longONull(it, "token") },
+            risparmiatiNotteMetodo = nRisp?.let { testoONull(it, "metodo") },
         )
     }
 }

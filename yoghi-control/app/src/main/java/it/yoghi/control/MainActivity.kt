@@ -53,6 +53,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -71,6 +73,7 @@ import it.yoghi.control.core.LineeLogic
 import it.yoghi.control.core.ManifestoParser
 import it.yoghi.control.core.NavigazioneSwipeLogic
 import it.yoghi.control.core.PonteLogic
+import it.yoghi.control.core.SaluteLogic
 import it.yoghi.control.core.PresidiLogic
 import it.yoghi.control.core.SediLogic
 import it.yoghi.control.core.SintesiFasce
@@ -101,6 +104,8 @@ private val Bordo = Color(0xFF2A3549)
 private val Barra = Color(0xFF141A24)
 private val Testo = Color(0xFFD5DCE8)
 private val TestoMuto = Color(0xFF8B98AD)
+private val TestoChiaro = Color(0xFFC6CFDD)
+private val BordoTenue = Color(0xFF1E2838)
 private val Verde = Color(0xFF2FCE7E)
 private val Ambra = Color(0xFFE8B54D)
 private val Rosso = Color(0xFFE5484D)
@@ -2255,6 +2260,15 @@ private fun coloreFascia(f: Fascia): Color = when (f) {
  * NIENTE scorrimento — se il contenuto cresce, i caratteri sono gia
  * piccoli per disegno. Le righe portano alle schermate esistenti.
  */
+/**
+ * L-SALUTE · Salute del sistema — layout ESSENZIALE (mockup 84 base e
+ * 85 notturno, approvati da Nicola il 2027-01-02, SPECIFICA VINCOLANTE;
+ * sostituiscono il mockup 83 bocciato): solo dati e controlli, righe
+ * piatte etichetta/valore, segnale unico in testa, niente scorrimento.
+ * Swipe orizzontale sui riquadri TOKEN e LAVORO: finestra 24 ore <->
+ * notturno 00:00-06:00 (puntini e titolo dicono la finestra attiva).
+ * Problemi aperti = snapshot attuale in entrambe le finestre.
+ */
 @Composable
 private fun SchermataSalute(
     contatori: it.yoghi.control.core.ContatoriSalute?,
@@ -2264,193 +2278,167 @@ private fun SchermataSalute(
     lineePresenti: Boolean,
     motori: List<it.yoghi.control.core.AiEsterna>?,
     generatore: it.yoghi.control.core.GeneratoreStato?,
-    approvazioniInAttesa: List<it.yoghi.control.core.Approvazione>?,
+    approvazioniInAttesa: List<it.yoghi.control.core.Approvazione>,
     lettoAtEpochMs: Long,
     onOpen: (Schermata) -> Unit,
 ) {
-    var infoAperta by remember { mutableStateOf(false) }
-    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-        TestataInfo("Salute del sistema", infoAperta) { infoAperta = !infoAperta }
-        Text(
-            if (lettoAtEpochMs > 0L) "Dati aggiornati alle ${oraEvidenza(lettoAtEpochMs)}" else "Dati non ancora letti",
-            style = MaterialTheme.typography.bodyMedium, fontSize = 12.sp, color = TestoMuto,
-        )
-        if (infoAperta) {
-            PannelloInfo(listOf(
-                "Token" to "Interni = giornata chiusa (fuso Roma) dalla compilazione giornaliera della sede 95; esterni = token riportati dai run del Ponte nelle 24 h (minimo dichiarato: i run senza conteggio non sono nella somma); risparmiati = tasso giornaliero delle sole misure adottate e misurate; totale = interni + esterni.",
-                "Problemi aperti" to "Elenco derivato dalle fonti che gia scorrono: linee scadute, presidi in fascia ambra o rossa, motori caduti. Nessuna fonte nuova.",
-                "ND" to "Dove la fonte non ha il dato, la cella mostra «—»: mai uno zero o una stima (la baseline e ND finche la finestra 02-08/01 non e congelata).",
-            ))
+    val attese = approvazioniInAttesa
+    var notte by remember { mutableStateOf(false) }
+    var trascina by remember { mutableStateOf(0f) }
+    val gestoFinestra = Modifier.pointerInput(Unit) {
+        detectHorizontalDragGestures(
+            onDragStart = { trascina = 0f },
+            onDragEnd = {
+                if (trascina < -60f) notte = true
+                if (trascina > 60f) notte = false
+            },
+        ) { _, quantita -> trascina += quantita }
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("Salute del sistema", fontSize = 19.sp, fontWeight = FontWeight.Bold, color = Color.White,
+                modifier = Modifier.weight(1f))
+            Text(
+                if (lettoAtEpochMs > 0L) "aggiornato ${oraEvidenza(lettoAtEpochMs)}" else "non ancora letto",
+                fontSize = 11.5.sp, color = TestoMuto,
+            )
         }
-        // Scheda sintesi (mockup 83): LED del peggiore, parola a destra.
-        Column(
-            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp)).background(Scheda)
-                .border(1.dp, coloreFascia(sintesi.fascia), RoundedCornerShape(13.dp))
-                .padding(horizontal = 13.dp, vertical = 6.dp)
+        Row(
+            Modifier.fillMaxWidth().padding(top = 7.dp, bottom = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Row(verticalAlignment = Alignment.Top) {
-                Box(Modifier.padding(top = 3.dp).size(12.dp).clip(CircleShape)
-                    .background(coloreFascia(sintesi.fascia)))
-                Spacer(Modifier.size(10.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(sintesi.titolo, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                    Text(sintesi.dettaglio, fontSize = 11.5.sp, color = TestoMuto)
-                }
-                Text(sintesi.parola, fontSize = 11.5.sp, fontWeight = FontWeight.Bold,
-                    color = coloreFascia(sintesi.fascia))
-            }
+            Box(Modifier.size(12.dp).clip(CircleShape).background(coloreFascia(sintesi.fascia)))
+            Spacer(Modifier.size(9.dp))
+            Text(sintesi.titolo, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color.White)
+            Text(" · ${sintesi.dettaglio}", fontSize = 12.sp, color = TestoMuto)
         }
-        // TOKEN
-        Text("TOKEN · ULTIME 24 ORE", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = TestoMuto)
-        val celleT = it.yoghi.control.core.SaluteLogic.celleToken(contatori)
-        Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-            celleT.forEach { cella ->
-                Column(
-                    modifier = Modifier.weight(1f).height(50.dp).clip(RoundedCornerShape(10.dp)).background(Scheda)
-                        .border(1.dp, Bordo, RoundedCornerShape(10.dp)).padding(horizontal = 8.dp, vertical = 5.dp)
-                ) {
-                    Text(cella.valore, fontSize = 14.sp, fontWeight = FontWeight.Bold,
-                        color = if (cella.etichetta == "risparmiati" && cella.valore != "—") Verde else Color.White)
-                    Text(cella.etichetta, fontSize = 9.sp, color = TestoMuto)
-                }
-            }
+        EtichettaSezioneSalute(if (notte) "TOKEN · NOTTURNO 00:00–06:00" else "TOKEN · ULTIME 24 ORE", notte)
+        Column(gestoFinestra) {
+            SaluteLogic.righeToken(contatori, notte).forEach { r -> RigaKVSalute(r) }
         }
-        // LAVORO
-        Text("LAVORO", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = TestoMuto)
-        val celleL = it.yoghi.control.core.SaluteLogic.celleLavoro(contatori, problemi.size)
-        Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-            celleL.forEach { cella ->
-                Column(
-                    modifier = Modifier.weight(1f).height(50.dp).clip(RoundedCornerShape(10.dp)).background(Scheda)
-                        .border(1.dp, Bordo, RoundedCornerShape(10.dp)).padding(horizontal = 8.dp, vertical = 5.dp)
-                ) {
-                    Text(cella.valore, fontSize = 14.sp, fontWeight = FontWeight.Bold,
-                        color = if (cella.etichetta == "problemi aperti" && problemi.isNotEmpty()) Ambra else Color.White)
-                    Text(cella.etichetta, fontSize = 9.sp, color = TestoMuto)
-                }
-            }
+        EtichettaSezioneSalute(if (notte) "LAVORO · NOTTURNO 00:00–06:00" else "LAVORO · ULTIME 24 ORE", notte)
+        Column(gestoFinestra) {
+            SaluteLogic.righeLavoro(contatori, problemi, notte).forEach { r -> RigaKVSalute(r) }
         }
-        // ASPETTA TE: solo se c'e davvero una richiesta (mockup 83).
-        val attese = approvazioniInAttesa ?: emptyList()
         if (attese.isNotEmpty()) {
-            Text("ASPETTA TE", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = TestoMuto)
-            Column(
-                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp)).background(Scheda)
-                    .border(1.dp, Ambra, RoundedCornerShape(13.dp))
+            EtichettaSezioneSalute("ASPETTA TE", null)
+            Box(
+                Modifier.fillMaxWidth()
+                    .drawBehind { drawRect(Ambra, size = Size(3.dp.toPx(), size.height)) }
                     .clickable { onOpen(Schermata.APPROVAZIONI) }
-                    .padding(horizontal = 12.dp, vertical = 8.dp)
+                    .padding(start = 10.dp, top = 5.dp, bottom = 5.dp),
             ) {
-                Row(verticalAlignment = Alignment.Top) {
-                    Box(Modifier.padding(top = 3.dp).size(11.dp).clip(CircleShape).background(Ambra))
-                    Spacer(Modifier.size(10.dp))
-                    Column(Modifier.weight(1f)) {
+                Column {
+                    Row {
                         Text(
                             if (attese.size == 1) "1 richiesta in attesa" else "${attese.size} richieste in attesa",
-                            fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                        Text(
-                            "${attese.first().titoloCosa} · la trovi in Approvazioni",
-                            fontSize = 11.sp, color = TestoMuto)
+                            fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, color = Color.White,
+                        )
+                        Text(" · VAI ›", fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = Ambra)
                     }
-                    Text("VAI ›", fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = Ambra)
+                    Text(
+                        "${attese.first().titoloCosa} · in Approvazioni",
+                        fontSize = 11.5.sp, color = TestoMuto,
+                    )
                 }
             }
         }
-        // LINEE
-        Text("LINEE", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = TestoMuto)
-        val attive = righeLineeSalute.count { r -> r.stato == LineeLogic.StatoLinea.IN_CORSO }
-        val inAttesa = righeLineeSalute.count { r -> r.stato == LineeLogic.StatoLinea.IN_ATTESA }
-        val scadute = righeLineeSalute.count { r -> r.stato == LineeLogic.StatoLinea.SCADUTA }
-        RigaSalute(
-            fascia = if (lineePresenti) LineeLogic.fasciaHome(righeLineeSalute) else Fascia.GRIGIO,
-            titolo = "Linee di lavoro",
-            dettaglio = if (!lineePresenti) "Lettura non riuscita"
-                else listOfNotNull(
-                    "$attive attive",
-                    if (inAttesa > 0) "$inAttesa in attesa" else null,
-                    if (scadute > 0) "$scadute scadute" else null,
-                ).joinToString(" · "),
-            parola = if (lineePresenti) "$attive/${righeLineeSalute.size}" else "—",
-            onClick = { onOpen(Schermata.LINEE) },
-        )
-        val fasciaProblemi = when {
-            problemi.isEmpty() -> Fascia.VERDE
-            righeLineeSalute.any { r -> r.fascia == Fascia.ROSSO } -> Fascia.ROSSO
-            else -> Fascia.AMBRA
+        EtichettaSezioneSalute("LINEE", null)
+        if (lineePresenti) {
+            val attive = righeLineeSalute.count { it.stato == LineeLogic.StatoLinea.IN_CORSO }
+            RigaLineaSalute(
+                fascia = LineeLogic.fasciaHome(righeLineeSalute),
+                titolo = "Linee di lavoro",
+                dettaglio = LineeLogic.testoSintesi(righeLineeSalute),
+                parola = "$attive/${righeLineeSalute.size}",
+            ) { onOpen(Schermata.LINEE) }
         }
-        RigaSalute(
-            fascia = fasciaProblemi,
-            titolo = "Problemi aperti",
-            dettaglio = if (problemi.isEmpty()) "Nessun problema aperto"
-                else problemi.take(2).joinToString(" · "),
-            parola = problemi.size.toString(),
-            onClick = { onOpen(Schermata.PRESIDI) },
-        )
-        val sintesiMotori = motori?.let { m -> it.yoghi.control.core.EsternoLogic.sintesiMotori(m) }
-        RigaSalute(
-            fascia = sintesiMotori?.first ?: Fascia.GRIGIO,
-            titolo = "Motori esterni",
-            dettaglio = sintesiMotori?.second ?: "Lettura non riuscita",
-            parola = when (sintesiMotori?.first) {
-                Fascia.VERDE -> "OK"
-                Fascia.AMBRA -> "PARZIALE"
-                Fascia.ROSSO -> "CADUTI"
-                else -> "—"
-            },
-            onClick = { onOpen(Schermata.ESTERNO) },
-        )
-        val vistaGen = it.yoghi.control.core.EsternoLogic.vistaGeneratore(generatore)
-        RigaSalute(
-            fascia = vistaGen.fascia,
-            titolo = "Generatore di pacchetti",
-            dettaglio = when {
-                generatore == null -> "Dati non ancora disponibili"
-                generatore.stato == "attivo" ->
-                    "${generatore.pacchettiEmessi} pacchetti emessi · ${generatore.ritorniAccettati} ritorni accettati · ${generatore.ritorniRespinti} respinti"
-                generatore.dettaglio != null -> generatore.dettaglio
-                generatore.stato == "fermo" -> "Fermo"
-                else -> "Non ancora attivo"
-            },
-            parola = when {
-                generatore == null -> "—"
-                generatore.stato == "attivo" -> "ATTIVO"
-                else -> "FERMO"
-            },
-            onClick = { onOpen(Schermata.ESTERNO) },
-        )
-        Text(
-            "Una schermata, niente scorrimento. Se una riga si accende, il tocco porta alla sua schermata.",
-            fontSize = 10.sp, color = TestoMuto, textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth(),
-        )
+        if (problemi.isNotEmpty()) {
+            RigaLineaSalute(
+                fascia = Fascia.AMBRA,
+                titolo = "Problemi aperti",
+                dettaglio = problemi.joinToString(" · "),
+                parola = problemi.size.toString(),
+            ) { onOpen(Schermata.PRESIDI) }
+        }
+        if (motori != null) {
+            val sintesiMotori = it.yoghi.control.core.EsternoLogic.sintesiMotori(motori)
+            RigaLineaSalute(
+                fascia = sintesiMotori.first,
+                titolo = "Motori esterni",
+                dettaglio = sintesiMotori.second,
+                parola = when (sintesiMotori.first) {
+                    Fascia.VERDE -> "OK"
+                    Fascia.AMBRA -> "SATURI"
+                    Fascia.ROSSO -> "CADUTI"
+                    Fascia.GRIGIO -> "—"
+                },
+            ) { onOpen(Schermata.ESTERNO) }
+        }
+        run {
+            val vista = it.yoghi.control.core.EsternoLogic.vistaGeneratore(generatore)
+            RigaLineaSalute(
+                fascia = vista.fascia,
+                titolo = "Generatore di pacchetti",
+                dettaglio = generatore?.dettaglio ?: vista.nota ?: vista.titoloStato,
+                parola = when {
+                    generatore == null -> "—"
+                    generatore.attivo -> "ATTIVO"
+                    else -> "FERMO"
+                },
+            ) { onOpen(Schermata.ESTERNO) }
+        }
+        if (!lineePresenti) {
+            Text("Lettura non riuscita", fontSize = 12.sp, color = TestoMuto)
+        }
     }
 }
 
-/** Riga compatta della sezione LINEE di Salute (mockup 83). */
 @Composable
-private fun RigaSalute(
-    fascia: Fascia,
-    titolo: String,
-    dettaglio: String,
-    parola: String,
-    onClick: () -> Unit,
-) {
-    Column(
-        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp)).background(Scheda)
-            .border(1.dp, Bordo, RoundedCornerShape(13.dp))
-            .clickable { onClick() }
-            .padding(horizontal = 12.dp, vertical = 3.dp)
-    ) {
-        Row(verticalAlignment = Alignment.Top) {
-            Box(Modifier.padding(top = 3.dp).size(11.dp).clip(CircleShape)
-                .background(coloreFascia(fascia)))
-            Spacer(Modifier.size(10.dp))
-            Column(Modifier.weight(1f)) {
-                Text(titolo, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                Text(dettaglio, fontSize = 10.sp, color = TestoMuto, maxLines = 1)
-            }
-            Text(parola, fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = coloreFascia(fascia))
+private fun EtichettaSezioneSalute(testo: String, notte: Boolean?) {
+    Row(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 2.dp)) {
+        Text(testo, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = TestoMuto,
+            modifier = Modifier.weight(1f))
+        if (notte != null) {
+            Text(if (notte) "○ ●" else "● ○", fontSize = 10.sp, color = TestoMuto)
         }
     }
+}
+
+@Composable
+private fun RigaKVSalute(r: SaluteLogic.RigaKV) {
+    Row(
+        Modifier.fillMaxWidth().padding(vertical = 5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(r.etichetta, fontSize = 13.5.sp, color = TestoChiaro, modifier = Modifier.weight(1f))
+        Text(
+            r.valore, fontSize = 13.5.sp, fontWeight = FontWeight.Bold,
+            color = when {
+                r.verde && r.valore != "—" -> Verde
+                r.ambra -> Ambra
+                else -> Color.White
+            },
+        )
+    }
+    Box(Modifier.fillMaxWidth().height(1.dp).background(BordoTenue))
+}
+
+@Composable
+private fun RigaLineaSalute(fascia: Fascia, titolo: String, dettaglio: String, parola: String, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(11.dp).clip(CircleShape).background(coloreFascia(fascia)))
+        Spacer(Modifier.size(9.dp))
+        Column(Modifier.weight(1f)) {
+            Text(titolo, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+            Text(dettaglio, fontSize = 11.5.sp, color = TestoMuto)
+        }
+        Text(parola, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = coloreFascia(fascia))
+    }
+    Box(Modifier.fillMaxWidth().height(1.dp).background(BordoTenue))
 }
 
 @Composable
