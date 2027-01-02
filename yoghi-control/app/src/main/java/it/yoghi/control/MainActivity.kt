@@ -2278,11 +2278,11 @@ private fun SchermataSalute(
     lineePresenti: Boolean,
     motori: List<it.yoghi.control.core.AiEsterna>?,
     generatore: it.yoghi.control.core.GeneratoreStato?,
-    approvazioniInAttesa: List<it.yoghi.control.core.Approvazione>,
+    approvazioniInAttesa: List<it.yoghi.control.core.Approvazione>?,
     lettoAtEpochMs: Long,
     onOpen: (Schermata) -> Unit,
 ) {
-    val attese = approvazioniInAttesa
+    val attese = approvazioniInAttesa ?: emptyList()
     var notte by remember { mutableStateOf(false) }
     var trascina by remember { mutableStateOf(0f) }
     val gestoFinestra = Modifier.pointerInput(Unit) {

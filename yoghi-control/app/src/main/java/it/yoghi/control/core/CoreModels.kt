@@ -191,6 +191,18 @@ data class ContatoriSalute(
     val baselineGiorno: Long?,
     val baselineNota: String?,
     val aggiornatoAtEpochMs: Long?,
+    // Taglio notturno 00:00-06:00 (specifica sede 95, addendum 2027-01-02 08:47).
+    val notteFinestra: String? = null,
+    val interniNotte: Long? = null,
+    val interniNotteChiamate: Int? = null,
+    val esterniNotteRun: Int? = null,
+    val esterniNotteRunOk: Int? = null,
+    val esterniNotteToken: Long? = null,
+    val esterniNotteSenza: Int? = null,
+    val spostatiNotte: Int? = null,
+    val svoltiNotte: Int? = null,
+    val risparmiatiNotte: Long? = null,
+    val risparmiatiNotteMetodo: String? = null,
 )
 
 /**
