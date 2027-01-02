@@ -13,7 +13,9 @@ import android.content.ServiceConnection
 import android.content.pm.PackageInstaller
 import android.content.pm.ServiceInfo
 import android.net.ConnectivityManager
+import android.net.Network
 import android.net.NetworkCapabilities
+import android.net.NetworkRequest
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
@@ -21,6 +23,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONObject
 import java.io.File
+import java.io.FileOutputStream
 import java.security.MessageDigest
 import java.util.concurrent.Executors
 import java.util.zip.ZipFile
@@ -86,6 +89,19 @@ class PollService : Service() {
         // allarme o timer di sistema.
         const val PHONE_GUARD_MUTE_MS = 600_000L
         const val PHONE_GUARD_EVERY_MS = 60_000L
+        // Remote 3.49 (SPEC-349 punto 1a): scarico riprendibile —
+        // budget di orologio dell'intera fase di scarico (~300 s
+        // dal primo tentativo) e attesa rete tra un tentativo e
+        // l'altro (controllo ogni ~3 s, fino a ~30 s, poi il
+        // tentativo parte comunque).
+        const val DOWNLOAD_BUDGET_MS = 300_000L
+        const val DOWNLOAD_NET_WAIT_MS = 30_000L
+        const val DOWNLOAD_NET_POLL_MS = 3_000L
+        // Remote 3.49 (SPEC-349 punto 1b): anti-raffica del
+        // riaggancio da callback di rete — piu' reti che si
+        // annunciano insieme (wifi + dati) non devono forzare
+        // due riconnessioni a pochi istanti di distanza.
+        const val NETWORK_REHOOK_DEBOUNCE_MS = 5_000L
 
         /**
          * Remote 3.44 (SPEC-344): true mentre runInstall e' nella
@@ -128,6 +144,122 @@ class PollService : Service() {
             return ExecResult(false, execText, null, null)
         }
 
+        /** Rete attiva con capacita' internet, letta dal sistema. */
+        private fun hasInternetNetwork(ctx: Context): Boolean = try {
+            val cm = ctx.getSystemService(ConnectivityManager::class.java)
+            val caps = cm?.getNetworkCapabilities(cm.activeNetwork)
+            caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
+        } catch (t: Throwable) {
+            false
+        }
+
+        /**
+         * Remote 3.49 (SPEC-349 punto 1a): attesa della rete tra
+         * un tentativo di scarico e l'altro — controllo ogni
+         * ~3 s fino a ~30 s (o alla scadenza del budget); poi
+         * il tentativo parte comunque: sara' la rete a dire.
+         */
+        private fun waitForNetwork(ctx: Context, deadlineMs: Long) {
+            val waitEnd = minOf(
+                System.currentTimeMillis() + DOWNLOAD_NET_WAIT_MS, deadlineMs
+            )
+            while (System.currentTimeMillis() < waitEnd) {
+                if (hasInternetNetwork(ctx)) return
+                try {
+                    Thread.sleep(DOWNLOAD_NET_POLL_MS)
+                } catch (e: InterruptedException) {
+                    return
+                }
+            }
+        }
+
+        /**
+         * Remote 3.49 (SPEC-349 punto 1a): scarico RIPRENDIBILE
+         * dell'APK in [file]. Prima (fino alla 3.48) era a colpo
+         * singolo: un abort a meta' — cambio rete del telefono,
+         * DNS lato app caduto in serie (finestra vc46,
+         * 2027-01-02: «Software caused connection abort») —
+         * uccideva l'intera installazione. Ora:
+         * - i byte gia' scritti restano in [file] e fanno da
+         *   base di ripresa: dal secondo tentativo la richiesta
+         *   porta Range: bytes=<gia' scritti>-; risposta 206 =
+         *   si appende, risposta 200 = il server ha ignorato il
+         *   Range e si riscrive da zero (troncando);
+         * - si ritenta SOLO su eccezioni di rete/IO e risposte
+         *   interrotte: un codice HTTP dichiarato dal server in
+         *   risposta completa e' un fallimento immediato, come
+         *   oggi (testo storico «download APK fallito: HTTP …»);
+         * - il client OkHttp e' RICOSTRUITO a ogni tentativo
+         *   (la risoluzione DNS riparte fresca); timeout
+         *   invariati (connect 30 s, read 180 s);
+         * - budget di orologio ~300 s dal primo tentativo;
+         *   esaurito, fallimento con l'ultimo errore osservato;
+         * - a ogni ripresa, evento in scatola nera coi byte di
+         *   partenza e il numero del tentativo.
+         * Ritorna null a scarico completato, oppure il testo di
+         * fallimento da passare a failInstall.
+         */
+        private fun downloadWithResume(ctx: Context, url: String, file: File): String? {
+            val deadlineMs = System.currentTimeMillis() + DOWNLOAD_BUDGET_MS
+            var attempt = 0
+            var lastError = "rete non disponibile"
+            while (true) {
+                attempt++
+                if (attempt > 1 && System.currentTimeMillis() >= deadlineMs) {
+                    return "download APK fallito dopo i tentativi di ripresa: $lastError"
+                }
+                val have = if (file.exists()) file.length() else 0L
+                if (attempt > 1) {
+                    Prefs.logEvent(
+                        ctx,
+                        "installazione: scarico ripreso da $have byte (tentativo $attempt)"
+                    )
+                }
+                var httpError: String? = null
+                var completed = false
+                try {
+                    val client = OkHttpClient.Builder()
+                        .connectTimeout(30, TimeUnit.SECONDS)
+                        .readTimeout(180, TimeUnit.SECONDS)
+                        .build()
+                    val reqBuilder = Request.Builder().url(url)
+                    if (have > 0) reqBuilder.header("Range", "bytes=$have-")
+                    client.newCall(reqBuilder.build()).execute().use { resp ->
+                        val body = resp.body
+                        when {
+                            !resp.isSuccessful ->
+                                httpError = "download APK fallito: HTTP " + resp.code
+                            body == null ->
+                                lastError = "download APK: corpo vuoto"
+                            else -> {
+                                // 206 = ripresa accettata: si
+                                // appende. 200 (anche col Range
+                                // chiesto) = corpo intero: si
+                                // riscrive da zero.
+                                val append = have > 0 && resp.code == 206
+                                FileOutputStream(file, append).use { out ->
+                                    body.byteStream().copyTo(out)
+                                }
+                                completed = true
+                            }
+                        }
+                    }
+                } catch (t: Throwable) {
+                    // Eccezione di rete/IO, anche a meta' corpo:
+                    // i byte gia' scritti restano nel file e
+                    // fanno da base per la ripresa.
+                    lastError = "download interrotto: " +
+                        (t.message ?: t.javaClass.simpleName)
+                }
+                if (httpError != null) return httpError
+                if (completed) return null
+                if (System.currentTimeMillis() >= deadlineMs) {
+                    return "download APK fallito dopo i tentativi di ripresa: $lastError"
+                }
+                waitForNetwork(ctx, deadlineMs)
+            }
+        }
+
             fun runInstall(ctx: Context, p: JSONObject): ExecResult {
             val url = p.getString("url")
             // Remote 3.36 (contratto via A con Yoghi Control):
@@ -160,17 +292,13 @@ class PollService : Service() {
             // permesso qui sopra e' istantaneo e senza attese).
             installInFlight = true
             try {
-                val client = OkHttpClient.Builder()
-                    .connectTimeout(30, TimeUnit.SECONDS)
-                    .readTimeout(180, TimeUnit.SECONDS)
-                    .build()
-                client.newCall(Request.Builder().url(url).build()).execute().use { resp ->
-                    if (!resp.isSuccessful) {
-                        return failInstall(ctx, "download APK fallito: HTTP " + resp.code)
-                    }
-                    val body = resp.body
-                        ?: return failInstall(ctx, "download APK: corpo vuoto")
-                    file.outputStream().use { out -> body.byteStream().copyTo(out) }
+                // Remote 3.49 (SPEC-349 punto 1a): lo scarico e'
+                // riprendibile — vedi downloadWithResume. Un suo
+                // fallimento dichiarato passa da failInstall come
+                // ogni altro ritorno anticipato (3.43).
+                val downloadError = downloadWithResume(ctx, url, file)
+                if (downloadError != null) {
+                    return failInstall(ctx, downloadError)
                 }
                 if (file.length() < 100_000) {
                     return failInstall(ctx, "download APK sospetto: solo " + file.length() + " byte")
@@ -311,6 +439,42 @@ class PollService : Service() {
 
     private val running = AtomicBoolean(false)
     private var installReceiverRegistered = false
+    private var networkCallbackRegistered = false
+
+    /** Remote 3.49 (SPEC-349 punto 1b): istante dell'ultimo riaggancio forzato da callback di rete (anti-raffica). */
+    @Volatile
+    private var lastNetworkRehookAt: Long = 0L
+
+    /**
+     * Remote 3.49 (SPEC-349 punto 1b): riaggancio del canale
+     * diretto ai cambi rete. Finora la ripresa da una caduta
+     * aspettava i cicli di timeout/heartbeat (e con DNS in
+     * crisi durava minuti): ora e' il SISTEMA a svegliare —
+     * quando una rete con capacita' internet diventa
+     * disponibile e il WebSocket non e' connesso, la
+     * riconnessione parte subito. Nessun timer nuovo: il
+     * callback e' guidato dal sistema operativo. L'evento
+     * «riaggancio» si scrive SOLO quando il riaggancio scatta
+     * davvero (WS non connesso e fuori dall'anti-raffica),
+     * non a ogni callback. onLost e' sola diagnostica: la
+     * caduta resta registrata anche senza un errore del
+     * socket (coerente con le cadute con contesto, 3.42).
+     */
+    private val networkCallback = object : ConnectivityManager.NetworkCallback() {
+        override fun onAvailable(network: Network) {
+            val ws = wsRelay ?: return
+            if (ws.connected) return
+            val now = System.currentTimeMillis()
+            if (now - lastNetworkRehookAt < NETWORK_REHOOK_DEBOUNCE_MS) return
+            lastNetworkRehookAt = now
+            ws.forceReconnect()
+            Prefs.logEvent(this@PollService, "rete disponibile: riaggancio canale diretto")
+        }
+
+        override fun onLost(network: Network) {
+            Prefs.logEvent(this@PollService, "rete persa")
+        }
+    }
     private val worker = Executors.newSingleThreadExecutor()
     private var wakeLock: PowerManager.WakeLock? = null
     private var screenWakeLock: PowerManager.WakeLock? = null
@@ -433,6 +597,24 @@ class PollService : Service() {
                 registerReceiver(rcv, filter)
             }
         }
+        // Remote 3.49 (SPEC-349 punto 1b): callback di rete per
+        // il riaggancio immediato del canale diretto ai cambi
+        // rete. Registrato una volta sola (onStartCommand puo'
+        // ripetersi coi riavvii START_STICKY), deregistrato in
+        // onDestroy. Se la registrazione fallisce resta il
+        // riaggancio a heartbeat (3.12): niente di peggio.
+        if (!networkCallbackRegistered) {
+            networkCallbackRegistered = true
+            try {
+                val cm = getSystemService(ConnectivityManager::class.java)
+                val netReq = NetworkRequest.Builder()
+                    .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                    .build()
+                cm?.registerNetworkCallback(netReq, networkCallback)
+            } catch (t: Throwable) {
+                networkCallbackRegistered = false
+            }
+        }
         WatchdogAlarm.schedule(this)
         // Remote 3.42: un'ancora di sessione rimasta da un
         // processo morto non deve sopravvivere al riavvio — in
@@ -467,6 +649,17 @@ class PollService : Service() {
         if (instance === this) instance = null
         running.set(false)
         isRunning = false
+        // Remote 3.49 (SPEC-349 punto 1b): il callback di rete
+        // vive col servizio — alla fermata si deregistra.
+        if (networkCallbackRegistered) {
+            networkCallbackRegistered = false
+            try {
+                getSystemService(ConnectivityManager::class.java)
+                    ?.unregisterNetworkCallback(networkCallback)
+            } catch (t: Throwable) {
+                // deregistrazione best-effort
+            }
+        }
         wsRelay?.close()
         wsRelay = null
         releaseWakeLock()
@@ -1058,6 +1251,10 @@ class PollService : Service() {
         // solo per: catture (grazia), consensi/azione richiesta
         // (gate qui sopra), presa di controllo di Nicola, e la sua
         // SBIRCIATA (tocco breve sulla pillola: peekUntilMs, 10 s).
+        // Remote 3.49 (SPEC-349 punto 2): la sbirciata e' un
+        // interruttore (peekOn), non piu' una scadenza — il nero
+        // resta sollevato finche' un secondo tocco non lo
+        // riabbassa: la condizione e' !peekOn, niente orologi.
         val darkWant = want == "FULL" && sessionActive && !userTookControl &&
             !InstallBridge.pendingUserAction &&
             Prefs.actionText(this).isEmpty() &&
@@ -1065,7 +1262,7 @@ class PollService : Service() {
             DeviceStatus.isScreenOn(this) &&
             (svc.darkLatched || now - lastRealCommandAt > DARK_IDLE_MS) &&
             now > svc.darkHoldUntilMs &&
-            now > svc.peekUntilMs
+            !svc.peekOn
         if (darkWant != svc.darkMode) {
             val ok = svc.applyDarkMode(darkWant)
             Prefs.logEvent(
@@ -2029,6 +2226,11 @@ class PollService : Service() {
         // Remote 3.21: Display spento (impostazione e stato vivo).
         o.put("dark_screen_enabled", Prefs.isDarkScreenEnabled(this))
         o.put("dark_mode", RemoteAccessibilityService.instance?.darkMode ?: false)
+        // Remote 3.49 (SPEC-349 punto 2): interruttore della
+        // sbirciata — true = nero sollevato dal tocco, stabile
+        // finche' un secondo tocco non lo riabbassa (provabilita'
+        // della bolla senza foto).
+        o.put("peek_on", RemoteAccessibilityService.instance?.peekOn ?: false)
         // Remote 3.47: sblocco sviluppatore via ponte — richiesta
         // in attesa di decisione ({request_id, age_s} o null) e
         // concessione viva non consumata. Le letture applicano la

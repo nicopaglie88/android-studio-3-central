@@ -44,8 +44,9 @@ class RemoteAccessibilityService : AccessibilityService() {
         @Volatile
         var instance: RemoteAccessibilityService? = null
 
-        // Durata della sbirciata sulla pillola (Remote 3.28).
-        const val PEEK_MS = 10_000L
+        // Remote 3.49 (SPEC-349 punto 2): la sbirciata NON ha
+        // piu' durata — PEEK_MS (Remote 3.28, 10 s) e' rimossa:
+        // il tocco sulla pillola e' un interruttore (vedi peekOn).
 
         // Pressione minima sulla pillola di attesa «Telefono
         // pronto» (Remote 3.39, Nicola 2026-12-31 10:39): sotto
@@ -264,15 +265,22 @@ class RemoteAccessibilityService : AccessibilityService() {
     // fine sessione (darkLatched): i comandi dell'operatore NON lo
     // sollevano piu' — sotto il nero il lavoro continua identico
     // (canale accessibilita'), si solleva solo per le catture
-    // (grazia), per i consensi e per la sbirciata. La SBIRCIATA:
-    // tocco breve di Nicola sulla pillola -> peekUntilMs = ora +
-    // PEEK_MS, il nero si solleva per 10 s e poi torna da solo;
-    // NON e' un'uscita (le uscite restano pressione 3 s e swipe).
+    // (grazia), per i consensi e per la sbirciata.
+    // --- Remote 3.49 (SPEC-349 punto 2, Nicola 2027-01-02): la
+    // SBIRCIATA diventa un INTERRUTTORE — tocco breve sulla
+    // pillola: peekOn=true e il nero resta sollevato STABILE,
+    // senza timer; secondo tocco: peekOn=false e il nero torna.
+    // Prima (3.28) era peekUntilMs = ora + PEEK_MS: 10 s e
+    // ritorno automatico — meccanismo rimosso su parola di
+    // Nicola («non rendere piu' lo schermo visibile solo per
+    // 10 secondi ma libero sempre... ritornasse nero solo ad
+    // un altro tap della bolla»). NON e' un'uscita (le uscite
+    // restano pressione 3 s e swipe).
     @Volatile
     var darkLatched: Boolean = false
 
     @Volatile
-    var peekUntilMs: Long = 0L
+    var peekOn: Boolean = false
 
     private var blockRoot: FrameLayout? = null
     private var blockFrameView: View? = null
@@ -367,7 +375,9 @@ class RemoteAccessibilityService : AccessibilityService() {
         consentPassthrough = false
         darkMode = false
         darkLatched = false
-        peekUntilMs = 0L
+        // Remote 3.49 (SPEC-349 punto 2): l'interruttore della
+        // sbirciata si spegne con gli altri stati del nero.
+        peekOn = false
         darkShiftTicks = 0
     }
 
@@ -695,19 +705,34 @@ class RemoteAccessibilityService : AccessibilityService() {
     }
 
     /**
-     * Sbirciata (Remote 3.28): a Display spento, un tocco breve
-     * sulla pillola solleva il nero per PEEK_MS (10 s) e poi il
-     * nero torna da solo — chi guarda vede cosa succede e se
-     * Yoghi sta lavorando, senza uscire dalla sessione. Fuori
-     * dal nero non fa nulla. Registrata in scatola nera con
-     * etichetta neutra (Remote 3.37): anche la sbirciata puo'
-     * scattare per un tocco iniettato o di sistema, non solo
-     * per un dito di Nicola.
+     * Sbirciata a INTERRUTTORE (Remote 3.49, SPEC-349 punto 2;
+     * prima Remote 3.28: sollevamento a tempo, 10 s). A Display
+     * spento, un tocco breve sulla pillola COMMUTA il nero: se
+     * e' giu' lo solleva e resta sollevato STABILE, senza timer
+     * — chi guarda vede cosa succede e se Yoghi sta lavorando,
+     * senza uscire dalla sessione; un secondo tocco lo
+     * riabbassa. Fuori dal nero non fa nulla. Registrata in
+     * scatola nera con etichetta neutra (Remote 3.37): anche la
+     * sbirciata puo' scattare per un tocco iniettato o di
+     * sistema, non solo per un dito di Nicola — il click remoto
+     * (ACTION_CLICK) richiama lo stesso listener e commuta
+     * come il dito.
      */
     fun requestPeek() {
-        if (!darkMode) return
-        peekUntilMs = System.currentTimeMillis() + PEEK_MS
-        Prefs.logEvent(this, "sbirciata: nero sollevato per 10 s")
+        // Remote 3.49: a sbirciata accesa il velo e' gia'
+        // sollevato e darkMode e' false (la riconciliazione ha
+        // applicato il velo trasparente) — il secondo tocco
+        // deve poter riabbassare: si agisce se il nero e'
+        // attivo OPPURE l'interruttore e' acceso. Fuori da
+        // entrambi (nessun nero in questa sessione) resta
+        // senza effetto, come oggi.
+        if (!darkMode && !peekOn) return
+        peekOn = !peekOn
+        Prefs.logEvent(
+            this,
+            if (peekOn) "sbirciata: nero sollevato dal tocco (visibile stabile)"
+            else "sbirciata: nero riabbassato dal tocco"
+        )
     }
 
     /**
