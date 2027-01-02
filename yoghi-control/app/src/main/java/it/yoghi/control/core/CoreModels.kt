@@ -203,6 +203,15 @@ data class ContatoriSalute(
     val svoltiNotte: Int? = null,
     val risparmiatiNotte: Long? = null,
     val risparmiatiNotteMetodo: String? = null,
+    // «Di cui» a pagamento (richiesta di Nicola 2027-01-02 10:47):
+    // equivalente contati della quota pagata e del risparmio sul lato
+    // pagato; definizioni e conversione della sede 95. null = ND:
+    // le righe «di cui» non compaiono (mai zero inventato).
+    val pagatiGiorno: Long? = null,
+    val risparmiatiPagatiGiorno: Long? = null,
+    val pagatiMetodo: String? = null,
+    val nottePagati: Long? = null,
+    val notteRisparmiatiPagati: Long? = null,
 )
 
 /**

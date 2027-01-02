@@ -112,20 +112,49 @@ object SaluteLogic {
     // Righe piatte del mockup 84/85 (layout essenziale approvato):
     // etichetta a sinistra, valore a destra; verde solo per i risparmiati.
     data class RigaKV(val etichetta: String, val valore: String, val verde: Boolean = false,
-                      val ambra: Boolean = false)
+                      val ambra: Boolean = false, val piccola: Boolean = false)
 
-    fun righeToken(c: ContatoriSalute?, notte: Boolean): List<RigaKV> =
-        if (!notte) listOf(
-            RigaKV("Usati da Yoghi", compatta(c?.tokenInterniGiorno)),
-            RigaKV("Usati all'esterno", compatta(c?.esterniToken)),
-            RigaKV("Risparmiati", compatta(c?.risparmiatiGiorno), verde = true),
-            RigaKV("Totale", compatta(totale(c))),
+    /** Numero intero esatto, separatore migliaia italiano. */
+    fun esatto(v: Long?): String {
+        if (v == null) return "—"
+        return DecimalFormat("#,##0", DecimalFormatSymbols(Locale.ITALIAN)).format(v)
+    }
+
+    /**
+     * Valore token in riga (parola di Nicola 2027-01-02 10:47: «il
+     * numero corretto se ci sta»): esatto finche la forma intera sta
+     * in riga (<= 13 caratteri, la scala attuale dei miliardi);
+     * oltre, forma compatta e l'esatto resta nella vista sviluppatore.
+     */
+    fun valoreToken(v: Long?): String {
+        if (v == null) return "—"
+        val e = esatto(v)
+        return if (e.length <= 13) e else compatta(v)
+    }
+
+    fun righeToken(c: ContatoriSalute?, notte: Boolean): List<RigaKV> {
+        val base = if (!notte) listOf(
+            RigaKV("Usati da Yoghi", valoreToken(c?.tokenInterniGiorno)),
+            RigaKV("Usati all'esterno", valoreToken(c?.esterniToken)),
+            RigaKV("Risparmiati", valoreToken(c?.risparmiatiGiorno), verde = true),
+            RigaKV("Totale", valoreToken(totale(c))),
         ) else listOf(
-            RigaKV("Usati da Yoghi", compatta(c?.interniNotte)),
-            RigaKV("Usati all'esterno", compatta(c?.esterniNotteToken)),
-            RigaKV("Risparmiati", compatta(c?.risparmiatiNotte), verde = true),
-            RigaKV("Totale", compatta(totaleNotte(c))),
+            RigaKV("Usati da Yoghi", valoreToken(c?.interniNotte)),
+            RigaKV("Usati all'esterno", valoreToken(c?.esterniNotteToken)),
+            RigaKV("Risparmiati", valoreToken(c?.risparmiatiNotte), verde = true),
+            RigaKV("Totale", valoreToken(totaleNotte(c))),
         )
+        // Righe «di cui» (richiesta di Nicola 2027-01-02 10:47): solo
+        // se la fonte le pubblica; assenti = omesse, mai inventate.
+        val pagati = if (notte) c?.nottePagati else c?.pagatiGiorno
+        val rispPagati = if (notte) c?.notteRisparmiatiPagati else c?.risparmiatiPagatiGiorno
+        return base + listOfNotNull(
+            pagati?.let { RigaKV("di cui a pagamento", valoreToken(it), piccola = true) },
+            rispPagati?.let {
+                RigaKV("di cui risparmiati a pagamento", valoreToken(it), verde = true, piccola = true)
+            },
+        )
+    }
 
     fun totaleNotte(c: ContatoriSalute?): Long? {
         val i = c?.interniNotte ?: return null

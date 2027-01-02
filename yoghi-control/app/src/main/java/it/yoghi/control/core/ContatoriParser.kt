@@ -63,6 +63,11 @@ object ContatoriParser {
             svoltiNotte = nSvolti?.let { intONull(it, "chiusure") },
             risparmiatiNotte = nRisp?.let { longONull(it, "token") },
             risparmiatiNotteMetodo = nRisp?.let { testoONull(it, "metodo") },
+            pagatiGiorno = longONull(v, "token_pagati_giorno"),
+            risparmiatiPagatiGiorno = longONull(v, "token_risparmiati_pagati_giorno"),
+            pagatiMetodo = testoONull(v, "pagati_metodo"),
+            nottePagati = notte?.let { longONull(it, "token_pagati_notte") },
+            notteRisparmiatiPagati = notte?.let { longONull(it, "token_risparmiati_pagati_notte") },
         )
     }
 }

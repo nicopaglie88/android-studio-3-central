@@ -221,6 +221,10 @@ object DevLogic {
                 if (c.misureAdottate.isEmpty()) "nessuna" else c.misureAdottate.joinToString { "${it.first} ${n(it.second)}" }),
             RigaDev("Baseline / giorno", c.baselineGiorno?.let { n(it) } ?: "ND — ${c.baselineNota ?: "finestra non congelata"}"),
             RigaDev("Contatori aggiornati alle", istante(c.aggiornatoAtEpochMs)),
+            RigaDev("Di cui a pagamento (giornata)", "${n(c.pagatiGiorno)} · ${c.pagatiMetodo ?: "metodo ND"}"),
+            RigaDev("Di cui risparmiati a pagamento (giornata)", n(c.risparmiatiPagatiGiorno)),
+            RigaDev("Di cui a pagamento (notte)", n(c.nottePagati)),
+            RigaDev("Di cui risparmiati a pagamento (notte)", n(c.notteRisparmiatiPagati)),
         )
     }
 

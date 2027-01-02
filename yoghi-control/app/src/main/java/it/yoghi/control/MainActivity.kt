@@ -2402,12 +2402,17 @@ private fun EtichettaSezioneSalute(testo: String, notte: Boolean?) {
 @Composable
 private fun RigaKVSalute(r: SaluteLogic.RigaKV) {
     Row(
-        Modifier.fillMaxWidth().padding(vertical = 2.5.dp),
+        Modifier.fillMaxWidth().padding(vertical = if (r.piccola) 1.5.dp else 2.5.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(r.etichetta, fontSize = 11.5.sp, color = TestoChiaro, modifier = Modifier.weight(1f))
         Text(
-            r.valore, fontSize = 11.5.sp, fontWeight = FontWeight.Bold,
+            r.etichetta, fontSize = if (r.piccola) 10.5.sp else 11.5.sp,
+            color = if (r.piccola) TestoMuto else TestoChiaro,
+            modifier = Modifier.weight(1f), maxLines = 1,
+        )
+        Text(
+            r.valore, fontSize = if (r.piccola) 11.sp else 11.5.sp, fontWeight = FontWeight.Bold,
+            maxLines = 1,
             color = when {
                 r.verde && r.valore != "—" -> Verde
                 r.ambra -> Ambra
