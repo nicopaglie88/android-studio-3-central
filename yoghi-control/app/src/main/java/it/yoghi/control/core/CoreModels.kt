@@ -206,6 +206,23 @@ data class ContatoriSalute(
     // Blocco «pagato» (richiesta di Nicola 2027-01-02 10:47): forma
     // della fonte sede 95, oggetto annidato nella sezione contatori.
     val pagato: PagatoSalute? = null,
+    // Taglio ORARIO (richiesta di Nicola 2027-01-02 12:41, mockup 86):
+    // ora in corso, parziale e timbrata alla fonte (sede 95).
+    val oraFinestra: String? = null,
+    val interniOra: Long? = null,
+    val interniOraChiamate: Int? = null,
+    val interniOraCompilatoAtEpochMs: Long? = null,
+    val esterniOraRun: Int? = null,
+    val esterniOraRunOk: Int? = null,
+    val esterniOraToken: Long? = null,
+    val esterniOraSenza: Int? = null,
+    val spostatiOra: Int? = null,
+    val svoltiOra: Int? = null,
+    val risparmiatiOra: Long? = null,
+    val risparmiatiOraMetodo: String? = null,
+    /** ND alla fonte (null): nessuna misura oraria del pagato esiste. */
+    val pagatiOra: Long? = null,
+    val risparmiatiPagatiOra: Long? = null,
 )
 
 /**

@@ -2306,17 +2306,24 @@ private fun SchermataSalute(
     onOpen: (Schermata) -> Unit,
 ) {
     val attese = approvazioniInAttesa ?: emptyList()
-    var notte by remember { mutableStateOf(false) }
+    // Tre finestre (mockup 86): 0 ORARIO - 1 GIORNO (base) - 2 NOTTE.
+    // Swipe LINEARE: dito a sinistra = finestra dopo, a destra =
+    // finestra prima, alle estremita il gesto si ferma; il puntino
+    // pieno si sposta nella direzione del dito.
+    var finestra by remember { mutableStateOf(1) }
     var trascina by remember { mutableStateOf(0f) }
     val gestoFinestra = Modifier.pointerInput(Unit) {
         detectHorizontalDragGestures(
             onDragStart = { trascina = 0f },
             onDragEnd = {
-                if (trascina < -60f) notte = true
-                if (trascina > 60f) notte = false
+                if (trascina < -60f && finestra < 2) finestra++
+                if (trascina > 60f && finestra > 0) finestra--
             },
         ) { _, quantita -> trascina += quantita }
     }
+    val finSalute = SaluteLogic.Finestra.values()[finestra]
+    val puntini = when (finestra) { 0 -> "\u25CF \u25CB \u25CB"; 2 -> "\u25CB \u25CB \u25CF"; else -> "\u25CB \u25CF \u25CB" }
+    val oreOra = SaluteLogic.oreFinestraOra(contatori)
     Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text("Salute del sistema", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color.White,
@@ -2335,13 +2342,21 @@ private fun SchermataSalute(
             Text(sintesi.titolo, fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = Color.White)
             Text(" · ${sintesi.dettaglio}", fontSize = 11.sp, color = TestoMuto)
         }
-        EtichettaSezioneSalute(if (notte) "TOKEN · NOTTURNO 00:00–06:00" else "TOKEN · ULTIME 24 ORE", notte)
+        EtichettaSezioneSalute(when (finSalute) {
+            SaluteLogic.Finestra.ORA -> "TOKEN · ORA IN CORSO" + (oreOra?.let { " $it" } ?: "")
+            SaluteLogic.Finestra.NOTTE -> "TOKEN · NOTTURNO 00:00–06:00"
+            SaluteLogic.Finestra.GIORNO -> "TOKEN · ULTIME 24 ORE"
+        }, puntini)
         Column(gestoFinestra) {
-            SaluteLogic.righeToken(contatori, notte).forEach { r -> RigaKVSalute(r) }
+            SaluteLogic.righeToken(contatori, finSalute).forEach { r -> RigaKVSalute(r) }
         }
-        EtichettaSezioneSalute(if (notte) "LAVORO · NOTTURNO 00:00–06:00" else "LAVORO · ULTIME 24 ORE", notte)
+        EtichettaSezioneSalute(when (finSalute) {
+            SaluteLogic.Finestra.ORA -> "LAVORO · ORA IN CORSO" + (oreOra?.let { " $it" } ?: "")
+            SaluteLogic.Finestra.NOTTE -> "LAVORO · NOTTURNO 00:00–06:00"
+            SaluteLogic.Finestra.GIORNO -> "LAVORO · ULTIME 24 ORE"
+        }, puntini)
         Column(gestoFinestra) {
-            SaluteLogic.righeLavoro(contatori, problemi, notte).forEach { r -> RigaKVSalute(r) }
+            SaluteLogic.righeLavoro(contatori, problemi, finSalute).forEach { r -> RigaKVSalute(r) }
         }
         if (attese.isNotEmpty()) {
             EtichettaSezioneSalute("ASPETTA TE", null)
@@ -2413,12 +2428,12 @@ private fun SchermataSalute(
 }
 
 @Composable
-private fun EtichettaSezioneSalute(testo: String, notte: Boolean?) {
+private fun EtichettaSezioneSalute(testo: String, puntini: String?) {
     Row(Modifier.fillMaxWidth().padding(top = 5.dp, bottom = 1.dp)) {
         Text(testo, fontSize = 9.5.sp, fontWeight = FontWeight.Bold, color = TestoMuto,
             modifier = Modifier.weight(1f))
-        if (notte != null) {
-            Text(if (notte) "○ ●" else "● ○", fontSize = 10.sp, color = TestoMuto)
+        if (puntini != null) {
+            Text(puntini, fontSize = 10.sp, color = TestoMuto)
         }
     }
 }

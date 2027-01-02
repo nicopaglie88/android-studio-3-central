@@ -86,6 +86,10 @@ object ContatoriParser {
                 misure += id to m.optLong("tasso_token_giorno", 0L)
             }
         }
+        val ora = v.optJSONObject("ora")
+        val oEst = ora?.optJSONObject("token_esterni_ora")
+        val oSvolti = ora?.optJSONObject("incarichi_svolti_ora")
+        val oRisp = ora?.optJSONObject("token_risparmiati_ora")
         val notte = v.optJSONObject("notte")
         val nEst = notte?.optJSONObject("token_esterni_notte")
         val nSvolti = notte?.optJSONObject("incarichi_svolti_notte")
@@ -119,6 +123,22 @@ object ContatoriParser {
             risparmiatiNotte = nRisp?.let { longONull(it, "token") },
             risparmiatiNotteMetodo = nRisp?.let { testoONull(it, "metodo") },
             pagato = parsePagato(v, notte),
+            oraFinestra = ora?.let { testoONull(it, "finestra") },
+            interniOra = ora?.let { longONull(it, "token_interni_ora") },
+            interniOraChiamate = ora?.let { intONull(it, "token_interni_ora_chiamate") },
+            interniOraCompilatoAtEpochMs = ora?.let { testoONull(it, "interni_compilato_at") }
+                ?.let { SediParser.parseIso(it) },
+            esterniOraRun = oEst?.let { intONull(it, "run") },
+            esterniOraRunOk = oEst?.let { intONull(it, "run_ok") },
+            esterniOraToken = oEst?.let { longONull(it, "token_riportati") },
+            esterniOraSenza = oEst?.let { intONull(it, "run_senza_conteggio") },
+            spostatiOra = ora?.let { intONull(it, "incarichi_spostati_esterno_ora") },
+            svoltiOra = oSvolti?.let { intONull(it, "chiusure") }
+                ?: ora?.let { intONull(it, "incarichi_svolti_ora") },
+            risparmiatiOra = oRisp?.let { longONull(it, "token") },
+            risparmiatiOraMetodo = oRisp?.let { testoONull(it, "metodo") },
+            pagatiOra = ora?.let { longONull(it, "token_pagati_ora") },
+            risparmiatiPagatiOra = ora?.let { longONull(it, "token_risparmiati_pagati_ora") },
         )
     }
 }

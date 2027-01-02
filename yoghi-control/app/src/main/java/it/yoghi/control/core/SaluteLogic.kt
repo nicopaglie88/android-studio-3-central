@@ -132,18 +132,49 @@ object SaluteLogic {
         return if (e.length <= 13) e else compatta(v)
     }
 
-    fun righeToken(c: ContatoriSalute?, notte: Boolean): List<RigaKV> {
-        val base = if (!notte) listOf(
-            RigaKV("Usati da Yoghi", valoreToken(c?.tokenInterniGiorno)),
-            RigaKV("Usati all'esterno", valoreToken(c?.esterniToken)),
-            RigaKV("Risparmiati", valoreToken(c?.risparmiatiGiorno), verde = true),
-            RigaKV("Totale", valoreToken(totale(c))),
-        ) else listOf(
-            RigaKV("Usati da Yoghi", valoreToken(c?.interniNotte)),
-            RigaKV("Usati all'esterno", valoreToken(c?.esterniNotteToken)),
-            RigaKV("Risparmiati", valoreToken(c?.risparmiatiNotte), verde = true),
-            RigaKV("Totale", valoreToken(totaleNotte(c))),
-        )
+    /** Finestre della schermata (mockup 86, chat 4): ordine in fila
+     *  ORARIO - 24 ORE - NOTTURNO, base al centro. */
+    enum class Finestra { ORA, GIORNO, NOTTE }
+
+    fun totaleOra(c: ContatoriSalute?): Long? {
+        val i = c?.interniOra ?: return null
+        val e = c.esterniOraToken ?: return null
+        return i + e
+    }
+
+    /** Orario della finestra ora dalla stringa della fonte
+     *  («2027-01-02 12:00-13:00 Europe/Rome» -> «12:00-13:00» con
+     *  trattino lungo); null se la forma non e quella attesa. */
+    fun oreFinestraOra(c: ContatoriSalute?): String? {
+        val f = c?.oraFinestra ?: return null
+        val parti = f.split(" ")
+        if (parti.size < 2) return null
+        val seg = parti[1].split("-")
+        if (seg.size != 2) return null
+        return seg[0] + "\u2013" + seg[1]
+    }
+
+    fun righeToken(c: ContatoriSalute?, finestra: Finestra): List<RigaKV> {
+        val base = when (finestra) {
+            Finestra.GIORNO -> listOf(
+                RigaKV("Usati da Yoghi", valoreToken(c?.tokenInterniGiorno)),
+                RigaKV("Usati all'esterno", valoreToken(c?.esterniToken)),
+                RigaKV("Risparmiati", valoreToken(c?.risparmiatiGiorno), verde = true),
+                RigaKV("Totale", valoreToken(totale(c))),
+            )
+            Finestra.NOTTE -> listOf(
+                RigaKV("Usati da Yoghi", valoreToken(c?.interniNotte)),
+                RigaKV("Usati all'esterno", valoreToken(c?.esterniNotteToken)),
+                RigaKV("Risparmiati", valoreToken(c?.risparmiatiNotte), verde = true),
+                RigaKV("Totale", valoreToken(totaleNotte(c))),
+            )
+            Finestra.ORA -> listOf(
+                RigaKV("Usati da Yoghi", valoreToken(c?.interniOra)),
+                RigaKV("Usati all'esterno", valoreToken(c?.esterniOraToken)),
+                RigaKV("Risparmiati", valoreToken(c?.risparmiatiOra), verde = true),
+                RigaKV("Totale", valoreToken(totaleOra(c))),
+            )
+        }
         // Righe «di cui» (richiesta di Nicola 2027-01-02 10:47): solo
         // se la fonte le pubblica; assenti = omesse, mai inventate.
         // Resa B (decisione principale 2027-01-02): il «di cui a
@@ -155,11 +186,15 @@ object SaluteLogic {
         // pubblica il valore in contati della finestra, quello
         // prende il posto dei punti. Notte: solo i contati, se ci sono.
         val pag = c?.pagato
-        val pagatiContati = if (notte) pag?.pagatiNotte else pag?.pagatiGiorno
+        val pagatiContati = when (finestra) {
+            Finestra.NOTTE -> pag?.pagatiNotte
+            Finestra.GIORNO -> pag?.pagatiGiorno
+            Finestra.ORA -> c?.pagatiOra
+        }
         val rigaPagati: RigaKV? = when {
             pagatiContati != null ->
                 RigaKV("di cui a pagamento", valoreToken(pagatiContati), piccola = true)
-            !notte && pag != null && (pag.puntiSettimana != null || pag.quotaPct != null) ->
+            finestra == Finestra.GIORNO && pag != null && (pag.puntiSettimana != null || pag.quotaPct != null) ->
                 RigaKV(
                     "di cui a pagamento",
                     listOfNotNull(
@@ -170,7 +205,11 @@ object SaluteLogic {
                 )
             else -> null
         }
-        val rispPagati = if (notte) pag?.risparmiatiPagatiNotte else pag?.risparmiatiPagatiGiorno
+        val rispPagati = when (finestra) {
+            Finestra.NOTTE -> pag?.risparmiatiPagatiNotte
+            Finestra.GIORNO -> pag?.risparmiatiPagatiGiorno
+            Finestra.ORA -> c?.risparmiatiPagatiOra
+        }
         return base + listOfNotNull(
             rigaPagati,
             rispPagati?.let {
@@ -185,18 +224,28 @@ object SaluteLogic {
         return i + e
     }
 
-    fun righeLavoro(c: ContatoriSalute?, problemi: List<String>, notte: Boolean): List<RigaKV> =
-        if (!notte) listOf(
-            RigaKV("Incarichi spostati all'esterno", c?.spostatiEsterno24h?.toString() ?: "—"),
-            RigaKV("Incarichi svolti", c?.svolti24h?.toString() ?: "—"),
-            RigaKV("Problemi aperti", problemi.size.toString(), ambra = problemi.isNotEmpty()),
-        ) else listOf(
-            RigaKV("Incarichi spostati all'esterno", c?.spostatiNotte?.toString() ?: "—"),
-            RigaKV("Incarichi svolti", c?.svoltiNotte?.toString() ?: "—"),
-            // Problemi aperti: snapshot attuale in entrambe le finestre
-            // (specifica sede 95, addendum 2027-01-02 08:47).
-            RigaKV("Problemi aperti", problemi.size.toString(), ambra = problemi.isNotEmpty()),
-        )
+    fun righeLavoro(c: ContatoriSalute?, problemi: List<String>, finestra: Finestra): List<RigaKV> {
+        // Problemi aperti: snapshot attuale in OGNI finestra
+        // (specifica sede 95, addendum 2027-01-02 08:47).
+        val problemiRiga = RigaKV("Problemi aperti", problemi.size.toString(), ambra = problemi.isNotEmpty())
+        return when (finestra) {
+            Finestra.GIORNO -> listOf(
+                RigaKV("Incarichi spostati all'esterno", c?.spostatiEsterno24h?.toString() ?: "—"),
+                RigaKV("Incarichi svolti", c?.svolti24h?.toString() ?: "—"),
+                problemiRiga,
+            )
+            Finestra.NOTTE -> listOf(
+                RigaKV("Incarichi spostati all'esterno", c?.spostatiNotte?.toString() ?: "—"),
+                RigaKV("Incarichi svolti", c?.svoltiNotte?.toString() ?: "—"),
+                problemiRiga,
+            )
+            Finestra.ORA -> listOf(
+                RigaKV("Incarichi spostati all'esterno", c?.spostatiOra?.toString() ?: "—"),
+                RigaKV("Incarichi svolti", c?.svoltiOra?.toString() ?: "—"),
+                problemiRiga,
+            )
+        }
+    }
 
     fun celleLavoro(c: ContatoriSalute?, numeroProblemi: Int): List<Cella> = listOf(
         Cella(c?.spostatiEsterno24h?.toString() ?: "—", "spostati all'esterno", Fascia.GRIGIO),
