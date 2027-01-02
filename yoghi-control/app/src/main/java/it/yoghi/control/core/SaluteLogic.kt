@@ -146,10 +146,33 @@ object SaluteLogic {
         )
         // Righe «di cui» (richiesta di Nicola 2027-01-02 10:47): solo
         // se la fonte le pubblica; assenti = omesse, mai inventate.
-        val pagati = if (notte) c?.nottePagati else c?.pagatiGiorno
-        val rispPagati = if (notte) c?.notteRisparmiatiPagati else c?.risparmiatiPagatiGiorno
+        // Resa B (decisione principale 2027-01-02): il «di cui a
+        // pagamento» mostra i PUNTI QUOTA veri della settimana («25
+        // punti · 25% sett.») — unita reale di cio che Nicola paga,
+        // nessuna finestra mescolata e nessuna banda nella vista
+        // semplice (banda e metodo in vista sviluppatore). La riga
+        // punti vive solo nella finestra 24 h; se un domani la fonte
+        // pubblica il valore in contati della finestra, quello
+        // prende il posto dei punti. Notte: solo i contati, se ci sono.
+        val pag = c?.pagato
+        val pagatiContati = if (notte) pag?.pagatiNotte else pag?.pagatiGiorno
+        val rigaPagati: RigaKV? = when {
+            pagatiContati != null ->
+                RigaKV("di cui a pagamento", valoreToken(pagatiContati), piccola = true)
+            !notte && pag != null && (pag.puntiSettimana != null || pag.quotaPct != null) ->
+                RigaKV(
+                    "di cui a pagamento",
+                    listOfNotNull(
+                        pag.puntiSettimana?.let { "$it punti" },
+                        pag.quotaPct?.let { "$it% sett." },
+                    ).joinToString(" · "),
+                    piccola = true,
+                )
+            else -> null
+        }
+        val rispPagati = if (notte) pag?.risparmiatiPagatiNotte else pag?.risparmiatiPagatiGiorno
         return base + listOfNotNull(
-            pagati?.let { RigaKV("di cui a pagamento", valoreToken(it), piccola = true) },
+            rigaPagati,
             rispPagati?.let {
                 RigaKV("di cui risparmiati a pagamento", valoreToken(it), verde = true, piccola = true)
             },

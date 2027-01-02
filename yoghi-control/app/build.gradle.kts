@@ -9,8 +9,8 @@ android {
         applicationId = "it.yoghi.control"
         minSdk = 30
         targetSdk = 36
-        versionCode = 48
-        versionName = "0.48"
+        versionCode = 49
+        versionName = "0.49"
     }
     signingConfigs {
         create("yoghi") {

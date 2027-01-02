@@ -18,6 +18,53 @@ object ContatoriParser {
     private fun testoONull(v: JSONObject, chiave: String): String? =
         v.optString(chiave).takeIf { it.isNotBlank() && !it.equals("null", ignoreCase = true) }
 
+    private fun doubleONull(v: JSONObject, chiave: String): Double? =
+        if (v.has(chiave) && !v.isNull(chiave)) v.optDouble(chiave, Double.NaN)
+            .takeIf { !it.isNaN() } else null
+
+    /** Blocco `pagato` della sezione (forma della fonte sede 95). */
+    private fun parsePagato(v: JSONObject, notte: JSONObject?): PagatoSalute? {
+        val p = v.optJSONObject("pagato")
+        // Risparmiati pagati possono stare anche dentro `notte`.
+        val rispNotte = p?.let { longONull(it, "token_risparmiati_pagati_notte") }
+            ?: notte?.let { longONull(it, "token_risparmiati_pagati_notte") }
+        if (p == null) {
+            val rispGiorno = longONull(v, "token_risparmiati_pagati_giorno")
+            if (rispGiorno == null && rispNotte == null) return null
+            return PagatoSalute(
+                quotaPct = null, puntiSettimana = null, equivMin = null, equivMax = null,
+                addRimanentiMld = null, finestraCoperta = null, conversione = null,
+                metodo = testoONull(v, "pagati_metodo"), notteNota = null, risparmiatiNota = null,
+                risparmiatiPuntiMin = null, risparmiatiPuntiMax = null,
+                risparmiatiNottePuntiMin = null, risparmiatiNottePuntiMax = null,
+                pagatiGiorno = longONull(v, "token_pagati_giorno"),
+                risparmiatiPagatiGiorno = rispGiorno,
+                pagatiNotte = longONull(v, "token_pagati_notte"),
+                risparmiatiPagatiNotte = rispNotte,
+            )
+        }
+        return PagatoSalute(
+            quotaPct = intONull(p, "quota_pct"),
+            puntiSettimana = intONull(p, "punti_da_inizio_settimana"),
+            equivMin = longONull(p, "contati_equiv_min"),
+            equivMax = longONull(p, "contati_equiv_max"),
+            addRimanentiMld = doubleONull(p, "add_rimanenti_mld"),
+            finestraCoperta = testoONull(p, "finestra_coperta"),
+            conversione = testoONull(p, "conversione"),
+            metodo = testoONull(p, "pagati_metodo"),
+            notteNota = testoONull(p, "notte_nota"),
+            risparmiatiNota = testoONull(p, "risparmiati_nota"),
+            risparmiatiPuntiMin = doubleONull(p, "risparmiati_punti_min"),
+            risparmiatiPuntiMax = doubleONull(p, "risparmiati_punti_max"),
+            risparmiatiNottePuntiMin = doubleONull(p, "risparmiati_notte_punti_min"),
+            risparmiatiNottePuntiMax = doubleONull(p, "risparmiati_notte_punti_max"),
+            pagatiGiorno = longONull(p, "token_pagati_giorno"),
+            risparmiatiPagatiGiorno = longONull(p, "token_risparmiati_pagati_giorno"),
+            pagatiNotte = longONull(p, "token_pagati_notte"),
+            risparmiatiPagatiNotte = rispNotte,
+        )
+    }
+
     fun parse(json: String): ContatoriSalute? {
         val root = runCatching { JSONObject(json) }.getOrNull() ?: return null
         if (!root.has("contatori") || root.isNull("contatori")) return null
@@ -63,11 +110,7 @@ object ContatoriParser {
             svoltiNotte = nSvolti?.let { intONull(it, "chiusure") },
             risparmiatiNotte = nRisp?.let { longONull(it, "token") },
             risparmiatiNotteMetodo = nRisp?.let { testoONull(it, "metodo") },
-            pagatiGiorno = longONull(v, "token_pagati_giorno"),
-            risparmiatiPagatiGiorno = longONull(v, "token_risparmiati_pagati_giorno"),
-            pagatiMetodo = testoONull(v, "pagati_metodo"),
-            nottePagati = notte?.let { longONull(it, "token_pagati_notte") },
-            notteRisparmiatiPagati = notte?.let { longONull(it, "token_risparmiati_pagati_notte") },
+            pagato = parsePagato(v, notte),
         )
     }
 }

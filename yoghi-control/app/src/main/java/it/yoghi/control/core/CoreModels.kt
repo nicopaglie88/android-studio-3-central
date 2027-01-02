@@ -203,15 +203,37 @@ data class ContatoriSalute(
     val svoltiNotte: Int? = null,
     val risparmiatiNotte: Long? = null,
     val risparmiatiNotteMetodo: String? = null,
-    // «Di cui» a pagamento (richiesta di Nicola 2027-01-02 10:47):
-    // equivalente contati della quota pagata e del risparmio sul lato
-    // pagato; definizioni e conversione della sede 95. null = ND:
-    // le righe «di cui» non compaiono (mai zero inventato).
-    val pagatiGiorno: Long? = null,
-    val risparmiatiPagatiGiorno: Long? = null,
-    val pagatiMetodo: String? = null,
-    val nottePagati: Long? = null,
-    val notteRisparmiatiPagati: Long? = null,
+    // Blocco «pagato» (richiesta di Nicola 2027-01-02 10:47): forma
+    // della fonte sede 95, oggetto annidato nella sezione contatori.
+    val pagato: PagatoSalute? = null,
+)
+
+/**
+ * Lato pagato della Salute (studio quota sede 95): quota consumata
+ * della settimana in corso dai campioni, banda di conversione in
+ * contati equivalenti, risparmio sul lato pagato. I valori in
+ * contati equivalenti sono CONVERSIONI con banda dichiarata, non
+ * misure dirette; null = ND (finestra senza campioni).
+ */
+data class PagatoSalute(
+    val quotaPct: Int?,
+    val puntiSettimana: Int?,
+    val equivMin: Long?,
+    val equivMax: Long?,
+    val addRimanentiMld: Double?,
+    val finestraCoperta: String?,
+    val conversione: String?,
+    val metodo: String?,
+    val notteNota: String?,
+    val risparmiatiNota: String?,
+    val risparmiatiPuntiMin: Double?,
+    val risparmiatiPuntiMax: Double?,
+    val risparmiatiNottePuntiMin: Double?,
+    val risparmiatiNottePuntiMax: Double?,
+    val pagatiGiorno: Long?,
+    val risparmiatiPagatiGiorno: Long?,
+    val pagatiNotte: Long?,
+    val risparmiatiPagatiNotte: Long?,
 )
 
 /**

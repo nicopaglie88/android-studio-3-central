@@ -221,10 +221,15 @@ object DevLogic {
                 if (c.misureAdottate.isEmpty()) "nessuna" else c.misureAdottate.joinToString { "${it.first} ${n(it.second)}" }),
             RigaDev("Baseline / giorno", c.baselineGiorno?.let { n(it) } ?: "ND — ${c.baselineNota ?: "finestra non congelata"}"),
             RigaDev("Contatori aggiornati alle", istante(c.aggiornatoAtEpochMs)),
-            RigaDev("Di cui a pagamento (giornata)", "${n(c.pagatiGiorno)} · ${c.pagatiMetodo ?: "metodo ND"}"),
-            RigaDev("Di cui risparmiati a pagamento (giornata)", n(c.risparmiatiPagatiGiorno)),
-            RigaDev("Di cui a pagamento (notte)", n(c.nottePagati)),
-            RigaDev("Di cui risparmiati a pagamento (notte)", n(c.notteRisparmiatiPagati)),
+            RigaDev("Pagato · quota settimana", c.pagato?.let { "${it.puntiSettimana ?: "ND"} punti · ${it.quotaPct ?: "ND"}% · ${it.finestraCoperta ?: "finestra ND"}" } ?: "ND"),
+            RigaDev("Pagato · equivalente contati (banda)", c.pagato?.let { "${n(it.equivMin)} – ${n(it.equivMax)}" } ?: "ND"),
+            RigaDev("Pagato · conversione", c.pagato?.conversione ?: "ND"),
+            RigaDev("Pagato · metodo e limiti", c.pagato?.metodo ?: "ND"),
+            RigaDev("Di cui a pagamento (giornata)", n(c.pagato?.pagatiGiorno)),
+            RigaDev("Di cui risparmiati a pagamento (giornata)", "${n(c.pagato?.risparmiatiPagatiGiorno)} · punti ${c.pagato?.risparmiatiPuntiMin ?: "ND"}–${c.pagato?.risparmiatiPuntiMax ?: "ND"} · ${c.pagato?.risparmiatiNota ?: "nota ND"}"),
+            RigaDev("Di cui a pagamento (notte)", "${n(c.pagato?.pagatiNotte)} · ${c.pagato?.notteNota ?: "nota ND"}"),
+            RigaDev("Di cui risparmiati a pagamento (notte)", "${n(c.pagato?.risparmiatiPagatiNotte)} · punti ${c.pagato?.risparmiatiNottePuntiMin ?: "ND"}–${c.pagato?.risparmiatiNottePuntiMax ?: "ND"}"),
+            RigaDev("Pagato · add-on rimanenti", c.pagato?.addRimanentiMld?.let { "$it mld" } ?: "ND"),
         )
     }
 
