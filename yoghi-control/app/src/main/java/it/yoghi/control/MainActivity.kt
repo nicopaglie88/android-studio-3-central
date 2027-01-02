@@ -2306,7 +2306,7 @@ private fun SchermataSalute(
         Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
             celleT.forEach { cella ->
                 Column(
-                    modifier = Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).background(Scheda)
+                    modifier = Modifier.weight(1f).height(54.dp).clip(RoundedCornerShape(10.dp)).background(Scheda)
                         .border(1.dp, Bordo, RoundedCornerShape(10.dp)).padding(horizontal = 8.dp, vertical = 6.dp)
                 ) {
                     Text(cella.valore, fontSize = 15.sp, fontWeight = FontWeight.Bold,
@@ -2321,7 +2321,7 @@ private fun SchermataSalute(
         Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
             celleL.forEach { cella ->
                 Column(
-                    modifier = Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).background(Scheda)
+                    modifier = Modifier.weight(1f).height(54.dp).clip(RoundedCornerShape(10.dp)).background(Scheda)
                         .border(1.dp, Bordo, RoundedCornerShape(10.dp)).padding(horizontal = 8.dp, vertical = 6.dp)
                 ) {
                     Text(cella.valore, fontSize = 15.sp, fontWeight = FontWeight.Bold,
