@@ -2296,21 +2296,21 @@ private fun SchermataSalute(
     }
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text("Salute del sistema", fontSize = 19.sp, fontWeight = FontWeight.Bold, color = Color.White,
+            Text("Salute del sistema", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Color.White,
                 modifier = Modifier.weight(1f))
             Text(
                 if (lettoAtEpochMs > 0L) "aggiornato ${oraEvidenza(lettoAtEpochMs)}" else "non ancora letto",
-                fontSize = 11.5.sp, color = TestoMuto,
+                fontSize = 10.5.sp, color = TestoMuto,
             )
         }
         Row(
-            Modifier.fillMaxWidth().padding(top = 7.dp, bottom = 2.dp),
+            Modifier.fillMaxWidth().padding(top = 5.dp, bottom = 1.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(Modifier.size(12.dp).clip(CircleShape).background(coloreFascia(sintesi.fascia)))
             Spacer(Modifier.size(9.dp))
-            Text(sintesi.titolo, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color.White)
-            Text(" · ${sintesi.dettaglio}", fontSize = 12.sp, color = TestoMuto)
+            Text(sintesi.titolo, fontSize = 14.5.sp, fontWeight = FontWeight.Bold, color = Color.White)
+            Text(" · ${sintesi.dettaglio}", fontSize = 11.sp, color = TestoMuto)
         }
         EtichettaSezioneSalute(if (notte) "TOKEN · NOTTURNO 00:00–06:00" else "TOKEN · ULTIME 24 ORE", notte)
         Column(gestoFinestra) {
@@ -2332,13 +2332,13 @@ private fun SchermataSalute(
                     Row {
                         Text(
                             if (attese.size == 1) "1 richiesta in attesa" else "${attese.size} richieste in attesa",
-                            fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, color = Color.White,
+                            fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = Color.White,
                         )
-                        Text(" · VAI ›", fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = Ambra)
+                        Text(" · VAI ›", fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = Ambra)
                     }
                     Text(
                         "${attese.first().titoloCosa} · in Approvazioni",
-                        fontSize = 11.5.sp, color = TestoMuto,
+                        fontSize = 10.5.sp, color = TestoMuto,
                     )
                 }
             }
@@ -2396,8 +2396,8 @@ private fun SchermataSalute(
 
 @Composable
 private fun EtichettaSezioneSalute(testo: String, notte: Boolean?) {
-    Row(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 2.dp)) {
-        Text(testo, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = TestoMuto,
+    Row(Modifier.fillMaxWidth().padding(top = 9.dp, bottom = 1.dp)) {
+        Text(testo, fontSize = 10.sp, fontWeight = FontWeight.Bold, color = TestoMuto,
             modifier = Modifier.weight(1f))
         if (notte != null) {
             Text(if (notte) "○ ●" else "● ○", fontSize = 10.sp, color = TestoMuto)
@@ -2408,12 +2408,12 @@ private fun EtichettaSezioneSalute(testo: String, notte: Boolean?) {
 @Composable
 private fun RigaKVSalute(r: SaluteLogic.RigaKV) {
     Row(
-        Modifier.fillMaxWidth().padding(vertical = 5.dp),
+        Modifier.fillMaxWidth().padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(r.etichetta, fontSize = 13.5.sp, color = TestoChiaro, modifier = Modifier.weight(1f))
+        Text(r.etichetta, fontSize = 12.sp, color = TestoChiaro, modifier = Modifier.weight(1f))
         Text(
-            r.valore, fontSize = 13.5.sp, fontWeight = FontWeight.Bold,
+            r.valore, fontSize = 12.sp, fontWeight = FontWeight.Bold,
             color = when {
                 r.verde && r.valore != "—" -> Verde
                 r.ambra -> Ambra
@@ -2427,16 +2427,16 @@ private fun RigaKVSalute(r: SaluteLogic.RigaKV) {
 @Composable
 private fun RigaLineaSalute(fascia: Fascia, titolo: String, dettaglio: String, parola: String, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 6.dp),
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.size(11.dp).clip(CircleShape).background(coloreFascia(fascia)))
         Spacer(Modifier.size(9.dp))
         Column(Modifier.weight(1f)) {
-            Text(titolo, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
-            Text(dettaglio, fontSize = 11.5.sp, color = TestoMuto)
+            Text(titolo, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+            Text(dettaglio, fontSize = 10.5.sp, color = TestoMuto)
         }
-        Text(parola, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = coloreFascia(fascia))
+        Text(parola, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = coloreFascia(fascia))
     }
     Box(Modifier.fillMaxWidth().height(1.dp).background(BordoTenue))
 }
