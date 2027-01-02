@@ -234,6 +234,16 @@ data class PagatoSalute(
     val risparmiatiPagatiGiorno: Long?,
     val pagatiNotte: Long?,
     val risparmiatiPagatiNotte: Long?,
+    // Serie fornitore (correzione D37 della 95, foto Impostazioni di
+    // Nicola 2027-01-02 10:54): il piano ha anche i token fornitore.
+    val fornitorePerPuntoMin: Long? = null,
+    val fornitorePerPuntoMax: Long? = null,
+    val fornitoreQuotaTotaleMin: Long? = null,
+    val fornitoreQuotaTotaleMax: Long? = null,
+    val fornitoreUsatiMin: Long? = null,
+    val fornitoreUsatiMax: Long? = null,
+    val fornitoreFonte: String? = null,
+    val rapportoContatiFornitore: String? = null,
 )
 
 /**

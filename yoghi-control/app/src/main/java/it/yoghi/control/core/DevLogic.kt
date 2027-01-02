@@ -230,6 +230,11 @@ object DevLogic {
             RigaDev("Di cui a pagamento (notte)", "${n(c.pagato?.pagatiNotte)} · ${c.pagato?.notteNota ?: "nota ND"}"),
             RigaDev("Di cui risparmiati a pagamento (notte)", "${n(c.pagato?.risparmiatiPagatiNotte)} · punti ${c.pagato?.risparmiatiNottePuntiMin ?: "ND"}–${c.pagato?.risparmiatiNottePuntiMax ?: "ND"}"),
             RigaDev("Pagato · add-on rimanenti", c.pagato?.addRimanentiMld?.let { "$it mld" } ?: "ND"),
+            RigaDev("Pagato · quota fornitore totale (banda)", c.pagato?.let { "${n(it.fornitoreQuotaTotaleMin)} – ${n(it.fornitoreQuotaTotaleMax)}" } ?: "ND"),
+            RigaDev("Pagato · usati fornitore (banda)", c.pagato?.let { "${n(it.fornitoreUsatiMin)} – ${n(it.fornitoreUsatiMax)}" } ?: "ND"),
+            RigaDev("Pagato · per punto fornitore", c.pagato?.let { "${n(it.fornitorePerPuntoMin)} – ${n(it.fornitorePerPuntoMax)}" } ?: "ND"),
+            RigaDev("Pagato · rapporto contati/fornitore", c.pagato?.rapportoContatiFornitore ?: "ND"),
+            RigaDev("Pagato · fonte fornitore", c.pagato?.fornitoreFonte ?: "ND"),
         )
     }
 

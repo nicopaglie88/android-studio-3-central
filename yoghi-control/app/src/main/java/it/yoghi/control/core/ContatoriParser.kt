@@ -62,6 +62,14 @@ object ContatoriParser {
             risparmiatiPagatiGiorno = longONull(p, "token_risparmiati_pagati_giorno"),
             pagatiNotte = longONull(p, "token_pagati_notte"),
             risparmiatiPagatiNotte = rispNotte,
+            fornitorePerPuntoMin = longONull(p, "fornitore_per_punto_min"),
+            fornitorePerPuntoMax = longONull(p, "fornitore_per_punto_max"),
+            fornitoreQuotaTotaleMin = longONull(p, "fornitore_quota_totale_min"),
+            fornitoreQuotaTotaleMax = longONull(p, "fornitore_quota_totale_max"),
+            fornitoreUsatiMin = longONull(p, "fornitore_usati_min"),
+            fornitoreUsatiMax = longONull(p, "fornitore_usati_max"),
+            fornitoreFonte = testoONull(p, "fornitore_fonte"),
+            rapportoContatiFornitore = testoONull(p, "rapporto_contati_fornitore"),
         )
     }
 
