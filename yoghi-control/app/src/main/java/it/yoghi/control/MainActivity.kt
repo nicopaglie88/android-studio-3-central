@@ -847,13 +847,15 @@ private fun YoghiApp(
                 )
                 Schermata.SALUTE -> {
                     // Regola di Nicola: niente scorrimento, si
-                    // rimpiccioliscono i caratteri. Scala locale 0,90
+                    // rimpiccioliscono i caratteri. Scala locale 0,86
                     // solo per questa schermata (finestra vc50: con le
-                    // righe «di cui» la riga Generatore cadeva fuori).
+                    // righe «di cui» la riga Generatore cadeva fuori;
+                    // vc51 a 0,90: tutto dentro ma dettaglio Generatore
+                    // senza margine in foto — 0,86 dà la riga di respiro).
                     val densitaSalute = LocalDensity.current
                     CompositionLocalProvider(
                         LocalDensity provides Density(
-                            densitaSalute.density, densitaSalute.fontScale * 0.90f,
+                            densitaSalute.density, densitaSalute.fontScale * 0.86f,
                         ),
                     ) {
                         SchermataSalute(
@@ -2412,7 +2414,7 @@ private fun SchermataSalute(
 
 @Composable
 private fun EtichettaSezioneSalute(testo: String, notte: Boolean?) {
-    Row(Modifier.fillMaxWidth().padding(top = 7.dp, bottom = 1.dp)) {
+    Row(Modifier.fillMaxWidth().padding(top = 5.dp, bottom = 1.dp)) {
         Text(testo, fontSize = 9.5.sp, fontWeight = FontWeight.Bold, color = TestoMuto,
             modifier = Modifier.weight(1f))
         if (notte != null) {
