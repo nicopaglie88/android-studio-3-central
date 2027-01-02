@@ -143,6 +143,9 @@ data class AiEsterna(
     val ultimoRunAtEpochMs: Long?,
     val ultimoRunEsito: String?,
     val cadenzaSondaS: Long?,
+    /** Token gestiti nelle 24 h (somma dei conteggi riportati dai
+     *  run veri; richiesta di Nicola 2027-01-02 12:58). null = ND. */
+    val token24h: Long? = null,
 )
 
 /**

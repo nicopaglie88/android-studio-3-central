@@ -2017,6 +2017,12 @@ private fun SchermataEsterno(
             )
         } else {
             Text(it.yoghi.control.core.EsternoLogic.sintesiMotori(motori).second)
+            it.yoghi.control.core.EsternoLogic.totaleTokenMotori(motori)?.let { tot ->
+                Text(
+                    "Token gestiti nelle 24 h: ${it.yoghi.control.core.SaluteLogic.esatto(tot)}",
+                    style = MaterialTheme.typography.bodyMedium, fontSize = 13.sp, color = TestoMuto,
+                )
+            }
             if (lettoAtEpochMs > 0L) {
                 Text(
                     "Dati aggiornati alle ${oraEvidenza(lettoAtEpochMs)}",

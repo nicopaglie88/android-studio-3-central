@@ -89,7 +89,16 @@ object EsternoLogic {
         if (!m.modello.isNullOrBlank()) parti += m.modello!!
         parti += "${m.richieste24hOk} eseguite (24 h)"
         if (m.richieste24hFail > 0) parti += "${m.richieste24hFail} fallite"
+        if (m.token24h != null) parti += "${SaluteLogic.valoreToken(m.token24h)} token"
         return parti.joinToString(" · ")
+    }
+
+    /** Totale token gestiti dai motori nelle 24 h (somma dei
+     *  conteggi pubblicati; null se nessun motore li pubblica). */
+    fun totaleTokenMotori(motori: List<AiEsterna>?): Long? {
+        val valori = motori?.mapNotNull { it.token24h } ?: return null
+        if (valori.isEmpty()) return null
+        return valori.sum()
     }
 
     /** Collegamento alla sede/console del motore (mockup 80: la riga

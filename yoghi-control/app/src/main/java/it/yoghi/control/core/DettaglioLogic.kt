@@ -56,6 +56,7 @@ object DettaglioLogic {
             "Ultimo controllo" to ora(a.ultimoControlloAtEpochMs),
             "Esito ultimo controllo" to a.ultimoEsitoSonda,
             "Richieste svolte (24 h)" to a.richieste24hOk.toString(),
+            "Token gestiti (24 h)" to a.token24h?.let { SaluteLogic.esatto(it) },
             "Richieste fallite (24 h)" to a.richieste24hFail.toString(),
             "Ultima richiesta" to ora(a.ultimoRunAtEpochMs),
             "Esito ultima richiesta" to a.ultimoRunEsito,

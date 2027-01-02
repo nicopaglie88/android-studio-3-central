@@ -28,6 +28,7 @@ object AiEsterneParser {
                 ultimoControlloAtEpochMs = SediParser.parseIso(v.optString("ultimo_controllo_at")),
                 ultimoEsitoSonda = v.optString("ultimo_esito_sonda").takeIf { it.isNotBlank() },
                 richieste24hOk = v.optInt("richieste_24h_ok", 0),
+                token24h = if (v.has("token_24h") && !v.isNull("token_24h")) v.optLong("token_24h") else null,
                 richieste24hFail = v.optInt("richieste_24h_fail", 0),
                 ultimoRunAtEpochMs = SediParser.parseIso(v.optString("ultimo_run_at")),
                 ultimoRunEsito = v.optString("ultimo_run_esito").takeIf { it.isNotBlank() },
